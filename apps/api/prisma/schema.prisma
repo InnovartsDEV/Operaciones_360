@@ -1,0 +1,311 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+/**************************************************
+USERS
+***************************************************/
+
+model User {
+  id            String  @id @default(ulid())
+  name          String
+  email         String  @unique
+  emailVerified Boolean @default(false)
+  image         String?
+
+  username        String? @unique
+  displayUsername String?
+
+  role       String?
+  banned     Boolean?  @default(false)
+  banReason  String?
+  banExpires DateTime?
+
+  twoFactorEnabled Boolean @default(false)
+  status           Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions  Session[]
+  accounts  Account[]
+  TwoFactor TwoFactor[]
+
+  members     Member[]
+  invitations Invitation[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(ulid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+
+  impersonatedBy       String?
+  activeOrganizationId String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(ulid())
+  accountId             String
+  providerId            String
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("account")
+}
+
+model TwoFactor {
+  id          String  @id @default(ulid())
+  secret      String  @db.Text
+  backupCodes String  @db.Text
+  verified    Boolean @default(false)
+
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("two_factor")
+}
+
+model Verification {
+  id         String   @id @default(ulid())
+  identifier String
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+/**************************************************
+ORGANIZATION
+***************************************************/
+
+model Organization {
+  id        String   @id @default(ulid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  metadata  String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members     Member[]
+  invitations Invitation[]
+
+  @@map("organization")
+}
+
+model Member {
+  id             String   @id @default(ulid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role      String   @default("member")
+  createdAt DateTime @default(now())
+
+  areaId String? @map("area_id")
+  area   Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@index([areaId])
+  @@map("member")
+}
+
+model Invitation {
+  id             String   @id @default(ulid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  email  String
+  role   String
+  status String   @default("pending")
+
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  inviterId String
+  inviter   User   @relation(fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([inviterId])
+  @@map("invitation")
+}
+
+/**************************************************
+PARAMETERS
+***************************************************/
+
+enum AttributeValueType {
+  STRING
+  NUMBER
+  BOOLEAN
+  DATE
+  SELECT
+}
+
+model ParameterType {
+  id             String    @id @default(ulid())
+  code           String
+  name           String
+  description    String?
+  organizationId String?   @map("organization_id")
+  isSystem       Boolean   @default(false) @map("is_system")
+  deletedAt      DateTime? @map("deleted_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  attributeDefinitions ParameterTypeAttribute[]
+  parameters           Parameter[]
+
+  @@map("parameter_types")
+}
+
+model ParameterTypeAttribute {
+  id              String        @id @default(ulid())
+  parameterTypeId String        @map("parameter_type_id")
+  parameterType   ParameterType @relation(fields: [parameterTypeId], references: [id], onDelete: Cascade)
+
+  name         String
+  label        String
+  type         AttributeValueType
+  required     Boolean            @default(false)
+  displayOrder Int                @default(0) @map("display_order")
+
+  options Json?
+
+  @@index([parameterTypeId])
+  @@map("parameter_type_attributes")
+}
+
+model Parameter {
+  id              String        @id @default(ulid())
+  parameterTypeId String        @map("parameter_type_id")
+  parameterType   ParameterType @relation(fields: [parameterTypeId], references: [id])
+
+  organizationId String    @map("organization_id")
+  code           String
+  name           String
+  description    String?
+  active         Boolean
+  deletedAt      DateTime? @map("deleted_at")
+
+  attributes Json @default("{}")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([parameterTypeId])
+  @@index([organizationId])
+  @@map("parameters")
+}
+
+/**************************************************
+AREAS
+***************************************************/
+
+model Area {
+  id             String    @id @default(ulid())
+  organizationId String    @map("organization_id")
+  code           String
+  name           String
+  description    String?
+  active         Boolean   @default(true)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  parentId String? @map("parent_id")
+  parent   Area?   @relation("AreaHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Area[]  @relation("AreaHierarchy")
+
+  members Member[]
+
+  @@index([organizationId])
+  @@index([parentId])
+  @@map("areas")
+}
+
+/**************************************************
+AUDIT
+***************************************************/
+
+model AuditLog {
+  id             String  @id @default(ulid())
+  action         String
+  entityType     String  @map("entity_type")
+  entityId       String? @map("entity_id")
+  organizationId String? @map("organization_id")
+  actorUserId    String? @map("actor_user_id")
+  requestId      String? @map("request_id")
+  ipAddress      String? @map("ip_address")
+  userAgent      String? @map("user_agent")
+  metadata       Json?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([organizationId])
+  @@index([entityType, entityId])
+  @@index([actorUserId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/**************************************************
+RBAC
+***************************************************/
+
+model OrganizationRole {
+  id             String    @id @default(ulid())
+  organizationId String    @map("organization_id")
+  role           String
+  permission     String    @db.Text
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime? @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@map("organization_role")
+}
+

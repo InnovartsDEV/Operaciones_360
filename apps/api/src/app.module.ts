@@ -1,0 +1,49 @@
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { PrismaModule } from './modules/prisma/prisma.module';
+import { PrismaService } from './modules/prisma/prisma.service';
+import { MailModule } from './modules/mail/mail.module';
+import { MAIL_PORT } from './modules/mail/domain/ports/mail.port';
+import type { MailPort } from './modules/mail/domain/ports/mail.port';
+import { createAuth } from './lib/Auth';
+import { MeController } from './modules/auth/auth.controller';
+import { ParametersModule } from './modules/parameters/parameters.module';
+import { MembersModule } from './modules/members/members.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { AreasModule } from './modules/areas/areas.module';
+import { RolesModule } from './modules/roles/roles.module';
+import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { AiModule } from './modules/ai/ai.module';
+import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    MailModule,
+    AuthModule.forRootAsync({
+      imports: [MailModule],
+      inject: [PrismaService, MAIL_PORT, ConfigService],
+      useFactory: (
+        prisma: PrismaService,
+        mailer: MailPort,
+        config: ConfigService,
+      ) => ({ auth: createAuth(prisma, mailer, config) }),
+    }),
+    ParametersModule,
+    MembersModule,
+    AuditModule,
+    AreasModule,
+    RolesModule,
+    OrganizationsModule,
+    AiModule,
+  ],
+  controllers: [MeController],
+  providers: [],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestContextMiddleware).forRoutes('*');
+  }
+}
