@@ -19,6 +19,9 @@ export const RESOURCE_LABELS: Record<string, string> = {
     area: 'Áreas',
     auditLog: 'Auditoría',
     role: 'Roles',
+    zone: 'Zonas',
+    disposalSite: 'Sitios de disposición',
+    scale: 'Básculas',
 };
 
 export const ACTION_LABELS: Record<string, string> = {

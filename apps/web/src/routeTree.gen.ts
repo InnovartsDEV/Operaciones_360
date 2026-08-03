@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation'
 import { Route as AreasRouteImport } from './routes/areas'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
+import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
@@ -21,9 +22,12 @@ import { Route as ParametersRouteImport } from './routes/parameters'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RolesRouteImport } from './routes/roles'
+import { Route as ScalesRouteImport } from './routes/scales'
+import { Route as SystemSettingsRouteImport } from './routes/system-settings'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 
 const IndexRoute = IndexRouteImport.update({
@@ -44,6 +48,11 @@ const AreasRoute = AreasRouteImport.update({
 const AuditLogRoute = AuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisposalSitesRoute = DisposalSitesRouteImport.update({
+  id: '/disposal-sites',
+  path: '/disposal-sites',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -86,6 +95,16 @@ const RolesRoute = RolesRouteImport.update({
   path: '/roles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScalesRoute = ScalesRouteImport.update({
+  id: '/scales',
+  path: '/scales',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SystemSettingsRoute = SystemSettingsRouteImport.update({
+  id: '/system-settings',
+  path: '/system-settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -101,6 +120,11 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ZonesRoute = ZonesRouteImport.update({
+  id: '/zones',
+  path: '/zones',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   id: '/settings/security',
   path: '/settings/security',
@@ -112,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
@@ -120,9 +145,12 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/scales': typeof ScalesRoute
+  '/system-settings': typeof SystemSettingsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/zones': typeof ZonesRoute
   '/settings/security': typeof SettingsSecurityRoute
 }
 export interface FileRoutesByTo {
@@ -130,6 +158,7 @@ export interface FileRoutesByTo {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
@@ -138,9 +167,12 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/scales': typeof ScalesRoute
+  '/system-settings': typeof SystemSettingsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/zones': typeof ZonesRoute
   '/settings/security': typeof SettingsSecurityRoute
 }
 export interface FileRoutesById {
@@ -149,6 +181,7 @@ export interface FileRoutesById {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
@@ -157,9 +190,12 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/scales': typeof ScalesRoute
+  '/system-settings': typeof SystemSettingsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/zones': typeof ZonesRoute
   '/settings/security': typeof SettingsSecurityRoute
 }
 export interface FileRouteTypes {
@@ -169,6 +205,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/disposal-sites'
     | '/forgot-password'
     | '/login'
     | '/members'
@@ -177,9 +214,12 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/scales'
+    | '/system-settings'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
+    | '/zones'
     | '/settings/security'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -187,6 +227,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/disposal-sites'
     | '/forgot-password'
     | '/login'
     | '/members'
@@ -195,9 +236,12 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/scales'
+    | '/system-settings'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
+    | '/zones'
     | '/settings/security'
   id:
     | '__root__'
@@ -205,6 +249,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/disposal-sites'
     | '/forgot-password'
     | '/login'
     | '/members'
@@ -213,9 +258,12 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/scales'
+    | '/system-settings'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
+    | '/zones'
     | '/settings/security'
   fileRoutesById: FileRoutesById
 }
@@ -224,6 +272,7 @@ export interface RootRouteChildren {
   AcceptInvitationRoute: typeof AcceptInvitationRoute
   AreasRoute: typeof AreasRoute
   AuditLogRoute: typeof AuditLogRoute
+  DisposalSitesRoute: typeof DisposalSitesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
@@ -232,9 +281,12 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RolesRoute: typeof RolesRoute
+  ScalesRoute: typeof ScalesRoute
+  SystemSettingsRoute: typeof SystemSettingsRoute
   UsersRoute: typeof UsersRoute
   Verify2faRoute: typeof Verify2faRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ZonesRoute: typeof ZonesRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
 }
 
@@ -266,6 +318,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/audit-log'
       preLoaderRoute: typeof AuditLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/disposal-sites': {
+      id: '/disposal-sites'
+      path: '/disposal-sites'
+      fullPath: '/disposal-sites'
+      preLoaderRoute: typeof DisposalSitesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -324,6 +383,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RolesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scales': {
+      id: '/scales'
+      path: '/scales'
+      fullPath: '/scales'
+      preLoaderRoute: typeof ScalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/system-settings': {
+      id: '/system-settings'
+      path: '/system-settings'
+      fullPath: '/system-settings'
+      preLoaderRoute: typeof SystemSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/users': {
       id: '/users'
       path: '/users'
@@ -345,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/zones': {
+      id: '/zones'
+      path: '/zones'
+      fullPath: '/zones'
+      preLoaderRoute: typeof ZonesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/security': {
       id: '/settings/security'
       path: '/settings/security'
@@ -360,6 +440,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationRoute: AcceptInvitationRoute,
   AreasRoute: AreasRoute,
   AuditLogRoute: AuditLogRoute,
+  DisposalSitesRoute: DisposalSitesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
@@ -368,9 +449,12 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RolesRoute: RolesRoute,
+  ScalesRoute: ScalesRoute,
+  SystemSettingsRoute: SystemSettingsRoute,
   UsersRoute: UsersRoute,
   Verify2faRoute: Verify2faRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ZonesRoute: ZonesRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
 }
 export const routeTree = rootRouteImport

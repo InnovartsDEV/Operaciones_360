@@ -12,9 +12,7 @@ import {
   globalAc,
   superadminRole,
 } from './access-control';
-
-const LOGIN_LOCKOUT_THRESHOLD = 5;
-const LOGIN_LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
+import { getSystemSettings } from './system-settings-cache';
 
 async function autoAcceptInvitations(
   prisma: PrismaClient,
@@ -110,14 +108,35 @@ export function createAuth(
 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== '/sign-in/email') return;
-        const email = (ctx.body as { email?: string })?.email?.toLowerCase();
-        if (!email) return;
-        const user = await prisma.user.findUnique({ where: { email } });
-        if (user?.lockedUntil && user.lockedUntil > new Date()) {
-          throw new APIError('TOO_MANY_REQUESTS', {
-            message:
-              'Cuenta bloqueada temporalmente por demasiados intentos fallidos.',
+        if (ctx.path === '/sign-in/email') {
+          const email = (ctx.body as { email?: string })?.email?.toLowerCase();
+          if (!email) return;
+          const user = await prisma.user.findUnique({ where: { email } });
+          if (user?.lockedUntil && user.lockedUntil > new Date()) {
+            throw new APIError('TOO_MANY_REQUESTS', {
+              message:
+                'Cuenta bloqueada temporalmente por demasiados intentos fallidos.',
+            });
+          }
+          return;
+        }
+
+        // PAR-11: minimum password length is configurable via SystemSettings,
+        // enforced wherever a user sets a new password.
+        const passwordByPath: Record<string, string | undefined> = {
+          '/sign-up/email': (ctx.body as { password?: string })?.password,
+          '/change-password': (ctx.body as { newPassword?: string })
+            ?.newPassword,
+          '/reset-password': (ctx.body as { newPassword?: string })
+            ?.newPassword,
+        };
+        if (!(ctx.path in passwordByPath)) return;
+        const password = passwordByPath[ctx.path];
+        if (!password) return;
+        const { passwordMinLength } = await getSystemSettings(prisma);
+        if (password.length < passwordMinLength) {
+          throw new APIError('BAD_REQUEST', {
+            message: `La contraseña debe tener al menos ${passwordMinLength} caracteres.`,
           });
         }
       }),
@@ -129,14 +148,16 @@ export function createAuth(
         if (!user) return;
         const failed = ctx.context.returned instanceof APIError;
         if (failed) {
+          const { maxLoginAttempts, lockoutWindowMinutes } =
+            await getSystemSettings(prisma);
           const count = user.failedLoginCount + 1;
           await prisma.user.update({
             where: { id: user.id },
             data: {
               failedLoginCount: count,
               lockedUntil:
-                count >= LOGIN_LOCKOUT_THRESHOLD
-                  ? new Date(Date.now() + LOGIN_LOCKOUT_WINDOW_MS)
+                count >= maxLoginAttempts
+                  ? new Date(Date.now() + lockoutWindowMinutes * 60 * 1000)
                   : user.lockedUntil,
             },
           });
@@ -148,7 +169,25 @@ export function createAuth(
         }
       }),
     },
-    databaseHooks: {},
+    databaseHooks: {
+      session: {
+        create: {
+
+          before: async (session) => {
+            const { sessionExpirationMinutes } =
+              await getSystemSettings(prisma);
+            return {
+              data: {
+                ...session,
+                expiresAt: new Date(
+                  Date.now() + sessionExpirationMinutes * 60 * 1000,
+                ),
+              },
+            };
+          },
+        },
+      },
+    },
 
     plugins: [
       twoFactor({

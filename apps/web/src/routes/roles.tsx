@@ -91,11 +91,7 @@ function RolesPage() {
                 <div>
                     <h1 className="text-2xl font-semibold text-foreground">Roles</h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Editar o borrar roles existentes se hace vía la API de organización de better-auth (
-                        <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-                            /api/auth/organization/update-role
-                        </code>
-                        ).
+                        Editar o borrar roles existentes.
                     </p>
                 </div>
                 <Button onClick={() => setShowForm(true)}>

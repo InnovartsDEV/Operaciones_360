@@ -18,6 +18,9 @@ export const customStatement = {
     area: ['create', 'update', 'delete', 'toggleActive', 'assignMember'],
     auditLog: ['read'],
     role: ['toggleActive'],
+    zone: ['create', 'update', 'delete', 'toggleActive'],
+    disposalSite: ['create', 'update', 'delete', 'toggleActive'],
+    scale: ['create', 'update', 'delete', 'toggleActive'],
 } as const;
 
 export const adminPermissions = {
@@ -26,6 +29,9 @@ export const adminPermissions = {
     area: ['create', 'update', 'delete', 'toggleActive', 'assignMember'],
     auditLog: ['read'],
     role: ['toggleActive'],
+    zone: ['create', 'update', 'delete', 'toggleActive'],
+    disposalSite: ['create', 'update', 'delete', 'toggleActive'],
+    scale: ['create', 'update', 'delete', 'toggleActive'],
 } as const;
 
 export const memberPermissions = {

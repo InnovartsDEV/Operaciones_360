@@ -17,6 +17,10 @@ import {
     History,
     LifeBuoy,
     UserCog,
+    MapPin,
+    Warehouse,
+    Scale as ScaleIcon,
+    Settings,
 } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { apiClient } from '../lib/api-client';
@@ -50,12 +54,16 @@ import {
 const NAV_LINKS = [
     { to: '/organizations', label: 'Organizaciones', icon: Building2 },
     { to: '/areas', label: 'Áreas', icon: LayoutGrid },
+    { to: '/zones', label: 'Zonas', icon: MapPin },
+    { to: '/disposal-sites', label: 'Sitios de disposición', icon: Warehouse },
+    { to: '/scales', label: 'Básculas', icon: ScaleIcon },
     { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal },
     { to: '/members', label: 'Miembros', icon: Users },
     { to: '/roles', label: 'Roles', icon: ShieldCheck },
     { to: '/audit-log', label: 'Auditoría', icon: History },
     { to: '/settings/security', label: 'Seguridad', icon: Lock },
     { to: '/users', label: 'Usuarios', icon: UserCog, superadminOnly: true },
+    { to: '/system-settings', label: 'Parámetros del sistema', icon: Settings, superadminOnly: true },
 ] as const;
 
 export type BreadcrumbSegment = {
@@ -189,7 +197,7 @@ export function AppLayout({
             <SidebarInset>
                 <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
                     <SidebarTrigger className="-ml-1" />
-                    <Separator orientation="vertical" className="mr-2 h-4" />
+                    <Separator orientation="vertical" className="mr-2 cursor-pointer" />
                     <Breadcrumb>
                         <BreadcrumbList>
                             {breadcrumbs.map((segment, index) => {

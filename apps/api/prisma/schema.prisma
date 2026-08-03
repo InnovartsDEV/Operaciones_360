@@ -272,6 +272,85 @@ model Area {
 }
 
 /**************************************************
+COLLECTION / DISPOSAL OPERATIONS
+***************************************************/
+
+model Zone {
+  id             String    @id @default(ulid())
+  organizationId String    @map("organization_id")
+  code           String
+  name           String
+  description    String?
+  boundary       String?
+  active         Boolean   @default(true)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  parentId String? @map("parent_id")
+  parent   Zone?   @relation("ZoneHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Zone[]  @relation("ZoneHierarchy")
+
+  @@index([organizationId])
+  @@index([parentId])
+  @@map("zones")
+}
+
+model DisposalSite {
+  id             String    @id @default(ulid())
+  organizationId String    @map("organization_id")
+  code           String
+  name           String
+  address        String?
+  schedule       String?
+  capacity       Int?
+  active         Boolean   @default(true)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  scales Scale[]
+
+  @@index([organizationId])
+  @@map("disposal_sites")
+}
+
+model Scale {
+  id             String    @id @default(ulid())
+  organizationId String    @map("organization_id")
+  code           String
+  name           String
+  maxCapacity    Int?      @map("max_capacity")
+  active         Boolean   @default(true)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  disposalSiteId String       @map("disposal_site_id")
+  disposalSite   DisposalSite @relation(fields: [disposalSiteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([disposalSiteId])
+  @@map("scales")
+}
+
+/**************************************************
+SYSTEM SETTINGS
+***************************************************/
+
+model SystemSettings {
+  id                       String   @id @default("singleton")
+  maxLoginAttempts         Int      @default(5) @map("max_login_attempts")
+  lockoutWindowMinutes     Int      @default(15) @map("lockout_window_minutes")
+  sessionExpirationMinutes Int      @default(30) @map("session_expiration_minutes")
+  passwordMinLength        Int      @default(8) @map("password_min_length")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+/**************************************************
 AUDIT
 ***************************************************/
 
