@@ -12,8 +12,6 @@ Turborepo/pnpm monorepo implementing an auth module (`AuthModule` / operations36
 
 `PRODUCT.md` and `DESIGN.md` at the repo root document product intent and the visual design system respectively — read them before product or visual-design work.
 
-**`apps/api` is its own nested git repository** (has its own `.git`, no remote configured). The root repo sees the whole `apps/api/` folder as a single untracked path. Run git commands for API changes from inside `apps/api`, not from the repo root.
-
 ## Commands
 
 Root (turbo-orchestrated):
