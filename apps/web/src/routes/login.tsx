@@ -1,0 +1,127 @@
+import { useState, type FormEvent } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { motion } from 'motion/react';
+import { authClient } from '../lib/auth-client';
+import { sessionQueryKey } from '../lib/session';
+import { fadeUp } from '../lib/motion';
+import { AuthLayout } from '../components/AuthLayout';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Button } from '../components/ui/button';
+import { Alert, AlertDescription } from '../components/ui/alert';
+
+type LoginSearch = {
+    redirect?: string;
+};
+
+export const Route = createFileRoute('/login')({
+    validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+        redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+    }),
+    component: LoginPage,
+});
+
+function LoginPage() {
+    const queryClient = useQueryClient();
+    const { redirect } = Route.useSearch();
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+
+    const signIn = useMutation({
+        mutationFn: async () => {
+            const { data, error } = await authClient.signIn.email({ email, password });
+            if (error) throw error;
+            return data;
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+            window.location.assign(redirect ?? '/settings/security');
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        signIn.reset();
+        signIn.mutate();
+    }
+
+    const error = signIn.error as { status?: number; message?: string } | null;
+
+    return (
+        <AuthLayout>
+            <motion.div variants={fadeUp} className="flex flex-col gap-1.5">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground">Iniciar sesión</h1>
+                <p className="text-sm text-muted-foreground">Ingresa tus credenciales para acceder a tu cuenta.</p>
+            </motion.div>
+
+            {error && (
+                <motion.div variants={fadeUp}>
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {error.status === 403
+                                ? 'Verifica tu correo antes de iniciar sesión.'
+                                : (error.message ?? 'No se pudo iniciar sesión.')}
+                        </AlertDescription>
+                    </Alert>
+                </motion.div>
+            )}
+
+            <motion.form variants={fadeUp} onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="email">Correo electrónico</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                    />
+                </div>
+
+                <div className="grid gap-2">
+                    <Label htmlFor="password">Contraseña</Label>
+                <div className="relative">
+                    <Input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        required
+                        className="pr-10"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                </div>
+                <Link
+                    to="/forgot-password"
+                    className="self-end text-sm text-muted-foreground transition-colors hover:text-primary hover:underline"
+                >
+                    ¿Olvidaste tu contraseña?
+                </Link>
+            </div>
+
+                <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
+                    {signIn.isPending ? 'Ingresando…' : 'Iniciar sesión'}
+                </Button>
+            </motion.form>
+
+            <motion.p variants={fadeUp} className="text-center text-sm text-muted-foreground">
+                <Link to="/register" className="text-primary hover:underline">
+                    Crear cuenta
+                </Link>
+            </motion.p>
+        </AuthLayout>
+    );
+}

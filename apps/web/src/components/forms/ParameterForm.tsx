@@ -1,0 +1,277 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CreateParameter, Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
+import { AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient } from '../../lib/api-client';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Checkbox } from '../ui/checkbox';
+import { Alert, AlertDescription } from '../ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+
+type ParameterFormValues = Omit<CreateParameter, 'attributes'> & { attributes: Record<string, unknown> };
+
+function emptyForm(parameterTypeId = ''): ParameterFormValues {
+    return { parameterTypeId, code: '', name: '', description: '', active: true, attributes: {} };
+}
+
+function sortedAttributes(type: ParameterType | undefined): ParameterTypeAttribute[] {
+    if (!type) return [];
+    return [...type.attributeDefinitions].sort((a, b) => a.displayOrder - b.displayOrder);
+}
+
+function buildAttributesPayload(type: ParameterType, values: Record<string, unknown>) {
+    const payload: Record<string, unknown> = {};
+    for (const attr of type.attributeDefinitions) {
+        const raw = values[attr.name];
+
+        if (attr.type === 'BOOLEAN') {
+            payload[attr.name] = Boolean(raw);
+            continue;
+        }
+
+        const strValue = typeof raw === 'string' ? raw : raw == null ? '' : String(raw);
+        if (strValue.trim() === '') {
+            if (attr.required) {
+                throw new Error(`El campo "${attr.label}" es obligatorio.`);
+            }
+            continue;
+        }
+
+        payload[attr.name] = attr.type === 'NUMBER' ? Number(strValue) : strValue;
+    }
+    return payload;
+}
+
+export function ParameterForm({
+    parameter,
+    parameterTypes,
+    defaultParameterTypeId,
+    onDone,
+}: {
+    parameter?: Parameter;
+    parameterTypes: ParameterType[] | undefined;
+    defaultParameterTypeId?: string;
+    onDone: () => void;
+}) {
+    const queryClient = useQueryClient();
+    const [form, setForm] = useState<ParameterFormValues>(
+        parameter
+            ? {
+                  parameterTypeId: parameter.parameterTypeId,
+                  code: parameter.code,
+                  name: parameter.name,
+                  description: parameter.description ?? '',
+                  active: parameter.active,
+                  attributes: parameter.attributes,
+              }
+            : emptyForm(defaultParameterTypeId),
+    );
+    const [formError, setFormError] = useState<string | null>(null);
+
+    const selectedType = parameterTypes?.find((type) => type.id === form.parameterTypeId);
+
+    function setAttribute(name: string, value: unknown) {
+        setForm((prev) => ({ ...prev, attributes: { ...prev.attributes, [name]: value } }));
+    }
+
+    const save = useMutation({
+        mutationFn: async () => {
+            if (!selectedType) {
+                throw new Error('Elegí un tipo de parámetro.');
+            }
+            const attributes = buildAttributesPayload(selectedType, form.attributes);
+
+            const payload = {
+                parameterTypeId: form.parameterTypeId,
+                code: form.code,
+                name: form.name,
+                description: form.description,
+                active: form.active,
+                attributes,
+            };
+
+            if (parameter) {
+                return apiClient.patch<Parameter>(`/api/parameters/${parameter.id}`, payload);
+            }
+            return apiClient.post<Parameter>('/api/parameters', payload);
+        },
+        onSuccess: async () => {
+            setFormError(null);
+            toast.success(parameter ? 'Parámetro actualizado.' : 'Parámetro creado.');
+            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+            onDone();
+        },
+        onError: (error) => {
+            setFormError(error instanceof Error ? error.message : 'No se pudo guardar el parámetro.');
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        save.mutate();
+    }
+
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>{parameter ? 'Editar parámetro' : 'Crear parámetro'}</DialogTitle>
+                <DialogDescription>
+                    {parameter ? 'Modifica los datos del parámetro.' : 'Completa los datos para crear un parámetro.'}
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-4">
+                    {formError && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>{formError}</AlertDescription>
+                        </Alert>
+                    )}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="param-type">Tipo</Label>
+                            <Select
+                                value={form.parameterTypeId}
+                                onValueChange={(value) => setForm({ ...form, parameterTypeId: value, attributes: {} })}
+                            >
+                                <SelectTrigger id="param-type" className="w-full">
+                                    <SelectValue placeholder="Elegí un tipo" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {parameterTypes?.map((type) => (
+                                        <SelectItem key={type.id} value={type.id}>
+                                            {type.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="param-code">Código</Label>
+                            <Input
+                                id="param-code"
+                                required
+                                value={form.code}
+                                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="param-name">Nombre</Label>
+                            <Input
+                                id="param-name"
+                                required
+                                value={form.name}
+                                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="param-description">Descripción</Label>
+                            <Input
+                                id="param-description"
+                                value={form.description ?? ''}
+                                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                            />
+                        </div>
+                    </div>
+
+                    {selectedType && sortedAttributes(selectedType).length > 0 && (
+                        <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+                            {sortedAttributes(selectedType).map((attr) => {
+                                const value = form.attributes[attr.name];
+                                const fieldId = `attr-${attr.name}`;
+
+                                if (attr.type === 'BOOLEAN') {
+                                    return (
+                                        <div key={attr.id} className="flex items-center gap-2">
+                                            <Checkbox
+                                                id={fieldId}
+                                                checked={Boolean(value)}
+                                                onCheckedChange={(checked) =>
+                                                    setAttribute(attr.name, checked === true)
+                                                }
+                                            />
+                                            <Label htmlFor={fieldId} className="font-normal">
+                                                {attr.label}
+                                            </Label>
+                                        </div>
+                                    );
+                                }
+
+                                if (attr.type === 'SELECT') {
+                                    return (
+                                        <div key={attr.id} className="grid gap-2">
+                                            <Label htmlFor={fieldId}>
+                                                {attr.label}
+                                                {attr.required && ' *'}
+                                            </Label>
+                                            <Select
+                                                value={typeof value === 'string' ? value : ''}
+                                                onValueChange={(v) => setAttribute(attr.name, v)}
+                                            >
+                                                <SelectTrigger id={fieldId} className="w-full">
+                                                    <SelectValue placeholder="Elegí una opción" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {attr.options?.map((option) => (
+                                                        <SelectItem key={option.value} value={option.value}>
+                                                            {option.label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    );
+                                }
+
+                                return (
+                                    <div key={attr.id} className="grid gap-2">
+                                        <Label htmlFor={fieldId}>
+                                            {attr.label}
+                                            {attr.required && ' *'}
+                                        </Label>
+                                        <Input
+                                            id={fieldId}
+                                            type={
+                                                attr.type === 'NUMBER'
+                                                    ? 'number'
+                                                    : attr.type === 'DATE'
+                                                      ? 'date'
+                                                      : 'text'
+                                            }
+                                            required={attr.required}
+                                            value={typeof value === 'string' || typeof value === 'number' ? value : ''}
+                                            onChange={(e) => setAttribute(attr.name, e.target.value)}
+                                        />
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                        <Checkbox
+                            id="param-active"
+                            checked={form.active ?? true}
+                            onCheckedChange={(checked) => setForm({ ...form, active: checked === true })}
+                        />
+                        <Label htmlFor="param-active" className="font-normal">
+                            Activo
+                        </Label>
+                    </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending}>
+                        {save.isPending ? 'Guardando…' : 'Guardar'}
+                    </Button>
+                </div>
+            </form>
+        </>
+    );
+}

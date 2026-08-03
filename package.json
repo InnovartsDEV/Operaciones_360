@@ -1,9 +1,9 @@
 {
-  "name": "operations360",
+  "name": "AuthModule",
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "dev": "turbo run dev",
+    "dev": "pnpm --filter @repo/shared build && pnpm --parallel --filter web --filter api --filter @repo/shared run dev",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types"

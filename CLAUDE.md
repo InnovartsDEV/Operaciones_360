@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Turborepo/pnpm monorepo implementing an auth module (`AuthModule` / operations360). Started from `create-turbo`; the original `docs` app and `@repo/ui` package have been stripped out. Three real packages remain:
+
+- `apps/api` — NestJS backend, better-auth + Prisma/Postgres.
+- `apps/web` — React 19 + Vite frontend, Tailwind v4 + shadcn/ui ("Blaze" palette — orange accent on a zinc neutral base, see `DESIGN.md`). Auth screens (login, register, email verification, 2FA, security settings) plus an admin panel for organizations, areas, parameters, parameter types, members, roles, and an audit log.
+- `packages/shared` — `@repo/shared`, Zod entities shared between api and web (built to `dist/` via `tsc`, consumed as `workspace:*`).
+
+`PRODUCT.md` and `DESIGN.md` at the repo root document product intent and the visual design system respectively — read them before product or visual-design work.
+
+**`apps/api` is its own nested git repository** (has its own `.git`, no remote configured). The root repo sees the whole `apps/api/` folder as a single untracked path. Run git commands for API changes from inside `apps/api`, not from the repo root.
+
+## Commands
+
+Root (turbo-orchestrated):
+```
+pnpm install
+pnpm dev            # builds @repo/shared once, then runs web + api + shared --watch in parallel
+pnpm build           # turbo run build (respects ^build dependency order, so shared builds first)
+pnpm lint            # turbo run lint
+pnpm check-types      # turbo run check-types
+pnpm format           # prettier --write on the whole repo
+```
+
+`apps/api` (NestJS, cd into `apps/api` first or use `pnpm --filter api <script>`):
+```
+pnpm dev              # nest start --watch
+pnpm build            # nest build
+pnpm test             # jest (unit, rootDir: src, *.spec.ts)
+pnpm test -- <name>   # run a single spec by name/pattern
+pnpm test:watch
+pnpm test:cov
+pnpm test:e2e         # jest --config ./test/jest-e2e.json
+pnpm lint             # eslint --fix
+```
+Prisma (schema at `apps/api/prisma/schema.prisma`, config in `apps/api/prisma.config.ts`, `DATABASE_URL` from `.env`): standard `prisma migrate dev`, `prisma generate`, `prisma studio` from `apps/api`. `.agents/skills/prisma-*` in that folder document these CLIs in detail if needed.
+
+`apps/web` (Vite, `pnpm --filter web <script>`):
+```
+pnpm dev       # vite
+pnpm build     # tsc -b && vite build
+pnpm lint      # eslint .
+pnpm preview
+```
+
+## Architecture
+
+### Auth (better-auth)
+
+Auth is configured in one place: `apps/api/src/lib/Auth.ts` (`createAuth`), which builds a `betterAuth()` instance with:
+- `prismaAdapter` (Postgres) against the shared `PrismaService`.
+- Email/password auth requiring email verification, and password reset — both delivered through `MailService` (nodemailer, `apps/api/src/modules/mail`).
+- Plugins: `twoFactor` (issuer `operations360`), `username`, `admin` (global/system-level roles, see Authorization below), `organization` (org-scoped roles, `dynamicAccessControl` enabled, `creatorRole: 'admin'`).
+- A custom `status` boolean field on `User`.
+
+This is wired into Nest via `@thallesp/nestjs-better-auth`'s `AuthModule.forRootAsync` in `apps/api/src/app.module.ts`, injecting `PrismaService`, `MailService`, `ConfigService`. Better-auth's own routes are mounted under `basePath: '/api/auth'`; app-specific auth endpoints (e.g. `MeController` at `/me`, reading the session via `@Session()`) live in `apps/api/src/modules/auth`.
+
+The frontend mirrors this in `apps/web/src/lib/auth-client.ts` (`createAuthClient` from `better-auth/react`) with the matching `twoFactorClient`/`usernameClient`/`adminClient`/`organizationClient` plugins — `onTwoFactorRedirect` sends users to `/verify-2fa`. Keep client and server plugin lists in sync when adding better-auth plugins.
+
+### Authorization (roles & permissions)
+
+Two independent role systems, don't confuse them:
+
+- **Org-scoped roles** (`Member.role`, better-auth `organization` plugin): only `admin` (full control of that org) and `member` (limited — see `memberPermissions` below). No `owner` — the org creator becomes `admin` directly (`creatorRole: 'admin'` in `apps/api/src/lib/Auth.ts`).
+- **Global role** (`User.role`, better-auth `admin` plugin): normal users have no special global role; `superadmin` is a support/platform role with cross-organization access (see below). Named `superadmin`, not `admin`, specifically so it's never confused with the org role of the same name — they're different DB columns (`User.role` vs `Member.role`) and different guards (`@Roles(...)` vs `@MemberHasPermission(...)`/`@OrgRoles(...)`).
+
+**Permission catalog**: `packages/shared/src/access-control.ts` (`customStatement`/`adminPermissions`/`memberPermissions`) is the single source of truth for what each org role can do on this app's own resources, merged with better-auth's built-in org statements in the `access-control.ts` twins (`apps/web/src/lib/`, `apps/api/src/lib/`). It's read by both apps — including `apps/web/src/routes/roles.tsx`'s create-role form and permission matrix, which render whatever `customStatement` contains, no hardcoded UI per permission. **To add a new permission** (not limited to create/update/delete — any action string works, e.g. `toggleActive`, `export`, `read`): see the recipe comment directly above `customStatement` in that file. `area`/`parameter`'s `toggleActive` and `auditLog`'s `read` are the worked examples to copy.
+
+**Assigning `superadmin`**: no self-service UI on purpose (it's a support/break-glass role, not something a user should be able to grant themselves or each other). Set it directly:
+```ts
+// via better-auth's admin API (server-side script / REPL)
+await auth.api.setRole({ body: { userId: '<id>', role: 'superadmin' } });
+```
+or `UPDATE users SET role = 'superadmin' WHERE id = '<id>';` directly in Postgres. Once set, the user sees a "Modo soporte" organization picker in the sidebar (`apps/web/src/components/AppLayout.tsx`) — picking an org calls `POST /api/admin/organizations/:id/access` (grants them an `admin` `Member` row in that org, upserted every time so a stale demotion doesn't stick) then switches `activeOrganizationId` via the normal `authClient.organization.setActive`. After that, every existing org-scoped screen and permission check works unmodified — there's no separate "act as" code path to maintain.
+
+### Data model
+
+Prisma schema (`apps/api/prisma/schema.prisma`), all with ULID primary keys (`@default(ulid())`):
+- better-auth's own tables: `User`, `Session`, `Account`, `TwoFactor`, `Verification` (mapped to snake_case: `users`, `session`, `account`, `two_factor`, `verification`), plus `Organization`, `Member`, `Invitation`, `OrganizationRole` from the `organization` plugin (`organization`, `member`, `invitation`, `organization_role` — the last one is where `dynamicAccessControl` persists custom roles created via `/api/auth/organization/create-role`; built-in `admin`/`member` roles are code-defined, no DB row). `Member` has a `@@unique([organizationId, userId])` constraint — needed for the superadmin support-access upsert (see Authorization above).
+- App-specific: `Area`, `ParameterType`, `Parameter` (with `ParameterTypeAttribute`, embedded), `AuditLog` (`audit_logs` table — see `apps/api/src/modules/audit`).
+
+### Cross-module patterns
+
+- **CRUD form extraction**: every admin-panel page under `apps/web/src/routes/*.tsx` (areas, parameters, parameter-types, roles, organizations) keeps its list `useQuery`, table, and delete dialog in the route file, but the create/edit form (its own `useState` + `useMutation`) lives in a sibling component under `apps/web/src/components/forms/` (`AreaForm.tsx`, etc.), rendered inside a shadcn `Dialog` the route owns (`<Dialog open={showForm}>…<DialogContent><XForm/></DialogContent></Dialog>`; the form component renders the `DialogHeader`/`DialogTitle` and footer buttons itself and calls `onDone()` to close). This is deliberate: it keeps typing in a form from re-rendering the route's table/sidebar/breadcrumb, since the parent route component only re-renders on open/close/delete-click, not per keystroke. Follow this pattern for any new CRUD page rather than colocating form state in the route component.
+- **Motion**: `motion` (`motion/react`) drives all animation. Shared variants in `apps/web/src/lib/motion.ts` (`fadeUp`, `staggerContainer`, `rowStagger`, `pageFade`); table animation via `MotionTableBody`/`MotionTableRow` from `apps/web/src/components/motion-table.tsx` (mount-only stagger). `AppLayout` wraps pages in `motion.main` keyed by pathname for the cross-route fade. Dialogs rely on their built-in tw-animate-css animation — don't add motion inside them.
+- **Particles**: `apps/web/src/components/ParticleBackground.tsx` (`@tsparticles/react` v4 + `@tsparticles/slim`, `ParticlesProvider` + `loadSlim`) — used only in `AuthLayout`'s form panel, disabled under `prefers-reduced-motion`.
+- **Audit log**: `apps/api/src/modules/audit` writes an entry (via the `@Audited('EntityName')` decorator + a global interceptor) on any mutating endpoint that opts in — already applied to areas/parameters/parameter-types/the superadmin support-access endpoint. `GET /api/audit-logs` (gated by the `auditLog:read` permission) and `apps/web/src/routes/audit-log.tsx` expose it read-only, org-scoped like everything else.
+- **Superadmin cross-org**: `apps/api/src/modules/organizations` is the only module that operates outside `activeOrganizationId` scoping — `GET /api/admin/organizations` (list every org) and `POST /api/admin/organizations/:id/access` (grant support access), both gated by the global `superadmin` role via `@Roles(['superadmin'])`, not `@MemberHasPermission`. See Authorization above for the full flow.
+
+### API response shape
+
+Every Nest response is normalized through a global interceptor/filter pair registered in `apps/api/src/main.ts`:
+- `ResponseInterceptor` wraps any controller return value in `ApiResponseDto.ok(data)` unless it's already an `ApiResponseDto`.
+- `HttpExceptionFilter` catches `HttpException`s and returns `ApiResponseDto.fail(message, error, status)`.
+
+Shape: `{ success, statusCode, message?, data?, error?, meta? }` (`apps/api/src/common/res/response.ts`). New controllers don't need to wrap responses manually — just return the payload (or throw) and the interceptor/filter handle the envelope.
+
+`main.ts` also sets: global prefix `api` (so routes are `/api/...`, better-auth is `/api/auth/...`), a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`), `cookieParser`, and CORS with `credentials: true` restricted to `TRUSTED_ORIGINS` (comma-separated env var, defaults to the Vite dev origins).
+
+### Frontend routing
+
+`apps/web` uses TanStack Router with file-based routes in `apps/web/src/routes/*.tsx`: `index` (redirects to `/organizations` or `/login`), `login`, `register`, `verify-email`, `verify-2fa`, `settings.security`, `organizations`, `areas`, `parameters`, `parameter-types`, `members`, `roles`, `audit-log`, plus `__root`. `apps/web/src/routeTree.gen.ts` is **generated** by the `tanstackRouter` Vite plugin (`vite.config.ts`) from that directory — never hand-edit it, add/rename files under `routes/` instead and let the dev server or build regenerate it. TanStack Query (`src/lib/query-client.ts`) provides data fetching/caching alongside the router.
+
+Every authenticated route renders inside `AppLayout` (`apps/web/src/components/AppLayout.tsx`: shadcn `Sidebar` + breadcrumb, each page passes its own `breadcrumbs` array); the four pre-session auth screens use `AuthLayout` instead — a split screen (orange gradient + logo panel left on desktop, particle-backed form panel right). UI primitives are shadcn/ui components under `apps/web/src/components/ui/` (generated via `pnpm dlx shadcn@latest add <name>` from that directory — don't hand-write these, add via the CLI so they stay consistent with `components.json`). See "CRUD form extraction" above for the `components/forms/` convention.
+
+### Env vars
+
+`apps/api/.env` (not committed): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `WEB_URL`, `TRUSTED_ORIGINS`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `PORT`. `apps/web/.env`: `VITE_API_URL` (points at the Nest API, default `http://localhost:3000`).

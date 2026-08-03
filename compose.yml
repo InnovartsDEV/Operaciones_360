@@ -1,0 +1,89 @@
+# Local dev stack: postgres + maildev + hot-reloading api/web, mirrors `pnpm dev`.
+# Usage: docker compose up --build
+# api/web/shared all build from the same Dockerfile.dev and bind-mount the
+# repo for hot reload; node_modules stay in anonymous volumes so the
+# container's own (Linux) install — including Prisma's generated client — is
+# never shadowed by whatever's on the host.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: authmodule
+      POSTGRES_PASSWORD: authmodule
+      POSTGRES_DB: authmodule
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U authmodule']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # SMTP catcher for local email testing (verification/reset emails) — web UI
+  # at http://localhost:1080. Matches apps/api/.env's SMTP_HOST comment.
+  maildev:
+    image: maildev/maildev
+    restart: unless-stopped
+    ports:
+      - '1080:1080'
+      - '1025:1025'
+    # If you already run a standalone MailDev container on 1080/1025, either
+    # stop it or change these host ports (the container-internal 1025 that
+    # SMTP_HOST=maildev below talks to stays the same either way).
+
+  # Runs `tsc --watch` for @repo/shared so edits show up in api/web without
+  # rebuilding the image — writes to packages/shared/dist on the bind mount
+  # shared by every service below.
+  shared:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: pnpm --filter @repo/shared dev
+    volumes: &workspace-volumes
+      - .:/repo
+      - /repo/node_modules
+      - /repo/apps/api/node_modules
+      - /repo/apps/web/node_modules
+      - /repo/packages/shared/node_modules
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: sh -c "pnpm --filter api exec prisma migrate deploy && pnpm --filter api dev"
+    ports:
+      - '3000:3000'
+    env_file:
+      - apps/api/.env
+    environment:
+      DATABASE_URL: postgresql://authmodule:authmodule@postgres:5432/authmodule
+      SMTP_HOST: maildev
+      SMTP_PORT: 1025
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      shared:
+        condition: service_started
+    volumes: *workspace-volumes
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: pnpm --filter web exec vite --host 0.0.0.0 --port 5173
+    ports:
+      - '5173:5173'
+    environment:
+      VITE_API_URL: http://localhost:3000
+    depends_on:
+      - shared
+      - api
+    volumes: *workspace-volumes
+
+volumes:
+  postgres_data:

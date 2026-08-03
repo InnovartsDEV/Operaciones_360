@@ -1,0 +1,48 @@
+// Thin fetch wrapper for our own NestJS endpoints (parameters, parameter-types,
+// areas, members, roles) — unlike auth, these aren't better-auth routes, so
+// there's no generated client for them. Parses the ApiResponseDto envelope
+// every controller response is wrapped in.
+type ApiEnvelope<T> = {
+    success: boolean;
+    statusCode: number;
+    message?: string;
+    data?: T;
+    error?: string | string[];
+};
+
+export class ApiError extends Error {
+    readonly statusCode: number;
+
+    constructor(message: string, statusCode: number) {
+        super(message);
+        this.name = 'ApiError';
+        this.statusCode = statusCode;
+    }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+        ...init,
+        credentials: 'include',
+        headers: {
+            'Content-Type': 'application/json',
+            ...init?.headers,
+        },
+    });
+
+    const body = (await response.json()) as ApiEnvelope<T>;
+
+    if (!response.ok || !body.success) {
+        const message = Array.isArray(body.error) ? body.error.join(', ') : (body.error ?? body.message ?? 'Ocurrió un error.');
+        throw new ApiError(message, body.statusCode ?? response.status);
+    }
+
+    return body.data as T;
+}
+
+export const apiClient = {
+    get: <T>(path: string) => request<T>(path),
+    post: <T>(path: string, data?: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(data) }),
+    patch: <T>(path: string, data?: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(data) }),
+    delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+};

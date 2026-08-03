@@ -1,0 +1,403 @@
+import { useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Parameter, ParameterType } from '@repo/shared';
+import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../lib/api-client';
+import { requireActiveOrganization } from '../lib/route-guards';
+import { AppLayout } from '../components/AppLayout';
+import { ParameterForm } from '../components/forms/ParameterForm';
+import { ParameterTypeForm, parameterTypesQueryKey } from '../components/forms/ParameterTypeForm';
+import { Button } from '../components/ui/button';
+import { Label } from '../components/ui/label';
+import { Badge } from '../components/ui/badge';
+import { Skeleton } from '../components/ui/skeleton';
+import { Alert, AlertDescription } from '../components/ui/alert';
+import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
+import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { rowFade, rowStagger } from '../lib/motion';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
+import { Dialog, DialogContent } from '../components/ui/dialog';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../components/ui/alert-dialog';
+
+export const Route = createFileRoute('/parameters')({
+    beforeLoad: async ({ context }) => {
+        await requireActiveOrganization(context.queryClient);
+    },
+    component: ParametersPage,
+});
+
+const ALL_TYPES = 'all';
+
+function parametersQueryKey(parameterTypeId: string) {
+    return ['parameters', parameterTypeId] as const;
+}
+
+function ParametersPage() {
+    const queryClient = useQueryClient();
+    const [filterTypeId, setFilterTypeId] = useState('');
+
+    const {
+        data: types,
+        isPending: isTypesPending,
+        error: typesError,
+    } = useQuery({
+        queryKey: parameterTypesQueryKey,
+        queryFn: () => apiClient.get<ParameterType[]>('/api/parameter-types'),
+    });
+
+    const {
+        data: parameters,
+        isPending: isParametersPending,
+        error: parametersError,
+    } = useQuery({
+        queryKey: parametersQueryKey(filterTypeId),
+        queryFn: () =>
+            apiClient.get<Parameter[]>(`/api/parameters${filterTypeId ? `?parameterTypeId=${filterTypeId}` : ''}`),
+    });
+
+    const [editingParameter, setEditingParameter] = useState<Parameter | null>(null);
+    const [showParameterForm, setShowParameterForm] = useState(false);
+    const [deleteParameterTarget, setDeleteParameterTarget] = useState<Parameter | null>(null);
+
+    const [editingType, setEditingType] = useState<ParameterType | null>(null);
+    const [showTypeForm, setShowTypeForm] = useState(false);
+    const [deleteTypeTarget, setDeleteTypeTarget] = useState<ParameterType | null>(null);
+
+    function startParameterCreate() {
+        setEditingParameter(null);
+        setShowParameterForm(true);
+    }
+
+    function startParameterEdit(parameter: Parameter) {
+        setEditingParameter(parameter);
+        setShowParameterForm(true);
+    }
+
+    function startTypeCreate() {
+        setEditingType(null);
+        setShowTypeForm(true);
+    }
+
+    function startTypeEdit(parameterType: ParameterType) {
+        setEditingType(parameterType);
+        setShowTypeForm(true);
+    }
+
+    const removeParameter = useMutation({
+        mutationFn: (id: string) => apiClient.delete<Parameter>(`/api/parameters/${id}`),
+        onSuccess: async () => {
+            setDeleteParameterTarget(null);
+            toast.success('Parámetro eliminado.');
+            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+        },
+    });
+
+    const toggleActive = useMutation({
+        mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+            apiClient.patch<Parameter>(`/api/parameters/${id}/active`, { active }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
+        },
+    });
+
+    const removeType = useMutation({
+        mutationFn: (id: string) => apiClient.delete<ParameterType>(`/api/parameter-types/${id}`),
+        onSuccess: async () => {
+            setDeleteTypeTarget(null);
+            toast.success('Tipo de parámetro eliminado.');
+            await queryClient.invalidateQueries({ queryKey: parameterTypesQueryKey });
+        },
+    });
+
+    function typeName(parameterTypeId: string) {
+        return types?.find((type) => type.id === parameterTypeId)?.name ?? parameterTypeId;
+    }
+
+    return (
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Parámetros' }]}>
+            <div>
+                <h1 className="text-2xl font-semibold text-foreground">Parámetros</h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                    Gestiona los parámetros operativos y los tipos que definen su estructura.
+                </p>
+            </div>
+
+            <Tabs defaultValue="parameters">
+                <TabsList>
+                    <TabsTrigger value="parameters">Parámetros</TabsTrigger>
+                    <TabsTrigger value="parameter-types">Tipos de parámetro</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="parameters" className="flex flex-col gap-4">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div className="grid max-w-xs gap-2">
+                            <Label htmlFor="filter-type">Filtrar por tipo</Label>
+                            <Select
+                                value={filterTypeId || ALL_TYPES}
+                                onValueChange={(value) => setFilterTypeId(value === ALL_TYPES ? '' : value)}
+                            >
+                                <SelectTrigger id="filter-type" className="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ALL_TYPES}>Todos los tipos</SelectItem>
+                                    {types?.map((type) => (
+                                        <SelectItem key={type.id} value={type.id}>
+                                            {type.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button onClick={startParameterCreate}>
+                            <Plus />
+                            Crear parámetro
+                        </Button>
+                    </div>
+
+                    <Dialog open={showParameterForm} onOpenChange={setShowParameterForm}>
+                        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                            <ParameterForm
+                                parameter={editingParameter ?? undefined}
+                                parameterTypes={types}
+                                defaultParameterTypeId={filterTypeId}
+                                onDone={() => setShowParameterForm(false)}
+                            />
+                        </DialogContent>
+                    </Dialog>
+
+                    {parametersError && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(parametersError as ApiError).message ?? 'No se pudieron cargar los parámetros.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {isParametersPending && (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    )}
+
+                    {!isParametersPending && (!parameters || parameters.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay parámetros.</p>
+                    )}
+
+                    {!!parameters?.length && (
+                        <div className="rounded-lg border border-border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Código</TableHead>
+                                        <TableHead>Nombre</TableHead>
+                                        <TableHead>Tipo</TableHead>
+                                        <TableHead>Estado</TableHead>
+                                        <TableHead className="text-right">Acciones</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                    {parameters.map((parameter) => (
+                                        <MotionTableRow variants={rowFade} key={parameter.id}>
+                                            <TableCell className="font-mono text-xs">{parameter.code}</TableCell>
+                                            <TableCell>{parameter.name}</TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {typeName(parameter.parameterTypeId)}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
+                                                    <button
+                                                        type="button"
+                                                        disabled={toggleActive.isPending}
+                                                        onClick={() =>
+                                                            toggleActive.mutate({
+                                                                id: parameter.id,
+                                                                active: !parameter.active,
+                                                            })
+                                                        }
+                                                    >
+                                                        {parameter.active ? 'Activo' : 'Inactivo'}
+                                                    </button>
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    onClick={() => startParameterEdit(parameter)}
+                                                >
+                                                    <Pencil />
+                                                    <span className="sr-only">Editar</span>
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    className="text-destructive hover:text-destructive"
+                                                    onClick={() => setDeleteParameterTarget(parameter)}
+                                                >
+                                                    <Trash2 />
+                                                    <span className="sr-only">Eliminar</span>
+                                                </Button>
+                                            </TableCell>
+                                        </MotionTableRow>
+                                    ))}
+                                </MotionTableBody>
+                            </Table>
+                        </div>
+                    )}
+
+                    <AlertDialog
+                        open={!!deleteParameterTarget}
+                        onOpenChange={(open) => !open && setDeleteParameterTarget(null)}
+                    >
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>¿Eliminar {deleteParameterTarget?.name}?</AlertDialogTitle>
+                                <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction
+                                    disabled={removeParameter.isPending}
+                                    onClick={() => deleteParameterTarget && removeParameter.mutate(deleteParameterTarget.id)}
+                                >
+                                    {removeParameter.isPending ? 'Eliminando…' : 'Eliminar'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </TabsContent>
+
+                <TabsContent value="parameter-types" className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground">
+                            Los tipos definen la estructura de los parámetros que los usan.
+                        </p>
+                        <Button onClick={startTypeCreate}>
+                            <Plus />
+                            Crear tipo
+                        </Button>
+                    </div>
+
+                    <Dialog open={showTypeForm} onOpenChange={setShowTypeForm}>
+                        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+                            <ParameterTypeForm parameterType={editingType ?? undefined} onDone={() => setShowTypeForm(false)} />
+                        </DialogContent>
+                    </Dialog>
+
+                    {typesError && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(typesError as ApiError).message ?? 'No se pudieron cargar los tipos de parámetro.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {isTypesPending && (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    )}
+
+                    {!isTypesPending && (!types || types.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            Todavía no hay tipos de parámetro.
+                        </p>
+                    )}
+
+                    {!!types?.length && (
+                        <div className="rounded-lg border border-border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Código</TableHead>
+                                        <TableHead>Nombre</TableHead>
+                                        <TableHead>Atributos</TableHead>
+                                        <TableHead>Sistema</TableHead>
+                                        <TableHead className="text-right">Acciones</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                    {types.map((type) => (
+                                        <MotionTableRow variants={rowFade} key={type.id}>
+                                            <TableCell className="font-mono text-xs">{type.code}</TableCell>
+                                            <TableCell>{type.name}</TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {type.attributeDefinitions.length}
+                                            </TableCell>
+                                            <TableCell>
+                                                {type.isSystem ? <Badge variant="secondary">Sistema</Badge> : '—'}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {!type.isSystem && (
+                                                    <>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            onClick={() => startTypeEdit(type)}
+                                                        >
+                                                            <Pencil />
+                                                            <span className="sr-only">Editar</span>
+                                                        </Button>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            className="text-destructive hover:text-destructive"
+                                                            onClick={() => setDeleteTypeTarget(type)}
+                                                        >
+                                                            <Trash2 />
+                                                            <span className="sr-only">Eliminar</span>
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            </TableCell>
+                                        </MotionTableRow>
+                                    ))}
+                                </MotionTableBody>
+                            </Table>
+                        </div>
+                    )}
+
+                    <AlertDialog open={!!deleteTypeTarget} onOpenChange={(open) => !open && setDeleteTypeTarget(null)}>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>¿Eliminar {deleteTypeTarget?.name}?</AlertDialogTitle>
+                                <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction
+                                    disabled={removeType.isPending}
+                                    onClick={() => deleteTypeTarget && removeType.mutate(deleteTypeTarget.id)}
+                                >
+                                    {removeType.isPending ? 'Eliminando…' : 'Eliminar'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </TabsContent>
+            </Tabs>
+        </AppLayout>
+    );
+}
