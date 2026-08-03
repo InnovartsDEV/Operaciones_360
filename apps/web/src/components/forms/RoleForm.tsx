@@ -4,14 +4,13 @@ import { customStatement } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../../lib/auth-client';
+import { rolesQueryKey } from '../../lib/permissions';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-
-export const rolesQueryKey = ['roles'] as const;
 
 export const RESOURCE_LABELS: Record<string, string> = {
     parameter: 'Parámetros',

@@ -2,6 +2,7 @@ import { redirect } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryOptions } from './session';
 import { isSuperAdmin } from './roles';
+import { activeMemberQueryOptions, resolvePermissions, rolesQueryOptions } from './permissions';
 
 export async function requireSession(queryClient: QueryClient) {
     const session = await queryClient.ensureQueryData(sessionQueryOptions());
@@ -22,6 +23,27 @@ export async function requireSuperAdmin(queryClient: QueryClient) {
 export async function requireActiveOrganization(queryClient: QueryClient) {
     const session = await requireSession(queryClient);
     if (!session.session.activeOrganizationId) {
+        throw redirect({ to: '/organizations' });
+    }
+    return session;
+}
+
+export async function requirePermission(
+    queryClient: QueryClient,
+    resource: string | string[],
+    action?: string,
+) {
+    const session = await requireActiveOrganization(queryClient);
+    const [roles, activeMember] = await Promise.all([
+        queryClient.ensureQueryData(rolesQueryOptions()),
+        queryClient.ensureQueryData(activeMemberQueryOptions()),
+    ]);
+    const granted = resolvePermissions(roles, activeMember?.role);
+    const resources = Array.isArray(resource) ? resource : [resource];
+    const hasAccess = resources.some((r) =>
+        action ? granted.has(`${r}:${action}`) : [...granted].some((key) => key.startsWith(`${r}:`)),
+    );
+    if (!hasAccess) {
         throw redirect({ to: '/organizations' });
     }
     return session;

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { AuditLog } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 
 export const Route = createFileRoute('/audit-log')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, 'auditLog', 'read');
     },
     component: AuditLogPage,
 });

@@ -345,7 +345,7 @@ function SecurityPage() {
         <AppLayout breadcrumbs={[{ label: 'Seguridad' }]}>
             <div className="mx-auto w-full max-w-2xl">
                 <Tabs defaultValue="password">
-                    <TabsList>
+                    <TabsList variant={"line"}>
                         <TabsTrigger value="password">Contraseña</TabsTrigger>
                         <TabsTrigger value="sessions">Sesiones activas</TabsTrigger>
                         <TabsTrigger value="2fa">Verificación en dos pasos</TabsTrigger>

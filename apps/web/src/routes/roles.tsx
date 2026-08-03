@@ -5,9 +5,10 @@ import type { Role } from '@repo/shared';
 import { AlertCircle, Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
+import { rolesQueryKey, usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { RoleForm, rolesQueryKey, RESOURCE_LABELS, ACTION_LABELS } from '../components/forms/RoleForm';
+import { RoleForm, RESOURCE_LABELS, ACTION_LABELS } from '../components/forms/RoleForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -20,7 +21,7 @@ import { Dialog, DialogContent } from '../components/ui/dialog';
 
 export const Route = createFileRoute('/roles')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, 'ac', 'read');
     },
     component: RolesPage,
 });
@@ -61,6 +62,7 @@ function buildPermissionMatrix(roles: Role[] | undefined): PermissionMatrixRow[]
 
 function RolesPage() {
     const queryClient = useQueryClient();
+    const { can } = usePermissions();
     const {
         data: roles,
         isPending,
@@ -94,10 +96,12 @@ function RolesPage() {
                         Editar o borrar roles existentes.
                     </p>
                 </div>
-                <Button onClick={() => setShowForm(true)}>
-                    <Plus />
-                    Crear rol
-                </Button>
+                {can('ac', 'create') && (
+                    <Button onClick={() => setShowForm(true)}>
+                        <Plus />
+                        Crear rol
+                    </Button>
+                )}
             </div>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -125,7 +129,7 @@ function RolesPage() {
 
             {!isPending && !error && (
                 <Tabs defaultValue="roles">
-                    <TabsList>
+                    <TabsList variant={"line"}>
                         <TabsTrigger value="roles">Roles</TabsTrigger>
                         <TabsTrigger value="permissions">Permisos</TabsTrigger>
                     </TabsList>
@@ -154,7 +158,7 @@ function RolesPage() {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell className="whitespace-nowrap">
-                                                    {role.isCustom ? (
+                                                    {role.isCustom && can('role', 'toggleActive') ? (
                                                         <Badge variant={role.active ? 'default' : 'outline'} asChild>
                                                             <button
                                                                 type="button"
@@ -170,7 +174,9 @@ function RolesPage() {
                                                             </button>
                                                         </Badge>
                                                     ) : (
-                                                        <Badge variant="default">Activo</Badge>
+                                                        <Badge variant={role.active ? 'default' : 'outline'}>
+                                                            {role.active ? 'Activo' : 'Inactivo'}
+                                                        </Badge>
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="min-w-64 whitespace-normal">

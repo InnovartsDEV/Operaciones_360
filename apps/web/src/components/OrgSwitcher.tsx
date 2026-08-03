@@ -1,0 +1,143 @@
+import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Organization } from '@repo/shared';
+import { Building2, ChevronsUpDown, Flame, LifeBuoy, Plus, Settings2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { authClient } from '../lib/auth-client';
+import { apiClient } from '../lib/api-client';
+import { switchOrganization } from '../lib/organization';
+import { usePermissions } from '../lib/permissions';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from './ui/sidebar';
+import { Dialog, DialogContent } from './ui/dialog';
+import { OrganizationForm } from './forms/OrganizationForm';
+
+export function OrgSwitcher() {
+    const { isMobile } = useSidebar();
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const { isSuperAdmin } = usePermissions();
+    const { data: activeOrganization } = authClient.useActiveOrganization();
+    const { data: organizations } = authClient.useListOrganizations();
+    const { data: supportOrganizations } = useQuery({
+        queryKey: ['admin-organizations'],
+        queryFn: () => apiClient.get<Organization[]>('/api/admin/organizations'),
+        enabled: isSuperAdmin,
+    });
+    const [showCreate, setShowCreate] = useState(false);
+
+    const memberOrgIds = new Set((organizations ?? []).map((org) => org.id));
+    const supportOnlyOrganizations = (supportOrganizations ?? []).filter((org) => !memberOrgIds.has(org.id));
+
+    const switchMutation = useMutation({
+        mutationFn: (variables: { organizationId: string; support?: boolean }) =>
+            switchOrganization(queryClient, variables),
+        onError: (error) => {
+            toast.error((error as { message?: string }).message ?? 'No se pudo cambiar de organización.');
+        },
+    });
+
+    return (
+        <>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <SidebarMenuButton size="lg">
+                                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                                    <Flame className="size-4" aria-hidden="true" />
+                                </div>
+                                <div className="flex min-w-0 flex-col">
+                                    <span className="truncate text-sm font-semibold text-foreground">
+                                        {activeOrganization?.name ?? 'Elegir organización'}
+                                    </span>
+                                    <span className="truncate text-xs text-muted-foreground">Panel operativo</span>
+                                </div>
+                                <ChevronsUpDown className="ml-auto" />
+                            </SidebarMenuButton>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
+                            align="start"
+                            side={isMobile ? 'bottom' : 'right'}
+                        >
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">
+                                Organizaciones
+                            </DropdownMenuLabel>
+                            <DropdownMenuGroup>
+                                {organizations?.map((org) => (
+                                    <DropdownMenuItem
+                                        key={org.id}
+                                        disabled={switchMutation.isPending}
+                                        onSelect={() => switchMutation.mutate({ organizationId: org.id })}
+                                    >
+                                        <Building2 />
+                                        <span className="truncate">{org.name}</span>
+                                        {org.id === activeOrganization?.id && (
+                                            <span className="ml-auto text-xs text-muted-foreground">Activa</span>
+                                        )}
+                                    </DropdownMenuItem>
+                                ))}
+                                {!organizations?.length && (
+                                    <DropdownMenuItem disabled>Sin organizaciones</DropdownMenuItem>
+                                )}
+                            </DropdownMenuGroup>
+
+                            {isSuperAdmin && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                        <LifeBuoy className="size-3.5" aria-hidden="true" />
+                                        Modo soporte
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuGroup className="max-h-64 overflow-y-auto">
+                                        {supportOnlyOrganizations.map((org) => (
+                                            <DropdownMenuItem
+                                                key={org.id}
+                                                disabled={switchMutation.isPending}
+                                                onSelect={() =>
+                                                    switchMutation.mutate({ organizationId: org.id, support: true })
+                                                }
+                                            >
+                                                <Building2 />
+                                                <span className="truncate">{org.name}</span>
+                                            </DropdownMenuItem>
+                                        ))}
+                                        {!supportOnlyOrganizations.length && (
+                                            <DropdownMenuItem disabled>No hay otras organizaciones</DropdownMenuItem>
+                                        )}
+                                    </DropdownMenuGroup>
+                                </>
+                            )}
+
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => setShowCreate(true)}>
+                                <Plus />
+                                Crear organización
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => navigate({ to: '/organizations' })}>
+                                <Settings2 />
+                                Gestionar organizaciones
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </SidebarMenuItem>
+            </SidebarMenu>
+
+            <Dialog open={showCreate} onOpenChange={setShowCreate}>
+                <DialogContent>
+                    <OrganizationForm onDone={() => setShowCreate(false)} />
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}

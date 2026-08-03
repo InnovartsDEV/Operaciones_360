@@ -5,7 +5,8 @@ import type { DisposalSite } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
+import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { DisposalSiteForm, disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { Button } from '../components/ui/button';
@@ -29,13 +30,14 @@ import {
 
 export const Route = createFileRoute('/disposal-sites')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, 'disposalSite');
     },
     component: DisposalSitesPage,
 });
 
 function DisposalSitesPage() {
     const queryClient = useQueryClient();
+    const { can } = usePermissions();
     const {
         data: sites,
         isPending,
@@ -83,10 +85,12 @@ function DisposalSitesPage() {
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Sitios de disposición' }]}>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Sitios de disposición final</h1>
-                <Button onClick={startCreate}>
-                    <Plus />
-                    Crear sitio
-                </Button>
+                {can('disposalSite', 'create') && (
+                    <Button onClick={startCreate}>
+                        <Plus />
+                        Crear sitio
+                    </Button>
+                )}
             </div>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -141,32 +145,42 @@ function DisposalSitesPage() {
                                         {site.capacity ?? '—'}
                                     </TableCell>
                                     <TableCell>
-                                        <Badge variant={site.active ? 'default' : 'outline'} asChild>
-                                            <button
-                                                type="button"
-                                                disabled={toggleActive.isPending}
-                                                onClick={() =>
-                                                    toggleActive.mutate({ id: site.id, active: !site.active })
-                                                }
-                                            >
+                                        {can('disposalSite', 'toggleActive') ? (
+                                            <Badge variant={site.active ? 'default' : 'outline'} asChild>
+                                                <button
+                                                    type="button"
+                                                    disabled={toggleActive.isPending}
+                                                    onClick={() =>
+                                                        toggleActive.mutate({ id: site.id, active: !site.active })
+                                                    }
+                                                >
+                                                    {site.active ? 'Activo' : 'Inactivo'}
+                                                </button>
+                                            </Badge>
+                                        ) : (
+                                            <Badge variant={site.active ? 'default' : 'outline'}>
                                                 {site.active ? 'Activo' : 'Inactivo'}
-                                            </button>
-                                        </Badge>
+                                            </Badge>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(site)}>
-                                            <Pencil />
-                                            <span className="sr-only">Editar</span>
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            className="text-destructive hover:text-destructive"
-                                            onClick={() => setDeleteTarget(site)}
-                                        >
-                                            <Trash2 />
-                                            <span className="sr-only">Eliminar</span>
-                                        </Button>
+                                        {can('disposalSite', 'update') && (
+                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(site)}>
+                                                <Pencil />
+                                                <span className="sr-only">Editar</span>
+                                            </Button>
+                                        )}
+                                        {can('disposalSite', 'delete') && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                className="text-destructive hover:text-destructive"
+                                                onClick={() => setDeleteTarget(site)}
+                                            >
+                                                <Trash2 />
+                                                <span className="sr-only">Eliminar</span>
+                                            </Button>
+                                        )}
                                     </TableCell>
                                 </MotionTableRow>
                             ))}

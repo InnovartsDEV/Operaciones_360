@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Plus } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
-import { sessionQueryKey } from '../lib/session';
+import { switchOrganization } from '../lib/organization';
 import { requireSession } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { OrganizationForm } from '../components/forms/OrganizationForm';
@@ -31,13 +31,7 @@ function OrganizationsPage() {
     const [showForm, setShowForm] = useState(false);
 
     const setActive = useMutation({
-        mutationFn: async (organizationId: string) => {
-            const { error } = await authClient.organization.setActive({ organizationId });
-            if (error) throw error;
-        },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-        },
+        mutationFn: (organizationId: string) => switchOrganization(queryClient, { organizationId }),
     });
 
     const switchError = setActive.error as { message?: string } | null;

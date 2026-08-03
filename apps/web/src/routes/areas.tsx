@@ -5,7 +5,8 @@ import type { Area, Member } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
+import { usePermissions } from '../lib/permissions';
 import { authClient } from '../lib/auth-client';
 import { AppLayout } from '../components/AppLayout';
 import { AreaForm, areasQueryKey } from '../components/forms/AreaForm';
@@ -32,13 +33,14 @@ import {
 
 export const Route = createFileRoute('/areas')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, 'area');
     },
     component: AreasPage,
 });
 
 function AreasPage() {
     const queryClient = useQueryClient();
+    const { can } = usePermissions();
     const membersQueryKey = ['members'] as const;
     const {
         data: areas,
@@ -106,14 +108,16 @@ function AreasPage() {
                 <div className="flex items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground">Áreas</h1>
                     <div className="flex items-center gap-2">
-                        <TabsList>
+                        <TabsList variant="line" >
                             <TabsTrigger value="table">Tabla</TabsTrigger>
                             <TabsTrigger value="chart">Organigrama</TabsTrigger>
                         </TabsList>
-                        <Button onClick={startCreate}>
-                            <Plus />
-                            Crear área
-                        </Button>
+                        {can('area', 'create') && (
+                            <Button onClick={startCreate}>
+                                <Plus />
+                                Crear área
+                            </Button>
+                        )}
                     </div>
                 </div>
 
@@ -144,83 +148,93 @@ function AreasPage() {
                     )}
                 </TabsContent>
 
-            <TabsContent value="table">
-                {listError && (
-                    <Alert variant="destructive">
-                        <AlertCircle />
-                        <AlertDescription>
-                            {(listError as ApiError).message ?? 'No se pudieron cargar las áreas.'}
-                        </AlertDescription>
-                    </Alert>
-                )}
+                <TabsContent value="table">
+                    {listError && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(listError as ApiError).message ?? 'No se pudieron cargar las áreas.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
 
-                {isPending && (
-                    <div className="flex flex-col gap-2">
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-10 w-full" />
-                    </div>
-                )}
+                    {isPending && (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    )}
 
-                {!isPending && (!areas || areas.length === 0) && (
-                    <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay áreas.</p>
-                )}
+                    {!isPending && (!areas || areas.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay áreas.</p>
+                    )}
 
-                {!!areas?.length && (
-                    <div className="rounded-lg border border-border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Código</TableHead>
-                                    <TableHead>Nombre</TableHead>
-                                    <TableHead>Descripción</TableHead>
-                                    <TableHead>Estado</TableHead>
-                                    <TableHead className="text-right">Acciones</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                                {areas.map((area) => (
-                                    <MotionTableRow variants={rowFade} key={area.id}>
-                                        <TableCell className="font-mono text-xs">{area.code}</TableCell>
-                                        <TableCell>{area.name}</TableCell>
-                                        <TableCell className="text-muted-foreground">
-                                            {area.description ?? '—'}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant={area.active ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({ id: area.id, active: !area.active })
-                                                    }
-                                                >
-                                                    {area.active ? 'Activa' : 'Inactiva'}
-                                                </button>
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(area)}>
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(area)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        </TableCell>
-                                    </MotionTableRow>
-                                ))}
-                            </MotionTableBody>
-                        </Table>
-                    </div>
-                )}
-            </TabsContent>
+                    {!!areas?.length && (
+                        <div className="rounded-lg border border-border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Código</TableHead>
+                                        <TableHead>Nombre</TableHead>
+                                        <TableHead>Descripción</TableHead>
+                                        <TableHead>Estado</TableHead>
+                                        <TableHead className="text-right">Acciones</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                    {areas.map((area) => (
+                                        <MotionTableRow variants={rowFade} key={area.id}>
+                                            <TableCell className="font-mono text-xs">{area.code}</TableCell>
+                                            <TableCell>{area.name}</TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {area.description ?? '—'}
+                                            </TableCell>
+                                            <TableCell>
+                                                {can('area', 'toggleActive') ? (
+                                                    <Badge variant={area.active ? 'default' : 'outline'} asChild>
+                                                        <button
+                                                            type="button"
+                                                            disabled={toggleActive.isPending}
+                                                            onClick={() =>
+                                                                toggleActive.mutate({ id: area.id, active: !area.active })
+                                                            }
+                                                        >
+                                                            {area.active ? 'Activa' : 'Inactiva'}
+                                                        </button>
+                                                    </Badge>
+                                                ) : (
+                                                    <Badge variant={area.active ? 'default' : 'outline'}>
+                                                        {area.active ? 'Activa' : 'Inactiva'}
+                                                    </Badge>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {can('area', 'update') && (
+                                                    <Button variant="ghost" size="icon-sm" onClick={() => startEdit(area)}>
+                                                        <Pencil />
+                                                        <span className="sr-only">Editar</span>
+                                                    </Button>
+                                                )}
+                                                {can('area', 'delete') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-destructive hover:text-destructive"
+                                                        onClick={() => setDeleteTarget(area)}
+                                                    >
+                                                        <Trash2 />
+                                                        <span className="sr-only">Eliminar</span>
+                                                    </Button>
+                                                )}
+                                            </TableCell>
+                                        </MotionTableRow>
+                                    ))}
+                                </MotionTableBody>
+                            </Table>
+                        </div>
+                    )}
+                </TabsContent>
             </Tabs>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

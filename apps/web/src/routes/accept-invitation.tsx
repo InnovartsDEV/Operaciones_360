@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { AlertCircle, CheckCircle2, Mail, UserPlus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
-import { sessionQueryKey } from '../lib/session';
+import { switchOrganization } from '../lib/organization';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Button } from '../components/ui/button';
@@ -54,9 +54,8 @@ function AcceptInvitationPage() {
         onSuccess: async (data) => {
             const orgId = (data as { member?: { organizationId?: string } } | undefined)?.member?.organizationId;
             if (orgId) {
-                await authClient.organization.setActive({ organizationId: orgId });
+                await switchOrganization(queryClient, { organizationId: orgId });
             }
-            await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
             await navigate({ to: '/organizations' });
         },
         onError: (err) => {

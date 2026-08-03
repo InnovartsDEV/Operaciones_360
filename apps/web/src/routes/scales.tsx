@@ -5,7 +5,8 @@ import type { Scale, DisposalSite } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
+import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { ScaleForm, scalesQueryKey } from '../components/forms/ScaleForm';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
@@ -30,13 +31,14 @@ import {
 
 export const Route = createFileRoute('/scales')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, 'scale');
     },
     component: ScalesPage,
 });
 
 function ScalesPage() {
     const queryClient = useQueryClient();
+    const { can } = usePermissions();
     const {
         data: scales,
         isPending,
@@ -91,10 +93,12 @@ function ScalesPage() {
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Básculas' }]}>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Básculas</h1>
-                <Button onClick={startCreate}>
-                    <Plus />
-                    Crear báscula
-                </Button>
+                {can('scale', 'create') && (
+                    <Button onClick={startCreate}>
+                        <Plus />
+                        Crear báscula
+                    </Button>
+                )}
             </div>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -153,32 +157,42 @@ function ScalesPage() {
                                         {scale.maxCapacity ?? '—'}
                                     </TableCell>
                                     <TableCell>
-                                        <Badge variant={scale.active ? 'default' : 'outline'} asChild>
-                                            <button
-                                                type="button"
-                                                disabled={toggleActive.isPending}
-                                                onClick={() =>
-                                                    toggleActive.mutate({ id: scale.id, active: !scale.active })
-                                                }
-                                            >
+                                        {can('scale', 'toggleActive') ? (
+                                            <Badge variant={scale.active ? 'default' : 'outline'} asChild>
+                                                <button
+                                                    type="button"
+                                                    disabled={toggleActive.isPending}
+                                                    onClick={() =>
+                                                        toggleActive.mutate({ id: scale.id, active: !scale.active })
+                                                    }
+                                                >
+                                                    {scale.active ? 'Activa' : 'Inactiva'}
+                                                </button>
+                                            </Badge>
+                                        ) : (
+                                            <Badge variant={scale.active ? 'default' : 'outline'}>
                                                 {scale.active ? 'Activa' : 'Inactiva'}
-                                            </button>
-                                        </Badge>
+                                            </Badge>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(scale)}>
-                                            <Pencil />
-                                            <span className="sr-only">Editar</span>
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            className="text-destructive hover:text-destructive"
-                                            onClick={() => setDeleteTarget(scale)}
-                                        >
-                                            <Trash2 />
-                                            <span className="sr-only">Eliminar</span>
-                                        </Button>
+                                        {can('scale', 'update') && (
+                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(scale)}>
+                                                <Pencil />
+                                                <span className="sr-only">Editar</span>
+                                            </Button>
+                                        )}
+                                        {can('scale', 'delete') && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                className="text-destructive hover:text-destructive"
+                                                onClick={() => setDeleteTarget(scale)}
+                                            >
+                                                <Trash2 />
+                                                <span className="sr-only">Eliminar</span>
+                                            </Button>
+                                        )}
                                     </TableCell>
                                 </MotionTableRow>
                             ))}

@@ -6,11 +6,11 @@ import { AlertCircle, Mail, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../lib/auth-client';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
+import { rolesQueryKey, usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { InviteMemberForm } from '../components/forms/InviteMemberForm';
 import { AddMemberForm } from '../components/forms/AddMemberForm';
-import { rolesQueryKey } from '../components/forms/RoleForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -33,7 +33,7 @@ import {
 
 export const Route = createFileRoute('/members')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, ['member', 'invitation']);
     },
     component: MembersPage,
 });
@@ -54,6 +54,8 @@ function errorMessage(error: unknown) {
 function MembersPage() {
     const queryClient = useQueryClient();
     const { data: activeOrganization } = authClient.useActiveOrganization();
+    const { data: session } = authClient.useSession();
+    const { can } = usePermissions();
     const organizationId = activeOrganization?.id;
 
     const {
@@ -70,6 +72,7 @@ function MembersPage() {
         queryFn: () => apiClient.get<Role[]>('/api/roles'),
     });
     const assignableRoles = roles?.filter((role) => role.active);
+    const canSeeInvitations = can('invitation', 'create') || can('invitation', 'cancel');
 
     const { data: invitations } = useQuery({
         queryKey: ['invitations'],
@@ -80,7 +83,7 @@ function MembersPage() {
             if (error) throw error;
             return data as unknown as Invitation[];
         },
-        enabled: !!organizationId,
+        enabled: !!organizationId && canSeeInvitations,
     });
 
     const [showInvite, setShowInvite] = useState(false);
@@ -143,14 +146,18 @@ function MembersPage() {
                     </p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setShowAdd(true)}>
-                        <UserPlus />
-                        Agregar miembro
-                    </Button>
-                    <Button onClick={() => setShowInvite(true)}>
-                        <Mail />
-                        Invitar miembro
-                    </Button>
+                    {can('member', 'create') && (
+                        <Button variant="outline" onClick={() => setShowAdd(true)}>
+                            <UserPlus />
+                            Agregar miembro
+                        </Button>
+                    )}
+                    {can('invitation', 'create') && (
+                        <Button onClick={() => setShowInvite(true)}>
+                            <Mail />
+                            Invitar miembro
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -190,16 +197,18 @@ function MembersPage() {
                                             {new Date(invitation.createdAt).toLocaleDateString()}
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                disabled={cancelInvitation.isPending}
-                                                onClick={() => cancelInvitation.mutate(invitation.id)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Cancelar invitación</span>
-                                            </Button>
+                                            {can('invitation', 'cancel') && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    className="text-destructive hover:text-destructive"
+                                                    disabled={cancelInvitation.isPending}
+                                                    onClick={() => cancelInvitation.mutate(invitation.id)}
+                                                >
+                                                    <Trash2 />
+                                                    <span className="sr-only">Cancelar invitación</span>
+                                                </Button>
+                                            )}
                                         </TableCell>
                                     </MotionTableRow>
                                 ))}
@@ -243,46 +252,55 @@ function MembersPage() {
                             </TableRow>
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {members.map((member) => (
+                            {members.map((member) => {
+                                const isSelf = member.userId === session?.user.id;
+                                return (
                                 <MotionTableRow variants={rowFade} key={member.id}>
                                     <TableCell>{member.user.name}</TableCell>
                                     <TableCell className="text-muted-foreground">{member.user.email}</TableCell>
                                     <TableCell>
-                                        <Select
-                                            value={member.role}
-                                            onValueChange={(role) =>
-                                                changeRole.mutate({ memberId: member.id, role })
-                                            }
-                                            disabled={changeRole.isPending}
-                                        >
-                                            <SelectTrigger size="sm" className="w-36">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {assignableRoles?.map((item) => (
-                                                    <SelectItem key={item.name} value={item.name}>
-                                                        {item.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        {!isSelf && can('member', 'update') ? (
+                                            <Select
+                                                value={member.role}
+                                                onValueChange={(role) =>
+                                                    changeRole.mutate({ memberId: member.id, role })
+                                                }
+                                                disabled={changeRole.isPending}
+                                            >
+                                                <SelectTrigger size="sm" className="w-36">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {assignableRoles?.map((item) => (
+                                                        <SelectItem key={item.name} value={item.name}>
+                                                            {item.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        ) : (
+                                            <Badge variant="secondary">{member.role}</Badge>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {new Date(member.createdAt).toLocaleDateString()}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            className="text-destructive hover:text-destructive"
-                                            onClick={() => setRemoveTarget(member)}
-                                        >
-                                            <Trash2 />
-                                            <span className="sr-only">Eliminar miembro</span>
-                                        </Button>
+                                        {!isSelf && can('member', 'delete') && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                className="text-destructive hover:text-destructive"
+                                                onClick={() => setRemoveTarget(member)}
+                                            >
+                                                <Trash2 />
+                                                <span className="sr-only">Eliminar miembro</span>
+                                            </Button>
+                                        )}
                                     </TableCell>
                                 </MotionTableRow>
-                            ))}
+                                );
+                            })}
                         </MotionTableBody>
                     </Table>
                 </div>

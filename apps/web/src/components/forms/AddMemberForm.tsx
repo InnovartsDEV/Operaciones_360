@@ -67,7 +67,7 @@ export function AddMemberForm({
 
     return (
         <Tabs defaultValue="existing">
-            <TabsList>
+            <TabsList variant={"line"}>
                 <TabsTrigger value="existing">Usuarios existentes</TabsTrigger>
                 <TabsTrigger value="new">Crear cuenta nueva</TabsTrigger>
             </TabsList>

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../../lib/auth-client';
-import { sessionQueryKey } from '../../lib/session';
+import { switchOrganization } from '../../lib/organization';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -31,10 +31,9 @@ export function OrganizationForm({ onDone }: { onDone: () => void }) {
         onSuccess: async (data) => {
             setName('');
             if (data) {
-                await authClient.organization.setActive({ organizationId: data.id });
+                await switchOrganization(queryClient, { organizationId: data.id });
             }
             toast.success('Organización creada.');
-            await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
             onDone();
         },
     });

@@ -5,7 +5,8 @@ import type { Zone } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
+import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { ZoneForm, zonesQueryKey } from '../components/forms/ZoneForm';
 import { Button } from '../components/ui/button';
@@ -29,13 +30,14 @@ import {
 
 export const Route = createFileRoute('/zones')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, 'zone');
     },
     component: ZonesPage,
 });
 
 function ZonesPage() {
     const queryClient = useQueryClient();
+    const { can } = usePermissions();
     const {
         data: zones,
         isPending,
@@ -83,10 +85,12 @@ function ZonesPage() {
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Zonas' }]}>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Zonas y sectores</h1>
-                <Button onClick={startCreate}>
-                    <Plus />
-                    Crear zona
-                </Button>
+                {can('zone', 'create') && (
+                    <Button onClick={startCreate}>
+                        <Plus />
+                        Crear zona
+                    </Button>
+                )}
             </div>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -137,32 +141,42 @@ function ZonesPage() {
                                         {zone.description ?? '—'}
                                     </TableCell>
                                     <TableCell>
-                                        <Badge variant={zone.active ? 'default' : 'outline'} asChild>
-                                            <button
-                                                type="button"
-                                                disabled={toggleActive.isPending}
-                                                onClick={() =>
-                                                    toggleActive.mutate({ id: zone.id, active: !zone.active })
-                                                }
-                                            >
+                                        {can('zone', 'toggleActive') ? (
+                                            <Badge variant={zone.active ? 'default' : 'outline'} asChild>
+                                                <button
+                                                    type="button"
+                                                    disabled={toggleActive.isPending}
+                                                    onClick={() =>
+                                                        toggleActive.mutate({ id: zone.id, active: !zone.active })
+                                                    }
+                                                >
+                                                    {zone.active ? 'Activa' : 'Inactiva'}
+                                                </button>
+                                            </Badge>
+                                        ) : (
+                                            <Badge variant={zone.active ? 'default' : 'outline'}>
                                                 {zone.active ? 'Activa' : 'Inactiva'}
-                                            </button>
-                                        </Badge>
+                                            </Badge>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(zone)}>
-                                            <Pencil />
-                                            <span className="sr-only">Editar</span>
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            className="text-destructive hover:text-destructive"
-                                            onClick={() => setDeleteTarget(zone)}
-                                        >
-                                            <Trash2 />
-                                            <span className="sr-only">Eliminar</span>
-                                        </Button>
+                                        {can('zone', 'update') && (
+                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(zone)}>
+                                                <Pencil />
+                                                <span className="sr-only">Editar</span>
+                                            </Button>
+                                        )}
+                                        {can('zone', 'delete') && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                className="text-destructive hover:text-destructive"
+                                                onClick={() => setDeleteTarget(zone)}
+                                            >
+                                                <Trash2 />
+                                                <span className="sr-only">Eliminar</span>
+                                            </Button>
+                                        )}
                                     </TableCell>
                                 </MotionTableRow>
                             ))}

@@ -5,7 +5,8 @@ import type { Parameter, ParameterType } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
+import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { ParameterForm } from '../components/forms/ParameterForm';
 import { ParameterTypeForm, parameterTypesQueryKey } from '../components/forms/ParameterTypeForm';
@@ -33,7 +34,7 @@ import {
 
 export const Route = createFileRoute('/parameters')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, ['parameter', 'parameterType']);
     },
     component: ParametersPage,
 });
@@ -46,6 +47,7 @@ function parametersQueryKey(parameterTypeId: string) {
 
 function ParametersPage() {
     const queryClient = useQueryClient();
+    const { can } = usePermissions();
     const [filterTypeId, setFilterTypeId] = useState('');
 
     const {
@@ -138,7 +140,7 @@ function ParametersPage() {
             </div>
 
             <Tabs defaultValue="parameters">
-                <TabsList>
+                <TabsList variant={"line"}>
                     <TabsTrigger value="parameters">Parámetros</TabsTrigger>
                     <TabsTrigger value="parameter-types">Tipos de parámetro</TabsTrigger>
                 </TabsList>
@@ -164,10 +166,12 @@ function ParametersPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Button onClick={startParameterCreate}>
-                            <Plus />
-                            Crear parámetro
-                        </Button>
+                        {can('parameter', 'create') && (
+                            <Button onClick={startParameterCreate}>
+                                <Plus />
+                                Crear parámetro
+                            </Button>
+                        )}
                     </div>
 
                     <Dialog open={showParameterForm} onOpenChange={setShowParameterForm}>
@@ -223,39 +227,49 @@ function ParametersPage() {
                                                 {typeName(parameter.parameterTypeId)}
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
-                                                    <button
-                                                        type="button"
-                                                        disabled={toggleActive.isPending}
-                                                        onClick={() =>
-                                                            toggleActive.mutate({
-                                                                id: parameter.id,
-                                                                active: !parameter.active,
-                                                            })
-                                                        }
-                                                    >
+                                                {can('parameter', 'toggleActive') ? (
+                                                    <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
+                                                        <button
+                                                            type="button"
+                                                            disabled={toggleActive.isPending}
+                                                            onClick={() =>
+                                                                toggleActive.mutate({
+                                                                    id: parameter.id,
+                                                                    active: !parameter.active,
+                                                                })
+                                                            }
+                                                        >
+                                                            {parameter.active ? 'Activo' : 'Inactivo'}
+                                                        </button>
+                                                    </Badge>
+                                                ) : (
+                                                    <Badge variant={parameter.active ? 'default' : 'outline'}>
                                                         {parameter.active ? 'Activo' : 'Inactivo'}
-                                                    </button>
-                                                </Badge>
+                                                    </Badge>
+                                                )}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-sm"
-                                                    onClick={() => startParameterEdit(parameter)}
-                                                >
-                                                    <Pencil />
-                                                    <span className="sr-only">Editar</span>
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-sm"
-                                                    className="text-destructive hover:text-destructive"
-                                                    onClick={() => setDeleteParameterTarget(parameter)}
-                                                >
-                                                    <Trash2 />
-                                                    <span className="sr-only">Eliminar</span>
-                                                </Button>
+                                                {can('parameter', 'update') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        onClick={() => startParameterEdit(parameter)}
+                                                    >
+                                                        <Pencil />
+                                                        <span className="sr-only">Editar</span>
+                                                    </Button>
+                                                )}
+                                                {can('parameter', 'delete') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-destructive hover:text-destructive"
+                                                        onClick={() => setDeleteParameterTarget(parameter)}
+                                                    >
+                                                        <Trash2 />
+                                                        <span className="sr-only">Eliminar</span>
+                                                    </Button>
+                                                )}
                                             </TableCell>
                                         </MotionTableRow>
                                     ))}
@@ -291,10 +305,12 @@ function ParametersPage() {
                         <p className="text-sm text-muted-foreground">
                             Los tipos definen la estructura de los parámetros que los usan.
                         </p>
-                        <Button onClick={startTypeCreate}>
-                            <Plus />
-                            Crear tipo
-                        </Button>
+                        {can('parameterType', 'create') && (
+                            <Button onClick={startTypeCreate}>
+                                <Plus />
+                                Crear tipo
+                            </Button>
+                        )}
                     </div>
 
                     <Dialog open={showTypeForm} onOpenChange={setShowTypeForm}>
@@ -350,26 +366,26 @@ function ParametersPage() {
                                                 {type.isSystem ? <Badge variant="secondary">Sistema</Badge> : '—'}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                {!type.isSystem && (
-                                                    <>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            onClick={() => startTypeEdit(type)}
-                                                        >
-                                                            <Pencil />
-                                                            <span className="sr-only">Editar</span>
-                                                        </Button>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            className="text-destructive hover:text-destructive"
-                                                            onClick={() => setDeleteTypeTarget(type)}
-                                                        >
-                                                            <Trash2 />
-                                                            <span className="sr-only">Eliminar</span>
-                                                        </Button>
-                                                    </>
+                                                {!type.isSystem && can('parameterType', 'update') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        onClick={() => startTypeEdit(type)}
+                                                    >
+                                                        <Pencil />
+                                                        <span className="sr-only">Editar</span>
+                                                    </Button>
+                                                )}
+                                                {!type.isSystem && can('parameterType', 'delete') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-destructive hover:text-destructive"
+                                                        onClick={() => setDeleteTypeTarget(type)}
+                                                    >
+                                                        <Trash2 />
+                                                        <span className="sr-only">Eliminar</span>
+                                                    </Button>
                                                 )}
                                             </TableCell>
                                         </MotionTableRow>

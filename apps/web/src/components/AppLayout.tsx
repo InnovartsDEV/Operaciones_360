@@ -1,31 +1,23 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Organization } from '@repo/shared';
-import { toast } from 'sonner';
+import { Link, useRouterState } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { pageFade } from '../lib/motion';
 import {
-    Building2,
     LayoutGrid,
     SlidersHorizontal,
     Users,
     ShieldCheck,
-    Lock,
-    LogOut,
-    Flame,
     History,
-    LifeBuoy,
     UserCog,
     MapPin,
     Warehouse,
     Scale as ScaleIcon,
     Settings,
+    ChevronRight,
 } from 'lucide-react';
-import { authClient } from '../lib/auth-client';
-import { apiClient } from '../lib/api-client';
-import { sessionQueryKey } from '../lib/session';
-import { isSuperAdmin } from '../lib/roles';
+import { usePermissions } from '../lib/permissions';
+import { OrgSwitcher } from './OrgSwitcher';
+import { NavUser } from './NavUser';
 import { ChatWidget } from './chat/ChatWidget';
 import {
     SidebarProvider,
@@ -34,14 +26,16 @@ import {
     SidebarContent,
     SidebarFooter,
     SidebarGroup,
+    SidebarGroupLabel,
+    SidebarGroupContent,
     SidebarMenu,
     SidebarMenuItem,
     SidebarMenuButton,
     SidebarInset,
     SidebarTrigger,
 } from './ui/sidebar';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { Separator } from './ui/separator';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import {
     Breadcrumb,
     BreadcrumbList,
@@ -51,153 +45,127 @@ import {
     BreadcrumbSeparator,
 } from './ui/breadcrumb';
 
-const NAV_LINKS = [
-    { to: '/organizations', label: 'Organizaciones', icon: Building2 },
-    { to: '/areas', label: 'Áreas', icon: LayoutGrid },
-    { to: '/zones', label: 'Zonas', icon: MapPin },
-    { to: '/disposal-sites', label: 'Sitios de disposición', icon: Warehouse },
-    { to: '/scales', label: 'Básculas', icon: ScaleIcon },
-    { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal },
-    { to: '/members', label: 'Miembros', icon: Users },
-    { to: '/roles', label: 'Roles', icon: ShieldCheck },
-    { to: '/audit-log', label: 'Auditoría', icon: History },
-    { to: '/settings/security', label: 'Seguridad', icon: Lock },
-    { to: '/users', label: 'Usuarios', icon: UserCog, superadminOnly: true },
-    { to: '/system-settings', label: 'Parámetros del sistema', icon: Settings, superadminOnly: true },
-] as const;
-
-export type BreadcrumbSegment = {
+type NavLink = {
+    to: string;
     label: string;
-    to?: string;
+    icon: typeof LayoutGrid;
+    resource?: string;
+    superadminOnly?: boolean;
 };
 
-export function AppLayout({
-    children,
-    breadcrumbs,
-}: {
-    children: ReactNode;
-    breadcrumbs: BreadcrumbSegment[];
-}) {
-    const navigate = useNavigate();
-    const queryClient = useQueryClient();
+type NavGroup = {
+    label: string;
+    defaultOpen: boolean;
+    items: NavLink[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
+    {
+        label: 'Operación',
+        defaultOpen: true,
+        items: [
+            { to: '/areas', label: 'Áreas', icon: LayoutGrid, resource: 'area' },
+            { to: '/zones', label: 'Zonas', icon: MapPin, resource: 'zone' },
+            { to: '/disposal-sites', label: 'Sitios de disposición', icon: Warehouse, resource: 'disposalSite' },
+            { to: '/scales', label: 'Básculas', icon: ScaleIcon, resource: 'scale' },
+            { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
+        ],
+    },
+    {
+        label: 'Administración',
+        defaultOpen: true,
+        items: [
+            { to: '/members', label: 'Miembros', icon: Users, resource: 'member' },
+            { to: '/roles', label: 'Roles', icon: ShieldCheck, resource: 'ac' },
+            { to: '/audit-log', label: 'Auditoría', icon: History, resource: 'auditLog' },
+        ],
+    },
+    {
+        label: 'Plataforma',
+        defaultOpen: false,
+        items: [
+            { to: '/users', label: 'Usuarios', icon: UserCog, superadminOnly: true },
+            { to: '/system-settings', label: 'Parámetros del sistema', icon: Settings, superadminOnly: true },
+        ],
+    },
+];
+
+export type BreadcrumbSegment = { label: string; to?: string };
+
+export function AppLayout({ children, breadcrumbs }: { children: ReactNode; breadcrumbs: BreadcrumbSegment[] }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
-    const { data: activeOrganization } = authClient.useActiveOrganization();
-    const { data: session } = authClient.useSession();
-    const superAdmin = isSuperAdmin(session?.user.role);
+    const { canAny, isSuperAdmin } = usePermissions();
 
-    const { data: allOrganizations } = useQuery({
-        queryKey: ['admin-organizations'],
-        queryFn: () => apiClient.get<Organization[]>('/api/admin/organizations'),
-        enabled: superAdmin,
-    });
-
-    const switchSupportOrg = useMutation({
-        mutationFn: async (organizationId: string) => {
-            await apiClient.post(`/api/admin/organizations/${organizationId}/access`);
-            const { error } = await authClient.organization.setActive({ organizationId });
-            if (error) throw error;
-        },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-            toast.success('Cambiaste de organización (modo soporte).');
-            await navigate({ to: '/organizations' });
-        },
-        onError: (error) => {
-            toast.error((error as { message?: string }).message ?? 'No se pudo cambiar de organización.');
-        },
-    });
-
-    async function handleSignOut() {
-        await authClient.signOut();
-        await navigate({ to: '/login' });
-    }
+    const visibleGroups = NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((link) => {
+            if (link.superadminOnly) return isSuperAdmin;
+            if (link.resource) return canAny(link.resource);
+            return true;
+        }),
+    })).filter((group) => group.items.length > 0);
 
     return (
         <SidebarProvider>
             <Sidebar collapsible="icon">
                 <SidebarHeader>
-                    <div className="flex items-center gap-2 px-2 py-1.5">
-                        <Flame className="size-5 shrink-0 text-primary" aria-hidden="true" />
-                        <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-                            <span className="truncate text-sm font-semibold text-foreground">
-                                {activeOrganization?.name ?? 'AuthModule'}
-                            </span>
-                            <span className="truncate text-xs text-muted-foreground">Panel operativo</span>
-                        </div>
-                    </div>
-
-                    {superAdmin && (
-                        <div className="flex flex-col gap-1.5 px-2 pb-1.5 group-data-[collapsible=icon]:hidden">
-                            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                                <LifeBuoy className="size-3.5" aria-hidden="true" />
-                                Modo soporte
-                            </span>
-                            <Select
-                                value={activeOrganization?.id ?? ''}
-                                onValueChange={(organizationId) => switchSupportOrg.mutate(organizationId)}
-                                disabled={switchSupportOrg.isPending}
-                            >
-                                <SelectTrigger size="sm" className="w-full">
-                                    <SelectValue placeholder="Elegir organización" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {allOrganizations?.map((org) => (
-                                        <SelectItem key={org.id} value={org.id}>
-                                            {org.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
+                    <OrgSwitcher />
                 </SidebarHeader>
 
                 <SidebarContent>
-                    <SidebarGroup>
-                        <SidebarMenu>
-                            {NAV_LINKS.filter((link) => !('superadminOnly' in link) || superAdmin).map((link) => {
-                                const isActive = pathname.startsWith(link.to);
-                                return (
-                                    <SidebarMenuItem key={link.to}>
-                                        <SidebarMenuButton asChild isActive={isActive} tooltip={link.label}>
-                                            <Link to={link.to}>
-                                                <link.icon />
-                                                <span>{link.label}</span>
-                                            </Link>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                );
-                            })}
-                        </SidebarMenu>
-                    </SidebarGroup>
+                    {visibleGroups.map((group) => {
+                        const isGroupActive = group.items.some((item) => pathname.startsWith(item.to));
+                        return (
+                            <Collapsible
+                                key={group.label}
+                                defaultOpen={group.defaultOpen || isGroupActive}
+                                className="group/collapsible"
+                            >
+                                <SidebarGroup>
+                                    <SidebarGroupLabel asChild>
+                                        <CollapsibleTrigger className="flex w-full items-center">
+                                            {group.label}
+                                            <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                                        </CollapsibleTrigger>
+                                    </SidebarGroupLabel>
+                                    <CollapsibleContent>
+                                        <SidebarGroupContent>
+                                            <SidebarMenu>
+                                                {group.items.map((link) => {
+                                                    const isActive = pathname.startsWith(link.to);
+                                                    return (
+                                                        <SidebarMenuItem key={link.to}>
+                                                            <SidebarMenuButton
+                                                                asChild
+                                                                isActive={isActive}
+                                                                tooltip={link.label}
+                                                            >
+                                                                <Link to={link.to}>
+                                                                    <link.icon />
+                                                                    <span>{link.label}</span>
+                                                                </Link>
+                                                            </SidebarMenuButton>
+                                                        </SidebarMenuItem>
+                                                    );
+                                                })}
+                                            </SidebarMenu>
+                                        </SidebarGroupContent>
+                                    </CollapsibleContent>
+                                </SidebarGroup>
+                            </Collapsible>
+                        );
+                    })}
                 </SidebarContent>
 
                 <SidebarFooter>
-                    <div className="flex items-center gap-2 px-2 py-1.5 group-data-[collapsible=icon]:hidden">
-                        <div className="flex min-w-0 flex-col">
-                            <span className="truncate text-sm font-medium text-foreground">
-                                {session?.user.name ?? session?.user.email}
-                            </span>
-                            {session?.user.name && (
-                                <span className="truncate text-xs text-muted-foreground">{session.user.email}</span>
-                            )}
-                        </div>
-                    </div>
-                    <SidebarMenu>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton tooltip="Cerrar sesión" onClick={handleSignOut}>
-                                <LogOut />
-                                <span>Cerrar sesión</span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
+                    <NavUser />
                 </SidebarFooter>
             </Sidebar>
 
             <SidebarInset>
                 <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
                     <SidebarTrigger className="-ml-1" />
-                    <Separator orientation="vertical" className="mr-2 cursor-pointer" />
+                    <Separator orientation="vertical" className="mr-2" />
                     <Breadcrumb>
                         <BreadcrumbList>
                             {breadcrumbs.map((segment, index) => {
