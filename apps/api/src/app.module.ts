@@ -14,6 +14,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AreasModule } from './modules/areas/areas.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { UsersModule } from './modules/users/users.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 
@@ -37,6 +38,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     AreasModule,
     RolesModule,
     OrganizationsModule,
+    UsersModule,
     AiModule,
   ],
   controllers: [MeController],

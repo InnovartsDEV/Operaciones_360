@@ -21,6 +21,7 @@ import { Route as ParametersRouteImport } from './routes/parameters'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RolesRouteImport } from './routes/roles'
+import { Route as UsersRouteImport } from './routes/users'
 import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
@@ -85,6 +86,11 @@ const RolesRoute = RolesRouteImport.update({
   path: '/roles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UsersRoute = UsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Verify2faRoute = Verify2faRouteImport.update({
   id: '/verify-2fa',
   path: '/verify-2fa',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -168,6 +177,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/users'
     | '/verify-2fa'
     | '/verify-email'
     | '/settings/security'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/users'
     | '/verify-2fa'
     | '/verify-email'
     | '/settings/security'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/users'
     | '/verify-2fa'
     | '/verify-email'
     | '/settings/security'
@@ -220,6 +232,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RolesRoute: typeof RolesRoute
+  UsersRoute: typeof UsersRoute
   Verify2faRoute: typeof Verify2faRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RolesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/users': {
+      id: '/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify-2fa': {
       id: '/verify-2fa'
       path: '/verify-2fa'
@@ -348,6 +368,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RolesRoute: RolesRoute,
+  UsersRoute: UsersRoute,
   Verify2faRoute: Verify2faRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,

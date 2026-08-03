@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { createAuthMiddleware, APIError } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { twoFactor, username, admin, organization } from 'better-auth/plugins';
 import type { PrismaClient } from '@prisma/client';
@@ -12,12 +13,9 @@ import {
   superadminRole,
 } from './access-control';
 
-/**
- * When a user verifies their email, any organization invitations pending for
- * that email are accepted automatically (member row created, invitation marked
- * accepted). This removes the separate "Aceptar invitación" step from the
- * invite flow: verify email -> already a member.
- */
+const LOGIN_LOCKOUT_THRESHOLD = 5;
+const LOGIN_LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
+
 async function autoAcceptInvitations(
   prisma: PrismaClient,
   user: { id: string; email: string },
@@ -72,6 +70,11 @@ export function createAuth(
       provider: 'postgresql',
     }),
 
+    session: {
+      expiresIn: 30 * 60,
+      updateAge: 5 * 60,
+    },
+
     user: {
       additionalFields: {
         status: {
@@ -105,7 +108,46 @@ export function createAuth(
       },
     },
 
-    hooks: {},
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-in/email') return;
+        const email = (ctx.body as { email?: string })?.email?.toLowerCase();
+        if (!email) return;
+        const user = await prisma.user.findUnique({ where: { email } });
+        if (user?.lockedUntil && user.lockedUntil > new Date()) {
+          throw new APIError('TOO_MANY_REQUESTS', {
+            message:
+              'Cuenta bloqueada temporalmente por demasiados intentos fallidos.',
+          });
+        }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-in/email') return;
+        const email = (ctx.body as { email?: string })?.email?.toLowerCase();
+        if (!email) return;
+        const user = await prisma.user.findUnique({ where: { email } });
+        if (!user) return;
+        const failed = ctx.context.returned instanceof APIError;
+        if (failed) {
+          const count = user.failedLoginCount + 1;
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              failedLoginCount: count,
+              lockedUntil:
+                count >= LOGIN_LOCKOUT_THRESHOLD
+                  ? new Date(Date.now() + LOGIN_LOCKOUT_WINDOW_MS)
+                  : user.lockedUntil,
+            },
+          });
+        } else if (user.failedLoginCount > 0 || user.lockedUntil) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { failedLoginCount: 0, lockedUntil: null },
+          });
+        }
+      }),
+    },
     databaseHooks: {},
 
     plugins: [
@@ -113,10 +155,7 @@ export function createAuth(
         issuer: 'operations360',
       }),
       username(),
-      // Global/system-level role (User.role), separate from org-scoped
-      // Member.role below. Named `superadmin` (not `admin`) so it can't be
-      // confused with the org role of the same name. No self-service UI to
-      // grant it — see CLAUDE.md for how to assign it manually.
+
       admin({
         defaultRole: 'user',
         adminRoles: ['superadmin'],
@@ -126,12 +165,8 @@ export function createAuth(
       organization({
         ac,
         roles: { admin: adminRole, member: memberRole },
-        // The org creator becomes `admin` directly — no separate owner role.
         creatorRole: 'admin',
         dynamicAccessControl: { enabled: true },
-        // Invitations are accepted automatically once the recipient verifies
-        // their email (see autoAcceptInvitations above), so don't gate the
-        // accept endpoint on an already-verified session too.
         requireEmailVerificationOnInvitation: false,
         sendInvitationEmail: async ({ email, id }) => {
           await mailer.sendInvitationEmail(

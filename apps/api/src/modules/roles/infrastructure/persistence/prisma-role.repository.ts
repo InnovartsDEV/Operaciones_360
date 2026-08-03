@@ -8,6 +8,7 @@ interface OrganizationRoleRow {
   organizationId: string;
   role: string;
   permission: string;
+  active: boolean;
 }
 
 @Injectable()
@@ -30,12 +31,21 @@ export class PrismaRoleRepository implements RoleRepositoryPort {
     return row ? this.toDomain(row) : null;
   }
 
+  async setActive(id: string, active: boolean): Promise<Role> {
+    const row = await this.prisma.organizationRole.update({
+      where: { id },
+      data: { active },
+    });
+    return this.toDomain(row);
+  }
+
   private toDomain(row: OrganizationRoleRow): Role {
     return {
       id: row.id,
       organizationId: row.organizationId,
       name: row.role,
       isCustom: true,
+      active: row.active,
       permission: JSON.parse(row.permission) as Record<string, string[]>,
     };
   }

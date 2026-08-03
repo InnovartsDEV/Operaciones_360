@@ -1,10 +1,4 @@
-import {
-  Body,
-  Controller,
-  Req,
-  RequestMethod,
-  Sse,
-} from '@nestjs/common';
+import { Body, Controller, Req, RequestMethod, Sse } from '@nestjs/common';
 import { RequireActiveOrg, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { from, map, Observable } from 'rxjs';

@@ -17,6 +17,7 @@ export const customStatement = {
     parameterType: ['create', 'update', 'delete'],
     area: ['create', 'update', 'delete', 'toggleActive', 'assignMember'],
     auditLog: ['read'],
+    role: ['toggleActive'],
 } as const;
 
 export const adminPermissions = {
@@ -24,6 +25,7 @@ export const adminPermissions = {
     parameterType: ['create', 'update', 'delete'],
     area: ['create', 'update', 'delete', 'toggleActive', 'assignMember'],
     auditLog: ['read'],
+    role: ['toggleActive'],
 } as const;
 
 export const memberPermissions = {

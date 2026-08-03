@@ -18,6 +18,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
     parameterType: 'Tipos de parámetro',
     area: 'Áreas',
     auditLog: 'Auditoría',
+    role: 'Roles',
 };
 
 export const ACTION_LABELS: Record<string, string> = {

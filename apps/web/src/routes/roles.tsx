@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
 import { AlertCircle, Check, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requireActiveOrganization } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
@@ -59,6 +60,7 @@ function buildPermissionMatrix(roles: Role[] | undefined): PermissionMatrixRow[]
 }
 
 function RolesPage() {
+    const queryClient = useQueryClient();
     const {
         data: roles,
         isPending,
@@ -66,6 +68,17 @@ function RolesPage() {
     } = useQuery({
         queryKey: rolesQueryKey,
         queryFn: () => apiClient.get<Role[]>('/api/roles'),
+    });
+
+    const toggleActive = useMutation({
+        mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+            apiClient.patch<Role>(`/api/roles/${id}/active`, { active }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: rolesQueryKey });
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
+        },
     });
 
     const [showForm, setShowForm] = useState(false);
@@ -131,6 +144,7 @@ function RolesPage() {
                                         <TableRow>
                                             <TableHead>Nombre</TableHead>
                                             <TableHead>Tipo</TableHead>
+                                            <TableHead>Estado</TableHead>
                                             <TableHead>Permisos</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -142,6 +156,26 @@ function RolesPage() {
                                                     <Badge variant={role.isCustom ? 'secondary' : 'default'}>
                                                         {role.isCustom ? 'Custom' : 'Built-in'}
                                                     </Badge>
+                                                </TableCell>
+                                                <TableCell className="whitespace-nowrap">
+                                                    {role.isCustom ? (
+                                                        <Badge variant={role.active ? 'default' : 'outline'} asChild>
+                                                            <button
+                                                                type="button"
+                                                                disabled={toggleActive.isPending}
+                                                                onClick={() =>
+                                                                    toggleActive.mutate({
+                                                                        id: role.id!,
+                                                                        active: !role.active,
+                                                                    })
+                                                                }
+                                                            >
+                                                                {role.active ? 'Activo' : 'Inactivo'}
+                                                            </button>
+                                                        </Badge>
+                                                    ) : (
+                                                        <Badge variant="default">Activo</Badge>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell className="min-w-64 whitespace-normal">
                                                     <PermissionBadges permission={role.permission} />

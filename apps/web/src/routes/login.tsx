@@ -64,7 +64,9 @@ function LoginPage() {
                         <AlertDescription>
                             {error.status === 403
                                 ? 'Verifica tu correo antes de iniciar sesión.'
-                                : (error.message ?? 'No se pudo iniciar sesión.')}
+                                : error.status === 429
+                                  ? (error.message ?? 'Cuenta bloqueada temporalmente por demasiados intentos fallidos.')
+                                  : (error.message ?? 'No se pudo iniciar sesión.')}
                         </AlertDescription>
                     </Alert>
                 </motion.div>

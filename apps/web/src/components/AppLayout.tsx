@@ -16,10 +16,12 @@ import {
     Flame,
     History,
     LifeBuoy,
+    UserCog,
 } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { apiClient } from '../lib/api-client';
 import { sessionQueryKey } from '../lib/session';
+import { isSuperAdmin } from '../lib/roles';
 import { ChatWidget } from './chat/ChatWidget';
 import {
     SidebarProvider,
@@ -45,14 +47,6 @@ import {
     BreadcrumbSeparator,
 } from './ui/breadcrumb';
 
-// User.role is better-auth's global role (admin plugin) — comma-joined when
-// a user holds more than one. Distinct from the org-scoped Member.role.
-function isSuperAdmin(role: string | string[] | undefined | null) {
-    if (!role) return false;
-    const roles = Array.isArray(role) ? role : role.split(',');
-    return roles.includes('superadmin');
-}
-
 const NAV_LINKS = [
     { to: '/organizations', label: 'Organizaciones', icon: Building2 },
     { to: '/areas', label: 'Áreas', icon: LayoutGrid },
@@ -61,6 +55,7 @@ const NAV_LINKS = [
     { to: '/roles', label: 'Roles', icon: ShieldCheck },
     { to: '/audit-log', label: 'Auditoría', icon: History },
     { to: '/settings/security', label: 'Seguridad', icon: Lock },
+    { to: '/users', label: 'Usuarios', icon: UserCog, superadminOnly: true },
 ] as const;
 
 export type BreadcrumbSegment = {
@@ -152,7 +147,7 @@ export function AppLayout({
                 <SidebarContent>
                     <SidebarGroup>
                         <SidebarMenu>
-                            {NAV_LINKS.map((link) => {
+                            {NAV_LINKS.filter((link) => !('superadminOnly' in link) || superAdmin).map((link) => {
                                 const isActive = pathname.startsWith(link.to);
                                 return (
                                     <SidebarMenuItem key={link.to}>

@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { adminRole, memberRole } from '../../../lib/access-control';
 import type { Role } from '../domain/entities/role.entity';
 import {
@@ -6,16 +11,13 @@ import {
   type RoleRepositoryPort,
 } from '../domain/ports/role.repository.port';
 
-// lib/access-control.ts is the single source of truth for what the
-// built-in roles can do (its permission DATA is shared with apps/web via
-// @repo/shared) — reused here instead of re-declaring their permissions a
-// second time.
 const STATIC_ROLES: Role[] = [
   {
     id: null,
     organizationId: null,
     name: 'admin',
     isCustom: false,
+    active: true,
     permission: adminRole.statements as unknown as Record<string, string[]>,
   },
   {
@@ -23,6 +25,7 @@ const STATIC_ROLES: Role[] = [
     organizationId: null,
     name: 'member',
     isCustom: false,
+    active: true,
     permission: memberRole.statements as unknown as Record<string, string[]>,
   },
 ];
@@ -47,5 +50,13 @@ export class RolesService {
     }
 
     return role;
+  }
+
+  async setActive(id: string, organizationId: string, active: boolean) {
+    const role = await this.findOne(id, organizationId);
+    if (!role.isCustom) {
+      throw new BadRequestException('Built-in roles cannot be deactivated');
+    }
+    return this.roleRepository.setActive(id, active);
   }
 }

@@ -69,6 +69,7 @@ function MembersPage() {
         queryKey: rolesQueryKey,
         queryFn: () => apiClient.get<Role[]>('/api/roles'),
     });
+    const assignableRoles = roles?.filter((role) => role.active);
 
     const { data: invitations } = useQuery({
         queryKey: ['invitations'],
@@ -155,13 +156,13 @@ function MembersPage() {
 
             <Dialog open={showInvite} onOpenChange={setShowInvite}>
                 <DialogContent className="sm:max-w-md">
-                    <InviteMemberForm roles={roles} organizationId={organizationId} onDone={() => setShowInvite(false)} />
+                    <InviteMemberForm roles={assignableRoles} organizationId={organizationId} onDone={() => setShowInvite(false)} />
                 </DialogContent>
             </Dialog>
 
             <Dialog open={showAdd} onOpenChange={setShowAdd}>
                 <DialogContent className="sm:max-w-md">
-                    <AddMemberForm roles={roles} onDone={() => setShowAdd(false)} />
+                    <AddMemberForm roles={assignableRoles} onDone={() => setShowAdd(false)} />
                 </DialogContent>
             </Dialog>
 
@@ -258,7 +259,7 @@ function MembersPage() {
                                                 <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {roles?.map((item) => (
+                                                {assignableRoles?.map((item) => (
                                                     <SelectItem key={item.name} value={item.name}>
                                                         {item.name}
                                                     </SelectItem>
