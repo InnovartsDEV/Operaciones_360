@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../../lib/auth-client';
@@ -20,6 +21,7 @@ function slugify(value: string) {
 
 export function OrganizationForm({ onDone }: { onDone: () => void }) {
     const queryClient = useQueryClient();
+    const router = useRouter();
     const [name, setName] = useState('');
 
     const createOrganization = useMutation({
@@ -31,7 +33,7 @@ export function OrganizationForm({ onDone }: { onDone: () => void }) {
         onSuccess: async (data) => {
             setName('');
             if (data) {
-                await switchOrganization(queryClient, { organizationId: data.id });
+                await switchOrganization(queryClient, router, { organizationId: data.id });
             }
             toast.success('Organización creada.');
             onDone();

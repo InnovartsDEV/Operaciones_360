@@ -4,7 +4,6 @@ import { customStatement } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../../lib/auth-client';
-import { rolesQueryKey } from '../../lib/permissions';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -62,7 +61,7 @@ export function RoleForm({ onDone }: { onDone: () => void }) {
         },
         onSuccess: async () => {
             toast.success('Rol creado.');
-            await queryClient.invalidateQueries({ queryKey: rolesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: ['roles'] });
             onDone();
         },
     });

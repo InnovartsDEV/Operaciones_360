@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -26,6 +26,7 @@ export const Route = createFileRoute('/accept-invitation')({
 
 function AcceptInvitationPage() {
     const navigate = useNavigate();
+    const router = useRouter();
     const queryClient = useQueryClient();
     const { id } = Route.useSearch();
     const { data: session } = authClient.useSession();
@@ -54,7 +55,7 @@ function AcceptInvitationPage() {
         onSuccess: async (data) => {
             const orgId = (data as { member?: { organizationId?: string } } | undefined)?.member?.organizationId;
             if (orgId) {
-                await switchOrganization(queryClient, { organizationId: orgId });
+                await switchOrganization(queryClient, router, { organizationId: orgId });
             }
             await navigate({ to: '/organizations' });
         },

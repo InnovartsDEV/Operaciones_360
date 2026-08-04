@@ -172,7 +172,6 @@ export function createAuth(
     databaseHooks: {
       session: {
         create: {
-
           before: async (session) => {
             const { sessionExpirationMinutes } =
               await getSystemSettings(prisma);
@@ -207,6 +206,10 @@ export function createAuth(
         creatorRole: 'admin',
         dynamicAccessControl: { enabled: true },
         requireEmailVerificationOnInvitation: false,
+        allowUserToCreateOrganization: (user) => {
+          const role = (user as { role?: string | null }).role ?? '';
+          return role.split(',').includes('superadmin');
+        },
         sendInvitationEmail: async ({ email, id }) => {
           await mailer.sendInvitationEmail(
             email,

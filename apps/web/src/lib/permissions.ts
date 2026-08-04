@@ -5,19 +5,24 @@ import { apiClient } from './api-client';
 import { authClient } from './auth-client';
 import { isSuperAdmin } from './roles';
 
-export const rolesQueryKey = ['roles'] as const;
-export const activeMemberQueryKey = ['active-member'] as const;
+export function rolesQueryKey(organizationId: string | undefined) {
+    return ['roles', organizationId] as const;
+}
 
-export function rolesQueryOptions() {
+export function activeMemberQueryKey(organizationId: string | undefined) {
+    return ['active-member', organizationId] as const;
+}
+
+export function rolesQueryOptions(organizationId: string | undefined) {
     return queryOptions({
-        queryKey: rolesQueryKey,
+        queryKey: rolesQueryKey(organizationId),
         queryFn: () => apiClient.get<Role[]>('/api/roles'),
     });
 }
 
-export function activeMemberQueryOptions() {
+export function activeMemberQueryOptions(organizationId: string | undefined) {
     return queryOptions({
-        queryKey: activeMemberQueryKey,
+        queryKey: activeMemberQueryKey(organizationId),
         queryFn: async () => {
             const { data, error } = await authClient.organization.getActiveMember();
             if (error) throw error;
@@ -44,8 +49,11 @@ export function usePermissions() {
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const organizationId = activeOrganization?.id;
 
-    const rolesQuery = useQuery({ ...rolesQueryOptions(), enabled: !!organizationId });
-    const activeMemberQuery = useQuery({ ...activeMemberQueryOptions(), enabled: !!organizationId });
+    const rolesQuery = useQuery({ ...rolesQueryOptions(organizationId), enabled: !!organizationId });
+    const activeMemberQuery = useQuery({
+        ...activeMemberQueryOptions(organizationId),
+        enabled: !!organizationId,
+    });
 
     const granted = useMemo(
         () => resolvePermissions(rolesQuery.data, activeMemberQuery.data?.role),

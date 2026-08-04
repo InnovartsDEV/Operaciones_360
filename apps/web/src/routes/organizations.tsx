@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Plus } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { switchOrganization } from '../lib/organization';
+import { usePermissions } from '../lib/permissions';
 import { requireSession } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { OrganizationForm } from '../components/forms/OrganizationForm';
@@ -26,12 +27,14 @@ export const Route = createFileRoute('/organizations')({
 
 function OrganizationsPage() {
     const queryClient = useQueryClient();
+    const router = useRouter();
+    const { isSuperAdmin } = usePermissions();
     const { data: organizations, isPending: organizationsLoading } = authClient.useListOrganizations();
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const [showForm, setShowForm] = useState(false);
 
     const setActive = useMutation({
-        mutationFn: (organizationId: string) => switchOrganization(queryClient, { organizationId }),
+        mutationFn: (organizationId: string) => switchOrganization(queryClient, router, { organizationId }),
     });
 
     const switchError = setActive.error as { message?: string } | null;
@@ -40,10 +43,12 @@ function OrganizationsPage() {
         <AppLayout breadcrumbs={[{ label: 'Inicio' }]}>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Organizaciones</h1>
-                <Button onClick={() => setShowForm(true)}>
-                    <Plus />
-                    Crear organización
-                </Button>
+                {isSuperAdmin && (
+                    <Button onClick={() => setShowForm(true)}>
+                        <Plus />
+                        Crear organización
+                    </Button>
+                )}
             </div>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>

@@ -5,8 +5,9 @@ import type { Role } from '@repo/shared';
 import { AlertCircle, Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
+import { authClient } from '../lib/auth-client';
 import { requirePermission } from '../lib/route-guards';
-import { rolesQueryKey, usePermissions } from '../lib/permissions';
+import { rolesQueryKey, rolesQueryOptions, usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { RoleForm, RESOURCE_LABELS, ACTION_LABELS } from '../components/forms/RoleForm';
 import { Button } from '../components/ui/button';
@@ -63,20 +64,19 @@ function buildPermissionMatrix(roles: Role[] | undefined): PermissionMatrixRow[]
 function RolesPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const { data: activeOrganization } = authClient.useActiveOrganization();
+    const organizationId = activeOrganization?.id;
     const {
         data: roles,
         isPending,
         error,
-    } = useQuery({
-        queryKey: rolesQueryKey,
-        queryFn: () => apiClient.get<Role[]>('/api/roles'),
-    });
+    } = useQuery(rolesQueryOptions(organizationId));
 
     const toggleActive = useMutation({
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
             apiClient.patch<Role>(`/api/roles/${id}/active`, { active }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: rolesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: rolesQueryKey(organizationId) });
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');

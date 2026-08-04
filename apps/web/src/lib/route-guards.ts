@@ -34,9 +34,10 @@ export async function requirePermission(
     action?: string,
 ) {
     const session = await requireActiveOrganization(queryClient);
+    const organizationId = session.session.activeOrganizationId ?? undefined;
     const [roles, activeMember] = await Promise.all([
-        queryClient.ensureQueryData(rolesQueryOptions()),
-        queryClient.ensureQueryData(activeMemberQueryOptions()),
+        queryClient.ensureQueryData(rolesQueryOptions(organizationId)),
+        queryClient.ensureQueryData(activeMemberQueryOptions(organizationId)),
     ]);
     const granted = resolvePermissions(roles, activeMember?.role);
     const resources = Array.isArray(resource) ? resource : [resource];

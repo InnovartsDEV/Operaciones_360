@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Member, Role } from '@repo/shared';
+import type { Member } from '@repo/shared';
 import { AlertCircle, Mail, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../lib/auth-client';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
-import { rolesQueryKey, usePermissions } from '../lib/permissions';
+import { rolesQueryOptions, usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { InviteMemberForm } from '../components/forms/InviteMemberForm';
 import { AddMemberForm } from '../components/forms/AddMemberForm';
@@ -67,10 +67,7 @@ function MembersPage() {
         queryFn: () => apiClient.get<Member[]>('/api/members'),
     });
 
-    const { data: roles } = useQuery({
-        queryKey: rolesQueryKey,
-        queryFn: () => apiClient.get<Role[]>('/api/roles'),
-    });
+    const { data: roles } = useQuery(rolesQueryOptions(organizationId));
     const assignableRoles = roles?.filter((role) => role.active);
     const canSeeInvitations = can('invitation', 'create') || can('invitation', 'cancel');
 

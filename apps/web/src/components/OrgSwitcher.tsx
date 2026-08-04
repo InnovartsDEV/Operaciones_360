@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Organization } from '@repo/shared';
-import { Building2, ChevronsUpDown, Flame, LifeBuoy, Plus, Settings2 } from 'lucide-react';
+import { Building2, ChevronsUpDown, LifeBuoy, Plus, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../lib/auth-client';
 import { apiClient } from '../lib/api-client';
@@ -24,6 +24,7 @@ import { OrganizationForm } from './forms/OrganizationForm';
 export function OrgSwitcher() {
     const { isMobile } = useSidebar();
     const navigate = useNavigate();
+    const router = useRouter();
     const queryClient = useQueryClient();
     const { isSuperAdmin } = usePermissions();
     const { data: activeOrganization } = authClient.useActiveOrganization();
@@ -40,7 +41,7 @@ export function OrgSwitcher() {
 
     const switchMutation = useMutation({
         mutationFn: (variables: { organizationId: string; support?: boolean }) =>
-            switchOrganization(queryClient, variables),
+            switchOrganization(queryClient, router, variables),
         onError: (error) => {
             toast.error((error as { message?: string }).message ?? 'No se pudo cambiar de organización.');
         },
@@ -53,8 +54,8 @@ export function OrgSwitcher() {
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <SidebarMenuButton size="lg">
-                                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                                    <Flame className="size-4" aria-hidden="true" />
+                                <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg">
+                                    <img src="/logo-icon.png" alt="" className="size-full object-contain" />
                                 </div>
                                 <div className="flex min-w-0 flex-col">
                                     <span className="truncate text-sm font-semibold text-foreground">
@@ -119,11 +120,16 @@ export function OrgSwitcher() {
                                 </>
                             )}
 
+                            {isSuperAdmin && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onSelect={() => setShowCreate(true)}>
+                                        <Plus />
+                                        Crear organización
+                                    </DropdownMenuItem>
+                                </>
+                            )}
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => setShowCreate(true)}>
-                                <Plus />
-                                Crear organización
-                            </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => navigate({ to: '/organizations' })}>
                                 <Settings2 />
                                 Gestionar organizaciones
