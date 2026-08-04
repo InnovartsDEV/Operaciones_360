@@ -245,9 +245,6 @@ model Parameter {
   @@map("parameters")
 }
 
-/**************************************************
-AREAS
-***************************************************/
 
 model Area {
   id             String    @id @default(ulid())
@@ -272,7 +269,7 @@ model Area {
 }
 
 /**************************************************
-COLLECTION / DISPOSAL OPERATIONS
+PARAMETERS
 ***************************************************/
 
 model Zone {
@@ -334,9 +331,7 @@ model Scale {
   @@map("scales")
 }
 
-/**************************************************
-SYSTEM SETTINGS
-***************************************************/
+
 
 model SystemSettings {
   id                       String   @id @default("singleton")
@@ -376,7 +371,7 @@ model AuditLog {
 }
 
 /**************************************************
-RBAC
+ORGANIZATION ROLES
 ***************************************************/
 
 model OrganizationRole {
@@ -391,4 +386,8 @@ model OrganizationRole {
   @@index([organizationId])
   @@map("organization_role")
 }
+
+/**************************************************
+BIOGER 360
+***************************************************/
 
