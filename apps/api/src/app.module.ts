@@ -1,4 +1,9 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { PrismaModule } from './modules/prisma/prisma.module';
@@ -20,6 +25,7 @@ import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposa
 import { ScalesModule } from './modules/parameters/scales/scales.module';
 import { ClientsModule } from './modules/bioger-360/clients/clients.module';
 import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
+import { WasteRequestsModule } from './modules/bioger-360/waste-requests/waste-requests.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
@@ -50,6 +56,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     ScalesModule,
     ClientsModule,
     SiesaModule,
+    WasteRequestsModule,
     SystemSettingsModule,
     AiModule,
   ],
@@ -58,6 +65,20 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestContextMiddleware).forRoutes('*');
+    consumer
+      .apply(RequestContextMiddleware)
+      // Document uploads are multipart/form-data, not JSON — everything
+      // else stays behind the application/json-only guard.
+      .exclude(
+        {
+          path: 'waste-requests/:wasteRequestId/documents',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'public/waste-requests/:orgSlug/:id/documents',
+          method: RequestMethod.POST,
+        },
+      )
+      .forRoutes('*');
   }
 }

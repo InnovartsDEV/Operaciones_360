@@ -53,6 +53,24 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
       },
     ],
   },
+  // Catálogos del formulario de solicitud de recolección (CU-01, bioger-360).
+  { code: 'TIPO_DOCUMENTO', name: 'Tipo de Documento', attributeDefinitions: [] },
+  {
+    code: 'FRECUENCIA_RECOLECCION',
+    name: 'Frecuencia de Recolección',
+    attributeDefinitions: [],
+  },
+  // RN-08: lista de documentos obligatorios para clientes nuevos, editable
+  // por comercial sin desplegar. Provisional al alta: RUT, Cámara de
+  // Comercio, cédula del representante legal, certificación bancaria.
+  { code: 'DOCUMENTO_REQUERIDO', name: 'Documento Requerido (cliente nuevo)', attributeDefinitions: [] },
+];
+
+const DOCUMENTO_REQUERIDO_DEFAULTS = [
+  { code: 'RUT', name: 'RUT actualizado' },
+  { code: 'CAMARA_COMERCIO', name: 'Cámara de Comercio (vigencia no mayor a 30 días)' },
+  { code: 'CEDULA_REP_LEGAL', name: 'Cédula del representante legal' },
+  { code: 'CERTIFICACION_BANCARIA', name: 'Certificación bancaria' },
 ];
 
 const noopMailer: MailPort = {
@@ -122,6 +140,36 @@ async function main() {
       console.log(`Tipo de parámetro de sistema creado: ${type.code}`);
     } else {
       console.log(`Tipo de parámetro de sistema ya existe: ${type.code}, se omite`);
+    }
+  }
+
+  const seededOrg = await prisma.organization.findUniqueOrThrow({
+    where: { slug: ORG_SLUG },
+  });
+  const documentoRequeridoType = await prisma.parameterType.findFirstOrThrow({
+    where: { code: 'DOCUMENTO_REQUERIDO', isSystem: true, organizationId: null },
+  });
+  for (const doc of DOCUMENTO_REQUERIDO_DEFAULTS) {
+    const existing = await prisma.parameter.findFirst({
+      where: {
+        parameterTypeId: documentoRequeridoType.id,
+        organizationId: seededOrg.id,
+        code: doc.code,
+      },
+    });
+    if (!existing) {
+      await prisma.parameter.create({
+        data: {
+          parameterTypeId: documentoRequeridoType.id,
+          organizationId: seededOrg.id,
+          code: doc.code,
+          name: doc.name,
+          active: true,
+        },
+      });
+      console.log(`Documento requerido (RN-08) creado: ${doc.code}`);
+    } else {
+      console.log(`Documento requerido (RN-08) ya existe: ${doc.code}, se omite`);
     }
   }
 

@@ -13,5 +13,6 @@ import { ORGANIZATION_REPOSITORY } from './domain/ports/organization.repository.
       useClass: PrismaOrganizationRepository,
     },
   ],
+  exports: [OrganizationsService],
 })
 export class OrganizationsModule {}

@@ -36,3 +36,6 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+
+# Uploaded documents (waste requests, etc.) — dev bind-mount writes here
+apps/api/uploads

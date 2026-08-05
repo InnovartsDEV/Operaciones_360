@@ -28,8 +28,10 @@ import { Route as SystemSettingsRouteImport } from './routes/system-settings'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
 import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
+import { Route as SolicitudOrgSlugRouteImport } from './routes/solicitud.$orgSlug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -126,6 +128,11 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WasteRequestsRoute = WasteRequestsRouteImport.update({
+  id: '/waste-requests',
+  path: '/waste-requests',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ZonesRoute = ZonesRouteImport.update({
   id: '/zones',
   path: '/zones',
@@ -134,6 +141,11 @@ const ZonesRoute = ZonesRouteImport.update({
 const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   id: '/settings/security',
   path: '/settings/security',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolicitudOrgSlugRoute = SolicitudOrgSlugRouteImport.update({
+  id: '/solicitud/$orgSlug',
+  path: '/solicitud/$orgSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -157,8 +169,10 @@ export interface FileRoutesByFullPath {
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -180,8 +194,10 @@ export interface FileRoutesByTo {
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -204,8 +220,10 @@ export interface FileRoutesById {
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -229,8 +247,10 @@ export interface FileRouteTypes {
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
+    | '/waste-requests'
     | '/zones'
     | '/settings/security'
+    | '/solicitud/$orgSlug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -252,8 +272,10 @@ export interface FileRouteTypes {
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
+    | '/waste-requests'
     | '/zones'
     | '/settings/security'
+    | '/solicitud/$orgSlug'
   id:
     | '__root__'
     | '/'
@@ -275,8 +297,10 @@ export interface FileRouteTypes {
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
+    | '/waste-requests'
     | '/zones'
     | '/settings/security'
+    | '/solicitud/$orgSlug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -299,8 +323,10 @@ export interface RootRouteChildren {
   UsersRoute: typeof UsersRoute
   Verify2faRoute: typeof Verify2faRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  WasteRequestsRoute: typeof WasteRequestsRoute
   ZonesRoute: typeof ZonesRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
+  SolicitudOrgSlugRoute: typeof SolicitudOrgSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -438,6 +464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/waste-requests': {
+      id: '/waste-requests'
+      path: '/waste-requests'
+      fullPath: '/waste-requests'
+      preLoaderRoute: typeof WasteRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/zones': {
       id: '/zones'
       path: '/zones'
@@ -450,6 +483,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/security'
       fullPath: '/settings/security'
       preLoaderRoute: typeof SettingsSecurityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solicitud/$orgSlug': {
+      id: '/solicitud/$orgSlug'
+      path: '/solicitud/$orgSlug'
+      fullPath: '/solicitud/$orgSlug'
+      preLoaderRoute: typeof SolicitudOrgSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -475,8 +515,10 @@ const rootRouteChildren: RootRouteChildren = {
   UsersRoute: UsersRoute,
   Verify2faRoute: Verify2faRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  WasteRequestsRoute: WasteRequestsRoute,
   ZonesRoute: ZonesRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
+  SolicitudOrgSlugRoute: SolicitudOrgSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,83 @@
+import { createReadStream } from 'fs';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  MemberHasPermission,
+  RequireActiveOrg,
+  Session,
+} from '@thallesp/nestjs-better-auth';
+import type { UserSession } from '@thallesp/nestjs-better-auth';
+import type { Response } from 'express';
+import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
+import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
+
+@RequireActiveOrg()
+@Controller('waste-requests/:wasteRequestId/documents')
+export class WasteRequestDocumentsController {
+  constructor(
+    private readonly documentsService: WasteRequestDocumentsService,
+  ) {}
+
+  @Audited('WasteRequestDocument')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post()
+  @UseInterceptors(FileInterceptor('file'))
+  async upload(
+    @Session() session: UserSession,
+    @Param('wasteRequestId') wasteRequestId: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('documentKind') documentKind?: string,
+  ) {
+    return this.documentsService.upload(
+      wasteRequestId,
+      session.session.activeOrganizationId!,
+      documentKind,
+      file,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
+  @Get()
+  list(
+    @Session() session: UserSession,
+    @Param('wasteRequestId') wasteRequestId: string,
+  ) {
+    return this.documentsService.list(
+      wasteRequestId,
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @SkipApiResponse()
+  @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
+  @Get(':documentId')
+  async download(
+    @Session() session: UserSession,
+    @Param('wasteRequestId') wasteRequestId: string,
+    @Param('documentId') documentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { document, absolutePath } =
+      await this.documentsService.findForDownload(
+        wasteRequestId,
+        session.session.activeOrganizationId!,
+        documentId,
+      );
+    res.set({
+      'Content-Type': document.mimeType,
+      'Content-Disposition': `attachment; filename="${document.originalName}"`,
+    });
+    return new StreamableFile(createReadStream(absolutePath));
+  }
+}

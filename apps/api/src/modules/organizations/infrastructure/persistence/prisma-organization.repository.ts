@@ -14,6 +14,10 @@ export class PrismaOrganizationRepository implements OrganizationRepositoryPort 
     return this.prisma.organization.findUnique({ where: { id } });
   }
 
+  findBySlug(slug: string) {
+    return this.prisma.organization.findUnique({ where: { slug } });
+  }
+
   async ensureAdminMember(
     organizationId: string,
     userId: string,

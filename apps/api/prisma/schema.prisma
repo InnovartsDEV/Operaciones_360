@@ -374,6 +374,8 @@ model Client {
   idAssignedMember String? @map("id_assigned_member")
   assignedMember   Member? @relation(fields: [idAssignedMember], references: [id], onDelete: SetNull)
 
+  wasteRequests WasteRequest[]
+
   @@index([organizationId])
   @@index([idAssignedMember])
   @@map("clients")
@@ -442,3 +444,88 @@ model OrganizationRole {
  * BIOGER 360
  * *************************************************
  */
+
+enum WasteRequestChannel {
+  PUBLIC
+  INTERNAL
+}
+
+enum WasteRequestStatus {
+  PENDIENTE
+  PROGRAMADA
+  PENDIENTE_VALIDACION_CARTERA
+  RETENIDA_CARTERA
+}
+
+model WasteRequest {
+  id             String              @id @default(ulid())
+  organizationId String              @map("organization_id")
+  folio          String              @unique
+  channel        WasteRequestChannel
+  status         WasteRequestStatus
+
+  requesterDocumentTypeId String @map("requester_document_type_id")
+  requesterDocumentNumber String @map("requester_document_number")
+  requesterName           String @map("requester_name")
+  requesterEmail          String @map("requester_email")
+  requesterPhone          String @map("requester_phone")
+
+  isPublicUtility Boolean @default(false) @map("is_public_utility")
+  nuapCode        String? @map("nuap_code")
+
+  wasteTypeId         String  @map("waste_type_id")
+  approximateQuantity Decimal @map("approximate_quantity") @db.Decimal(10, 2)
+  measurementUnitId   String  @map("measurement_unit_id")
+
+  requiresTransport Boolean @default(false) @map("requires_transport")
+  vehicleTypeId     String? @map("vehicle_type_id")
+  pickupAddress     String? @map("pickup_address")
+  pickupFrequencyId String? @map("pickup_frequency_id")
+
+  observations           String? @db.Text
+  dataProcessingAccepted Boolean @default(false) @map("data_processing_accepted")
+  creditStudyAuthorized  Boolean @default(false) @map("credit_study_authorized")
+
+  clientId String? @map("client_id")
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  carteraHasOverdue Boolean?  @map("cartera_has_overdue")
+  carteraCheckedAt  DateTime? @map("cartera_checked_at")
+
+  submittedAt DateTime  @default(now()) @map("submitted_at")
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  documents WasteRequestDocument[]
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([clientId])
+  @@map("waste_requests")
+}
+
+model WasteRequestDocument {
+  id             String       @id @default(ulid())
+  wasteRequestId String       @map("waste_request_id")
+  wasteRequest   WasteRequest @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade)
+
+  documentKind String @map("document_kind")
+  originalName String @map("original_name")
+  storagePath  String @map("storage_path")
+  mimeType     String @map("mime_type")
+  sizeBytes    Int    @map("size_bytes")
+
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  @@index([wasteRequestId])
+  @@map("waste_request_documents")
+}
+
+model FolioCounter {
+  organizationId String   @id @map("organization_id")
+  lastValue      Int      @default(0) @map("last_value")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("folio_counters")
+}

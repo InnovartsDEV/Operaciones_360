@@ -46,9 +46,27 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return body.data as T;
 }
 
+// multipart/form-data uploads (document attachments) — no Content-Type
+// header here, the browser sets it (with the multipart boundary) from the
+// FormData body itself.
+async function requestForm<T>(path: string, formData: FormData): Promise<T> {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+    });
+    const body = (await response.json()) as ApiEnvelope<T>;
+    if (!response.ok || !body.success) {
+        const message = Array.isArray(body.error) ? body.error.join(', ') : (body.error ?? body.message ?? 'Ocurrió un error.');
+        throw new ApiError(message, body.statusCode ?? response.status);
+    }
+    return body.data as T;
+}
+
 export const apiClient = {
     get: <T>(path: string) => request<T>(path),
     post: <T>(path: string, data?: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(data) }),
+    postForm: <T>(path: string, formData: FormData) => requestForm<T>(path, formData),
     patch: <T>(path: string, data?: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
     patchWithMeta: async <T>(path: string, data?: unknown) => {

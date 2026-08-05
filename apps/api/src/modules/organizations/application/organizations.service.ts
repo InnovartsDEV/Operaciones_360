@@ -26,4 +26,12 @@ export class OrganizationsService {
     }
     await this.organizationRepository.ensureAdminMember(organizationId, userId);
   }
+
+  async findBySlug(slug: string) {
+    const organization = await this.organizationRepository.findBySlug(slug);
+    if (!organization) {
+      throw new NotFoundException('Organization not found');
+    }
+    return organization;
+  }
 }

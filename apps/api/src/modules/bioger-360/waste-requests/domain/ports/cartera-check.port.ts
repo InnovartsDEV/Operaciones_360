@@ -1,0 +1,14 @@
+export const CARTERA_CHECK_PORT = Symbol('CARTERA_CHECK_PORT');
+
+export type CarteraCheckResult = {
+  found: boolean;
+  hasOverdue: boolean;
+  clientId: string | null;
+};
+
+export interface CarteraCheckPort {
+  check(
+    organizationId: string,
+    documentNumber: string,
+  ): Promise<CarteraCheckResult>;
+}

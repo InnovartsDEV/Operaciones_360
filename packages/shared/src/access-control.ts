@@ -23,6 +23,7 @@ export const customStatement = {
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive'],
     siesa: ['sync', 'read'],
+    wasteRequest: ['create', 'read', 'update', 'delete', 'export'],
 } as const;
 
 export const adminPermissions = {
@@ -36,10 +37,12 @@ export const adminPermissions = {
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive'],
     siesa: ['sync', 'read'],
+    wasteRequest: ['create', 'read', 'update', 'delete', 'export'],
 } as const;
 
 export const memberPermissions = {
     parameter: ['create'],
     parameterType: [],
     area: [],
+    wasteRequest: ['create', 'read'],
 } as const;

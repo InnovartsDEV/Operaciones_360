@@ -49,11 +49,14 @@ services:
       SIESA_CONNI_KEY: ${SIESA_CONNI_KEY}
       SIESA_CONNI_TOKEN: ${SIESA_CONNI_TOKEN}
       SIESA_CLIENTS_QUERY_DESCRIPTION: ${SIESA_CLIENTS_QUERY_DESCRIPTION:-TerceroCliente}
+      UPLOADS_DIR: /app/uploads
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       - '3000:3000'
+    volumes:
+      - uploads_data:/app/uploads
 
   web:
     build:
@@ -69,3 +72,4 @@ services:
 
 volumes:
   postgres_data:
+  uploads_data:

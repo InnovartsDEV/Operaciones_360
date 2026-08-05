@@ -1,0 +1,85 @@
+import { unlink } from 'fs/promises';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  ALLOWED_DOCUMENT_MIME_TYPES,
+  FileStorageService,
+} from '../../../../common/storage/file-storage.service';
+import {
+  WASTE_REQUEST_DOCUMENT_REPOSITORY,
+  type WasteRequestDocumentRepositoryPort,
+} from '../domain/ports/waste-request-document.repository.port';
+import { WasteRequestsService } from './waste-requests.service';
+
+@Injectable()
+export class WasteRequestDocumentsService {
+  constructor(
+    @Inject(WASTE_REQUEST_DOCUMENT_REPOSITORY)
+    private readonly documentRepository: WasteRequestDocumentRepositoryPort,
+    private readonly wasteRequestsService: WasteRequestsService,
+    private readonly fileStorage: FileStorageService,
+  ) {}
+
+  async upload(
+    wasteRequestId: string,
+    organizationId: string,
+    documentKind: string | undefined,
+    file: Express.Multer.File | undefined,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Debe adjuntar un archivo.');
+    }
+
+    // multer already wrote `file` to disk by the time this runs (multipart
+    // fields and the file arrive in the same stream), so every rejection
+    // below — including the ownership check — must clean it up on the way out.
+    try {
+      if (!documentKind?.trim()) {
+        throw new BadRequestException('documentKind es obligatorio.');
+      }
+      await this.wasteRequestsService.findOne(wasteRequestId, organizationId);
+      if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
+        throw new BadRequestException(
+          `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
+        );
+      }
+    } catch (error) {
+      await unlink(file.path).catch(() => undefined);
+      throw error;
+    }
+
+    return this.documentRepository.create({
+      wasteRequestId,
+      documentKind,
+      originalName: file.originalname,
+      storagePath: file.filename,
+      mimeType: file.mimetype,
+      sizeBytes: file.size,
+    });
+  }
+
+  async list(wasteRequestId: string, organizationId: string) {
+    await this.wasteRequestsService.findOne(wasteRequestId, organizationId);
+    return this.documentRepository.findByWasteRequest(wasteRequestId);
+  }
+
+  async findForDownload(
+    wasteRequestId: string,
+    organizationId: string,
+    documentId: string,
+  ) {
+    await this.wasteRequestsService.findOne(wasteRequestId, organizationId);
+    const document = await this.documentRepository.findById(documentId);
+    if (!document || document.wasteRequestId !== wasteRequestId) {
+      throw new NotFoundException('Document not found');
+    }
+    return {
+      document,
+      absolutePath: this.fileStorage.resolvePath(document.storagePath),
+    };
+  }
+}
