@@ -1,10 +1,15 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { CreateClient, UpdateClient } from '@repo/shared';
+import {
+  MEMBER_REPOSITORY,
+  type MemberRepositoryPort,
+} from '../../../members/domain/ports/member.repository.port';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
@@ -15,10 +20,16 @@ export class ClientsService {
   constructor(
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
+    @Inject(MEMBER_REPOSITORY)
+    private readonly memberRepository: MemberRepositoryPort,
   ) {}
 
   async create(organizationId: string, dto: CreateClient) {
     await this.assertUniqueCode(organizationId, dto.code);
+    await this.assertUniqueDocument(organizationId, dto.document);
+    if (dto.idAssignedMember) {
+      await this.assertValidMember(organizationId, dto.idAssignedMember);
+    }
     return this.clientRepository.create(organizationId, dto);
   }
 
@@ -35,6 +46,29 @@ export class ClientsService {
       throw new ConflictException(
         `Ya existe un cliente con el código "${code}".`,
       );
+    }
+  }
+
+  private async assertUniqueDocument(
+    organizationId: string,
+    document: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.clientRepository.findByDocument(
+      organizationId,
+      document,
+    );
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(
+        `Ya existe un cliente con el documento "${document}".`,
+      );
+    }
+  }
+
+  private async assertValidMember(organizationId: string, memberId: string) {
+    const member = await this.memberRepository.findById(memberId);
+    if (!member || member.organizationId !== organizationId) {
+      throw new BadRequestException('Member not found');
     }
   }
 
@@ -61,6 +95,12 @@ export class ClientsService {
     if (dto.code) {
       await this.assertUniqueCode(organizationId, dto.code, id);
     }
+    if (dto.document) {
+      await this.assertUniqueDocument(organizationId, dto.document, id);
+    }
+    if (dto.idAssignedMember) {
+      await this.assertValidMember(organizationId, dto.idAssignedMember);
+    }
     return this.clientRepository.update(id, dto);
   }
 
@@ -69,8 +109,8 @@ export class ClientsService {
     return this.clientRepository.remove(id);
   }
 
-  async setActive(id: string, organizationId: string, active: boolean) {
+  async setActive(id: string, organizationId: string, isActive: boolean) {
     await this.findOwned(id, organizationId);
-    return this.clientRepository.update(id, { active });
+    return this.clientRepository.update(id, { isActive });
   }
 }

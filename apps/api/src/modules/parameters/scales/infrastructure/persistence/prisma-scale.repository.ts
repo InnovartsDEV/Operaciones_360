@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CreateScale, UpdateScale } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../../prisma/prisma.service';
 import { Scale } from '../../domain/entities/scale.entity';
 import { ScaleRepositoryPort } from '../../domain/ports/scale.repository.port';
 

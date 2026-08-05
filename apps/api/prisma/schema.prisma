@@ -11,10 +11,11 @@ datasource db {
   provider = "postgresql"
 }
 
-
-/**************************************************
-USERS
-***************************************************/
+/**
+ * ************************************************
+ * USERS
+ * *************************************************
+ */
 
 model User {
   id            String  @id @default(ulid())
@@ -116,9 +117,11 @@ model Verification {
   @@map("verification")
 }
 
-/**************************************************
-ORGANIZATION
-***************************************************/
+/**
+ * ************************************************
+ * ORGANIZATION
+ * *************************************************
+ */
 
 model Organization {
   id        String   @id @default(ulid())
@@ -136,7 +139,7 @@ model Organization {
 }
 
 model Member {
-  id             String   @id @default(ulid())
+  id             String       @id @default(ulid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -149,6 +152,8 @@ model Member {
   areaId String? @map("area_id")
   area   Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
 
+  assignedClients Client[]
+
   @@unique([organizationId, userId])
   @@index([organizationId])
   @@index([userId])
@@ -157,13 +162,13 @@ model Member {
 }
 
 model Invitation {
-  id             String   @id @default(ulid())
+  id             String       @id @default(ulid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   email  String
   role   String
-  status String   @default("pending")
+  status String @default("pending")
 
   expiresAt DateTime
   createdAt DateTime @default(now())
@@ -176,9 +181,11 @@ model Invitation {
   @@map("invitation")
 }
 
-/**************************************************
-PARAMETERS
-***************************************************/
+/**
+ * ************************************************
+ * PARAMETERS
+ * *************************************************
+ */
 
 enum AttributeValueType {
   STRING
@@ -245,7 +252,6 @@ model Parameter {
   @@map("parameters")
 }
 
-
 model Area {
   id             String    @id @default(ulid())
   organizationId String    @map("organization_id")
@@ -268,9 +274,11 @@ model Area {
   @@map("areas")
 }
 
-/**************************************************
-PARAMETERS
-***************************************************/
+/**
+ * ************************************************
+ * PARAMETERS
+ * *************************************************
+ */
 
 model Zone {
   id             String    @id @default(ulid())
@@ -331,20 +339,43 @@ model Scale {
   @@map("scales")
 }
 
-
-
 model Client {
-  id             String    @id @default(ulid())
-  organizationId String    @map("organization_id")
-  code           String
-  name           String
-  creditStatus   String    @default("AL_DIA") @map("credit_status")
-  active         Boolean   @default(true)
-  deletedAt      DateTime? @map("deleted_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  id                        String    @id @default(ulid())
+  organizationId            String    @map("organization_id")
+  code                      String
+  name                      String    @db.VarChar(150)
+  document                  String    @unique
+  isActive                  Boolean   @default(true) @map("is_active")
+  isBusinessAgent           Boolean   @default(false) @map("is_business_agent")
+  legalRepresentative       String?   @map("legal_representative")
+  daysDelinquent            Int       @default(0) @map("days_delinquent")
+  environmentalAuthorityNum String?   @map("environmental_authority_num")
+  address                   String?
+  phone                     String?
+  contact                   String    @default("")
+  email                     String?
+  economicActivity          String    @default("") @map("economic_activity")
+  admissionDate             String    @default("") @map("admission_date")
+  city                      String    @default("")
+  deparment                 String    @default("")
+  country                   String    @default("")
+  domiciliary               Boolean   @default(false)
+  isShip                    Boolean   @default(false) @map("is_ship")
+  isRouteSheet              Boolean   @default(false) @map("is_route_sheet")
+  isCheckEnabled            Boolean?  @default(true) @map("is_check_enabled")
+  tolerance                 Decimal?  @default(0) @db.Decimal
+  validationType            Int       @default(1) @map("validation_type")
+  isHospital                Boolean   @default(false) @map("is_hospital")
+  creditStatus              String    @default("AL_DIA") @map("credit_status")
+  deletedAt                 DateTime? @map("deleted_at")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  idAssignedMember String? @map("id_assigned_member")
+  assignedMember   Member? @relation(fields: [idAssignedMember], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
+  @@index([idAssignedMember])
   @@map("clients")
 }
 
@@ -360,9 +391,11 @@ model SystemSettings {
   @@map("system_settings")
 }
 
-/**************************************************
-AUDIT
-***************************************************/
+/**
+ * ************************************************
+ * AUDIT
+ * *************************************************
+ */
 
 model AuditLog {
   id             String  @id @default(ulid())
@@ -385,9 +418,11 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-/**************************************************
-ORGANIZATION ROLES
-***************************************************/
+/**
+ * ************************************************
+ * ORGANIZATION ROLES
+ * *************************************************
+ */
 
 model OrganizationRole {
   id             String    @id @default(ulid())
@@ -402,7 +437,8 @@ model OrganizationRole {
   @@map("organization_role")
 }
 
-/**************************************************
-BIOGER 360
-***************************************************/
-
+/**
+ * ************************************************
+ * BIOGER 360
+ * *************************************************
+ */

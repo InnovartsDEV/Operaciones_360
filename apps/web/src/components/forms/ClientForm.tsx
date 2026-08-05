@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Client, CreateClient } from '@repo/shared';
+import type { Client, CreateClient, Member } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
@@ -10,28 +10,81 @@ import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 export const clientsQueryKey = ['clients'] as const;
 
 const emptyForm: CreateClient = {
     code: '',
     name: '',
+    document: '',
+    isActive: true,
+    isBusinessAgent: false,
+    legalRepresentative: null,
+    daysDelinquent: 0,
+    environmentalAuthorityNum: null,
+    address: null,
+    phone: null,
+    contact: '',
+    email: null,
+    economicActivity: '',
+    admissionDate: '',
+    city: '',
+    deparment: '',
+    country: '',
+    domiciliary: false,
+    idAssignedMember: null,
+    isShip: false,
+    isRouteSheet: false,
+    isCheckEnabled: true,
+    tolerance: 0,
+    validationType: 1,
+    isHospital: false,
     creditStatus: 'AL_DIA',
-    active: true,
 };
 
-export function ClientForm({ client, onDone }: { client?: Client; onDone: () => void }) {
+function toForm(client: Client): CreateClient {
+    return {
+        code: client.code,
+        name: client.name,
+        document: client.document,
+        isActive: client.isActive,
+        isBusinessAgent: client.isBusinessAgent,
+        legalRepresentative: client.legalRepresentative,
+        daysDelinquent: client.daysDelinquent,
+        environmentalAuthorityNum: client.environmentalAuthorityNum,
+        address: client.address,
+        phone: client.phone,
+        contact: client.contact,
+        email: client.email,
+        economicActivity: client.economicActivity,
+        admissionDate: client.admissionDate,
+        city: client.city,
+        deparment: client.deparment,
+        country: client.country,
+        domiciliary: client.domiciliary,
+        idAssignedMember: client.idAssignedMember,
+        isShip: client.isShip,
+        isRouteSheet: client.isRouteSheet,
+        isCheckEnabled: client.isCheckEnabled,
+        tolerance: client.tolerance,
+        validationType: client.validationType,
+        isHospital: client.isHospital,
+        creditStatus: client.creditStatus,
+    };
+}
+
+export function ClientForm({
+    client,
+    members,
+    onDone,
+}: {
+    client?: Client;
+    members?: Member[];
+    onDone: () => void;
+}) {
     const queryClient = useQueryClient();
-    const [form, setForm] = useState<CreateClient>(
-        client
-            ? {
-                  code: client.code,
-                  name: client.name,
-                  creditStatus: client.creditStatus,
-                  active: client.active,
-              }
-            : emptyForm,
-    );
+    const [form, setForm] = useState<CreateClient>(client ? toForm(client) : emptyForm);
 
     const save = useMutation({
         mutationFn: async () => {
@@ -60,19 +113,21 @@ export function ClientForm({ client, onDone }: { client?: Client; onDone: () => 
                     {client ? 'Modifica los datos del cliente.' : 'Completa los datos para crear un cliente.'}
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <div className="flex flex-col gap-4">
-                    {save.error && (
-                        <Alert variant="destructive">
-                            <AlertCircle />
-                            <AlertDescription>
-                                {(save.error as ApiError).message ?? 'No se pudo guardar el cliente.'}
-                            </AlertDescription>
-                        </Alert>
-                    )}
+            <form onSubmit={handleSubmit} className="flex max-h-[70vh] flex-col gap-6 overflow-y-auto pr-1">
+                {save.error && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {(save.error as ApiError).message ?? 'No se pudo guardar el cliente.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                <section className="flex flex-col gap-3">
+                    <h3 className="text-sm font-medium text-muted-foreground">Identificación</h3>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid gap-2">
-                            <Label htmlFor="client-code">Código (NIT/Documento)</Label>
+                            <Label htmlFor="client-code">Código</Label>
                             <Input
                                 id="client-code"
                                 required
@@ -81,15 +136,94 @@ export function ClientForm({ client, onDone }: { client?: Client; onDone: () => 
                             />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="client-name">Razón social</Label>
+                            <Label htmlFor="client-document">Documento (NIT/CC)</Label>
+                            <Input
+                                id="client-document"
+                                required
+                                value={form.document}
+                                onChange={(e) => setForm({ ...form, document: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="client-name">Nombre</Label>
                             <Input
                                 id="client-name"
                                 required
+                                maxLength={150}
                                 value={form.name}
                                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                             />
                         </div>
+                    </div>
+                </section>
+
+                <section className="flex flex-col gap-3">
+                    <h3 className="text-sm font-medium text-muted-foreground">Contacto</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-phone">Teléfono</Label>
+                            <Input
+                                id="client-phone"
+                                value={form.phone ?? ''}
+                                onChange={(e) => setForm({ ...form, phone: e.target.value || null })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-contact">Contacto</Label>
+                            <Input
+                                id="client-contact"
+                                value={form.contact}
+                                onChange={(e) => setForm({ ...form, contact: e.target.value })}
+                            />
+                        </div>
                         <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="client-email">Correo</Label>
+                            <Input
+                                id="client-email"
+                                type="email"
+                                value={form.email ?? ''}
+                                onChange={(e) => setForm({ ...form, email: e.target.value || null })}
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="client-address">Dirección</Label>
+                            <Input
+                                id="client-address"
+                                value={form.address ?? ''}
+                                onChange={(e) => setForm({ ...form, address: e.target.value || null })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-city">Ciudad</Label>
+                            <Input
+                                id="client-city"
+                                value={form.city}
+                                onChange={(e) => setForm({ ...form, city: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-deparment">Departamento</Label>
+                            <Input
+                                id="client-deparment"
+                                value={form.deparment}
+                                onChange={(e) => setForm({ ...form, deparment: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="client-country">País</Label>
+                            <Input
+                                id="client-country"
+                                value={form.country}
+                                onChange={(e) => setForm({ ...form, country: e.target.value })}
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                <section className="flex flex-col gap-3">
+                    <h3 className="text-sm font-medium text-muted-foreground">Comercial</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
                             <Label htmlFor="client-credit-status">Estado de cartera</Label>
                             <Input
                                 id="client-credit-status"
@@ -98,18 +232,138 @@ export function ClientForm({ client, onDone }: { client?: Client; onDone: () => 
                                 onChange={(e) => setForm({ ...form, creditStatus: e.target.value })}
                             />
                         </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-economic-activity">Actividad económica</Label>
+                            <Input
+                                id="client-economic-activity"
+                                value={form.economicActivity}
+                                onChange={(e) => setForm({ ...form, economicActivity: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-admission-date">Fecha de admisión (aaaa-mm-dd)</Label>
+                            <Input
+                                id="client-admission-date"
+                                value={form.admissionDate}
+                                onChange={(e) => setForm({ ...form, admissionDate: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-days-delinquent">Días en mora</Label>
+                            <Input
+                                id="client-days-delinquent"
+                                type="number"
+                                min={0}
+                                value={form.daysDelinquent}
+                                onChange={(e) => setForm({ ...form, daysDelinquent: Number(e.target.value) })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-tolerance">Tolerancia</Label>
+                            <Input
+                                id="client-tolerance"
+                                type="number"
+                                step="0.01"
+                                value={form.tolerance ?? ''}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        tolerance: e.target.value === '' ? null : Number(e.target.value),
+                                    })
+                                }
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-validation-type">Tipo de validación</Label>
+                            <Input
+                                id="client-validation-type"
+                                type="number"
+                                value={form.validationType}
+                                onChange={(e) => setForm({ ...form, validationType: Number(e.target.value) })}
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="client-assigned-member">Miembro asignado</Label>
+                            <Select
+                                value={form.idAssignedMember ?? '__none__'}
+                                onValueChange={(value) =>
+                                    setForm({ ...form, idAssignedMember: value === '__none__' ? null : value })
+                                }
+                            >
+                                <SelectTrigger id="client-assigned-member" className="w-full">
+                                    <SelectValue placeholder="Selecciona un miembro" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="__none__">Sin asignar</SelectItem>
+                                    {members?.map((member) => (
+                                        <SelectItem key={member.id} value={member.id}>
+                                            {member.user.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <Checkbox
-                            id="client-active"
-                            checked={form.active ?? true}
-                            onCheckedChange={(checked) => setForm({ ...form, active: checked === true })}
-                        />
-                        <Label htmlFor="client-active" className="font-normal">
-                            Activo
-                        </Label>
+                </section>
+
+                <section className="flex flex-col gap-3">
+                    <h3 className="text-sm font-medium text-muted-foreground">Legal / ambiental</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-legal-representative">Representante legal</Label>
+                            <Input
+                                id="client-legal-representative"
+                                value={form.legalRepresentative ?? ''}
+                                onChange={(e) =>
+                                    setForm({ ...form, legalRepresentative: e.target.value || null })
+                                }
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-environmental-authority-num">
+                                Núm. autoridad ambiental
+                            </Label>
+                            <Input
+                                id="client-environmental-authority-num"
+                                value={form.environmentalAuthorityNum ?? ''}
+                                onChange={(e) =>
+                                    setForm({ ...form, environmentalAuthorityNum: e.target.value || null })
+                                }
+                            />
+                        </div>
                     </div>
-                </div>
+                </section>
+
+                <section className="flex flex-col gap-3">
+                    <h3 className="text-sm font-medium text-muted-foreground">Banderas</h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        {(
+                            [
+                                ['client-business-agent', 'Agente de comercio exterior', 'isBusinessAgent'],
+                                ['client-domiciliary', 'Domiciliario', 'domiciliary'],
+                                ['client-is-ship', 'Barco', 'isShip'],
+                                ['client-route-sheet', 'Hoja de ruta', 'isRouteSheet'],
+                                ['client-check-enabled', 'Chequeo habilitado', 'isCheckEnabled'],
+                                ['client-is-hospital', 'Hospital', 'isHospital'],
+                                ['client-is-active', 'Activo', 'isActive'],
+                            ] as const
+                        ).map(([id, label, key]) => (
+                            <div key={id} className="flex items-center gap-2">
+                                <Checkbox
+                                    id={id}
+                                    checked={form[key] ?? false}
+                                    onCheckedChange={(checked) =>
+                                        setForm({ ...form, [key]: checked === true })
+                                    }
+                                />
+                                <Label htmlFor={id} className="font-normal">
+                                    {label}
+                                </Label>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
                 <div className="flex justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar

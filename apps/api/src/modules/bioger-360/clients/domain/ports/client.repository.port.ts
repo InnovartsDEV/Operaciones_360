@@ -8,6 +8,10 @@ export interface ClientRepositoryPort {
   findAll(organizationId: string): Promise<Client[]>;
   findById(id: string): Promise<Client | null>;
   findByCode(organizationId: string, code: string): Promise<Client | null>;
+  findByDocument(
+    organizationId: string,
+    document: string,
+  ): Promise<Client | null>;
   update(id: string, dto: UpdateClient): Promise<Client>;
   // Soft delete: sets deletedAt and returns the updated entity — rows are
   // never hard-deleted.

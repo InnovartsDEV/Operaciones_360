@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../../prisma/prisma.service';
 import { DisposalSite } from '../../domain/entities/disposal-site.entity';
 import { DisposalSiteRepositoryPort } from '../../domain/ports/disposal-site.repository.port';
 

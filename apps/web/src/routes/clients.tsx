@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Client } from '@repo/shared';
+import type { Client, Member } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -47,6 +47,13 @@ function ClientsPage() {
         queryFn: () => apiClient.get<Client[]>('/api/clients'),
     });
 
+    const { data: members } = useQuery({
+        queryKey: ['members'],
+        queryFn: () => apiClient.get<Member[]>('/api/members'),
+    });
+
+    const memberNameById = new Map((members ?? []).map((member) => [member.id, member.user.name]));
+
     const [editingClient, setEditingClient] = useState<Client | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
@@ -71,8 +78,8 @@ function ClientsPage() {
     });
 
     const toggleActive = useMutation({
-        mutationFn: ({ id, active }: { id: string; active: boolean }) =>
-            apiClient.patch<Client>(`/api/clients/${id}/active`, { active }),
+        mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+            apiClient.patch<Client>(`/api/clients/${id}/active`, { isActive }),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: clientsQueryKey });
         },
@@ -95,7 +102,11 @@ function ClientsPage() {
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
                 <DialogContent className="sm:max-w-lg">
-                    <ClientForm client={editingClient ?? undefined} onDone={() => setShowForm(false)} />
+                    <ClientForm
+                        client={editingClient ?? undefined}
+                        members={members}
+                        onDone={() => setShowForm(false)}
+                    />
                 </DialogContent>
             </Dialog>
 
@@ -126,7 +137,9 @@ function ClientsPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Código</TableHead>
-                                <TableHead>Razón social</TableHead>
+                                <TableHead>Documento</TableHead>
+                                <TableHead>Nombre</TableHead>
+                                <TableHead>Miembro asignado</TableHead>
                                 <TableHead>Estado de cartera</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
@@ -136,24 +149,33 @@ function ClientsPage() {
                             {clients.map((client) => (
                                 <MotionTableRow variants={rowFade} key={client.id}>
                                     <TableCell className="font-mono text-xs">{client.code}</TableCell>
+                                    <TableCell className="font-mono text-xs">{client.document}</TableCell>
                                     <TableCell>{client.name}</TableCell>
+                                    <TableCell className="text-muted-foreground">
+                                        {client.idAssignedMember
+                                            ? (memberNameById.get(client.idAssignedMember) ?? '—')
+                                            : '—'}
+                                    </TableCell>
                                     <TableCell className="text-muted-foreground">{client.creditStatus}</TableCell>
                                     <TableCell>
                                         {can('client', 'toggleActive') ? (
-                                            <Badge variant={client.active ? 'default' : 'outline'} asChild>
+                                            <Badge variant={client.isActive ? 'default' : 'outline'} asChild>
                                                 <button
                                                     type="button"
                                                     disabled={toggleActive.isPending}
                                                     onClick={() =>
-                                                        toggleActive.mutate({ id: client.id, active: !client.active })
+                                                        toggleActive.mutate({
+                                                            id: client.id,
+                                                            isActive: !client.isActive,
+                                                        })
                                                     }
                                                 >
-                                                    {client.active ? 'Activo' : 'Inactivo'}
+                                                    {client.isActive ? 'Activo' : 'Inactivo'}
                                                 </button>
                                             </Badge>
                                         ) : (
-                                            <Badge variant={client.active ? 'default' : 'outline'}>
-                                                {client.active ? 'Activo' : 'Inactivo'}
+                                            <Badge variant={client.isActive ? 'default' : 'outline'}>
+                                                {client.isActive ? 'Activo' : 'Inactivo'}
                                             </Badge>
                                         )}
                                     </TableCell>

@@ -13,8 +13,8 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
-import { ApiResponseDto } from '../../../../common/res/response';
+import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { ApiResponseDto } from '../../../../../common/res/response';
 import { DisposalSitesService } from '../../application/disposal-sites.service';
 import { CreateDisposalSiteDto } from './dto/create-disposal-site.dto';
 import { UpdateDisposalSiteDto } from './dto/update-disposal-site.dto';

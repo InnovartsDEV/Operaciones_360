@@ -13,7 +13,7 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
+import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { ZonesService } from '../../application/zones.service';
 import { CreateZoneDto } from './dto/create-zone.dto';
 import { UpdateZoneDto } from './dto/update-zone.dto';

@@ -1,58 +1,131 @@
 import { Injectable } from '@nestjs/common';
+import type { Client as PrismaClient } from '@prisma/client';
 import type { CreateClient, UpdateClient } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../../prisma/prisma.service';
 import { Client } from '../../domain/entities/client.entity';
 import { ClientRepositoryPort } from '../../domain/ports/client.repository.port';
+
+function toClient(row: PrismaClient): Client {
+  return {
+    ...row,
+    tolerance: row.tolerance === null ? null : row.tolerance.toNumber(),
+  };
+}
 
 @Injectable()
 export class PrismaClientRepository implements ClientRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(organizationId: string, dto: CreateClient): Promise<Client> {
-    return this.prisma.client.create({
+  async create(organizationId: string, dto: CreateClient): Promise<Client> {
+    const row = await this.prisma.client.create({
       data: {
         organizationId,
         code: dto.code,
         name: dto.name,
+        document: dto.document,
+        isActive: dto.isActive,
+        isBusinessAgent: dto.isBusinessAgent,
+        legalRepresentative: dto.legalRepresentative,
+        daysDelinquent: dto.daysDelinquent,
+        environmentalAuthorityNum: dto.environmentalAuthorityNum,
+        address: dto.address,
+        phone: dto.phone,
+        contact: dto.contact,
+        email: dto.email,
+        economicActivity: dto.economicActivity,
+        admissionDate: dto.admissionDate,
+        city: dto.city,
+        deparment: dto.deparment,
+        country: dto.country,
+        domiciliary: dto.domiciliary,
+        idAssignedMember: dto.idAssignedMember,
+        isShip: dto.isShip,
+        isRouteSheet: dto.isRouteSheet,
+        isCheckEnabled: dto.isCheckEnabled,
+        tolerance: dto.tolerance,
+        validationType: dto.validationType,
+        isHospital: dto.isHospital,
         creditStatus: dto.creditStatus,
-        active: dto.active,
       },
     });
+    return toClient(row);
   }
 
-  findAll(organizationId: string): Promise<Client[]> {
-    return this.prisma.client.findMany({
+  async findAll(organizationId: string): Promise<Client[]> {
+    const rows = await this.prisma.client.findMany({
       where: { organizationId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
     });
+    return rows.map(toClient);
   }
 
-  findById(id: string): Promise<Client | null> {
-    return this.prisma.client.findUnique({ where: { id, deletedAt: null } });
+  async findById(id: string): Promise<Client | null> {
+    const row = await this.prisma.client.findUnique({
+      where: { id, deletedAt: null },
+    });
+    return row ? toClient(row) : null;
   }
 
-  findByCode(organizationId: string, code: string): Promise<Client | null> {
-    return this.prisma.client.findFirst({
+  async findByCode(
+    organizationId: string,
+    code: string,
+  ): Promise<Client | null> {
+    const row = await this.prisma.client.findFirst({
       where: { organizationId, code, deletedAt: null },
     });
+    return row ? toClient(row) : null;
   }
 
-  update(id: string, dto: UpdateClient): Promise<Client> {
-    return this.prisma.client.update({
+  async findByDocument(
+    organizationId: string,
+    document: string,
+  ): Promise<Client | null> {
+    const row = await this.prisma.client.findFirst({
+      where: { organizationId, document, deletedAt: null },
+    });
+    return row ? toClient(row) : null;
+  }
+
+  async update(id: string, dto: UpdateClient): Promise<Client> {
+    const row = await this.prisma.client.update({
       where: { id },
       data: {
         code: dto.code,
         name: dto.name,
+        document: dto.document,
+        isActive: dto.isActive,
+        isBusinessAgent: dto.isBusinessAgent,
+        legalRepresentative: dto.legalRepresentative,
+        daysDelinquent: dto.daysDelinquent,
+        environmentalAuthorityNum: dto.environmentalAuthorityNum,
+        address: dto.address,
+        phone: dto.phone,
+        contact: dto.contact,
+        email: dto.email,
+        economicActivity: dto.economicActivity,
+        admissionDate: dto.admissionDate,
+        city: dto.city,
+        deparment: dto.deparment,
+        country: dto.country,
+        domiciliary: dto.domiciliary,
+        idAssignedMember: dto.idAssignedMember,
+        isShip: dto.isShip,
+        isRouteSheet: dto.isRouteSheet,
+        isCheckEnabled: dto.isCheckEnabled,
+        tolerance: dto.tolerance,
+        validationType: dto.validationType,
+        isHospital: dto.isHospital,
         creditStatus: dto.creditStatus,
-        active: dto.active,
       },
     });
+    return toClient(row);
   }
 
-  remove(id: string): Promise<Client> {
-    return this.prisma.client.update({
+  async remove(id: string): Promise<Client> {
+    const row = await this.prisma.client.update({
       where: { id },
       data: { deletedAt: new Date() },
     });
+    return toClient(row);
   }
 }

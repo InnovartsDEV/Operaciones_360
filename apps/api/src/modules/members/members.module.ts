@@ -13,6 +13,6 @@ import { AreasModule } from '../areas/areas.module';
     MembersService,
     { provide: MEMBER_REPOSITORY, useClass: PrismaMemberRepository },
   ],
-  exports: [MembersService],
+  exports: [MembersService, MEMBER_REPOSITORY],
 })
 export class MembersModule {}

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CreateZone, UpdateZone } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { PrismaService } from '../../../../prisma/prisma.service';
 import { Zone } from '../../domain/entities/zone.entity';
 import { ZoneRepositoryPort } from '../../domain/ports/zone.repository.port';
 
