@@ -1,0 +1,107 @@
+import { SiesaClientsSyncService } from './siesa-clients-sync.service';
+import type { SiesaClientsGatewayPort } from '../domain/ports/siesa-clients-gateway.port';
+import type { ClientRepositoryPort } from '../../clients/domain/ports/client.repository.port';
+import type { Client } from '../../clients/domain/entities/client.entity';
+import type { SiesaClientPayload } from '../domain/entities/siesa-client.entity';
+
+function makeClient(overrides: Partial<Client> = {}): Client {
+  return {
+    id: 'client-1',
+    organizationId: 'org-1',
+    code: '1',
+    name: 'Existing',
+    document: '1',
+    isActive: true,
+    isBusinessAgent: false,
+    legalRepresentative: null,
+    daysDelinquent: 0,
+    environmentalAuthorityNum: null,
+    address: null,
+    phone: null,
+    contact: '',
+    email: null,
+    economicActivity: '',
+    admissionDate: '',
+    city: '',
+    deparment: '',
+    country: '',
+    domiciliary: false,
+    idAssignedMember: null,
+    isShip: false,
+    isRouteSheet: false,
+    isCheckEnabled: true,
+    tolerance: 0,
+    validationType: 1,
+    isHospital: false,
+    creditStatus: 'AL_DIA',
+    deletedAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
+}
+
+describe('SiesaClientsSyncService', () => {
+  const payload: SiesaClientPayload = {
+    id: '1',
+    cliente: 'USUARIOS BOLIVAR',
+    ActividadEconomica: '    ',
+    FechaIngreso: '20190930',
+    contacto: '',
+    telefono: '',
+    email: '',
+    direccion: '',
+    ciudad: 'CARTAGENA DE INDIAS',
+    departamento: 'Bolívar',
+    pais: 'Colombia',
+  };
+
+  function makeService(
+    gateway: Partial<SiesaClientsGatewayPort>,
+    repository: Partial<ClientRepositoryPort>,
+  ) {
+    return new SiesaClientsSyncService(
+      gateway as SiesaClientsGatewayPort,
+      repository as ClientRepositoryPort,
+    );
+  }
+
+  it('creates a local client when no client matches the Siesa id', async () => {
+    const create = jest.fn().mockResolvedValue(makeClient());
+    const service = makeService(
+      { pullClients: jest.fn().mockResolvedValue([payload]) },
+      { findByCode: jest.fn().mockResolvedValue(null), create },
+    );
+
+    const result = await service.pullClients('org-1');
+
+    expect(create).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({
+        code: '1',
+        name: 'USUARIOS BOLIVAR',
+        city: 'CARTAGENA DE INDIAS',
+        country: 'Colombia',
+      }),
+    );
+    expect(result).toHaveLength(1);
+  });
+
+  it('updates the existing local client when the Siesa id already matches one', async () => {
+    const existing = makeClient();
+    const update = jest
+      .fn()
+      .mockResolvedValue(makeClient({ name: 'USUARIOS BOLIVAR' }));
+    const service = makeService(
+      { pullClients: jest.fn().mockResolvedValue([payload]) },
+      { findByCode: jest.fn().mockResolvedValue(existing), update },
+    );
+
+    await service.pullClients('org-1');
+
+    expect(update).toHaveBeenCalledWith(
+      existing.id,
+      expect.objectContaining({ name: 'USUARIOS BOLIVAR' }),
+    );
+  });
+});

@@ -11,6 +11,9 @@ import { AppLayout } from '../components/AppLayout';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
@@ -35,17 +38,34 @@ export const Route = createFileRoute('/clients')({
     component: ClientsPage,
 });
 
+const PAGE_SIZE_OPTIONS = [5, 10, 15, 20];
+const DEFAULT_PAGE_SIZE = 5;
+
+type ClientsResponse = { items: Client[]; total: number };
+
 function ClientsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const [search, setSearch] = useState('');
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const [offset, setOffset] = useState(0);
+
     const {
-        data: clients,
+        data,
         isPending,
         error,
     } = useQuery({
-        queryKey: clientsQueryKey,
-        queryFn: () => apiClient.get<Client[]>('/api/clients'),
+        queryKey: [...clientsQueryKey, search, pageSize, offset],
+        queryFn: () =>
+            apiClient.get<ClientsResponse>(
+                `/api/clients?limit=${pageSize}&offset=${offset}${search ? `&search=${encodeURIComponent(search)}` : ''}`,
+            ),
     });
+
+    const clients = data?.items;
+    const total = data?.total ?? 0;
+    const from = total === 0 ? 0 : offset + 1;
+    const to = Math.min(offset + pageSize, total);
 
     const { data: members } = useQuery({
         queryKey: ['members'],
@@ -100,6 +120,42 @@ function ClientsPage() {
                 )}
             </div>
 
+            <div className="flex flex-wrap items-end gap-4">
+                <div className="grid max-w-xs flex-1 gap-2">
+                    <Label htmlFor="filter-search">Buscar por nombre o código</Label>
+                    <Input
+                        id="filter-search"
+                        value={search}
+                        onChange={(event) => {
+                            setSearch(event.target.value);
+                            setOffset(0);
+                        }}
+                        placeholder="Ej. Usuarios Bolívar"
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="page-size">Tamaño de página</Label>
+                    <Select
+                        value={String(pageSize)}
+                        onValueChange={(value) => {
+                            setPageSize(Number(value));
+                            setOffset(0);
+                        }}
+                    >
+                        <SelectTrigger id="page-size" className="w-24">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {PAGE_SIZE_OPTIONS.map((size) => (
+                                <SelectItem key={size} value={String(size)}>
+                                    {size}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+
             <Dialog open={showForm} onOpenChange={setShowForm}>
                 <DialogContent className="sm:max-w-lg">
                     <ClientForm
@@ -128,10 +184,13 @@ function ClientsPage() {
             )}
 
             {!isPending && (!clients || clients.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay clientes.</p>
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                    {search ? 'Ningún cliente coincide con la búsqueda.' : 'Todavía no hay clientes.'}
+                </p>
             )}
 
             {!!clients?.length && (
+                <>
                 <div className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
@@ -203,6 +262,31 @@ function ClientsPage() {
                         </MotionTableBody>
                     </Table>
                 </div>
+
+                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>
+                        {from}–{to} de {total}
+                    </span>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={offset === 0}
+                            onClick={() => setOffset(Math.max(0, offset - pageSize))}
+                        >
+                            Anterior
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={offset + pageSize >= total}
+                            onClick={() => setOffset(offset + pageSize)}
+                        >
+                            Siguiente
+                        </Button>
+                    </div>
+                </div>
+                </>
             )}
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

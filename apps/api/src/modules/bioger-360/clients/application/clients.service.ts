@@ -15,6 +15,9 @@ import {
   type ClientRepositoryPort,
 } from '../domain/ports/client.repository.port';
 
+const MAX_LIMIT = 100;
+const DEFAULT_LIMIT = 5;
+
 @Injectable()
 export class ClientsService {
   constructor(
@@ -72,8 +75,17 @@ export class ClientsService {
     }
   }
 
-  findAll(organizationId: string) {
-    return this.clientRepository.findAll(organizationId);
+  findAll(
+    organizationId: string,
+    search?: string,
+    limit?: number,
+    offset?: number,
+  ) {
+    return this.clientRepository.findAll(organizationId, {
+      search,
+      limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
+      offset: offset ?? 0,
+    });
   }
 
   private async findOwned(id: string, organizationId: string) {

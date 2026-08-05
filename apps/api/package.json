@@ -22,6 +22,7 @@
     "db:seed:prod": "node dist/prisma/seed.js"
   },
   "dependencies": {
+    "@nestjs/axios": "^4.0.1",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
@@ -31,6 +32,7 @@
     "@repo/shared": "workspace:*",
     "@thallesp/nestjs-better-auth": "^2.7.0",
     "@types/cookie-parser": "^1.4.10",
+    "axios": "^1.19.0",
     "better-auth": "^1.6.25",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",

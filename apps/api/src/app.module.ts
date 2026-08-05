@@ -19,6 +19,7 @@ import { ZonesModule } from './modules/parameters/zones/zones.module';
 import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
 import { ScalesModule } from './modules/parameters/scales/scales.module';
 import { ClientsModule } from './modules/bioger-360/clients/clients.module';
+import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
@@ -48,6 +49,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     DisposalSitesModule,
     ScalesModule,
     ClientsModule,
+    SiesaModule,
     SystemSettingsModule,
     AiModule,
   ],

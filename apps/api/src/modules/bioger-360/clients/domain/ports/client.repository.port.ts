@@ -3,9 +3,21 @@ import type { Client } from '../entities/client.entity';
 
 export const CLIENT_REPOSITORY = Symbol('CLIENT_REPOSITORY');
 
+export type ClientListQuery = {
+  // Free-text match against name and code.
+  search?: string;
+  limit: number;
+  offset: number;
+};
+
+export type ClientPage = {
+  items: Client[];
+  total: number;
+};
+
 export interface ClientRepositoryPort {
   create(organizationId: string, dto: CreateClient): Promise<Client>;
-  findAll(organizationId: string): Promise<Client[]>;
+  findAll(organizationId: string, query: ClientListQuery): Promise<ClientPage>;
   findById(id: string): Promise<Client | null>;
   findByCode(organizationId: string, code: string): Promise<Client | null>;
   findByDocument(

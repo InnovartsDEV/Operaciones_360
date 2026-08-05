@@ -22,6 +22,7 @@ export const customStatement = {
     disposalSite: ['create', 'update', 'delete', 'toggleActive'],
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive'],
+    siesa: ['sync', 'read'],
 } as const;
 
 export const adminPermissions = {
@@ -34,6 +35,7 @@ export const adminPermissions = {
     disposalSite: ['create', 'update', 'delete', 'toggleActive'],
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive'],
+    siesa: ['sync', 'read'],
 } as const;
 
 export const memberPermissions = {

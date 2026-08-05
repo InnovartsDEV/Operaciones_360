@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   MemberHasPermission,
@@ -35,8 +36,18 @@ export class ClientsController {
   }
 
   @Get()
-  findAll(@Session() session: UserSession) {
-    return this.clientsService.findAll(session.session.activeOrganizationId!);
+  findAll(
+    @Session() session: UserSession,
+    @Query('search') search?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.clientsService.findAll(
+      session.session.activeOrganizationId!,
+      search,
+      limit ? Number(limit) : undefined,
+      offset ? Number(offset) : undefined,
+    );
   }
 
   @Get(':id')

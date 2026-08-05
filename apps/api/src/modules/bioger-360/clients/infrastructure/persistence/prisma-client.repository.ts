@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { Client as PrismaClient } from '@prisma/client';
+import type { Prisma, Client as PrismaClient } from '@prisma/client';
 import type { CreateClient, UpdateClient } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { Client } from '../../domain/entities/client.entity';
-import { ClientRepositoryPort } from '../../domain/ports/client.repository.port';
+import {
+  ClientListQuery,
+  ClientPage,
+  ClientRepositoryPort,
+} from '../../domain/ports/client.repository.port';
 
 function toClient(row: PrismaClient): Client {
   return {
@@ -51,12 +55,34 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     return toClient(row);
   }
 
-  async findAll(organizationId: string): Promise<Client[]> {
-    const rows = await this.prisma.client.findMany({
-      where: { organizationId, deletedAt: null },
-      orderBy: { createdAt: 'asc' },
-    });
-    return rows.map(toClient);
+  async findAll(
+    organizationId: string,
+    query: ClientListQuery,
+  ): Promise<ClientPage> {
+    const where: Prisma.ClientWhereInput = {
+      organizationId,
+      deletedAt: null,
+      ...(query.search
+        ? {
+            OR: [
+              { name: { contains: query.search, mode: 'insensitive' } },
+              { code: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.client.findMany({
+        where,
+        orderBy: { createdAt: 'asc' },
+        take: query.limit,
+        skip: query.offset,
+      }),
+      this.prisma.client.count({ where }),
+    ]);
+
+    return { items: rows.map(toClient), total };
   }
 
   async findById(id: string): Promise<Client | null> {
