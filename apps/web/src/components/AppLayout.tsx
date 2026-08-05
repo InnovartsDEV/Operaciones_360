@@ -14,6 +14,7 @@ import {
     Scale as ScaleIcon,
     Settings,
     ChevronRight,
+    Contact,
 } from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
 import { OrgSwitcher } from './OrgSwitcher';
@@ -68,6 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
             { to: '/zones', label: 'Zonas', icon: MapPin, resource: 'zone' },
             { to: '/disposal-sites', label: 'Sitios de disposición', icon: Warehouse, resource: 'disposalSite' },
             { to: '/scales', label: 'Básculas', icon: ScaleIcon, resource: 'scale' },
+            { to: '/clients', label: 'Clientes', icon: Contact, resource: 'client' },
             { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
         ],
     },

@@ -8,6 +8,7 @@ type ApiEnvelope<T> = {
     message?: string;
     data?: T;
     error?: string | string[];
+    meta?: { warning?: string };
 };
 
 export class ApiError extends Error {
@@ -20,7 +21,7 @@ export class ApiError extends Error {
     }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
     const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
         ...init,
         credentials: 'include',
@@ -37,6 +38,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         throw new ApiError(message, body.statusCode ?? response.status);
     }
 
+    return body;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    const body = await requestEnvelope<T>(path, init);
     return body.data as T;
 }
 
@@ -45,4 +51,8 @@ export const apiClient = {
     post: <T>(path: string, data?: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(data) }),
     patch: <T>(path: string, data?: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+    patchWithMeta: async <T>(path: string, data?: unknown) => {
+        const body = await requestEnvelope<T>(path, { method: 'PATCH', body: JSON.stringify(data) });
+        return { data: body.data as T, meta: body.meta };
+    },
 };

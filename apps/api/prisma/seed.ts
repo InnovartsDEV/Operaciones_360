@@ -12,6 +12,49 @@ const SUPERADMIN_NAME = 'Super Administrador';
 const ORG_NAME = 'BIOGER';
 const ORG_SLUG = 'bioger';
 
+type SystemParameterTypeSeed = {
+  code: string;
+  name: string;
+  attributeDefinitions: {
+    name: string;
+    label: string;
+    type: 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE' | 'SELECT';
+    required: boolean;
+    displayOrder: number;
+  }[];
+};
+
+const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
+  { code: 'TIPO_RESIDUO', name: 'Tipo de Residuo', attributeDefinitions: [] },
+  {
+    code: 'UNIDAD_MEDIDA',
+    name: 'Unidad de Medida',
+    attributeDefinitions: [
+      {
+        name: 'factor_conversion',
+        label: 'Factor de conversión',
+        type: 'NUMBER',
+        required: false,
+        displayOrder: 0,
+      },
+    ],
+  },
+  { code: 'MOTIVO_RECHAZO', name: 'Motivo de Rechazo', attributeDefinitions: [] },
+  {
+    code: 'TIPO_VEHICULO',
+    name: 'Tipo de Vehículo',
+    attributeDefinitions: [
+      {
+        name: 'capacidad_maxima',
+        label: 'Capacidad máxima',
+        type: 'NUMBER',
+        required: true,
+        displayOrder: 0,
+      },
+    ],
+  },
+];
+
 const noopMailer: MailPort = {
   async sendVerificationEmail() {},
   async sendResetPassword() {},
@@ -60,6 +103,26 @@ async function main() {
     console.log(`Organización creada: ${ORG_NAME}`);
   } else {
     console.log(`Organización ya existe: ${ORG_NAME}, se omite`);
+  }
+
+  for (const type of SYSTEM_PARAMETER_TYPES) {
+    const existing = await prisma.parameterType.findFirst({
+      where: { code: type.code, isSystem: true, organizationId: null },
+    });
+    if (!existing) {
+      await prisma.parameterType.create({
+        data: {
+          code: type.code,
+          name: type.name,
+          organizationId: null,
+          isSystem: true,
+          attributeDefinitions: { create: type.attributeDefinitions },
+        },
+      });
+      console.log(`Tipo de parámetro de sistema creado: ${type.code}`);
+    } else {
+      console.log(`Tipo de parámetro de sistema ya existe: ${type.code}, se omite`);
+    }
   }
 
   await prisma.$disconnect();

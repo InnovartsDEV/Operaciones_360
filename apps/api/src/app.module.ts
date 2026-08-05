@@ -15,9 +15,10 @@ import { AreasModule } from './modules/areas/areas.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { UsersModule } from './modules/users/users.module';
-import { ZonesModule } from './modules/zones/zones.module';
-import { DisposalSitesModule } from './modules/disposal-sites/disposal-sites.module';
-import { ScalesModule } from './modules/scales/scales.module';
+import { ZonesModule } from './modules/parameters/zones/zones.module';
+import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
+import { ScalesModule } from './modules/parameters/scales/scales.module';
+import { ClientsModule } from './modules/bioger-360/clients/clients.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
@@ -46,6 +47,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     ZonesModule,
     DisposalSitesModule,
     ScalesModule,
+    ClientsModule,
     SystemSettingsModule,
     AiModule,
   ],

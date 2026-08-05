@@ -21,6 +21,7 @@ export const customStatement = {
     zone: ['create', 'update', 'delete', 'toggleActive'],
     disposalSite: ['create', 'update', 'delete', 'toggleActive'],
     scale: ['create', 'update', 'delete', 'toggleActive'],
+    client: ['create', 'update', 'delete', 'toggleActive'],
 } as const;
 
 export const adminPermissions = {
@@ -32,6 +33,7 @@ export const adminPermissions = {
     zone: ['create', 'update', 'delete', 'toggleActive'],
     disposalSite: ['create', 'update', 'delete', 'toggleActive'],
     scale: ['create', 'update', 'delete', 'toggleActive'],
+    client: ['create', 'update', 'delete', 'toggleActive'],
 } as const;
 
 export const memberPermissions = {

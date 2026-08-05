@@ -43,6 +43,16 @@ export class PrismaParameterRepository implements ParameterRepositoryPort {
     }) as unknown as Promise<Parameter | null>;
   }
 
+  findByCode(
+    organizationId: string,
+    parameterTypeId: string,
+    code: string,
+  ): Promise<Parameter | null> {
+    return this.prisma.parameter.findFirst({
+      where: { organizationId, parameterTypeId, code, deletedAt: null },
+    }) as unknown as Promise<Parameter | null>;
+  }
+
   update(id: string, dto: UpdateParameter): Promise<Parameter> {
     return this.prisma.parameter.update({
       where: { id },

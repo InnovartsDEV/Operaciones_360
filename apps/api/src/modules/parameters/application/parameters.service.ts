@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { CreateParameter, UpdateParameter } from '@repo/shared';
 import {
   PARAMETER_REPOSITORY,
@@ -12,8 +17,27 @@ export class ParametersService {
     private readonly parameterRepository: ParameterRepositoryPort,
   ) {}
 
-  create(organizationId: string, dto: CreateParameter) {
+  async create(organizationId: string, dto: CreateParameter) {
+    await this.assertUniqueCode(organizationId, dto.parameterTypeId, dto.code);
     return this.parameterRepository.create(organizationId, dto);
+  }
+
+  private async assertUniqueCode(
+    organizationId: string,
+    parameterTypeId: string,
+    code: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.parameterRepository.findByCode(
+      organizationId,
+      parameterTypeId,
+      code,
+    );
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(
+        `Ya existe un parámetro con el código "${code}" en este tipo.`,
+      );
+    }
   }
 
   findAll(organizationId: string, parameterTypeId?: string) {
@@ -35,7 +59,16 @@ export class ParametersService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateParameter) {
-    await this.findOwned(id, organizationId);
+    const existing = await this.findOwned(id, organizationId);
+    if (dto.code) {
+      const parameterTypeId = dto.parameterTypeId ?? existing.parameterTypeId;
+      await this.assertUniqueCode(
+        organizationId,
+        parameterTypeId,
+        dto.code,
+        id,
+      );
+    }
     return this.parameterRepository.update(id, dto);
   }
 

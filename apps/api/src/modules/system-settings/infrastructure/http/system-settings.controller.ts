@@ -4,7 +4,6 @@ import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
 import { SystemSettingsService } from '../../application/system-settings.service';
 import { UpdateSystemSettingsDto } from './dto/update-system-settings.dto';
 
-
 @Roles(['superadmin'])
 @Controller('admin/system-settings')
 export class SystemSettingsController {

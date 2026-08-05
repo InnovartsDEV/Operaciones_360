@@ -10,6 +10,10 @@ export interface ParameterTypeRepositoryPort {
   ): Promise<ParameterType>;
   findAll(organizationId: string): Promise<ParameterType[]>;
   findById(id: string): Promise<ParameterType | null>;
+  findByCode(
+    organizationId: string,
+    code: string,
+  ): Promise<ParameterType | null>;
   update(id: string, dto: UpdateParameterType): Promise<ParameterType>;
   // Soft delete: sets deletedAt and returns the updated entity — rows are
   // never hard-deleted.

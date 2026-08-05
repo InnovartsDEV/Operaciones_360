@@ -4,6 +4,7 @@ export type ApiMeta = {
   page?: number;
   pageSize?: number;
   total?: number;
+  warning?: string;
 };
 
 export class ApiResponseDto<T = unknown> {

@@ -333,6 +333,21 @@ model Scale {
 
 
 
+model Client {
+  id             String    @id @default(ulid())
+  organizationId String    @map("organization_id")
+  code           String
+  name           String
+  creditStatus   String    @default("AL_DIA") @map("credit_status")
+  active         Boolean   @default(true)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@map("clients")
+}
+
 model SystemSettings {
   id                       String   @id @default("singleton")
   maxLoginAttempts         Int      @default(5) @map("max_login_attempts")

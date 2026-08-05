@@ -72,9 +72,12 @@ function DisposalSitesPage() {
 
     const toggleActive = useMutation({
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
-            apiClient.patch<DisposalSite>(`/api/disposal-sites/${id}/active`, { active }),
-        onSuccess: async () => {
+            apiClient.patchWithMeta<DisposalSite>(`/api/disposal-sites/${id}/active`, { active }),
+        onSuccess: async ({ meta }) => {
             await queryClient.invalidateQueries({ queryKey: disposalSitesQueryKey });
+            if (meta?.warning) {
+                toast.warning(meta.warning);
+            }
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');

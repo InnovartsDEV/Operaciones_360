@@ -17,7 +17,6 @@ const DEFAULTS: CachedSettings = {
 const TTL_MS = 30_000;
 let cache: { value: CachedSettings; expiresAt: number } | null = null;
 
-
 export async function getSystemSettings(
   prisma: PrismaClient,
 ): Promise<CachedSettings> {

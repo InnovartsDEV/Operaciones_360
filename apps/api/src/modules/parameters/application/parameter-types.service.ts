@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -17,8 +18,25 @@ export class ParameterTypesService {
     private readonly parameterTypeRepository: ParameterTypeRepositoryPort,
   ) {}
 
-  create(organizationId: string, dto: CreateParameterType) {
+  async create(organizationId: string, dto: CreateParameterType) {
+    await this.assertUniqueCode(organizationId, dto.code);
     return this.parameterTypeRepository.create(organizationId, dto);
+  }
+
+  private async assertUniqueCode(
+    organizationId: string,
+    code: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.parameterTypeRepository.findByCode(
+      organizationId,
+      code,
+    );
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(
+        `Ya existe un tipo de parámetro con el código "${code}".`,
+      );
+    }
   }
 
   findAll(organizationId: string) {
@@ -48,6 +66,10 @@ export class ParameterTypesService {
 
     if (existing.isSystem) {
       throw new ForbiddenException('System parameter types cannot be modified');
+    }
+
+    if (dto.code) {
+      await this.assertUniqueCode(organizationId, dto.code, id);
     }
 
     return this.parameterTypeRepository.update(id, dto);

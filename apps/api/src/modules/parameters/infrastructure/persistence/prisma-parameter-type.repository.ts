@@ -57,6 +57,20 @@ export class PrismaParameterTypeRepository implements ParameterTypeRepositoryPor
     }) as unknown as Promise<ParameterType | null>;
   }
 
+  findByCode(
+    organizationId: string,
+    code: string,
+  ): Promise<ParameterType | null> {
+    return this.prisma.parameterType.findFirst({
+      where: {
+        code,
+        deletedAt: null,
+        OR: [{ organizationId: null }, { organizationId }],
+      },
+      include,
+    }) as unknown as Promise<ParameterType | null>;
+  }
+
   update(id: string, dto: UpdateParameterType): Promise<ParameterType> {
     return this.prisma.$transaction(async (tx) => {
       if (dto.attributeDefinitions) {

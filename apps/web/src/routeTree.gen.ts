@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation'
 import { Route as AreasRouteImport } from './routes/areas'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
+import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
@@ -48,6 +49,11 @@ const AreasRoute = AreasRouteImport.update({
 const AuditLogRoute = AuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientsRoute = ClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DisposalSitesRoute = DisposalSitesRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/clients'
     | '/disposal-sites'
     | '/forgot-password'
     | '/login'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/clients'
     | '/disposal-sites'
     | '/forgot-password'
     | '/login'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/clients'
     | '/disposal-sites'
     | '/forgot-password'
     | '/login'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   AcceptInvitationRoute: typeof AcceptInvitationRoute
   AreasRoute: typeof AreasRoute
   AuditLogRoute: typeof AuditLogRoute
+  ClientsRoute: typeof ClientsRoute
   DisposalSitesRoute: typeof DisposalSitesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/audit-log'
       preLoaderRoute: typeof AuditLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clients': {
+      id: '/clients'
+      path: '/clients'
+      fullPath: '/clients'
+      preLoaderRoute: typeof ClientsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/disposal-sites': {
@@ -440,6 +460,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationRoute: AcceptInvitationRoute,
   AreasRoute: AreasRoute,
   AuditLogRoute: AuditLogRoute,
+  ClientsRoute: ClientsRoute,
   DisposalSitesRoute: DisposalSitesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
