@@ -11,6 +11,11 @@ const alertVariants = cva(
         default: "bg-card text-card-foreground",
         destructive:
           "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
+        // Amber, reserved for warning/pending semantics (see DESIGN.md) —
+        // charcoal text on the tinted surface, never amber-colored running
+        // text, so it stays readable per the charcoal-on-blaze contrast rule.
+        warning:
+          "bg-secondary/15 text-secondary-foreground border-secondary/40 *:data-[slot=alert-description]:text-secondary-foreground/80 *:[svg]:text-current",
       },
     },
     defaultVariants: {
