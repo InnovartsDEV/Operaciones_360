@@ -139,7 +139,7 @@ function ParametersPage() {
                 </p>
             </div>
 
-            <Tabs defaultValue="parameters">
+            <Tabs defaultValue="parameters" className="mt-2 flex flex-col gap-6">
                 <TabsList variant={"line"}>
                     <TabsTrigger value="parameters">Parámetros</TabsTrigger>
                     <TabsTrigger value="parameter-types">Tipos de parámetro</TabsTrigger>

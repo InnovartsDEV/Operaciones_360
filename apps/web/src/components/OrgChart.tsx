@@ -237,7 +237,7 @@ function AreaNode({
     const [pick, setPick] = useState('none');
 
     return (
-        <Card size="sm" className="min-w-[190px]">
+        <Card size="sm" className="min-w-47.5">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-sm">
                     <span className="truncate">{area.name}</span>

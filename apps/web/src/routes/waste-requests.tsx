@@ -2,7 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import type { WasteRequest, WasteRequestDocument, WasteRequestStatus } from '@repo/shared';
+import {
+    WASTE_REQUEST_STATUS_TRANSITIONS,
+    type WasteRequest,
+    type WasteRequestDocument,
+    type WasteRequestStatus,
+} from '@repo/shared';
 import { Plus, AlertCircle, Download, Truck } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -10,6 +15,7 @@ import { usePermissions } from '../lib/permissions';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import { AppLayout } from '../components/AppLayout';
 import { WasteRequestForm, wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
+import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
@@ -188,14 +194,24 @@ function WasteRequestsPage() {
 
             <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
                 <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-                    {detailTarget && <WasteRequestDetail wasteRequest={detailTarget} />}
+                    {detailTarget && (
+                        <WasteRequestDetail wasteRequestId={detailTarget.id} />
+                    )}
                 </SheetContent>
             </Sheet>
         </AppLayout>
     );
 }
 
-function WasteRequestDetail({ wasteRequest }: { wasteRequest: WasteRequest }) {
+function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
+    const { can } = usePermissions();
+    const [showStatusForm, setShowStatusForm] = useState(false);
+
+    const { data: wasteRequest } = useQuery({
+        queryKey: ['waste-request', wasteRequestId],
+        queryFn: () => apiClient.get<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
+    });
+
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
     const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
@@ -208,22 +224,60 @@ function WasteRequestDetail({ wasteRequest }: { wasteRequest: WasteRequest }) {
     const nameByCode = (code: string) => requiredDocuments.data?.find((p) => p.code === code)?.name ?? code;
 
     const { data: documents } = useQuery({
-        queryKey: ['waste-request-documents', wasteRequest.id],
-        queryFn: () => apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequest.id}/documents`),
+        queryKey: ['waste-request-documents', wasteRequestId],
+        queryFn: () =>
+            apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
+
+    if (!wasteRequest) {
+        return (
+            <>
+                <SheetHeader>
+                    <SheetTitle>Cargando…</SheetTitle>
+                </SheetHeader>
+                <div className="px-4 pb-6">
+                    <Skeleton className="h-40 w-full" />
+                </div>
+            </>
+        );
+    }
+
+    const canChangeStatus =
+        can('wasteRequest', 'update') &&
+        (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).length > 0;
 
     return (
         <>
             <SheetHeader>
                 <SheetTitle>{wasteRequest.folio}</SheetTitle>
-                <SheetDescription>
-                    <Badge variant={STATUS_VARIANT[wasteRequest.status]}>{STATUS_LABEL[wasteRequest.status]}</Badge>
+                <SheetDescription className="flex flex-wrap items-center gap-2">
+                    <Badge variant={STATUS_VARIANT[wasteRequest.status]}>
+                        {STATUS_LABEL[wasteRequest.status]}
+                    </Badge>
+                    {canChangeStatus && (
+                        <Button size="sm" variant="outline" onClick={() => setShowStatusForm(true)}>
+                            Cambiar estado
+                        </Button>
+                    )}
                 </SheetDescription>
             </SheetHeader>
+
+            <Dialog open={showStatusForm} onOpenChange={setShowStatusForm}>
+                <DialogContent>
+                    <WasteRequestStatusForm
+                        wasteRequest={wasteRequest}
+                        onDone={() => setShowStatusForm(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+
             <div className="flex flex-col gap-6 px-4 pb-6">
                 <DetailSection title="Solicitante">
                     <DetailRow label="Tipo de documento" value={nameById(documentTypes.data, wasteRequest.requesterDocumentTypeId)} />
                     <DetailRow label="Número de documento" value={wasteRequest.requesterDocumentNumber} />
+                    {wasteRequest.requesterRut && (
+                        <DetailRow label="RUT" value={wasteRequest.requesterRut} />
+                    )}
                     <DetailRow label="Nombre" value={wasteRequest.requesterName} />
                     <DetailRow label="Correo" value={wasteRequest.requesterEmail} />
                     <DetailRow label="Teléfono" value={wasteRequest.requesterPhone} />
@@ -259,6 +313,12 @@ function WasteRequestDetail({ wasteRequest }: { wasteRequest: WasteRequest }) {
                 {wasteRequest.carteraHasOverdue !== null && (
                     <DetailSection title="Cartera">
                         <DetailRow label="Cartera vencida" value={wasteRequest.carteraHasOverdue ? 'Sí' : 'No'} />
+                    </DetailSection>
+                )}
+
+                {wasteRequest.statusReason && (
+                    <DetailSection title="Último cambio de estado">
+                        <DetailRow label="Motivo" value={wasteRequest.statusReason} />
                     </DetailSection>
                 )}
 

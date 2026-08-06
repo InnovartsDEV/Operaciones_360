@@ -12,6 +12,7 @@ export * from './entities/client';
 export * from './entities/system-settings';
 export * from './entities/waste-request';
 export * from './const/waste-request-catalogs';
+export * from './lib/document-number';
 export * from './schemas/common';
 export * from './schemas/parameter-type';
 export * from './schemas/parameter';

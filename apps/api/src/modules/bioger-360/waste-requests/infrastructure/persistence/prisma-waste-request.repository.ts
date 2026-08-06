@@ -4,13 +4,17 @@ import type {
   WasteRequest as PrismaWasteRequest,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { FolioService } from '../../application/folio.service';
 import { WasteRequest } from '../../domain/entities/waste-request.entity';
 import {
   WasteRequestListQuery,
   WasteRequestPage,
   WasteRequestRepositoryPort,
+  WasteRequestStatusUpdate,
   WasteRequestToCreate,
 } from '../../domain/ports/waste-request.repository.port';
+
+const FOLIO_CREATE_RETRIES = 3;
 
 function toWasteRequest(row: PrismaWasteRequest): WasteRequest {
   return {
@@ -19,43 +23,81 @@ function toWasteRequest(row: PrismaWasteRequest): WasteRequest {
   };
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code: string }).code === 'P2002'
+  );
+}
+
 @Injectable()
 export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly folioService: FolioService,
+  ) {}
 
   async create(
     organizationId: string,
     data: WasteRequestToCreate,
   ): Promise<WasteRequest> {
-    const row = await this.prisma.wasteRequest.create({
-      data: {
-        organizationId,
-        folio: data.folio,
-        channel: data.channel,
-        status: data.status,
-        requesterDocumentTypeId: data.requesterDocumentTypeId,
-        requesterDocumentNumber: data.requesterDocumentNumber,
-        requesterName: data.requesterName,
-        requesterEmail: data.requesterEmail,
-        requesterPhone: data.requesterPhone,
-        isPublicUtility: data.isPublicUtility,
-        nuapCode: data.nuapCode,
-        wasteTypeId: data.wasteTypeId,
-        approximateQuantity: data.approximateQuantity,
-        measurementUnitId: data.measurementUnitId,
-        requiresTransport: data.requiresTransport,
-        vehicleTypeId: data.vehicleTypeId,
-        pickupAddress: data.pickupAddress,
-        pickupFrequencyId: data.pickupFrequencyId,
-        observations: data.observations,
-        dataProcessingAccepted: data.dataProcessingAccepted,
-        creditStudyAuthorized: data.creditStudyAuthorized,
-        clientId: data.clientId,
-        carteraHasOverdue: data.carteraHasOverdue,
-        carteraCheckedAt: data.carteraCheckedAt,
-      },
-    });
-    return toWasteRequest(row);
+    let lastError: unknown;
+    for (let attempt = 0; attempt < FOLIO_CREATE_RETRIES; attempt++) {
+      try {
+        const row = await this.prisma.$transaction(async (tx) => {
+          const folio = await this.folioService.next(tx, organizationId);
+          const created = await tx.wasteRequest.create({
+            data: {
+              organizationId,
+              folio,
+              channel: data.channel,
+              status: data.status,
+              requesterDocumentTypeId: data.requesterDocumentTypeId,
+              requesterDocumentNumber: data.requesterDocumentNumber,
+              requesterRut: data.requesterRut ?? null,
+              requesterName: data.requesterName,
+              requesterEmail: data.requesterEmail,
+              requesterPhone: data.requesterPhone,
+              isPublicUtility: data.isPublicUtility,
+              nuapCode: data.nuapCode,
+              wasteTypeId: data.wasteTypeId,
+              approximateQuantity: data.approximateQuantity,
+              measurementUnitId: data.measurementUnitId,
+              requiresTransport: data.requiresTransport,
+              vehicleTypeId: data.vehicleTypeId,
+              pickupAddress: data.pickupAddress,
+              pickupFrequencyId: data.pickupFrequencyId,
+              observations: data.observations,
+              dataProcessingAccepted: data.dataProcessingAccepted,
+              creditStudyAuthorized: data.creditStudyAuthorized,
+              clientId: data.clientId,
+              carteraHasOverdue: data.carteraHasOverdue,
+              carteraCheckedAt: data.carteraCheckedAt,
+            },
+          });
+
+          if (data.draftId) {
+            await tx.wasteRequestDocument.updateMany({
+              where: { draftId: data.draftId },
+              data: { wasteRequestId: created.id, draftId: null },
+            });
+            await tx.wasteRequestDraft.update({
+              where: { id: data.draftId },
+              data: { consumedAt: new Date() },
+            });
+          }
+
+          return created;
+        });
+        return toWasteRequest(row);
+      } catch (error) {
+        lastError = error;
+        if (!isUniqueViolation(error)) throw error;
+      }
+    }
+    throw lastError;
   }
 
   async findAll(
@@ -99,5 +141,21 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       where: { id, deletedAt: null },
     });
     return row ? toWasteRequest(row) : null;
+  }
+
+  async updateStatus(
+    id: string,
+    data: WasteRequestStatusUpdate,
+  ): Promise<WasteRequest> {
+    const row = await this.prisma.wasteRequest.update({
+      where: { id },
+      data: {
+        status: data.status,
+        statusReason: data.statusReason,
+        statusChangedAt: data.statusChangedAt,
+        statusChangedBy: data.statusChangedBy,
+      },
+    });
+    return toWasteRequest(row);
   }
 }

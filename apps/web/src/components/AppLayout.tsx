@@ -2,21 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { pageFade } from '../lib/motion';
-import {
-    LayoutGrid,
-    SlidersHorizontal,
-    Users,
-    ShieldCheck,
-    History,
-    UserCog,
-    MapPin,
-    Warehouse,
-    Scale as ScaleIcon,
-    Settings,
-    ChevronRight,
-    Contact,
-    ClipboardList,
-} from 'lucide-react';
+import { LayoutGrid, Users, ChevronRight, Server, type LucideIcon } from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
 import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
@@ -27,12 +13,15 @@ import {
     SidebarHeader,
     SidebarContent,
     SidebarFooter,
+    SidebarRail,
     SidebarGroup,
-    SidebarGroupLabel,
     SidebarGroupContent,
     SidebarMenu,
     SidebarMenuItem,
     SidebarMenuButton,
+    SidebarMenuSub,
+    SidebarMenuSubItem,
+    SidebarMenuSubButton,
     SidebarInset,
     SidebarTrigger,
 } from './ui/sidebar';
@@ -50,53 +39,63 @@ import {
 type NavLink = {
     to: string;
     label: string;
-    icon: typeof LayoutGrid;
     resource?: string;
     superadminOnly?: boolean;
 };
 
 type NavGroup = {
     label: string;
+    icon: LucideIcon;
     defaultOpen: boolean;
     items: NavLink[];
 };
 
+// Single source for sidebar sections — filter by permission at render time.
 const NAV_GROUPS: NavGroup[] = [
     {
         label: 'Operación',
+        icon: LayoutGrid,
         defaultOpen: true,
         items: [
-            { to: '/areas', label: 'Áreas', icon: LayoutGrid, resource: 'area' },
-            { to: '/zones', label: 'Zonas', icon: MapPin, resource: 'zone' },
-            { to: '/disposal-sites', label: 'Sitios de disposición', icon: Warehouse, resource: 'disposalSite' },
-            { to: '/scales', label: 'Básculas', icon: ScaleIcon, resource: 'scale' },
-            { to: '/clients', label: 'Clientes', icon: Contact, resource: 'client' },
-            { to: '/waste-requests', label: 'Solicitudes de recolección', icon: ClipboardList, resource: 'wasteRequest' },
-            { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
+            { to: '/areas', label: 'Áreas', resource: 'area' },
+            { to: '/zones', label: 'Zonas', resource: 'zone' },
+            { to: '/disposal-sites', label: 'Celdas de disposición', resource: 'disposalSite' },
+            { to: '/scales', label: 'Básculas', resource: 'scale' },
+            { to: '/clients', label: 'Clientes', resource: 'client' },
+            { to: '/waste-requests', label: 'Solicitudes de recolección', resource: 'wasteRequest' },
+            { to: '/parameters', label: 'Parámetros', resource: 'parameter' },
         ],
     },
     {
         label: 'Administración',
+        icon: Users,
         defaultOpen: true,
         items: [
-            { to: '/members', label: 'Miembros', icon: Users, resource: 'member' },
-            { to: '/roles', label: 'Roles', icon: ShieldCheck, resource: 'ac' },
-            { to: '/audit-log', label: 'Auditoría', icon: History, resource: 'auditLog' },
+            { to: '/members', label: 'Miembros', resource: 'member' },
+            { to: '/roles', label: 'Roles', resource: 'ac' },
+            { to: '/audit-log', label: 'Auditoría', resource: 'auditLog' },
         ],
     },
     {
         label: 'Plataforma',
+        icon: Server,
         defaultOpen: false,
         items: [
-            { to: '/users', label: 'Usuarios', icon: UserCog, superadminOnly: true },
-            { to: '/system-settings', label: 'Parámetros del sistema', icon: Settings, superadminOnly: true },
+            { to: '/users', label: 'Usuarios', superadminOnly: true },
+            { to: '/system-settings', label: 'Parámetros del sistema', superadminOnly: true },
         ],
     },
 ];
 
 export type BreadcrumbSegment = { label: string; to?: string };
 
-export function AppLayout({ children, breadcrumbs }: { children: ReactNode; breadcrumbs: BreadcrumbSegment[] }) {
+export function AppLayout({
+    children,
+    breadcrumbs,
+}: {
+    children: ReactNode;
+    breadcrumbs: BreadcrumbSegment[];
+}) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { canAny, isSuperAdmin } = usePermissions();
 
@@ -117,53 +116,57 @@ export function AppLayout({ children, breadcrumbs }: { children: ReactNode; brea
                 </SidebarHeader>
 
                 <SidebarContent>
-                    {visibleGroups.map((group) => {
-                        const isGroupActive = group.items.some((item) => pathname.startsWith(item.to));
-                        return (
-                            <Collapsible
-                                key={group.label}
-                                defaultOpen={group.defaultOpen || isGroupActive}
-                                className="group/collapsible"
-                            >
-                                <SidebarGroup>
-                                    <SidebarGroupLabel asChild>
-                                        <CollapsibleTrigger className="flex w-full items-center">
-                                            {group.label}
-                                            <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                                        </CollapsibleTrigger>
-                                    </SidebarGroupLabel>
-                                    <CollapsibleContent>
-                                        <SidebarGroupContent>
-                                            <SidebarMenu>
-                                                {group.items.map((link) => {
-                                                    const isActive = pathname.startsWith(link.to);
-                                                    return (
-                                                        <SidebarMenuItem key={link.to}>
-                                                            <SidebarMenuButton
-                                                                asChild
-                                                                isActive={isActive}
-                                                                tooltip={link.label}
-                                                            >
-                                                                <Link to={link.to}>
-                                                                    <link.icon />
-                                                                    <span>{link.label}</span>
-                                                                </Link>
-                                                            </SidebarMenuButton>
-                                                        </SidebarMenuItem>
-                                                    );
-                                                })}
-                                            </SidebarMenu>
-                                        </SidebarGroupContent>
-                                    </CollapsibleContent>
-                                </SidebarGroup>
-                            </Collapsible>
-                        );
-                    })}
+                    <SidebarGroup>
+                        <SidebarGroupContent>
+                            <SidebarMenu>
+                                {visibleGroups.map((group) => {
+                                    const isGroupActive = group.items.some((item) =>
+                                        pathname.startsWith(item.to),
+                                    );
+                                    return (
+                                        <Collapsible
+                                            key={group.label}
+                                            asChild
+                                            defaultOpen={group.defaultOpen || isGroupActive}
+                                            className="group/collapsible"
+                                        >
+                                            <SidebarMenuItem>
+                                                <CollapsibleTrigger asChild>
+                                                    <SidebarMenuButton tooltip={group.label}>
+                                                        <group.icon />
+                                                        <span>{group.label}</span>
+                                                        <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                                                    </SidebarMenuButton>
+                                                </CollapsibleTrigger>
+                                                <CollapsibleContent>
+                                                    <SidebarMenuSub>
+                                                        {group.items.map((link) => (
+                                                            <SidebarMenuSubItem key={link.to}>
+                                                                <SidebarMenuSubButton
+                                                                    asChild
+                                                                    isActive={pathname.startsWith(link.to)}
+                                                                >
+                                                                    <Link to={link.to}>
+                                                                        <span>{link.label}</span>
+                                                                    </Link>
+                                                                </SidebarMenuSubButton>
+                                                            </SidebarMenuSubItem>
+                                                        ))}
+                                                    </SidebarMenuSub>
+                                                </CollapsibleContent>
+                                            </SidebarMenuItem>
+                                        </Collapsible>
+                                    );
+                                })}
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </SidebarGroup>
                 </SidebarContent>
 
                 <SidebarFooter>
                     <NavUser />
                 </SidebarFooter>
+                <SidebarRail />
             </Sidebar>
 
             <SidebarInset>
@@ -192,7 +195,11 @@ export function AppLayout({ children, breadcrumbs }: { children: ReactNode; brea
                         </BreadcrumbList>
                     </Breadcrumb>
                 </header>
-                <motion.main key={pathname} {...pageFade} className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+                <motion.main
+                    key={pathname}
+                    {...pageFade}
+                    className="flex flex-1 flex-col gap-4 p-4 md:p-6"
+                >
                     {children}
                 </motion.main>
             </SidebarInset>

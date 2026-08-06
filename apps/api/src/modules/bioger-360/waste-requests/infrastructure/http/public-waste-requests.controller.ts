@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Headers,
   Param,
   Post,
   UploadedFile,
@@ -15,7 +17,12 @@ import { OrganizationsService } from '../../../../organizations/application/orga
 import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from '../../application/waste-request-catalogs.service';
-import { CreateWasteRequestDto } from './dto/create-waste-request.dto';
+import { WasteRequestDraftsService } from '../../application/waste-request-drafts.service';
+import {
+  CreateWasteRequestDraftDto,
+  CreateWasteRequestDto,
+  WasteRequestPrecheckDto,
+} from './dto/create-waste-request.dto';
 
 // Anonymous entry point for the CU-01 form (link web / kiosco / WhatsApp) —
 // the organization comes from the URL slug instead of a session, and every
@@ -30,6 +37,7 @@ export class PublicWasteRequestsController {
     private readonly wasteRequestsService: WasteRequestsService,
     private readonly documentsService: WasteRequestDocumentsService,
     private readonly catalogsService: WasteRequestCatalogsService,
+    private readonly draftsService: WasteRequestDraftsService,
   ) {}
 
   // Bare minimum to render the page header and confirm the slug is real
@@ -46,6 +54,101 @@ export class PublicWasteRequestsController {
     return this.catalogsService.forOrganization(organization.id);
   }
 
+  @Post('precheck')
+  async precheck(
+    @Param('orgSlug') orgSlug: string,
+    @Body() dto: WasteRequestPrecheckDto,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.wasteRequestsService.precheck(
+      organization.id,
+      dto.documentNumber,
+    );
+  }
+
+  @Post('drafts')
+  async createDraft(
+    @Param('orgSlug') orgSlug: string,
+    @Body() dto: CreateWasteRequestDraftDto,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.draftsService.create(
+      organization.id,
+      'PUBLIC',
+      dto.documentNumber,
+    );
+  }
+
+  @Post('drafts/:draftId/documents')
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadDraftDocument(
+    @Param('orgSlug') orgSlug: string,
+    @Param('draftId') draftId: string,
+    @Headers('x-draft-token') token: string | undefined,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('documentKind') documentKind?: string,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.documentsService.uploadForDraft(
+      draftId,
+      organization.id,
+      'PUBLIC',
+      documentKind,
+      file,
+      token,
+    );
+  }
+
+  @Get('drafts/:draftId/documents')
+  async listDraftDocuments(
+    @Param('orgSlug') orgSlug: string,
+    @Param('draftId') draftId: string,
+    @Headers('x-draft-token') token: string | undefined,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.draftsService.listDocuments(
+      draftId,
+      organization.id,
+      'PUBLIC',
+      token,
+    );
+  }
+
+  @Delete('drafts/:draftId/documents/:documentId')
+  async deleteDraftDocument(
+    @Param('orgSlug') orgSlug: string,
+    @Param('draftId') draftId: string,
+    @Param('documentId') documentId: string,
+    @Headers('x-draft-token') token: string | undefined,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.draftsService.deleteDocument(
+      draftId,
+      documentId,
+      organization.id,
+      'PUBLIC',
+      token,
+    );
+  }
+
+  @Post('drafts/:draftId/submit')
+  async submitDraft(
+    @Param('orgSlug') orgSlug: string,
+    @Param('draftId') draftId: string,
+    @Headers('x-draft-token') token: string | undefined,
+    @Body() dto: CreateWasteRequestDto,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.wasteRequestsService.submit(
+      organization.id,
+      'PUBLIC',
+      draftId,
+      dto,
+      token,
+    );
+  }
+
+  // Existing-client path (no draft). New clients are rejected server-side.
   @Post()
   async create(
     @Param('orgSlug') orgSlug: string,
@@ -53,31 +156,5 @@ export class PublicWasteRequestsController {
   ) {
     const organization = await this.organizationsService.findBySlug(orgSlug);
     return this.wasteRequestsService.create(organization.id, 'PUBLIC', dto);
-  }
-
-  @Post(':id/documents')
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadDocument(
-    @Param('orgSlug') orgSlug: string,
-    @Param('id') wasteRequestId: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @Body('documentKind') documentKind?: string,
-  ) {
-    const organization = await this.organizationsService.findBySlug(orgSlug);
-    return this.documentsService.upload(
-      wasteRequestId,
-      organization.id,
-      documentKind,
-      file,
-    );
-  }
-
-  @Get(':id/documents')
-  async listDocuments(
-    @Param('orgSlug') orgSlug: string,
-    @Param('id') wasteRequestId: string,
-  ) {
-    const organization = await this.organizationsService.findBySlug(orgSlug);
-    return this.documentsService.list(wasteRequestId, organization.id);
   }
 }

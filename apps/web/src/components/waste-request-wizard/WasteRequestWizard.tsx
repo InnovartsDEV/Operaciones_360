@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import type { CreateWasteRequest, WasteRequest, WasteRequestDocument } from '@repo/shared';
+import type { CreateWasteRequest, WasteRequest } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '../../lib/api-client';
@@ -17,83 +17,96 @@ import { TransportStep } from './steps/TransportStep';
 import { AuthorizationsStep } from './steps/AuthorizationsStep';
 import { DocumentsStep } from './DocumentsStep';
 import { Confirmation } from './Confirmation';
-import { BASE_STEP_LABELS, useWasteRequestWizard } from './useWasteRequestWizard';
-import type { Catalogs } from './types';
+import { FormTemplatesPanel } from './FormTemplatesPanel';
+import { useWasteRequestWizard } from './useWasteRequestWizard';
+import { useWasteRequestPrecheck } from './useWasteRequestPrecheck';
+import { useWasteRequestDraft } from './useWasteRequestDraft';
+import type { Catalogs, WizardTransport } from './types';
 
-const STEP_TITLES = [
-    'Datos del solicitante',
-    'Detalle del residuo',
-    'Transporte y recolección',
-    'Autorizaciones',
-] as const;
-const STEP_DESCRIPTIONS = [
-    'Completa los datos de quien solicita la recolección.',
-    'Indica el tipo y la cantidad aproximada del residuo.',
-    'Dinos si necesitas que RCH recoja el residuo.',
-    'Confirma las autorizaciones para enviar tu solicitud.',
-] as const;
+const EMPTY_KINDS = new Set<string>();
 
 export function WasteRequestWizard({
     catalogs,
-    onCreate,
-    onUploadDocument,
     onDone,
     chrome,
+    transport,
 }: {
     catalogs: Catalogs;
-    onCreate: (dto: CreateWasteRequest) => Promise<WasteRequest>;
-    onUploadDocument: (
-        wasteRequestId: string,
-        documentKind: string,
-        file: File,
-    ) => Promise<WasteRequestDocument>;
     onDone: () => void;
     chrome: 'dialog' | 'standalone';
+    transport: WizardTransport;
 }) {
-    const wizard = useWasteRequestWizard();
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
-    const [documentsConfirmed, setDocumentsConfirmed] = useState(false);
-    const needsDocuments = createdRequest?.clientId === null && !documentsConfirmed;
+    const [documentNumber, setDocumentNumber] = useState('');
 
-    const create = useMutation({
-        mutationFn: () => onCreate(wizard.form),
+    const precheck = useWasteRequestPrecheck(documentNumber, transport.onPrecheck);
+
+    const {
+        setForm: setWizardForm,
+        stepId,
+        stepIndex,
+        stepIds,
+        stepMeta,
+        stepLabel,
+        form,
+        canAdvance: stepCanAdvance,
+        next,
+        back,
+        goTo,
+        isLastStep,
+    } = useWasteRequestWizard(
+        catalogs,
+        precheck.result,
+        precheck.isChecking,
+        EMPTY_KINDS,
+    );
+
+    const setForm = useCallback((next: CreateWasteRequest) => {
+        setWizardForm(next);
+        setDocumentNumber(next.requesterDocumentNumber);
+    }, [setWizardForm]);
+
+    const draftEnabled = precheck.result?.isNewClient === true && stepId === 'documents';
+
+    const draft = useWasteRequestDraft(
+        documentNumber,
+        draftEnabled,
+        transport.onCreateDraft,
+        transport.onUploadDraftDocument,
+    );
+
+    const documentsComplete =
+        precheck.result?.isNewClient !== true ||
+        (precheck.result?.requiredDocumentCodes ?? []).every((code) => !!draft.uploaded[code]);
+
+    const submit = useMutation({
+        mutationFn: () => {
+            if (precheck.result?.isNewClient) {
+                if (!draft.draft) throw new Error('Borrador no listo.');
+                return transport.onSubmit(form, {
+                    draftId: draft.draft.id,
+                    token: draft.draft.token,
+                });
+            }
+            return transport.onSubmit(form, {});
+        },
         onSuccess: (result) => {
             setCreatedRequest(result);
-            // Cliente existente (paso 7 del flujo principal) — nada más que
-            // resolver en el diálogo interno; el público sí muestra confirmación.
-            if (chrome === 'dialog' && result.clientId !== null) {
+            if (chrome === 'dialog') {
                 toast.success(`Solicitud ${result.folio} creada.`);
                 onDone();
             }
         },
     });
 
-    function handleDocumentsFinished() {
-        setDocumentsConfirmed(true);
-        if (chrome === 'dialog' && createdRequest) {
-            toast.success(`Solicitud ${createdRequest.folio} creada.`);
-            onDone();
-        }
-    }
-
-    const steps: StepperStep[] = BASE_STEP_LABELS.map((label, index) => ({
-        label,
-        state: createdRequest
-            ? 'completed'
-            : index < wizard.step
-              ? 'completed'
-              : index === wizard.step
-                ? 'active'
-                : 'pending',
+    const steps: StepperStep[] = stepIds.map((id, index) => ({
+        label: stepLabel(id),
+        state:
+            index < stepIndex ? 'completed' : index === stepIndex ? 'active' : 'pending',
+        onClick: index < stepIndex ? () => goTo(index) : undefined,
     }));
-    steps.push({
-        label: 'Documentos',
-        state: !createdRequest ? 'disabled' : needsDocuments ? 'active' : 'completed',
-    });
 
-    // Never reached for chrome='dialog' — it closes via onDone as soon as the
-    // outcome is known (existing client on create, or documents finished).
-    if (createdRequest && !needsDocuments) {
+    if (createdRequest && chrome === 'standalone') {
         return (
             <StepChrome chrome={chrome} title="Solicitud registrada">
                 <Confirmation wasteRequest={createdRequest} />
@@ -101,34 +114,20 @@ export function WasteRequestWizard({
         );
     }
 
-    if (createdRequest && needsDocuments) {
-        return (
-            <StepChrome
-                chrome={chrome}
-                title={`Documentos requeridos — ${createdRequest.folio}`}
-                description="Este NIT no está registrado como cliente."
-                stepper={<Stepper steps={steps} />}
-                footer={<Button onClick={handleDocumentsFinished}>Finalizar</Button>}
-            >
-                <DocumentsStep
-                    requiredDocuments={catalogs.requiredDocument}
-                    onUpload={(documentKind, file) =>
-                        onUploadDocument(createdRequest.id, documentKind, file)
-                    }
-                />
-            </StepChrome>
-        );
-    }
+    const requiredDocs = catalogs.requiredDocument.filter((p) =>
+        (precheck.result?.requiredDocumentCodes ?? []).includes(p.code),
+    );
 
-    const StepContent = [RequesterStep, WasteDetailStep, TransportStep, AuthorizationsStep][
-        wizard.step
-    ];
+    const canAdvance =
+        stepId === 'documents'
+            ? documentsComplete && !!draft.draft && !draft.isCreating
+            : stepCanAdvance;
 
     return (
         <StepChrome
             chrome={chrome}
-            title={STEP_TITLES[wizard.step]}
-            description={STEP_DESCRIPTIONS[wizard.step]}
+            title={stepMeta.title}
+            description={stepMeta.description}
             stepper={<Stepper steps={steps} />}
             footer={
                 <>
@@ -137,45 +136,79 @@ export function WasteRequestWizard({
                             Cancelar
                         </Button>
                     )}
-                    {wizard.step > 0 && (
-                        <Button type="button" variant="outline" onClick={wizard.back}>
+                    {stepIndex > 0 && (
+                        <Button type="button" variant="outline" onClick={back}>
                             Atrás
                         </Button>
                     )}
-                    {wizard.isLastStep ? (
+                    {isLastStep ? (
                         <Button
-                            onClick={() => create.mutate()}
-                            disabled={!wizard.canAdvance || create.isPending}
+                            onClick={() => submit.mutate()}
+                            disabled={!canAdvance || submit.isPending}
                         >
-                            {create.isPending ? 'Enviando…' : 'Enviar solicitud'}
+                            {submit.isPending ? 'Enviando…' : 'Enviar solicitud'}
                         </Button>
                     ) : (
-                        <Button onClick={wizard.next} disabled={!wizard.canAdvance}>
+                        <Button onClick={next} disabled={!canAdvance}>
                             Siguiente
                         </Button>
                     )}
                 </>
             }
         >
-            {create.error && (
+            {submit.error && (
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
-                        {(create.error as ApiError).message ?? 'No se pudo enviar la solicitud.'}
+                        {(submit.error as ApiError).message ?? 'No se pudo enviar la solicitud.'}
                     </AlertDescription>
                 </Alert>
             )}
 
-            <motion.div key={wizard.step} variants={fadeUp} initial="hidden" animate="visible">
-                <StepContent form={wizard.form} setForm={wizard.setForm} catalogs={catalogs} />
+            {stepId === 'documents' && draft.error && (
+                <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>{draft.error}</AlertDescription>
+                </Alert>
+            )}
+
+            {stepId === 'requester' && (
+                <FormTemplatesPanel templates={catalogs.formTemplate ?? []} />
+            )}
+
+            <motion.div key={stepId} variants={fadeUp} initial="hidden" animate="visible">
+                {stepId === 'requester' && (
+                    <RequesterStep
+                        form={form}
+                        setForm={setForm}
+                        catalogs={catalogs}
+                        precheck={precheck.result}
+                        isChecking={precheck.isChecking}
+                        precheckError={precheck.error}
+                    />
+                )}
+                {stepId === 'documents' && (
+                    <DocumentsStep
+                        requiredDocuments={requiredDocs}
+                        uploaded={draft.uploaded}
+                        isDraftReady={!!draft.draft && !draft.isCreating}
+                        onUpload={draft.upload}
+                    />
+                )}
+                {stepId === 'wasteDetail' && (
+                    <WasteDetailStep form={form} setForm={setForm} catalogs={catalogs} />
+                )}
+                {stepId === 'transport' && (
+                    <TransportStep form={form} setForm={setForm} catalogs={catalogs} />
+                )}
+                {stepId === 'authorizations' && (
+                    <AuthorizationsStep form={form} setForm={setForm} catalogs={catalogs} />
+                )}
             </motion.div>
         </StepChrome>
     );
 }
 
-// `children` is the scrollable step body; `footer` (nav buttons) always
-// renders outside that scroll area — DialogFooter as a sibling for the
-// dialog host, a plain right-aligned row under CardContent for standalone.
 function StepChrome({
     chrome,
     title,

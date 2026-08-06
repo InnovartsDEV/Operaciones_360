@@ -13,6 +13,8 @@ import {
   WASTE_REQUEST_DOCUMENT_REPOSITORY,
   type WasteRequestDocumentRepositoryPort,
 } from '../domain/ports/waste-request-document.repository.port';
+import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
+import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestsService } from './waste-requests.service';
 
 @Injectable()
@@ -21,6 +23,8 @@ export class WasteRequestDocumentsService {
     @Inject(WASTE_REQUEST_DOCUMENT_REPOSITORY)
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
     private readonly wasteRequestsService: WasteRequestsService,
+    private readonly draftsService: WasteRequestDraftsService,
+    private readonly catalogsService: WasteRequestCatalogsService,
     private readonly fileStorage: FileStorageService,
   ) {}
 
@@ -42,6 +46,10 @@ export class WasteRequestDocumentsService {
         throw new BadRequestException('documentKind es obligatorio.');
       }
       await this.wasteRequestsService.findOne(wasteRequestId, organizationId);
+      await this.catalogsService.assertDocumentKind(
+        organizationId,
+        documentKind,
+      );
       if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
         throw new BadRequestException(
           `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
@@ -54,6 +62,63 @@ export class WasteRequestDocumentsService {
 
     return this.documentRepository.create({
       wasteRequestId,
+      documentKind,
+      originalName: file.originalname,
+      storagePath: file.filename,
+      mimeType: file.mimetype,
+      sizeBytes: file.size,
+    });
+  }
+
+  async uploadForDraft(
+    draftId: string,
+    organizationId: string,
+    channel: 'PUBLIC' | 'INTERNAL',
+    documentKind: string | undefined,
+    file: Express.Multer.File | undefined,
+    token?: string | null,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Debe adjuntar un archivo.');
+    }
+
+    try {
+      if (!documentKind?.trim()) {
+        throw new BadRequestException('documentKind es obligatorio.');
+      }
+      await this.draftsService.requireUsable(
+        draftId,
+        organizationId,
+        channel,
+        token,
+      );
+      await this.catalogsService.assertDocumentKind(
+        organizationId,
+        documentKind,
+      );
+      if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
+        throw new BadRequestException(
+          `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
+        );
+      }
+    } catch (error) {
+      await unlink(file.path).catch(() => undefined);
+      throw error;
+    }
+
+    // Replace prior upload of the same kind on this draft (retry-friendly).
+    const existing = await this.documentRepository.findByDraft(draftId);
+    for (const doc of existing) {
+      if (doc.documentKind === documentKind) {
+        await this.documentRepository.delete(doc.id);
+        await unlink(this.fileStorage.resolvePath(doc.storagePath)).catch(
+          () => undefined,
+        );
+      }
+    }
+
+    return this.documentRepository.create({
+      draftId,
       documentKind,
       originalName: file.originalname,
       storagePath: file.filename,

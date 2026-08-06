@@ -64,6 +64,34 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
   // por comercial sin desplegar. Provisional al alta: RUT, Cámara de
   // Comercio, cédula del representante legal, certificación bancaria.
   { code: 'DOCUMENTO_REQUERIDO', name: 'Documento Requerido (cliente nuevo)', attributeDefinitions: [] },
+  // Downloadable form templates + data-policy link — both store a `url`
+  // attribute; admins edit them from the existing parameters screen.
+  {
+    code: 'FORMATO_DESCARGABLE',
+    name: 'Formato Descargable',
+    attributeDefinitions: [
+      {
+        name: 'url',
+        label: 'URL de descarga',
+        type: 'STRING',
+        required: true,
+        displayOrder: 0,
+      },
+    ],
+  },
+  {
+    code: 'POLITICA_DATOS',
+    name: 'Política de Tratamiento de Datos',
+    attributeDefinitions: [
+      {
+        name: 'url',
+        label: 'URL de la política',
+        type: 'STRING',
+        required: true,
+        displayOrder: 0,
+      },
+    ],
+  },
 ];
 
 const DOCUMENTO_REQUERIDO_DEFAULTS = [
@@ -71,6 +99,14 @@ const DOCUMENTO_REQUERIDO_DEFAULTS = [
   { code: 'CAMARA_COMERCIO', name: 'Cámara de Comercio (vigencia no mayor a 30 días)' },
   { code: 'CEDULA_REP_LEGAL', name: 'Cédula del representante legal' },
   { code: 'CERTIFICACION_BANCARIA', name: 'Certificación bancaria' },
+];
+
+const TIPO_DOCUMENTO_DEFAULTS = [
+  { code: 'NIT', name: 'NIT' },
+  { code: 'CC', name: 'Cédula de ciudadanía' },
+  { code: 'CE', name: 'Cédula de extranjería' },
+  { code: 'PP', name: 'Pasaporte' },
+  { code: 'TI', name: 'Tarjeta de identidad' },
 ];
 
 const noopMailer: MailPort = {
@@ -146,32 +182,49 @@ async function main() {
   const seededOrg = await prisma.organization.findUniqueOrThrow({
     where: { slug: ORG_SLUG },
   });
-  const documentoRequeridoType = await prisma.parameterType.findFirstOrThrow({
-    where: { code: 'DOCUMENTO_REQUERIDO', isSystem: true, organizationId: null },
-  });
-  for (const doc of DOCUMENTO_REQUERIDO_DEFAULTS) {
-    const existing = await prisma.parameter.findFirst({
-      where: {
-        parameterTypeId: documentoRequeridoType.id,
-        organizationId: seededOrg.id,
-        code: doc.code,
-      },
+  async function seedOrgParameters(
+    typeCode: string,
+    defaults: { code: string; name: string }[],
+    label: string,
+  ) {
+    const type = await prisma.parameterType.findFirstOrThrow({
+      where: { code: typeCode, isSystem: true, organizationId: null },
     });
-    if (!existing) {
-      await prisma.parameter.create({
-        data: {
-          parameterTypeId: documentoRequeridoType.id,
+    for (const item of defaults) {
+      const existing = await prisma.parameter.findFirst({
+        where: {
+          parameterTypeId: type.id,
           organizationId: seededOrg.id,
-          code: doc.code,
-          name: doc.name,
-          active: true,
+          code: item.code,
         },
       });
-      console.log(`Documento requerido (RN-08) creado: ${doc.code}`);
-    } else {
-      console.log(`Documento requerido (RN-08) ya existe: ${doc.code}, se omite`);
+      if (!existing) {
+        await prisma.parameter.create({
+          data: {
+            parameterTypeId: type.id,
+            organizationId: seededOrg.id,
+            code: item.code,
+            name: item.name,
+            active: true,
+          },
+        });
+        console.log(`${label} creado: ${item.code}`);
+      } else {
+        console.log(`${label} ya existe: ${item.code}, se omite`);
+      }
     }
   }
+
+  await seedOrgParameters(
+    'DOCUMENTO_REQUERIDO',
+    DOCUMENTO_REQUERIDO_DEFAULTS,
+    'Documento requerido (RN-08)',
+  );
+  await seedOrgParameters(
+    'TIPO_DOCUMENTO',
+    TIPO_DOCUMENTO_DEFAULTS,
+    'Tipo de documento',
+  );
 
   await prisma.$disconnect();
 }

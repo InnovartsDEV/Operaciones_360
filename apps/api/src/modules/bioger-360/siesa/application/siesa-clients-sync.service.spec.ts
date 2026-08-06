@@ -3,6 +3,7 @@ import type { SiesaClientsGatewayPort } from '../domain/ports/siesa-clients-gate
 import type { ClientRepositoryPort } from '../../clients/domain/ports/client.repository.port';
 import type { Client } from '../../clients/domain/entities/client.entity';
 import type { SiesaClientPayload } from '../domain/entities/siesa-client.entity';
+import type { SiesaConfigService } from '../infrastructure/http/siesa-config.service';
 
 function makeClient(overrides: Partial<Client> = {}): Client {
   return {
@@ -11,6 +12,7 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     code: '1',
     name: 'Existing',
     document: '1',
+    documentNumber: '1',
     isActive: true,
     isBusinessAgent: false,
     legalRepresentative: null,
@@ -59,10 +61,12 @@ describe('SiesaClientsSyncService', () => {
   function makeService(
     gateway: Partial<SiesaClientsGatewayPort>,
     repository: Partial<ClientRepositoryPort>,
+    config: Partial<SiesaConfigService> = {},
   ) {
     return new SiesaClientsSyncService(
       gateway as SiesaClientsGatewayPort,
       repository as ClientRepositoryPort,
+      { clientNitField: undefined, ...config } as SiesaConfigService,
     );
   }
 

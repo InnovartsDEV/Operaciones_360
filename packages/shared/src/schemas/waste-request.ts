@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { WasteRequestStatus } from '../entities/waste-request';
+import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 
 export const wasteRequestChannelSchema = z.enum(['PUBLIC', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
@@ -11,11 +13,38 @@ export const wasteRequestStatusSchema = z.enum([
 ]);
 export type WasteRequestStatusInput = z.infer<typeof wasteRequestStatusSchema>;
 
+// Legal manual transitions for the analyst board. PENDIENTE_VALIDACION_CARTERA
+// is never a manual destination — only resolveStatus assigns it (RN-07).
+export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
+    WasteRequestStatus,
+    WasteRequestStatus[]
+> = {
+    PENDIENTE: ['PROGRAMADA', 'RETENIDA_CARTERA'],
+    PROGRAMADA: ['PENDIENTE', 'RETENIDA_CARTERA'],
+    PENDIENTE_VALIDACION_CARTERA: ['PENDIENTE', 'PROGRAMADA', 'RETENIDA_CARTERA'],
+    RETENIDA_CARTERA: ['PENDIENTE', 'PROGRAMADA'],
+};
+
+export const updateWasteRequestStatusSchema = z.object({
+    status: wasteRequestStatusSchema,
+    reason: z.string().trim().min(1).max(500).optional(),
+});
+export type UpdateWasteRequestStatus = z.infer<typeof updateWasteRequestStatusSchema>;
+
+export const RUT_REQUIRED_MESSAGE =
+    'El RUT es obligatorio cuando el tipo de documento es NIT.';
+
+// const (not function declaration) — safer CJS named-export interop for Vite.
+export const isRutRequired = (
+    documentTypeCode: string | null | undefined,
+): boolean => documentTypeCode === NIT_DOCUMENT_TYPE_CODE;
+
 // Base fields captured by the form on both channels (public and internal) —
 // status/channel/clientId/folio are computed server-side, never part of the input.
 const wasteRequestFieldsSchema = z.object({
     requesterDocumentTypeId: z.string().min(1),
     requesterDocumentNumber: z.string().min(1),
+    requesterRut: z.string().max(20).nullable().optional(),
     requesterName: z.string().min(1),
     requesterEmail: z.string().email(),
     requesterPhone: z.string().min(1),
@@ -74,3 +103,15 @@ export type CreateWasteRequest = z.infer<typeof createWasteRequestSchema>;
 
 export const publicCreateWasteRequestSchema = createWasteRequestSchema;
 export type PublicCreateWasteRequest = z.infer<typeof publicCreateWasteRequestSchema>;
+
+// POST body (not GET) — the NIT is personal data and must not land in query
+// strings or access logs.
+export const wasteRequestPrecheckSchema = z.object({
+    documentNumber: z.string().min(1),
+});
+export type WasteRequestPrecheck = z.infer<typeof wasteRequestPrecheckSchema>;
+
+export const createWasteRequestDraftSchema = z.object({
+    documentNumber: z.string().min(1),
+});
+export type CreateWasteRequestDraft = z.infer<typeof createWasteRequestDraftSchema>;

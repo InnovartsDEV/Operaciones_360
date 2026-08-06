@@ -18,6 +18,7 @@ import { LocalCarteraCheckAdapter } from './infrastructure/persistence/local-car
 import { WasteRequestsService } from './application/waste-requests.service';
 import { WasteRequestDocumentsService } from './application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from './application/waste-request-catalogs.service';
+import { WasteRequestDraftsService } from './application/waste-request-drafts.service';
 import { FolioService } from './application/folio.service';
 import { WASTE_REQUEST_REPOSITORY } from './domain/ports/waste-request.repository.port';
 import { WASTE_REQUEST_DOCUMENT_REPOSITORY } from './domain/ports/waste-request-document.repository.port';
@@ -50,6 +51,7 @@ import { CARTERA_CHECK_PORT } from './domain/ports/cartera-check.port';
     WasteRequestsService,
     WasteRequestDocumentsService,
     WasteRequestCatalogsService,
+    WasteRequestDraftsService,
     FolioService,
     {
       provide: WASTE_REQUEST_REPOSITORY,

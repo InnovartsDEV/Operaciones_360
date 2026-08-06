@@ -4,6 +4,7 @@ export const createClientSchema = z.object({
     code: z.string().min(1),
     name: z.string().min(1).max(150),
     document: z.string().min(1),
+    documentNumber: z.string().min(1).nullable().optional(),
     isActive: z.boolean().default(true),
     isBusinessAgent: z.boolean().default(false),
     legalRepresentative: z.string().nullable().optional(),

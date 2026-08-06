@@ -9,4 +9,9 @@ export const WASTE_REQUEST_CATALOG_CODES = {
     vehicleType: 'TIPO_VEHICULO',
     pickupFrequency: 'FRECUENCIA_RECOLECCION',
     requiredDocument: 'DOCUMENTO_REQUERIDO',
+    formTemplate: 'FORMATO_DESCARGABLE',
+    dataPolicy: 'POLITICA_DATOS',
 } as const;
+
+// Parameter.code of the document type that requires requesterRut (RN vista).
+export const NIT_DOCUMENT_TYPE_CODE = 'NIT';

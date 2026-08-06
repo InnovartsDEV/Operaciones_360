@@ -4,6 +4,7 @@ export interface Client {
   code: string;
   name: string;
   document: string;
+  documentNumber: string | null;
   isActive: boolean;
   isBusinessAgent: boolean;
   legalRepresentative: string | null;

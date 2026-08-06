@@ -5,7 +5,8 @@ export const WASTE_REQUEST_DOCUMENT_REPOSITORY = Symbol(
 );
 
 export type CreateWasteRequestDocument = {
-  wasteRequestId: string;
+  wasteRequestId?: string | null;
+  draftId?: string | null;
   documentKind: string;
   originalName: string;
   storagePath: string;
@@ -16,5 +17,11 @@ export type CreateWasteRequestDocument = {
 export interface WasteRequestDocumentRepositoryPort {
   create(data: CreateWasteRequestDocument): Promise<WasteRequestDocument>;
   findByWasteRequest(wasteRequestId: string): Promise<WasteRequestDocument[]>;
+  findByDraft(draftId: string): Promise<WasteRequestDocument[]>;
   findById(id: string): Promise<WasteRequestDocument | null>;
+  delete(id: string): Promise<void>;
+  reparentDraftToRequest(
+    draftId: string,
+    wasteRequestId: string,
+  ): Promise<void>;
 }

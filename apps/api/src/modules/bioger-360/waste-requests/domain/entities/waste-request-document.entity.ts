@@ -1,6 +1,7 @@
 export interface WasteRequestDocument {
   id: string;
-  wasteRequestId: string;
+  wasteRequestId: string | null;
+  draftId: string | null;
   documentKind: string;
   originalName: string;
   storagePath: string;

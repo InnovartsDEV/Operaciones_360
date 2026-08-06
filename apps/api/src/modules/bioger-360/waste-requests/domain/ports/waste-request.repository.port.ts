@@ -16,13 +16,21 @@ export type WasteRequestPage = {
   total: number;
 };
 
+// Folio is assigned inside the repository transaction — never part of the payload.
 export type WasteRequestToCreate = CreateWasteRequest & {
-  folio: string;
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   clientId: string | null;
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
+  draftId?: string | null;
+};
+
+export type WasteRequestStatusUpdate = {
+  status: WasteRequestStatus;
+  statusReason: string | null;
+  statusChangedAt: Date;
+  statusChangedBy: string | null;
 };
 
 export interface WasteRequestRepositoryPort {
@@ -35,4 +43,8 @@ export interface WasteRequestRepositoryPort {
     query: WasteRequestListQuery,
   ): Promise<WasteRequestPage>;
   findById(id: string): Promise<WasteRequest | null>;
+  updateStatus(
+    id: string,
+    data: WasteRequestStatusUpdate,
+  ): Promise<WasteRequest>;
 }

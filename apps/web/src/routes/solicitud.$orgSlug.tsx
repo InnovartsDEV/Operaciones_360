@@ -1,12 +1,19 @@
+import { useMemo } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { CreateWasteRequest, WasteRequest, WasteRequestDocument } from '@repo/shared';
+import type {
+    CreateWasteRequest,
+    WasteRequest,
+    WasteRequestDocument,
+    WasteRequestDraftCreated,
+    WasteRequestPrecheckResult,
+} from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 import { WasteRequestWizard } from '../components/waste-request-wizard/WasteRequestWizard';
-import type { Catalogs } from '../components/waste-request-wizard/types';
+import type { Catalogs, WizardTransport } from '../components/waste-request-wizard/types';
 
 export const Route = createFileRoute('/solicitud/$orgSlug')({
     component: PublicWasteRequestPage,
@@ -28,6 +35,40 @@ function PublicWasteRequestPage() {
         queryFn: () => apiClient.get<Catalogs>(`${base}/catalogs`),
         enabled: organization.isSuccess,
     });
+
+    const transport: WizardTransport = useMemo(
+        () => ({
+            onPrecheck: (documentNumber: string) =>
+                apiClient.post<WasteRequestPrecheckResult>(`${base}/precheck`, {
+                    documentNumber,
+                }),
+            onCreateDraft: (documentNumber: string) =>
+                apiClient.post<WasteRequestDraftCreated>(`${base}/drafts`, {
+                    documentNumber,
+                }),
+            onUploadDraftDocument: (draftId, documentKind, file, token) => {
+                const formData = new FormData();
+                formData.append('documentKind', documentKind);
+                formData.append('file', file);
+                return apiClient.postForm<WasteRequestDocument>(
+                    `${base}/drafts/${draftId}/documents`,
+                    formData,
+                    { 'X-Draft-Token': token },
+                );
+            },
+            onSubmit: (dto: CreateWasteRequest, opts) => {
+                if (opts.draftId) {
+                    return apiClient.post<WasteRequest>(
+                        `${base}/drafts/${opts.draftId}/submit`,
+                        dto,
+                        opts.token ? { 'X-Draft-Token': opts.token } : undefined,
+                    );
+                }
+                return apiClient.post<WasteRequest>(base, dto);
+            },
+        }),
+        [base],
+    );
 
     return (
         <div className="flex min-h-svh flex-col items-center bg-background px-4 py-8 sm:py-12">
@@ -57,16 +98,7 @@ function PublicWasteRequestPage() {
                         chrome="standalone"
                         catalogs={catalogs.data}
                         onDone={() => {}}
-                        onCreate={(dto: CreateWasteRequest) => apiClient.post<WasteRequest>(base, dto)}
-                        onUploadDocument={(wasteRequestId, documentKind, file) => {
-                            const formData = new FormData();
-                            formData.append('documentKind', documentKind);
-                            formData.append('file', file);
-                            return apiClient.postForm<WasteRequestDocument>(
-                                `${base}/${wasteRequestId}/documents`,
-                                formData,
-                            );
-                        }}
+                        transport={transport}
                     />
                 )}
             </div>

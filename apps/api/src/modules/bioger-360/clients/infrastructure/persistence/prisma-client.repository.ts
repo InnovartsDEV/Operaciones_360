@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Client as PrismaClient } from '@prisma/client';
-import type { CreateClient, UpdateClient } from '@repo/shared';
+import {
+  normalizeDocumentNumber,
+  type CreateClient,
+  type UpdateClient,
+} from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { Client } from '../../domain/entities/client.entity';
 import {
@@ -16,17 +20,35 @@ function toClient(row: PrismaClient): Client {
   };
 }
 
+function resolveDocumentNumber(
+  document: string | undefined,
+  documentNumber: string | null | undefined,
+): string | null | undefined {
+  if (documentNumber !== undefined) {
+    return documentNumber
+      ? normalizeDocumentNumber(documentNumber)
+      : documentNumber;
+  }
+  if (document !== undefined) {
+    return normalizeDocumentNumber(document) || null;
+  }
+  return undefined;
+}
+
 @Injectable()
 export class PrismaClientRepository implements ClientRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(organizationId: string, dto: CreateClient): Promise<Client> {
+    const documentNumber =
+      resolveDocumentNumber(dto.document, dto.documentNumber) ?? null;
     const row = await this.prisma.client.create({
       data: {
         organizationId,
         code: dto.code,
         name: dto.name,
         document: dto.document,
+        documentNumber,
         isActive: dto.isActive,
         isBusinessAgent: dto.isBusinessAgent,
         legalRepresentative: dto.legalRepresentative,
@@ -77,7 +99,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         where,
         orderBy: { createdAt: 'asc' },
         take: query.limit,
-        skip: query.offset,
+        skip: query.offset ?? 0,
       }),
       this.prisma.client.count({ where }),
     ]);
@@ -112,13 +134,29 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     return row ? toClient(row) : null;
   }
 
+  async findByDocumentNumber(
+    organizationId: string,
+    documentNumber: string,
+  ): Promise<Client | null> {
+    if (!documentNumber) return null;
+    const row = await this.prisma.client.findFirst({
+      where: { organizationId, documentNumber, deletedAt: null },
+    });
+    return row ? toClient(row) : null;
+  }
+
   async update(id: string, dto: UpdateClient): Promise<Client> {
+    const documentNumber = resolveDocumentNumber(
+      dto.document,
+      dto.documentNumber,
+    );
     const row = await this.prisma.client.update({
       where: { id },
       data: {
         code: dto.code,
         name: dto.name,
         document: dto.document,
+        ...(documentNumber !== undefined ? { documentNumber } : {}),
         isActive: dto.isActive,
         isBusinessAgent: dto.isBusinessAgent,
         legalRepresentative: dto.legalRepresentative,

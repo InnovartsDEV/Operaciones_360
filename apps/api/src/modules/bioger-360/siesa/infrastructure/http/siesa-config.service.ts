@@ -50,4 +50,10 @@ export class SiesaConfigService {
   get clientsQueryDescription(): string {
     return this.get('SIESA_CLIENTS_QUERY_DESCRIPTION') ?? 'TerceroCliente';
   }
+
+  // Optional field name on the Siesa client payload that carries the real NIT.
+  // When unset, sync falls back to payload.id (current behaviour).
+  get clientNitField(): string | undefined {
+    return this.get('SIESA_CLIENT_FIELD_NIT');
+  }
 }

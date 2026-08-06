@@ -14,6 +14,7 @@ export type WasteRequest = {
     status: WasteRequestStatus;
     requesterDocumentTypeId: string;
     requesterDocumentNumber: string;
+    requesterRut: string | null;
     requesterName: string;
     requesterEmail: string;
     requesterPhone: string;
@@ -32,6 +33,9 @@ export type WasteRequest = {
     clientId: string | null;
     carteraHasOverdue: boolean | null;
     carteraCheckedAt: string | null;
+    statusReason: string | null;
+    statusChangedAt: string | null;
+    statusChangedBy: string | null;
     submittedAt: string;
     deletedAt: string | null;
     createdAt: string;
@@ -40,11 +44,27 @@ export type WasteRequest = {
 
 export type WasteRequestDocument = {
     id: string;
-    wasteRequestId: string;
+    wasteRequestId: string | null;
+    draftId: string | null;
     documentKind: string;
     originalName: string;
     storagePath: string;
     mimeType: string;
     sizeBytes: number;
     uploadedAt: string;
+};
+
+// Anonymous precheck result — no clientId/name/figures; "known/unknown" is
+// the minimum the flow already reveals by branching on documents.
+export type WasteRequestPrecheckResult = {
+    isNewClient: boolean;
+    hasOverdue: boolean;
+    carteraCheckFailed: boolean;
+    requiredDocumentCodes: string[];
+};
+
+export type WasteRequestDraftCreated = {
+    id: string;
+    token: string;
+    expiresAt: string;
 };

@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createClientSchema, type CreateClient } from '@repo/shared';
+import {
+  createClientSchema,
+  normalizeDocumentNumber,
+  type CreateClient,
+} from '@repo/shared';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
@@ -10,6 +14,7 @@ import {
   SIESA_CLIENTS_GATEWAY,
   type SiesaClientsGatewayPort,
 } from '../domain/ports/siesa-clients-gateway.port';
+import { SiesaConfigService } from '../infrastructure/http/siesa-config.service';
 
 @Injectable()
 export class SiesaClientsSyncService {
@@ -18,6 +23,7 @@ export class SiesaClientsSyncService {
     private readonly siesaClientsGateway: SiesaClientsGatewayPort,
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
+    private readonly siesaConfig: SiesaConfigService,
   ) {}
 
   async pullClients(organizationId: string): Promise<Client[]> {
@@ -45,12 +51,13 @@ export class SiesaClientsSyncService {
   }
 
   private toCreateClient(payload: SiesaClientPayload): CreateClient {
+    const nitRaw = this.resolveNit(payload);
+    const document = nitRaw || payload.id;
     return createClientSchema.parse({
       code: payload.id,
       name: payload.cliente,
-      // Siesa no expone todavía un NIT/documento distinto del id en esta
-      // consulta — usar el mismo id hasta confirmar el campo real.
-      document: payload.id,
+      document,
+      documentNumber: normalizeDocumentNumber(document) || null,
       isActive: true,
       economicActivity: payload.ActividadEconomica?.trim() ?? '',
       admissionDate: payload.FechaIngreso ?? '',
@@ -62,5 +69,12 @@ export class SiesaClientsSyncService {
       deparment: payload.departamento ?? '',
       country: payload.pais ?? '',
     });
+  }
+
+  private resolveNit(payload: SiesaClientPayload): string {
+    const field = this.siesaConfig.clientNitField;
+    if (!field) return '';
+    const value = payload[field];
+    return typeof value === 'string' ? value : '';
   }
 }

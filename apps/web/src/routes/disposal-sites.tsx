@@ -85,9 +85,9 @@ function DisposalSitesPage() {
     });
 
     return (
-        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Sitios de disposición' }]}>
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Celdas de disposición' }]}>
             <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-semibold text-foreground">Sitios de disposición final</h1>
+                <h1 className="text-2xl font-semibold text-foreground">Celdas de disposición final</h1>
                 {can('disposalSite', 'create') && (
                     <Button onClick={startCreate}>
                         <Plus />

@@ -4,11 +4,9 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { fadeUp } from '../../lib/motion';
 import { Alert, AlertDescription } from '../ui/alert';
 
-// RN-06: la solicitud se crea igual con cartera vencida — este banner es el
-// único lugar donde se avisa (no hay búsqueda previa de cliente), y nunca
-// muestra cifras ni detalle de la deuda, solo que quedó a revisión comercial.
 export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
     const retained = wasteRequest.status === 'RETENIDA_CARTERA';
+    const pendingValidation = wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA';
 
     return (
         <motion.div
@@ -32,6 +30,15 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                     <AlertDescription>
                         Tu cuenta presenta cartera pendiente. El área comercial revisará tu solicitud
                         antes de continuar con la programación.
+                    </AlertDescription>
+                </Alert>
+            )}
+            {pendingValidation && (
+                <Alert variant="warning" className="text-left">
+                    <AlertTriangle />
+                    <AlertDescription>
+                        No fue posible validar la cartera en este momento. Tu solicitud quedó
+                        pendiente de validación y será revisada por nuestro equipo.
                     </AlertDescription>
                 </Alert>
             )}

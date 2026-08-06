@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef, FilterFn, Row } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,17 +9,12 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
+import { DataTable } from '../components/data-table';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
-import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
-import { MotionTableBody, MotionTableRow } from '../components/motion-table';
-import { rowFade, rowStagger } from '../lib/motion';
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import {
     AlertDialog,
@@ -38,41 +34,57 @@ export const Route = createFileRoute('/clients')({
     component: ClientsPage,
 });
 
-const PAGE_SIZE_OPTIONS = [5, 10, 15, 20];
-const DEFAULT_PAGE_SIZE = 5;
-
 type ClientsResponse = { items: Client[]; total: number };
+
+const UNASSIGNED_MEMBER_FILTER_VALUE = '__unassigned__';
+const ACTIVE_FILTER_OPTIONS = [
+    { label: 'Activo', value: 'Activo' },
+    { label: 'Inactivo', value: 'Inactivo' },
+];
 
 function ClientsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
-    const [search, setSearch] = useState('');
-    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-    const [offset, setOffset] = useState(0);
 
     const {
         data,
         isPending,
         error,
     } = useQuery({
-        queryKey: [...clientsQueryKey, search, pageSize, offset],
-        queryFn: () =>
-            apiClient.get<ClientsResponse>(
-                `/api/clients?limit=${pageSize}&offset=${offset}${search ? `&search=${encodeURIComponent(search)}` : ''}`,
-            ),
+        queryKey: clientsQueryKey,
+        queryFn: () => apiClient.get<ClientsResponse>('/api/clients'),
     });
 
     const clients = data?.items;
     const total = data?.total ?? 0;
-    const from = total === 0 ? 0 : offset + 1;
-    const to = Math.min(offset + pageSize, total);
 
     const { data: members } = useQuery({
         queryKey: ['members'],
         queryFn: () => apiClient.get<Member[]>('/api/members'),
     });
 
-    const memberNameById = new Map((members ?? []).map((member) => [member.id, member.user.name]));
+    const memberNameById = useMemo(
+        () => new Map((members ?? []).map((member) => [member.id, member.user.name])),
+        [members],
+    );
+
+    const memberFilterOptions = useMemo(
+        () => [
+            { label: 'Sin asignar', value: UNASSIGNED_MEMBER_FILTER_VALUE },
+            ...(members ?? []).map((member) => ({ label: member.user.name, value: member.id })),
+        ],
+        [members],
+    );
+
+    // Deriva las opciones de las cartera realmente presentes en los datos —
+    // creditStatus es un texto libre (viene de SIESA), no un enum fijo.
+    const creditStatusFilterOptions = useMemo(() => {
+        const values = new Set<string>();
+        for (const client of clients ?? []) {
+            if (client.creditStatus) values.add(client.creditStatus);
+        }
+        return [...values].sort().map((value) => ({ label: value, value }));
+    }, [clients]);
 
     const [editingClient, setEditingClient] = useState<Client | null>(null);
     const [showForm, setShowForm] = useState(false);
@@ -108,6 +120,146 @@ function ClientsPage() {
         },
     });
 
+    const columns = useMemo<ColumnDef<Client>[]>(() => {
+        const memberFilterFn: FilterFn<Client> = (row: Row<Client>, _columnId: string, filterValue: unknown) => {
+            if (filterValue === UNASSIGNED_MEMBER_FILTER_VALUE) return !row.original.idAssignedMember;
+            return row.original.idAssignedMember === filterValue;
+        };
+
+        return [
+            {
+                accessorKey: 'code',
+                header: 'Código',
+                cell: ({ row }) => (
+                    <span className="font-mono text-xs">{row.original.code}</span>
+                ),
+                meta: { filterPlaceholder: 'Filtrar código…' },
+            },
+            {
+                accessorKey: 'document',
+                header: 'Documento',
+                cell: ({ row }) => (
+                    <span
+                        className="block max-w-[160px] truncate font-mono text-xs"
+                        title={row.original.document}
+                    >
+                        {row.original.document}
+                    </span>
+                ),
+                meta: { filterPlaceholder: 'Filtrar documento…' },
+            },
+            {
+                accessorKey: 'name',
+                header: 'Nombre',
+                cell: ({ row }) => (
+                    <span className="block max-w-[220px] truncate" title={row.original.name}>
+                        {row.original.name}
+                    </span>
+                ),
+                meta: { filterPlaceholder: 'Filtrar nombre…' },
+            },
+            {
+                accessorKey: 'idAssignedMember',
+                header: 'Miembro asignado',
+                cell: ({ row }) => {
+                    const name = row.original.idAssignedMember
+                        ? (memberNameById.get(row.original.idAssignedMember) ?? '—')
+                        : '—';
+                    return (
+                        <span
+                            className="block max-w-[180px] truncate text-muted-foreground"
+                            title={name}
+                        >
+                            {name}
+                        </span>
+                    );
+                },
+                filterFn: memberFilterFn,
+                meta: {
+                    filterType: 'select',
+                    filterPlaceholder: 'Todos',
+                    filterOptions: memberFilterOptions,
+                },
+            },
+            {
+                accessorKey: 'creditStatus',
+                header: 'Estado de cartera',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">{row.original.creditStatus}</span>
+                ),
+                filterFn: (row, _columnId, value: string) => row.original.creditStatus === value,
+                meta: {
+                    filterType: 'select',
+                    filterPlaceholder: 'Todos',
+                    filterOptions: creditStatusFilterOptions,
+                },
+            },
+            {
+                accessorKey: 'isActive',
+                header: 'Estado',
+                cell: ({ row }) =>
+                    can('client', 'toggleActive') ? (
+                        <Badge variant={row.original.isActive ? 'default' : 'outline'} asChild>
+                            <button
+                                type="button"
+                                disabled={toggleActive.isPending}
+                                onClick={() =>
+                                    toggleActive.mutate({
+                                        id: row.original.id,
+                                        isActive: !row.original.isActive,
+                                    })
+                                }
+                            >
+                                {row.original.isActive ? 'Activo' : 'Inactivo'}
+                            </button>
+                        </Badge>
+                    ) : (
+                        <Badge variant={row.original.isActive ? 'default' : 'outline'}>
+                            {row.original.isActive ? 'Activo' : 'Inactivo'}
+                        </Badge>
+                    ),
+                filterFn: (row, _columnId, value: string) => {
+                    const label = row.original.isActive ? 'Activo' : 'Inactivo';
+                    return label === value;
+                },
+                meta: {
+                    filterType: 'select',
+                    filterPlaceholder: 'Todos',
+                    filterOptions: ACTIVE_FILTER_OPTIONS,
+                },
+            },
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                        {can('client', 'update') && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => startEdit(row.original)}
+                            >
+                                <Pencil />
+                                <span className="sr-only">Editar</span>
+                            </Button>
+                        )}
+                        {can('client', 'delete') && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setDeleteTarget(row.original)}
+                            >
+                                <Trash2 />
+                                <span className="sr-only">Eliminar</span>
+                            </Button>
+                        )}
+                    </div>
+                ),
+            },
+        ];
+    }, [can, memberNameById, memberFilterOptions, creditStatusFilterOptions, toggleActive]);
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
             <div className="flex items-center justify-between">
@@ -118,42 +270,6 @@ function ClientsPage() {
                         Crear cliente
                     </Button>
                 )}
-            </div>
-
-            <div className="flex flex-wrap items-end gap-4">
-                <div className="grid max-w-xs flex-1 gap-2">
-                    <Label htmlFor="filter-search">Buscar por nombre o código</Label>
-                    <Input
-                        id="filter-search"
-                        value={search}
-                        onChange={(event) => {
-                            setSearch(event.target.value);
-                            setOffset(0);
-                        }}
-                        placeholder="Ej. Usuarios Bolívar"
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="page-size">Tamaño de página</Label>
-                    <Select
-                        value={String(pageSize)}
-                        onValueChange={(value) => {
-                            setPageSize(Number(value));
-                            setOffset(0);
-                        }}
-                    >
-                        <SelectTrigger id="page-size" className="w-24">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {PAGE_SIZE_OPTIONS.map((size) => (
-                                <SelectItem key={size} value={String(size)}>
-                                    {size}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
             </div>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -185,108 +301,16 @@ function ClientsPage() {
 
             {!isPending && (!clients || clients.length === 0) && (
                 <p className="py-8 text-center text-sm text-muted-foreground">
-                    {search ? 'Ningún cliente coincide con la búsqueda.' : 'Todavía no hay clientes.'}
+                    Todavía no hay clientes.
                 </p>
             )}
 
             {!!clients?.length && (
-                <>
-                <div className="rounded-lg border border-border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Código</TableHead>
-                                <TableHead>Documento</TableHead>
-                                <TableHead>Nombre</TableHead>
-                                <TableHead>Miembro asignado</TableHead>
-                                <TableHead>Estado de cartera</TableHead>
-                                <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {clients.map((client) => (
-                                <MotionTableRow variants={rowFade} key={client.id}>
-                                    <TableCell className="font-mono text-xs">{client.code}</TableCell>
-                                    <TableCell className="font-mono text-xs">{client.document}</TableCell>
-                                    <TableCell>{client.name}</TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {client.idAssignedMember
-                                            ? (memberNameById.get(client.idAssignedMember) ?? '—')
-                                            : '—'}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">{client.creditStatus}</TableCell>
-                                    <TableCell>
-                                        {can('client', 'toggleActive') ? (
-                                            <Badge variant={client.isActive ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({
-                                                            id: client.id,
-                                                            isActive: !client.isActive,
-                                                        })
-                                                    }
-                                                >
-                                                    {client.isActive ? 'Activo' : 'Inactivo'}
-                                                </button>
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant={client.isActive ? 'default' : 'outline'}>
-                                                {client.isActive ? 'Activo' : 'Inactivo'}
-                                            </Badge>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('client', 'update') && (
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(client)}>
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                        )}
-                                        {can('client', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(client)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
-                                </MotionTableRow>
-                            ))}
-                        </MotionTableBody>
-                    </Table>
-                </div>
-
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>
-                        {from}–{to} de {total}
-                    </span>
-                    <div className="flex gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={offset === 0}
-                            onClick={() => setOffset(Math.max(0, offset - pageSize))}
-                        >
-                            Anterior
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={offset + pageSize >= total}
-                            onClick={() => setOffset(offset + pageSize)}
-                        >
-                            Siguiente
-                        </Button>
-                    </div>
-                </div>
-                </>
+                <DataTable
+                    columns={columns}
+                    data={clients}
+                    emptyMessage={`Ningún cliente coincide con los filtros (${total} en total).`}
+                />
             )}
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

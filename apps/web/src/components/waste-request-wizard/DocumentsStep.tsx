@@ -5,35 +5,37 @@ import { CheckCircle2, FileUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '../../lib/api-client';
 
-// A3 / E6: cliente nuevo — se piden los documentos obligatorios (RN-08)
-// antes de dar el flujo por terminado. Solo puede mostrarse una vez existe
-// un WasteRequest real (los documentos se suben contra su id).
+// A3 / RN-09: cliente nuevo — documentos antes de enviar. Carga contra borrador.
 export function DocumentsStep({
     requiredDocuments,
+    uploaded,
     onUpload,
+    isDraftReady,
 }: {
     requiredDocuments: Parameter[];
+    uploaded: Record<string, WasteRequestDocument>;
     onUpload: (documentKind: string, file: File) => Promise<WasteRequestDocument>;
+    isDraftReady: boolean;
 }) {
-    const [uploaded, setUploaded] = useState<Record<string, WasteRequestDocument>>({});
     const [pendingKind, setPendingKind] = useState<string | null>(null);
 
     const upload = useMutation({
         mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) =>
             onUpload(documentKind, file),
         onMutate: ({ documentKind }) => setPendingKind(documentKind),
-        onSuccess: (document, { documentKind }) =>
-            setUploaded((prev) => ({ ...prev, [documentKind]: document })),
-        onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
         onSettled: () => setPendingKind(null),
     });
 
     return (
         <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-                Este NIT no está registrado como cliente. Carga los documentos obligatorios para
-                continuar (PDF, JPG o PNG, máx. 10 MB).
+                Carga los documentos obligatorios para continuar (PDF, JPG o PNG, máx. 10 MB).
             </p>
+            {!isDraftReady && (
+                <p className="text-sm text-muted-foreground">Preparando carga de documentos…</p>
+            )}
             {requiredDocuments.map((doc) => {
                 const isUploaded = !!uploaded[doc.code];
                 const isPending = pendingKind === doc.code && upload.isPending;
@@ -50,7 +52,7 @@ export function DocumentsStep({
                             )}
                             <span className="text-sm">{doc.name}</span>
                         </div>
-                        <label className="cursor-pointer">
+                        <label className={isDraftReady ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}>
                             <span className="text-sm font-medium text-primary underline-offset-2 hover:underline">
                                 {isPending ? 'Cargando…' : isUploaded ? 'Reemplazar' : 'Cargar archivo'}
                             </span>
@@ -58,7 +60,7 @@ export function DocumentsStep({
                                 type="file"
                                 accept=".pdf,.jpg,.jpeg,.png"
                                 className="hidden"
-                                disabled={isPending}
+                                disabled={!isDraftReady || isPending}
                                 onChange={(e) => {
                                     const file = e.target.files?.[0];
                                     e.target.value = '';

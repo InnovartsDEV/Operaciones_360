@@ -1,17 +1,46 @@
-import { useState } from 'react';
-import type { CreateWasteRequest } from '@repo/shared';
+import { useMemo, useState } from 'react';
+import {
+    isRutRequired,
+    type CreateWasteRequest,
+    type WasteRequestPrecheckResult,
+} from '@repo/shared';
+import type { Catalogs, WizardStepId } from './types';
 
-export const BASE_STEP_LABELS = [
-    'Solicitante',
-    'Detalle del residuo',
-    'Transporte y recolección',
-    'Autorizaciones',
-] as const;
-export const BASE_STEP_COUNT = BASE_STEP_LABELS.length;
+const STEP_META: Record<
+    WizardStepId,
+    { label: string; title: string; description: string }
+> = {
+    requester: {
+        label: 'Solicitante',
+        title: 'Datos del solicitante',
+        description: 'Completa los datos de quien solicita la recolección.',
+    },
+    documents: {
+        label: 'Documentos',
+        title: 'Documentos requeridos',
+        description: 'Este NIT no está registrado como cliente. Carga los documentos obligatorios.',
+    },
+    wasteDetail: {
+        label: 'Detalle del residuo',
+        title: 'Detalle del residuo',
+        description: 'Indica el tipo y la cantidad aproximada del residuo.',
+    },
+    transport: {
+        label: 'Transporte y recolección',
+        title: 'Transporte y recolección',
+        description: 'Dinos si necesitas que RCH recoja el residuo.',
+    },
+    authorizations: {
+        label: 'Autorizaciones',
+        title: 'Autorizaciones',
+        description: 'Confirma las autorizaciones para enviar tu solicitud.',
+    },
+};
 
 const emptyForm: CreateWasteRequest = {
     requesterDocumentTypeId: '',
     requesterDocumentNumber: '',
+    requesterRut: null,
     requesterName: '',
     requesterEmail: '',
     requesterPhone: '',
@@ -29,56 +58,106 @@ const emptyForm: CreateWasteRequest = {
     creditStudyAuthorized: false,
 };
 
-// Gates wizard navigation only — the full createWasteRequestSchema (RN-01/RN-02
-// superRefine included) still runs server-side on submit, this is just enough
-// to stop the user from reaching "Enviar solicitud" with obviously missing data.
-function canAdvanceFromStep(step: number, form: CreateWasteRequest): boolean {
-    switch (step) {
-        case 0:
+function buildStepIds(isNewClient: boolean): WizardStepId[] {
+    const steps: WizardStepId[] = ['requester'];
+    if (isNewClient) steps.push('documents');
+    steps.push('wasteDetail', 'transport', 'authorizations');
+    return steps;
+}
+
+function canAdvanceFromStep(
+    stepId: WizardStepId,
+    form: CreateWasteRequest,
+    catalogs: Catalogs,
+    precheck: WasteRequestPrecheckResult | null,
+    uploadedKinds: Set<string>,
+    isChecking: boolean,
+): boolean {
+    switch (stepId) {
+        case 'requester': {
+            const docType = catalogs.documentType.find(
+                (p) => p.id === form.requesterDocumentTypeId,
+            );
+            const rutOk = !isRutRequired(docType?.code) || !!form.requesterRut?.trim();
             return (
                 !!form.requesterDocumentTypeId &&
                 !!form.requesterDocumentNumber &&
                 !!form.requesterName &&
                 !!form.requesterEmail &&
                 !!form.requesterPhone &&
-                (!form.isPublicUtility || !!form.nuapCode)
+                rutOk &&
+                (!form.isPublicUtility || !!form.nuapCode) &&
+                !isChecking &&
+                precheck !== null
             );
-        case 1:
+        }
+        case 'documents': {
+            if (!precheck) return false;
+            return precheck.requiredDocumentCodes.every((code) => uploadedKinds.has(code));
+        }
+        case 'wasteDetail':
             return !!form.wasteTypeId && !!form.measurementUnitId && form.approximateQuantity > 0;
-        case 2:
+        case 'transport':
             return !form.requiresTransport || (!!form.pickupAddress && !!form.pickupFrequencyId);
-        case 3:
+        case 'authorizations':
             return form.dataProcessingAccepted;
         default:
             return true;
     }
 }
 
-export function useWasteRequestWizard() {
-    const [step, setStep] = useState(0);
+export function useWasteRequestWizard(
+    catalogs: Catalogs,
+    precheck: WasteRequestPrecheckResult | null,
+    isChecking: boolean,
+    uploadedKinds: Set<string>,
+) {
+    const [stepIndex, setStepIndex] = useState(0);
     const [form, setForm] = useState<CreateWasteRequest>(emptyForm);
 
-    const canAdvance = canAdvanceFromStep(step, form);
+    const stepIds = useMemo(
+        () => buildStepIds(precheck?.isNewClient === true),
+        [precheck?.isNewClient],
+    );
 
+    // Clamp index if documents step disappears (precheck flipped).
+    const safeIndex = Math.min(stepIndex, stepIds.length - 1);
+    const stepId = stepIds[safeIndex];
+    const meta = STEP_META[stepId];
+
+    const canAdvance = canAdvanceFromStep(
+        stepId,
+        form,
+        catalogs,
+        precheck,
+        uploadedKinds,
+        isChecking,
+    );
+
+    // Navigation is gated by the caller (button disabled={!canAdvance}); these
+    // only clamp the index so a stale click can't skip ahead.
     function next() {
-        if (canAdvance && step < BASE_STEP_COUNT - 1) setStep((s) => s + 1);
+        if (safeIndex < stepIds.length - 1) setStepIndex(safeIndex + 1);
     }
     function back() {
-        if (step > 0) setStep((s) => s - 1);
+        if (safeIndex > 0) setStepIndex(safeIndex - 1);
     }
-    // Only lets you jump to a step you've already passed through — no skipping ahead.
-    function goTo(target: number) {
-        if (target <= step) setStep(target);
+    function goTo(targetIndex: number) {
+        if (targetIndex >= 0 && targetIndex <= safeIndex) setStepIndex(targetIndex);
     }
 
     return {
-        step,
+        stepIndex: safeIndex,
+        stepId,
+        stepIds,
+        stepMeta: meta,
         form,
         setForm,
         canAdvance,
         next,
         back,
         goTo,
-        isLastStep: step === BASE_STEP_COUNT - 1,
+        isLastStep: safeIndex === stepIds.length - 1,
+        stepLabel: (id: WizardStepId) => STEP_META[id].label,
     };
 }

@@ -6,8 +6,9 @@ export const CLIENT_REPOSITORY = Symbol('CLIENT_REPOSITORY');
 export type ClientListQuery = {
   // Free-text match against name and code.
   search?: string;
-  limit: number;
-  offset: number;
+  // When omitted, returns every row (no take/skip).
+  limit?: number;
+  offset?: number;
 };
 
 export type ClientPage = {
@@ -23,6 +24,10 @@ export interface ClientRepositoryPort {
   findByDocument(
     organizationId: string,
     document: string,
+  ): Promise<Client | null>;
+  findByDocumentNumber(
+    organizationId: string,
+    documentNumber: string,
   ): Promise<Client | null>;
   update(id: string, dto: UpdateClient): Promise<Client>;
   // Soft delete: sets deletedAt and returns the updated entity — rows are

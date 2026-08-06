@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { normalizeDocumentNumber } from '@repo/shared';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
@@ -21,15 +22,26 @@ export class LocalCarteraCheckAdapter implements CarteraCheckPort {
     organizationId: string,
     documentNumber: string,
   ): Promise<CarteraCheckResult> {
-    const client = await this.clientRepository.findByDocument(
+    const normalized = normalizeDocumentNumber(documentNumber);
+    const client = await this.clientRepository.findByDocumentNumber(
       organizationId,
-      documentNumber,
+      normalized,
     );
     if (!client) {
-      return { found: false, hasOverdue: false, clientId: null };
+      return {
+        found: false,
+        hasOverdue: false,
+        clientId: null,
+        checkFailed: false,
+      };
     }
     const hasOverdue =
       client.daysDelinquent > 0 || client.creditStatus !== UP_TO_DATE_STATUS;
-    return { found: true, hasOverdue, clientId: client.id };
+    return {
+      found: true,
+      hasOverdue,
+      clientId: client.id,
+      checkFailed: false,
+    };
   }
 }

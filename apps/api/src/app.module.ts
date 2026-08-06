@@ -67,15 +67,17 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(RequestContextMiddleware)
-      // Document uploads are multipart/form-data, not JSON — everything
-      // else stays behind the application/json-only guard.
       .exclude(
         {
           path: 'waste-requests/:wasteRequestId/documents',
           method: RequestMethod.POST,
         },
         {
-          path: 'public/waste-requests/:orgSlug/:id/documents',
+          path: 'waste-requests/drafts/:draftId/documents',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'public/waste-requests/:orgSlug/drafts/:draftId/documents',
           method: RequestMethod.POST,
         },
       )

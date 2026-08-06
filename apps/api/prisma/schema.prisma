@@ -345,6 +345,9 @@ model Client {
   code                      String
   name                      String    @db.VarChar(150)
   document                  String    @unique
+  // Normalized NIT/CC for matching (no separators / check digit). See
+  // normalizeDocumentNumber in @repo/shared.
+  documentNumber            String?   @map("document_number")
   isActive                  Boolean   @default(true) @map("is_active")
   isBusinessAgent           Boolean   @default(false) @map("is_business_agent")
   legalRepresentative       String?   @map("legal_representative")
@@ -376,6 +379,7 @@ model Client {
 
   wasteRequests WasteRequest[]
 
+  @@unique([organizationId, documentNumber])
   @@index([organizationId])
   @@index([idAssignedMember])
   @@map("clients")
@@ -460,15 +464,16 @@ enum WasteRequestStatus {
 model WasteRequest {
   id             String              @id @default(ulid())
   organizationId String              @map("organization_id")
-  folio          String              @unique
+  folio          String
   channel        WasteRequestChannel
   status         WasteRequestStatus
 
-  requesterDocumentTypeId String @map("requester_document_type_id")
-  requesterDocumentNumber String @map("requester_document_number")
-  requesterName           String @map("requester_name")
-  requesterEmail          String @map("requester_email")
-  requesterPhone          String @map("requester_phone")
+  requesterDocumentTypeId String  @map("requester_document_type_id")
+  requesterDocumentNumber String  @map("requester_document_number")
+  requesterRut            String? @map("requester_rut") @db.VarChar(20)
+  requesterName           String  @map("requester_name")
+  requesterEmail          String  @map("requester_email")
+  requesterPhone          String  @map("requester_phone")
 
   isPublicUtility Boolean @default(false) @map("is_public_utility")
   nuapCode        String? @map("nuap_code")
@@ -492,6 +497,10 @@ model WasteRequest {
   carteraHasOverdue Boolean?  @map("cartera_has_overdue")
   carteraCheckedAt  DateTime? @map("cartera_checked_at")
 
+  statusReason    String?   @map("status_reason") @db.Text
+  statusChangedAt DateTime? @map("status_changed_at")
+  statusChangedBy String?   @map("status_changed_by")
+
   submittedAt DateTime  @default(now()) @map("submitted_at")
   deletedAt   DateTime? @map("deleted_at")
   createdAt   DateTime  @default(now()) @map("created_at")
@@ -499,16 +508,39 @@ model WasteRequest {
 
   documents WasteRequestDocument[]
 
+  @@unique([organizationId, folio])
   @@index([organizationId])
   @@index([status])
   @@index([clientId])
   @@map("waste_requests")
 }
 
+// Holds identity for document uploads before the real WasteRequest exists
+// (A3 / RN-09 — documents before wasteTypeId etc. are known). Consumed on submit.
+model WasteRequestDraft {
+  id             String              @id @default(ulid())
+  organizationId String              @map("organization_id")
+  channel        WasteRequestChannel
+  documentNumber String              @map("document_number")
+  token          String              @unique
+  expiresAt      DateTime            @map("expires_at")
+  consumedAt     DateTime?           @map("consumed_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  documents WasteRequestDocument[]
+
+  @@index([organizationId])
+  @@index([expiresAt])
+  @@map("waste_request_drafts")
+}
+
 model WasteRequestDocument {
-  id             String       @id @default(ulid())
-  wasteRequestId String       @map("waste_request_id")
-  wasteRequest   WasteRequest @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade)
+  id             String              @id @default(ulid())
+  wasteRequestId String?             @map("waste_request_id")
+  wasteRequest   WasteRequest?       @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade)
+  draftId        String?             @map("draft_id")
+  draft          WasteRequestDraft?  @relation(fields: [draftId], references: [id], onDelete: Cascade)
 
   documentKind String @map("document_kind")
   originalName String @map("original_name")
@@ -519,6 +551,7 @@ model WasteRequestDocument {
   uploadedAt DateTime @default(now()) @map("uploaded_at")
 
   @@index([wasteRequestId])
+  @@index([draftId])
   @@map("waste_request_documents")
 }
 

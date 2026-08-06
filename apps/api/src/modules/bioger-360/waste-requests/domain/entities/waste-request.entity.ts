@@ -8,6 +8,7 @@ export interface WasteRequest {
   status: WasteRequestStatus;
   requesterDocumentTypeId: string;
   requesterDocumentNumber: string;
+  requesterRut: string | null;
   requesterName: string;
   requesterEmail: string;
   requesterPhone: string;
@@ -26,6 +27,9 @@ export interface WasteRequest {
   clientId: string | null;
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
+  statusReason: string | null;
+  statusChangedAt: Date | null;
+  statusChangedBy: string | null;
   submittedAt: Date;
   deletedAt: Date | null;
   createdAt: Date;

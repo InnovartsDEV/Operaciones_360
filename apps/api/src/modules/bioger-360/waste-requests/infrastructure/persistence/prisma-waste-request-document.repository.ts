@@ -10,7 +10,17 @@ export class PrismaWasteRequestDocumentRepository implements WasteRequestDocumen
   constructor(private readonly prisma: PrismaService) {}
 
   create(data: CreateWasteRequestDocument) {
-    return this.prisma.wasteRequestDocument.create({ data });
+    return this.prisma.wasteRequestDocument.create({
+      data: {
+        wasteRequestId: data.wasteRequestId ?? null,
+        draftId: data.draftId ?? null,
+        documentKind: data.documentKind,
+        originalName: data.originalName,
+        storagePath: data.storagePath,
+        mimeType: data.mimeType,
+        sizeBytes: data.sizeBytes,
+      },
+    });
   }
 
   findByWasteRequest(wasteRequestId: string) {
@@ -20,7 +30,25 @@ export class PrismaWasteRequestDocumentRepository implements WasteRequestDocumen
     });
   }
 
+  findByDraft(draftId: string) {
+    return this.prisma.wasteRequestDocument.findMany({
+      where: { draftId },
+      orderBy: { uploadedAt: 'asc' },
+    });
+  }
+
   findById(id: string) {
     return this.prisma.wasteRequestDocument.findUnique({ where: { id } });
+  }
+
+  async delete(id: string) {
+    await this.prisma.wasteRequestDocument.delete({ where: { id } });
+  }
+
+  async reparentDraftToRequest(draftId: string, wasteRequestId: string) {
+    await this.prisma.wasteRequestDocument.updateMany({
+      where: { draftId },
+      data: { wasteRequestId, draftId: null },
+    });
   }
 }

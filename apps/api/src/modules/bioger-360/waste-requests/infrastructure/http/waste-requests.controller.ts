@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   MemberHasPermission,
   RequireActiveOrg,
@@ -8,12 +20,113 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { WasteRequestStatus } from '@prisma/client';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { WasteRequestsService } from '../../application/waste-requests.service';
-import { CreateWasteRequestDto } from './dto/create-waste-request.dto';
+import { WasteRequestDraftsService } from '../../application/waste-request-drafts.service';
+import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
+import {
+  CreateWasteRequestDraftDto,
+  CreateWasteRequestDto,
+  UpdateWasteRequestStatusDto,
+  WasteRequestPrecheckDto,
+} from './dto/create-waste-request.dto';
 
 @RequireActiveOrg()
 @Controller('waste-requests')
 export class WasteRequestsController {
-  constructor(private readonly wasteRequestsService: WasteRequestsService) {}
+  constructor(
+    private readonly wasteRequestsService: WasteRequestsService,
+    private readonly draftsService: WasteRequestDraftsService,
+    private readonly documentsService: WasteRequestDocumentsService,
+  ) {}
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Post('precheck')
+  precheck(
+    @Session() session: UserSession,
+    @Body() dto: WasteRequestPrecheckDto,
+  ) {
+    return this.wasteRequestsService.precheck(
+      session.session.activeOrganizationId!,
+      dto.documentNumber,
+    );
+  }
+
+  @Audited('WasteRequestDraft')
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Post('drafts')
+  createDraft(
+    @Session() session: UserSession,
+    @Body() dto: CreateWasteRequestDraftDto,
+  ) {
+    return this.draftsService.create(
+      session.session.activeOrganizationId!,
+      'INTERNAL',
+      dto.documentNumber,
+    );
+  }
+
+  @Audited('WasteRequestDocument')
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Post('drafts/:draftId/documents')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadDraftDocument(
+    @Session() session: UserSession,
+    @Param('draftId') draftId: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('documentKind') documentKind?: string,
+  ) {
+    return this.documentsService.uploadForDraft(
+      draftId,
+      session.session.activeOrganizationId!,
+      'INTERNAL',
+      documentKind,
+      file,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Get('drafts/:draftId/documents')
+  listDraftDocuments(
+    @Session() session: UserSession,
+    @Param('draftId') draftId: string,
+  ) {
+    return this.draftsService.listDocuments(
+      draftId,
+      session.session.activeOrganizationId!,
+      'INTERNAL',
+    );
+  }
+
+  @Audited('WasteRequestDocument')
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Delete('drafts/:draftId/documents/:documentId')
+  deleteDraftDocument(
+    @Session() session: UserSession,
+    @Param('draftId') draftId: string,
+    @Param('documentId') documentId: string,
+  ) {
+    return this.draftsService.deleteDocument(
+      draftId,
+      documentId,
+      session.session.activeOrganizationId!,
+      'INTERNAL',
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Post('drafts/:draftId/submit')
+  submitDraft(
+    @Session() session: UserSession,
+    @Param('draftId') draftId: string,
+    @Body() dto: CreateWasteRequestDto,
+  ) {
+    return this.wasteRequestsService.submit(
+      session.session.activeOrganizationId!,
+      'INTERNAL',
+      draftId,
+      dto,
+    );
+  }
 
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
@@ -50,6 +163,22 @@ export class WasteRequestsController {
     return this.wasteRequestsService.findOne(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/status')
+  changeStatus(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: UpdateWasteRequestStatusDto,
+  ) {
+    return this.wasteRequestsService.changeStatus(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
     );
   }
 }

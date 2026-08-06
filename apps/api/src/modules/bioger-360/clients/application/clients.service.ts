@@ -16,7 +16,6 @@ import {
 } from '../domain/ports/client.repository.port';
 
 const MAX_LIMIT = 100;
-const DEFAULT_LIMIT = 5;
 
 @Injectable()
 export class ClientsService {
@@ -83,7 +82,7 @@ export class ClientsService {
   ) {
     return this.clientRepository.findAll(organizationId, {
       search,
-      limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
+      limit: limit === undefined ? undefined : Math.min(limit, MAX_LIMIT),
       offset: offset ?? 0,
     });
   }
