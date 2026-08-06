@@ -25,8 +25,6 @@ export class SiesaConfigService {
     return value;
   }
 
-  // Ya incluye el endpoint completo (.../EjecutarConsulta) — Siesa expone una
-  // sola consulta genérica, no un path distinto por recurso.
   get baseUrl(): string {
     return this.requireConfigured('SIESA_BASE_URL');
   }
@@ -51,8 +49,6 @@ export class SiesaConfigService {
     return this.get('SIESA_CLIENTS_QUERY_DESCRIPTION') ?? 'TerceroCliente';
   }
 
-  // Optional field name on the Siesa client payload that carries the real NIT.
-  // When unset, sync falls back to payload.id (current behaviour).
   get clientNitField(): string | undefined {
     return this.get('SIESA_CLIENT_FIELD_NIT');
   }
