@@ -167,6 +167,17 @@ export class WasteRequestsController {
   }
 
   @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['validateClient'] } })
+  @Patch(':id/revalidate-client')
+  revalidateClient(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.revalidateClient(
+      id,
+      session.session.activeOrganizationId!,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/status')
   changeStatus(

@@ -9,6 +9,7 @@ import {
   isRutRequired,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
+  type ClientRespondWasteRequest,
   type CreateWasteRequest,
   type UpdateWasteRequestStatus,
   type WasteRequestPrecheckResult,
@@ -20,17 +21,32 @@ import {
 } from '../domain/ports/cartera-check.port';
 import {
   WASTE_REQUEST_REPOSITORY,
+  type ClientPortalOwnership,
   type WasteRequestRepositoryPort,
 } from '../domain/ports/waste-request.repository.port';
 import {
   WASTE_REQUEST_DOCUMENT_REPOSITORY,
   type WasteRequestDocumentRepositoryPort,
 } from '../domain/ports/waste-request-document.repository.port';
+import {
+  CLIENT_PORTAL_PROVISIONING_PORT,
+  type ClientPortalProvisioningPort,
+} from '../domain/ports/client-portal-provisioning.port';
 import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
+import { WasteRequestNotificationsService } from './waste-request-notifications.service';
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
+
+// Statuses only the system or the client (never a staff manual pick) may
+// assign — kept out of WASTE_REQUEST_STATUS_TRANSITIONS as a destination.
+const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = [
+  'PENDIENTE_VALIDACION_CARTERA',
+  'PENDIENTE_VALIDACION_CLIENTE',
+  'ACEPTADA_CLIENTE',
+  'RECHAZADA_CLIENTE',
+];
 
 @Injectable()
 export class WasteRequestsService {
@@ -41,8 +57,11 @@ export class WasteRequestsService {
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
     @Inject(CARTERA_CHECK_PORT)
     private readonly carteraCheckPort: CarteraCheckPort,
+    @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
+    private readonly clientPortalProvisioning: ClientPortalProvisioningPort,
     private readonly catalogsService: WasteRequestCatalogsService,
     private readonly draftsService: WasteRequestDraftsService,
+    private readonly notificationsService: WasteRequestNotificationsService,
   ) {}
 
   async precheck(
@@ -131,11 +150,12 @@ export class WasteRequestsService {
   ) {
     const status = this.resolveStatus(
       dto.requiresTransport,
+      cartera.found,
       cartera.hasOverdue,
       cartera.checkFailed,
     );
 
-    return this.wasteRequestRepository.create(organizationId, {
+    const created = await this.wasteRequestRepository.create(organizationId, {
       ...dto,
       channel,
       status,
@@ -144,6 +164,20 @@ export class WasteRequestsService {
       carteraCheckedAt: new Date(),
       draftId,
     });
+
+    if (status === 'PENDIENTE_VALIDACION_CLIENTE') {
+      try {
+        await this.notificationsService.notifyNewClientBlocked(
+          organizationId,
+          created,
+        );
+      } catch {
+        // Request is already persisted; the block is visible on the board
+        // regardless of whether the alert email went through.
+      }
+    }
+
+    return created;
   }
 
   private async assertRutRule(organizationId: string, dto: CreateWasteRequest) {
@@ -156,13 +190,15 @@ export class WasteRequestsService {
     }
   }
 
-  // RN-07 (checkFailed) > RN-06 (overdue) > RN-04 (transport).
+  // RN-07 (checkFailed) > cliente no encontrado > RN-06 (overdue) > RN-04 (transport).
   private resolveStatus(
     requiresTransport: boolean,
+    found: boolean,
     hasOverdue: boolean,
     checkFailed: boolean,
   ): WasteRequestStatus {
     if (checkFailed) return 'PENDIENTE_VALIDACION_CARTERA';
+    if (!found) return 'PENDIENTE_VALIDACION_CLIENTE';
     if (hasOverdue) return 'RETENIDA_CARTERA';
     return requiresTransport ? 'PROGRAMADA' : 'PENDIENTE';
   }
@@ -190,6 +226,46 @@ export class WasteRequestsService {
     return wasteRequest;
   }
 
+  // Manual "Revalidar cliente" action — only legal while blocked pending
+  // client validation. Bypasses WASTE_REQUEST_STATUS_TRANSITIONS entirely,
+  // same as persist() does at creation time: this is system-computed, not a
+  // free staff choice among destinations.
+  async revalidateClient(
+    id: string,
+    organizationId: string,
+    actorUserId: string | null,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.status !== 'PENDIENTE_VALIDACION_CLIENTE') {
+      throw new BadRequestException(
+        'Solo aplica a solicitudes pendientes de validación de cliente.',
+      );
+    }
+    const cartera = await this.carteraCheckPort.check(
+      organizationId,
+      wasteRequest.requesterDocumentNumber,
+    );
+    const newStatus = this.resolveStatus(
+      wasteRequest.requiresTransport,
+      cartera.found,
+      cartera.hasOverdue,
+      cartera.checkFailed,
+    );
+
+    return this.wasteRequestRepository.updateStatus(id, {
+      status: newStatus,
+      clientId: cartera.clientId,
+      carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
+      carteraCheckedAt: new Date(),
+      statusReason:
+        newStatus === 'PENDIENTE_VALIDACION_CLIENTE'
+          ? 'Cliente aún no encontrado (revalidación manual).'
+          : 'Cliente validado (revalidación manual).',
+      statusChangedAt: new Date(),
+      statusChangedBy: actorUserId,
+    });
+  }
+
   async changeStatus(
     id: string,
     organizationId: string,
@@ -203,24 +279,96 @@ export class WasteRequestsService {
         `Transición de estado no permitida: ${wasteRequest.status} → ${dto.status}.`,
       );
     }
-    if (dto.status === 'PENDIENTE_VALIDACION_CARTERA') {
-      throw new BadRequestException(
-        'PENDIENTE_VALIDACION_CARTERA no es un destino manual.',
-      );
+    if (SYSTEM_OR_CLIENT_ONLY_STATUSES.includes(dto.status)) {
+      throw new BadRequestException(`${dto.status} no es un destino manual.`);
     }
 
     const leavingReview =
       wasteRequest.status === 'RETENIDA_CARTERA' ||
-      wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA';
+      wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA' ||
+      wasteRequest.status === 'RECHAZADA_CLIENTE';
     if (leavingReview && !dto.reason?.trim()) {
       throw new BadRequestException(
-        'Debe indicar un motivo al salir de retención o validación de cartera.',
+        'Debe indicar un motivo al salir de retención, validación de cartera o rechazo del cliente.',
       );
     }
 
-    return this.wasteRequestRepository.updateStatus(id, {
+    if (dto.status === 'COTIZADA') {
+      const documents = await this.documentRepository.findByWasteRequest(id);
+      const hasQuoteDocument = documents.some(
+        (doc) => doc.documentKind === 'COTIZACION',
+      );
+      if (!hasQuoteDocument) {
+        throw new BadRequestException(
+          'Debe adjuntar el documento de cotización antes de marcar la solicitud como cotizada.',
+        );
+      }
+    }
+
+    const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: dto.status,
       statusReason: dto.reason?.trim() || null,
+      statusChangedAt: new Date(),
+      statusChangedBy: actorUserId,
+    });
+
+    if (dto.status === 'COTIZADA' && updated.clientId) {
+      try {
+        await this.clientPortalProvisioning.ensureAccountAndInvite(
+          organizationId,
+          updated.clientId,
+          updated.requesterEmail,
+          updated.requesterName,
+        );
+      } catch {
+        // The request is already marked COTIZADA; the invite can be
+        // retried by re-saving the status change if the email failed.
+      }
+    }
+
+    return updated;
+  }
+
+  // --- Client portal ---------------------------------------------------
+
+  findAllForClientPortal(accounts: ClientPortalOwnership[]) {
+    return this.wasteRequestRepository.findForClientPortal(accounts);
+  }
+
+  async findOneForClientPortal(id: string, accounts: ClientPortalOwnership[]) {
+    const wasteRequest = await this.wasteRequestRepository.findById(id);
+    const owns =
+      wasteRequest &&
+      accounts.some(
+        (a) =>
+          a.organizationId === wasteRequest.organizationId &&
+          a.clientId === wasteRequest.clientId,
+      );
+    if (!wasteRequest || !owns) {
+      throw new NotFoundException('Waste request not found');
+    }
+    return wasteRequest;
+  }
+
+  async respondAsClient(
+    id: string,
+    accounts: ClientPortalOwnership[],
+    decision: ClientRespondWasteRequest['decision'],
+    reason: string | null,
+    actorUserId: string,
+  ) {
+    const wasteRequest = await this.findOneForClientPortal(id, accounts);
+    if (wasteRequest.status !== 'COTIZADA') {
+      throw new BadRequestException(
+        'Solo se puede responder a una solicitud cotizada.',
+      );
+    }
+    if (decision === 'RECHAZADA_CLIENTE' && !reason?.trim()) {
+      throw new BadRequestException('Debe indicar un motivo de rechazo.');
+    }
+    return this.wasteRequestRepository.updateStatus(id, {
+      status: decision,
+      statusReason: reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });

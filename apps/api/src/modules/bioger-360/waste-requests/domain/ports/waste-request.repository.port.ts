@@ -31,6 +31,17 @@ export type WasteRequestStatusUpdate = {
   statusReason: string | null;
   statusChangedAt: Date;
   statusChangedBy: string | null;
+  // Only set by revalidateClient — omitted (not just falsy) by the regular
+  // manual changeStatus() call sites, so the repository can tell "don't
+  // touch these" apart from "clear them".
+  clientId?: string | null;
+  carteraHasOverdue?: boolean | null;
+  carteraCheckedAt?: Date | null;
+};
+
+export type ClientPortalOwnership = {
+  organizationId: string;
+  clientId: string;
 };
 
 export interface WasteRequestRepositoryPort {
@@ -47,4 +58,7 @@ export interface WasteRequestRepositoryPort {
     id: string,
     data: WasteRequestStatusUpdate,
   ): Promise<WasteRequest>;
+  findForClientPortal(
+    accounts: ClientPortalOwnership[],
+  ): Promise<WasteRequest[]>;
 }

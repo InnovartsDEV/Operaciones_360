@@ -33,3 +33,7 @@ export const memberRole = ac.newRole({ ...memberPermissions, ...memberAc.stateme
 // apps/api file for why `superadmin` needs its own roles entry here.
 export const globalAc = createAccessControl(globalStatements);
 export const superadminRole = globalAc.newRole(globalAdminAc.statements);
+
+// Zero admin-plugin powers — see the twin apps/api file for why this role
+// exists at all (client-portal accounts, User.role = 'client').
+export const clientRole = globalAc.newRole({});

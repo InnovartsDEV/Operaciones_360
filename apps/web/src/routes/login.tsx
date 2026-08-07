@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
-import { sessionQueryKey } from '../lib/session';
+import { sessionQueryKey, sessionQueryOptions } from '../lib/session';
+import { isClient } from '../lib/roles';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Input } from '../components/ui/input';
@@ -38,7 +39,9 @@ function LoginPage() {
         },
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-            window.location.assign(redirect ?? '/settings/security');
+            const session = await queryClient.ensureQueryData(sessionQueryOptions());
+            const isClientAccount = isClient(session?.user.role);
+            window.location.assign(redirect ?? (isClientAccount ? '/portal' : '/settings/security'));
         },
     });
 

@@ -1,7 +1,7 @@
 import { redirect } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryOptions } from './session';
-import { isSuperAdmin } from './roles';
+import { isClient, isSuperAdmin } from './roles';
 import { activeMemberQueryOptions, resolvePermissions, rolesQueryOptions } from './permissions';
 
 export async function requireSession(queryClient: QueryClient) {
@@ -12,16 +12,35 @@ export async function requireSession(queryClient: QueryClient) {
     return session;
 }
 
-export async function requireSuperAdmin(queryClient: QueryClient) {
+// Staff-only routes (anything under AppLayout) — a client-portal account has
+// no Member row, so falling through to requireActiveOrganization would just
+// redirect to /organizations and dead-end. Send them to their own surface.
+async function requireStaffSession(queryClient: QueryClient) {
     const session = await requireSession(queryClient);
+    if (isClient(session.user.role)) {
+        throw redirect({ to: '/portal' });
+    }
+    return session;
+}
+
+export async function requireSuperAdmin(queryClient: QueryClient) {
+    const session = await requireStaffSession(queryClient);
     if (!isSuperAdmin(session.user.role)) {
         throw redirect({ to: '/organizations' });
     }
     return session;
 }
 
-export async function requireActiveOrganization(queryClient: QueryClient) {
+export async function requireClientSession(queryClient: QueryClient) {
     const session = await requireSession(queryClient);
+    if (!isClient(session.user.role)) {
+        throw redirect({ to: '/organizations' });
+    }
+    return session;
+}
+
+export async function requireActiveOrganization(queryClient: QueryClient) {
+    const session = await requireStaffSession(queryClient);
     if (!session.session.activeOrganizationId) {
         throw redirect({ to: '/organizations' });
     }

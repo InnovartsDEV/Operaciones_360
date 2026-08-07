@@ -20,6 +20,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ParametersRouteImport } from './routes/parameters'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RolesRouteImport } from './routes/roles'
@@ -30,8 +31,10 @@ import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
 import { Route as ZonesRouteImport } from './routes/zones'
+import { Route as PortalIdRouteImport } from './routes/portal_.$id'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 import { Route as SolicitudOrgSlugRouteImport } from './routes/solicitud.$orgSlug'
+import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +91,11 @@ const ParametersRoute = ParametersRouteImport.update({
   path: '/parameters',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -138,6 +146,11 @@ const ZonesRoute = ZonesRouteImport.update({
   path: '/zones',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalIdRoute = PortalIdRouteImport.update({
+  id: '/portal_/$id',
+  path: '/portal/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   id: '/settings/security',
   path: '/settings/security',
@@ -146,6 +159,11 @@ const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
 const SolicitudOrgSlugRoute = SolicitudOrgSlugRouteImport.update({
   id: '/solicitud/$orgSlug',
   path: '/solicitud/$orgSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WasteRequestsSettingsRoute = WasteRequestsSettingsRouteImport.update({
+  id: '/waste-requests_/settings',
+  path: '/waste-requests/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -161,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/members': typeof MembersRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
+  '/portal': typeof PortalRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
@@ -171,8 +190,10 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
+  '/waste-requests/settings': typeof WasteRequestsSettingsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -186,6 +207,7 @@ export interface FileRoutesByTo {
   '/members': typeof MembersRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
+  '/portal': typeof PortalRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
@@ -196,8 +218,10 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
+  '/waste-requests/settings': typeof WasteRequestsSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -212,6 +236,7 @@ export interface FileRoutesById {
   '/members': typeof MembersRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
+  '/portal': typeof PortalRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
@@ -222,8 +247,10 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/portal_/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
+  '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -239,6 +266,7 @@ export interface FileRouteTypes {
     | '/members'
     | '/organizations'
     | '/parameters'
+    | '/portal'
     | '/register'
     | '/reset-password'
     | '/roles'
@@ -249,8 +277,10 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
+    | '/waste-requests/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -264,6 +294,7 @@ export interface FileRouteTypes {
     | '/members'
     | '/organizations'
     | '/parameters'
+    | '/portal'
     | '/register'
     | '/reset-password'
     | '/roles'
@@ -274,8 +305,10 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
+    | '/waste-requests/settings'
   id:
     | '__root__'
     | '/'
@@ -289,6 +322,7 @@ export interface FileRouteTypes {
     | '/members'
     | '/organizations'
     | '/parameters'
+    | '/portal'
     | '/register'
     | '/reset-password'
     | '/roles'
@@ -299,8 +333,10 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/portal_/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
+    | '/waste-requests_/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -315,6 +351,7 @@ export interface RootRouteChildren {
   MembersRoute: typeof MembersRoute
   OrganizationsRoute: typeof OrganizationsRoute
   ParametersRoute: typeof ParametersRoute
+  PortalRoute: typeof PortalRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RolesRoute: typeof RolesRoute
@@ -325,8 +362,10 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   WasteRequestsRoute: typeof WasteRequestsRoute
   ZonesRoute: typeof ZonesRoute
+  PortalIdRoute: typeof PortalIdRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
   SolicitudOrgSlugRoute: typeof SolicitudOrgSlugRoute
+  WasteRequestsSettingsRoute: typeof WasteRequestsSettingsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -408,6 +447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ParametersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -478,6 +524,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZonesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal_/$id': {
+      id: '/portal_/$id'
+      path: '/portal/$id'
+      fullPath: '/portal/$id'
+      preLoaderRoute: typeof PortalIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/security': {
       id: '/settings/security'
       path: '/settings/security'
@@ -490,6 +543,13 @@ declare module '@tanstack/react-router' {
       path: '/solicitud/$orgSlug'
       fullPath: '/solicitud/$orgSlug'
       preLoaderRoute: typeof SolicitudOrgSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/waste-requests_/settings': {
+      id: '/waste-requests_/settings'
+      path: '/waste-requests/settings'
+      fullPath: '/waste-requests/settings'
+      preLoaderRoute: typeof WasteRequestsSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -507,6 +567,7 @@ const rootRouteChildren: RootRouteChildren = {
   MembersRoute: MembersRoute,
   OrganizationsRoute: OrganizationsRoute,
   ParametersRoute: ParametersRoute,
+  PortalRoute: PortalRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RolesRoute: RolesRoute,
@@ -517,8 +578,10 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   WasteRequestsRoute: WasteRequestsRoute,
   ZonesRoute: ZonesRoute,
+  PortalIdRoute: PortalIdRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
   SolicitudOrgSlugRoute: SolicitudOrgSlugRoute,
+  WasteRequestsSettingsRoute: WasteRequestsSettingsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

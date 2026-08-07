@@ -7,6 +7,7 @@ import { PrismaService } from '../../../../prisma/prisma.service';
 import { FolioService } from '../../application/folio.service';
 import { WasteRequest } from '../../domain/entities/waste-request.entity';
 import {
+  ClientPortalOwnership,
   WasteRequestListQuery,
   WasteRequestPage,
   WasteRequestRepositoryPort,
@@ -154,8 +155,33 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         statusReason: data.statusReason,
         statusChangedAt: data.statusChangedAt,
         statusChangedBy: data.statusChangedBy,
+        ...(data.clientId !== undefined ? { clientId: data.clientId } : {}),
+        ...(data.carteraHasOverdue !== undefined
+          ? { carteraHasOverdue: data.carteraHasOverdue }
+          : {}),
+        ...(data.carteraCheckedAt !== undefined
+          ? { carteraCheckedAt: data.carteraCheckedAt }
+          : {}),
       },
     });
     return toWasteRequest(row);
+  }
+
+  async findForClientPortal(
+    accounts: ClientPortalOwnership[],
+  ): Promise<WasteRequest[]> {
+    if (accounts.length === 0) return [];
+    const rows = await this.prisma.wasteRequest.findMany({
+      where: {
+        deletedAt: null,
+        status: { in: ['COTIZADA', 'ACEPTADA_CLIENTE', 'RECHAZADA_CLIENTE'] },
+        OR: accounts.map((a) => ({
+          organizationId: a.organizationId,
+          clientId: a.clientId,
+        })),
+      },
+      orderBy: { submittedAt: 'desc' },
+    });
+    return rows.map(toWasteRequest);
   }
 }

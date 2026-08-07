@@ -26,6 +26,7 @@ import { ScalesModule } from './modules/parameters/scales/scales.module';
 import { ClientsModule } from './modules/bioger-360/clients/clients.module';
 import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
 import { WasteRequestsModule } from './modules/bioger-360/waste-requests/waste-requests.module';
+import { ClientPortalModule } from './modules/bioger-360/client-portal/client-portal.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
@@ -57,6 +58,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     ClientsModule,
     SiesaModule,
     WasteRequestsModule,
+    ClientPortalModule,
     SystemSettingsModule,
     AiModule,
   ],

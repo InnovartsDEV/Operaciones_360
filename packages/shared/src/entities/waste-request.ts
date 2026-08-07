@@ -4,7 +4,12 @@ export type WasteRequestStatus =
     | 'PENDIENTE'
     | 'PROGRAMADA'
     | 'PENDIENTE_VALIDACION_CARTERA'
-    | 'RETENIDA_CARTERA';
+    | 'RETENIDA_CARTERA'
+    | 'PENDIENTE_VALIDACION_CLIENTE'
+    | 'PENDIENTE_COTIZACION'
+    | 'COTIZADA'
+    | 'ACEPTADA_CLIENTE'
+    | 'RECHAZADA_CLIENTE';
 
 export type WasteRequest = {
     id: string;

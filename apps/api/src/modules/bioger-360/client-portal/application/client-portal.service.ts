@@ -1,0 +1,67 @@
+import { Injectable } from '@nestjs/common';
+import type { ClientRespondWasteRequest } from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
+import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
+
+
+@Injectable()
+export class ClientPortalService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly wasteRequestsService: WasteRequestsService,
+    private readonly documentsService: WasteRequestDocumentsService,
+  ) {}
+
+  private async myAccounts(userId: string) {
+    const accounts = await this.prisma.clientPortalAccount.findMany({
+      where: { userId },
+      select: { organizationId: true, clientId: true },
+    });
+    return accounts;
+  }
+
+  async listMyRequests(userId: string) {
+    const accounts = await this.myAccounts(userId);
+    return this.wasteRequestsService.findAllForClientPortal(accounts);
+  }
+
+  async getMyRequest(userId: string, id: string) {
+    const accounts = await this.myAccounts(userId);
+    return this.wasteRequestsService.findOneForClientPortal(id, accounts);
+  }
+
+  async listMyRequestDocuments(userId: string, id: string) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    return this.documentsService.list(id, wasteRequest.organizationId);
+  }
+
+  async downloadMyRequestDocument(
+    userId: string,
+    id: string,
+    documentId: string,
+  ) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    return this.documentsService.findForDownload(
+      id,
+      wasteRequest.organizationId,
+      documentId,
+    );
+  }
+
+  async respond(
+    userId: string,
+    id: string,
+    decision: ClientRespondWasteRequest['decision'],
+    reason: string | null,
+  ) {
+    const accounts = await this.myAccounts(userId);
+    return this.wasteRequestsService.respondAsClient(
+      id,
+      accounts,
+      decision,
+      reason,
+      userId,
+    );
+  }
+}

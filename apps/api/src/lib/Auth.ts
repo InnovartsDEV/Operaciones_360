@@ -11,6 +11,7 @@ import {
   memberRole,
   globalAc,
   superadminRole,
+  clientRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
 
@@ -87,7 +88,12 @@ export function createAuth(
       enabled: true,
       requireEmailVerification: true,
       sendResetPassword: async ({ user, url }) => {
-        await mailer.sendResetPassword(user.email, url);
+        const role = (user as { role?: string | null }).role ?? '';
+        if (role.split(',').includes('client')) {
+          await mailer.sendClientPortalInvitation(user.email, url);
+        } else {
+          await mailer.sendResetPassword(user.email, url);
+        }
       },
     },
 
@@ -198,7 +204,10 @@ export function createAuth(
         defaultRole: 'user',
         adminRoles: ['superadmin'],
         ac: globalAc,
-        roles: { superadmin: superadminRole },
+        // 'client' is intentionally NOT in adminRoles — it must be a key of
+        // this plugin's roles map (createUser/setRole reject anything else)
+        // but grants zero admin-plugin powers (see clientRole).
+        roles: { superadmin: superadminRole, client: clientRole },
       }),
       organization({
         ac,

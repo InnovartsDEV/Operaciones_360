@@ -48,6 +48,8 @@ model User {
   members     Member[]
   invitations Invitation[]
 
+  clientPortalAccounts ClientPortalAccount[]
+
   @@map("users")
 }
 
@@ -345,8 +347,6 @@ model Client {
   code                      String
   name                      String    @db.VarChar(150)
   document                  String    @unique
-  // Normalized NIT/CC for matching (no separators / check digit). See
-  // normalizeDocumentNumber in @repo/shared.
   documentNumber            String?   @map("document_number")
   isActive                  Boolean   @default(true) @map("is_active")
   isBusinessAgent           Boolean   @default(false) @map("is_business_agent")
@@ -378,6 +378,7 @@ model Client {
   assignedMember   Member? @relation(fields: [idAssignedMember], references: [id], onDelete: SetNull)
 
   wasteRequests WasteRequest[]
+  clientPortalAccounts ClientPortalAccount[]
 
   @@unique([organizationId, documentNumber])
   @@index([organizationId])
@@ -445,7 +446,7 @@ model OrganizationRole {
 
 /**
  * ************************************************
- * BIOGER 360
+ * BIOGER 360 (SOLICITUDES PARA CLIENTES DE BIOGER)
  * *************************************************
  */
 
@@ -459,6 +460,11 @@ enum WasteRequestStatus {
   PROGRAMADA
   PENDIENTE_VALIDACION_CARTERA
   RETENIDA_CARTERA
+  PENDIENTE_VALIDACION_CLIENTE
+  PENDIENTE_COTIZACION
+  COTIZADA
+  ACEPTADA_CLIENTE
+  RECHAZADA_CLIENTE
 }
 
 model WasteRequest {
@@ -515,8 +521,6 @@ model WasteRequest {
   @@map("waste_requests")
 }
 
-// Holds identity for document uploads before the real WasteRequest exists
-// (A3 / RN-09 — documents before wasteTypeId etc. are known). Consumed on submit.
 model WasteRequestDraft {
   id             String              @id @default(ulid())
   organizationId String              @map("organization_id")
@@ -553,6 +557,33 @@ model WasteRequestDocument {
   @@index([wasteRequestId])
   @@index([draftId])
   @@map("waste_request_documents")
+}
+
+model WasteRequestNotificationSettings {
+  id               String   @id @default(ulid())
+  organizationId   String   @unique @map("organization_id")
+  commercialEmails String[] @default([]) @map("commercial_emails")
+  accountingEmails String[] @default([]) @map("accounting_emails")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("waste_request_notification_settings")
+}
+
+model ClientPortalAccount {
+  id             String    @id @default(ulid())
+  organizationId String    @map("organization_id")
+  clientId       String    @map("client_id")
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId         String    @map("user_id")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitedAt      DateTime  @default(now()) @map("invited_at")
+  activatedAt    DateTime? @map("activated_at")
+
+  @@unique([clientId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("client_portal_accounts")
 }
 
 model FolioCounter {

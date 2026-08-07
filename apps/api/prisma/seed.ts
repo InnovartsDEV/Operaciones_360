@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import type { ConfigService } from '@nestjs/config';
@@ -63,7 +63,22 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
   // RN-08: lista de documentos obligatorios para clientes nuevos, editable
   // por comercial sin desplegar. Provisional al alta: RUT, Cámara de
   // Comercio, cédula del representante legal, certificación bancaria.
-  { code: 'DOCUMENTO_REQUERIDO', name: 'Documento Requerido (cliente nuevo)', attributeDefinitions: [] },
+  // requiredAtIntake distingue "obligatorio al momento de la solicitud"
+  // (default true si se omite) de kinds válidos solo en otras etapas del
+  // flujo, como el documento de cotización subido por comercial más tarde.
+  {
+    code: 'DOCUMENTO_REQUERIDO',
+    name: 'Documento Requerido (cliente nuevo)',
+    attributeDefinitions: [
+      {
+        name: 'requiredAtIntake',
+        label: 'Obligatorio para clientes nuevos',
+        type: 'BOOLEAN',
+        required: false,
+        displayOrder: 0,
+      },
+    ],
+  },
   // Downloadable form templates + data-policy link — both store a `url`
   // attribute; admins edit them from the existing parameters screen.
   {
@@ -99,6 +114,11 @@ const DOCUMENTO_REQUERIDO_DEFAULTS = [
   { code: 'CAMARA_COMERCIO', name: 'Cámara de Comercio (vigencia no mayor a 30 días)' },
   { code: 'CEDULA_REP_LEGAL', name: 'Cédula del representante legal' },
   { code: 'CERTIFICACION_BANCARIA', name: 'Certificación bancaria' },
+  {
+    code: 'COTIZACION',
+    name: 'Documento de cotización',
+    attributes: { requiredAtIntake: false },
+  },
 ];
 
 const TIPO_DOCUMENTO_DEFAULTS = [
@@ -113,6 +133,8 @@ const noopMailer: MailPort = {
   async sendVerificationEmail() {},
   async sendResetPassword() {},
   async sendInvitationEmail() {},
+  async sendWasteRequestClientValidationAlert() {},
+  async sendClientPortalInvitation() {},
 };
 
 const config = {
@@ -176,6 +198,17 @@ async function main() {
       console.log(`Tipo de parámetro de sistema creado: ${type.code}`);
     } else {
       console.log(`Tipo de parámetro de sistema ya existe: ${type.code}, se omite`);
+      for (const def of type.attributeDefinitions) {
+        const existingAttr = await prisma.parameterTypeAttribute.findFirst({
+          where: { parameterTypeId: existing.id, name: def.name },
+        });
+        if (!existingAttr) {
+          await prisma.parameterTypeAttribute.create({
+            data: { parameterTypeId: existing.id, ...def },
+          });
+          console.log(`  Atributo agregado a ${type.code}: ${def.name}`);
+        }
+      }
     }
   }
 
@@ -184,7 +217,7 @@ async function main() {
   });
   async function seedOrgParameters(
     typeCode: string,
-    defaults: { code: string; name: string }[],
+    defaults: { code: string; name: string; attributes?: Record<string, unknown> }[],
     label: string,
   ) {
     const type = await prisma.parameterType.findFirstOrThrow({
@@ -206,6 +239,7 @@ async function main() {
             code: item.code,
             name: item.name,
             active: true,
+            attributes: (item.attributes ?? {}) as Prisma.InputJsonValue,
           },
         });
         console.log(`${label} creado: ${item.code}`);

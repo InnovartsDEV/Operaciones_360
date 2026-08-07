@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
-import { MailPort } from '../../domain/ports/mail.port';
+import {
+  MailPort,
+  WasteRequestClientValidationAlertDetails,
+} from '../../domain/ports/mail.port';
 
 @Injectable()
 export class NodemailerMailAdapter implements MailPort {
@@ -23,11 +26,12 @@ export class NodemailerMailAdapter implements MailPort {
     });
   }
 
-  private async send(to: string, subject: string, html: string) {
+  private async send(to: string | string[], subject: string, html: string) {
     try {
       await this.transporter.sendMail({ from: this.from, to, subject, html });
     } catch (error) {
-      this.logger.error(`Failed to send email to ${to}:`, error);
+      const recipients = Array.isArray(to) ? to.join(', ') : to;
+      this.logger.error(`Failed to send email to ${recipients}:`, error);
       throw error;
     }
   }
@@ -53,6 +57,31 @@ export class NodemailerMailAdapter implements MailPort {
       to,
       'Invitación a organización',
       `<p>Te invitaron a unirte a una organización. Acepta la invitación haciendo click en el siguiente enlace:</p><p><a href="${url}">${url}</a></p>`,
+    );
+  }
+
+  async sendWasteRequestClientValidationAlert(
+    to: string[],
+    details: WasteRequestClientValidationAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    await this.send(
+      to,
+      `Cliente nuevo pendiente de validación — ${details.folio}`,
+      `<p>La solicitud <strong>${details.folio}</strong> de <strong>${details.organizationName}</strong> quedó bloqueada porque el solicitante no está registrado como cliente.</p>
+       <ul>
+         <li>Solicitante: ${details.requesterName}</li>
+         <li>Documento: ${details.requesterDocumentNumber}</li>
+       </ul>
+       <p>Valida al cliente y créalo en SIESA. Cuando aparezca, revalida la solicitud desde el tablero de solicitudes para continuar el flujo.</p>`,
+    );
+  }
+
+  async sendClientPortalInvitation(to: string, url: string) {
+    await this.send(
+      to,
+      'Tu solicitud fue cotizada',
+      `<p>Ya está lista la cotización de tu solicitud. Crea tu contraseña para verla y responder desde tu portal de cliente:</p><p><a href="${url}">${url}</a></p>`,
     );
   }
 }

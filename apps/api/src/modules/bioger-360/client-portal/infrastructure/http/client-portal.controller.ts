@@ -1,0 +1,74 @@
+import { createReadStream } from 'fs';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
+import { Roles, Session } from '@thallesp/nestjs-better-auth';
+import type { UserSession } from '@thallesp/nestjs-better-auth';
+import type { Response } from 'express';
+import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
+import { ClientPortalService } from '../../application/client-portal.service';
+import { ClientRespondDto } from './dto/client-respond.dto';
+
+@Roles(['client'])
+@Controller('client-portal')
+export class ClientPortalController {
+  constructor(private readonly service: ClientPortalService) {}
+
+  @Get('waste-requests')
+  list(@Session() session: UserSession) {
+    return this.service.listMyRequests(session.user.id);
+  }
+
+  @Get('waste-requests/:id')
+  one(@Session() session: UserSession, @Param('id') id: string) {
+    return this.service.getMyRequest(session.user.id, id);
+  }
+
+  @Get('waste-requests/:id/documents')
+  documents(@Session() session: UserSession, @Param('id') id: string) {
+    return this.service.listMyRequestDocuments(session.user.id, id);
+  }
+
+  @SkipApiResponse()
+  @Get('waste-requests/:id/documents/:documentId')
+  async download(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('documentId') documentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { document, absolutePath } =
+      await this.service.downloadMyRequestDocument(
+        session.user.id,
+        id,
+        documentId,
+      );
+    res.set({
+      'Content-Type': document.mimeType,
+      'Content-Disposition': `attachment; filename="${document.originalName}"`,
+    });
+    return new StreamableFile(createReadStream(absolutePath));
+  }
+
+  @Audited('WasteRequest')
+  @Post('waste-requests/:id/respond')
+  respond(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: ClientRespondDto,
+  ) {
+    return this.service.respond(
+      session.user.id,
+      id,
+      dto.decision,
+      dto.reason?.trim() || null,
+    );
+  }
+}

@@ -5,3 +5,11 @@ export function isSuperAdmin(role: string | string[] | undefined | null) {
     const roles = Array.isArray(role) ? role : role.split(',');
     return roles.includes('superadmin');
 }
+
+// Client-portal accounts (see apps/api/src/lib/Auth.ts) — no Member row,
+// never staff, only ever routed to /portal.
+export function isClient(role: string | string[] | undefined | null) {
+    if (!role) return false;
+    const roles = Array.isArray(role) ? role : role.split(',');
+    return roles.includes('client');
+}

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
     WASTE_REQUEST_STATUS_TRANSITIONS,
@@ -8,7 +8,8 @@ import {
     type WasteRequestDocument,
     type WasteRequestStatus,
 } from '@repo/shared';
-import { Plus, AlertCircle, Download, Truck } from 'lucide-react';
+import { Plus, AlertCircle, Download, Truck, Settings, FileUp, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
@@ -41,6 +42,11 @@ const STATUS_COLUMNS: WasteRequestStatus[] = [
     'PROGRAMADA',
     'PENDIENTE_VALIDACION_CARTERA',
     'RETENIDA_CARTERA',
+    'PENDIENTE_VALIDACION_CLIENTE',
+    'PENDIENTE_COTIZACION',
+    'COTIZADA',
+    'ACEPTADA_CLIENTE',
+    'RECHAZADA_CLIENTE',
 ];
 
 const STATUS_LABEL: Record<WasteRequestStatus, string> = {
@@ -48,6 +54,11 @@ const STATUS_LABEL: Record<WasteRequestStatus, string> = {
     PROGRAMADA: 'Programada',
     PENDIENTE_VALIDACION_CARTERA: 'Pendiente validación cartera',
     RETENIDA_CARTERA: 'Retenida por cartera',
+    PENDIENTE_VALIDACION_CLIENTE: 'Pendiente validación de cliente',
+    PENDIENTE_COTIZACION: 'Pendiente cotización',
+    COTIZADA: 'Cotizada',
+    ACEPTADA_CLIENTE: 'Aceptada por el cliente',
+    RECHAZADA_CLIENTE: 'Rechazada por el cliente',
 };
 
 const STATUS_VARIANT: Record<WasteRequestStatus, 'secondary' | 'default' | 'outline' | 'destructive'> = {
@@ -55,6 +66,11 @@ const STATUS_VARIANT: Record<WasteRequestStatus, 'secondary' | 'default' | 'outl
     PROGRAMADA: 'default',
     PENDIENTE_VALIDACION_CARTERA: 'outline',
     RETENIDA_CARTERA: 'destructive',
+    PENDIENTE_VALIDACION_CLIENTE: 'outline',
+    PENDIENTE_COTIZACION: 'secondary',
+    COTIZADA: 'default',
+    ACEPTADA_CLIENTE: 'default',
+    RECHAZADA_CLIENTE: 'destructive',
 };
 
 // The board shows every matching request grouped by column rather than a
@@ -89,12 +105,21 @@ function WasteRequestsPage() {
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Solicitudes de recolección' }]}>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Solicitudes de recolección</h1>
-                {can('wasteRequest', 'create') && (
-                    <Button onClick={() => setShowForm(true)}>
-                        <Plus />
-                        Nueva solicitud
-                    </Button>
-                )}
+                <div className="flex items-center gap-2">
+                    {can('wasteRequest', 'manageNotificationSettings') && (
+                        <Button variant="outline" size="icon" asChild>
+                            <Link to="/waste-requests/settings" aria-label="Configuración de notificaciones">
+                                <Settings />
+                            </Link>
+                        </Button>
+                    )}
+                    {can('wasteRequest', 'create') && (
+                        <Button onClick={() => setShowForm(true)}>
+                            <Plus />
+                            Nueva solicitud
+                        </Button>
+                    )}
+                </div>
             </div>
 
             <div className="grid max-w-xs gap-2">
@@ -205,11 +230,48 @@ function WasteRequestsPage() {
 
 function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
     const { can } = usePermissions();
+    const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
 
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
         queryFn: () => apiClient.get<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
+    });
+
+    const documentsQueryKey = ['waste-request-documents', wasteRequestId];
+
+    const revalidate = useMutation({
+        mutationFn: () =>
+            apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}/revalidate-client`, {}),
+        onSuccess: async (result) => {
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+            await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequestId] });
+            if (result.status === 'PENDIENTE_VALIDACION_CLIENTE') {
+                toast.warning('Cliente aún no encontrado en SIESA.');
+            } else {
+                toast.success('Cliente validado, la solicitud avanzó.');
+            }
+        },
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
+    });
+
+    const uploadQuote = useMutation({
+        mutationFn: (file: File) => {
+            const formData = new FormData();
+            formData.append('documentKind', 'COTIZACION');
+            formData.append('file', file);
+            return apiClient.postForm<WasteRequestDocument>(
+                `/api/waste-requests/${wasteRequestId}/documents`,
+                formData,
+            );
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
+            toast.success('Documento de cotización cargado.');
+        },
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
     });
 
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
@@ -224,7 +286,7 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
     const nameByCode = (code: string) => requiredDocuments.data?.find((p) => p.code === code)?.name ?? code;
 
     const { data: documents } = useQuery({
-        queryKey: ['waste-request-documents', wasteRequestId],
+        queryKey: documentsQueryKey,
         queryFn: () =>
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
@@ -245,6 +307,11 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
     const canChangeStatus =
         can('wasteRequest', 'update') &&
         (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).length > 0;
+    const canRevalidateClient =
+        wasteRequest.status === 'PENDIENTE_VALIDACION_CLIENTE' &&
+        can('wasteRequest', 'validateClient');
+    const canUploadQuote =
+        wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'update');
 
     return (
         <>
@@ -257,6 +324,16 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
                     {canChangeStatus && (
                         <Button size="sm" variant="outline" onClick={() => setShowStatusForm(true)}>
                             Cambiar estado
+                        </Button>
+                    )}
+                    {canRevalidateClient && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => revalidate.mutate()}
+                            disabled={revalidate.isPending}
+                        >
+                            {revalidate.isPending ? 'Revalidando…' : 'Revalidar cliente'}
                         </Button>
                     )}
                 </SheetDescription>
@@ -323,6 +400,38 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
                 )}
 
                 <DetailSection title="Documentos">
+                    {canUploadQuote && (
+                        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border p-3">
+                            <div className="flex items-center gap-2">
+                                {documents?.some((d) => d.documentKind === 'COTIZACION') ? (
+                                    <CheckCircle2 className="size-4 text-primary" />
+                                ) : (
+                                    <FileUp className="size-4 text-muted-foreground" />
+                                )}
+                                <span className="text-sm">Documento de cotización</span>
+                            </div>
+                            <label className={uploadQuote.isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}>
+                                <span className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+                                    {uploadQuote.isPending
+                                        ? 'Cargando…'
+                                        : documents?.some((d) => d.documentKind === 'COTIZACION')
+                                          ? 'Reemplazar'
+                                          : 'Cargar archivo'}
+                                </span>
+                                <input
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    className="hidden"
+                                    disabled={uploadQuote.isPending}
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (file) uploadQuote.mutate(file);
+                                    }}
+                                />
+                            </label>
+                        </div>
+                    )}
                     {!documents?.length && <p className="text-sm text-muted-foreground">Sin documentos cargados.</p>}
                     {documents?.map((doc) => (
                         <a

@@ -28,6 +28,11 @@ const STATUS_LABEL: Record<WasteRequestStatus, string> = {
     PROGRAMADA: 'Programada',
     PENDIENTE_VALIDACION_CARTERA: 'Pendiente validación cartera',
     RETENIDA_CARTERA: 'Retenida por cartera',
+    PENDIENTE_VALIDACION_CLIENTE: 'Pendiente validación de cliente',
+    PENDIENTE_COTIZACION: 'Pendiente cotización',
+    COTIZADA: 'Cotizada',
+    ACEPTADA_CLIENTE: 'Aceptada por el cliente',
+    RECHAZADA_CLIENTE: 'Rechazada por el cliente',
 };
 
 export function WasteRequestStatusForm({
@@ -38,12 +43,20 @@ export function WasteRequestStatusForm({
     onDone: () => void;
 }) {
     const queryClient = useQueryClient();
+    // Mirrors the backend's SYSTEM_OR_CLIENT_ONLY_STATUSES rejection — these
+    // are never a manual destination, only system logic or the client
+    // (via the portal) assigns them.
     const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter(
-        (s) => s !== 'PENDIENTE_VALIDACION_CARTERA',
+        (s) =>
+            s !== 'PENDIENTE_VALIDACION_CARTERA' &&
+            s !== 'PENDIENTE_VALIDACION_CLIENTE' &&
+            s !== 'ACEPTADA_CLIENTE' &&
+            s !== 'RECHAZADA_CLIENTE',
     );
     const reasonRequired =
         wasteRequest.status === 'RETENIDA_CARTERA' ||
-        wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA';
+        wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA' ||
+        wasteRequest.status === 'RECHAZADA_CLIENTE';
 
     const [status, setStatus] = useState<WasteRequestStatus | ''>('');
     const [reason, setReason] = useState('');

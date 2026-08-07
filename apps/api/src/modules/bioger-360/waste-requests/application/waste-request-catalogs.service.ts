@@ -41,7 +41,24 @@ export class WasteRequestCatalogsService {
     );
   }
 
+  // Documents mandatory at intake (RN-08) — a "requiredAtIntake: false"
+  // attribute (e.g. COTIZACION, uploaded later by comercial) excludes a
+  // catalog code from this list without excluding it from valid document
+  // kinds in general (see documentKindCodes below).
   async requiredDocumentCodes(organizationId: string): Promise<string[]> {
+    const catalogs = await this.forOrganization(organizationId);
+    return catalogs.requiredDocument
+      .filter(
+        (p) =>
+          (p.attributes as { requiredAtIntake?: boolean })?.requiredAtIntake !==
+          false,
+      )
+      .map((p) => p.code);
+  }
+
+  // Every valid document kind for this org, regardless of intake stage —
+  // used to validate uploads at any point in the request lifecycle.
+  async documentKindCodes(organizationId: string): Promise<string[]> {
     const catalogs = await this.forOrganization(organizationId);
     return catalogs.requiredDocument.map((p) => p.code);
   }
@@ -50,7 +67,7 @@ export class WasteRequestCatalogsService {
     organizationId: string,
     documentKind: string,
   ): Promise<void> {
-    const codes = await this.requiredDocumentCodes(organizationId);
+    const codes = await this.documentKindCodes(organizationId);
     if (!codes.includes(documentKind)) {
       throw new NotFoundException(
         `Tipo de documento no válido: ${documentKind}`,

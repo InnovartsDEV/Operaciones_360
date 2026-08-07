@@ -10,19 +10,33 @@ export const wasteRequestStatusSchema = z.enum([
     'PROGRAMADA',
     'PENDIENTE_VALIDACION_CARTERA',
     'RETENIDA_CARTERA',
+    'PENDIENTE_VALIDACION_CLIENTE',
+    'PENDIENTE_COTIZACION',
+    'COTIZADA',
+    'ACEPTADA_CLIENTE',
+    'RECHAZADA_CLIENTE',
 ]);
 export type WasteRequestStatusInput = z.infer<typeof wasteRequestStatusSchema>;
 
-// Legal manual transitions for the analyst board. PENDIENTE_VALIDACION_CARTERA
-// is never a manual destination — only resolveStatus assigns it (RN-07).
+// Legal manual transitions for the analyst board. System/client-only
+// statuses are never a manual destination — only resolveStatus (RN-07,
+// cliente nuevo) or the dedicated actions (revalidar cliente, respuesta del
+// cliente en el portal) assign them: PENDIENTE_VALIDACION_CARTERA,
+// PENDIENTE_VALIDACION_CLIENTE, ACEPTADA_CLIENTE, RECHAZADA_CLIENTE.
 export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
     WasteRequestStatus,
     WasteRequestStatus[]
 > = {
-    PENDIENTE: ['PROGRAMADA', 'RETENIDA_CARTERA'],
-    PROGRAMADA: ['PENDIENTE', 'RETENIDA_CARTERA'],
+    PENDIENTE: ['PROGRAMADA', 'RETENIDA_CARTERA', 'PENDIENTE_COTIZACION'],
+    PROGRAMADA: ['PENDIENTE', 'RETENIDA_CARTERA', 'PENDIENTE_COTIZACION'],
     PENDIENTE_VALIDACION_CARTERA: ['PENDIENTE', 'PROGRAMADA', 'RETENIDA_CARTERA'],
     RETENIDA_CARTERA: ['PENDIENTE', 'PROGRAMADA'],
+    PENDIENTE_VALIDACION_CLIENTE: [],
+    // COTIZADA exige un documento de cotización ya subido (validado server-side).
+    PENDIENTE_COTIZACION: ['PENDIENTE', 'PROGRAMADA', 'COTIZADA'],
+    COTIZADA: [],
+    ACEPTADA_CLIENTE: ['PROGRAMADA', 'PENDIENTE'],
+    RECHAZADA_CLIENTE: ['PENDIENTE_COTIZACION'],
 };
 
 export const updateWasteRequestStatusSchema = z.object({
@@ -115,3 +129,22 @@ export const createWasteRequestDraftSchema = z.object({
     documentNumber: z.string().min(1),
 });
 export type CreateWasteRequestDraft = z.infer<typeof createWasteRequestDraftSchema>;
+
+export const updateWasteRequestNotificationSettingsSchema = z.object({
+    commercialEmails: z.array(z.string().email()).max(10),
+    accountingEmails: z.array(z.string().email()).max(10),
+});
+export type UpdateWasteRequestNotificationSettings = z.infer<
+    typeof updateWasteRequestNotificationSettingsSchema
+>;
+
+export const clientRespondWasteRequestSchema = z
+    .object({
+        decision: z.enum(['ACEPTADA_CLIENTE', 'RECHAZADA_CLIENTE']),
+        reason: z.string().trim().max(500).optional(),
+    })
+    .refine((data) => data.decision !== 'RECHAZADA_CLIENTE' || !!data.reason?.trim(), {
+        message: 'Debe indicar un motivo de rechazo.',
+        path: ['reason'],
+    });
+export type ClientRespondWasteRequest = z.infer<typeof clientRespondWasteRequestSchema>;
