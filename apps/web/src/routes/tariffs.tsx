@@ -1,0 +1,277 @@
+import { useMemo, useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
+import type { Tariff, TariffStatus } from '@repo/shared';
+import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../lib/api-client';
+import { requirePermission } from '../lib/route-guards';
+import { usePermissions } from '../lib/permissions';
+import { useParametersForType } from '../lib/waste-request-catalogs';
+import { AppLayout } from '../components/AppLayout';
+import { DataTable } from '../components/data-table';
+import { TariffForm, tariffsQueryKey } from '../components/forms/TariffForm';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { Skeleton } from '../components/ui/skeleton';
+import { Alert, AlertDescription } from '../components/ui/alert';
+import { Dialog, DialogContent } from '../components/ui/dialog';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../components/ui/alert-dialog';
+
+export const Route = createFileRoute('/tariffs')({
+    beforeLoad: async ({ context }) => {
+        await requirePermission(context.queryClient, 'tariff');
+    },
+    component: TariffsPage,
+});
+
+type TariffsResponse = { items: Tariff[]; total: number };
+
+const STATUS_LABEL: Record<TariffStatus, string> = {
+    ACTIVA: 'Activa',
+    INACTIVA: 'Inactiva',
+    VENCIDA: 'Vencida',
+};
+
+const STATUS_VARIANT: Record<TariffStatus, 'default' | 'outline' | 'destructive'> = {
+    ACTIVA: 'default',
+    INACTIVA: 'outline',
+    VENCIDA: 'destructive',
+};
+
+const currencyFormatter = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+});
+
+function TariffsPage() {
+    const queryClient = useQueryClient();
+    const { can } = usePermissions();
+
+    const { data, isPending, error } = useQuery({
+        queryKey: tariffsQueryKey,
+        queryFn: () => apiClient.get<TariffsResponse>('/api/tariffs'),
+    });
+
+    const tariffs = data?.items;
+    const total = data?.total ?? 0;
+
+    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+
+    const [editingTariff, setEditingTariff] = useState<Tariff | null>(null);
+    const [showForm, setShowForm] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState<Tariff | null>(null);
+
+    function startCreate() {
+        setEditingTariff(null);
+        setShowForm(true);
+    }
+
+    function startEdit(tariff: Tariff) {
+        setEditingTariff(tariff);
+        setShowForm(true);
+    }
+
+    const remove = useMutation({
+        mutationFn: (id: string) => apiClient.delete<Tariff>(`/api/tariffs/${id}`),
+        onSuccess: async () => {
+            setDeleteTarget(null);
+            toast.success('Tarifa eliminada.');
+            await queryClient.invalidateQueries({ queryKey: tariffsQueryKey });
+        },
+    });
+
+    const toggleStatus = useMutation({
+        mutationFn: ({ id, status }: { id: string; status: TariffStatus }) =>
+            apiClient.patch<Tariff>(`/api/tariffs/${id}/status`, { status }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: tariffsQueryKey });
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
+        },
+    });
+
+    const columns = useMemo<ColumnDef<Tariff>[]>(
+        () => [
+            {
+                accessorKey: 'name',
+                header: 'Nombre',
+                cell: ({ row }) => (
+                    <span className="block max-w-[220px] truncate font-medium" title={row.original.name}>
+                        {row.original.name}
+                    </span>
+                ),
+                meta: { filterPlaceholder: 'Filtrar nombre…' },
+            },
+            {
+                accessorKey: 'value',
+                header: 'Valor',
+                cell: ({ row }) => currencyFormatter.format(row.original.value),
+            },
+            {
+                accessorKey: 'annualIncreasePercent',
+                header: 'Incremento anual',
+                cell: ({ row }) => `${row.original.annualIncreasePercent}%`,
+            },
+            {
+                accessorKey: 'vehicleTypeId',
+                header: 'Tipo de vehículo',
+                cell: ({ row }) => {
+                    const id = row.original.vehicleTypeId;
+                    const name = id ? (vehicleTypes.data?.find((p) => p.id === id)?.name ?? id) : '—';
+                    return <span className="text-muted-foreground">{name}</span>;
+                },
+            },
+            {
+                accessorKey: 'expiresAt',
+                header: 'Vence',
+                cell: ({ row }) =>
+                    row.original.expiresAt
+                        ? new Date(row.original.expiresAt).toLocaleDateString('es-CO')
+                        : '—',
+            },
+            {
+                accessorKey: 'status',
+                header: 'Estado',
+                cell: ({ row }) => {
+                    const tariff = row.original;
+                    const canToggle = can('tariff', 'toggleActive') && tariff.status !== 'VENCIDA';
+                    return canToggle ? (
+                        <Badge variant={STATUS_VARIANT[tariff.status]} asChild>
+                            <button
+                                type="button"
+                                disabled={toggleStatus.isPending}
+                                onClick={() =>
+                                    toggleStatus.mutate({
+                                        id: tariff.id,
+                                        status: tariff.status === 'ACTIVA' ? 'INACTIVA' : 'ACTIVA',
+                                    })
+                                }
+                            >
+                                {STATUS_LABEL[tariff.status]}
+                            </button>
+                        </Badge>
+                    ) : (
+                        <Badge variant={STATUS_VARIANT[tariff.status]}>{STATUS_LABEL[tariff.status]}</Badge>
+                    );
+                },
+                filterFn: (row, _columnId, value: string) => row.original.status === value,
+                meta: {
+                    filterType: 'select',
+                    filterPlaceholder: 'Todos',
+                    filterOptions: [
+                        { label: 'Activa', value: 'ACTIVA' },
+                        { label: 'Inactiva', value: 'INACTIVA' },
+                        { label: 'Vencida', value: 'VENCIDA' },
+                    ],
+                },
+            },
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                        {can('tariff', 'update') && (
+                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(row.original)}>
+                                <Pencil />
+                                <span className="sr-only">Editar</span>
+                            </Button>
+                        )}
+                        {can('tariff', 'delete') && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setDeleteTarget(row.original)}
+                            >
+                                <Trash2 />
+                                <span className="sr-only">Eliminar</span>
+                            </Button>
+                        )}
+                    </div>
+                ),
+            },
+        ],
+        [can, toggleStatus, vehicleTypes.data],
+    );
+
+    return (
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tarifas' }]}>
+            <div className="flex items-center justify-between">
+                <h1 className="text-2xl font-semibold text-foreground">Tarifas</h1>
+                {can('tariff', 'create') && (
+                    <Button onClick={startCreate}>
+                        <Plus />
+                        Crear tarifa
+                    </Button>
+                )}
+            </div>
+
+            <Dialog open={showForm} onOpenChange={setShowForm}>
+                <DialogContent className="sm:max-w-lg">
+                    <TariffForm tariff={editingTariff ?? undefined} onDone={() => setShowForm(false)} />
+                </DialogContent>
+            </Dialog>
+
+            {error && (
+                <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>
+                        {(error as ApiError).message ?? 'No se pudieron cargar las tarifas.'}
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {isPending && (
+                <div className="flex flex-col gap-2">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            )}
+
+            {!isPending && (!tariffs || tariffs.length === 0) && (
+                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay tarifas.</p>
+            )}
+
+            {!!tariffs?.length && (
+                <DataTable
+                    columns={columns}
+                    data={tariffs}
+                    emptyMessage={`Ninguna tarifa coincide con los filtros (${total} en total).`}
+                />
+            )}
+
+            <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Eliminar {deleteTarget?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={remove.isPending}
+                            onClick={() => deleteTarget && remove.mutate(deleteTarget.id)}
+                        >
+                            {remove.isPending ? 'Eliminando…' : 'Eliminar'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </AppLayout>
+    );
+}

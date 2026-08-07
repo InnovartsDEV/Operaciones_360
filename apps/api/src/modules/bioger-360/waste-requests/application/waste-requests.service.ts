@@ -35,6 +35,7 @@ import {
 import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
+import { TariffsService } from '../../tariffs/application/tariffs.service';
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
@@ -62,6 +63,7 @@ export class WasteRequestsService {
     private readonly catalogsService: WasteRequestCatalogsService,
     private readonly draftsService: WasteRequestDraftsService,
     private readonly notificationsService: WasteRequestNotificationsService,
+    private readonly tariffsService: TariffsService,
   ) {}
 
   async precheck(
@@ -75,11 +77,18 @@ export class WasteRequestsService {
     const requiredDocumentCodes = cartera.found
       ? []
       : await this.catalogsService.requiredDocumentCodes(organizationId);
+    // Existing client sees their assigned tarifas; a genuinely new client
+    // (clientId null) sees the org's full active catalog.
+    const tariffs = await this.tariffsService.findSelectable(
+      organizationId,
+      cartera.clientId,
+    );
     return {
       isNewClient: !cartera.found,
       hasOverdue: cartera.hasOverdue,
       carteraCheckFailed: cartera.checkFailed,
       requiredDocumentCodes,
+      tariffs,
     };
   }
 
@@ -154,12 +163,18 @@ export class WasteRequestsService {
       cartera.hasOverdue,
       cartera.checkFailed,
     );
+    const tariffValue = await this.resolveTariffValue(
+      organizationId,
+      cartera.clientId,
+      dto.tariffId,
+    );
 
     const created = await this.wasteRequestRepository.create(organizationId, {
       ...dto,
       channel,
       status,
       clientId: cartera.clientId,
+      tariffValue,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckedAt: new Date(),
       draftId,
@@ -188,6 +203,27 @@ export class WasteRequestsService {
     if (isRutRequired(code) && !dto.requesterRut?.trim()) {
       throw new BadRequestException(RUT_REQUIRED_MESSAGE);
     }
+  }
+
+  // Recomputes the selectable set from clientId (never trusts the tariffId
+  // the client sent) and snapshots its value — a later annualIncreasePercent
+  // change must not retroactively change what an already-submitted request
+  // shows.
+  private async resolveTariffValue(
+    organizationId: string,
+    clientId: string | null,
+    tariffId: string | null | undefined,
+  ): Promise<number | null> {
+    if (!tariffId) return null;
+    const selectable = await this.tariffsService.findSelectable(
+      organizationId,
+      clientId,
+    );
+    const tariff = selectable.find((t) => t.id === tariffId);
+    if (!tariff) {
+      throw new BadRequestException('Tarifa no válida para este cliente.');
+    }
+    return tariff.value;
   }
 
   // RN-07 (checkFailed) > cliente no encontrado > RN-06 (overdue) > RN-04 (transport).

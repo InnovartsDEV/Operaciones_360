@@ -26,6 +26,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RolesRouteImport } from './routes/roles'
 import { Route as ScalesRouteImport } from './routes/scales'
 import { Route as SystemSettingsRouteImport } from './routes/system-settings'
+import { Route as TariffsRouteImport } from './routes/tariffs'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
@@ -121,6 +122,11 @@ const SystemSettingsRoute = SystemSettingsRouteImport.update({
   path: '/system-settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TariffsRoute = TariffsRouteImport.update({
+  id: '/tariffs',
+  path: '/tariffs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/roles': typeof RolesRoute
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
+  '/tariffs': typeof TariffsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/roles': typeof RolesRoute
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
+  '/tariffs': typeof TariffsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/roles': typeof RolesRoute
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
+  '/tariffs': typeof TariffsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/roles'
     | '/scales'
     | '/system-settings'
+    | '/tariffs'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/roles'
     | '/scales'
     | '/system-settings'
+    | '/tariffs'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/roles'
     | '/scales'
     | '/system-settings'
+    | '/tariffs'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
@@ -357,6 +369,7 @@ export interface RootRouteChildren {
   RolesRoute: typeof RolesRoute
   ScalesRoute: typeof ScalesRoute
   SystemSettingsRoute: typeof SystemSettingsRoute
+  TariffsRoute: typeof TariffsRoute
   UsersRoute: typeof UsersRoute
   Verify2faRoute: typeof Verify2faRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -489,6 +502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SystemSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tariffs': {
+      id: '/tariffs'
+      path: '/tariffs'
+      fullPath: '/tariffs'
+      preLoaderRoute: typeof TariffsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/users': {
       id: '/users'
       path: '/users'
@@ -573,6 +593,7 @@ const rootRouteChildren: RootRouteChildren = {
   RolesRoute: RolesRoute,
   ScalesRoute: ScalesRoute,
   SystemSettingsRoute: SystemSettingsRoute,
+  TariffsRoute: TariffsRoute,
   UsersRoute: UsersRoute,
   Verify2faRoute: Verify2faRoute,
   VerifyEmailRoute: VerifyEmailRoute,

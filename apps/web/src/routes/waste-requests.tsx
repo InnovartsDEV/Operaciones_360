@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
     WASTE_REQUEST_STATUS_TRANSITIONS,
+    type Tariff,
     type WasteRequest,
     type WasteRequestDocument,
     type WasteRequestStatus,
@@ -79,6 +80,12 @@ const STATUS_VARIANT: Record<WasteRequestStatus, 'secondary' | 'default' | 'outl
 const BOARD_LIMIT = 200;
 
 type WasteRequestsResponse = { items: WasteRequest[]; total: number };
+
+const currencyFormatter = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+});
 
 function WasteRequestsPage() {
     const { can } = usePermissions();
@@ -204,6 +211,11 @@ function WasteRequestsPage() {
                                                 </div>
                                                 <p className="text-sm font-medium text-foreground">{wr.requesterName}</p>
                                                 <p className="text-xs text-muted-foreground">{wasteTypeName(wr.wasteTypeId)}</p>
+                                                {wr.tariffValue !== null && (
+                                                    <p className="text-xs font-medium text-foreground">
+                                                        {currencyFormatter.format(wr.tariffValue)}
+                                                    </p>
+                                                )}
                                                 <p className="text-xs text-muted-foreground">
                                                     {new Date(wr.submittedAt).toLocaleDateString('es-CO')}
                                                 </p>
@@ -291,6 +303,12 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
 
+    const { data: tariff } = useQuery({
+        queryKey: ['tariff', wasteRequest?.tariffId],
+        queryFn: () => apiClient.get<Tariff>(`/api/tariffs/${wasteRequest!.tariffId}`),
+        enabled: !!wasteRequest?.tariffId,
+    });
+
     if (!wasteRequest) {
         return (
             <>
@@ -373,6 +391,13 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
                         <DetailRow label="Tipo de vehículo" value={nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)} />
                     )}
                 </DetailSection>
+
+                {wasteRequest.tariffValue !== null && (
+                    <DetailSection title="Servicio">
+                        <DetailRow label="Tarifa" value={tariff?.name ?? '—'} />
+                        <DetailRow label="Valor" value={currencyFormatter.format(wasteRequest.tariffValue)} />
+                    </DetailSection>
+                )}
 
                 {wasteRequest.requiresTransport && (
                     <DetailSection title="Transporte">

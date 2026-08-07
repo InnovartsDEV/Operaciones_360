@@ -25,6 +25,11 @@ const STEP_META: Record<
         title: 'Detalle del residuo',
         description: 'Indica el tipo y la cantidad aproximada del residuo.',
     },
+    tariff: {
+        label: 'Tarifa',
+        title: 'Tarifa del servicio',
+        description: 'Elige el servicio o tratamiento y su tarifa.',
+    },
     transport: {
         label: 'Transporte y recolección',
         title: 'Transporte y recolección',
@@ -49,6 +54,7 @@ const emptyForm: CreateWasteRequest = {
     wasteTypeId: '',
     approximateQuantity: 0,
     measurementUnitId: '',
+    tariffId: null,
     requiresTransport: false,
     vehicleTypeId: null,
     pickupAddress: null,
@@ -61,7 +67,7 @@ const emptyForm: CreateWasteRequest = {
 function buildStepIds(isNewClient: boolean): WizardStepId[] {
     const steps: WizardStepId[] = ['requester'];
     if (isNewClient) steps.push('documents');
-    steps.push('wasteDetail', 'transport', 'authorizations');
+    steps.push('wasteDetail', 'tariff', 'transport', 'authorizations');
     return steps;
 }
 
@@ -97,6 +103,10 @@ function canAdvanceFromStep(
         }
         case 'wasteDetail':
             return !!form.wasteTypeId && !!form.measurementUnitId && form.approximateQuantity > 0;
+        case 'tariff':
+            // Optional for now — an empty catalog or "decide later" must not
+            // block the flow; comercial can still quote manually.
+            return true;
         case 'transport':
             return !form.requiresTransport || (!!form.pickupAddress && !!form.pickupFrequencyId);
         case 'authorizations':

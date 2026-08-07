@@ -67,6 +67,7 @@ const wasteRequestFieldsSchema = z.object({
     wasteTypeId: z.string().min(1),
     approximateQuantity: z.number().positive(),
     measurementUnitId: z.string().min(1),
+    tariffId: z.string().nullable().optional(),
     requiresTransport: z.boolean().default(false),
     vehicleTypeId: z.string().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),

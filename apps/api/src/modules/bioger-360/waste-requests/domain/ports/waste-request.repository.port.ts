@@ -21,6 +21,7 @@ export type WasteRequestToCreate = CreateWasteRequest & {
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   clientId: string | null;
+  tariffValue: number | null;
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
   draftId?: string | null;

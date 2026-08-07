@@ -6,7 +6,6 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import type { Auth } from '../../../../lib/Auth';
 import type { ClientPortalProvisioningPort } from '../../waste-requests/domain/ports/client-portal-provisioning.port';
 
-
 @Injectable()
 export class ClientPortalProvisioningService implements ClientPortalProvisioningPort {
   private readonly logger = new Logger('App - ClientPortalProvisioning');

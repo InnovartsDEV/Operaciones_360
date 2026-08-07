@@ -14,6 +14,7 @@ export type WizardStepId =
     | 'requester'
     | 'documents'
     | 'wasteDetail'
+    | 'tariff'
     | 'transport'
     | 'authorizations';
 

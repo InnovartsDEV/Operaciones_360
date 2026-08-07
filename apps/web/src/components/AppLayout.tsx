@@ -62,6 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
             { to: '/disposal-sites', label: 'Celdas de disposición', resource: 'disposalSite' },
             { to: '/scales', label: 'Básculas', resource: 'scale' },
             { to: '/clients', label: 'Clientes', resource: 'client' },
+            { to: '/tariffs', label: 'Tarifas', resource: 'tariff' },
             { to: '/waste-requests', label: 'Solicitudes de recolección', resource: 'wasteRequest' },
             { to: '/parameters', label: 'Parámetros', resource: 'parameter' },
         ],

@@ -15,6 +15,12 @@ import { Label } from '../components/ui/label';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 
+const currencyFormatter = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+});
+
 export const Route = createFileRoute('/portal_/$id')({
     beforeLoad: async ({ context }) => {
         await requireClientSession(context.queryClient);
@@ -94,6 +100,15 @@ function PortalDetailPage() {
                             <Row label="Dirección de recolección" value={wasteRequest.pickupAddress} />
                         )}
                     </Section>
+
+                    {wasteRequest.tariffValue !== null && (
+                        <Section title="Servicio">
+                            <Row
+                                label="Valor de la tarifa"
+                                value={currencyFormatter.format(wasteRequest.tariffValue)}
+                            />
+                        </Section>
+                    )}
 
                     {wasteRequest.observations && (
                         <Section title="Observaciones">

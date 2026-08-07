@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
-import { AlertCircle, Check, Plus } from 'lucide-react';
+import { AlertCircle, Check, Plus, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { authClient } from '../lib/auth-client';
@@ -19,6 +19,7 @@ import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { Dialog, DialogContent } from '../components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
 
 export const Route = createFileRoute('/roles')({
     beforeLoad: async ({ context }) => {
@@ -27,15 +28,34 @@ export const Route = createFileRoute('/roles')({
     component: RolesPage,
 });
 
-function PermissionBadges({ permission }: { permission: Record<string, string[]> | null }) {
-    const entries = Object.entries(permission ?? {}).filter(([, actions]) => actions.length > 0);
-    if (entries.length === 0) return <span className="text-muted-foreground">—</span>;
+function permissionEntries(permission: Record<string, string[]> | null) {
+    return Object.entries(permission ?? {}).filter(([, actions]) => actions.length > 0);
+}
+
+function countPermissions(permission: Record<string, string[]> | null): number {
+    return permissionEntries(permission).reduce((sum, [, actions]) => sum + actions.length, 0);
+}
+
+function RolePermissionsList({ permission }: { permission: Record<string, string[]> | null }) {
+    const entries = permissionEntries(permission);
+    if (entries.length === 0) {
+        return <p className="text-sm text-muted-foreground">Este rol no tiene permisos asignados.</p>;
+    }
     return (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-col gap-3">
             {entries.map(([resource, actions]) => (
-                <Badge key={resource} variant="outline" className="font-mono text-[11px] font-normal">
-                    {RESOURCE_LABELS[resource] ?? resource}: {actions.map((action) => ACTION_LABELS[action] ?? action).join(', ')}
-                </Badge>
+                <div key={resource} className="flex flex-col gap-1.5 rounded-lg border border-border p-3">
+                    <span className="text-sm font-medium text-foreground">
+                        {RESOURCE_LABELS[resource] ?? resource}
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                        {actions.map((action) => (
+                            <Badge key={action} variant="outline" className="font-mono text-[11px] font-normal">
+                                {ACTION_LABELS[action] ?? action}
+                            </Badge>
+                        ))}
+                    </div>
+                </div>
             ))}
         </div>
     );
@@ -84,6 +104,7 @@ function RolesPage() {
     });
 
     const [showForm, setShowForm] = useState(false);
+    const [detailTarget, setDetailTarget] = useState<Role | null>(null);
     const permissionMatrix = useMemo(() => buildPermissionMatrix(roles), [roles]);
     const matrixRoles = roles ?? [];
 
@@ -109,6 +130,29 @@ function RolesPage() {
                     <RoleForm onDone={() => setShowForm(false)} />
                 </DialogContent>
             </Dialog>
+
+            <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+                <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+                    {detailTarget && (
+                        <>
+                            <SheetHeader>
+                                <SheetTitle>{detailTarget.name}</SheetTitle>
+                                <SheetDescription className="flex flex-wrap items-center gap-2">
+                                    <Badge variant={detailTarget.isCustom ? 'secondary' : 'default'}>
+                                        {detailTarget.isCustom ? 'Custom' : 'Built-in'}
+                                    </Badge>
+                                    <Badge variant={detailTarget.active ? 'default' : 'outline'}>
+                                        {detailTarget.active ? 'Activo' : 'Inactivo'}
+                                    </Badge>
+                                </SheetDescription>
+                            </SheetHeader>
+                            <div className="flex flex-col gap-3 px-4 pb-6">
+                                <RolePermissionsList permission={detailTarget.permission} />
+                            </div>
+                        </>
+                    )}
+                </SheetContent>
+            </Sheet>
 
             {error && (
                 <Alert variant="destructive">
@@ -179,8 +223,16 @@ function RolesPage() {
                                                         </Badge>
                                                     )}
                                                 </TableCell>
-                                                <TableCell className="min-w-64 whitespace-normal">
-                                                    <PermissionBadges permission={role.permission} />
+                                                <TableCell className="whitespace-nowrap">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-7 gap-1.5 px-2.5 text-xs"
+                                                        onClick={() => setDetailTarget(role)}
+                                                    >
+                                                        <ShieldCheck className="size-3.5 text-muted-foreground" />
+                                                        {countPermissions(role.permission)} permisos
+                                                    </Button>
                                                 </TableCell>
                                             </MotionTableRow>
                                         ))}

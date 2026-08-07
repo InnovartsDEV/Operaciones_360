@@ -1,3 +1,5 @@
+import type { SelectableTariff } from './tariff';
+
 export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
 
 export type WasteRequestStatus =
@@ -36,6 +38,8 @@ export type WasteRequest = {
     dataProcessingAccepted: boolean;
     creditStudyAuthorized: boolean;
     clientId: string | null;
+    tariffId: string | null;
+    tariffValue: number | null;
     carteraHasOverdue: boolean | null;
     carteraCheckedAt: string | null;
     statusReason: string | null;
@@ -66,6 +70,7 @@ export type WasteRequestPrecheckResult = {
     hasOverdue: boolean;
     carteraCheckFailed: boolean;
     requiredDocumentCodes: string[];
+    tariffs: SelectableTariff[];
 };
 
 export type WasteRequestDraftCreated = {

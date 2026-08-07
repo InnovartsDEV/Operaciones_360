@@ -4,7 +4,6 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 
-
 @Injectable()
 export class ClientPortalService {
   constructor(

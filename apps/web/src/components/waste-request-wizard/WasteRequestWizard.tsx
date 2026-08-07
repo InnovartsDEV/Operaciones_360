@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui
 import { Stepper, type StepperStep } from './Stepper';
 import { RequesterStep } from './steps/RequesterStep';
 import { WasteDetailStep } from './steps/WasteDetailStep';
+import { TariffStep } from './steps/TariffStep';
 import { TransportStep } from './steps/TransportStep';
 import { AuthorizationsStep } from './steps/AuthorizationsStep';
 import { DocumentsStep } from './DocumentsStep';
@@ -197,6 +198,14 @@ export function WasteRequestWizard({
                 )}
                 {stepId === 'wasteDetail' && (
                     <WasteDetailStep form={form} setForm={setForm} catalogs={catalogs} />
+                )}
+                {stepId === 'tariff' && (
+                    <TariffStep
+                        form={form}
+                        setForm={setForm}
+                        tariffs={precheck.result?.tariffs ?? []}
+                        vehicleTypes={catalogs.vehicleType}
+                    />
                 )}
                 {stepId === 'transport' && (
                     <TransportStep form={form} setForm={setForm} catalogs={catalogs} />

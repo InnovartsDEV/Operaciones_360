@@ -21,6 +21,7 @@ function toWasteRequest(row: PrismaWasteRequest): WasteRequest {
   return {
     ...row,
     approximateQuantity: row.approximateQuantity.toNumber(),
+    tariffValue: row.tariffValue === null ? null : row.tariffValue.toNumber(),
   };
 }
 
@@ -74,6 +75,8 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               dataProcessingAccepted: data.dataProcessingAccepted,
               creditStudyAuthorized: data.creditStudyAuthorized,
               clientId: data.clientId,
+              tariffId: data.tariffId,
+              tariffValue: data.tariffValue,
               carteraHasOverdue: data.carteraHasOverdue,
               carteraCheckedAt: data.carteraCheckedAt,
             },

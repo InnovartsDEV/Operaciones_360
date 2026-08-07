@@ -14,7 +14,6 @@ import {
   memberPermissions,
 } from '@repo/shared';
 
-
 const statement = { ...defaultStatements, ...customStatement } as const;
 
 export const ac = createAccessControl(statement);
@@ -27,7 +26,6 @@ export const memberRole = ac.newRole({
   ...memberPermissions,
   ...memberAc.statements,
 });
-
 
 export const globalAc = createAccessControl(globalStatements);
 export const superadminRole = globalAc.newRole(globalAdminAc.statements);

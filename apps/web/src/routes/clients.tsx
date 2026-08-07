@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef, FilterFn, Row } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -11,11 +11,13 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
+import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Dialog, DialogContent } from '../components/ui/dialog';
+import { Sheet, SheetContent } from '../components/ui/sheet';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -89,6 +91,7 @@ function ClientsPage() {
     const [editingClient, setEditingClient] = useState<Client | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
+    const [tariffsTarget, setTariffsTarget] = useState<Client | null>(null);
 
     function startCreate() {
         setEditingClient(null);
@@ -233,6 +236,16 @@ function ClientsPage() {
                 header: () => <span className="sr-only">Acciones</span>,
                 cell: ({ row }) => (
                     <div className="flex items-center justify-end gap-1">
+                        {can('tariff', 'assign') && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => setTariffsTarget(row.original)}
+                            >
+                                <Tag />
+                                <span className="sr-only">Tarifas</span>
+                            </Button>
+                        )}
                         {can('client', 'update') && (
                             <Button
                                 variant="ghost"
@@ -312,6 +325,12 @@ function ClientsPage() {
                     emptyMessage={`Ningún cliente coincide con los filtros (${total} en total).`}
                 />
             )}
+
+            <Sheet open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
+                <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+                    {tariffsTarget && <ClientTariffsForm client={tariffsTarget} />}
+                </SheetContent>
+            </Sheet>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>

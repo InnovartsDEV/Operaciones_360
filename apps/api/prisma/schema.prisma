@@ -377,8 +377,9 @@ model Client {
   idAssignedMember String? @map("id_assigned_member")
   assignedMember   Member? @relation(fields: [idAssignedMember], references: [id], onDelete: SetNull)
 
-  wasteRequests WasteRequest[]
+  wasteRequests        WasteRequest[]
   clientPortalAccounts ClientPortalAccount[]
+  tariffs              ClientTariff[]
 
   @@unique([organizationId, documentNumber])
   @@index([organizationId])
@@ -500,6 +501,10 @@ model WasteRequest {
   clientId String? @map("client_id")
   client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
+  tariffId    String?  @map("tariff_id")
+  tariff      Tariff?  @relation(fields: [tariffId], references: [id], onDelete: SetNull)
+  tariffValue Decimal? @map("tariff_value") @db.Decimal(14, 2)
+
   carteraHasOverdue Boolean?  @map("cartera_has_overdue")
   carteraCheckedAt  DateTime? @map("cartera_checked_at")
 
@@ -518,6 +523,7 @@ model WasteRequest {
   @@index([organizationId])
   @@index([status])
   @@index([clientId])
+  @@index([tariffId])
   @@map("waste_requests")
 }
 
@@ -540,11 +546,11 @@ model WasteRequestDraft {
 }
 
 model WasteRequestDocument {
-  id             String              @id @default(ulid())
-  wasteRequestId String?             @map("waste_request_id")
-  wasteRequest   WasteRequest?       @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade)
-  draftId        String?             @map("draft_id")
-  draft          WasteRequestDraft?  @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  id             String             @id @default(ulid())
+  wasteRequestId String?            @map("waste_request_id")
+  wasteRequest   WasteRequest?      @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade)
+  draftId        String?            @map("draft_id")
+  draft          WasteRequestDraft? @relation(fields: [draftId], references: [id], onDelete: Cascade)
 
   documentKind String @map("document_kind")
   originalName String @map("original_name")
@@ -592,4 +598,57 @@ model FolioCounter {
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("folio_counters")
+}
+
+/**
+ * ************************************************
+ * TARIFAS
+ * *************************************************
+ */
+
+enum TariffStatus {
+  ACTIVA
+  INACTIVA
+  VENCIDA
+}
+
+model Tariff {
+  id                    String       @id @default(ulid())
+  organizationId        String       @map("organization_id")
+  name                  String
+  value                 Decimal      @db.Decimal(14, 2)
+  annualIncreasePercent Decimal      @default(0) @map("annual_increase_percent") @db.Decimal(5, 2)
+  status                TariffStatus @default(ACTIVA)
+  expiresAt             DateTime?    @map("expires_at") @db.Date
+  // Parameter(TIPO_VEHICULO) — no FK, misma convención de WasteRequest.vehicleTypeId.
+  vehicleTypeId         String?      @map("vehicle_type_id")
+  valueUpdatedAt        DateTime?    @map("value_updated_at")
+
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  clients       ClientTariff[]
+  wasteRequests WasteRequest[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@map("tariffs")
+}
+
+model ClientTariff {
+  id              String    @id @default(ulid())
+  clientId        String    @map("client_id")
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tariffId        String    @map("tariff_id")
+  tariff          Tariff    @relation(fields: [tariffId], references: [id], onDelete: Cascade)
+  negotiatedValue Decimal?  @map("negotiated_value") @db.Decimal(14, 2)
+  validFrom       DateTime? @map("valid_from") @db.Date
+  validUntil      DateTime? @map("valid_until") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@unique([clientId, tariffId])
+  @@index([tariffId])
+  @@map("client_tariffs")
 }

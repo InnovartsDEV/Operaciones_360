@@ -25,6 +25,8 @@ export interface WasteRequest {
   dataProcessingAccepted: boolean;
   creditStudyAuthorized: boolean;
   clientId: string | null;
+  tariffId: string | null;
+  tariffValue: number | null;
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
   statusReason: string | null;
