@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
@@ -9,7 +9,7 @@ import {
     type WasteRequestDocument,
     type WasteRequestStatus,
 } from '@repo/shared';
-import { Plus, AlertCircle, Download, Truck, Settings, FileUp, CheckCircle2 } from 'lucide-react';
+import { Plus, AlertCircle, Download, Truck, Settings, FileUp, CheckCircle2, Columns3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -28,6 +28,14 @@ import { Card } from '../components/ui/card';
 import { fadeUp, staggerContainer } from '../lib/motion';
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 
 export const Route = createFileRoute('/waste-requests')({
     beforeLoad: async ({ context }) => {
@@ -74,6 +82,29 @@ const STATUS_VARIANT: Record<WasteRequestStatus, 'secondary' | 'default' | 'outl
     RECHAZADA_CLIENTE: 'destructive',
 };
 
+// Exception statuses (blocked/terminal-negative) are hidden by default so
+// the board fits without horizontal scroll for the common happy path —
+// still reachable via the column toggle, never deleted from STATUS_COLUMNS.
+const DEFAULT_HIDDEN_STATUSES: WasteRequestStatus[] = [
+    'PENDIENTE_VALIDACION_CARTERA',
+    'RETENIDA_CARTERA',
+    'PENDIENTE_VALIDACION_CLIENTE',
+    'RECHAZADA_CLIENTE',
+];
+
+const HIDDEN_COLUMNS_STORAGE_KEY = 'waste-requests-kanban-hidden-columns';
+
+function loadHiddenColumns(): Set<WasteRequestStatus> {
+    try {
+        const raw = localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
+        if (!raw) return new Set(DEFAULT_HIDDEN_STATUSES);
+        const parsed = JSON.parse(raw) as WasteRequestStatus[];
+        return new Set(parsed.filter((s) => STATUS_COLUMNS.includes(s)));
+    } catch {
+        return new Set(DEFAULT_HIDDEN_STATUSES);
+    }
+}
+
 // The board shows every matching request grouped by column rather than a
 // paginated list — high enough to cover normal volume without a second
 // fetch; a column-level "load more" can replace this if it's ever hit.
@@ -90,6 +121,20 @@ const currencyFormatter = new Intl.NumberFormat('es-CO', {
 function WasteRequestsPage() {
     const { can } = usePermissions();
     const [search, setSearch] = useState('');
+    const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestStatus>>(loadHiddenColumns);
+
+    useEffect(() => {
+        localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify([...hiddenStatuses]));
+    }, [hiddenStatuses]);
+
+    function toggleStatus(status: WasteRequestStatus) {
+        setHiddenStatuses((prev) => {
+            const next = new Set(prev);
+            if (next.has(status)) next.delete(status);
+            else next.add(status);
+            return next;
+        });
+    }
 
     const { data, isPending, error } = useQuery({
         queryKey: [...wasteRequestsQueryKey, search],
@@ -105,6 +150,11 @@ function WasteRequestsPage() {
 
     const requests = data?.items;
 
+    const hiddenWithRequests = STATUS_COLUMNS.filter(
+        (status) => hiddenStatuses.has(status) && requests?.some((wr) => wr.status === status),
+    );
+    const visibleColumns = STATUS_COLUMNS.filter((status) => !hiddenStatuses.has(status));
+
     const [showForm, setShowForm] = useState(false);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
 
@@ -113,6 +163,33 @@ function WasteRequestsPage() {
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Solicitudes de recolección</h1>
                 <div className="flex items-center gap-2">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm">
+                                <Columns3 />
+                                Columnas
+                                {hiddenStatuses.size > 0 && (
+                                    <Badge variant="secondary" className="ml-1">
+                                        {hiddenStatuses.size} ocultas
+                                    </Badge>
+                                )}
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-64">
+                            <DropdownMenuLabel>Estados visibles</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {STATUS_COLUMNS.map((status) => (
+                                <DropdownMenuCheckboxItem
+                                    key={status}
+                                    checked={!hiddenStatuses.has(status)}
+                                    onSelect={(e) => e.preventDefault()}
+                                    onCheckedChange={() => toggleStatus(status)}
+                                >
+                                    {STATUS_LABEL[status]}
+                                </DropdownMenuCheckboxItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                     {can('wasteRequest', 'manageNotificationSettings') && (
                         <Button variant="outline" size="icon" asChild>
                             <Link to="/waste-requests/settings" aria-label="Configuración de notificaciones">
@@ -169,9 +246,35 @@ function WasteRequestsPage() {
                 </p>
             )}
 
+            {hiddenWithRequests.length > 0 && (
+                <Alert>
+                    <AlertCircle />
+                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                            {hiddenWithRequests.length === 1
+                                ? `Hay solicitudes en "${STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
+                                : `Hay solicitudes en ${hiddenWithRequests.length} estados ocultos.`}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                                setHiddenStatuses((prev) => {
+                                    const next = new Set(prev);
+                                    hiddenWithRequests.forEach((s) => next.delete(s));
+                                    return next;
+                                })
+                            }
+                        >
+                            Mostrar
+                        </Button>
+                    </AlertDescription>
+                </Alert>
+            )}
+
             {!!requests?.length && (
                 <div className="flex flex-1 gap-4 overflow-x-auto pb-2">
-                    {STATUS_COLUMNS.map((status) => {
+                    {visibleColumns.map((status) => {
                         const columnRequests = requests.filter((wr) => wr.status === status);
                         return (
                             <div key={status} className="flex w-72 shrink-0 flex-col gap-3">

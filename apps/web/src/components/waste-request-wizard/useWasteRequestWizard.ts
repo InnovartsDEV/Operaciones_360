@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
     isRutRequired,
     type CreateWasteRequest,
@@ -124,6 +124,19 @@ export function useWasteRequestWizard(
 ) {
     const [stepIndex, setStepIndex] = useState(0);
     const [form, setForm] = useState<CreateWasteRequest>(emptyForm);
+
+    // INTERNAL channel only — precheck.existingClient is always null on the
+    // anonymous public wizard, so this is a no-op there.
+    const existingClient = precheck?.existingClient ?? null;
+    useEffect(() => {
+        if (!existingClient) return;
+        setForm((prev) => ({
+            ...prev,
+            requesterName: existingClient.name,
+            requesterEmail: existingClient.email ?? prev.requesterEmail,
+            requesterPhone: existingClient.phone ?? prev.requesterPhone,
+        }));
+    }, [existingClient]);
 
     const stepIds = useMemo(
         () => buildStepIds(precheck?.isNewClient === true),

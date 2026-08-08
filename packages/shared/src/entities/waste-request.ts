@@ -63,14 +63,22 @@ export type WasteRequestDocument = {
     uploadedAt: string;
 };
 
-// Anonymous precheck result — no clientId/name/figures; "known/unknown" is
-// the minimum the flow already reveals by branching on documents.
+// Anonymous (PUBLIC channel) precheck result omits clientId/name/figures;
+// "known/unknown" is the minimum the flow already reveals by branching on
+// documents. existingClient is only ever populated for the INTERNAL channel
+// (authenticated analyst) — never send client PII through the anonymous
+// public endpoint, or a document number becomes an enumeration vector.
 export type WasteRequestPrecheckResult = {
     isNewClient: boolean;
     hasOverdue: boolean;
     carteraCheckFailed: boolean;
     requiredDocumentCodes: string[];
     tariffs: SelectableTariff[];
+    existingClient: {
+        name: string;
+        email: string | null;
+        phone: string | null;
+    } | null;
 };
 
 export type WasteRequestDraftCreated = {

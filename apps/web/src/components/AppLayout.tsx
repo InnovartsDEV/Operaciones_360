@@ -2,7 +2,26 @@ import type { ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { pageFade } from '../lib/motion';
-import { LayoutGrid, Users, ChevronRight, Server, type LucideIcon } from 'lucide-react';
+import {
+    LayoutGrid,
+    Users,
+    ChevronRight,
+    Server,
+    LandPlot,
+    Map,
+    Warehouse,
+    Scale,
+    Building2,
+    Tag,
+    ClipboardList,
+    SlidersHorizontal,
+    UserCircle,
+    ShieldCheck,
+    History,
+    UserCog,
+    Settings,
+    type LucideIcon,
+} from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
 import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
@@ -39,6 +58,7 @@ import {
 type NavLink = {
     to: string;
     label: string;
+    icon: LucideIcon;
     resource?: string;
     superadminOnly?: boolean;
 };
@@ -57,14 +77,14 @@ const NAV_GROUPS: NavGroup[] = [
         icon: LayoutGrid,
         defaultOpen: true,
         items: [
-            { to: '/areas', label: 'Áreas', resource: 'area' },
-            { to: '/zones', label: 'Zonas', resource: 'zone' },
-            { to: '/disposal-sites', label: 'Celdas de disposición', resource: 'disposalSite' },
-            { to: '/scales', label: 'Básculas', resource: 'scale' },
-            { to: '/clients', label: 'Clientes', resource: 'client' },
-            { to: '/tariffs', label: 'Tarifas', resource: 'tariff' },
-            { to: '/waste-requests', label: 'Solicitudes de recolección', resource: 'wasteRequest' },
-            { to: '/parameters', label: 'Parámetros', resource: 'parameter' },
+            { to: '/areas', label: 'Áreas', icon: LandPlot, resource: 'area' },
+            { to: '/zones', label: 'Zonas', icon: Map, resource: 'zone' },
+            { to: '/disposal-sites', label: 'Celdas de disposición', icon: Warehouse, resource: 'disposalSite' },
+            { to: '/scales', label: 'Básculas', icon: Scale, resource: 'scale' },
+            { to: '/clients', label: 'Clientes', icon: Building2, resource: 'client' },
+            { to: '/tariffs', label: 'Tarifas', icon: Tag, resource: 'tariff' },
+            { to: '/waste-requests', label: 'Solicitudes de recolección', icon: ClipboardList, resource: 'wasteRequest' },
+            { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
         ],
     },
     {
@@ -72,9 +92,9 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Users,
         defaultOpen: true,
         items: [
-            { to: '/members', label: 'Miembros', resource: 'member' },
-            { to: '/roles', label: 'Roles', resource: 'ac' },
-            { to: '/audit-log', label: 'Auditoría', resource: 'auditLog' },
+            { to: '/members', label: 'Miembros', icon: UserCircle, resource: 'member' },
+            { to: '/roles', label: 'Roles', icon: ShieldCheck, resource: 'ac' },
+            { to: '/audit-log', label: 'Auditoría', icon: History, resource: 'auditLog' },
         ],
     },
     {
@@ -82,8 +102,8 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Server,
         defaultOpen: false,
         items: [
-            { to: '/users', label: 'Usuarios', superadminOnly: true },
-            { to: '/system-settings', label: 'Parámetros del sistema', superadminOnly: true },
+            { to: '/users', label: 'Usuarios', icon: UserCog, superadminOnly: true },
+            { to: '/system-settings', label: 'Parámetros del sistema', icon: Settings, superadminOnly: true },
         ],
     },
 ];
@@ -148,6 +168,7 @@ export function AppLayout({
                                                                     isActive={pathname.startsWith(link.to)}
                                                                 >
                                                                     <Link to={link.to}>
+                                                                        <link.icon />
                                                                         <span>{link.label}</span>
                                                                     </Link>
                                                                 </SidebarMenuSubButton>

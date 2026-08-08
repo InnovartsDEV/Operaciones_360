@@ -63,6 +63,7 @@ export class PublicWasteRequestsController {
     return this.wasteRequestsService.precheck(
       organization.id,
       dto.documentNumber,
+      'PUBLIC',
     );
   }
 

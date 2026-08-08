@@ -47,6 +47,7 @@ export class WasteRequestsController {
     return this.wasteRequestsService.precheck(
       session.session.activeOrganizationId!,
       dto.documentNumber,
+      'INTERNAL',
     );
   }
 

@@ -36,6 +36,10 @@ import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
 import { TariffsService } from '../../tariffs/application/tariffs.service';
+import {
+  CLIENT_REPOSITORY,
+  type ClientRepositoryPort,
+} from '../../clients/domain/ports/client.repository.port';
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
@@ -64,11 +68,14 @@ export class WasteRequestsService {
     private readonly draftsService: WasteRequestDraftsService,
     private readonly notificationsService: WasteRequestNotificationsService,
     private readonly tariffsService: TariffsService,
+    @Inject(CLIENT_REPOSITORY)
+    private readonly clientRepository: ClientRepositoryPort,
   ) {}
 
   async precheck(
     organizationId: string,
     documentNumber: string,
+    channel: 'PUBLIC' | 'INTERNAL',
   ): Promise<WasteRequestPrecheckResult> {
     const cartera = await this.carteraCheckPort.check(
       organizationId,
@@ -83,12 +90,25 @@ export class WasteRequestsService {
       organizationId,
       cartera.clientId,
     );
+    // PUBLIC is an anonymous, IP-rate-limited endpoint — never resolve client
+    // PII there, or a document number becomes an enumeration vector.
+    const existingClient =
+      channel === 'INTERNAL' && cartera.clientId
+        ? await this.clientRepository.findById(cartera.clientId)
+        : null;
     return {
       isNewClient: !cartera.found,
       hasOverdue: cartera.hasOverdue,
       carteraCheckFailed: cartera.checkFailed,
       requiredDocumentCodes,
       tariffs,
+      existingClient: existingClient
+        ? {
+            name: existingClient.name,
+            email: existingClient.email,
+            phone: existingClient.phone,
+          }
+        : null,
     };
   }
 
