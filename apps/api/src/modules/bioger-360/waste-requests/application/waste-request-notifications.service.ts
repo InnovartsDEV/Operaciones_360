@@ -56,25 +56,54 @@ export class WasteRequestNotificationsService {
     organizationId: string,
     wasteRequest: WasteRequest,
   ): Promise<void> {
-    const settings = await this.getSettings(organizationId);
-    const recipients = [
-      ...settings.commercialEmails,
-      ...settings.accountingEmails,
-    ];
+    const recipients = await this.recipientsFor(organizationId);
     if (recipients.length === 0) {
       this.logger.warn(
         `Solicitud ${wasteRequest.folio} bloqueada por cliente nuevo, pero no hay correos de comercial/contabilidad configurados para la organización ${organizationId}.`,
       );
       return;
     }
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-    });
+    const organization = await this.organizationName(organizationId);
     await this.mailer.sendWasteRequestClientValidationAlert(recipients, {
       folio: wasteRequest.folio,
       requesterName: wasteRequest.requesterName,
       requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
-      organizationName: organization?.name ?? organizationId,
+      organizationName: organization,
     });
+  }
+
+  // RN-06: el solicitante ya ve el bloqueo en pantalla (Confirmation.tsx) —
+  // esto es el aviso al área comercial para que apruebe la continuidad del
+  // flujo, mismo patrón que notifyNewClientBlocked.
+  async notifyCarteraRetained(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ): Promise<void> {
+    const recipients = await this.recipientsFor(organizationId);
+    if (recipients.length === 0) {
+      this.logger.warn(
+        `Solicitud ${wasteRequest.folio} retenida por cartera, pero no hay correos de comercial/contabilidad configurados para la organización ${organizationId}.`,
+      );
+      return;
+    }
+    const organization = await this.organizationName(organizationId);
+    await this.mailer.sendWasteRequestCarteraRetainedAlert(recipients, {
+      folio: wasteRequest.folio,
+      requesterName: wasteRequest.requesterName,
+      requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
+      organizationName: organization,
+    });
+  }
+
+  private async recipientsFor(organizationId: string): Promise<string[]> {
+    const settings = await this.getSettings(organizationId);
+    return [...settings.commercialEmails, ...settings.accountingEmails];
+  }
+
+  private async organizationName(organizationId: string): Promise<string> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+    });
+    return organization?.name ?? organizationId;
   }
 }

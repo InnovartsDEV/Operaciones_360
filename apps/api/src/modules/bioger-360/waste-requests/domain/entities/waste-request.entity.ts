@@ -1,4 +1,8 @@
-import type { WasteRequestChannel, WasteRequestStatus } from '@prisma/client';
+import type {
+  WasteRequestChannel,
+  WasteRequestPaymentTerms,
+  WasteRequestStatus,
+} from '@prisma/client';
 
 export interface WasteRequest {
   id: string;
@@ -23,6 +27,7 @@ export interface WasteRequest {
   pickupFrequencyId: string | null;
   observations: string | null;
   dataProcessingAccepted: boolean;
+  paymentTerms: WasteRequestPaymentTerms;
   creditStudyAuthorized: boolean;
   clientId: string | null;
   tariffId: string | null;

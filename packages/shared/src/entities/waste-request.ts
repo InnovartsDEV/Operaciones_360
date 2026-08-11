@@ -2,6 +2,8 @@ import type { SelectableTariff } from './tariff';
 
 export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
 
+export type WasteRequestPaymentTerms = 'CONTADO' | 'CREDITO';
+
 export type WasteRequestStatus =
     | 'PENDIENTE'
     | 'PROGRAMADA'
@@ -36,6 +38,7 @@ export type WasteRequest = {
     pickupFrequencyId: string | null;
     observations: string | null;
     dataProcessingAccepted: boolean;
+    paymentTerms: WasteRequestPaymentTerms;
     creditStudyAuthorized: boolean;
     clientId: string | null;
     tariffId: string | null;

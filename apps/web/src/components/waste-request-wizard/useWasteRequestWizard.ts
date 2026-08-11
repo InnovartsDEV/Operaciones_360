@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
     isRutRequired,
+    RUT_DOCUMENT_CODE,
     type CreateWasteRequest,
     type WasteRequestPrecheckResult,
 } from '@repo/shared';
@@ -17,8 +18,8 @@ const STEP_META: Record<
     },
     documents: {
         label: 'Documentos',
-        title: 'Documentos requeridos',
-        description: 'Este NIT no está registrado como cliente. Carga los documentos obligatorios.',
+        title: 'Documentos',
+        description: 'Carga los documentos obligatorios y, si lo deseas, documentos de soporte adicionales.',
     },
     wasteDetail: {
         label: 'Detalle del residuo',
@@ -61,14 +62,26 @@ const emptyForm: CreateWasteRequest = {
     pickupFrequencyId: null,
     observations: null,
     dataProcessingAccepted: false,
+    paymentTerms: 'CONTADO',
     creditStudyAuthorized: false,
 };
 
-function buildStepIds(isNewClient: boolean): WizardStepId[] {
-    const steps: WizardStepId[] = ['requester'];
-    if (isNewClient) steps.push('documents');
-    steps.push('wasteDetail', 'tariff', 'transport', 'authorizations');
-    return steps;
+// "Documentos" is always visible — obligatorios para cliente nuevo (RN-08/09),
+// libre para cualquier solicitante ("Documentos Soporte" del CU-01), y
+// obligatorio el RUT si el solicitante lo declaró (ver requiredDocumentCodesFor).
+function buildStepIds(): WizardStepId[] {
+    return ['requester', 'documents', 'wasteDetail', 'tariff', 'transport', 'authorizations'];
+}
+
+// Same rule the server enforces in WasteRequestsService.submit: new-client
+// obligatorios (precheck) plus RUT file whenever requesterRut is declared.
+function requiredDocumentCodesFor(
+    form: CreateWasteRequest,
+    precheck: WasteRequestPrecheckResult | null,
+): string[] {
+    const codes = new Set(precheck?.requiredDocumentCodes ?? []);
+    if (form.requesterRut?.trim()) codes.add(RUT_DOCUMENT_CODE);
+    return [...codes];
 }
 
 function canAdvanceFromStep(
@@ -99,7 +112,7 @@ function canAdvanceFromStep(
         }
         case 'documents': {
             if (!precheck) return false;
-            return precheck.requiredDocumentCodes.every((code) => uploadedKinds.has(code));
+            return requiredDocumentCodesFor(form, precheck).every((code) => uploadedKinds.has(code));
         }
         case 'wasteDetail':
             return !!form.wasteTypeId && !!form.measurementUnitId && form.approximateQuantity > 0;
@@ -110,7 +123,10 @@ function canAdvanceFromStep(
         case 'transport':
             return !form.requiresTransport || (!!form.pickupAddress && !!form.pickupFrequencyId);
         case 'authorizations':
-            return form.dataProcessingAccepted;
+            return (
+                form.dataProcessingAccepted &&
+                (form.paymentTerms === 'CONTADO' || form.creditStudyAuthorized)
+            );
         default:
             return true;
     }
@@ -138,12 +154,8 @@ export function useWasteRequestWizard(
         }));
     }, [existingClient]);
 
-    const stepIds = useMemo(
-        () => buildStepIds(precheck?.isNewClient === true),
-        [precheck?.isNewClient],
-    );
+    const stepIds = useMemo(() => buildStepIds(), []);
 
-    // Clamp index if documents step disappears (precheck flipped).
     const safeIndex = Math.min(stepIndex, stepIds.length - 1);
     const stepId = stepIds[safeIndex];
     const meta = STEP_META[stepId];

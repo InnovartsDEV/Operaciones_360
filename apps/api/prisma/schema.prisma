@@ -278,7 +278,7 @@ model Area {
 
 /**
  * ************************************************
- * PARAMETERS
+ * PARAMETERS (BIOGER 360)
  * *************************************************
  */
 
@@ -456,6 +456,11 @@ enum WasteRequestChannel {
   INTERNAL
 }
 
+enum WasteRequestPaymentTerms {
+  CONTADO
+  CREDITO
+}
+
 enum WasteRequestStatus {
   PENDIENTE
   PROGRAMADA
@@ -494,9 +499,11 @@ model WasteRequest {
   pickupAddress     String? @map("pickup_address")
   pickupFrequencyId String? @map("pickup_frequency_id")
 
-  observations           String? @db.Text
-  dataProcessingAccepted Boolean @default(false) @map("data_processing_accepted")
-  creditStudyAuthorized  Boolean @default(false) @map("credit_study_authorized")
+  observations           String?                  @db.Text
+  dataProcessingAccepted Boolean                  @default(false) @map("data_processing_accepted")
+  // RN vista: paymentTerms distinto de CONTADO exige creditStudyAuthorized.
+  paymentTerms           WasteRequestPaymentTerms @default(CONTADO) @map("payment_terms")
+  creditStudyAuthorized  Boolean                  @default(false) @map("credit_study_authorized")
 
   clientId String? @map("client_id")
   client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)

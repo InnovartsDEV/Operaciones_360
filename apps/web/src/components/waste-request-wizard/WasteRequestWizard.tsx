@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import type { CreateWasteRequest, WasteRequest } from '@repo/shared';
+import { isSupportDocument, RUT_DOCUMENT_CODE, type CreateWasteRequest, type WasteRequest } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '../../lib/api-client';
@@ -67,7 +67,10 @@ export function WasteRequestWizard({
         setDocumentNumber(next.requesterDocumentNumber);
     }, [setWizardForm]);
 
-    const draftEnabled = precheck.result?.isNewClient === true && stepId === 'documents';
+    // Every requester reaches "documents" now (obligatorios para cliente
+    // nuevo, soporte libre para cualquiera), so a draft is always created
+    // there — the no-draft create() endpoint is unreachable from the wizard.
+    const draftEnabled = stepId === 'documents';
 
     const draft = useWasteRequestDraft(
         documentNumber,
@@ -76,20 +79,22 @@ export function WasteRequestWizard({
         transport.onUploadDraftDocument,
     );
 
-    const documentsComplete =
-        precheck.result?.isNewClient !== true ||
-        (precheck.result?.requiredDocumentCodes ?? []).every((code) => !!draft.uploaded[code]);
+    // Same rule the server enforces in WasteRequestsService.submit: new-client
+    // obligatorios (precheck) plus RUT file whenever requesterRut is declared.
+    const requiredDocumentCodes = new Set(precheck.result?.requiredDocumentCodes ?? []);
+    if (form.requesterRut?.trim()) requiredDocumentCodes.add(RUT_DOCUMENT_CODE);
+
+    const documentsComplete = [...requiredDocumentCodes].every(
+        (code) => !!draft.uploaded[code],
+    );
 
     const submit = useMutation({
         mutationFn: () => {
-            if (precheck.result?.isNewClient) {
-                if (!draft.draft) throw new Error('Borrador no listo.');
-                return transport.onSubmit(form, {
-                    draftId: draft.draft.id,
-                    token: draft.draft.token,
-                });
-            }
-            return transport.onSubmit(form, {});
+            if (!draft.draft) throw new Error('Borrador no listo.');
+            return transport.onSubmit(form, {
+                draftId: draft.draft.id,
+                token: draft.draft.token,
+            });
         },
         onSuccess: (result) => {
             setCreatedRequest(result);
@@ -116,7 +121,10 @@ export function WasteRequestWizard({
     }
 
     const requiredDocs = catalogs.requiredDocument.filter((p) =>
-        (precheck.result?.requiredDocumentCodes ?? []).includes(p.code),
+        requiredDocumentCodes.has(p.code),
+    );
+    const supportDocs = catalogs.requiredDocument.filter(
+        (p) => isSupportDocument(p.attributes) && !requiredDocumentCodes.has(p.code),
     );
 
     const canAdvance =
@@ -191,6 +199,7 @@ export function WasteRequestWizard({
                 {stepId === 'documents' && (
                     <DocumentsStep
                         requiredDocuments={requiredDocs}
+                        supportDocuments={supportDocs}
                         uploaded={draft.uploaded}
                         isDraftReady={!!draft.draft && !draft.isCreating}
                         onUpload={draft.upload}

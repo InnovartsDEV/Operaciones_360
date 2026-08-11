@@ -66,7 +66,12 @@ describe('SiesaClientsSyncService', () => {
     return new SiesaClientsSyncService(
       gateway as SiesaClientsGatewayPort,
       repository as ClientRepositoryPort,
-      { clientNitField: undefined, ...config } as SiesaConfigService,
+      {
+        clientNitField: undefined,
+        clientCreditStatusField: undefined,
+        clientDaysDelinquentField: undefined,
+        ...config,
+      } as SiesaConfigService,
     );
   }
 
@@ -106,6 +111,48 @@ describe('SiesaClientsSyncService', () => {
     expect(update).toHaveBeenCalledWith(
       existing.id,
       expect.objectContaining({ name: 'USUARIOS BOLIVAR' }),
+    );
+  });
+
+  it('does not overwrite local cartera on update when Siesa carries no cartera fields', async () => {
+    const existing = makeClient({ creditStatus: 'MORA', daysDelinquent: 45 });
+    const update: jest.MockedFunction<ClientRepositoryPort['update']> = jest
+      .fn()
+      .mockResolvedValue(existing);
+    const service = makeService(
+      { pullClients: jest.fn().mockResolvedValue([payload]) },
+      { findByCode: jest.fn().mockResolvedValue(existing), update },
+    );
+
+    await service.pullClients('org-1');
+
+    const [, dto] = update.mock.calls[0];
+    expect(dto).not.toHaveProperty('creditStatus');
+    expect(dto).not.toHaveProperty('daysDelinquent');
+  });
+
+  it('maps cartera fields from the Siesa payload when configured', async () => {
+    const existing = makeClient({ creditStatus: 'AL_DIA', daysDelinquent: 0 });
+    const update = jest.fn().mockResolvedValue(existing);
+    const payloadWithCartera = {
+      ...payload,
+      EstadoCartera: 'MORA',
+      DiasMora: '30',
+    };
+    const service = makeService(
+      { pullClients: jest.fn().mockResolvedValue([payloadWithCartera]) },
+      { findByCode: jest.fn().mockResolvedValue(existing), update },
+      {
+        clientCreditStatusField: 'EstadoCartera',
+        clientDaysDelinquentField: 'DiasMora',
+      },
+    );
+
+    await service.pullClients('org-1');
+
+    expect(update).toHaveBeenCalledWith(
+      existing.id,
+      expect.objectContaining({ creditStatus: 'MORA', daysDelinquent: 30 }),
     );
   });
 });

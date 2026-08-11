@@ -73,6 +73,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               pickupFrequencyId: data.pickupFrequencyId,
               observations: data.observations,
               dataProcessingAccepted: data.dataProcessingAccepted,
+              paymentTerms: data.paymentTerms,
               creditStudyAuthorized: data.creditStudyAuthorized,
               clientId: data.clientId,
               tariffId: data.tariffId,
@@ -166,6 +167,14 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           ? { carteraCheckedAt: data.carteraCheckedAt }
           : {}),
       },
+    });
+    return toWasteRequest(row);
+  }
+
+  async remove(id: string): Promise<WasteRequest> {
+    const row = await this.prisma.wasteRequest.update({
+      where: { id },
+      data: { deletedAt: new Date() },
     });
     return toWasteRequest(row);
   }

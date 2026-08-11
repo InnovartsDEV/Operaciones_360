@@ -52,4 +52,12 @@ export class SiesaConfigService {
   get clientNitField(): string | undefined {
     return this.get('SIESA_CLIENT_FIELD_NIT');
   }
+
+  get clientCreditStatusField(): string | undefined {
+    return this.get('SIESA_CLIENT_FIELD_CREDIT_STATUS');
+  }
+
+  get clientDaysDelinquentField(): string | undefined {
+    return this.get('SIESA_CLIENT_FIELD_DAYS_DELINQUENT');
+  }
 }

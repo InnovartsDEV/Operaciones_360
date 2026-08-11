@@ -66,6 +66,10 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
   // requiredAtIntake distingue "obligatorio al momento de la solicitud"
   // (default true si se omite) de kinds válidos solo en otras etapas del
   // flujo, como el documento de cotización subido por comercial más tarde.
+  // supportDocument marca los kinds que el wizard ofrece como carga libre
+  // ("Documentos Soporte" de la tabla de campos del CU) a cualquier
+  // solicitante, sin bloquear el avance — distinto de requiredAtIntake:false
+  // usado por COTIZACION, que nunca se expone al solicitante en el wizard.
   {
     code: 'DOCUMENTO_REQUERIDO',
     name: 'Documento Requerido (cliente nuevo)',
@@ -76,6 +80,13 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         type: 'BOOLEAN',
         required: false,
         displayOrder: 0,
+      },
+      {
+        name: 'supportDocument',
+        label: 'Documento de soporte (carga libre en el formulario)',
+        type: 'BOOLEAN',
+        required: false,
+        displayOrder: 1,
       },
     ],
   },
@@ -119,6 +130,11 @@ const DOCUMENTO_REQUERIDO_DEFAULTS = [
     name: 'Documento de cotización',
     attributes: { requiredAtIntake: false },
   },
+  {
+    code: 'SOPORTE',
+    name: 'Documento de soporte',
+    attributes: { requiredAtIntake: false, supportDocument: true },
+  },
 ];
 
 const TIPO_DOCUMENTO_DEFAULTS = [
@@ -134,6 +150,7 @@ const noopMailer: MailPort = {
   async sendResetPassword() {},
   async sendInvitationEmail() {},
   async sendWasteRequestClientValidationAlert() {},
+  async sendWasteRequestCarteraRetainedAlert() {},
   async sendClientPortalInvitation() {},
 };
 

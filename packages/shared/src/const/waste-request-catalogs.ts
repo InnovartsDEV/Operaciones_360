@@ -15,3 +15,16 @@ export const WASTE_REQUEST_CATALOG_CODES = {
 
 // Parameter.code of the document type that requires requesterRut (RN vista).
 export const NIT_DOCUMENT_TYPE_CODE = 'NIT';
+
+// DOCUMENTO_REQUERIDO code for the RUT file upload — mandatory whenever the
+// requester declares a RUT number (requesterRut), regardless of new/existing
+// client status. Shared between the wizard (client-side gating) and
+// WasteRequestsService.submit (server-side enforcement).
+export const RUT_DOCUMENT_CODE = 'RUT';
+
+// DOCUMENTO_REQUERIDO parameters flagged as free-upload "Documentos Soporte"
+// (attributes.supportDocument === true) are shown to every requester, not
+// just new clients, and never block wizard progress.
+export function isSupportDocument(attributes: Record<string, unknown>): boolean {
+    return attributes?.supportDocument === true;
+}

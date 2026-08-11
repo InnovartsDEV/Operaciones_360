@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,7 +19,9 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { WasteRequestStatus } from '@prisma/client';
+import type { Response } from 'express';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDraftsService } from '../../application/waste-request-drafts.service';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
@@ -158,10 +161,42 @@ export class WasteRequestsController {
     );
   }
 
+  // Declared before ':id' — otherwise Nest would match "export" as an :id param.
+  @SkipApiResponse()
+  @MemberHasPermission({ permissions: { wasteRequest: ['export'] } })
+  @Get('export')
+  async exportCsv(
+    @Session() session: UserSession,
+    @Res({ passthrough: true }) res: Response,
+    @Query('status') status?: WasteRequestStatus,
+    @Query('search') search?: string,
+  ) {
+    const csv = await this.wasteRequestsService.exportCsv(
+      session.session.activeOrganizationId!,
+      status,
+      search,
+    );
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="solicitudes-${Date.now()}.csv"`,
+    });
+    return csv;
+  }
+
   @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
   @Get(':id')
   findOne(@Session() session: UserSession, @Param('id') id: string) {
     return this.wasteRequestsService.findOne(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['delete'] } })
+  @Delete(':id')
+  remove(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.remove(
       id,
       session.session.activeOrganizationId!,
     );

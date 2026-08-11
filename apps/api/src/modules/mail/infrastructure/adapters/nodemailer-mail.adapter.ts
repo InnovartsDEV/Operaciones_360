@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import {
   MailPort,
+  WasteRequestCarteraRetainedAlertDetails,
   WasteRequestClientValidationAlertDetails,
 } from '../../domain/ports/mail.port';
 
@@ -74,6 +75,23 @@ export class NodemailerMailAdapter implements MailPort {
          <li>Documento: ${details.requesterDocumentNumber}</li>
        </ul>
        <p>Valida al cliente y créalo en SIESA. Cuando aparezca, revalida la solicitud desde el tablero de solicitudes para continuar el flujo.</p>`,
+    );
+  }
+
+  async sendWasteRequestCarteraRetainedAlert(
+    to: string[],
+    details: WasteRequestCarteraRetainedAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    await this.send(
+      to,
+      `Solicitud retenida por cartera — ${details.folio}`,
+      `<p>La solicitud <strong>${details.folio}</strong> de <strong>${details.organizationName}</strong> quedó retenida porque el cliente presenta cartera pendiente.</p>
+       <ul>
+         <li>Solicitante: ${details.requesterName}</li>
+         <li>Documento: ${details.requesterDocumentNumber}</li>
+       </ul>
+       <p>Revisa la cartera del cliente y aprueba la continuidad del flujo desde el tablero de solicitudes.</p>`,
     );
   }
 

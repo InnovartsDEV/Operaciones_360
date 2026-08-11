@@ -7,6 +7,13 @@ export type WasteRequestClientValidationAlertDetails = {
   organizationName: string;
 };
 
+export type WasteRequestCarteraRetainedAlertDetails = {
+  folio: string;
+  requesterName: string;
+  requesterDocumentNumber: string;
+  organizationName: string;
+};
+
 export interface MailPort {
   sendVerificationEmail(to: string, url: string): Promise<void>;
   sendResetPassword(to: string, url: string): Promise<void>;
@@ -14,6 +21,10 @@ export interface MailPort {
   sendWasteRequestClientValidationAlert(
     to: string[],
     details: WasteRequestClientValidationAlertDetails,
+  ): Promise<void>;
+  sendWasteRequestCarteraRetainedAlert(
+    to: string[],
+    details: WasteRequestCarteraRetainedAlertDetails,
   ): Promise<void>;
   sendClientPortalInvitation(to: string, url: string): Promise<void>;
 }

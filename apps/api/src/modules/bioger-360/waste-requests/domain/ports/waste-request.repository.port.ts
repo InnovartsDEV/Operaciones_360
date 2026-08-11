@@ -62,4 +62,6 @@ export interface WasteRequestRepositoryPort {
   findForClientPortal(
     accounts: ClientPortalOwnership[],
   ): Promise<WasteRequest[]>;
+  // Soft delete: sets deletedAt, same convention as ClientRepositoryPort.remove.
+  remove(id: string): Promise<WasteRequest>;
 }

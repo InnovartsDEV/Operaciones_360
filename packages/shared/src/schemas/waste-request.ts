@@ -5,6 +5,9 @@ import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 export const wasteRequestChannelSchema = z.enum(['PUBLIC', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
 
+export const wasteRequestPaymentTermsSchema = z.enum(['CONTADO', 'CREDITO']);
+export type WasteRequestPaymentTermsInput = z.infer<typeof wasteRequestPaymentTermsSchema>;
+
 export const wasteRequestStatusSchema = z.enum([
     'PENDIENTE',
     'PROGRAMADA',
@@ -78,11 +81,14 @@ const wasteRequestFieldsSchema = z.object({
         .refine((value) => value === true, {
             message: 'Debe aceptar el Tratamiento de Datos Personales.',
         }),
+    paymentTerms: wasteRequestPaymentTermsSchema.default('CONTADO'),
     creditStudyAuthorized: z.boolean().default(false),
 });
 
-// RN-01 (NUAP obligatorio si es empresa prestadora — A1/E2) y RN-02 (dirección
-// y frecuencia obligatorias si requiere transporte — A2/E3).
+// RN-01 (NUAP obligatorio si es empresa prestadora — A1/E2), RN-02 (dirección
+// y frecuencia obligatorias si requiere transporte — A2/E3) y "Autorizo el
+// Estudio de Crédito" obligatorio cuando paymentTerms no es CONTADO (tabla
+// de campos del CU-01).
 function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schema: T) {
     return schema.superRefine((data, ctx) => {
         if (data.isPublicUtility && !data.nuapCode) {
@@ -107,6 +113,13 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                     message: 'La frecuencia de recolección es obligatoria cuando se requiere transporte.',
                 });
             }
+        }
+        if (data.paymentTerms !== 'CONTADO' && !data.creditStudyAuthorized) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['creditStudyAuthorized'],
+                message: 'Debe autorizar el estudio de crédito cuando la condición de pago no es de contado.',
+            });
         }
     });
 }

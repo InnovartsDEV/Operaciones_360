@@ -7,6 +7,7 @@ import {
 import type { WasteRequestStatus } from '@prisma/client';
 import {
   isRutRequired,
+  RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
   type ClientRespondWasteRequest,
@@ -32,6 +33,7 @@ import {
   CLIENT_PORTAL_PROVISIONING_PORT,
   type ClientPortalProvisioningPort,
 } from '../domain/ports/client-portal-provisioning.port';
+import { toCsv } from '../../../../common/csv/to-csv';
 import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
@@ -43,6 +45,27 @@ import {
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
+const EXPORT_LIMIT = 5000;
+
+const CSV_HEADER = [
+  'Folio',
+  'Estado',
+  'Canal',
+  'Tipo de documento',
+  'Número de documento',
+  'RUT',
+  'Nombre',
+  'Correo',
+  'Teléfono',
+  'Tipo de residuo',
+  'Cantidad aproximada',
+  'Unidad de medida',
+  'Requiere transporte',
+  'Dirección de recolección',
+  'Frecuencia de recolección',
+  'Valor tarifa',
+  'Fecha de solicitud',
+];
 
 // Statuses only the system or the client (never a staff manual pick) may
 // assign — kept out of WASTE_REQUEST_STATUS_TRANSITIONS as a destination.
@@ -113,7 +136,8 @@ export class WasteRequestsService {
   }
 
   // Existing-client path only — new clients must go through draft + submit
-  // so RN-09 cannot be skipped.
+  // so RN-09 cannot be skipped. Also rejected once a RUT is declared, since
+  // the RUT file upload rule (see submit()) needs a draft to attach to.
   async create(
     organizationId: string,
     channel: 'PUBLIC' | 'INTERNAL',
@@ -127,6 +151,11 @@ export class WasteRequestsService {
     if (!cartera.found) {
       throw new BadRequestException(
         'Cliente nuevo: use el flujo de borrador con documentos obligatorios.',
+      );
+    }
+    if (dto.requesterRut?.trim()) {
+      throw new BadRequestException(
+        'Debe cargar el archivo del RUT: use el flujo de borrador con documentos.',
       );
     }
     return this.persist(organizationId, channel, dto, cartera, null);
@@ -154,12 +183,21 @@ export class WasteRequestsService {
       dto.requesterDocumentNumber,
     );
 
+    const required = new Set<string>();
     if (!cartera.found) {
-      const required =
+      const requiredForNewClient =
         await this.catalogsService.requiredDocumentCodes(organizationId);
+      requiredForNewClient.forEach((code) => required.add(code));
+    }
+    // Tabla de campos del CU-01: "si el cliente coloca RUT es obligatorio
+    // cargarlo" — independiente de si es cliente nuevo o existente.
+    if (dto.requesterRut?.trim()) {
+      required.add(RUT_DOCUMENT_CODE);
+    }
+    if (required.size > 0) {
       const uploaded = await this.documentRepository.findByDraft(draft.id);
       const uploadedKinds = new Set(uploaded.map((d) => d.documentKind));
-      const missing = required.filter((code) => !uploadedKinds.has(code));
+      const missing = [...required].filter((code) => !uploadedKinds.has(code));
       if (missing.length > 0) {
         throw new BadRequestException(
           `Faltan documentos obligatorios: ${missing.join(', ')}.`,
@@ -209,6 +247,17 @@ export class WasteRequestsService {
       } catch {
         // Request is already persisted; the block is visible on the board
         // regardless of whether the alert email went through.
+      }
+    }
+
+    if (status === 'RETENIDA_CARTERA') {
+      try {
+        await this.notificationsService.notifyCarteraRetained(
+          organizationId,
+          created,
+        );
+      } catch {
+        // Same as above — the retention is already visible on the board.
       }
     }
 
@@ -280,6 +329,49 @@ export class WasteRequestsService {
       throw new NotFoundException('Waste request not found');
     }
     return wasteRequest;
+  }
+
+  async remove(id: string, organizationId: string) {
+    await this.findOne(id, organizationId);
+    return this.wasteRequestRepository.remove(id);
+  }
+
+  async exportCsv(
+    organizationId: string,
+    status?: WasteRequestStatus,
+    search?: string,
+  ): Promise<string> {
+    const { items } = await this.wasteRequestRepository.findAll(
+      organizationId,
+      { status, search, limit: EXPORT_LIMIT, offset: 0 },
+    );
+    const catalogs = await this.catalogsService.forOrganization(organizationId);
+    const nameById = (
+      list: { id: string; name: string }[],
+      id: string | null,
+    ) => (id ? (list.find((p) => p.id === id)?.name ?? id) : '');
+
+    const rows = items.map((wr) => [
+      wr.folio,
+      wr.status,
+      wr.channel,
+      nameById(catalogs.documentType, wr.requesterDocumentTypeId),
+      wr.requesterDocumentNumber,
+      wr.requesterRut ?? '',
+      wr.requesterName,
+      wr.requesterEmail,
+      wr.requesterPhone,
+      nameById(catalogs.wasteType, wr.wasteTypeId),
+      String(wr.approximateQuantity),
+      nameById(catalogs.measurementUnit, wr.measurementUnitId),
+      wr.requiresTransport ? 'Sí' : 'No',
+      wr.pickupAddress ?? '',
+      nameById(catalogs.pickupFrequency, wr.pickupFrequencyId),
+      wr.tariffValue !== null ? String(wr.tariffValue) : '',
+      wr.submittedAt.toISOString(),
+    ]);
+
+    return toCsv([CSV_HEADER, ...rows]);
   }
 
   // Manual "Revalidar cliente" action — only legal while blocked pending

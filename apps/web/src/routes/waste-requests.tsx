@@ -9,7 +9,7 @@ import {
     type WasteRequestDocument,
     type WasteRequestStatus,
 } from '@repo/shared';
-import { Plus, AlertCircle, Download, Truck, Settings, FileUp, CheckCircle2, Columns3 } from 'lucide-react';
+import { Plus, AlertCircle, Download, Truck, Settings, FileUp, CheckCircle2, Columns3, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -36,6 +36,16 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../components/ui/alert-dialog';
 
 export const Route = createFileRoute('/waste-requests')({
     beforeLoad: async ({ context }) => {
@@ -190,6 +200,21 @@ function WasteRequestsPage() {
                             ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
+                    {can('wasteRequest', 'export') && (
+                        <Button variant="outline" size="sm" asChild>
+                            <a
+                                href={
+                                    `${import.meta.env.VITE_API_URL}/api/waste-requests/export` +
+                                    (search ? `?search=${encodeURIComponent(search)}` : '')
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <Download />
+                                Exportar CSV
+                            </a>
+                        </Button>
+                    )}
                     {can('wasteRequest', 'manageNotificationSettings') && (
                         <Button variant="outline" size="icon" asChild>
                             <Link to="/waste-requests/settings" aria-label="Configuración de notificaciones">
@@ -335,7 +360,10 @@ function WasteRequestsPage() {
             <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
                 <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
                     {detailTarget && (
-                        <WasteRequestDetail wasteRequestId={detailTarget.id} />
+                        <WasteRequestDetail
+                            wasteRequestId={detailTarget.id}
+                            onDeleted={() => setDetailTarget(null)}
+                        />
                     )}
                 </SheetContent>
             </Sheet>
@@ -343,10 +371,17 @@ function WasteRequestsPage() {
     );
 }
 
-function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
+function WasteRequestDetail({
+    wasteRequestId,
+    onDeleted,
+}: {
+    wasteRequestId: string;
+    onDeleted: () => void;
+}) {
     const { can } = usePermissions();
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
@@ -369,6 +404,18 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
         },
         onError: (error) =>
             toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
+    });
+
+    const remove = useMutation({
+        mutationFn: () => apiClient.delete<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
+        onSuccess: async () => {
+            setShowDeleteConfirm(false);
+            toast.success('Solicitud eliminada.');
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+            onDeleted();
+        },
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo eliminar la solicitud.'),
     });
 
     const uploadQuote = useMutation({
@@ -457,8 +504,37 @@ function WasteRequestDetail({ wasteRequestId }: { wasteRequestId: string }) {
                             {revalidate.isPending ? 'Revalidando…' : 'Revalidar cliente'}
                         </Button>
                     )}
+                    {can('wasteRequest', 'delete') && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setShowDeleteConfirm(true)}
+                        >
+                            <Trash2 />
+                            Eliminar
+                        </Button>
+                    )}
                 </SheetDescription>
             </SheetHeader>
+
+            <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Eliminar la solicitud {wasteRequest.folio}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción no se puede deshacer. La solicitud dejará de aparecer en el
+                            tablero.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction disabled={remove.isPending} onClick={() => remove.mutate()}>
+                            {remove.isPending ? 'Eliminando…' : 'Eliminar'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <Dialog open={showStatusForm} onOpenChange={setShowStatusForm}>
                 <DialogContent>
