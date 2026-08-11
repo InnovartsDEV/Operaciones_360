@@ -12,9 +12,6 @@ export async function requireSession(queryClient: QueryClient) {
     return session;
 }
 
-// Staff-only routes (anything under AppLayout) — a client-portal account has
-// no Member row, so falling through to requireActiveOrganization would just
-// redirect to /organizations and dead-end. Send them to their own surface.
 async function requireStaffSession(queryClient: QueryClient) {
     const session = await requireSession(queryClient);
     if (isClient(session.user.role)) {

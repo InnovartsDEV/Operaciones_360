@@ -25,9 +25,6 @@ export class SiesaHttpClientAdapter
   ) {}
 
   onModuleInit() {
-    // The only seam that changes if Siesa's auth mechanism changes (e.g. to
-    // OAuth2 with token refresh): swap the injected authStrategy, this
-    // interceptor stays the same.
     this.httpService.axiosRef.interceptors.request.use(async (config) => {
       const headers = await this.authStrategy.getAuthHeaders();
       for (const [name, value] of Object.entries(headers)) {

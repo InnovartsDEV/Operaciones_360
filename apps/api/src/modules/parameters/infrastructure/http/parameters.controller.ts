@@ -79,9 +79,6 @@ export class ParametersController {
     );
   }
 
-  // Separate from `update` above so a role can toggle active/inactive
-  // without being able to edit any other field — see the `toggleActive`
-  // recipe in packages/shared/src/access-control.ts.
   @Audited('Parameter')
   @MemberHasPermission({ permissions: { parameter: ['toggleActive'] } })
   @Patch(':id/active')

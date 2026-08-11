@@ -4,11 +4,6 @@ import { LogOut } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { Button } from './ui/button';
 
-// Third layout, deliberately separate from AppLayout (sidebar, org switcher,
-// admin nav) and AuthLayout (pre-login only): a client-portal account has no
-// Member row, so none of the org-scoped chrome applies. Single column,
-// mobile-first — this surface is likely opened from a phone via the
-// cotización invite email.
 export function PortalLayout({ title, children }: { title: string; children: ReactNode }) {
     const navigate = useNavigate();
 

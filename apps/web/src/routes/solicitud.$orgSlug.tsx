@@ -7,6 +7,7 @@ import type {
     WasteRequestDocument,
     WasteRequestDraftCreated,
     WasteRequestPrecheckResult,
+    WasteTypeCatalog,
 } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
@@ -42,6 +43,12 @@ function PublicWasteRequestPage() {
                 apiClient.post<WasteRequestPrecheckResult>(`${base}/precheck`, {
                     documentNumber,
                 }),
+            onCatalogByWasteType: (wasteTypeId: string, documentNumber: string) =>
+                apiClient.get<WasteTypeCatalog>(
+                    `${base}/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
+                        wasteTypeId,
+                    )}&documentNumber=${encodeURIComponent(documentNumber)}`,
+                ),
             onCreateDraft: (documentNumber: string) =>
                 apiClient.post<WasteRequestDraftCreated>(`${base}/drafts`, {
                     documentNumber,

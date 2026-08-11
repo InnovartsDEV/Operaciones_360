@@ -27,9 +27,6 @@ type PrismaClientTariffWithTariff = PrismaClientTariff & {
 };
 
 function toTariff(row: PrismaTariff): Tariff {
-  // VENCIDA is derived, never stored: an explicit INACTIVA stays INACTIVA
-  // even past expiresAt (an admin choice), while an expired ACTIVA reads as
-  // VENCIDA without a cron touching the row.
   const status: TariffStatus =
     row.status === 'ACTIVA' &&
     row.expiresAt &&
@@ -40,6 +37,8 @@ function toTariff(row: PrismaTariff): Tariff {
     ...row,
     value: row.value.toNumber(),
     annualIncreasePercent: row.annualIncreasePercent.toNumber(),
+    wasteTypeId: row.wasteTypeId,
+    tratamientoId: row.tratamientoId,
     status,
   };
 }
@@ -74,6 +73,8 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
         status: dto.status,
         expiresAt: toDate(dto.expiresAt) ?? null,
         vehicleTypeId: dto.vehicleTypeId ?? null,
+        wasteTypeId: dto.wasteTypeId ?? null,
+        tratamientoId: dto.tratamientoId ?? null,
         valueUpdatedAt: new Date(),
       },
     });
@@ -142,6 +143,12 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
         ...(dto.vehicleTypeId !== undefined
           ? { vehicleTypeId: dto.vehicleTypeId }
           : {}),
+        ...(dto.wasteTypeId !== undefined
+          ? { wasteTypeId: dto.wasteTypeId }
+          : {}),
+        ...(dto.tratamientoId !== undefined
+          ? { tratamientoId: dto.tratamientoId }
+          : {}),
         ...(valueChanged ? { valueUpdatedAt: new Date() } : {}),
       },
     });
@@ -168,7 +175,92 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
     organizationId: string,
     clientId: string | null,
   ): Promise<SelectableTariff[]> {
+    return this.resolveSelectable(organizationId, clientId, null);
+  }
+
+  async findSelectableByWasteType(
+    organizationId: string,
+    clientId: string | null,
+    wasteTypeId: string,
+  ): Promise<SelectableTariff[]> {
+    return this.resolveSelectable(organizationId, clientId, wasteTypeId);
+  }
+
+  async findSelectableByTreatments(
+    organizationId: string,
+    clientId: string | null,
+    treatmentIds: string[],
+  ): Promise<SelectableTariff[]> {
+    if (treatmentIds.length === 0) return [];
     const now = new Date();
+    const rows = await this.prisma.tariff.findMany({
+      where: {
+        organizationId,
+        deletedAt: null,
+        status: 'ACTIVA',
+        tratamientoId: { in: treatmentIds },
+      },
+    });
+    const tariffs = rows.map(toTariff);
+
+    let negotiated = new Map<
+      string,
+      { value: number; isNegotiated: boolean }
+    >();
+    if (clientId) {
+      const assignments = await this.prisma.clientTariff.findMany({
+        where: {
+          clientId,
+          tariff: {
+            organizationId,
+            deletedAt: null,
+            tratamientoId: { in: treatmentIds },
+          },
+        },
+        include: { tariff: true },
+      });
+      negotiated = new Map(
+        assignments
+          .filter((row) => {
+            if (row.validFrom && row.validFrom.getTime() > now.getTime())
+              return false;
+            if (row.validUntil && row.validUntil.getTime() < now.getTime())
+              return false;
+            return true;
+          })
+          .map((row) => [
+            row.tariffId,
+            {
+              value: row.negotiatedValue
+                ? row.negotiatedValue.toNumber()
+                : row.tariff.value.toNumber(),
+              isNegotiated: row.negotiatedValue !== null,
+            },
+          ]),
+      );
+    }
+
+    return tariffs.map((t) => {
+      const override = negotiated.get(t.id);
+      return {
+        id: t.id,
+        name: t.name,
+        value: override ? override.value : t.value,
+        vehicleTypeId: t.vehicleTypeId,
+        wasteTypeId: t.wasteTypeId,
+        tratamientoId: t.tratamientoId,
+        isNegotiated: override?.isNegotiated ?? false,
+      };
+    });
+  }
+
+  private async resolveSelectable(
+    organizationId: string,
+    clientId: string | null,
+    wasteTypeId: string | null,
+  ): Promise<SelectableTariff[]> {
+    const now = new Date();
+    const filterByWasteType = wasteTypeId !== null;
 
     if (clientId) {
       const rows = await this.prisma.clientTariff.findMany({
@@ -182,6 +274,7 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
           continue;
         const tariff = toTariff(row.tariff);
         if (tariff.status !== 'ACTIVA') continue;
+        if (filterByWasteType && tariff.wasteTypeId !== wasteTypeId) continue;
         result.push({
           id: tariff.id,
           name: tariff.name,
@@ -190,6 +283,8 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
               ? row.negotiatedValue.toNumber()
               : tariff.value,
           vehicleTypeId: tariff.vehicleTypeId,
+          wasteTypeId: tariff.wasteTypeId,
+          tratamientoId: tariff.tratamientoId,
           isNegotiated: row.negotiatedValue !== null,
         });
       }
@@ -197,7 +292,11 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
     }
 
     const rows = await this.prisma.tariff.findMany({
-      where: { organizationId, deletedAt: null },
+      where: {
+        organizationId,
+        deletedAt: null,
+        ...(filterByWasteType ? { wasteTypeId } : {}),
+      },
     });
     return rows
       .map(toTariff)
@@ -207,6 +306,8 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
         name: t.name,
         value: t.value,
         vehicleTypeId: t.vehicleTypeId,
+        wasteTypeId: t.wasteTypeId,
+        tratamientoId: t.tratamientoId,
         isNegotiated: false,
       }));
   }

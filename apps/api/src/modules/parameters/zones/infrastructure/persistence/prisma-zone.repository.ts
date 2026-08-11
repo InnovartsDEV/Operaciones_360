@@ -55,8 +55,6 @@ export class PrismaZoneRepository implements ZoneRepositoryPort {
 
   remove(id: string): Promise<Zone> {
     return this.prisma.$transaction(async (tx) => {
-      // Promote children to root so nothing dangles under a soft-deleted
-      // zone.
       await tx.zone.updateMany({
         where: { parentId: id },
         data: { parentId: null },

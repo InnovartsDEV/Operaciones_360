@@ -17,11 +17,6 @@ import {
 } from '../domain/ports/siesa-clients-gateway.port';
 import { SiesaConfigService } from '../infrastructure/http/siesa-config.service';
 
-// Fields shared by both the create and update path — kept separate from
-// cartera (creditStatus/daysDelinquent), which is only ever included when
-// Siesa actually reports it (see resolveCartera). Otherwise an update would
-// silently overwrite cartera comercial had set by hand with the create
-// schema's defaults ('AL_DIA'/0) on every sync run.
 type SiesaClientFields = {
   code: string;
   name: string;
@@ -40,11 +35,6 @@ type SiesaClientFields = {
   daysDelinquent?: number;
 };
 
-// Update path can't validate through createClientSchema.partial(): zod still
-// applies .default() on missing keys even once a field is made optional, so
-// a plain partial would resurrect creditStatus:'AL_DIA'/daysDelinquent:0 on
-// every sync. Omitting the two cartera fields here sidesteps that — they're
-// merged back onto the dto manually only when resolveCartera found them.
 const updateClientCoreFieldsSchema = createClientSchema
   .omit({ creditStatus: true, daysDelinquent: true })
   .partial();
@@ -123,10 +113,6 @@ export class SiesaClientsSyncService {
     return typeof value === 'string' ? value : '';
   }
 
-  // RN-06: only overrides cartera when Siesa's payload actually carries it
-  // (configured via SIESA_CLIENT_FIELD_CREDIT_STATUS/_DAYS_DELINQUENT, same
-  // opt-in pattern as clientNitField) — otherwise cartera comercial set by
-  // hand on the local Client row must survive every sync.
   private resolveCartera(
     payload: SiesaClientPayload,
   ): Partial<Pick<CreateClient, 'creditStatus' | 'daysDelinquent'>> {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ColumnDef, FilterFn, Row } from '@tanstack/react-table';
+import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, Tag } from 'lucide-react';
 import { toast } from 'sonner';
@@ -38,12 +38,6 @@ export const Route = createFileRoute('/clients')({
 
 type ClientsResponse = { items: Client[]; total: number };
 
-const UNASSIGNED_MEMBER_FILTER_VALUE = '__unassigned__';
-const ACTIVE_FILTER_OPTIONS = [
-    { label: 'Activo', value: 'Activo' },
-    { label: 'Inactivo', value: 'Inactivo' },
-];
-
 function ClientsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
@@ -69,24 +63,6 @@ function ClientsPage() {
         () => new Map((members ?? []).map((member) => [member.id, member.user.name])),
         [members],
     );
-
-    const memberFilterOptions = useMemo(
-        () => [
-            { label: 'Sin asignar', value: UNASSIGNED_MEMBER_FILTER_VALUE },
-            ...(members ?? []).map((member) => ({ label: member.user.name, value: member.id })),
-        ],
-        [members],
-    );
-
-    // Deriva las opciones de las cartera realmente presentes en los datos —
-    // creditStatus es un texto libre (viene de SIESA), no un enum fijo.
-    const creditStatusFilterOptions = useMemo(() => {
-        const values = new Set<string>();
-        for (const client of clients ?? []) {
-            if (client.creditStatus) values.add(client.creditStatus);
-        }
-        return [...values].sort().map((value) => ({ label: value, value }));
-    }, [clients]);
 
     const [editingClient, setEditingClient] = useState<Client | null>(null);
     const [showForm, setShowForm] = useState(false);
@@ -124,11 +100,6 @@ function ClientsPage() {
     });
 
     const columns = useMemo<ColumnDef<Client>[]>(() => {
-        const memberFilterFn: FilterFn<Client> = (row: Row<Client>, _columnId: string, filterValue: unknown) => {
-            if (filterValue === UNASSIGNED_MEMBER_FILTER_VALUE) return !row.original.idAssignedMember;
-            return row.original.idAssignedMember === filterValue;
-        };
-
         return [
             {
                 accessorKey: 'code',
@@ -136,7 +107,6 @@ function ClientsPage() {
                 cell: ({ row }) => (
                     <span className="font-mono text-xs">{row.original.code}</span>
                 ),
-                meta: { filterPlaceholder: 'Filtrar código…' },
             },
             {
                 accessorKey: 'document',
@@ -149,7 +119,6 @@ function ClientsPage() {
                         {row.original.document}
                     </span>
                 ),
-                meta: { filterPlaceholder: 'Filtrar documento…' },
             },
             {
                 accessorKey: 'name',
@@ -159,7 +128,6 @@ function ClientsPage() {
                         {row.original.name}
                     </span>
                 ),
-                meta: { filterPlaceholder: 'Filtrar nombre…' },
             },
             {
                 accessorKey: 'idAssignedMember',
@@ -177,12 +145,6 @@ function ClientsPage() {
                         </span>
                     );
                 },
-                filterFn: memberFilterFn,
-                meta: {
-                    filterType: 'select',
-                    filterPlaceholder: 'Todos',
-                    filterOptions: memberFilterOptions,
-                },
             },
             {
                 accessorKey: 'creditStatus',
@@ -190,12 +152,6 @@ function ClientsPage() {
                 cell: ({ row }) => (
                     <span className="text-muted-foreground">{row.original.creditStatus}</span>
                 ),
-                filterFn: (row, _columnId, value: string) => row.original.creditStatus === value,
-                meta: {
-                    filterType: 'select',
-                    filterPlaceholder: 'Todos',
-                    filterOptions: creditStatusFilterOptions,
-                },
             },
             {
                 accessorKey: 'isActive',
@@ -221,15 +177,6 @@ function ClientsPage() {
                             {row.original.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
                     ),
-                filterFn: (row, _columnId, value: string) => {
-                    const label = row.original.isActive ? 'Activo' : 'Inactivo';
-                    return label === value;
-                },
-                meta: {
-                    filterType: 'select',
-                    filterPlaceholder: 'Todos',
-                    filterOptions: ACTIVE_FILTER_OPTIONS,
-                },
             },
             {
                 id: 'actions',
@@ -271,7 +218,7 @@ function ClientsPage() {
                 ),
             },
         ];
-    }, [can, memberNameById, memberFilterOptions, creditStatusFilterOptions, toggleActive]);
+    }, [can, memberNameById, toggleActive]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
@@ -322,7 +269,8 @@ function ClientsPage() {
                 <DataTable
                     columns={columns}
                     data={clients}
-                    emptyMessage={`Ningún cliente coincide con los filtros (${total} en total).`}
+                    enableColumnFilters={false}
+                    emptyMessage={`No hay clientes para mostrar (${total} en total).`}
                 />
             )}
 

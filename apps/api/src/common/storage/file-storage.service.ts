@@ -12,9 +12,6 @@ export const ALLOWED_DOCUMENT_MIME_TYPES = [
 ];
 export const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 
-// Files never touch `public/` (main.ts's useStaticAssets) — these carry
-// personal data (RUT, cédula, certificaciones) and are only ever served
-// through the permission-gated download endpoint.
 @Injectable()
 export class FileStorageService {
   readonly uploadsDir: string;
@@ -38,8 +35,6 @@ export class FileStorageService {
     });
   }
 
-  // `storagePath` is just the generated filename (never the original), so
-  // this is the only place that knows how to turn it into a real path.
   resolvePath(storagePath: string): string {
     return join(this.uploadsDir, storagePath);
   }

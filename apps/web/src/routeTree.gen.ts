@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation'
 import { Route as AreasRouteImport } from './routes/areas'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
+import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -27,6 +28,7 @@ import { Route as RolesRouteImport } from './routes/roles'
 import { Route as ScalesRouteImport } from './routes/scales'
 import { Route as SystemSettingsRouteImport } from './routes/system-settings'
 import { Route as TariffsRouteImport } from './routes/tariffs'
+import { Route as TreatmentsRouteImport } from './routes/treatments'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
@@ -35,6 +37,7 @@ import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as PortalIdRouteImport } from './routes/portal_.$id'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 import { Route as SolicitudOrgSlugRouteImport } from './routes/solicitud.$orgSlug'
+import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.new'
 import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
 
 const IndexRoute = IndexRouteImport.update({
@@ -55,6 +58,11 @@ const AreasRoute = AreasRouteImport.update({
 const AuditLogRoute = AuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrandingRoute = BrandingRouteImport.update({
+  id: '/branding',
+  path: '/branding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientsRoute = ClientsRouteImport.update({
@@ -127,6 +135,11 @@ const TariffsRoute = TariffsRouteImport.update({
   path: '/tariffs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TreatmentsRoute = TreatmentsRouteImport.update({
+  id: '/treatments',
+  path: '/treatments',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -167,6 +180,11 @@ const SolicitudOrgSlugRoute = SolicitudOrgSlugRouteImport.update({
   path: '/solicitud/$orgSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WasteRequestsNewRoute = WasteRequestsNewRouteImport.update({
+  id: '/waste-requests_/new',
+  path: '/waste-requests/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WasteRequestsSettingsRoute = WasteRequestsSettingsRouteImport.update({
   id: '/waste-requests_/settings',
   path: '/waste-requests/settings',
@@ -178,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -192,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
+  '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -200,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
+  '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
 }
 export interface FileRoutesByTo {
@@ -207,6 +228,7 @@ export interface FileRoutesByTo {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -221,6 +243,7 @@ export interface FileRoutesByTo {
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
+  '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -229,6 +252,7 @@ export interface FileRoutesByTo {
   '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
+  '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
 }
 export interface FileRoutesById {
@@ -237,6 +261,7 @@ export interface FileRoutesById {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
   '/audit-log': typeof AuditLogRoute
+  '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -251,6 +276,7 @@ export interface FileRoutesById {
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
+  '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -259,6 +285,7 @@ export interface FileRoutesById {
   '/portal_/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
+  '/waste-requests_/new': typeof WasteRequestsNewRoute
   '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
 }
 export interface FileRouteTypes {
@@ -268,6 +295,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/branding'
     | '/clients'
     | '/disposal-sites'
     | '/forgot-password'
@@ -282,6 +310,7 @@ export interface FileRouteTypes {
     | '/scales'
     | '/system-settings'
     | '/tariffs'
+    | '/treatments'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
@@ -290,6 +319,7 @@ export interface FileRouteTypes {
     | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
+    | '/waste-requests/new'
     | '/waste-requests/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -297,6 +327,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/branding'
     | '/clients'
     | '/disposal-sites'
     | '/forgot-password'
@@ -311,6 +342,7 @@ export interface FileRouteTypes {
     | '/scales'
     | '/system-settings'
     | '/tariffs'
+    | '/treatments'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
@@ -319,6 +351,7 @@ export interface FileRouteTypes {
     | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
+    | '/waste-requests/new'
     | '/waste-requests/settings'
   id:
     | '__root__'
@@ -326,6 +359,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/areas'
     | '/audit-log'
+    | '/branding'
     | '/clients'
     | '/disposal-sites'
     | '/forgot-password'
@@ -340,6 +374,7 @@ export interface FileRouteTypes {
     | '/scales'
     | '/system-settings'
     | '/tariffs'
+    | '/treatments'
     | '/users'
     | '/verify-2fa'
     | '/verify-email'
@@ -348,6 +383,7 @@ export interface FileRouteTypes {
     | '/portal_/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
+    | '/waste-requests_/new'
     | '/waste-requests_/settings'
   fileRoutesById: FileRoutesById
 }
@@ -356,6 +392,7 @@ export interface RootRouteChildren {
   AcceptInvitationRoute: typeof AcceptInvitationRoute
   AreasRoute: typeof AreasRoute
   AuditLogRoute: typeof AuditLogRoute
+  BrandingRoute: typeof BrandingRoute
   ClientsRoute: typeof ClientsRoute
   DisposalSitesRoute: typeof DisposalSitesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -370,6 +407,7 @@ export interface RootRouteChildren {
   ScalesRoute: typeof ScalesRoute
   SystemSettingsRoute: typeof SystemSettingsRoute
   TariffsRoute: typeof TariffsRoute
+  TreatmentsRoute: typeof TreatmentsRoute
   UsersRoute: typeof UsersRoute
   Verify2faRoute: typeof Verify2faRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -378,6 +416,7 @@ export interface RootRouteChildren {
   PortalIdRoute: typeof PortalIdRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
   SolicitudOrgSlugRoute: typeof SolicitudOrgSlugRoute
+  WasteRequestsNewRoute: typeof WasteRequestsNewRoute
   WasteRequestsSettingsRoute: typeof WasteRequestsSettingsRoute
 }
 
@@ -409,6 +448,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/audit-log'
       preLoaderRoute: typeof AuditLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/branding': {
+      id: '/branding'
+      path: '/branding'
+      fullPath: '/branding'
+      preLoaderRoute: typeof BrandingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clients': {
@@ -509,6 +555,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TariffsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/treatments': {
+      id: '/treatments'
+      path: '/treatments'
+      fullPath: '/treatments'
+      preLoaderRoute: typeof TreatmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/users': {
       id: '/users'
       path: '/users'
@@ -565,6 +618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SolicitudOrgSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/waste-requests_/new': {
+      id: '/waste-requests_/new'
+      path: '/waste-requests/new'
+      fullPath: '/waste-requests/new'
+      preLoaderRoute: typeof WasteRequestsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/waste-requests_/settings': {
       id: '/waste-requests_/settings'
       path: '/waste-requests/settings'
@@ -580,6 +640,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInvitationRoute: AcceptInvitationRoute,
   AreasRoute: AreasRoute,
   AuditLogRoute: AuditLogRoute,
+  BrandingRoute: BrandingRoute,
   ClientsRoute: ClientsRoute,
   DisposalSitesRoute: DisposalSitesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
@@ -594,6 +655,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScalesRoute: ScalesRoute,
   SystemSettingsRoute: SystemSettingsRoute,
   TariffsRoute: TariffsRoute,
+  TreatmentsRoute: TreatmentsRoute,
   UsersRoute: UsersRoute,
   Verify2faRoute: Verify2faRoute,
   VerifyEmailRoute: VerifyEmailRoute,
@@ -602,6 +664,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalIdRoute: PortalIdRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
   SolicitudOrgSlugRoute: SolicitudOrgSlugRoute,
+  WasteRequestsNewRoute: WasteRequestsNewRoute,
   WasteRequestsSettingsRoute: WasteRequestsSettingsRoute,
 }
 export const routeTree = rootRouteImport

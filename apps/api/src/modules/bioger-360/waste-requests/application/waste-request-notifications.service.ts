@@ -4,12 +4,6 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { MAIL_PORT, type MailPort } from '../../../mail/domain/ports/mail.port';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 
-// Org-scoped settings (one row per org) for who gets alerted when a
-// genuinely new client blocks a waste request pending manual validation +
-// SIESA creation. Kept as a direct-Prisma service rather than a full
-// port/adapter — same pattern already used by WasteRequestDraftsService for
-// this module's own single-purpose settings/state, reserving the
-// port/adapter layer for entities reused across multiple flows.
 @Injectable()
 export class WasteRequestNotificationsService {
   private readonly logger = new Logger('App - WasteRequestNotifications');
@@ -72,9 +66,6 @@ export class WasteRequestNotificationsService {
     });
   }
 
-  // RN-06: el solicitante ya ve el bloqueo en pantalla (Confirmation.tsx) —
-  // esto es el aviso al área comercial para que apruebe la continuidad del
-  // flujo, mismo patrón que notifyNewClientBlocked.
   async notifyCarteraRetained(
     organizationId: string,
     wasteRequest: WasteRequest,

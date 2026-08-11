@@ -8,7 +8,5 @@ export interface AreaRepositoryPort {
   findAll(organizationId: string): Promise<Area[]>;
   findById(id: string): Promise<Area | null>;
   update(id: string, dto: UpdateArea): Promise<Area>;
-  // Soft delete: sets deletedAt and returns the updated entity — rows are
-  // never hard-deleted.
   remove(id: string): Promise<Area>;
 }

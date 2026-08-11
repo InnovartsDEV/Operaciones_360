@@ -47,8 +47,6 @@ export class AreasService {
     return this.areaRepository.update(id, dto);
   }
 
-  // The parent must exist, belong to the same org, and not create a cycle
-  // (an area can't be its own ancestor).
   private async assertValidParent(
     organizationId: string,
     areaId: string | null,

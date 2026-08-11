@@ -249,6 +249,13 @@ model Parameter {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  // Back-relations for waste-type relations — see TratamientoTipoResiduo
+  // and DisposalSiteWasteType below. Named relations keep Prisma from
+  // conflating them with ParameterType's own `parameters` back-relation.
+  tratamientoWasteTypes   TratamientoTipoResiduo[] @relation("TratamientoWasteTypes")
+  disposalSiteWasteTypes  DisposalSiteWasteType[] @relation("DisposalSiteWasteTypes")
+  tariffs                 Tariff[]
+
   @@index([parameterTypeId])
   @@index([organizationId])
   @@map("parameters")
@@ -316,7 +323,9 @@ model DisposalSite {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  scales Scale[]
+  scales         Scale[]
+  wasteTypes     DisposalSiteWasteType[]
+  wasteRequests  WasteRequestItem[]
 
   @@index([organizationId])
   @@map("disposal_sites")
@@ -463,14 +472,16 @@ enum WasteRequestPaymentTerms {
 
 enum WasteRequestStatus {
   PENDIENTE
-  PROGRAMADA
-  PENDIENTE_VALIDACION_CARTERA
-  RETENIDA_CARTERA
-  PENDIENTE_VALIDACION_CLIENTE
+  BLOQUEADA
   PENDIENTE_COTIZACION
   COTIZADA
-  ACEPTADA_CLIENTE
-  RECHAZADA_CLIENTE
+  PROGRAMADA
+  CERRADA
+}
+
+enum WasteRequestClosureReason {
+  EJECUTADA
+  RECHAZADA
 }
 
 model WasteRequest {
@@ -490,10 +501,6 @@ model WasteRequest {
   isPublicUtility Boolean @default(false) @map("is_public_utility")
   nuapCode        String? @map("nuap_code")
 
-  wasteTypeId         String  @map("waste_type_id")
-  approximateQuantity Decimal @map("approximate_quantity") @db.Decimal(10, 2)
-  measurementUnitId   String  @map("measurement_unit_id")
-
   requiresTransport Boolean @default(false) @map("requires_transport")
   vehicleTypeId     String? @map("vehicle_type_id")
   pickupAddress     String? @map("pickup_address")
@@ -508,12 +515,11 @@ model WasteRequest {
   clientId String? @map("client_id")
   client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
-  tariffId    String?  @map("tariff_id")
-  tariff      Tariff?  @relation(fields: [tariffId], references: [id], onDelete: SetNull)
-  tariffValue Decimal? @map("tariff_value") @db.Decimal(14, 2)
-
   carteraHasOverdue Boolean?  @map("cartera_has_overdue")
   carteraCheckedAt  DateTime? @map("cartera_checked_at")
+
+  pendienteDeProgramacion Boolean                    @default(false) @map("pendiente_de_programacion")
+  closureReason           WasteRequestClosureReason? @map("closure_reason")
 
   statusReason    String?   @map("status_reason") @db.Text
   statusChangedAt DateTime? @map("status_changed_at")
@@ -525,13 +531,47 @@ model WasteRequest {
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
   documents WasteRequestDocument[]
+  items     WasteRequestItem[]
 
   @@unique([organizationId, folio])
   @@index([organizationId])
   @@index([status])
   @@index([clientId])
-  @@index([tariffId])
   @@map("waste_requests")
+}
+
+model WasteRequestItem {
+  id                String       @id @default(ulid())
+  wasteRequestId    String       @map("waste_request_id")
+  wasteRequest      WasteRequest @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade)
+
+  wasteTypeId         String  @map("waste_type_id")
+  approximateQuantity Decimal @map("approximate_quantity") @db.Decimal(10, 2)
+  measurementUnitId   String  @map("measurement_unit_id")
+
+  // Tratamiento seleccionado en el wizard (ver Tratamiento módulo) —
+  // nullable porque tarifa/tratamiento son opcionales hasta confirmar la
+  // cotización; el wizard los precarga pero el usuario puede omitirlos.
+  tariffId    String?  @map("tariff_id")
+  tariff      Tariff?  @relation(fields: [tariffId], references: [id], onDelete: SetNull)
+  tariffValue Decimal? @map("tariff_value") @db.Decimal(14, 2)
+
+  treatmentId    String?       @map("treatment_id")
+  treatment      Tratamiento?  @relation(fields: [treatmentId], references: [id], onDelete: SetNull)
+  // Celda de disposición derivada del tipo de residuo (DisposalSiteWasteType
+  // 1:1 wasteType→celda). Se persiste en la solicitud para snapshot histórico.
+  disposalSiteId String? @map("disposal_site_id")
+  disposalSite   DisposalSite? @relation(fields: [disposalSiteId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([wasteRequestId])
+  @@index([wasteTypeId])
+  @@index([tariffId])
+  @@index([treatmentId])
+  @@index([disposalSiteId])
+  @@map("waste_request_items")
 }
 
 model WasteRequestDraft {
@@ -609,7 +649,7 @@ model FolioCounter {
 
 /**
  * ************************************************
- * TARIFAS
+ * TARIFAS (BIOGER 360)
  * *************************************************
  */
 
@@ -629,6 +669,17 @@ model Tariff {
   expiresAt             DateTime?    @map("expires_at") @db.Date
   // Parameter(TIPO_VEHICULO) — no FK, misma convención de WasteRequest.vehicleTypeId.
   vehicleTypeId         String?      @map("vehicle_type_id")
+  // Parameter(TIPO_RESIDUO) — optional FK to parameters.id. Nullable keeps
+  // existing tariffs (which pre-date this relation) valid; the wizard filters
+  // by this when a wasteType is picked.
+  wasteTypeId           String?      @map("waste_type_id")
+  wasteType             Parameter?   @relation(fields: [wasteTypeId], references: [id], onDelete: SetNull)
+  // Tratamiento al que se asocia la tarifa — optional FK a tratamientos.id.
+  // El wizard filtra las tarifas por el tratamiento seleccionado
+  // (tratamientoId === tratamiento elegido), de modo que al elegir un
+  // tratamiento se traen únicamente sus tarifas.
+  tratamientoId         String?       @map("tratamiento_id")
+  tratamiento           Tratamiento?  @relation(fields: [tratamientoId], references: [id], onDelete: SetNull)
   valueUpdatedAt        DateTime?    @map("value_updated_at")
 
   deletedAt DateTime? @map("deleted_at")
@@ -636,10 +687,12 @@ model Tariff {
   updatedAt DateTime  @updatedAt @map("updated_at")
 
   clients       ClientTariff[]
-  wasteRequests WasteRequest[]
+  wasteRequests WasteRequestItem[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
+  @@index([wasteTypeId])
+  @@index([tratamientoId])
   @@map("tariffs")
 }
 
@@ -658,4 +711,57 @@ model ClientTariff {
   @@unique([clientId, tariffId])
   @@index([tariffId])
   @@map("client_tariffs")
+}
+
+/**
+ * ************************************************
+ * BIOGER 360 (TRATAMIENTOS)
+ * *************************************************
+ */
+
+
+model Tratamiento {
+  id             String   @id @default(ulid())
+  organizationId String   @map("organization_id")
+  code           String
+  name           String
+  description    String?
+  active         Boolean  @default(true)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  wasteTypes     TratamientoTipoResiduo[] @relation("TratamientoWasteTypes")
+  wasteRequests  WasteRequestItem[]
+  tariffs        Tariff[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@map("tratamientos")
+}
+
+model TratamientoTipoResiduo {
+  id            String @id @default(ulid())
+  tratamientoId String @map("tratamiento_id")
+  wasteTypeId   String @map("waste_type_id")
+
+  tratamiento   Tratamiento @relation("TratamientoWasteTypes", fields: [tratamientoId], references: [id], onDelete: Cascade)
+  wasteType     Parameter   @relation("TratamientoWasteTypes", fields: [wasteTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([tratamientoId, wasteTypeId])
+  @@index([wasteTypeId])
+  @@map("tratamiento_tipo_residuo")
+}
+
+
+model DisposalSiteWasteType {
+  id             String @id @default(ulid())
+  wasteTypeId    String @unique @map("waste_type_id")
+  disposalSiteId String @map("disposal_site_id")
+
+  disposalSite   DisposalSite @relation(fields: [disposalSiteId], references: [id], onDelete: Cascade)
+  wasteType      Parameter    @relation("DisposalSiteWasteTypes", fields: [wasteTypeId], references: [id], onDelete: Cascade)
+
+  @@index([disposalSiteId])
+  @@map("disposal_site_waste_type")
 }

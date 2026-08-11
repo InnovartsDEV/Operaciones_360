@@ -4,9 +4,6 @@ import type { Auth } from '../../../../lib/Auth';
 
 export type PermissionCheck = Record<string, string[]>;
 
-// Same authorization semantics as the @MemberHasPermission decorator (both
-// delegate to better-auth's organization hasPermission API), so a tool only
-// returns data the member's role can read — including custom dynamic roles.
 @Injectable()
 export class PermissionGate {
   constructor(private readonly authService: AuthService<Auth>) {}

@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { DisposalSiteForm, disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
+import { SiteWasteTypesDialog } from '../components/forms/SiteWasteTypesDialog';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -50,6 +51,7 @@ function DisposalSitesPage() {
     const [editingSite, setEditingSite] = useState<DisposalSite | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<DisposalSite | null>(null);
+    const [wasteTypesTarget, setWasteTypesTarget] = useState<DisposalSite | null>(null);
 
     function startCreate() {
         setEditingSite(null);
@@ -102,6 +104,13 @@ function DisposalSitesPage() {
                 </DialogContent>
             </Dialog>
 
+            {wasteTypesTarget && (
+                <SiteWasteTypesDialog
+                    site={wasteTypesTarget}
+                    onClose={() => setWasteTypesTarget(null)}
+                />
+            )}
+
             {error && (
                 <Alert variant="destructive">
                     <AlertCircle />
@@ -133,6 +142,7 @@ function DisposalSitesPage() {
                                 <TableHead>Dirección</TableHead>
                                 <TableHead>Horario</TableHead>
                                 <TableHead>Capacidad</TableHead>
+                                <TableHead>Tipos de residuo</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
@@ -146,6 +156,19 @@ function DisposalSitesPage() {
                                     <TableCell className="text-muted-foreground">{site.schedule ?? '—'}</TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {site.capacity ?? '—'}
+                                    </TableCell>
+                                    <TableCell>
+                                        {site.wasteTypes && site.wasteTypes.length > 0 ? (
+                                            <div className="flex max-w-56 flex-wrap gap-1">
+                                                {site.wasteTypes.map((link) => (
+                                                    <Badge key={link.id} variant="secondary" className="font-normal">
+                                                        {link.wasteType.name}
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <span className="text-muted-foreground">—</span>
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         {can('disposalSite', 'toggleActive') ? (
@@ -167,6 +190,16 @@ function DisposalSitesPage() {
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right">
+                                        {can('disposalSite', 'assignWasteType') && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={() => setWasteTypesTarget(site)}
+                                            >
+                                                <Settings2 />
+                                                <span className="sr-only">Tipos de residuo</span>
+                                            </Button>
+                                        )}
                                         {can('disposalSite', 'update') && (
                                             <Button variant="ghost" size="icon-sm" onClick={() => startEdit(site)}>
                                                 <Pencil />

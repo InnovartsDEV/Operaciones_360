@@ -9,9 +9,6 @@ import { Audited } from '../../../../audit/infrastructure/http/audited.decorator
 import { TariffsService } from '../../application/tariffs.service';
 import { AssignClientTariffDto } from './dto/assign-client-tariff.dto';
 
-// Split from TariffsController so the pivot's assign/unassign don't leak
-// into ClientsController either — same "one controller per boundary" logic
-// as the rest of bioger-360.
 @RequireActiveOrg()
 @Controller('clients/:clientId/tariffs')
 export class ClientTariffsController {

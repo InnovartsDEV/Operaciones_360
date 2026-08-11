@@ -38,9 +38,6 @@ export class WasteRequestDocumentsService {
       throw new BadRequestException('Debe adjuntar un archivo.');
     }
 
-    // multer already wrote `file` to disk by the time this runs (multipart
-    // fields and the file arrive in the same stream), so every rejection
-    // below — including the ownership check — must clean it up on the way out.
     try {
       if (!documentKind?.trim()) {
         throw new BadRequestException('documentKind es obligatorio.');
@@ -106,7 +103,6 @@ export class WasteRequestDocumentsService {
       throw error;
     }
 
-    // Replace prior upload of the same kind on this draft (retry-friendly).
     const existing = await this.documentRepository.findByDraft(draftId);
     for (const doc of existing) {
       if (doc.documentKind === documentKind) {

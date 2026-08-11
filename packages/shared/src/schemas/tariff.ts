@@ -10,6 +10,8 @@ export const createTariffSchema = z.object({
     status: tariffStatusSchema.default('ACTIVA'),
     expiresAt: z.string().nullable().optional(),
     vehicleTypeId: z.string().nullable().optional(),
+    wasteTypeId: z.string().nullable().optional(),
+    tratamientoId: z.string().nullable().optional(),
 });
 export type CreateTariff = z.infer<typeof createTariffSchema>;
 

@@ -20,9 +20,6 @@ export default defineConfig([
     },
   },
   {
-    // shadcn/ui generated components export cva variant maps and hooks
-    // alongside their component, which is the standard shape for this
-    // library and not something we hand-author or want to restructure.
     files: ['src/components/ui/**/*.{ts,tsx}', 'src/hooks/use-mobile.ts'],
     rules: {
       'react-refresh/only-export-components': 'off',
@@ -30,17 +27,12 @@ export default defineConfig([
     },
   },
   {
-    // TanStack Router's file-based routing requires exporting `Route`
-    // alongside the page component from the same file.
     files: ['src/routes/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },
   },
   {
-    // Form components co-export their query key / label maps so the parent
-    // route can share them (list query + invalidation, matrix labels) without
-    // a third file per form — intentional, small-scale coupling.
     files: ['src/components/forms/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',

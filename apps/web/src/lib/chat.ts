@@ -7,9 +7,6 @@ export type ChatStreamEvent =
     | { type: 'tool-call'; name: string; args: Record<string, unknown> }
     | { type: 'done' };
 
-// POSTs the conversation to the SSE chat endpoint and feeds each parsed frame
-// to `onEvent` as it arrives. Uses raw fetch (the api-client wrapper parses
-// the JSON ApiResponseDto envelope, which streaming routes don't use).
 export async function streamChat(
     messages: ChatMessage[],
     onEvent: (event: ChatStreamEvent) => void,
@@ -31,7 +28,7 @@ export async function streamChat(
                 ? body.error.join(', ')
                 : (body.error ?? body.message ?? message);
         } catch {
-            // Not a JSON error envelope.
+            void 0;
         }
         throw new ApiError(message, response.status);
     }
@@ -55,7 +52,7 @@ export async function streamChat(
             try {
                 onEvent(JSON.parse(payload) as ChatStreamEvent);
             } catch {
-                // Ignore malformed frames.
+                void 0;
             }
         }
     }

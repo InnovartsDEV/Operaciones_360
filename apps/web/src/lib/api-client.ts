@@ -1,7 +1,3 @@
-// Thin fetch wrapper for our own NestJS endpoints (parameters, parameter-types,
-// areas, members, roles) — unlike auth, these aren't better-auth routes, so
-// there's no generated client for them. Parses the ApiResponseDto envelope
-// every controller response is wrapped in.
 type ApiEnvelope<T> = {
     success: boolean;
     statusCode: number;
@@ -46,9 +42,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return body.data as T;
 }
 
-// multipart/form-data uploads (document attachments) — no Content-Type
-// header here, the browser sets it (with the multipart boundary) from the
-// FormData body itself.
 async function requestForm<T>(
     path: string,
     formData: FormData,

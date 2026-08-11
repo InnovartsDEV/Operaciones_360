@@ -4,9 +4,7 @@ import type { Client } from '../entities/client.entity';
 export const CLIENT_REPOSITORY = Symbol('CLIENT_REPOSITORY');
 
 export type ClientListQuery = {
-  // Free-text match against name and code.
   search?: string;
-  // When omitted, returns every row (no take/skip).
   limit?: number;
   offset?: number;
 };
@@ -30,7 +28,5 @@ export interface ClientRepositoryPort {
     documentNumber: string,
   ): Promise<Client | null>;
   update(id: string, dto: UpdateClient): Promise<Client>;
-  // Soft delete: sets deletedAt and returns the updated entity — rows are
-  // never hard-deleted.
   remove(id: string): Promise<Client>;
 }

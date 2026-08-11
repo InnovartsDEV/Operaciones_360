@@ -9,6 +9,8 @@ export type Tariff = {
     status: TariffStatus;
     expiresAt: string | null;
     vehicleTypeId: string | null;
+    wasteTypeId: string | null;
+    tratamientoId: string | null;
     valueUpdatedAt: string | null;
     deletedAt: string | null;
     createdAt: string;
@@ -28,12 +30,12 @@ export type ClientTariff = {
 
 export type ClientTariffWithTariff = ClientTariff & { tariff: Tariff };
 
-// Lo que el wizard necesita para pintar el selector — ya resuelto el valor
-// efectivo (negociado si existe, si no el de catálogo).
 export type SelectableTariff = {
     id: string;
     name: string;
     value: number;
     vehicleTypeId: string | null;
+    wasteTypeId: string | null;
+    tratamientoId: string | null;
     isNegotiated: boolean;
 };

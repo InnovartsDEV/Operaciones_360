@@ -10,36 +10,52 @@ export type WasteRequestPaymentTermsInput = z.infer<typeof wasteRequestPaymentTe
 
 export const wasteRequestStatusSchema = z.enum([
     'PENDIENTE',
-    'PROGRAMADA',
-    'PENDIENTE_VALIDACION_CARTERA',
-    'RETENIDA_CARTERA',
-    'PENDIENTE_VALIDACION_CLIENTE',
+    'BLOQUEADA',
     'PENDIENTE_COTIZACION',
     'COTIZADA',
-    'ACEPTADA_CLIENTE',
-    'RECHAZADA_CLIENTE',
+    'PROGRAMADA',
+    'CERRADA',
 ]);
 export type WasteRequestStatusInput = z.infer<typeof wasteRequestStatusSchema>;
 
-// Legal manual transitions for the analyst board. System/client-only
-// statuses are never a manual destination — only resolveStatus (RN-07,
-// cliente nuevo) or the dedicated actions (revalidar cliente, respuesta del
-// cliente en el portal) assign them: PENDIENTE_VALIDACION_CARTERA,
-// PENDIENTE_VALIDACION_CLIENTE, ACEPTADA_CLIENTE, RECHAZADA_CLIENTE.
+export const wasteRequestClosureReasonSchema = z.enum(['EJECUTADA', 'RECHAZADA']);
+export type WasteRequestClosureReasonInput = z.infer<typeof wasteRequestClosureReasonSchema>;
+
 export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
     WasteRequestStatus,
     WasteRequestStatus[]
 > = {
-    PENDIENTE: ['PROGRAMADA', 'RETENIDA_CARTERA', 'PENDIENTE_COTIZACION'],
-    PROGRAMADA: ['PENDIENTE', 'RETENIDA_CARTERA', 'PENDIENTE_COTIZACION'],
-    PENDIENTE_VALIDACION_CARTERA: ['PENDIENTE', 'PROGRAMADA', 'RETENIDA_CARTERA'],
-    RETENIDA_CARTERA: ['PENDIENTE', 'PROGRAMADA'],
-    PENDIENTE_VALIDACION_CLIENTE: [],
-    // COTIZADA exige un documento de cotización ya subido (validado server-side).
-    PENDIENTE_COTIZACION: ['PENDIENTE', 'PROGRAMADA', 'COTIZADA'],
-    COTIZADA: [],
-    ACEPTADA_CLIENTE: ['PROGRAMADA', 'PENDIENTE'],
-    RECHAZADA_CLIENTE: ['PENDIENTE_COTIZACION'],
+    PENDIENTE: ['BLOQUEADA', 'PENDIENTE_COTIZACION', 'CERRADA'],
+    BLOQUEADA: ['PENDIENTE', 'CERRADA'],
+    PENDIENTE_COTIZACION: ['PENDIENTE', 'COTIZADA', 'CERRADA'],
+    COTIZADA: ['CERRADA'],
+    PROGRAMADA: ['CERRADA'],
+    CERRADA: ['PENDIENTE_COTIZACION'],
+};
+
+export type WasteRequestStatusBadgeVariant = 'secondary' | 'default' | 'outline' | 'destructive';
+
+export const WASTE_REQUEST_STATUS_LABEL: Record<WasteRequestStatus, string> = {
+    PENDIENTE: 'Pendiente',
+    BLOQUEADA: 'Bloqueada',
+    PENDIENTE_COTIZACION: 'Pendiente de cotizar',
+    COTIZADA: 'Cotizada',
+    PROGRAMADA: 'Programada',
+    CERRADA: 'Cerrada',
+};
+
+export const WASTE_REQUEST_STATUS_VARIANT: Record<WasteRequestStatus, WasteRequestStatusBadgeVariant> = {
+    PENDIENTE: 'secondary',
+    BLOQUEADA: 'destructive',
+    PENDIENTE_COTIZACION: 'secondary',
+    COTIZADA: 'default',
+    PROGRAMADA: 'default',
+    CERRADA: 'outline',
+};
+
+export const WASTE_REQUEST_CLOSURE_REASON_LABEL: Record<WasteRequestClosureReasonInput, string> = {
+    EJECUTADA: 'Ejecutada',
+    RECHAZADA: 'Rechazada',
 };
 
 export const updateWasteRequestStatusSchema = z.object({
@@ -51,13 +67,20 @@ export type UpdateWasteRequestStatus = z.infer<typeof updateWasteRequestStatusSc
 export const RUT_REQUIRED_MESSAGE =
     'El RUT es obligatorio cuando el tipo de documento es NIT.';
 
-// const (not function declaration) — safer CJS named-export interop for Vite.
 export const isRutRequired = (
     documentTypeCode: string | null | undefined,
 ): boolean => documentTypeCode === NIT_DOCUMENT_TYPE_CODE;
 
-// Base fields captured by the form on both channels (public and internal) —
-// status/channel/clientId/folio are computed server-side, never part of the input.
+export const wasteRequestItemSchema = z.object({
+    wasteTypeId: z.string().min(1),
+    approximateQuantity: z.number().positive(),
+    measurementUnitId: z.string().min(1),
+    tariffId: z.string().nullable().optional(),
+    treatmentId: z.string().nullable().optional(),
+    disposalSiteId: z.string().nullable().optional(),
+});
+export type WasteRequestItemInput = z.infer<typeof wasteRequestItemSchema>;
+
 const wasteRequestFieldsSchema = z.object({
     requesterDocumentTypeId: z.string().min(1),
     requesterDocumentNumber: z.string().min(1),
@@ -67,10 +90,7 @@ const wasteRequestFieldsSchema = z.object({
     requesterPhone: z.string().min(1),
     isPublicUtility: z.boolean().default(false),
     nuapCode: z.string().min(1).nullable().optional(),
-    wasteTypeId: z.string().min(1),
-    approximateQuantity: z.number().positive(),
-    measurementUnitId: z.string().min(1),
-    tariffId: z.string().nullable().optional(),
+    items: z.array(wasteRequestItemSchema).min(1, 'Debe agregar al menos un residuo.'),
     requiresTransport: z.boolean().default(false),
     vehicleTypeId: z.string().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),
@@ -85,10 +105,6 @@ const wasteRequestFieldsSchema = z.object({
     creditStudyAuthorized: z.boolean().default(false),
 });
 
-// RN-01 (NUAP obligatorio si es empresa prestadora — A1/E2), RN-02 (dirección
-// y frecuencia obligatorias si requiere transporte — A2/E3) y "Autorizo el
-// Estudio de Crédito" obligatorio cuando paymentTerms no es CONTADO (tabla
-// de campos del CU-01).
 function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schema: T) {
     return schema.superRefine((data, ctx) => {
         if (data.isPublicUtility && !data.nuapCode) {
@@ -124,16 +140,12 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
     });
 }
 
-// Same shape on both channels — the public form and the analyst's internal
-// form capture identical fields; only the transport (auth vs. anonymous) differs.
 export const createWasteRequestSchema = applyWasteRequestRules(wasteRequestFieldsSchema);
 export type CreateWasteRequest = z.infer<typeof createWasteRequestSchema>;
 
 export const publicCreateWasteRequestSchema = createWasteRequestSchema;
 export type PublicCreateWasteRequest = z.infer<typeof publicCreateWasteRequestSchema>;
 
-// POST body (not GET) — the NIT is personal data and must not land in query
-// strings or access logs.
 export const wasteRequestPrecheckSchema = z.object({
     documentNumber: z.string().min(1),
 });

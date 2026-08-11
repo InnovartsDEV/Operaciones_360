@@ -33,9 +33,6 @@ export class AiService {
     private readonly companyTools: CompanyTools,
   ) {}
 
-  // Streams one chat turn. Tool activity and tokens flow to the client as
-  // they happen; the multi-round tool-calling loop lives inside the LLM
-  // adapter, which calls executeTool for each tool the model chooses.
   async *chat(
     messages: ChatMessage[],
     session: UserSession,

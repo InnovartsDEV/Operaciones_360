@@ -8,68 +8,84 @@ export type StepperStep = {
     onClick?: () => void;
 };
 
-// No green "success" in this palette — completed/active both read as the
-// single Blaze accent (filled vs outlined, same metaphor Badge already uses
-// for default/outline), pending/disabled stay on the neutral border token.
 export function Stepper({ steps }: { steps: StepperStep[] }) {
-    return (
-        <ol className="flex w-full items-start">
-            {steps.map((step, index) => {
-                const filled = step.state === 'completed' || step.state === 'active';
-                const isDisabled = step.state === 'disabled';
-                const prevFilled = index > 0 && steps[index - 1].state === 'completed';
-                const clickable = !!step.onClick && step.state === 'completed';
+    const total = steps.length;
+    const activeIndex = steps.findIndex((s) => s.state === 'active');
 
-                return (
-                    <li
-                        key={step.label}
-                        className={cn('flex flex-1 flex-col items-center', isDisabled && 'opacity-50')}
-                    >
-                        <div className="flex w-full items-center">
-                            {index > 0 && (
-                                <div
-                                    className={cn('h-px flex-1', prevFilled ? 'bg-primary' : 'bg-border')}
-                                />
-                            )}
-                            <button
-                                type="button"
-                                disabled={!clickable}
-                                onClick={step.onClick}
+    return (
+        <div className="flex flex-col gap-2">
+            <ol className="hidden w-full items-start sm:flex">
+                {steps.map((step, index) => {
+                    const filled = step.state === 'completed' || step.state === 'active';
+                    const isDisabled = step.state === 'disabled';
+                    const prevFilled = index > 0 && steps[index - 1].state === 'completed';
+                    const clickable = !!step.onClick && step.state === 'completed';
+
+                    return (
+                        <li
+                            key={step.label}
+                            className={cn('flex flex-1 flex-col items-center', isDisabled && 'opacity-50')}
+                        >
+                            <div className="flex w-full items-center">
+                                {index > 0 && (
+                                    <div
+                                        className={cn(
+                                            'h-0.5 flex-1 transition-colors',
+                                            prevFilled ? 'bg-primary' : 'bg-border',
+                                        )}
+                                    />
+                                )}
+                                <button
+                                    type="button"
+                                    disabled={!clickable}
+                                    onClick={step.onClick}
+                                    className={cn(
+                                        'flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium transition-colors',
+                                        filled
+                                            ? 'border-primary bg-primary text-primary-foreground'
+                                            : 'border-border bg-background text-muted-foreground',
+                                        clickable && 'cursor-pointer hover:opacity-90',
+                                        !clickable && 'cursor-default',
+                                    )}
+                                >
+                                    {step.state === 'completed' ? (
+                                        <Check className="size-4" />
+                                    ) : (
+                                        index + 1
+                                    )}
+                                </button>
+                                {index < steps.length - 1 && (
+                                    <div
+                                        className={cn(
+                                            'h-0.5 flex-1 transition-colors',
+                                            step.state === 'completed' ? 'bg-primary' : 'bg-border',
+                                        )}
+                                    />
+                                )}
+                            </div>
+                            <span
                                 className={cn(
-                                    'flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium',
-                                    filled
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-border text-muted-foreground',
-                                    clickable && 'cursor-pointer hover:opacity-90',
-                                    !clickable && 'cursor-default',
+                                    'mt-1.5 text-center text-xs',
+                                    filled ? 'font-medium text-foreground' : 'text-muted-foreground',
                                 )}
                             >
-                                {step.state === 'completed' ? (
-                                    <Check className="size-4" />
-                                ) : (
-                                    index + 1
-                                )}
-                            </button>
-                            {index < steps.length - 1 && (
-                                <div
-                                    className={cn(
-                                        'h-px flex-1',
-                                        step.state === 'completed' ? 'bg-primary' : 'bg-border',
-                                    )}
-                                />
-                            )}
-                        </div>
-                        <span
-                            className={cn(
-                                'mt-1.5 hidden text-center text-xs sm:block',
-                                filled ? 'font-medium text-foreground' : 'text-muted-foreground',
-                            )}
-                        >
-                            {step.label}
-                        </span>
-                    </li>
-                );
-            })}
-        </ol>
+                                {step.label}
+                            </span>
+                        </li>
+                    );
+                })}
+            </ol>
+
+            <div className="flex items-center gap-2 sm:hidden">
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    Paso {activeIndex + 1} de {total}
+                </span>
+                {activeIndex >= 0 && (
+                    <span className="text-sm font-medium text-foreground">
+                        {steps[activeIndex]?.label}
+                    </span>
+                )}
+            </div>
+        </div>
     );
 }

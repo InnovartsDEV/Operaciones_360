@@ -50,10 +50,6 @@ export class ClientPortalProvisioningService implements ClientPortalProvisioning
       const { user: created } = await this.authService.api.signUpEmail({
         body: { name, email: normalizedEmail, password: tempPassword },
       });
-      // Direct DB write, not authService.api.setRole — that endpoint requires
-      // the *caller's* session headers (it's an admin-only action), which a
-      // server-to-server provisioning call doesn't have. Same approach
-      // CLAUDE.md documents for assigning 'superadmin' outside the app.
       user = await this.prisma.user.update({
         where: { id: created.id },
         data: { role: 'client', emailVerified: true },

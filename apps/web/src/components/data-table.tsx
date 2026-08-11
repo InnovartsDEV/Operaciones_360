@@ -30,10 +30,8 @@ const DEFAULT_PAGE_SIZE = 5;
 
 export type DataTableFilterOption = { label: string; value: string };
 
-/** Per-column filter metadata read by DataTable. */
 export type DataTableMeta = {
     filterPlaceholder?: string;
-    /** 'select' renders a dropdown of `filterOptions` instead of a free-text input. */
     filterType?: 'text' | 'select';
     filterOptions?: DataTableFilterOption[];
 };
@@ -45,7 +43,6 @@ type DataTableProps<TData, TV> = {
     data: TData[];
     pageSizeOptions?: number[];
     defaultPageSize?: number;
-    /** When false, no per-column filter inputs are rendered. */
     enableColumnFilters?: boolean;
     toolbar?: React.ReactNode;
     emptyMessage?: string;

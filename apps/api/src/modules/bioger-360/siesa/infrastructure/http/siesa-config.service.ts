@@ -2,9 +2,6 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SiesaIntegrationException } from '../../domain/errors/siesa-integration.exception';
 
-// Env vars are read lazily (per-call getters), not validated at module init,
-// so the rest of the app boots fine even before Siesa is configured — only
-// calling a Siesa endpoint fails, with a clear "not configured" error.
 @Injectable()
 export class SiesaConfigService {
   constructor(private readonly config: ConfigService) {}

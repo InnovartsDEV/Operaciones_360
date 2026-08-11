@@ -14,7 +14,6 @@ export function useWasteRequestDraft(
     ) => Promise<WasteRequestDocument>,
 ) {
     const trimmed = documentNumber.trim();
-    // Key uploads by draft id so a new draft automatically drops stale files.
     const [uploadsByDraft, setUploadsByDraft] = useState<
         Record<string, Record<string, WasteRequestDocument>>
     >({});
@@ -27,7 +26,7 @@ export function useWasteRequestDraft(
         retry: false,
     });
 
-    const draft = enabled ? (query.data ?? null) : null;
+    const draft = query.data ?? null;
     const uploaded = draft ? (uploadsByDraft[draft.id] ?? {}) : {};
 
     const upload = useCallback(

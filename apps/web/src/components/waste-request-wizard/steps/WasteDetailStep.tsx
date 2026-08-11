@@ -1,80 +1,390 @@
+import type { SelectableTariff, WasteTypeCatalog } from '@repo/shared';
+import { CheckCircle2, LandPlot, Loader2, Plus, Trash2, Truck } from 'lucide-react';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
+import { Textarea } from '../../ui/textarea';
+import { Checkbox } from '../../ui/checkbox';
+import { Badge } from '../../ui/badge';
+import { Button } from '../../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
+import { cn } from '../../../lib/utils';
 import type { StepProps } from '../types';
 
-export function WasteDetailStep({ form, setForm, catalogs }: StepProps) {
+const currencyFormatter = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+});
+
+function Section({
+    title,
+    description,
+    children,
+}: {
+    title: string;
+    description?: string;
+    children: React.ReactNode;
+}) {
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-                <Label htmlFor="wrw-waste-type">Tipo de residuo</Label>
-                <Select
-                    value={form.wasteTypeId || undefined}
-                    onValueChange={(value) => setForm({ ...form, wasteTypeId: value })}
+        <section className="flex flex-col gap-3 border-t border-border pt-6 first:border-t-0 first:pt-0">
+            <div>
+                <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+                {description && <p className="text-xs text-muted-foreground">{description}</p>}
+            </div>
+            {children}
+        </section>
+    );
+}
+
+export function WasteDetailStep({
+    form,
+    setForm,
+    catalogs,
+    tariffs,
+    catalogsByWasteType,
+    isCatalogLoading,
+}: StepProps & {
+    tariffs: SelectableTariff[];
+    catalogsByWasteType: Record<string, WasteTypeCatalog>;
+    isCatalogLoading: boolean;
+}) {
+    const vehicleTypeName = (id: string | null) =>
+        id ? (catalogs.vehicleType.find((p) => p.id === id)?.name ?? id) : null;
+
+    const setItem = (index: number, patch: Record<string, unknown>) =>
+        setForm((prev) => ({
+            ...prev,
+            items: prev.items.map((item, i) =>
+                i === index ? { ...item, ...patch } : item,
+            ),
+        }));
+
+    const addItem = () =>
+        setForm((prev) => ({
+            ...prev,
+            items: [
+                ...prev.items,
+                {
+                    wasteTypeId: '',
+                    approximateQuantity: 0,
+                    measurementUnitId: '',
+                    tariffId: null,
+                    treatmentId: null,
+                    disposalSiteId: null,
+                },
+            ],
+        }));
+
+    const removeItem = (index: number) =>
+        setForm((prev) => ({
+            ...prev,
+            items: prev.items.filter((_, i) => i !== index),
+        }));
+
+    const offeredTariffs = (
+        catalog: WasteTypeCatalog | null,
+        treatmentId: string | null | undefined,
+    ) =>
+        (catalog?.tariffs ?? tariffs).filter(
+            (t) => !treatmentId || t.tratamientoId === treatmentId,
+        );
+
+    return (
+        <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4">
+                {form.items.map((item, index) => {
+                    const catalog = item.wasteTypeId
+                        ? catalogsByWasteType[item.wasteTypeId] ?? null
+                        : null;
+                    const treatmentTariffs = offeredTariffs(catalog, item.treatmentId);
+                    return (
+                        <div
+                            key={index}
+                            className="flex flex-col gap-4 rounded-lg border border-border p-4"
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-semibold text-foreground">
+                                    Residuo {index + 1}
+                                </span>
+                                {form.items.length > 1 && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="text-destructive hover:text-destructive"
+                                        onClick={() => removeItem(index)}
+                                    >
+                                        <Trash2 className="size-4" />
+                                        Quitar
+                                    </Button>
+                                )}
+                            </div>
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid gap-2 sm:col-span-2">
+                                    <Label htmlFor={`wrw-waste-type-${index}`}>Tipo de residuo</Label>
+                                    <Select
+                                        value={item.wasteTypeId || undefined}
+                                        onValueChange={(value) =>
+                                            setItem(index, {
+                                                wasteTypeId: value,
+                                                treatmentId: null,
+                                                tariffId: null,
+                                                disposalSiteId: null,
+                                            })
+                                        }
+                                    >
+                                        <SelectTrigger id={`wrw-waste-type-${index}`} className="w-full">
+                                            <SelectValue placeholder="Selecciona" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {catalogs.wasteType.map((p) => (
+                                                <SelectItem key={p.id} value={p.id}>
+                                                    {p.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2 sm:col-span-2">
+                                    <Label htmlFor={`wrw-quantity-${index}`}>Cantidad aproximada</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id={`wrw-quantity-${index}`}
+                                            type="number"
+                                            step="0.01"
+                                            min={0}
+                                            required
+                                            value={item.approximateQuantity || ''}
+                                            onChange={(e) =>
+                                                setItem(index, {
+                                                    approximateQuantity: Number(e.target.value),
+                                                })
+                                            }
+                                            className="flex-1"
+                                            placeholder="0"
+                                        />
+                                        <Select
+                                            value={item.measurementUnitId || undefined}
+                                            onValueChange={(value) =>
+                                                setItem(index, { measurementUnitId: value })
+                                            }
+                                        >
+                                            <SelectTrigger
+                                                id={`wrw-measurement-unit-${index}`}
+                                                aria-label="Unidad de medida"
+                                                className="w-40 shrink-0"
+                                            >
+                                                <SelectValue placeholder="Unidad" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {catalogs.measurementUnit.map((p) => (
+                                                    <SelectItem key={p.id} value={p.id}>
+                                                        {p.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {item.wasteTypeId && isCatalogLoading && (
+                                <div className="flex items-center gap-2 rounded-lg border border-border p-4 text-sm text-muted-foreground">
+                                    <Loader2 className="size-4 animate-spin" />
+                                    Cargando opciones para este tipo de residuo…
+                                </div>
+                            )}
+
+                            <div className="grid gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`wrw-treatment-${index}`}>Tratamiento</Label>
+                                    {item.wasteTypeId &&
+                                    catalog &&
+                                    catalog.treatments.length === 0 ? (
+                                        <p className="text-sm text-muted-foreground">
+                                            No hay tratamientos configurados para este tipo de residuo. Un asesor te
+                                            contactará con la cotización correspondiente.
+                                        </p>
+                                    ) : (
+                                        <Select
+                                            value={item.treatmentId ?? '__none__'}
+                                            onValueChange={(value) =>
+                                                setItem(index, {
+                                                    treatmentId: value === '__none__' ? null : value,
+                                                    tariffId: null,
+                                                })
+                                            }
+                                            disabled={!item.wasteTypeId || isCatalogLoading}
+                                        >
+                                            <SelectTrigger id={`wrw-treatment-${index}`} className="w-full">
+                                                <SelectValue placeholder="Selecciona un tratamiento" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="__none__">Sin especificar</SelectItem>
+                                                {catalog?.treatments.map((t) => (
+                                                    <SelectItem key={t.id} value={t.id}>
+                                                        {t.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    )}
+                                </div>
+
+                                {item.disposalSiteId && catalog?.disposalSite && (
+                                    <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
+                                        <LandPlot className="size-4 text-primary" />
+                                        <span className="text-muted-foreground">Disposición en</span>
+                                        <span className="font-medium text-foreground">
+                                            {catalog.disposalSite.name}
+                                        </span>
+                                        <span className="font-mono text-xs text-muted-foreground">
+                                            ({catalog.disposalSite.code})
+                                        </span>
+                                    </div>
+                                )}
+
+                                <div className="grid gap-2">
+                                    <Label>Tarifa del servicio</Label>
+                                    {treatmentTariffs.length === 0 ? (
+                                        <p className="text-sm text-muted-foreground">
+                                            Aún no hay tarifas configuradas para tu perfil. Un asesor te contactará con la
+                                            cotización correspondiente.
+                                        </p>
+                                    ) : (
+                                        <div className="flex flex-col gap-2">
+                                            {treatmentTariffs.map((tariff) => {
+                                                const selected = item.tariffId === tariff.id;
+                                                const vehicleName = vehicleTypeName(tariff.vehicleTypeId);
+                                                return (
+                                                    <button
+                                                        key={tariff.id}
+                                                        type="button"
+                                                        onClick={() => setItem(index, { tariffId: tariff.id })}
+                                                        className={cn(
+                                                            'flex items-center justify-between gap-3 rounded-lg border p-4 text-left transition-all',
+                                                            selected
+                                                                ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
+                                                                : 'border-border hover:bg-muted',
+                                                        )}
+                                                    >
+                                                        <div className="flex flex-col gap-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-sm font-medium text-foreground">
+                                                                    {tariff.name}
+                                                                </span>
+                                                                {tariff.isNegotiated && (
+                                                                    <Badge variant="secondary">Tarifa negociada</Badge>
+                                                                )}
+                                                            </div>
+                                                            {vehicleName && (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    Vehículo: {vehicleName}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-sm font-semibold text-foreground">
+                                                                {currencyFormatter.format(tariff.value)}
+                                                            </span>
+                                                            {selected && <CheckCircle2 className="size-4 text-primary" />}
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div>
+                <Button type="button" variant="outline" onClick={addItem}>
+                    <Plus className="size-4" />
+                    Agregar otro residuo
+                </Button>
+            </div>
+
+            <Section title="Transporte y recolección">
+                <label
+                    htmlFor="wrw-requires-transport"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
                 >
-                    <SelectTrigger id="wrw-waste-type" className="w-full">
-                        <SelectValue placeholder="Selecciona" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {catalogs.wasteType.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="wrw-vehicle-type">Tipo de vehículo requerido</Label>
-                <Select
-                    value={form.vehicleTypeId ?? '__none__'}
-                    onValueChange={(value) =>
-                        setForm({ ...form, vehicleTypeId: value === '__none__' ? null : value })
-                    }
-                >
-                    <SelectTrigger id="wrw-vehicle-type" className="w-full">
-                        <SelectValue placeholder="Selecciona" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="__none__">Sin especificar</SelectItem>
-                        {catalogs.vehicleType.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="wrw-quantity">Cantidad aproximada</Label>
-                <Input
-                    id="wrw-quantity"
-                    type="number"
-                    step="0.01"
-                    min={0}
-                    required
-                    value={form.approximateQuantity}
-                    onChange={(e) => setForm({ ...form, approximateQuantity: Number(e.target.value) })}
-                />
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="wrw-measurement-unit">Unidad de medida</Label>
-                <Select
-                    value={form.measurementUnitId || undefined}
-                    onValueChange={(value) => setForm({ ...form, measurementUnitId: value })}
-                >
-                    <SelectTrigger id="wrw-measurement-unit" className="w-full">
-                        <SelectValue placeholder="Selecciona" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {catalogs.measurementUnit.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
+                    <Checkbox
+                        id="wrw-requires-transport"
+                        checked={form.requiresTransport}
+                        onCheckedChange={(checked) =>
+                            setForm({
+                                ...form,
+                                requiresTransport: checked === true,
+                                pickupAddress: checked === true ? form.pickupAddress : null,
+                                pickupFrequencyId: checked === true ? form.pickupFrequencyId : null,
+                            })
+                        }
+                    />
+                    <div className="flex flex-col gap-0.5">
+                        <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                            <Truck className="size-4 text-muted-foreground" />
+                            Requiere que RCH transporte el residuo
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                            Marca si necesitas servicio de recolección a domicilio.
+                        </span>
+                    </div>
+                </label>
+                {form.requiresTransport && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="wrw-pickup-address">Dirección de recolección</Label>
+                            <Input
+                                id="wrw-pickup-address"
+                                required
+                                placeholder="Ej. Calle 12 #34-56, Bogotá"
+                                value={form.pickupAddress ?? ''}
+                                onChange={(e) =>
+                                    setForm({ ...form, pickupAddress: e.target.value || null })
+                                }
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="wrw-pickup-frequency">Frecuencia de recolección</Label>
+                            <Select
+                                value={form.pickupFrequencyId ?? undefined}
+                                onValueChange={(value) =>
+                                    setForm({ ...form, pickupFrequencyId: value })
+                                }
+                            >
+                                <SelectTrigger id="wrw-pickup-frequency" className="w-full">
+                                    <SelectValue placeholder="Selecciona" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {catalogs.pickupFrequency.map((p) => (
+                                        <SelectItem key={p.id} value={p.id}>
+                                            {p.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                )}
+
+                <div className="grid gap-2">
+                    <Label htmlFor="wrw-observations">Observaciones</Label>
+                    <Textarea
+                        id="wrw-observations"
+                        maxLength={1000}
+                        value={form.observations ?? ''}
+                        onChange={(e) => setForm({ ...form, observations: e.target.value || null })}
+                        placeholder="Información adicional para la cotización (opcional)"
+                        className="min-h-20"
+                    />
+                </div>
+            </Section>
         </div>
     );
 }

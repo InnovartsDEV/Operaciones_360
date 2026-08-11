@@ -4,8 +4,6 @@ export type CarteraCheckResult = {
   found: boolean;
   hasOverdue: boolean;
   clientId: string | null;
-  // Wired now so RN-07 is ready; local adapter always returns false until
-  // SIESA invoice lookup lands.
   checkFailed: boolean;
 };
 

@@ -11,9 +11,6 @@ export const createParameterTypeAttributeSchema = z.object({
 });
 export type CreateParameterTypeAttribute = z.infer<typeof createParameterTypeAttributeSchema>;
 
-// organizationId/isSystem are not client-settable: the server derives
-// organizationId from the caller's active organization and isSystem is
-// always false for org-created types.
 export const createParameterTypeSchema = z.object({
     code: z.string().min(1),
     name: z.string().min(1),

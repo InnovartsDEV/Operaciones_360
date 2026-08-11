@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { WasteRequest, WasteRequestStatus } from '@repo/shared';
+import { WASTE_REQUEST_STATUS_LABEL, WASTE_REQUEST_STATUS_VARIANT, type WasteRequest } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { requireClientSession } from '../lib/route-guards';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -16,33 +16,6 @@ export const Route = createFileRoute('/portal')({
     },
     component: PortalListPage,
 });
-
-export const PORTAL_STATUS_LABEL: Record<WasteRequestStatus, string> = {
-    PENDIENTE: 'Pendiente',
-    PROGRAMADA: 'Programada',
-    PENDIENTE_VALIDACION_CARTERA: 'Pendiente validación cartera',
-    RETENIDA_CARTERA: 'Retenida por cartera',
-    PENDIENTE_VALIDACION_CLIENTE: 'Pendiente validación de cliente',
-    PENDIENTE_COTIZACION: 'Pendiente cotización',
-    COTIZADA: 'Cotizada',
-    ACEPTADA_CLIENTE: 'Aceptada',
-    RECHAZADA_CLIENTE: 'Rechazada',
-};
-
-export const PORTAL_STATUS_VARIANT: Record<
-    WasteRequestStatus,
-    'secondary' | 'default' | 'outline' | 'destructive'
-> = {
-    PENDIENTE: 'secondary',
-    PROGRAMADA: 'default',
-    PENDIENTE_VALIDACION_CARTERA: 'outline',
-    RETENIDA_CARTERA: 'destructive',
-    PENDIENTE_VALIDACION_CLIENTE: 'outline',
-    PENDIENTE_COTIZACION: 'secondary',
-    COTIZADA: 'default',
-    ACEPTADA_CLIENTE: 'default',
-    RECHAZADA_CLIENTE: 'destructive',
-};
 
 function PortalListPage() {
     const { data, isPending, error } = useQuery({
@@ -80,8 +53,8 @@ function PortalListPage() {
                         <Card size="sm" className="gap-2 px-4 py-3 transition-colors hover:bg-muted">
                             <div className="flex items-center justify-between gap-2">
                                 <span className="font-mono text-xs text-muted-foreground">{wr.folio}</span>
-                                <Badge variant={PORTAL_STATUS_VARIANT[wr.status]}>
-                                    {PORTAL_STATUS_LABEL[wr.status]}
+                                <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wr.status]}>
+                                    {WASTE_REQUEST_STATUS_LABEL[wr.status]}
                                 </Badge>
                             </div>
                             <p className="text-sm text-muted-foreground">

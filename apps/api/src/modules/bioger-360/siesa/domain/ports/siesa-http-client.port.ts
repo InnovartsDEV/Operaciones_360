@@ -8,10 +8,5 @@ export interface SiesaRequestConfig {
 }
 
 export interface SiesaHttpClientPort {
-  // Siesa solo tiene este endpoint genérico (EjecutarConsulta) y siempre
-  // responde con el envelope { codigo, mensaje, detalle: { Table } } — el
-  // adapter lo desempaqueta y devuelve directamente las filas, y trata
-  // codigo !== 0 como error, para que los gateways no tengan que conocer
-  // ese formato.
   request<T>(config: SiesaRequestConfig): Promise<T[]>;
 }

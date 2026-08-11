@@ -1,4 +1,5 @@
 import type { SelectableTariff } from './tariff';
+import type { Treatment } from './treatment';
 
 export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
 
@@ -6,14 +7,25 @@ export type WasteRequestPaymentTerms = 'CONTADO' | 'CREDITO';
 
 export type WasteRequestStatus =
     | 'PENDIENTE'
-    | 'PROGRAMADA'
-    | 'PENDIENTE_VALIDACION_CARTERA'
-    | 'RETENIDA_CARTERA'
-    | 'PENDIENTE_VALIDACION_CLIENTE'
+    | 'BLOQUEADA'
     | 'PENDIENTE_COTIZACION'
     | 'COTIZADA'
-    | 'ACEPTADA_CLIENTE'
-    | 'RECHAZADA_CLIENTE';
+    | 'PROGRAMADA'
+    | 'CERRADA';
+
+export type WasteRequestClosureReason = 'EJECUTADA' | 'RECHAZADA';
+
+export type WasteRequestItem = {
+    id: string;
+    wasteRequestId: string;
+    wasteTypeId: string;
+    approximateQuantity: number;
+    measurementUnitId: string;
+    tariffId: string | null;
+    tariffValue: number | null;
+    treatmentId: string | null;
+    disposalSiteId: string | null;
+};
 
 export type WasteRequest = {
     id: string;
@@ -29,9 +41,6 @@ export type WasteRequest = {
     requesterPhone: string;
     isPublicUtility: boolean;
     nuapCode: string | null;
-    wasteTypeId: string;
-    approximateQuantity: number;
-    measurementUnitId: string;
     requiresTransport: boolean;
     vehicleTypeId: string | null;
     pickupAddress: string | null;
@@ -41,10 +50,13 @@ export type WasteRequest = {
     paymentTerms: WasteRequestPaymentTerms;
     creditStudyAuthorized: boolean;
     clientId: string | null;
-    tariffId: string | null;
+    items: WasteRequestItem[];
     tariffValue: number | null;
     carteraHasOverdue: boolean | null;
     carteraCheckedAt: string | null;
+    pendienteDeProgramacion: boolean;
+    closureReason: WasteRequestClosureReason | null;
+    docsPendientes?: boolean;
     statusReason: string | null;
     statusChangedAt: string | null;
     statusChangedBy: string | null;
@@ -66,11 +78,6 @@ export type WasteRequestDocument = {
     uploadedAt: string;
 };
 
-// Anonymous (PUBLIC channel) precheck result omits clientId/name/figures;
-// "known/unknown" is the minimum the flow already reveals by branching on
-// documents. existingClient is only ever populated for the INTERNAL channel
-// (authenticated analyst) — never send client PII through the anonymous
-// public endpoint, or a document number becomes an enumeration vector.
 export type WasteRequestPrecheckResult = {
     isNewClient: boolean;
     hasOverdue: boolean;
@@ -88,4 +95,10 @@ export type WasteRequestDraftCreated = {
     id: string;
     token: string;
     expiresAt: string;
+};
+
+export type WasteTypeCatalog = {
+    treatments: Treatment[];
+    tariffs: SelectableTariff[];
+    disposalSite: { id: string; name: string; code: string } | null;
 };

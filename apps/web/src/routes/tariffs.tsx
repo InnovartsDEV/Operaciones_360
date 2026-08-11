@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { Tariff, TariffStatus } from '@repo/shared';
+import type { Tariff, TariffStatus, TreatmentWithWasteTypeIds } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,6 +13,7 @@ import { useParametersForType } from '../lib/waste-request-catalogs';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TariffForm, tariffsQueryKey } from '../components/forms/TariffForm';
+import { treatmentsQueryKey } from '../components/forms/TreatmentForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -69,6 +70,10 @@ function TariffsPage() {
     const total = data?.total ?? 0;
 
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const treatments = useQuery({
+        queryKey: treatmentsQueryKey,
+        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+    });
 
     const [editingTariff, setEditingTariff] = useState<Tariff | null>(null);
     const [showForm, setShowForm] = useState(false);
@@ -110,11 +115,10 @@ function TariffsPage() {
                 accessorKey: 'name',
                 header: 'Nombre',
                 cell: ({ row }) => (
-                    <span className="block max-w-[220px] truncate font-medium" title={row.original.name}>
+                    <span className="block max-w-55 truncate font-medium" title={row.original.name}>
                         {row.original.name}
                     </span>
                 ),
-                meta: { filterPlaceholder: 'Filtrar nombre…' },
             },
             {
                 accessorKey: 'value',
@@ -132,6 +136,17 @@ function TariffsPage() {
                 cell: ({ row }) => {
                     const id = row.original.vehicleTypeId;
                     const name = id ? (vehicleTypes.data?.find((p) => p.id === id)?.name ?? id) : '—';
+                    return <span className="text-muted-foreground">{name}</span>;
+                },
+            },
+            {
+                accessorKey: 'tratamientoId',
+                header: 'Tratamiento',
+                cell: ({ row }) => {
+                    const id = row.original.tratamientoId;
+                    const name = id
+                        ? (treatments.data?.find((t) => t.id === id)?.name ?? id)
+                        : '—';
                     return <span className="text-muted-foreground">{name}</span>;
                 },
             },
@@ -168,16 +183,6 @@ function TariffsPage() {
                         <Badge variant={STATUS_VARIANT[tariff.status]}>{STATUS_LABEL[tariff.status]}</Badge>
                     );
                 },
-                filterFn: (row, _columnId, value: string) => row.original.status === value,
-                meta: {
-                    filterType: 'select',
-                    filterPlaceholder: 'Todos',
-                    filterOptions: [
-                        { label: 'Activa', value: 'ACTIVA' },
-                        { label: 'Inactiva', value: 'INACTIVA' },
-                        { label: 'Vencida', value: 'VENCIDA' },
-                    ],
-                },
             },
             {
                 id: 'actions',
@@ -205,7 +210,7 @@ function TariffsPage() {
                 ),
             },
         ],
-        [can, toggleStatus, vehicleTypes.data],
+        [can, toggleStatus, vehicleTypes.data, treatments.data],
     );
 
     return (
@@ -251,7 +256,8 @@ function TariffsPage() {
                 <DataTable
                     columns={columns}
                     data={tariffs}
-                    emptyMessage={`Ninguna tarifa coincide con los filtros (${total} en total).`}
+                    enableColumnFilters={false}
+                    emptyMessage={`No hay tarifas para mostrar (${total} en total).`}
                 />
             )}
 

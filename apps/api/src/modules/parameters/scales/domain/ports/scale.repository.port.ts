@@ -9,7 +9,5 @@ export interface ScaleRepositoryPort {
   findById(id: string): Promise<Scale | null>;
   findByCode(organizationId: string, code: string): Promise<Scale | null>;
   update(id: string, dto: UpdateScale): Promise<Scale>;
-  // Soft delete: sets deletedAt and returns the updated entity — rows are
-  // never hard-deleted.
   remove(id: string): Promise<Scale>;
 }

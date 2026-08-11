@@ -1,5 +1,8 @@
 import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
-import type { DisposalSite } from '../entities/disposal-site.entity';
+import type {
+  DisposalSite,
+  DisposalSiteWasteTypeLink,
+} from '../entities/disposal-site.entity';
 
 export const DISPOSAL_SITE_REPOSITORY = Symbol('DISPOSAL_SITE_REPOSITORY');
 
@@ -15,7 +18,8 @@ export interface DisposalSiteRepositoryPort {
     code: string,
   ): Promise<DisposalSite | null>;
   update(id: string, dto: UpdateDisposalSite): Promise<DisposalSite>;
-  // Soft delete: sets deletedAt and returns the updated entity — rows are
-  // never hard-deleted.
   remove(id: string): Promise<DisposalSite>;
+  listWasteTypes(id: string): Promise<DisposalSiteWasteTypeLink[]>;
+  assignWasteType(id: string, wasteTypeId: string): Promise<void>;
+  unassignWasteType(id: string, wasteTypeId: string): Promise<void>;
 }

@@ -1,22 +1,38 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import { motion } from 'motion/react';
 import {
+    WASTE_REQUEST_CLOSURE_REASON_LABEL,
+    WASTE_REQUEST_STATUS_LABEL,
     WASTE_REQUEST_STATUS_TRANSITIONS,
-    type Tariff,
+    WASTE_REQUEST_STATUS_VARIANT,
     type WasteRequest,
     type WasteRequestDocument,
     type WasteRequestStatus,
 } from '@repo/shared';
-import { Plus, AlertCircle, Download, Truck, Settings, FileUp, CheckCircle2, Columns3, Trash2 } from 'lucide-react';
+import {
+    Plus,
+    AlertCircle,
+    Download,
+    Truck,
+    Settings,
+    FileUp,
+    CheckCircle2,
+    Columns3,
+    Trash2,
+    CalendarCheck,
+    Eye,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import { AppLayout } from '../components/AppLayout';
-import { WasteRequestForm, wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
+import { DataTable } from '../components/data-table';
+import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -28,6 +44,14 @@ import { Card } from '../components/ui/card';
 import { fadeUp, staggerContainer } from '../lib/motion';
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '../components/ui/select';
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -54,53 +78,16 @@ export const Route = createFileRoute('/waste-requests')({
     component: WasteRequestsPage,
 });
 
-// Fixed left-to-right progression of the kanban board — mirrors how a
-// request actually moves (RN-04/RN-06), not alphabetical or DB order.
 const STATUS_COLUMNS: WasteRequestStatus[] = [
     'PENDIENTE',
-    'PROGRAMADA',
-    'PENDIENTE_VALIDACION_CARTERA',
-    'RETENIDA_CARTERA',
-    'PENDIENTE_VALIDACION_CLIENTE',
+    'BLOQUEADA',
     'PENDIENTE_COTIZACION',
     'COTIZADA',
-    'ACEPTADA_CLIENTE',
-    'RECHAZADA_CLIENTE',
+    'PROGRAMADA',
+    'CERRADA',
 ];
 
-const STATUS_LABEL: Record<WasteRequestStatus, string> = {
-    PENDIENTE: 'Pendiente',
-    PROGRAMADA: 'Programada',
-    PENDIENTE_VALIDACION_CARTERA: 'Pendiente validación cartera',
-    RETENIDA_CARTERA: 'Retenida por cartera',
-    PENDIENTE_VALIDACION_CLIENTE: 'Pendiente validación de cliente',
-    PENDIENTE_COTIZACION: 'Pendiente cotización',
-    COTIZADA: 'Cotizada',
-    ACEPTADA_CLIENTE: 'Aceptada por el cliente',
-    RECHAZADA_CLIENTE: 'Rechazada por el cliente',
-};
-
-const STATUS_VARIANT: Record<WasteRequestStatus, 'secondary' | 'default' | 'outline' | 'destructive'> = {
-    PENDIENTE: 'secondary',
-    PROGRAMADA: 'default',
-    PENDIENTE_VALIDACION_CARTERA: 'outline',
-    RETENIDA_CARTERA: 'destructive',
-    PENDIENTE_VALIDACION_CLIENTE: 'outline',
-    PENDIENTE_COTIZACION: 'secondary',
-    COTIZADA: 'default',
-    ACEPTADA_CLIENTE: 'default',
-    RECHAZADA_CLIENTE: 'destructive',
-};
-
-// Exception statuses (blocked/terminal-negative) are hidden by default so
-// the board fits without horizontal scroll for the common happy path —
-// still reachable via the column toggle, never deleted from STATUS_COLUMNS.
-const DEFAULT_HIDDEN_STATUSES: WasteRequestStatus[] = [
-    'PENDIENTE_VALIDACION_CARTERA',
-    'RETENIDA_CARTERA',
-    'PENDIENTE_VALIDACION_CLIENTE',
-    'RECHAZADA_CLIENTE',
-];
+const DEFAULT_HIDDEN_STATUSES: WasteRequestStatus[] = ['BLOQUEADA', 'CERRADA'];
 
 const HIDDEN_COLUMNS_STORAGE_KEY = 'waste-requests-kanban-hidden-columns';
 
@@ -115,10 +102,19 @@ function loadHiddenColumns(): Set<WasteRequestStatus> {
     }
 }
 
-// The board shows every matching request grouped by column rather than a
-// paginated list — high enough to cover normal volume without a second
-// fetch; a column-level "load more" can replace this if it's ever hit.
 const BOARD_LIMIT = 200;
+
+const STATUS_FILTER_ALL = '__ALL__';
+
+type StatusFilterValue = WasteRequestStatus | typeof STATUS_FILTER_ALL;
+
+const STATUS_FILTER_OPTIONS: { label: string; value: StatusFilterValue }[] = [
+    { label: 'Todos los estados', value: STATUS_FILTER_ALL },
+    ...STATUS_COLUMNS.map((status) => ({
+        label: WASTE_REQUEST_STATUS_LABEL[status],
+        value: status as StatusFilterValue,
+    })),
+];
 
 type WasteRequestsResponse = { items: WasteRequest[]; total: number };
 
@@ -128,10 +124,34 @@ const currencyFormatter = new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 0,
 });
 
+function buildListPath(search: string, statusFilter: StatusFilterValue) {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
+    const qs = params.toString();
+    return `/api/waste-requests${qs ? `?${qs}` : ''}`;
+}
+
+function buildBoardPath(search: string) {
+    const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+    return `/api/waste-requests?limit=${BOARD_LIMIT}${qs ? `&${qs.slice(1)}` : ''}`;
+}
+
+function buildExportPath(search: string, statusFilter: StatusFilterValue) {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
+    const qs = params.toString();
+    return `${import.meta.env.VITE_API_URL}/api/waste-requests/export${qs ? `?${qs}` : ''}`;
+}
+
 function WasteRequestsPage() {
     const { can } = usePermissions();
+    const [tab, setTab] = useState<'tablero' | 'listado'>('tablero');
     const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState<StatusFilterValue>(STATUS_FILTER_ALL);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestStatus>>(loadHiddenColumns);
+    const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
 
     useEffect(() => {
         localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify([...hiddenStatuses]));
@@ -146,67 +166,72 @@ function WasteRequestsPage() {
         });
     }
 
-    const { data, isPending, error } = useQuery({
-        queryKey: [...wasteRequestsQueryKey, search],
-        queryFn: () =>
-            apiClient.get<WasteRequestsResponse>(
-                `/api/waste-requests?limit=${BOARD_LIMIT}` +
-                    (search ? `&search=${encodeURIComponent(search)}` : ''),
-            ),
-    });
-
     const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
     const wasteTypeName = (id: string) => wasteTypes.data?.find((p) => p.id === id)?.name ?? id;
+    const wasteTypesName = (wr: WasteRequest) =>
+        wr.items.map((item) => wasteTypeName(item.wasteTypeId)).join(', ') ||
+        'Sin residuos';
 
-    const requests = data?.items;
+
+    const boardQuery = useQuery({
+        queryKey: [...wasteRequestsQueryKey, 'board', search],
+        queryFn: () => apiClient.get<WasteRequestsResponse>(buildBoardPath(search)),
+        enabled: tab === 'tablero',
+    });
+
+    const listQuery = useQuery({
+        queryKey: [...wasteRequestsQueryKey, 'list', search, statusFilter],
+        queryFn: () => apiClient.get<WasteRequestsResponse>(buildListPath(search, statusFilter)),
+        enabled: tab === 'listado',
+    });
+
+    const boardRequests = boardQuery.data?.items;
+    const listRequests = listQuery.data?.items;
+    const listTotal = listQuery.data?.total ?? 0;
 
     const hiddenWithRequests = STATUS_COLUMNS.filter(
-        (status) => hiddenStatuses.has(status) && requests?.some((wr) => wr.status === status),
+        (status) => hiddenStatuses.has(status) && boardRequests?.some((wr) => wr.status === status),
     );
     const visibleColumns = STATUS_COLUMNS.filter((status) => !hiddenStatuses.has(status));
-
-    const [showForm, setShowForm] = useState(false);
-    const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Solicitudes de recolección' }]}>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Solicitudes de recolección</h1>
                 <div className="flex items-center gap-2">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="sm">
-                                <Columns3 />
-                                Columnas
-                                {hiddenStatuses.size > 0 && (
-                                    <Badge variant="secondary" className="ml-1">
-                                        {hiddenStatuses.size} ocultas
-                                    </Badge>
-                                )}
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64">
-                            <DropdownMenuLabel>Estados visibles</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            {STATUS_COLUMNS.map((status) => (
-                                <DropdownMenuCheckboxItem
-                                    key={status}
-                                    checked={!hiddenStatuses.has(status)}
-                                    onSelect={(e) => e.preventDefault()}
-                                    onCheckedChange={() => toggleStatus(status)}
-                                >
-                                    {STATUS_LABEL[status]}
-                                </DropdownMenuCheckboxItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    {tab === 'tablero' && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="sm">
+                                    <Columns3 />
+                                    Columnas
+                                    {hiddenStatuses.size > 0 && (
+                                        <Badge variant="secondary" className="ml-1">
+                                            {hiddenStatuses.size} ocultas
+                                        </Badge>
+                                    )}
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-64">
+                                <DropdownMenuLabel>Estados visibles</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                {STATUS_COLUMNS.map((status) => (
+                                    <DropdownMenuCheckboxItem
+                                        key={status}
+                                        checked={!hiddenStatuses.has(status)}
+                                        onSelect={(e) => e.preventDefault()}
+                                        onCheckedChange={() => toggleStatus(status)}
+                                    >
+                                        {WASTE_REQUEST_STATUS_LABEL[status]}
+                                    </DropdownMenuCheckboxItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
                     {can('wasteRequest', 'export') && (
                         <Button variant="outline" size="sm" asChild>
                             <a
-                                href={
-                                    `${import.meta.env.VITE_API_URL}/api/waste-requests/export` +
-                                    (search ? `?search=${encodeURIComponent(search)}` : '')
-                                }
+                                href={buildExportPath(search, statusFilter)}
                                 target="_blank"
                                 rel="noreferrer"
                             >
@@ -223,139 +248,188 @@ function WasteRequestsPage() {
                         </Button>
                     )}
                     {can('wasteRequest', 'create') && (
-                        <Button onClick={() => setShowForm(true)}>
-                            <Plus />
-                            Nueva solicitud
+                        <Button asChild>
+                            <Link to="/waste-requests/new">
+                                <Plus />
+                                Nueva solicitud
+                            </Link>
                         </Button>
                     )}
                 </div>
             </div>
 
-            <div className="grid max-w-xs gap-2">
-                <Label htmlFor="filter-search">Buscar por folio o solicitante</Label>
-                <Input
-                    id="filter-search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Ej. RCH-00001"
-                />
-            </div>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as 'tablero' | 'listado')}>
+                <TabsList variant={"line"}>
+                    <TabsTrigger value="tablero">Tablero</TabsTrigger>
+                    <TabsTrigger value="listado">Listado</TabsTrigger>
+                </TabsList>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-2xl">
-                    <WasteRequestForm onDone={() => setShowForm(false)} />
-                </DialogContent>
-            </Dialog>
+                <TabsContent value="tablero" className="flex flex-col gap-4 py-2">
+                    <div className="grid max-w-xs gap-2">
+                        <Label htmlFor="filter-search-board">Buscar por folio o solicitante</Label>
+                        <Input
+                            id="filter-search-board"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Ej. RCH-00001"
+                        />
+                    </div>
 
-            {error && (
-                <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudieron cargar las solicitudes.'}
-                    </AlertDescription>
-                </Alert>
-            )}
+                    {boardQuery.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(boardQuery.error as ApiError).message ?? 'No se pudieron cargar las solicitudes.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
 
-            {isPending && (
-                <div className="flex gap-4">
-                    <Skeleton className="h-96 w-72 shrink-0" />
-                    <Skeleton className="h-96 w-72 shrink-0" />
-                    <Skeleton className="h-96 w-72 shrink-0" />
-                    <Skeleton className="h-96 w-72 shrink-0" />
-                </div>
-            )}
+                    {boardQuery.isPending && (
+                        <div className="flex gap-4">
+                            <Skeleton className="h-96 w-72 shrink-0" />
+                            <Skeleton className="h-96 w-72 shrink-0" />
+                            <Skeleton className="h-96 w-72 shrink-0" />
+                            <Skeleton className="h-96 w-72 shrink-0" />
+                        </div>
+                    )}
 
-            {!isPending && (!requests || requests.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    {search ? 'Ninguna solicitud coincide con la búsqueda.' : 'Todavía no hay solicitudes.'}
-                </p>
-            )}
+                    {!boardQuery.isPending && (!boardRequests || boardRequests.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            {search ? 'Ninguna solicitud coincide con la búsqueda.' : 'Todavía no hay solicitudes.'}
+                        </p>
+                    )}
 
-            {hiddenWithRequests.length > 0 && (
-                <Alert>
-                    <AlertCircle />
-                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                            {hiddenWithRequests.length === 1
-                                ? `Hay solicitudes en "${STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
-                                : `Hay solicitudes en ${hiddenWithRequests.length} estados ocultos.`}
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                                setHiddenStatuses((prev) => {
-                                    const next = new Set(prev);
-                                    hiddenWithRequests.forEach((s) => next.delete(s));
-                                    return next;
-                                })
-                            }
-                        >
-                            Mostrar
-                        </Button>
-                    </AlertDescription>
-                </Alert>
-            )}
-
-            {!!requests?.length && (
-                <div className="flex flex-1 gap-4 overflow-x-auto pb-2">
-                    {visibleColumns.map((status) => {
-                        const columnRequests = requests.filter((wr) => wr.status === status);
-                        return (
-                            <div key={status} className="flex w-72 shrink-0 flex-col gap-3">
-                                <div className="flex items-center justify-between px-1">
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>
-                                    </div>
-                                    <span className="text-xs text-muted-foreground">{columnRequests.length}</span>
-                                </div>
-                                <motion.div
-                                    variants={staggerContainer}
-                                    initial="hidden"
-                                    animate="visible"
-                                    className="flex flex-col gap-2 overflow-y-auto rounded-lg bg-muted/30 p-2"
-                                    style={{ minHeight: '4rem' }}
+                    {hiddenWithRequests.length > 0 && (
+                        <Alert>
+                            <AlertCircle />
+                            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                    {hiddenWithRequests.length === 1
+                                        ? `Hay solicitudes en "${WASTE_REQUEST_STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
+                                        : `Hay solicitudes en ${hiddenWithRequests.length} estados ocultos.`}
+                                </span>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        setHiddenStatuses((prev) => {
+                                            const next = new Set(prev);
+                                            hiddenWithRequests.forEach((s) => next.delete(s));
+                                            return next;
+                                        })
+                                    }
                                 >
-                                    {columnRequests.length === 0 && (
-                                        <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                                            Sin solicitudes
-                                        </p>
-                                    )}
-                                    {columnRequests.map((wr) => (
-                                        <motion.div key={wr.id} variants={fadeUp}>
-                                            <Card
-                                                size="sm"
-                                                role="button"
-                                                tabIndex={0}
-                                                onClick={() => setDetailTarget(wr)}
-                                                onKeyDown={(e) => e.key === 'Enter' && setDetailTarget(wr)}
-                                                className="cursor-pointer gap-2 px-3 transition-colors hover:bg-muted"
-                                            >
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="font-mono text-xs text-muted-foreground">{wr.folio}</span>
-                                                    {wr.requiresTransport && (
-                                                        <Truck className="size-3.5 text-muted-foreground" />
-                                                    )}
-                                                </div>
-                                                <p className="text-sm font-medium text-foreground">{wr.requesterName}</p>
-                                                <p className="text-xs text-muted-foreground">{wasteTypeName(wr.wasteTypeId)}</p>
-                                                {wr.tariffValue !== null && (
-                                                    <p className="text-xs font-medium text-foreground">
-                                                        {currencyFormatter.format(wr.tariffValue)}
-                                                    </p>
-                                                )}
-                                                <p className="text-xs text-muted-foreground">
-                                                    {new Date(wr.submittedAt).toLocaleDateString('es-CO')}
+                                    Mostrar
+                                </Button>
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {!!boardRequests?.length && (
+                        <div className="flex flex-1 gap-4 overflow-x-auto pb-2">
+                            {visibleColumns.map((status) => {
+                                const columnRequests = boardRequests.filter((wr) => wr.status === status);
+                                return (
+                                    <div key={status} className="flex w-72 shrink-0 flex-col gap-3">
+                                        <div className="flex items-center justify-between px-1">
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant={WASTE_REQUEST_STATUS_VARIANT[status]}>{WASTE_REQUEST_STATUS_LABEL[status]}</Badge>
+                                            </div>
+                                            <span className="text-xs text-muted-foreground">{columnRequests.length}</span>
+                                        </div>
+                                        <motion.div
+                                            variants={staggerContainer}
+                                            initial="hidden"
+                                            animate="visible"
+                                            className="flex flex-col gap-2 overflow-y-auto rounded-lg bg-muted/30 p-2"
+                                            style={{ minHeight: '4rem' }}
+                                        >
+                                            {columnRequests.length === 0 && (
+                                                <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+                                                    Sin solicitudes
                                                 </p>
-                                            </Card>
+                                            )}
+                                            {columnRequests.map((wr) => (
+                                                <motion.div key={wr.id} variants={fadeUp}>
+                                                    <Card
+                                                        size="sm"
+                                                        role="button"
+                                                        tabIndex={0}
+                                                        onClick={() => setDetailTarget(wr)}
+                                                        onKeyDown={(e) => e.key === 'Enter' && setDetailTarget(wr)}
+                                                        className="cursor-pointer gap-2 px-3 transition-colors hover:bg-muted"
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="font-mono text-xs text-muted-foreground">{wr.folio}</span>
+                                                            {wr.requiresTransport && (
+                                                                <Truck className="size-3.5 text-muted-foreground" />
+                                                            )}
+                                                        </div>
+                                                        <p className="text-sm font-medium text-foreground">{wr.requesterName}</p>
+                                                        <p className="text-xs text-muted-foreground">{wasteTypesName(wr)}</p>
+                                                        {wr.tariffValue !== null && (
+                                                            <p className="text-xs font-medium text-foreground">
+                                                                {currencyFormatter.format(wr.tariffValue)}
+                                                            </p>
+                                                        )}
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {new Date(wr.submittedAt).toLocaleDateString('es-CO')}
+                                                        </p>
+                                                        <WasteRequestFlags wasteRequest={wr} />
+                                                    </Card>
+                                                </motion.div>
+                                            ))}
                                         </motion.div>
-                                    ))}
-                                </motion.div>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </TabsContent>
+
+                <TabsContent value="listado" className="flex flex-col gap-4 py-2">
+                    <WasteRequestsListFilters
+                        search={search}
+                        onSearchChange={setSearch}
+                        statusFilter={statusFilter}
+                        onStatusFilterChange={setStatusFilter}
+                    />
+
+                    {listQuery.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(listQuery.error as ApiError).message ?? 'No se pudieron cargar las solicitudes.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {listQuery.isPending && (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    )}
+
+                    {!listQuery.isPending && (!listRequests || listRequests.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            {search || statusFilter !== STATUS_FILTER_ALL
+                                ? 'Ninguna solicitud coincide con los filtros.'
+                                : 'Todavía no hay solicitudes.'}
+                        </p>
+                    )}
+
+                    {!!listRequests?.length && (
+                        <WasteRequestsTable
+                            requests={listRequests}
+                            wasteTypesName={wasteTypesName}
+                            onOpenDetail={(wr) => setDetailTarget(wr)}
+                            emptyMessage={`No hay solicitudes para mostrar (${listTotal} en total).`}
+                        />
+                    )}
+                </TabsContent>
+            </Tabs>
 
             <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
                 <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
@@ -368,6 +442,158 @@ function WasteRequestsPage() {
                 </SheetContent>
             </Sheet>
         </AppLayout>
+    );
+}
+
+function WasteRequestsListFilters({
+    search,
+    onSearchChange,
+    statusFilter,
+    onStatusFilterChange,
+}: {
+    search: string;
+    onSearchChange: (value: string) => void;
+    statusFilter: StatusFilterValue;
+    onStatusFilterChange: (value: StatusFilterValue) => void;
+}) {
+    return (
+        <div className="flex flex-wrap items-end gap-4">
+            <div className="grid max-w-xs grow gap-2">
+                <Label htmlFor="filter-search-list">Buscar por folio o solicitante</Label>
+                <Input
+                    id="filter-search-list"
+                    value={search}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="Ej. RCH-00001"
+                />
+            </div>
+            <div className="grid w-56 gap-2">
+                <Label htmlFor="filter-status">Estado</Label>
+                <Select
+                    value={statusFilter}
+                    onValueChange={(v) => onStatusFilterChange(v as StatusFilterValue)}
+                >
+                    <SelectTrigger id="filter-status" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {STATUS_FILTER_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+        </div>
+    );
+}
+
+function WasteRequestsTable({
+    requests,
+    wasteTypesName,
+    onOpenDetail,
+    emptyMessage,
+}: {
+    requests: WasteRequest[];
+    wasteTypesName: (wr: WasteRequest) => string;
+    onOpenDetail: (wr: WasteRequest) => void;
+    emptyMessage: string;
+}) {
+    const { can } = usePermissions();
+
+    const columns = useMemo<ColumnDef<WasteRequest>[]>(() => {
+        return [
+            {
+                accessorKey: 'folio',
+                header: 'Folio',
+                cell: ({ row }) => (
+                    <span className="font-mono text-xs">{row.original.folio}</span>
+                ),
+            },
+            {
+                accessorKey: 'requesterName',
+                header: 'Solicitante',
+                cell: ({ row }) => (
+                    <span className="block max-w-55 truncate font-medium" title={row.original.requesterName}>
+                        {row.original.requesterName}
+                    </span>
+                ),
+            },
+            {
+                id: 'wasteTypes',
+                header: 'Tipo de residuo',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">{wasteTypesName(row.original)}</span>
+                ),
+            },            {
+                accessorKey: 'tariffValue',
+                header: 'Tarifa',
+                cell: ({ row }) =>
+                    row.original.tariffValue !== null
+                        ? currencyFormatter.format(row.original.tariffValue)
+                        : '—',
+            },
+            {
+                accessorKey: 'status',
+                header: 'Estado',
+                cell: ({ row }) => (
+                    <Badge variant={WASTE_REQUEST_STATUS_VARIANT[row.original.status]}>
+                        {WASTE_REQUEST_STATUS_LABEL[row.original.status]}
+                    </Badge>
+                ),
+            },
+            {
+                accessorKey: 'submittedAt',
+                header: 'Creada',
+                cell: ({ row }) => new Date(row.original.submittedAt).toLocaleDateString('es-CO'),
+            },
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                cell: ({ row }) => (
+                    <div className="flex items-center justify-end gap-1">
+                        {can('wasteRequest', 'read') && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => onOpenDetail(row.original)}
+                            >
+                                <Eye />
+                                <span className="sr-only">Ver detalle</span>
+                            </Button>
+                        )}
+                    </div>
+                ),
+            },
+        ];
+    }, [can, wasteTypesName, onOpenDetail]);
+
+    return (
+        <DataTable
+            columns={columns}
+            data={requests}
+            enableColumnFilters={false}
+            emptyMessage={emptyMessage}
+        />
+    );
+}
+
+function WasteRequestFlags({ wasteRequest: wr }: { wasteRequest: WasteRequest }) {
+    return (
+        <div className="flex flex-wrap gap-1">
+            <Badge variant="outline">{wr.clientId ? 'Existente' : 'Nuevo'}</Badge>
+            {wr.carteraHasOverdue === true && <Badge variant="destructive">Cartera</Badge>}
+            {wr.docsPendientes && <Badge variant="destructive">Docs pendientes</Badge>}
+            {wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && (
+                <Badge variant="secondary">Pendiente de programación</Badge>
+            )}
+            {wr.status === 'CERRADA' && wr.closureReason && (
+                <Badge variant={wr.closureReason === 'RECHAZADA' ? 'destructive' : 'outline'}>
+                    {WASTE_REQUEST_CLOSURE_REASON_LABEL[wr.closureReason]}
+                </Badge>
+            )}
+        </div>
     );
 }
 
@@ -396,7 +622,7 @@ function WasteRequestDetail({
         onSuccess: async (result) => {
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
             await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequestId] });
-            if (result.status === 'PENDIENTE_VALIDACION_CLIENTE') {
+            if (result.clientId === null) {
                 toast.warning('Cliente aún no encontrado en SIESA.');
             } else {
                 toast.success('Cliente validado, la solicitud avanzó.');
@@ -404,6 +630,18 @@ function WasteRequestDetail({
         },
         onError: (error) =>
             toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
+    });
+
+    const confirmScheduling = useMutation({
+        mutationFn: () =>
+            apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}/confirm-scheduling`, {}),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+            await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequestId] });
+            toast.success('Programación confirmada.');
+        },
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo confirmar la programación.'),
     });
 
     const remove = useMutation({
@@ -453,12 +691,6 @@ function WasteRequestDetail({
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
 
-    const { data: tariff } = useQuery({
-        queryKey: ['tariff', wasteRequest?.tariffId],
-        queryFn: () => apiClient.get<Tariff>(`/api/tariffs/${wasteRequest!.tariffId}`),
-        enabled: !!wasteRequest?.tariffId,
-    });
-
     if (!wasteRequest) {
         return (
             <>
@@ -474,21 +706,39 @@ function WasteRequestDetail({
 
     const canChangeStatus =
         can('wasteRequest', 'update') &&
-        (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).length > 0;
+        (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).length > 0 &&
+        !(wasteRequest.status === 'CERRADA' && wasteRequest.closureReason !== 'RECHAZADA');
     const canRevalidateClient =
-        wasteRequest.status === 'PENDIENTE_VALIDACION_CLIENTE' &&
+        wasteRequest.status === 'BLOQUEADA' &&
+        wasteRequest.clientId === null &&
         can('wasteRequest', 'validateClient');
     const canUploadQuote =
         wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'update');
+    const canConfirmScheduling =
+        wasteRequest.status === 'PROGRAMADA' &&
+        wasteRequest.pendienteDeProgramacion &&
+        can('wasteRequest', 'update');
 
     return (
         <>
             <SheetHeader>
                 <SheetTitle>{wasteRequest.folio}</SheetTitle>
                 <SheetDescription className="flex flex-wrap items-center gap-2">
-                    <Badge variant={STATUS_VARIANT[wasteRequest.status]}>
-                        {STATUS_LABEL[wasteRequest.status]}
+                    <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
+                        {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
                     </Badge>
+                    <WasteRequestFlags wasteRequest={wasteRequest} />
+                    {canConfirmScheduling && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => confirmScheduling.mutate()}
+                            disabled={confirmScheduling.isPending}
+                        >
+                            <CalendarCheck />
+                            {confirmScheduling.isPending ? 'Confirmando…' : 'Confirmar programación'}
+                        </Button>
+                    )}
                     {canChangeStatus && (
                         <Button size="sm" variant="outline" onClick={() => setShowStatusForm(true)}>
                             Cambiar estado
@@ -560,12 +810,29 @@ function WasteRequestDetail({
                     )}
                 </DetailSection>
 
-                <DetailSection title="Residuo">
-                    <DetailRow label="Tipo de residuo" value={nameById(wasteTypes.data, wasteRequest.wasteTypeId)} />
-                    <DetailRow
-                        label="Cantidad aproximada"
-                        value={`${wasteRequest.approximateQuantity} ${nameById(measurementUnits.data, wasteRequest.measurementUnitId)}`}
-                    />
+                <DetailSection title="Residuos">
+                    <div className="flex flex-col gap-3">
+                        {wasteRequest.items.map((item, index) => (
+                            <div
+                                key={index}
+                                className="flex flex-col gap-1 rounded-lg border border-border p-3"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-sm font-medium text-foreground">
+                                        {nameById(wasteTypes.data, item.wasteTypeId)}
+                                    </span>
+                                    {item.tariffValue !== null && (
+                                        <span className="text-sm font-semibold text-foreground">
+                                            {currencyFormatter.format(item.tariffValue)}
+                                        </span>
+                                    )}
+                                </div>
+                                <span className="text-xs text-muted-foreground">
+                                    {item.approximateQuantity} {nameById(measurementUnits.data, item.measurementUnitId)}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
                     {wasteRequest.vehicleTypeId && (
                         <DetailRow label="Tipo de vehículo" value={nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)} />
                     )}
@@ -573,8 +840,7 @@ function WasteRequestDetail({
 
                 {wasteRequest.tariffValue !== null && (
                     <DetailSection title="Servicio">
-                        <DetailRow label="Tarifa" value={tariff?.name ?? '—'} />
-                        <DetailRow label="Valor" value={currencyFormatter.format(wasteRequest.tariffValue)} />
+                        <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
                     </DetailSection>
                 )}
 

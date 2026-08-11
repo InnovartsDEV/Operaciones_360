@@ -5,9 +5,6 @@ import { apiClient } from './api-client';
 
 export { WASTE_REQUEST_CATALOG_CODES };
 
-// Shared across every catalog lookup on the form — React Query dedupes
-// identical query keys, so this only fires one request no matter how many
-// useParametersForType() calls are made.
 function useParameterType(code: string) {
     const { data: types } = useQuery({
         queryKey: ['parameter-types'],

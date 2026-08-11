@@ -47,8 +47,6 @@ export class PrismaAreaRepository implements AreaRepositoryPort {
 
   remove(id: string): Promise<Area> {
     return this.prisma.$transaction(async (tx) => {
-      // Promote children to root and unassign members so nothing dangles
-      // under a soft-deleted area.
       await tx.area.updateMany({
         where: { parentId: id },
         data: { parentId: null },

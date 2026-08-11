@@ -13,6 +13,7 @@ import {
     Scale,
     Building2,
     Tag,
+    Beaker,
     ClipboardList,
     SlidersHorizontal,
     UserCircle,
@@ -20,9 +21,11 @@ import {
     History,
     UserCog,
     Settings,
+    Palette,
     type LucideIcon,
 } from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
+import { useApplyBranding } from '../lib/org-branding';
 import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
 import { ChatWidget } from './chat/ChatWidget';
@@ -61,6 +64,7 @@ type NavLink = {
     icon: LucideIcon;
     resource?: string;
     superadminOnly?: boolean;
+    adminOnly?: boolean;
 };
 
 type NavGroup = {
@@ -70,7 +74,6 @@ type NavGroup = {
     items: NavLink[];
 };
 
-// Single source for sidebar sections — filter by permission at render time.
 const NAV_GROUPS: NavGroup[] = [
     {
         label: 'Operación',
@@ -83,7 +86,8 @@ const NAV_GROUPS: NavGroup[] = [
             { to: '/scales', label: 'Básculas', icon: Scale, resource: 'scale' },
             { to: '/clients', label: 'Clientes', icon: Building2, resource: 'client' },
             { to: '/tariffs', label: 'Tarifas', icon: Tag, resource: 'tariff' },
-            { to: '/waste-requests', label: 'Solicitudes de recolección', icon: ClipboardList, resource: 'wasteRequest' },
+            { to: '/treatments', label: 'Tratamientos', icon: Beaker, resource: 'treatment' },
+            { to: '/waste-requests', label: 'Solicitudes', icon: ClipboardList, resource: 'wasteRequest' },
             { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
         ],
     },
@@ -95,6 +99,7 @@ const NAV_GROUPS: NavGroup[] = [
             { to: '/members', label: 'Miembros', icon: UserCircle, resource: 'member' },
             { to: '/roles', label: 'Roles', icon: ShieldCheck, resource: 'ac' },
             { to: '/audit-log', label: 'Auditoría', icon: History, resource: 'auditLog' },
+            { to: '/branding', label: 'Apariencia', icon: Palette, adminOnly: true },
         ],
     },
     {
@@ -118,12 +123,17 @@ export function AppLayout({
     breadcrumbs: BreadcrumbSegment[];
 }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
-    const { canAny, isSuperAdmin } = usePermissions();
+    const { canAny, isSuperAdmin, role } = usePermissions();
+    useApplyBranding();
 
     const visibleGroups = NAV_GROUPS.map((group) => ({
         ...group,
         items: group.items.filter((link) => {
             if (link.superadminOnly) return isSuperAdmin;
+            if (link.adminOnly) {
+                const roles = (role ?? '').split(',').map((r) => r.trim());
+                return isSuperAdmin || roles.includes('admin');
+            }
             if (link.resource) return canAny(link.resource);
             return true;
         }),

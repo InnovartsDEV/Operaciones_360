@@ -38,9 +38,6 @@ export class OpenAiLlmAdapter implements LLmPort {
     }
     this.client = new OpenAI({
       apiKey,
-      // Optional: point the OpenAI SDK at a compatible gateway (e.g.
-      // OpenRouter: OPENAI_BASE_URL=https://openrouter.ai/api/v1). Leave unset
-      // to use the OpenAI default endpoint.
       baseURL: config.get<string>('OPENAI_BASE_URL') ?? undefined,
     });
     this.model = config.get<string>('AI_MODEL') ?? 'gpt-4o-mini';

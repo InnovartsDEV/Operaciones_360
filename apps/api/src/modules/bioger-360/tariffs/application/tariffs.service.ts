@@ -15,6 +15,7 @@ import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { ClientsService } from '../../clients/application/clients.service';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import { TreatmentsService } from '../../treatments/application/treatments.service';
 import {
   TARIFF_REPOSITORY,
   type TariffRepositoryPort,
@@ -30,12 +31,19 @@ export class TariffsService {
     private readonly clientsService: ClientsService,
     private readonly parameterTypesService: ParameterTypesService,
     private readonly parametersService: ParametersService,
+    private readonly treatmentsService: TreatmentsService,
   ) {}
 
   async create(organizationId: string, dto: CreateTariff) {
     await this.assertUniqueName(organizationId, dto.name);
     if (dto.vehicleTypeId) {
       await this.assertValidVehicleType(organizationId, dto.vehicleTypeId);
+    }
+    if (dto.wasteTypeId) {
+      await this.assertValidWasteType(organizationId, dto.wasteTypeId);
+    }
+    if (dto.tratamientoId) {
+      await this.assertValidTreatment(organizationId, dto.tratamientoId);
     }
     return this.tariffRepository.create(organizationId, dto);
   }
@@ -72,6 +80,29 @@ export class TariffsService {
     }
   }
 
+  private async assertValidWasteType(
+    organizationId: string,
+    wasteTypeId: string,
+  ) {
+    const types = await this.parameterTypesService.findAll(organizationId);
+    const wasteType = types.find(
+      (t) => t.code === WASTE_REQUEST_CATALOG_CODES.wasteType,
+    );
+    const parameters = wasteType
+      ? await this.parametersService.findAll(organizationId, wasteType.id)
+      : [];
+    if (!parameters.some((p) => p.id === wasteTypeId)) {
+      throw new BadRequestException('Tipo de residuo no válido.');
+    }
+  }
+
+  private async assertValidTreatment(
+    organizationId: string,
+    tratamientoId: string,
+  ) {
+    await this.treatmentsService.findById(tratamientoId, organizationId);
+  }
+
   findAll(
     organizationId: string,
     search?: string,
@@ -105,6 +136,12 @@ export class TariffsService {
     if (dto.vehicleTypeId) {
       await this.assertValidVehicleType(organizationId, dto.vehicleTypeId);
     }
+    if (dto.wasteTypeId) {
+      await this.assertValidWasteType(organizationId, dto.wasteTypeId);
+    }
+    if (dto.tratamientoId) {
+      await this.assertValidTreatment(organizationId, dto.tratamientoId);
+    }
     return this.tariffRepository.update(id, dto);
   }
 
@@ -118,13 +155,33 @@ export class TariffsService {
     return this.tariffRepository.setStatus(id, status);
   }
 
-  // --- Consumed by waste-requests (server-side, never trusts the client) -
-
   findSelectable(organizationId: string, clientId: string | null) {
     return this.tariffRepository.findSelectable(organizationId, clientId);
   }
 
-  // --- Client assignment --------------------------------------------------
+  findSelectableByWasteType(
+    organizationId: string,
+    clientId: string | null,
+    wasteTypeId: string,
+  ) {
+    return this.tariffRepository.findSelectableByWasteType(
+      organizationId,
+      clientId,
+      wasteTypeId,
+    );
+  }
+
+  findSelectableByTreatments(
+    organizationId: string,
+    clientId: string | null,
+    treatmentIds: string[],
+  ) {
+    return this.tariffRepository.findSelectableByTreatments(
+      organizationId,
+      clientId,
+      treatmentIds,
+    );
+  }
 
   async listByClient(clientId: string, organizationId: string) {
     await this.clientsService.findOne(clientId, organizationId);

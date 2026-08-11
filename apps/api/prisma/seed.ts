@@ -53,23 +53,12 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
       },
     ],
   },
-  // Catálogos del formulario de solicitud de recolección (CU-01, bioger-360).
   { code: 'TIPO_DOCUMENTO', name: 'Tipo de Documento', attributeDefinitions: [] },
   {
     code: 'FRECUENCIA_RECOLECCION',
     name: 'Frecuencia de Recolección',
     attributeDefinitions: [],
   },
-  // RN-08: lista de documentos obligatorios para clientes nuevos, editable
-  // por comercial sin desplegar. Provisional al alta: RUT, Cámara de
-  // Comercio, cédula del representante legal, certificación bancaria.
-  // requiredAtIntake distingue "obligatorio al momento de la solicitud"
-  // (default true si se omite) de kinds válidos solo en otras etapas del
-  // flujo, como el documento de cotización subido por comercial más tarde.
-  // supportDocument marca los kinds que el wizard ofrece como carga libre
-  // ("Documentos Soporte" de la tabla de campos del CU) a cualquier
-  // solicitante, sin bloquear el avance — distinto de requiredAtIntake:false
-  // usado por COTIZACION, que nunca se expone al solicitante en el wizard.
   {
     code: 'DOCUMENTO_REQUERIDO',
     name: 'Documento Requerido (cliente nuevo)',
@@ -90,8 +79,6 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
       },
     ],
   },
-  // Downloadable form templates + data-policy link — both store a `url`
-  // attribute; admins edit them from the existing parameters screen.
   {
     code: 'FORMATO_DESCARGABLE',
     name: 'Formato Descargable',

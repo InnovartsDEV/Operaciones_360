@@ -127,8 +127,6 @@ export function createAuth(
           return;
         }
 
-        // PAR-11: minimum password length is configurable via SystemSettings,
-        // enforced wherever a user sets a new password.
         const passwordByPath: Record<string, string | undefined> = {
           '/sign-up/email': (ctx.body as { password?: string })?.password,
           '/change-password': (ctx.body as { newPassword?: string })
@@ -204,9 +202,6 @@ export function createAuth(
         defaultRole: 'user',
         adminRoles: ['superadmin'],
         ac: globalAc,
-        // 'client' is intentionally NOT in adminRoles — it must be a key of
-        // this plugin's roles map (createUser/setRole reject anything else)
-        // but grants zero admin-plugin powers (see clientRole).
         roles: { superadmin: superadminRole, client: clientRole },
       }),
       organization({

@@ -6,6 +6,7 @@ import type {
     WasteRequestDocument,
     WasteRequestDraftCreated,
     WasteRequestPrecheckResult,
+    WasteTypeCatalog,
 } from '@repo/shared';
 import { apiClient } from '../../lib/api-client';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../../lib/waste-request-catalogs';
@@ -15,7 +16,15 @@ import { Skeleton } from '../ui/skeleton';
 
 export const wasteRequestsQueryKey = ['waste-requests'] as const;
 
-export function WasteRequestForm({ onDone }: { onDone: () => void }) {
+export function WasteRequestForm({
+    onDone,
+    chrome = 'dialog',
+    doneLabel,
+}: {
+    onDone: () => void;
+    chrome?: 'dialog' | 'standalone';
+    doneLabel?: string;
+}) {
     const queryClient = useQueryClient();
 
     const documentType = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
@@ -54,6 +63,12 @@ export function WasteRequestForm({ onDone }: { onDone: () => void }) {
                 apiClient.post<WasteRequestPrecheckResult>('/api/waste-requests/precheck', {
                     documentNumber,
                 }),
+            onCatalogByWasteType: (wasteTypeId: string, documentNumber: string) =>
+                apiClient.get<WasteTypeCatalog>(
+                    `/api/waste-requests/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
+                        wasteTypeId,
+                    )}&documentNumber=${encodeURIComponent(documentNumber)}`,
+                ),
             onCreateDraft: (documentNumber: string) =>
                 apiClient.post<WasteRequestDraftCreated>('/api/waste-requests/drafts', {
                     documentNumber,
@@ -87,10 +102,11 @@ export function WasteRequestForm({ onDone }: { onDone: () => void }) {
 
     return (
         <WasteRequestWizard
-            chrome="dialog"
+            chrome={chrome}
             catalogs={catalogs}
             onDone={onDone}
             transport={transport}
+            doneLabel={doneLabel}
         />
     );
 }

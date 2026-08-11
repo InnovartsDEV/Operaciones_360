@@ -1,13 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ClientRespondWasteRequest, WasteRequest, WasteRequestDocument } from '@repo/shared';
+import {
+    WASTE_REQUEST_STATUS_LABEL,
+    WASTE_REQUEST_STATUS_VARIANT,
+    type ClientRespondWasteRequest,
+    type WasteRequest,
+    type WasteRequestDocument,
+} from '@repo/shared';
 import { AlertCircle, ChevronLeft, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { requireClientSession } from '../lib/route-guards';
 import { apiClient, ApiError } from '../lib/api-client';
 import { PortalLayout } from '../components/PortalLayout';
-import { PORTAL_STATUS_LABEL, PORTAL_STATUS_VARIANT } from './portal';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Textarea } from '../components/ui/textarea';
@@ -82,8 +87,8 @@ function PortalDetailPage() {
                 <div className="flex flex-col gap-6">
                     <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-sm text-muted-foreground">{wasteRequest.folio}</span>
-                        <Badge variant={PORTAL_STATUS_VARIANT[wasteRequest.status]}>
-                            {PORTAL_STATUS_LABEL[wasteRequest.status]}
+                        <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
+                            {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
                         </Badge>
                     </div>
 
@@ -94,8 +99,14 @@ function PortalDetailPage() {
                         <Row label="Teléfono" value={wasteRequest.requesterPhone} />
                     </Section>
 
-                    <Section title="Residuo">
-                        <Row label="Cantidad aproximada" value={String(wasteRequest.approximateQuantity)} />
+                    <Section title="Residuos">
+                        {wasteRequest.items.map((item, index) => (
+                            <Row
+                                key={index}
+                                label={`Residuo ${index + 1}`}
+                                value={`${item.approximateQuantity} ${item.measurementUnitId || ''}`.trim()}
+                            />
+                        ))}
                         {wasteRequest.pickupAddress && (
                             <Row label="Dirección de recolección" value={wasteRequest.pickupAddress} />
                         )}
@@ -104,7 +115,7 @@ function PortalDetailPage() {
                     {wasteRequest.tariffValue !== null && (
                         <Section title="Servicio">
                             <Row
-                                label="Valor de la tarifa"
+                                label="Valor total"
                                 value={currencyFormatter.format(wasteRequest.tariffValue)}
                             />
                         </Section>

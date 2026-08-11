@@ -1,5 +1,3 @@
-// Minimal RFC 4180 CSV writer — quotes a field only when it contains a
-// comma, quote, or newline, doubling any embedded quotes.
 function escapeCsvField(value: string): string {
   if (/[",\n\r]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;

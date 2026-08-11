@@ -75,7 +75,6 @@ export class WasteRequestDraftsService {
     if (draft.expiresAt.getTime() < Date.now()) {
       throw new BadRequestException('El borrador ha expirado.');
     }
-    // Public channel always requires the token; internal may omit it (session).
     if (channel === 'PUBLIC') {
       if (!token || token !== draft.token) {
         throw new ForbiddenException('Token de borrador inválido.');
@@ -114,8 +113,6 @@ export class WasteRequestDraftsService {
     );
   }
 
-  // Opportunistic sweep — called on draft creation so abandoned drafts and
-  // their files don't pile up without a separate cron.
   async sweepExpired() {
     const expired = await this.prisma.wasteRequestDraft.findMany({
       where: {

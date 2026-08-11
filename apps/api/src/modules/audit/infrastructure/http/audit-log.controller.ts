@@ -7,10 +7,6 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { AuditLogService } from '../../application/audit-log.service';
 
-// Scoped to session.activeOrganizationId like everything else — a superadmin
-// in support mode sees the target org's log the same way, once they've
-// switched into it (see modules/organizations: grantSupportAccess makes them
-// a real Member there, no special-casing needed here).
 @RequireActiveOrg()
 @Controller('audit-logs')
 export class AuditLogController {

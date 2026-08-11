@@ -7,8 +7,6 @@ import { SkipApiResponse } from '../../../../common/decorators/skip-api-response
 import { AiService } from '../../application/ai.service';
 import { ChatDto } from './dto/chat.dto';
 
-// Streaming chat endpoint (SSE). Response is exempted from the global
-// ApiResponseDto envelope via @SkipApiResponse so the stream isn't corrupted.
 @RequireActiveOrg()
 @Controller('ai')
 export class AiController {

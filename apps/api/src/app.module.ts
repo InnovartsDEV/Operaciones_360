@@ -19,6 +19,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AreasModule } from './modules/areas/areas.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { OrganizationBrandingModule } from './modules/organization-branding/organization-branding.module';
 import { UsersModule } from './modules/users/users.module';
 import { ZonesModule } from './modules/parameters/zones/zones.module';
 import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
@@ -26,6 +27,7 @@ import { ScalesModule } from './modules/parameters/scales/scales.module';
 import { ClientsModule } from './modules/bioger-360/clients/clients.module';
 import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
 import { TariffsModule } from './modules/bioger-360/tariffs/tariffs.module';
+import { TreatmentsModule } from './modules/bioger-360/treatments/treatments.module';
 import { WasteRequestsModule } from './modules/bioger-360/waste-requests/waste-requests.module';
 import { ClientPortalModule } from './modules/bioger-360/client-portal/client-portal.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
@@ -52,6 +54,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     AreasModule,
     RolesModule,
     OrganizationsModule,
+    OrganizationBrandingModule,
     UsersModule,
     ZonesModule,
     DisposalSitesModule,
@@ -59,6 +62,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     ClientsModule,
     SiesaModule,
     TariffsModule,
+    TreatmentsModule,
     WasteRequestsModule,
     ClientPortalModule,
     SystemSettingsModule,

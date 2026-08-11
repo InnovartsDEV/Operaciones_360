@@ -9,6 +9,8 @@ export interface Tariff {
   status: TariffStatus;
   expiresAt: Date | null;
   vehicleTypeId: string | null;
+  wasteTypeId: string | null;
+  tratamientoId: string | null;
   valueUpdatedAt: Date | null;
   deletedAt: Date | null;
   createdAt: Date;

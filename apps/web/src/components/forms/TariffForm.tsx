@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateTariff, Tariff } from '@repo/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CreateTariff, Tariff, TreatmentWithWasteTypeIds } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,6 +12,7 @@ import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { treatmentsQueryKey } from './TreatmentForm';
 
 export const tariffsQueryKey = ['tariffs'] as const;
 
@@ -22,10 +23,10 @@ const emptyForm: CreateTariff = {
     status: 'ACTIVA',
     expiresAt: null,
     vehicleTypeId: null,
+    wasteTypeId: null,
+    tratamientoId: null,
 };
 
-// VENCIDA is derived server-side (read-only) — a tariff shown as VENCIDA is
-// always stored as ACTIVA underneath, so editing it starts from ACTIVA.
 function toForm(tariff: Tariff): CreateTariff {
     return {
         name: tariff.name,
@@ -34,6 +35,8 @@ function toForm(tariff: Tariff): CreateTariff {
         status: tariff.status === 'VENCIDA' ? 'ACTIVA' : tariff.status,
         expiresAt: tariff.expiresAt ? tariff.expiresAt.slice(0, 10) : null,
         vehicleTypeId: tariff.vehicleTypeId,
+        wasteTypeId: tariff.wasteTypeId,
+        tratamientoId: tariff.tratamientoId,
     };
 }
 
@@ -42,6 +45,11 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
     const [form, setForm] = useState<CreateTariff>(tariff ? toForm(tariff) : emptyForm);
 
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const treatments = useQuery({
+        queryKey: treatmentsQueryKey,
+        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+    });
 
     const save = useMutation({
         mutationFn: async () => {
@@ -167,6 +175,59 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
                                 ))}
                             </SelectContent>
                         </Select>
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="tariff-waste-type">Tipo de residuo</Label>
+                        <Select
+                            value={form.wasteTypeId ?? '__none__'}
+                            onValueChange={(value) =>
+                                setForm({ ...form, wasteTypeId: value === '__none__' ? null : value })
+                            }
+                        >
+                            <SelectTrigger id="tariff-waste-type" className="w-full">
+                                <SelectValue placeholder="Todos los tipos de residuo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__none__">Todos los tipos de residuo</SelectItem>
+                                {wasteTypes.data?.map((parameter) => (
+                                    <SelectItem key={parameter.id} value={parameter.id}>
+                                        {parameter.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                            Si se define, la tarifa solo aparece en el formulario al seleccionar este
+                            tipo de residuo. Sin tipo asociado, aplica a todos.
+                        </p>
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="tariff-treatment">Tratamiento</Label>
+                        <Select
+                            value={form.tratamientoId ?? '__none__'}
+                            onValueChange={(value) =>
+                                setForm({
+                                    ...form,
+                                    tratamientoId: value === '__none__' ? null : value,
+                                })
+                            }
+                        >
+                            <SelectTrigger id="tariff-treatment" className="w-full">
+                                <SelectValue placeholder="Todos los tratamientos" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__none__">Todos los tratamientos</SelectItem>
+                                {treatments.data?.map((treatment) => (
+                                    <SelectItem key={treatment.id} value={treatment.id}>
+                                        {treatment.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                            Si se define, la tarifa solo se ofrece en el formulario al seleccionar
+                            este tratamiento. Sin tratamiento asociado, no aparece al elegir uno.
+                        </p>
                     </div>
                 </div>
 

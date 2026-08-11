@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+    WASTE_REQUEST_STATUS_LABEL,
     WASTE_REQUEST_STATUS_TRANSITIONS,
     type UpdateWasteRequestStatus,
     type WasteRequest,
@@ -23,18 +24,6 @@ import {
     SelectValue,
 } from '../ui/select';
 
-const STATUS_LABEL: Record<WasteRequestStatus, string> = {
-    PENDIENTE: 'Pendiente',
-    PROGRAMADA: 'Programada',
-    PENDIENTE_VALIDACION_CARTERA: 'Pendiente validación cartera',
-    RETENIDA_CARTERA: 'Retenida por cartera',
-    PENDIENTE_VALIDACION_CLIENTE: 'Pendiente validación de cliente',
-    PENDIENTE_COTIZACION: 'Pendiente cotización',
-    COTIZADA: 'Cotizada',
-    ACEPTADA_CLIENTE: 'Aceptada por el cliente',
-    RECHAZADA_CLIENTE: 'Rechazada por el cliente',
-};
-
 export function WasteRequestStatusForm({
     wasteRequest,
     onDone,
@@ -43,23 +32,22 @@ export function WasteRequestStatusForm({
     onDone: () => void;
 }) {
     const queryClient = useQueryClient();
-    // Mirrors the backend's SYSTEM_OR_CLIENT_ONLY_STATUSES rejection — these
-    // are never a manual destination, only system logic or the client
-    // (via the portal) assigns them.
-    const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter(
-        (s) =>
-            s !== 'PENDIENTE_VALIDACION_CARTERA' &&
-            s !== 'PENDIENTE_VALIDACION_CLIENTE' &&
-            s !== 'ACEPTADA_CLIENTE' &&
-            s !== 'RECHAZADA_CLIENTE',
-    );
-    const reasonRequired =
-        wasteRequest.status === 'RETENIDA_CARTERA' ||
-        wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA' ||
-        wasteRequest.status === 'RECHAZADA_CLIENTE';
-
     const [status, setStatus] = useState<WasteRequestStatus | ''>('');
     const [reason, setReason] = useState('');
+
+    const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter(
+        (s) =>
+            s !== 'PROGRAMADA' &&
+            !(
+                s === 'PENDIENTE_COTIZACION' &&
+                wasteRequest.status === 'CERRADA' &&
+                wasteRequest.closureReason !== 'RECHAZADA'
+            ),
+    );
+    const reasonRequired =
+        wasteRequest.status === 'BLOQUEADA' ||
+        (wasteRequest.status === 'CERRADA' && wasteRequest.closureReason === 'RECHAZADA') ||
+        status === 'CERRADA';
 
     const save = useMutation({
         mutationFn: () => {
@@ -94,7 +82,7 @@ export function WasteRequestStatusForm({
             <DialogHeader>
                 <DialogTitle>Cambiar estado</DialogTitle>
                 <DialogDescription>
-                    Folio {wasteRequest.folio} — actual: {STATUS_LABEL[wasteRequest.status]}
+                    Folio {wasteRequest.folio} — actual: {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -118,7 +106,7 @@ export function WasteRequestStatusForm({
                         <SelectContent>
                             {destinations.map((s) => (
                                 <SelectItem key={s} value={s}>
-                                    {STATUS_LABEL[s]}
+                                    {WASTE_REQUEST_STATUS_LABEL[s]}
                                 </SelectItem>
                             ))}
                         </SelectContent>

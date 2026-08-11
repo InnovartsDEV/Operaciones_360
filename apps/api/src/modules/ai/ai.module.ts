@@ -12,8 +12,6 @@ import { AiService } from './application/ai.service';
 import { CompanyTools } from './application/tools/company-tools';
 import { PermissionGate } from './application/tools/permission-gate';
 
-// LLM provider behind a port (LLM_PORT) — swap OpenAI for another provider
-// by replacing OpenAiLlmAdapter, the rest of the module stays unchanged.
 @Module({
   imports: [
     AuthModule,

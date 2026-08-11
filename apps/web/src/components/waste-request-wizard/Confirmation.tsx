@@ -1,31 +1,76 @@
 import { motion } from 'motion/react';
 import type { WasteRequest } from '@repo/shared';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, CalendarClock, FileText } from 'lucide-react';
 import { fadeUp } from '../../lib/motion';
+import { Badge } from '../ui/badge';
 import { Alert, AlertDescription } from '../ui/alert';
 
+const dateFormatter = new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
+
 export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
-    const retained = wasteRequest.status === 'RETENIDA_CARTERA';
-    const pendingValidation = wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA';
+    const blocked = wasteRequest.status === 'BLOQUEADA';
+    const retained = blocked && wasteRequest.carteraHasOverdue === true;
+    const pendingValidation = blocked && wasteRequest.clientId === null;
 
     return (
         <motion.div
             variants={fadeUp}
             initial="hidden"
             animate="visible"
-            className="flex flex-col items-center gap-4 py-6 text-center"
+            className="flex flex-col gap-6 py-4"
         >
-            <CheckCircle2 className="size-12 text-primary" />
-            <div className="flex flex-col gap-1">
-                <h2 className="text-lg font-semibold text-foreground">Solicitud registrada</h2>
-                <p className="text-sm text-muted-foreground">
-                    Tu folio es{' '}
-                    <span className="font-mono font-medium text-foreground">{wasteRequest.folio}</span>.
-                    Nuestro equipo comercial se pondrá en contacto para continuar el proceso.
-                </p>
+            <div className="flex flex-col items-center gap-3 text-center">
+                <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <CheckCircle2 className="size-9" />
+                </div>
+                <div className="flex flex-col gap-1">
+                    <h2 className="text-xl font-semibold text-foreground">Solicitud registrada</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Nuestro equipo comercial se pondrá en contacto para continuar el proceso.
+                    </p>
+                </div>
             </div>
+
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-4">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <FileText className="size-4" />
+                        Folio
+                    </span>
+                    <span className="font-mono text-sm font-semibold text-foreground">
+                        {wasteRequest.folio}
+                    </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                        Solicitante
+                    </span>
+                    <span className="truncate text-sm font-medium text-foreground">
+                        {wasteRequest.requesterName}
+                    </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                        Estado
+                    </span>
+                    <Badge variant="outline">{wasteRequest.status}</Badge>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <CalendarClock className="size-4" />
+                        Registrada
+                    </span>
+                    <span className="text-sm text-foreground">
+                        {dateFormatter.format(new Date(wasteRequest.submittedAt))}
+                    </span>
+                </div>
+            </div>
+
             {retained && (
-                <Alert variant="warning" className="text-left">
+                <Alert variant="warning">
                     <AlertTriangle />
                     <AlertDescription>
                         Tu cuenta presenta cartera pendiente. El área comercial revisará tu solicitud
@@ -34,10 +79,10 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                 </Alert>
             )}
             {pendingValidation && (
-                <Alert variant="warning" className="text-left">
+                <Alert variant="warning">
                     <AlertTriangle />
                     <AlertDescription>
-                        No fue posible validar la cartera en este momento. Tu solicitud quedó
+                        No fue posible validar tu información en este momento. Tu solicitud quedó
                         pendiente de validación y será revisada por nuestro equipo.
                     </AlertDescription>
                 </Alert>

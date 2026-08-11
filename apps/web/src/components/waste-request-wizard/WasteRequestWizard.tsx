@@ -1,20 +1,24 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useMutation, useQueries } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { isSupportDocument, RUT_DOCUMENT_CODE, type CreateWasteRequest, type WasteRequest } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import {
+    isSupportDocument,
+    RUT_DOCUMENT_CODE,
+    type CreateWasteRequest,
+    type WasteRequest,
+    type WasteTypeCatalog,
+} from '@repo/shared';
+import { AlertCircle, ClipboardList, FileUp, Package, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '../../lib/api-client';
 import { fadeUp, staggerContainer } from '../../lib/motion';
 import { Button } from '../ui/button';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Stepper, type StepperStep } from './Stepper';
 import { RequesterStep } from './steps/RequesterStep';
 import { WasteDetailStep } from './steps/WasteDetailStep';
-import { TariffStep } from './steps/TariffStep';
-import { TransportStep } from './steps/TransportStep';
 import { AuthorizationsStep } from './steps/AuthorizationsStep';
 import { DocumentsStep } from './DocumentsStep';
 import { Confirmation } from './Confirmation';
@@ -22,20 +26,29 @@ import { FormTemplatesPanel } from './FormTemplatesPanel';
 import { useWasteRequestWizard } from './useWasteRequestWizard';
 import { useWasteRequestPrecheck } from './useWasteRequestPrecheck';
 import { useWasteRequestDraft } from './useWasteRequestDraft';
-import type { Catalogs, WizardTransport } from './types';
+import type { Catalogs, WizardStepId, WizardTransport } from './types';
 
 const EMPTY_KINDS = new Set<string>();
+
+const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
+    requester: ClipboardList,
+    documents: FileUp,
+    wasteDetail: Package,
+    authorizations: ShieldCheck,
+};
 
 export function WasteRequestWizard({
     catalogs,
     onDone,
     chrome,
     transport,
+    doneLabel,
 }: {
     catalogs: Catalogs;
     onDone: () => void;
     chrome: 'dialog' | 'standalone';
     transport: WizardTransport;
+    doneLabel?: string;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
     const [documentNumber, setDocumentNumber] = useState('');
@@ -62,14 +75,91 @@ export function WasteRequestWizard({
         EMPTY_KINDS,
     );
 
-    const setForm = useCallback((next: CreateWasteRequest) => {
-        setWizardForm(next);
-        setDocumentNumber(next.requesterDocumentNumber);
-    }, [setWizardForm]);
 
-    // Every requester reaches "documents" now (obligatorios para cliente
-    // nuevo, soporte libre para cualquiera), so a draft is always created
-    // there — the no-draft create() endpoint is unreachable from the wizard.
+    const setForm = useCallback(
+        (
+            next: CreateWasteRequest | ((prev: CreateWasteRequest) => CreateWasteRequest),
+        ) => {
+            if (typeof next === 'function') {
+                setWizardForm(next);
+                return;
+            }
+            setWizardForm(next);
+            setDocumentNumber(next.requesterDocumentNumber);
+        },
+        [setWizardForm],
+    );
+
+    const requestedWasteTypeIds = useMemo(
+        () =>
+            stepId === 'wasteDetail' && !!documentNumber
+                ? [...new Set(form.items.map((i) => i.wasteTypeId).filter(Boolean))]
+                : [],
+        [stepId, documentNumber, form.items],
+    );
+
+    const catalogQueries = useQueries({
+        queries: requestedWasteTypeIds.map((wasteTypeId) => ({
+            queryKey: ['waste-type-catalog', documentNumber, wasteTypeId],
+            queryFn: () =>
+                transport.onCatalogByWasteType(wasteTypeId, documentNumber),
+            staleTime: 60_000,
+        })),
+    });
+
+    const catalogsByWasteType = useMemo(() => {
+        const map: Record<string, WasteTypeCatalog> = {};
+        requestedWasteTypeIds.forEach((id, index) => {
+            const data = catalogQueries[index]?.data;
+            if (data) map[id] = data;
+        });
+        return map;
+    }, [requestedWasteTypeIds, catalogQueries]);
+
+    const [appliedCatalogs, setAppliedCatalogs] = useState<
+        Record<string, WasteTypeCatalog>
+    >({});
+    const pendingCatalogIds = Object.keys(catalogsByWasteType).filter(
+        (id) => catalogsByWasteType[id] !== appliedCatalogs[id],
+    );
+    if (pendingCatalogIds.length > 0) {
+        setAppliedCatalogs((prev) => {
+            const next = { ...prev };
+            for (const id of pendingCatalogIds) next[id] = catalogsByWasteType[id];
+            return next;
+        });
+        setForm((prev) => {
+            let changed = false;
+            const items = prev.items.map((item) => {
+                const catalog = catalogsByWasteType[item.wasteTypeId];
+                if (!catalog) return item;
+                const next = { ...item };
+                const preferredTreatmentId =
+                    next.treatmentId ??
+                    (catalog.treatments.length > 0 ? catalog.treatments[0].id : null);
+                if (!next.treatmentId && preferredTreatmentId) {
+                    next.treatmentId = preferredTreatmentId;
+                    changed = true;
+                }
+                if (!next.tariffId && preferredTreatmentId) {
+                    const forTreatment = catalog.tariffs.filter(
+                        (t) => t.tratamientoId === preferredTreatmentId,
+                    );
+                    if (forTreatment.length > 0) {
+                        next.tariffId = forTreatment[0].id;
+                        changed = true;
+                    }
+                }
+                if (!next.disposalSiteId && catalog.disposalSite?.id) {
+                    next.disposalSiteId = catalog.disposalSite.id;
+                    changed = true;
+                }
+                return next;
+            });
+            return changed ? { ...prev, items } : prev;
+        });
+    }
+
     const draftEnabled = stepId === 'documents';
 
     const draft = useWasteRequestDraft(
@@ -79,8 +169,6 @@ export function WasteRequestWizard({
         transport.onUploadDraftDocument,
     );
 
-    // Same rule the server enforces in WasteRequestsService.submit: new-client
-    // obligatorios (precheck) plus RUT file whenever requesterRut is declared.
     const requiredDocumentCodes = new Set(precheck.result?.requiredDocumentCodes ?? []);
     if (form.requesterRut?.trim()) requiredDocumentCodes.add(RUT_DOCUMENT_CODE);
 
@@ -112,10 +200,18 @@ export function WasteRequestWizard({
         onClick: index < stepIndex ? () => goTo(index) : undefined,
     }));
 
+    const progress = Math.round((stepIndex / Math.max(1, stepIds.length - 1)) * 100);
+    const StepIcon = STEP_ICONS[stepId];
+
     if (createdRequest && chrome === 'standalone') {
         return (
             <StepChrome chrome={chrome} title="Solicitud registrada">
                 <Confirmation wasteRequest={createdRequest} />
+                {doneLabel && (
+                    <div className="flex justify-center">
+                        <Button onClick={onDone}>{doneLabel}</Button>
+                    </div>
+                )}
             </StepChrome>
         );
     }
@@ -138,6 +234,8 @@ export function WasteRequestWizard({
             title={stepMeta.title}
             description={stepMeta.description}
             stepper={<Stepper steps={steps} />}
+            progress={progress}
+            icon={StepIcon}
             footer={
                 <>
                     {chrome === 'dialog' && (
@@ -206,18 +304,14 @@ export function WasteRequestWizard({
                     />
                 )}
                 {stepId === 'wasteDetail' && (
-                    <WasteDetailStep form={form} setForm={setForm} catalogs={catalogs} />
-                )}
-                {stepId === 'tariff' && (
-                    <TariffStep
+                    <WasteDetailStep
                         form={form}
                         setForm={setForm}
+                        catalogs={catalogs}
                         tariffs={precheck.result?.tariffs ?? []}
-                        vehicleTypes={catalogs.vehicleType}
+                        catalogsByWasteType={catalogsByWasteType}
+                        isCatalogLoading={catalogQueries.some((q) => q.isPending)}
                     />
-                )}
-                {stepId === 'transport' && (
-                    <TransportStep form={form} setForm={setForm} catalogs={catalogs} />
                 )}
                 {stepId === 'authorizations' && (
                     <AuthorizationsStep form={form} setForm={setForm} catalogs={catalogs} />
@@ -232,6 +326,8 @@ function StepChrome({
     title,
     description,
     stepper,
+    progress,
+    icon: Icon,
     footer,
     children,
 }: {
@@ -239,6 +335,8 @@ function StepChrome({
     title: string;
     description?: string;
     stepper?: ReactNode;
+    progress?: number;
+    icon?: typeof ClipboardList;
     footer?: ReactNode;
     children: ReactNode;
 }) {
@@ -257,15 +355,36 @@ function StepChrome({
     }
     return (
         <motion.div variants={staggerContainer} initial="hidden" animate="visible">
-            <Card>
-                <CardHeader>
-                    <CardTitle>{title}</CardTitle>
-                    {description && <CardDescription>{description}</CardDescription>}
-                    {stepper && <div className="pt-2">{stepper}</div>}
+            <Card className="overflow-hidden">
+                <CardHeader className="border-b border-border">
+                    <div className="flex items-start gap-3">
+                        {Icon && (
+                            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                <Icon className="size-5" />
+                            </div>
+                        )}
+                        <div className="flex flex-1 flex-col gap-1">
+                            <CardTitle>{title}</CardTitle>
+                            {description && <CardDescription>{description}</CardDescription>}
+                        </div>
+                    </div>
+                    {stepper && <div className="pt-3">{stepper}</div>}
+                    {typeof progress === 'number' && (
+                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                                className="h-full bg-primary transition-all duration-300"
+                                style={{ width: `${Math.max(4, progress)}%` }}
+                            />
+                        </div>
+                    )}
                 </CardHeader>
-                <CardContent className="flex flex-col gap-6">
+                <CardContent className="flex flex-col gap-6 pt-6">
                     {children}
-                    {footer && <div className="flex items-center justify-end gap-2">{footer}</div>}
+                    {footer && (
+                        <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+                            {footer}
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </motion.div>

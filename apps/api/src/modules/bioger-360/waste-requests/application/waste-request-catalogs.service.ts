@@ -3,10 +3,6 @@ import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
 
-// Assembles exactly the catalogs the CU-01 form needs (and nothing else
-// about the org's parameter configuration) — used by the public,
-// unauthenticated controller in place of the generic /api/parameters
-// endpoint, which requires a session.
 @Injectable()
 export class WasteRequestCatalogsService {
   constructor(
@@ -41,10 +37,6 @@ export class WasteRequestCatalogsService {
     );
   }
 
-  // Documents mandatory at intake (RN-08) — a "requiredAtIntake: false"
-  // attribute (e.g. COTIZACION, uploaded later by comercial) excludes a
-  // catalog code from this list without excluding it from valid document
-  // kinds in general (see documentKindCodes below).
   async requiredDocumentCodes(organizationId: string): Promise<string[]> {
     const catalogs = await this.forOrganization(organizationId);
     return catalogs.requiredDocument
@@ -56,8 +48,6 @@ export class WasteRequestCatalogsService {
       .map((p) => p.code);
   }
 
-  // Every valid document kind for this org, regardless of intake stage —
-  // used to validate uploads at any point in the request lifecycle.
   async documentKindCodes(organizationId: string): Promise<string[]> {
     const catalogs = await this.forOrganization(organizationId);
     return catalogs.requiredDocument.map((p) => p.code);

@@ -14,13 +14,6 @@ import { ParameterTypesService } from '../../../parameters/application/parameter
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 import { PermissionGate } from './permission-gate';
 
-// Tool registry for the AI assistant. Every handler is hard-scoped to
-// ctx.organizationId (the session's active org) and only surfaces data the
-// requesting member is allowed to read — gated reads reuse the same
-// AuthService.checkMemberPermission path as the REST decorators.
-//
-// Tool names/descriptions are in Spanish and are part of the LLM prompt, so
-// keep them descriptive about what each tool returns.
 @Injectable()
 export class CompanyTools {
   constructor(

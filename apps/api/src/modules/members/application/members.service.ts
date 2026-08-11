@@ -47,13 +47,6 @@ export class MembersService {
     });
   }
 
-  /**
-   * Admin creates a full account for a member: sign up (better-auth's own
-   * path, so username rules + password hashing + account linking are handled),
-   * mark the email verified (the admin vouches for it), add them to the org,
-   * then email a reset-password link so they set their own password. No
-   * plaintext password ever leaves the server.
-   */
   async createMemberAccount(dto: CreateMemberAccount, organizationId: string) {
     const webUrl =
       this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
@@ -107,8 +100,7 @@ export class MembersService {
         body: { email: dto.email, redirectTo: `${webUrl}/reset-password` },
       });
     } catch {
-      // Account + membership already created; the member can use the
-      // "forgot password" flow if this email never arrives.
+      void 0;
     }
 
     return member;

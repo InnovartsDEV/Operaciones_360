@@ -65,8 +65,6 @@ export class ZonesService {
     return this.zoneRepository.update(id, dto);
   }
 
-  // The parent must exist, belong to the same org, and not create a cycle
-  // (a zone can't be its own ancestor).
   private async assertValidParent(
     organizationId: string,
     zoneId: string | null,

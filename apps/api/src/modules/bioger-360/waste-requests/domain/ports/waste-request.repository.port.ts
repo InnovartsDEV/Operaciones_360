@@ -1,4 +1,8 @@
-import type { WasteRequestChannel, WasteRequestStatus } from '@prisma/client';
+import type {
+  WasteRequestChannel,
+  WasteRequestClosureReason,
+  WasteRequestStatus,
+} from '@prisma/client';
 import type { CreateWasteRequest } from '@repo/shared';
 import type { WasteRequest } from '../entities/waste-request.entity';
 
@@ -16,12 +20,22 @@ export type WasteRequestPage = {
   total: number;
 };
 
-// Folio is assigned inside the repository transaction — never part of the payload.
-export type WasteRequestToCreate = CreateWasteRequest & {
+export type WasteRequestItemToCreate = {
+  wasteTypeId: string;
+  approximateQuantity: number;
+  measurementUnitId: string;
+  tariffId: string | null;
+  tariffValue: number | null;
+  treatmentId: string | null;
+  disposalSiteId: string | null;
+};
+
+export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   clientId: string | null;
   tariffValue: number | null;
+  items: WasteRequestItemToCreate[];
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
   draftId?: string | null;
@@ -32,12 +46,11 @@ export type WasteRequestStatusUpdate = {
   statusReason: string | null;
   statusChangedAt: Date;
   statusChangedBy: string | null;
-  // Only set by revalidateClient — omitted (not just falsy) by the regular
-  // manual changeStatus() call sites, so the repository can tell "don't
-  // touch these" apart from "clear them".
   clientId?: string | null;
   carteraHasOverdue?: boolean | null;
   carteraCheckedAt?: Date | null;
+  pendienteDeProgramacion?: boolean;
+  closureReason?: WasteRequestClosureReason | null;
 };
 
 export type ClientPortalOwnership = {
@@ -62,6 +75,5 @@ export interface WasteRequestRepositoryPort {
   findForClientPortal(
     accounts: ClientPortalOwnership[],
   ): Promise<WasteRequest[]>;
-  // Soft delete: sets deletedAt, same convention as ClientRepositoryPort.remove.
   remove(id: string): Promise<WasteRequest>;
 }

@@ -6,6 +6,7 @@ import {
   Headers,
   Param,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -24,9 +25,6 @@ import {
   WasteRequestPrecheckDto,
 } from './dto/create-waste-request.dto';
 
-// Anonymous entry point for the CU-01 form (link web / kiosco / WhatsApp) —
-// the organization comes from the URL slug instead of a session, and every
-// route is rate-limited per IP since there's no auth to gate abuse.
 @AllowAnonymous()
 @UseGuards(ThrottlerGuard)
 @Throttle({ default: { limit: 20, ttl: 60000 } })
@@ -40,8 +38,6 @@ export class PublicWasteRequestsController {
     private readonly draftsService: WasteRequestDraftsService,
   ) {}
 
-  // Bare minimum to render the page header and confirm the slug is real
-  // before showing the form — never expose more than name/slug here.
   @Get()
   async organization(@Param('orgSlug') orgSlug: string) {
     const organization = await this.organizationsService.findBySlug(orgSlug);
@@ -52,6 +48,20 @@ export class PublicWasteRequestsController {
   async catalogs(@Param('orgSlug') orgSlug: string) {
     const organization = await this.organizationsService.findBySlug(orgSlug);
     return this.catalogsService.forOrganization(organization.id);
+  }
+
+  @Get('catalogs/by-waste-type')
+  async catalogByWasteType(
+    @Param('orgSlug') orgSlug: string,
+    @Query('wasteTypeId') wasteTypeId: string,
+    @Query('documentNumber') documentNumber: string,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.wasteRequestsService.findCatalogByWasteType(
+      organization.id,
+      wasteTypeId,
+      documentNumber,
+    );
   }
 
   @Post('precheck')
@@ -149,7 +159,6 @@ export class PublicWasteRequestsController {
     );
   }
 
-  // Existing-client path (no draft). New clients are rejected server-side.
   @Post()
   async create(
     @Param('orgSlug') orgSlug: string,

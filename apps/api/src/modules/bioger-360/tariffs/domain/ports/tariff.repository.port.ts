@@ -10,9 +10,7 @@ import type { ClientTariffAssignment, Tariff } from '../entities/tariff.entity';
 export const TARIFF_REPOSITORY = Symbol('TARIFF_REPOSITORY');
 
 export type TariffListQuery = {
-  // Free-text match against name.
   search?: string;
-  // When omitted, returns every row (no take/skip).
   limit?: number;
   offset?: number;
 };
@@ -29,16 +27,23 @@ export interface TariffRepositoryPort {
   findByName(organizationId: string, name: string): Promise<Tariff | null>;
   update(id: string, dto: UpdateTariff): Promise<Tariff>;
   setStatus(id: string, status: TariffStatus): Promise<Tariff>;
-  // Soft delete: sets deletedAt and returns the updated entity — rows are
-  // never hard-deleted.
   remove(id: string): Promise<Tariff>;
 
-  // The only method the waste-requests module consumes: resolves the
-  // tarifas a client (or an anonymous/new client) may pick from, with the
-  // effective value already computed (negotiated vs. catalog).
   findSelectable(
     organizationId: string,
     clientId: string | null,
+  ): Promise<SelectableTariff[]>;
+
+  findSelectableByWasteType(
+    organizationId: string,
+    clientId: string | null,
+    wasteTypeId: string,
+  ): Promise<SelectableTariff[]>;
+
+  findSelectableByTreatments(
+    organizationId: string,
+    clientId: string | null,
+    treatmentIds: string[],
   ): Promise<SelectableTariff[]>;
 
   listByClient(clientId: string): Promise<ClientTariffAssignment[]>;

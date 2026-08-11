@@ -161,7 +161,20 @@ export class WasteRequestsController {
     );
   }
 
-  // Declared before ':id' — otherwise Nest would match "export" as an :id param.
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Get('catalogs/by-waste-type')
+  catalogByWasteType(
+    @Session() session: UserSession,
+    @Query('wasteTypeId') wasteTypeId: string,
+    @Query('documentNumber') documentNumber: string,
+  ) {
+    return this.wasteRequestsService.findCatalogByWasteType(
+      session.session.activeOrganizationId!,
+      wasteTypeId,
+      documentNumber,
+    );
+  }
+
   @SkipApiResponse()
   @MemberHasPermission({ permissions: { wasteRequest: ['export'] } })
   @Get('export')
@@ -207,6 +220,17 @@ export class WasteRequestsController {
   @Patch(':id/revalidate-client')
   revalidateClient(@Session() session: UserSession, @Param('id') id: string) {
     return this.wasteRequestsService.revalidateClient(
+      id,
+      session.session.activeOrganizationId!,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/confirm-scheduling')
+  confirmScheduling(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.confirmScheduling(
       id,
       session.session.activeOrganizationId!,
       session.user.id,

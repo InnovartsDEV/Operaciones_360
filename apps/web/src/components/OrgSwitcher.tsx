@@ -55,7 +55,19 @@ export function OrgSwitcher() {
                         <DropdownMenuTrigger asChild>
                             <SidebarMenuButton size="lg">
                                 <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg">
-                                    <img src="/logo-icon.png" alt="" className="size-full object-contain" />
+                                    {activeOrganization?.logo ? (
+                                        <img
+                                            src={activeOrganization.logo}
+                                            alt=""
+                                            className="size-full object-contain"
+                                        />
+                                    ) : (
+                                        <img
+                                            src="/logo-icon.png"
+                                            alt=""
+                                            className="size-full object-contain"
+                                        />
+                                    )}
                                 </div>
                                 <div className="flex min-w-0 flex-col">
                                     <span className="truncate text-sm font-semibold text-foreground">

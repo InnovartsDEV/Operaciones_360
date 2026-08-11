@@ -15,3 +15,10 @@ export type UpdateDisposalSite = z.infer<typeof updateDisposalSiteSchema>;
 
 export const setDisposalSiteActiveSchema = z.object({ active: z.boolean() });
 export type SetDisposalSiteActive = z.infer<typeof setDisposalSiteActiveSchema>;
+
+export const assignDisposalSiteWasteTypeSchema = z.object({
+    wasteTypeId: z.string().min(1),
+});
+export type AssignDisposalSiteWasteType = z.infer<
+    typeof assignDisposalSiteWasteTypeSchema
+>;

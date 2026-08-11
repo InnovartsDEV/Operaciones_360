@@ -3,8 +3,10 @@ import { MulterModule } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ClientsModule } from '../clients/clients.module';
 import { TariffsModule } from '../tariffs/tariffs.module';
+import { TreatmentsModule } from '../treatments/treatments.module';
 import { OrganizationsModule } from '../../organizations/organizations.module';
 import { ParametersModule } from '../../parameters/parameters.module';
+import { PrismaModule } from '../../prisma/prisma.module';
 import { MailModule } from '../../mail/mail.module';
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import {
@@ -33,8 +35,10 @@ import { ClientPortalModule } from '../client-portal/client-portal.module';
   imports: [
     ClientsModule,
     TariffsModule,
+    TreatmentsModule,
     OrganizationsModule,
     ParametersModule,
+    PrismaModule,
     MailModule,
     FileStorageModule,
     MulterModule.registerAsync({
@@ -45,19 +49,10 @@ import { ClientPortalModule } from '../client-portal/client-portal.module';
         limits: { fileSize: MAX_DOCUMENT_SIZE_BYTES },
       }),
     }),
-    // Scoped to this module's public controller only — every other route
-    // stays ungated by rate limiting.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),
-    // Circular: ClientPortalModule needs WasteRequestsService for the
-    // portal's list/get/respond calls, WasteRequestsService needs
-    // CLIENT_PORTAL_PROVISIONING_PORT for the COTIZADA invite trigger.
     forwardRef(() => ClientPortalModule),
   ],
   controllers: [
-    // Must come before WasteRequestsController: Nest/Express matches routes
-    // in registration order, and WasteRequestsController's GET/PATCH ':id'
-    // would otherwise shadow this static 'notification-settings' segment
-    // (":id" happily matches the literal string "notification-settings").
     WasteRequestNotificationSettingsController,
     WasteRequestsController,
     WasteRequestDocumentsController,

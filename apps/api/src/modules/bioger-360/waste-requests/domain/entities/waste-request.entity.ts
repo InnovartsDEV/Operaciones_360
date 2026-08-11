@@ -1,8 +1,23 @@
 import type {
   WasteRequestChannel,
+  WasteRequestClosureReason,
   WasteRequestPaymentTerms,
   WasteRequestStatus,
 } from '@prisma/client';
+
+export interface WasteRequestItem {
+  id: string;
+  wasteRequestId: string;
+  wasteTypeId: string;
+  approximateQuantity: number;
+  measurementUnitId: string;
+  tariffId: string | null;
+  tariffValue: number | null;
+  treatmentId: string | null;
+  disposalSiteId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export interface WasteRequest {
   id: string;
@@ -18,9 +33,6 @@ export interface WasteRequest {
   requesterPhone: string;
   isPublicUtility: boolean;
   nuapCode: string | null;
-  wasteTypeId: string;
-  approximateQuantity: number;
-  measurementUnitId: string;
   requiresTransport: boolean;
   vehicleTypeId: string | null;
   pickupAddress: string | null;
@@ -30,10 +42,12 @@ export interface WasteRequest {
   paymentTerms: WasteRequestPaymentTerms;
   creditStudyAuthorized: boolean;
   clientId: string | null;
-  tariffId: string | null;
+  items: WasteRequestItem[];
   tariffValue: number | null;
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
+  pendienteDeProgramacion: boolean;
+  closureReason: WasteRequestClosureReason | null;
   statusReason: string | null;
   statusChangedAt: Date | null;
   statusChangedBy: string | null;

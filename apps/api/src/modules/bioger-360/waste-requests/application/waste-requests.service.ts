@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { WasteRequestStatus } from '@prisma/client';
+import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
   isRutRequired,
   RUT_DOCUMENT_CODE,
@@ -14,6 +15,7 @@ import {
   type CreateWasteRequest,
   type UpdateWasteRequestStatus,
   type WasteRequestPrecheckResult,
+  type WasteTypeCatalog,
 } from '@repo/shared';
 import {
   CARTERA_CHECK_PORT,
@@ -23,6 +25,7 @@ import {
 import {
   WASTE_REQUEST_REPOSITORY,
   type ClientPortalOwnership,
+  type WasteRequestItemToCreate,
   type WasteRequestRepositoryPort,
 } from '../domain/ports/waste-request.repository.port';
 import {
@@ -38,10 +41,12 @@ import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
 import { TariffsService } from '../../tariffs/application/tariffs.service';
+import { TreatmentsService } from '../../treatments/application/treatments.service';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../../clients/domain/ports/client.repository.port';
+import { PrismaService } from '../../../prisma/prisma.service';
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
@@ -67,14 +72,7 @@ const CSV_HEADER = [
   'Fecha de solicitud',
 ];
 
-// Statuses only the system or the client (never a staff manual pick) may
-// assign — kept out of WASTE_REQUEST_STATUS_TRANSITIONS as a destination.
-const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = [
-  'PENDIENTE_VALIDACION_CARTERA',
-  'PENDIENTE_VALIDACION_CLIENTE',
-  'ACEPTADA_CLIENTE',
-  'RECHAZADA_CLIENTE',
-];
+const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = ['PROGRAMADA'];
 
 @Injectable()
 export class WasteRequestsService {
@@ -91,6 +89,8 @@ export class WasteRequestsService {
     private readonly draftsService: WasteRequestDraftsService,
     private readonly notificationsService: WasteRequestNotificationsService,
     private readonly tariffsService: TariffsService,
+    private readonly treatmentsService: TreatmentsService,
+    private readonly prisma: PrismaService,
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
   ) {}
@@ -107,14 +107,10 @@ export class WasteRequestsService {
     const requiredDocumentCodes = cartera.found
       ? []
       : await this.catalogsService.requiredDocumentCodes(organizationId);
-    // Existing client sees their assigned tarifas; a genuinely new client
-    // (clientId null) sees the org's full active catalog.
     const tariffs = await this.tariffsService.findSelectable(
       organizationId,
       cartera.clientId,
     );
-    // PUBLIC is an anonymous, IP-rate-limited endpoint — never resolve client
-    // PII there, or a document number becomes an enumeration vector.
     const existingClient =
       channel === 'INTERNAL' && cartera.clientId
         ? await this.clientRepository.findById(cartera.clientId)
@@ -135,9 +131,39 @@ export class WasteRequestsService {
     };
   }
 
-  // Existing-client path only — new clients must go through draft + submit
-  // so RN-09 cannot be skipped. Also rejected once a RUT is declared, since
-  // the RUT file upload rule (see submit()) needs a draft to attach to.
+  async findCatalogByWasteType(
+    organizationId: string,
+    wasteTypeId: string,
+    documentNumber: string,
+  ): Promise<WasteTypeCatalog> {
+    const cartera = await this.carteraCheckPort.check(
+      organizationId,
+      documentNumber,
+    );
+    const treatments = await this.treatmentsService.findByWasteType(
+      organizationId,
+      wasteTypeId,
+    );
+    const [tariffs, disposalLink] = await Promise.all([
+      this.tariffsService.findSelectableByTreatments(
+        organizationId,
+        cartera.clientId,
+        treatments.map((t) => t.id),
+      ),
+      this.prisma.disposalSiteWasteType.findUnique({
+        where: { wasteTypeId },
+        include: {
+          disposalSite: { select: { id: true, name: true, code: true } },
+        },
+      }),
+    ]);
+    return {
+      treatments,
+      tariffs,
+      disposalSite: disposalLink ? disposalLink.disposalSite : null,
+    };
+  }
+
   async create(
     organizationId: string,
     channel: 'PUBLIC' | 'INTERNAL',
@@ -161,8 +187,6 @@ export class WasteRequestsService {
     return this.persist(organizationId, channel, dto, cartera, null);
   }
 
-  // Single admission path for new clients (and valid for existing too).
-  // Re-runs cartera check; precheck response is never trusted.
   async submit(
     organizationId: string,
     channel: 'PUBLIC' | 'INTERNAL',
@@ -189,8 +213,6 @@ export class WasteRequestsService {
         await this.catalogsService.requiredDocumentCodes(organizationId);
       requiredForNewClient.forEach((code) => required.add(code));
     }
-    // Tabla de campos del CU-01: "si el cliente coloca RUT es obligatorio
-    // cargarlo" — independiente de si es cliente nuevo o existente.
     if (dto.requesterRut?.trim()) {
       required.add(RUT_DOCUMENT_CODE);
     }
@@ -216,15 +238,40 @@ export class WasteRequestsService {
     draftId: string | null,
   ) {
     const status = this.resolveStatus(
-      dto.requiresTransport,
       cartera.found,
       cartera.hasOverdue,
       cartera.checkFailed,
     );
-    const tariffValue = await this.resolveTariffValue(
-      organizationId,
-      cartera.clientId,
-      dto.tariffId,
+    const items: WasteRequestItemToCreate[] = [];
+    for (const item of dto.items) {
+      const tariffValue = await this.resolveTariffValue(
+        organizationId,
+        cartera.clientId,
+        item.tariffId,
+        item.treatmentId,
+      );
+      const disposalSiteId = await this.resolveDisposalSiteId(
+        organizationId,
+        item.wasteTypeId,
+        item.disposalSiteId,
+      );
+      const treatmentId = await this.resolveTreatmentId(
+        organizationId,
+        item.wasteTypeId,
+        item.treatmentId,
+      );
+      items.push({
+        ...item,
+        tariffId: item.tariffId ?? null,
+        treatmentId,
+        disposalSiteId,
+        tariffValue,
+      });
+    }
+
+    const tariffValue = items.reduce(
+      (sum, item) => sum + (item.tariffValue ?? 0),
+      0,
     );
 
     const created = await this.wasteRequestRepository.create(organizationId, {
@@ -232,32 +279,32 @@ export class WasteRequestsService {
       channel,
       status,
       clientId: cartera.clientId,
-      tariffValue,
+      tariffValue: tariffValue > 0 ? tariffValue : null,
+      items,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckedAt: new Date(),
       draftId,
     });
 
-    if (status === 'PENDIENTE_VALIDACION_CLIENTE') {
+    if (status === 'BLOQUEADA' && !cartera.found) {
       try {
         await this.notificationsService.notifyNewClientBlocked(
           organizationId,
           created,
         );
       } catch {
-        // Request is already persisted; the block is visible on the board
-        // regardless of whether the alert email went through.
+        void 0;
       }
     }
 
-    if (status === 'RETENIDA_CARTERA') {
+    if (status === 'BLOQUEADA' && cartera.found && cartera.hasOverdue) {
       try {
         await this.notificationsService.notifyCarteraRetained(
           organizationId,
           created,
         );
       } catch {
-        // Same as above — the retention is already visible on the board.
+        void 0;
       }
     }
 
@@ -274,53 +321,89 @@ export class WasteRequestsService {
     }
   }
 
-  // Recomputes the selectable set from clientId (never trusts the tariffId
-  // the client sent) and snapshots its value — a later annualIncreasePercent
-  // change must not retroactively change what an already-submitted request
-  // shows.
   private async resolveTariffValue(
     organizationId: string,
     clientId: string | null,
     tariffId: string | null | undefined,
+    treatmentId: string | null | undefined,
   ): Promise<number | null> {
     if (!tariffId) return null;
-    const selectable = await this.tariffsService.findSelectable(
-      organizationId,
-      clientId,
-    );
+    const selectable = treatmentId
+      ? await this.tariffsService.findSelectableByTreatments(
+          organizationId,
+          clientId,
+          [treatmentId],
+        )
+      : await this.tariffsService.findSelectable(organizationId, clientId);
     const tariff = selectable.find((t) => t.id === tariffId);
     if (!tariff) {
-      throw new BadRequestException('Tarifa no válida para este cliente.');
+      throw new BadRequestException('Tarifa no válida para este tratamiento.');
     }
     return tariff.value;
   }
 
-  // RN-07 (checkFailed) > cliente no encontrado > RN-06 (overdue) > RN-04 (transport).
   private resolveStatus(
-    requiresTransport: boolean,
     found: boolean,
     hasOverdue: boolean,
     checkFailed: boolean,
   ): WasteRequestStatus {
-    if (checkFailed) return 'PENDIENTE_VALIDACION_CARTERA';
-    if (!found) return 'PENDIENTE_VALIDACION_CLIENTE';
-    if (hasOverdue) return 'RETENIDA_CARTERA';
-    return requiresTransport ? 'PROGRAMADA' : 'PENDIENTE';
+    if (checkFailed || !found || hasOverdue) return 'BLOQUEADA';
+    return 'PENDIENTE';
   }
 
-  findAll(
+  private async resolveDisposalSiteId(
+    organizationId: string,
+    wasteTypeId: string,
+    clientValue: string | null | undefined,
+  ): Promise<string | null> {
+    const link = await this.prisma.disposalSiteWasteType.findUnique({
+      where: { wasteTypeId },
+      include: { disposalSite: true },
+    });
+    const derived = link?.disposalSiteId ?? null;
+    if (clientValue && clientValue !== derived) {
+      throw new BadRequestException(
+        'La celda de disposición no corresponde al tipo de residuo seleccionado.',
+      );
+    }
+    return derived;
+  }
+
+  private async resolveTreatmentId(
+    organizationId: string,
+    wasteTypeId: string,
+    clientValue: string | null | undefined,
+  ): Promise<string | null> {
+    if (!clientValue) return null;
+    const applicable = await this.treatmentsService.findByWasteType(
+      organizationId,
+      wasteTypeId,
+    );
+    if (!applicable.some((t) => t.id === clientValue)) {
+      throw new BadRequestException(
+        'El tratamiento seleccionado no aplica al tipo de residuo.',
+      );
+    }
+    return clientValue;
+  }
+
+  async findAll(
     organizationId: string,
     status?: WasteRequestStatus,
     search?: string,
     limit?: number,
     offset?: number,
   ) {
-    return this.wasteRequestRepository.findAll(organizationId, {
+    const page = await this.wasteRequestRepository.findAll(organizationId, {
       status,
       search,
       limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
       offset: offset ?? 0,
     });
+    return {
+      ...page,
+      items: await this.attachDocsPendientes(organizationId, page.items),
+    };
   }
 
   async findOne(id: string, organizationId: string) {
@@ -328,7 +411,40 @@ export class WasteRequestsService {
     if (!wasteRequest || wasteRequest.organizationId !== organizationId) {
       throw new NotFoundException('Waste request not found');
     }
-    return wasteRequest;
+    const [withDocsPendientes] = await this.attachDocsPendientes(
+      organizationId,
+      [wasteRequest],
+    );
+    return withDocsPendientes;
+  }
+
+  private async attachDocsPendientes(
+    organizationId: string,
+    requests: WasteRequest[],
+  ): Promise<(WasteRequest & { docsPendientes: boolean })[]> {
+    const newClientRequests = requests.filter((r) => r.clientId === null);
+    if (newClientRequests.length === 0) {
+      return requests.map((r) => ({ ...r, docsPendientes: false }));
+    }
+    const requiredCodes =
+      await this.catalogsService.requiredDocumentCodes(organizationId);
+    const missingById = new Map<string, boolean>();
+    if (requiredCodes.length > 0) {
+      await Promise.all(
+        newClientRequests.map(async (r) => {
+          const docs = await this.documentRepository.findByWasteRequest(r.id);
+          const uploadedKinds = new Set(docs.map((d) => d.documentKind));
+          missingById.set(
+            r.id,
+            requiredCodes.some((code) => !uploadedKinds.has(code)),
+          );
+        }),
+      );
+    }
+    return requests.map((r) => ({
+      ...r,
+      docsPendientes: missingById.get(r.id) ?? false,
+    }));
   }
 
   async remove(id: string, organizationId: string) {
@@ -361,9 +477,13 @@ export class WasteRequestsService {
       wr.requesterName,
       wr.requesterEmail,
       wr.requesterPhone,
-      nameById(catalogs.wasteType, wr.wasteTypeId),
-      String(wr.approximateQuantity),
-      nameById(catalogs.measurementUnit, wr.measurementUnitId),
+      wr.items
+        .map((i) => nameById(catalogs.wasteType, i.wasteTypeId))
+        .join(', '),
+      wr.items.map((i) => String(i.approximateQuantity)).join(', '),
+      wr.items
+        .map((i) => nameById(catalogs.measurementUnit, i.measurementUnitId))
+        .join(', '),
       wr.requiresTransport ? 'Sí' : 'No',
       wr.pickupAddress ?? '',
       nameById(catalogs.pickupFrequency, wr.pickupFrequencyId),
@@ -374,17 +494,13 @@ export class WasteRequestsService {
     return toCsv([CSV_HEADER, ...rows]);
   }
 
-  // Manual "Revalidar cliente" action — only legal while blocked pending
-  // client validation. Bypasses WASTE_REQUEST_STATUS_TRANSITIONS entirely,
-  // same as persist() does at creation time: this is system-computed, not a
-  // free staff choice among destinations.
   async revalidateClient(
     id: string,
     organizationId: string,
     actorUserId: string | null,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'PENDIENTE_VALIDACION_CLIENTE') {
+    if (wasteRequest.status !== 'BLOQUEADA' || wasteRequest.clientId !== null) {
       throw new BadRequestException(
         'Solo aplica a solicitudes pendientes de validación de cliente.',
       );
@@ -394,7 +510,6 @@ export class WasteRequestsService {
       wasteRequest.requesterDocumentNumber,
     );
     const newStatus = this.resolveStatus(
-      wasteRequest.requiresTransport,
       cartera.found,
       cartera.hasOverdue,
       cartera.checkFailed,
@@ -405,10 +520,32 @@ export class WasteRequestsService {
       clientId: cartera.clientId,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckedAt: new Date(),
-      statusReason:
-        newStatus === 'PENDIENTE_VALIDACION_CLIENTE'
-          ? 'Cliente aún no encontrado (revalidación manual).'
-          : 'Cliente validado (revalidación manual).',
+      statusReason: !cartera.found
+        ? 'Cliente aún no encontrado (revalidación manual).'
+        : 'Cliente validado (revalidación manual).',
+      statusChangedAt: new Date(),
+      statusChangedBy: actorUserId,
+    });
+  }
+
+  async confirmScheduling(
+    id: string,
+    organizationId: string,
+    actorUserId: string | null,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (
+      wasteRequest.status !== 'PROGRAMADA' ||
+      !wasteRequest.pendienteDeProgramacion
+    ) {
+      throw new BadRequestException(
+        'Solo aplica a solicitudes programadas pendientes de confirmación.',
+      );
+    }
+    return this.wasteRequestRepository.updateStatus(id, {
+      status: wasteRequest.status,
+      statusReason: wasteRequest.statusReason,
+      pendienteDeProgramacion: false,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
@@ -430,14 +567,23 @@ export class WasteRequestsService {
     if (SYSTEM_OR_CLIENT_ONLY_STATUSES.includes(dto.status)) {
       throw new BadRequestException(`${dto.status} no es un destino manual.`);
     }
+    if (
+      wasteRequest.status === 'CERRADA' &&
+      wasteRequest.closureReason !== 'RECHAZADA'
+    ) {
+      throw new BadRequestException(
+        'Una solicitud cerrada por el asesor no se puede reabrir.',
+      );
+    }
 
     const leavingReview =
-      wasteRequest.status === 'RETENIDA_CARTERA' ||
-      wasteRequest.status === 'PENDIENTE_VALIDACION_CARTERA' ||
-      wasteRequest.status === 'RECHAZADA_CLIENTE';
+      wasteRequest.status === 'BLOQUEADA' ||
+      (wasteRequest.status === 'CERRADA' &&
+        wasteRequest.closureReason === 'RECHAZADA') ||
+      dto.status === 'CERRADA';
     if (leavingReview && !dto.reason?.trim()) {
       throw new BadRequestException(
-        'Debe indicar un motivo al salir de retención, validación de cartera o rechazo del cliente.',
+        'Debe indicar un motivo al salir de bloqueada, reabrir una solicitud rechazada o cerrar manualmente.',
       );
     }
 
@@ -458,6 +604,9 @@ export class WasteRequestsService {
       statusReason: dto.reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
+      ...(dto.status === 'CERRADA'
+        ? { closureReason: 'EJECUTADA' as const }
+        : {}),
     });
 
     if (dto.status === 'COTIZADA' && updated.clientId) {
@@ -469,15 +618,12 @@ export class WasteRequestsService {
           updated.requesterName,
         );
       } catch {
-        // The request is already marked COTIZADA; the invite can be
-        // retried by re-saving the status change if the email failed.
+        void 0;
       }
     }
 
     return updated;
   }
-
-  // --- Client portal ---------------------------------------------------
 
   findAllForClientPortal(accounts: ClientPortalOwnership[]) {
     return this.wasteRequestRepository.findForClientPortal(accounts);
@@ -514,8 +660,18 @@ export class WasteRequestsService {
     if (decision === 'RECHAZADA_CLIENTE' && !reason?.trim()) {
       throw new BadRequestException('Debe indicar un motivo de rechazo.');
     }
+    if (decision === 'ACEPTADA_CLIENTE') {
+      return this.wasteRequestRepository.updateStatus(id, {
+        status: 'PROGRAMADA',
+        pendienteDeProgramacion: true,
+        statusReason: null,
+        statusChangedAt: new Date(),
+        statusChangedBy: actorUserId,
+      });
+    }
     return this.wasteRequestRepository.updateStatus(id, {
-      status: decision,
+      status: 'CERRADA',
+      closureReason: 'RECHAZADA',
       statusReason: reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,

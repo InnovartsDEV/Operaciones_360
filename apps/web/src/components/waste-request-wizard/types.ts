@@ -5,22 +5,19 @@ import type {
     WasteRequestDocument,
     WasteRequestDraftCreated,
     WasteRequestPrecheckResult,
+    WasteTypeCatalog,
 } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 
 export type Catalogs = Record<keyof typeof WASTE_REQUEST_CATALOG_CODES, Parameter[]>;
 
-export type WizardStepId =
-    | 'requester'
-    | 'documents'
-    | 'wasteDetail'
-    | 'tariff'
-    | 'transport'
-    | 'authorizations';
+export type WizardStepId = 'requester' | 'documents' | 'wasteDetail' | 'authorizations';
 
 export type StepProps = {
     form: CreateWasteRequest;
-    setForm: (form: CreateWasteRequest) => void;
+    setForm: (
+        next: CreateWasteRequest | ((prev: CreateWasteRequest) => CreateWasteRequest),
+    ) => void;
     catalogs: Catalogs;
 };
 
@@ -37,4 +34,8 @@ export type WizardTransport = {
         dto: CreateWasteRequest,
         opts: { draftId?: string; token?: string },
     ) => Promise<WasteRequest>;
+    onCatalogByWasteType: (
+        wasteTypeId: string,
+        documentNumber: string,
+    ) => Promise<WasteTypeCatalog>;
 };

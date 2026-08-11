@@ -1,11 +1,15 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
+import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { ParametersService } from '../../application/parameters.service';
+import { ParameterTypesService } from '../../application/parameter-types.service';
 import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
@@ -17,6 +21,8 @@ export class DisposalSitesService {
     @Inject(DISPOSAL_SITE_REPOSITORY)
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
     private readonly prisma: PrismaService,
+    private readonly parameterTypesService: ParameterTypesService,
+    private readonly parametersService: ParametersService,
   ) {}
 
   async create(organizationId: string, dto: CreateDisposalSite) {
@@ -88,5 +94,47 @@ export class DisposalSitesService {
     }
 
     return { site: updated, warning: undefined };
+  }
+
+  async listWasteTypes(id: string, organizationId: string) {
+    await this.findOwned(id, organizationId);
+    return this.disposalSiteRepository.listWasteTypes(id);
+  }
+
+  async assignWasteType(
+    id: string,
+    organizationId: string,
+    wasteTypeId: string,
+  ) {
+    await this.findOwned(id, organizationId);
+    await this.assertValidWasteType(organizationId, wasteTypeId);
+    await this.disposalSiteRepository.assignWasteType(id, wasteTypeId);
+    return this.disposalSiteRepository.listWasteTypes(id);
+  }
+
+  async unassignWasteType(
+    id: string,
+    organizationId: string,
+    wasteTypeId: string,
+  ) {
+    await this.findOwned(id, organizationId);
+    await this.disposalSiteRepository.unassignWasteType(id, wasteTypeId);
+    return this.disposalSiteRepository.listWasteTypes(id);
+  }
+
+  private async assertValidWasteType(
+    organizationId: string,
+    wasteTypeId: string,
+  ) {
+    const types = await this.parameterTypesService.findAll(organizationId);
+    const wasteType = types.find(
+      (t) => t.code === WASTE_REQUEST_CATALOG_CODES.wasteType,
+    );
+    const parameters = wasteType
+      ? await this.parametersService.findAll(organizationId, wasteType.id)
+      : [];
+    if (!parameters.some((p) => p.id === wasteTypeId)) {
+      throw new BadRequestException('Tipo de residuo no válido.');
+    }
   }
 }

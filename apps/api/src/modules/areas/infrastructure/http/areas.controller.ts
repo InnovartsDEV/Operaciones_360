@@ -63,9 +63,6 @@ export class AreasController {
     return this.areasService.remove(id, session.session.activeOrganizationId!);
   }
 
-  // Separate from `update` above so a role can toggle active/inactive
-  // without being able to edit any other field — see the `toggleActive`
-  // recipe in packages/shared/src/access-control.ts.
   @Audited('Area')
   @MemberHasPermission({ permissions: { area: ['toggleActive'] } })
   @Patch(':id/active')
