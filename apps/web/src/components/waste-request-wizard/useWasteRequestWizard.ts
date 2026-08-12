@@ -57,6 +57,8 @@ const emptyForm: CreateWasteRequest = {
     vehicleTypeId: null,
     pickupAddress: null,
     pickupFrequencyId: null,
+    pickupStartDate: null,
+    pickupWeekdays: [],
     observations: null,
     dataProcessingAccepted: false,
     paymentTerms: 'CONTADO',
@@ -116,7 +118,10 @@ function canAdvanceFromStep(
             return (
                 hasValidItem &&
                 (!form.requiresTransport ||
-                    (!!form.pickupAddress && !!form.pickupFrequencyId))
+                    (!!form.pickupAddress &&
+                        !!form.pickupFrequencyId &&
+                        !!form.pickupStartDate &&
+                        form.pickupWeekdays.length > 0))
             );
         }
         case 'authorizations':

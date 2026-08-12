@@ -505,6 +505,8 @@ model WasteRequest {
   vehicleTypeId     String? @map("vehicle_type_id")
   pickupAddress     String? @map("pickup_address")
   pickupFrequencyId String? @map("pickup_frequency_id")
+  pickupStartDate   DateTime? @map("pickup_start_date")
+  pickupWeekdays    String[]  @default([]) @map("pickup_weekdays")
 
   observations           String?                  @db.Text
   dataProcessingAccepted Boolean                  @default(false) @map("data_processing_accepted")

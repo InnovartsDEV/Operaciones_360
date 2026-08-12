@@ -1,6 +1,7 @@
 import type { SelectableTariff, WasteTypeCatalog } from '@repo/shared';
 import { CheckCircle2, LandPlot, Loader2, Plus, Trash2, Truck } from 'lucide-react';
 import { Input } from '../../ui/input';
+import { DatePicker } from '../../ui/date-picker';
 import { Label } from '../../ui/label';
 import { Textarea } from '../../ui/textarea';
 import { Checkbox } from '../../ui/checkbox';
@@ -15,6 +16,16 @@ const currencyFormatter = new Intl.NumberFormat('es-CO', {
     currency: 'COP',
     maximumFractionDigits: 0,
 });
+
+const WEEKDAYS: { code: string; label: string }[] = [
+    { code: 'Lun', label: 'Lun' },
+    { code: 'Mar', label: 'Mar' },
+    { code: 'Mié', label: 'Mié' },
+    { code: 'Jue', label: 'Jue' },
+    { code: 'Vie', label: 'Vie' },
+    { code: 'Sáb', label: 'Sáb' },
+    { code: 'Dom', label: 'Dom' },
+];
 
 function Section({
     title,
@@ -79,6 +90,14 @@ export function WasteDetailStep({
         setForm((prev) => ({
             ...prev,
             items: prev.items.filter((_, i) => i !== index),
+        }));
+
+    const toggleWeekday = (code: string) =>
+        setForm((prev) => ({
+            ...prev,
+            pickupWeekdays: prev.pickupWeekdays.includes(code)
+                ? prev.pickupWeekdays.filter((w) => w !== code)
+                : [...prev.pickupWeekdays, code],
         }));
 
     const offeredTariffs = (
@@ -323,6 +342,8 @@ export function WasteDetailStep({
                                 requiresTransport: checked === true,
                                 pickupAddress: checked === true ? form.pickupAddress : null,
                                 pickupFrequencyId: checked === true ? form.pickupFrequencyId : null,
+                                pickupStartDate: checked === true ? form.pickupStartDate : null,
+                                pickupWeekdays: checked === true ? form.pickupWeekdays : [],
                             })
                         }
                     />
@@ -349,6 +370,41 @@ export function WasteDetailStep({
                                     setForm({ ...form, pickupAddress: e.target.value || null })
                                 }
                             />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="wrw-pickup-start-date">Fecha de inicio de recolección</Label>
+                            <DatePicker
+                                id="wrw-pickup-start-date"
+                                value={form.pickupStartDate}
+                                onChange={(value) => setForm({ ...form, pickupStartDate: value })}
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label>Días de la semana</Label>
+                            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                                {WEEKDAYS.map((day) => {
+                                    const active = form.pickupWeekdays.includes(day.code);
+                                    return (
+                                        <label
+                                            key={day.code}
+                                            htmlFor={`wrw-weekday-${day.code}`}
+                                            className={cn(
+                                                'flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-sm transition-colors',
+                                                active
+                                                    ? 'border-primary bg-primary/5 text-foreground'
+                                                    : 'border-border text-muted-foreground hover:bg-muted/40',
+                                            )}
+                                        >
+                                            <Checkbox
+                                                id={`wrw-weekday-${day.code}`}
+                                                checked={active}
+                                                onCheckedChange={() => toggleWeekday(day.code)}
+                                            />
+                                            {day.label}
+                                        </label>
+                                    );
+                                })}
+                            </div>
                         </div>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="wrw-pickup-frequency">Frecuencia de recolección</Label>

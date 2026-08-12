@@ -8,6 +8,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { DatePicker } from '../ui/date-picker';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -146,13 +147,11 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="tariff-expires">Fecha de vencimiento</Label>
-                        <Input
+                        <DatePicker
                             id="tariff-expires"
-                            type="date"
-                            value={form.expiresAt ?? ''}
-                            onChange={(e) =>
-                                setForm({ ...form, expiresAt: e.target.value || null })
-                            }
+                            value={form.expiresAt}
+                            onChange={(value) => setForm({ ...form, expiresAt: value })}
+                            placeholder="Sin vencimiento"
                         />
                     </div>
                     <div className="grid gap-2 sm:col-span-2">

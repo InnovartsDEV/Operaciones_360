@@ -26,4 +26,8 @@ export class AuditLogService {
       offset: offset ?? 0,
     });
   }
+
+  findEntityTypes(organizationId: string) {
+    return this.auditLogPort.findEntityTypes(organizationId);
+  }
 }

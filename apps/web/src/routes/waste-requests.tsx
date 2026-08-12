@@ -848,6 +848,24 @@ function WasteRequestDetail({
                     <DetailSection title="Transporte">
                         <DetailRow label="Dirección" value={wasteRequest.pickupAddress ?? '—'} />
                         <DetailRow label="Frecuencia" value={nameById(pickupFrequencies.data, wasteRequest.pickupFrequencyId)} />
+                        <DetailRow
+                            label="Inicio de recolección"
+                            value={
+                                wasteRequest.pickupStartDate
+                                    ? new Intl.DateTimeFormat('es-CO', {
+                                            dateStyle: 'medium',
+                                        }).format(new Date(wasteRequest.pickupStartDate))
+                                    : '—'
+                            }
+                        />
+                        <DetailRow
+                            label="Días"
+                            value={
+                                wasteRequest.pickupWeekdays.length > 0
+                                    ? wasteRequest.pickupWeekdays.join(', ')
+                                    : '—'
+                            }
+                        />
                     </DetailSection>
                 )}
 

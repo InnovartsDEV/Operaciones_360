@@ -95,6 +95,8 @@ const wasteRequestFieldsSchema = z.object({
     vehicleTypeId: z.string().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),
     pickupFrequencyId: z.string().nullable().optional(),
+    pickupStartDate: z.string().nullable().optional(),
+    pickupWeekdays: z.array(z.string()).default([]),
     observations: z.string().max(1000).nullable().optional(),
     dataProcessingAccepted: z
         .boolean()
@@ -127,6 +129,20 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                     code: z.ZodIssueCode.custom,
                     path: ['pickupFrequencyId'],
                     message: 'La frecuencia de recolección es obligatoria cuando se requiere transporte.',
+                });
+            }
+            if (!data.pickupStartDate) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['pickupStartDate'],
+                    message: 'La fecha de inicio de recolección es obligatoria cuando se requiere transporte.',
+                });
+            }
+            if (!data.pickupWeekdays || data.pickupWeekdays.length === 0) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['pickupWeekdays'],
+                    message: 'Debe seleccionar al menos un día de la semana para la recolección.',
                 });
             }
         }

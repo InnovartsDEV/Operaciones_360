@@ -27,4 +27,12 @@ export class AuditLogController {
       offset ? Number(offset) : undefined,
     );
   }
+
+  @MemberHasPermission({ permissions: { auditLog: ['read'] } })
+  @Get('entity-types')
+  findEntityTypes(@Session() session: UserSession) {
+    return this.auditLogService.findEntityTypes(
+      session.session.activeOrganizationId!,
+    );
+  }
 }

@@ -5,6 +5,8 @@ export type AuditLog = {
     entityId: string | null;
     organizationId: string | null;
     actorUserId: string | null;
+    actorName?: string | null;
+    actorEmail?: string | null;
     requestId: string | null;
     ipAddress: string | null;
     userAgent: string | null;

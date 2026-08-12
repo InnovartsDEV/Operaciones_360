@@ -16,7 +16,13 @@ export type AuditLogPage = {
   total: number;
 };
 
+export type AuditLogEntityTypeCount = {
+  entityType: string;
+  count: number;
+};
+
 export interface AuditLogPort {
   record(entry: NewAuditLogEntry): Promise<void>;
   findMany(query: AuditLogQuery): Promise<AuditLogPage>;
+  findEntityTypes(organizationId: string): Promise<AuditLogEntityTypeCount[]>;
 }

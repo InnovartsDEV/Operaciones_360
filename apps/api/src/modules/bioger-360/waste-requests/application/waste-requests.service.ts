@@ -68,6 +68,8 @@ const CSV_HEADER = [
   'Requiere transporte',
   'Dirección de recolección',
   'Frecuencia de recolección',
+  'Inicio de recolección',
+  'Días de recolección',
   'Valor tarifa',
   'Fecha de solicitud',
 ];
@@ -487,6 +489,8 @@ export class WasteRequestsService {
       wr.requiresTransport ? 'Sí' : 'No',
       wr.pickupAddress ?? '',
       nameById(catalogs.pickupFrequency, wr.pickupFrequencyId),
+      wr.pickupStartDate?.toISOString() ?? '',
+      (wr.pickupWeekdays ?? []).join('|'),
       wr.tariffValue !== null ? String(wr.tariffValue) : '',
       wr.submittedAt.toISOString(),
     ]);

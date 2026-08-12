@@ -37,6 +37,8 @@ export interface WasteRequest {
   vehicleTypeId: string | null;
   pickupAddress: string | null;
   pickupFrequencyId: string | null;
+  pickupStartDate: Date | null;
+  pickupWeekdays: string[];
   observations: string | null;
   dataProcessingAccepted: boolean;
   paymentTerms: WasteRequestPaymentTerms;

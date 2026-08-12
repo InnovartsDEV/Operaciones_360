@@ -45,6 +45,8 @@ export type WasteRequest = {
     vehicleTypeId: string | null;
     pickupAddress: string | null;
     pickupFrequencyId: string | null;
+    pickupStartDate: string | null;
+    pickupWeekdays: string[];
     observations: string | null;
     dataProcessingAccepted: boolean;
     paymentTerms: WasteRequestPaymentTerms;
