@@ -8,6 +8,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { CurrencyInput } from '../CurrencyInput';
 import { DatePicker } from '../ui/date-picker';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
@@ -104,14 +105,11 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="tariff-value">Valor de la tarifa</Label>
-                        <Input
+                        <CurrencyInput
                             id="tariff-value"
-                            type="number"
-                            min={0}
-                            step="0.01"
                             required
                             value={form.value}
-                            onChange={(e) => setForm({ ...form, value: Number(e.target.value) })}
+                            onValueChange={(value) => setForm({ ...form, value: value ?? 0 })}
                         />
                     </div>
                     <div className="grid gap-2">

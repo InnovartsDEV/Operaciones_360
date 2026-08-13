@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { tariffsQueryKey } from './TariffForm';
 import { Button } from '../ui/button';
-import { Input } from '../ui/input';
+import { CurrencyInput } from '../CurrencyInput';
 import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Skeleton } from '../ui/skeleton';
@@ -33,7 +33,7 @@ export function ClientTariffsForm({ client }: { client: Client }) {
     });
 
     const assignedByTariffId = new Map((assignments ?? []).map((a) => [a.tariffId, a]));
-    const [negotiatedDrafts, setNegotiatedDrafts] = useState<Record<string, string>>({});
+    const [negotiatedDrafts, setNegotiatedDrafts] = useState<Record<string, number | null>>({});
 
     const assign = useMutation({
         mutationFn: ({ tariffId, negotiatedValue }: { tariffId: string; negotiatedValue: number | null }) =>
@@ -83,7 +83,7 @@ export function ClientTariffsForm({ client }: { client: Client }) {
                     const assignment = assignedByTariffId.get(tariff.id);
                     const isAssigned = !!assignment;
                     const draft =
-                        negotiatedDrafts[tariff.id] ?? (assignment?.negotiatedValue?.toString() ?? '');
+                        negotiatedDrafts[tariff.id] ?? (assignment?.negotiatedValue ?? null);
 
                     return (
                         <div key={tariff.id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
@@ -94,8 +94,7 @@ export function ClientTariffsForm({ client }: { client: Client }) {
                                         disabled={assign.isPending || unassign.isPending}
                                         onCheckedChange={(checked) => {
                                             if (checked) {
-                                                const value = draft.trim() ? Number(draft) : null;
-                                                assign.mutate({ tariffId: tariff.id, negotiatedValue: value });
+                                                assign.mutate({ tariffId: tariff.id, negotiatedValue: draft });
                                             } else {
                                                 unassign.mutate(tariff.id);
                                             }
@@ -114,17 +113,14 @@ export function ClientTariffsForm({ client }: { client: Client }) {
                                         <Label htmlFor={`negotiated-${tariff.id}`} className="text-xs">
                                             Valor negociado
                                         </Label>
-                                        <Input
+                                        <CurrencyInput
                                             id={`negotiated-${tariff.id}`}
-                                            type="number"
-                                            min={0}
-                                            step="0.01"
                                             placeholder="Usar valor de catálogo"
                                             value={draft}
-                                            onChange={(e) =>
+                                            onValueChange={(value) =>
                                                 setNegotiatedDrafts({
                                                     ...negotiatedDrafts,
-                                                    [tariff.id]: e.target.value,
+                                                    [tariff.id]: value,
                                                 })
                                             }
                                         />
@@ -137,7 +133,7 @@ export function ClientTariffsForm({ client }: { client: Client }) {
                                         onClick={() =>
                                             assign.mutate({
                                                 tariffId: tariff.id,
-                                                negotiatedValue: draft.trim() ? Number(draft) : null,
+                                                negotiatedValue: draft,
                                             })
                                         }
                                     >

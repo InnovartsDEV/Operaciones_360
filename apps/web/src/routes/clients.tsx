@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, Tag, RefreshCw, Receipt } from 'lucide-react';
+import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -134,7 +134,7 @@ function ClientsPage() {
                 header: 'Documento',
                 cell: ({ row }) => (
                     <span
-                        className="block max-w-[160px] truncate font-mono text-xs"
+                        className="block max-w-40 truncate font-mono text-xs"
                         title={row.original.document}
                     >
                         {row.original.document}
@@ -145,7 +145,7 @@ function ClientsPage() {
                 accessorKey: 'name',
                 header: 'Nombre',
                 cell: ({ row }) => (
-                    <span className="block max-w-[220px] truncate" title={row.original.name}>
+                    <span className="block max-w-55 truncate" title={row.original.name}>
                         {row.original.name}
                     </span>
                 ),
@@ -159,7 +159,7 @@ function ClientsPage() {
                         : '—';
                     return (
                         <span
-                            className="block max-w-[180px] truncate text-muted-foreground"
+                            className="block max-w-45 truncate text-muted-foreground"
                             title={name}
                         >
                             {name}
@@ -227,7 +227,7 @@ function ClientsPage() {
                                 <span className="sr-only">Editar</span>
                             </Button>
                         )}
-                        {can('client', 'delete') && (
+                        {/* {can('client', 'delete') && (
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
@@ -237,7 +237,7 @@ function ClientsPage() {
                                 <Trash2 />
                                 <span className="sr-only">Eliminar</span>
                             </Button>
-                        )}
+                        )} */}
                     </div>
                 ),
             },
