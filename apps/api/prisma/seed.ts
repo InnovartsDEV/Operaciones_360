@@ -18,7 +18,7 @@ type SystemParameterTypeSeed = {
   attributeDefinitions: {
     name: string;
     label: string;
-    type: 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE' | 'SELECT';
+    type: 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE' | 'SELECT' | 'FILE';
     required: boolean;
     displayOrder: number;
   }[];
@@ -85,8 +85,8 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
     attributeDefinitions: [
       {
         name: 'url',
-        label: 'URL de descarga',
-        type: 'STRING',
+        label: 'Archivo',
+        type: 'FILE',
         required: true,
         displayOrder: 0,
       },
@@ -98,8 +98,8 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
     attributeDefinitions: [
       {
         name: 'url',
-        label: 'URL de la política',
-        type: 'STRING',
+        label: 'Archivo',
+        type: 'FILE',
         required: true,
         displayOrder: 0,
       },

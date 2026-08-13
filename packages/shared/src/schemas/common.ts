@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const attributeValueTypeSchema = z.enum(['STRING', 'NUMBER', 'BOOLEAN', 'DATE', 'SELECT']);
+export const attributeValueTypeSchema = z.enum(['STRING', 'NUMBER', 'BOOLEAN', 'DATE', 'SELECT', 'FILE']);
 export type AttributeValueType = z.infer<typeof attributeValueTypeSchema>;
 
 export const selectOptionSchema = z.object({

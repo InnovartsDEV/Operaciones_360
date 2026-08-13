@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 
 export const parameterTypesQueryKey = ['parameter-types'] as const;
 
-const ATTRIBUTE_TYPES: AttributeValueType[] = ['STRING', 'NUMBER', 'BOOLEAN', 'DATE', 'SELECT'];
+const ATTRIBUTE_TYPES: AttributeValueType[] = ['STRING', 'NUMBER', 'BOOLEAN', 'DATE', 'SELECT', 'FILE'];
 
 type AttributeRow = {
     name: string;

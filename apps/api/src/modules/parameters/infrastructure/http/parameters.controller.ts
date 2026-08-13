@@ -7,7 +7,10 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   MemberHasPermission,
   RequireActiveOrg,
@@ -16,6 +19,7 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
 import { ParametersService } from '../../application/parameters.service';
+import { ParameterAttributeFilesService } from '../../application/parameter-attribute-files.service';
 import { CreateParameterDto } from './dto/create-parameter.dto';
 import { UpdateParameterDto } from './dto/update-parameter.dto';
 import { SetParameterActiveDto } from './dto/set-parameter-active.dto';
@@ -23,7 +27,10 @@ import { SetParameterActiveDto } from './dto/set-parameter-active.dto';
 @RequireActiveOrg()
 @Controller('parameters')
 export class ParametersController {
-  constructor(private readonly parametersService: ParametersService) {}
+  constructor(
+    private readonly parametersService: ParametersService,
+    private readonly parameterAttributeFilesService: ParameterAttributeFilesService,
+  ) {}
 
   @Audited('Parameter')
   @MemberHasPermission({ permissions: { parameter: ['create'] } })
@@ -33,6 +40,13 @@ export class ParametersController {
       session.session.activeOrganizationId!,
       dto,
     );
+  }
+
+  @MemberHasPermission({ permissions: { parameter: ['create'] } })
+  @Post('attribute-files')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadAttributeFile(@UploadedFile() file: Express.Multer.File | undefined) {
+    return this.parameterAttributeFilesService.upload(file);
   }
 
   @Get()

@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateParameter, Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient } from '../../lib/api-client';
+import { apiClient, ApiError } from '../../lib/api-client';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -11,6 +11,12 @@ import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+
+const ALLOWED_FORMAT_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx';
+
+function formatDownloadUrl(parameterId: string): string {
+    return `${import.meta.env.VITE_API_URL}/api/public/form-templates/${parameterId}/download`;
+}
 
 type ParameterFormValues = Omit<CreateParameter, 'attributes'> & { attributes: Record<string, unknown> };
 
@@ -30,6 +36,18 @@ function buildAttributesPayload(type: ParameterType, values: Record<string, unkn
 
         if (attr.type === 'BOOLEAN') {
             payload[attr.name] = Boolean(raw);
+            continue;
+        }
+
+        if (attr.type === 'FILE') {
+            const storagePath = typeof raw === 'string' ? raw : '';
+            if (!storagePath) {
+                if (attr.required) {
+                    throw new Error(`El campo "${attr.label}" es obligatorio.`);
+                }
+                continue;
+            }
+            payload[attr.name] = storagePath;
             continue;
         }
 
@@ -71,11 +89,39 @@ export function ParameterForm({
             : emptyForm(defaultParameterTypeId),
     );
     const [formError, setFormError] = useState<string | null>(null);
+    const [uploadingAttribute, setUploadingAttribute] = useState<string | null>(null);
 
     const selectedType = parameterTypes?.find((type) => type.id === form.parameterTypeId);
 
     function setAttribute(name: string, value: unknown) {
         setForm((prev) => ({ ...prev, attributes: { ...prev.attributes, [name]: value } }));
+    }
+
+    const uploadFile = useMutation({
+        mutationFn: async ({ name, file }: { name: string; file: File }) => {
+            const formData = new FormData();
+            formData.append('file', file);
+            const result = await apiClient.postForm<{ storagePath: string }>(
+                '/api/parameters/attribute-files',
+                formData,
+            );
+            return { name, storagePath: result.storagePath };
+        },
+        onSuccess: ({ name, storagePath }) => {
+            setAttribute(name, storagePath);
+        },
+        onError: (error) => {
+            toast.error(error instanceof ApiError ? error.message : 'No se pudo subir el archivo.');
+        },
+        onSettled: () => setUploadingAttribute(null),
+    });
+
+    function handleFileChange(attrName: string, e: ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setUploadingAttribute(attrName);
+        uploadFile.mutate({ name: attrName, file });
     }
 
     const save = useMutation({
@@ -201,6 +247,56 @@ export function ParameterForm({
                                     );
                                 }
 
+                                if (attr.type === 'FILE') {
+                                    const storagePath = typeof value === 'string' ? value : '';
+                                    const isUploading = uploadingAttribute === attr.name;
+                                    return (
+                                        <div key={attr.id} className="grid gap-2">
+                                            <Label htmlFor={fieldId}>
+                                                {attr.label}
+                                                {attr.required && ' *'}
+                                            </Label>
+                                            <div className="flex items-center gap-2">
+                                                {storagePath && parameter && (
+                                                    <a
+                                                        href={formatDownloadUrl(parameter.id)}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="flex items-center gap-1.5 text-sm text-primary underline-offset-2 hover:underline"
+                                                    >
+                                                        <Download className="size-3.5 shrink-0" />
+                                                        Ver archivo
+                                                    </a>
+                                                )}
+                                                {storagePath && !parameter && (
+                                                    <span className="text-sm text-muted-foreground">
+                                                        Archivo listo para guardar.
+                                                    </span>
+                                                )}
+                                                <Label
+                                                    htmlFor={fieldId}
+                                                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-input px-2.5 text-sm font-medium hover:bg-accent"
+                                                >
+                                                    <Upload className="size-3.5 shrink-0" />
+                                                    {isUploading
+                                                        ? 'Subiendo…'
+                                                        : storagePath
+                                                          ? 'Reemplazar'
+                                                          : 'Subir archivo'}
+                                                </Label>
+                                                <input
+                                                    id={fieldId}
+                                                    type="file"
+                                                    accept={ALLOWED_FORMAT_EXTENSIONS}
+                                                    className="hidden"
+                                                    disabled={isUploading}
+                                                    onChange={(e) => handleFileChange(attr.name, e)}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                }
+
                                 if (attr.type === 'SELECT') {
                                     return (
                                         <div key={attr.id} className="grid gap-2">
@@ -267,7 +363,7 @@ export function ParameterForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || uploadFile.isPending}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

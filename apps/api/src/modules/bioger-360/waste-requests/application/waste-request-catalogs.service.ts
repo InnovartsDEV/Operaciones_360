@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
 
@@ -8,7 +10,29 @@ export class WasteRequestCatalogsService {
   constructor(
     private readonly parameterTypesService: ParameterTypesService,
     private readonly parametersService: ParametersService,
+    private readonly config: ConfigService,
   ) {}
+
+  private resolveFileAttributes<
+    T extends { id: string; attributes: Record<string, unknown> },
+  >(parameter: T, type: ParameterType): T {
+    const fileAttributes = type.attributeDefinitions.filter(
+      (attr) => attr.type === 'FILE',
+    );
+    if (fileAttributes.length === 0) return parameter;
+
+    const apiBase =
+      this.config.get<string>('BETTER_AUTH_URL') ?? 'http://localhost:3000';
+    const attributes = { ...parameter.attributes };
+    for (const attr of fileAttributes) {
+      const storagePath = attributes[attr.name];
+      if (typeof storagePath === 'string' && storagePath) {
+        attributes[attr.name] =
+          `${apiBase}/api/public/form-templates/${parameter.id}/download`;
+      }
+    }
+    return { ...parameter, attributes };
+  }
 
   async forOrganization(organizationId: string) {
     const types = await this.parameterTypesService.findAll(organizationId);
@@ -18,7 +42,13 @@ export class WasteRequestCatalogsService {
         const parameters = type
           ? await this.parametersService.findAll(organizationId, type.id)
           : [];
-        return [key, parameters.filter((p) => p.active)] as const;
+        const active = parameters.filter((p) => p.active);
+        return [
+          key,
+          type
+            ? active.map((p) => this.resolveFileAttributes(p, type))
+            : active,
+        ] as const;
       }),
     );
     return Object.fromEntries(entries) as Record<

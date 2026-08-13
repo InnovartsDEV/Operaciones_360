@@ -88,6 +88,10 @@ export class AppModule implements NestModule {
           path: 'public/waste-requests/:orgSlug/drafts/:draftId/documents',
           method: RequestMethod.POST,
         },
+        {
+          path: 'parameters/attribute-files',
+          method: RequestMethod.POST,
+        },
       )
       .forRoutes('*');
   }

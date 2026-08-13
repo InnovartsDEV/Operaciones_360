@@ -195,6 +195,7 @@ enum AttributeValueType {
   BOOLEAN
   DATE
   SELECT
+  FILE
 }
 
 model ParameterType {
