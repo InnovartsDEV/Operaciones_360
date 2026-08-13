@@ -50,6 +50,25 @@ async function autoAcceptInvitations(
   }
 }
 
+const SIGN_IN_PATHS = ['/sign-in/email', '/sign-in/username'];
+
+async function resolveSignInUser(
+  prisma: PrismaClient,
+  ctx: { path: string; body?: Record<string, unknown> },
+) {
+  if (ctx.path === '/sign-in/email') {
+    const email = (ctx.body?.email as string | undefined)?.toLowerCase();
+    if (!email) return null;
+    return prisma.user.findUnique({ where: { email } });
+  }
+  if (ctx.path === '/sign-in/username') {
+    const username = (ctx.body?.username as string | undefined)?.toLowerCase();
+    if (!username) return null;
+    return prisma.user.findUnique({ where: { username } });
+  }
+  return null;
+}
+
 export function createAuth(
   prisma: PrismaClient,
   mailer: MailPort,
@@ -114,10 +133,8 @@ export function createAuth(
 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === '/sign-in/email') {
-          const email = (ctx.body as { email?: string })?.email?.toLowerCase();
-          if (!email) return;
-          const user = await prisma.user.findUnique({ where: { email } });
+        if (SIGN_IN_PATHS.includes(ctx.path)) {
+          const user = await resolveSignInUser(prisma, ctx);
           if (user?.lockedUntil && user.lockedUntil > new Date()) {
             throw new APIError('TOO_MANY_REQUESTS', {
               message:
@@ -145,10 +162,8 @@ export function createAuth(
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== '/sign-in/email') return;
-        const email = (ctx.body as { email?: string })?.email?.toLowerCase();
-        if (!email) return;
-        const user = await prisma.user.findUnique({ where: { email } });
+        if (!SIGN_IN_PATHS.includes(ctx.path)) return;
+        const user = await resolveSignInUser(prisma, ctx);
         if (!user) return;
         const failed = ctx.context.returned instanceof APIError;
         if (failed) {

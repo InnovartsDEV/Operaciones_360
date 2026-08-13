@@ -27,13 +27,17 @@ export const Route = createFileRoute('/login')({
 function LoginPage() {
     const queryClient = useQueryClient();
     const { redirect } = Route.useSearch();
-    const [email, setEmail] = useState('');
+    const [identifier, setIdentifier] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
     const signIn = useMutation({
         mutationFn: async () => {
-            const { data, error } = await authClient.signIn.email({ email, password });
+            const value = identifier.trim();
+            const isEmail = /\S+@\S+\.\S+/.test(value);
+            const { data, error } = isEmail
+                ? await authClient.signIn.email({ email: value, password })
+                : await authClient.signIn.username({ username: value, password });
             if (error) throw error;
             return data;
         },
@@ -77,14 +81,15 @@ function LoginPage() {
 
             <motion.form variants={fadeUp} onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div className="grid gap-2">
-                    <Label htmlFor="email">Correo electrónico</Label>
+                    <Label htmlFor="identifier">Usuario o correo electrónico</Label>
                     <Input
-                        id="email"
-                        type="email"
-                        autoComplete="email"
+                        id="identifier"
+                        type="text"
+                        autoComplete="username"
                         required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="usuario@correo.com o nombre de usuario"
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
                     />
                 </div>
 
