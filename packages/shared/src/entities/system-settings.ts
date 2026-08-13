@@ -4,6 +4,9 @@ export type SystemSettings = {
     lockoutWindowMinutes: number;
     sessionExpirationMinutes: number;
     passwordMinLength: number;
+    authGradientFrom: string;
+    authGradientTo: string;
+    particleColor: string;
     createdAt: string;
     updatedAt: string;
 };

@@ -2,13 +2,18 @@ import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { ParticleBackground } from './ParticleBackground';
 import { staggerContainer } from '../lib/motion';
+import { useAuthBranding } from '../lib/auth-branding';
 
 export function AuthLayout({ children }: { children: ReactNode }) {
+    const branding = useAuthBranding();
+
     return (
         <div className="flex min-h-svh bg-background font-sans">
             <div
                 className="relative hidden flex-col justify-between overflow-hidden lg:flex lg:w-1/2"
-                style={{ background: 'linear-gradient(135deg, #f97316 0%, #fb923c 100%)' }}
+                style={{
+                    background: `linear-gradient(135deg, ${branding.authGradientFrom} 0%, ${branding.authGradientTo} 100%)`,
+                }}
             >
                 <div className="flex h-full w-full flex-col items-center justify-between px-10">
                     <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center">
@@ -29,7 +34,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             </div>
 
             <div className="relative flex items-center justify-center overflow-hidden bg-background p-6 max-lg:w-full sm:p-12 lg:w-1/2">
-                <ParticleBackground />
+                <ParticleBackground color={branding.particleColor} />
                 <motion.div
                     className="relative z-10 flex w-full max-w-sm flex-col gap-6"
                     variants={staggerContainer}

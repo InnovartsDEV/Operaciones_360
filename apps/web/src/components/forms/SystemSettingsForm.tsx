@@ -11,6 +11,10 @@ import { Alert, AlertDescription } from '../ui/alert';
 
 export const systemSettingsQueryKey = ['system-settings'] as const;
 
+const DEFAULT_AUTH_GRADIENT_FROM = '#f97316';
+const DEFAULT_AUTH_GRADIENT_TO = '#fb923c';
+const DEFAULT_PARTICLE_COLOR = '#f97316';
+
 export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
     const queryClient = useQueryClient();
     const [form, setForm] = useState<UpdateSystemSettings>({
@@ -18,6 +22,9 @@ export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
         lockoutWindowMinutes: settings.lockoutWindowMinutes,
         sessionExpirationMinutes: settings.sessionExpirationMinutes,
         passwordMinLength: settings.passwordMinLength,
+        authGradientFrom: settings.authGradientFrom,
+        authGradientTo: settings.authGradientTo,
+        particleColor: settings.particleColor,
     });
 
     const save = useMutation({
@@ -89,11 +96,103 @@ export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
                     />
                 </div>
             </div>
+
+            <div className="flex flex-col gap-3 border-t border-border pt-5">
+                <h3 className="text-sm font-medium text-foreground">Personalización del login</h3>
+                <p className="text-xs text-muted-foreground">
+                    Colores del panel izquierdo (gradiente detrás del logo) y de las partículas de la
+                    pantalla de inicio de sesión. Use el selector o escriba el código hex.
+                </p>
+
+                <div className="flex flex-wrap gap-6">
+                    <ColorField
+                        id="auth-gradient-from"
+                        label="Gradiente — color inicial"
+                        value={form.authGradientFrom ?? ''}
+                        defaultValue={DEFAULT_AUTH_GRADIENT_FROM}
+                        onChange={(value) => setForm({ ...form, authGradientFrom: value })}
+                    />
+                    <ColorField
+                        id="auth-gradient-to"
+                        label="Gradiente — color final"
+                        value={form.authGradientTo ?? ''}
+                        defaultValue={DEFAULT_AUTH_GRADIENT_TO}
+                        onChange={(value) => setForm({ ...form, authGradientTo: value })}
+                    />
+                    <ColorField
+                        id="particle-color"
+                        label="Color de partículas"
+                        value={form.particleColor ?? ''}
+                        defaultValue={DEFAULT_PARTICLE_COLOR}
+                        onChange={(value) => setForm({ ...form, particleColor: value })}
+                    />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                    <span className="text-sm font-medium text-foreground">Vista previa</span>
+                    <div
+                        className="flex h-24 items-center justify-center overflow-hidden rounded-lg border border-border"
+                        style={{
+                            background: `linear-gradient(135deg, ${form.authGradientFrom || DEFAULT_AUTH_GRADIENT_FROM} 0%, ${form.authGradientTo || DEFAULT_AUTH_GRADIENT_TO} 100%)`,
+                        }}
+                    >
+                        <span
+                            className="rounded-full px-3 py-1 text-xs font-semibold text-[#18181b]"
+                            style={{ backgroundColor: form.particleColor || DEFAULT_PARTICLE_COLOR }}
+                        >
+                            OPERATIONS 360
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <div className="flex justify-end">
                 <Button type="submit" disabled={save.isPending}>
                     {save.isPending ? 'Guardando…' : 'Guardar'}
                 </Button>
             </div>
         </form>
+    );
+}
+
+function ColorField({
+    id,
+    label,
+    value,
+    defaultValue,
+    onChange,
+}: {
+    id: string;
+    label: string;
+    value: string;
+    defaultValue: string;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <div className="flex flex-col gap-2">
+            <Label htmlFor={id}>{label}</Label>
+            <div className="flex items-center gap-2">
+                <input
+                    id={id}
+                    type="color"
+                    value={value || '#000000'}
+                    onChange={(e) => onChange(e.target.value)}
+                    aria-label={`${label} (selector de color)`}
+                    className="size-9 shrink-0 cursor-pointer rounded-md border border-border bg-background p-1"
+                />
+                <Input
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    placeholder={defaultValue}
+                    className="w-32 font-mono text-xs"
+                    aria-label={`${label} (código hex)`}
+                />
+                {value && value !== defaultValue && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => onChange(defaultValue)}>
+                        Restablecer
+                    </Button>
+                )}
+            </div>
+        </div>
     );
 }

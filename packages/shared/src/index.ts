@@ -11,6 +11,7 @@ export * from './entities/disposal-site';
 export * from './entities/scale';
 export * from './entities/client';
 export * from './entities/system-settings';
+export * from './entities/auth-branding';
 export * from './entities/waste-request';
 export * from './entities/tariff';
 export * from './entities/treatment';

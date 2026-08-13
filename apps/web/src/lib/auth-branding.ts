@@ -1,0 +1,22 @@
+import { useQuery } from '@tanstack/react-query';
+import type { AuthBranding } from '@repo/shared';
+import { apiClient } from './api-client';
+
+export const authBrandingQueryKey = ['auth-branding'] as const;
+
+export const DEFAULT_AUTH_BRANDING: AuthBranding = {
+    authGradientFrom: '#f97316',
+    authGradientTo: '#fb923c',
+    particleColor: '#f97316',
+};
+
+export function useAuthBranding() {
+    const { data } = useQuery({
+        queryKey: authBrandingQueryKey,
+        queryFn: () => apiClient.get<AuthBranding>('/api/public/system-settings'),
+        retry: false,
+        staleTime: Infinity,
+    });
+
+    return data ?? DEFAULT_AUTH_BRANDING;
+}
