@@ -17,6 +17,12 @@ export class ApiError extends Error {
     }
 }
 
+function redirectToLoginOnSessionExpired(statusCode: number) {
+    if (statusCode !== 401) return;
+    if (window.location.pathname.startsWith('/login')) return;
+    window.location.href = '/login';
+}
+
 async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
     const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
         ...init,
@@ -32,7 +38,9 @@ async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<Api
     if (!response.ok || !body.success) {
         const errorText = Array.isArray(body.error) ? body.error.join(', ') : body.error;
         const message = body.message ?? errorText ?? 'Ocurrió un error.';
-        throw new ApiError(message, body.statusCode ?? response.status);
+        const statusCode = body.statusCode ?? response.status;
+        redirectToLoginOnSessionExpired(statusCode);
+        throw new ApiError(message, statusCode);
     }
 
     return body;
@@ -58,7 +66,9 @@ async function requestForm<T>(
     if (!response.ok || !body.success) {
         const errorText = Array.isArray(body.error) ? body.error.join(', ') : body.error;
         const message = body.message ?? errorText ?? 'Ocurrió un error.';
-        throw new ApiError(message, body.statusCode ?? response.status);
+        const statusCode = body.statusCode ?? response.status;
+        redirectToLoginOnSessionExpired(statusCode);
+        throw new ApiError(message, statusCode);
     }
     return body.data as T;
 }
