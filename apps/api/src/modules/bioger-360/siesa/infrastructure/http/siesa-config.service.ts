@@ -46,15 +46,13 @@ export class SiesaConfigService {
     return this.get('SIESA_CLIENTS_QUERY_DESCRIPTION') ?? 'TerceroCliente';
   }
 
+  get accountStatementQueryDescription(): string {
+    return (
+      this.get('SIESA_ACCOUNT_STATEMENT_QUERY_DESCRIPTION') ?? 'EstadoDeCuentas'
+    );
+  }
+
   get clientNitField(): string | undefined {
     return this.get('SIESA_CLIENT_FIELD_NIT');
-  }
-
-  get clientCreditStatusField(): string | undefined {
-    return this.get('SIESA_CLIENT_FIELD_CREDIT_STATUS');
-  }
-
-  get clientDaysDelinquentField(): string | undefined {
-    return this.get('SIESA_CLIENT_FIELD_DAYS_DELINQUENT');
   }
 }

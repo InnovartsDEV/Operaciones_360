@@ -30,7 +30,8 @@ async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<Api
     const body = (await response.json()) as ApiEnvelope<T>;
 
     if (!response.ok || !body.success) {
-        const message = Array.isArray(body.error) ? body.error.join(', ') : (body.error ?? body.message ?? 'Ocurrió un error.');
+        const errorText = Array.isArray(body.error) ? body.error.join(', ') : body.error;
+        const message = body.message ?? errorText ?? 'Ocurrió un error.';
         throw new ApiError(message, body.statusCode ?? response.status);
     }
 
@@ -55,7 +56,8 @@ async function requestForm<T>(
     });
     const body = (await response.json()) as ApiEnvelope<T>;
     if (!response.ok || !body.success) {
-        const message = Array.isArray(body.error) ? body.error.join(', ') : (body.error ?? body.message ?? 'Ocurrió un error.');
+        const errorText = Array.isArray(body.error) ? body.error.join(', ') : body.error;
+        const message = body.message ?? errorText ?? 'Ocurrió un error.';
         throw new ApiError(message, body.statusCode ?? response.status);
     }
     return body.data as T;

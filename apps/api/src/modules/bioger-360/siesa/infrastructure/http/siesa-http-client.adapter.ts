@@ -1,6 +1,9 @@
 import { HttpStatus, Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { mapSiesaError } from '../../domain/errors/map-siesa-error';
+import {
+  isSiesaNoRecordsFoundError,
+  mapSiesaError,
+} from '../../domain/errors/map-siesa-error';
 import { SiesaIntegrationException } from '../../domain/errors/siesa-integration.exception';
 import {
   SIESA_AUTH_STRATEGY,
@@ -56,6 +59,7 @@ export class SiesaHttpClientAdapter
       }
       return body.detalle?.Table ?? [];
     } catch (error) {
+      if (isSiesaNoRecordsFoundError(error)) return [];
       throw mapSiesaError(error);
     }
   }

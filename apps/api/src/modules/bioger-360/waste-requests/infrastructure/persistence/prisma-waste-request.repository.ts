@@ -74,6 +74,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               folio,
               channel: data.channel,
               status: data.status,
+              statusReason: data.statusReason,
               requesterDocumentTypeId: data.requesterDocumentTypeId,
               requesterDocumentNumber: data.requesterDocumentNumber,
               requesterRut: data.requesterRut ?? null,

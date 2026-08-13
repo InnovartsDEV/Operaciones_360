@@ -41,20 +41,20 @@ export function RequesterStep({
     const precheckBanner: { kind: 'info' | 'warning' | 'destructive'; text: string } | null =
         precheckError
             ? { kind: 'destructive', text: precheckError }
-            : precheck?.isNewClient
+            : precheck?.carteraCheckFailed
               ? {
-                    kind: 'info',
-                    text: 'No encontramos este documento como cliente. Deberás cargar los documentos de soporte en el siguiente paso.',
+                    kind: 'warning',
+                    text: 'No fue posible validar tu información contra Siesa en este momento. Tu solicitud quedará pendiente de validación de cartera; no necesitas cargar documentos de cliente nuevo.',
                 }
-              : precheck && !precheck.isNewClient && precheck.hasOverdue
+              : precheck?.isNewClient
                 ? {
-                      kind: 'warning',
-                      text: 'Tu cuenta presenta cartera pendiente. El área comercial revisará la solicitud antes de continuar.',
+                      kind: 'info',
+                      text: 'No encontramos este documento como cliente. Deberás cargar los documentos de soporte en el siguiente paso.',
                   }
-                : precheck?.carteraCheckFailed
+                : precheck && !precheck.isNewClient && precheck.hasOverdue
                   ? {
                         kind: 'warning',
-                        text: 'No fue posible validar la cartera en este momento. La solicitud quedará pendiente de validación.',
+                        text: 'Tu cuenta presenta cartera pendiente. El área comercial revisará la solicitud antes de continuar.',
                     }
                   : precheck && !precheck.isNewClient
                     ? {

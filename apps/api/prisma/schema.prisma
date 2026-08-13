@@ -405,6 +405,11 @@ model SystemSettings {
   authGradientFrom         String   @default("#f97316") @map("auth_gradient_from")
   authGradientTo           String   @default("#fb923c") @map("auth_gradient_to")
   particleColor            String   @default("#f97316") @map("particle_color")
+
+  siesaLastSyncSuccessAt DateTime? @map("siesa_last_sync_success_at")
+  siesaLastSyncErrorAt   DateTime? @map("siesa_last_sync_error_at")
+  siesaLastSyncError     String?   @map("siesa_last_sync_error") @db.Text
+
   createdAt                DateTime @default(now()) @map("created_at")
   updatedAt                DateTime @updatedAt @map("updated_at")
 

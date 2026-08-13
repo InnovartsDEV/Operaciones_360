@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   createClientSchema,
   normalizeDocumentNumber,
@@ -16,6 +16,7 @@ import {
   type SiesaClientsGatewayPort,
 } from '../domain/ports/siesa-clients-gateway.port';
 import { SiesaConfigService } from '../infrastructure/http/siesa-config.service';
+import { SiesaSyncHealthService } from './siesa-sync-health.service';
 
 type SiesaClientFields = {
   code: string;
@@ -31,8 +32,6 @@ type SiesaClientFields = {
   city: string;
   deparment: string;
   country: string;
-  creditStatus?: string;
-  daysDelinquent?: number;
 };
 
 const updateClientCoreFieldsSchema = createClientSchema
@@ -41,19 +40,41 @@ const updateClientCoreFieldsSchema = createClientSchema
 
 @Injectable()
 export class SiesaClientsSyncService {
+  private readonly logger = new Logger('App - SiesaClientsSync');
+
   constructor(
     @Inject(SIESA_CLIENTS_GATEWAY)
     private readonly siesaClientsGateway: SiesaClientsGatewayPort,
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
     private readonly siesaConfig: SiesaConfigService,
+    private readonly siesaSyncHealth: SiesaSyncHealthService,
   ) {}
 
   async pullClients(organizationId: string): Promise<Client[]> {
-    const payloads = await this.siesaClientsGateway.pullClients();
+    let payloads: SiesaClientPayload[];
+    try {
+      payloads = await this.siesaClientsGateway.pullClients();
+    } catch (error) {
+      await this.siesaSyncHealth.recordFailure(
+        error instanceof Error
+          ? error.message
+          : 'Error desconocido al consultar Siesa',
+      );
+      throw error;
+    }
+    await this.siesaSyncHealth.recordSuccess();
     const clients: Client[] = [];
     for (const payload of payloads) {
-      clients.push(await this.upsertFromSiesa(organizationId, payload));
+      try {
+        clients.push(await this.upsertFromSiesa(organizationId, payload));
+      } catch (error) {
+        this.logger.warn(
+          `No se pudo sincronizar el cliente Siesa id=${payload.id} (${payload.cliente}): ${
+            error instanceof Error ? error.message : 'error desconocido'
+          }`,
+        );
+      }
     }
     return clients;
   }
@@ -62,24 +83,17 @@ export class SiesaClientsSyncService {
     organizationId: string,
     payload: SiesaClientPayload,
   ): Promise<Client> {
-    const { creditStatus, daysDelinquent, ...coreFields } =
-      this.toClientFields(payload);
+    const coreFields = this.toClientFields(payload);
     const existing = await this.clientRepository.findByCode(
       organizationId,
       coreFields.code,
     );
     if (existing) {
-      const dto: UpdateClient = {
-        ...updateClientCoreFieldsSchema.parse(coreFields),
-        ...(creditStatus !== undefined ? { creditStatus } : {}),
-        ...(daysDelinquent !== undefined ? { daysDelinquent } : {}),
-      };
+      const dto: UpdateClient = updateClientCoreFieldsSchema.parse(coreFields);
       return this.clientRepository.update(existing.id, dto);
     }
     const dto: CreateClient = createClientSchema.parse({
       ...coreFields,
-      creditStatus,
-      daysDelinquent,
       isActive: true,
     });
     return this.clientRepository.create(organizationId, dto);
@@ -102,7 +116,6 @@ export class SiesaClientsSyncService {
       city: payload.ciudad ?? '',
       deparment: payload.departamento ?? '',
       country: payload.pais ?? '',
-      ...this.resolveCartera(payload),
     };
   }
 
@@ -111,37 +124,5 @@ export class SiesaClientsSyncService {
     if (!field) return '';
     const value = payload[field];
     return typeof value === 'string' ? value : '';
-  }
-
-  private resolveCartera(
-    payload: SiesaClientPayload,
-  ): Partial<Pick<CreateClient, 'creditStatus' | 'daysDelinquent'>> {
-    const result: Partial<
-      Pick<CreateClient, 'creditStatus' | 'daysDelinquent'>
-    > = {};
-
-    const statusField = this.siesaConfig.clientCreditStatusField;
-    if (statusField) {
-      const value = payload[statusField];
-      if (typeof value === 'string' && value.trim()) {
-        result.creditStatus = value.trim();
-      }
-    }
-
-    const delinquentField = this.siesaConfig.clientDaysDelinquentField;
-    if (delinquentField) {
-      const value = payload[delinquentField];
-      const parsed =
-        typeof value === 'number'
-          ? value
-          : typeof value === 'string'
-            ? Number(value)
-            : NaN;
-      if (Number.isFinite(parsed)) {
-        result.daysDelinquent = parsed;
-      }
-    }
-
-    return result;
   }
 }

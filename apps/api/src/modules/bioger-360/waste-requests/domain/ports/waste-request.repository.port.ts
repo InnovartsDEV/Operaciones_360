@@ -33,6 +33,7 @@ export type WasteRequestItemToCreate = {
 export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
+  statusReason: string | null;
   clientId: string | null;
   tariffValue: number | null;
   items: WasteRequestItemToCreate[];

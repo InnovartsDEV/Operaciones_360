@@ -5,6 +5,7 @@ import {
   MailPort,
   WasteRequestCarteraRetainedAlertDetails,
   WasteRequestClientValidationAlertDetails,
+  WasteRequestPendingSiesaValidationAlertDetails,
 } from '../../domain/ports/mail.port';
 
 @Injectable()
@@ -92,6 +93,23 @@ export class NodemailerMailAdapter implements MailPort {
          <li>Documento: ${details.requesterDocumentNumber}</li>
        </ul>
        <p>Revisa la cartera del cliente y aprueba la continuidad del flujo desde el tablero de solicitudes.</p>`,
+    );
+  }
+
+  async sendWasteRequestPendingSiesaValidationAlert(
+    to: string[],
+    details: WasteRequestPendingSiesaValidationAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    await this.send(
+      to,
+      `Solicitud pendiente de validación de cartera — ${details.folio}`,
+      `<p>La solicitud <strong>${details.folio}</strong> de <strong>${details.organizationName}</strong> quedó pendiente de validación de cartera porque no fue posible confirmar el estado del cliente en Siesa en el momento de la solicitud.</p>
+       <ul>
+         <li>Solicitante: ${details.requesterName}</li>
+         <li>Documento: ${details.requesterDocumentNumber}</li>
+       </ul>
+       <p>Esto no significa que el cliente sea nuevo. Verifica manualmente el estado de cartera y revalida la solicitud desde el tablero de solicitudes.</p>`,
     );
   }
 

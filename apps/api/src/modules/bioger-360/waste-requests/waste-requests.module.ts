@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ClientsModule } from '../clients/clients.module';
+import { SiesaModule } from '../siesa/siesa.module';
 import { TariffsModule } from '../tariffs/tariffs.module';
 import { TreatmentsModule } from '../treatments/treatments.module';
 import { OrganizationsModule } from '../../organizations/organizations.module';
@@ -34,6 +35,7 @@ import { ClientPortalModule } from '../client-portal/client-portal.module';
 @Module({
   imports: [
     ClientsModule,
+    SiesaModule,
     TariffsModule,
     TreatmentsModule,
     OrganizationsModule,

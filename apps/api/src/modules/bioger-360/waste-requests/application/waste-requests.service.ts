@@ -106,9 +106,9 @@ export class WasteRequestsService {
       organizationId,
       documentNumber,
     );
-    const requiredDocumentCodes = cartera.found
-      ? []
-      : await this.catalogsService.requiredDocumentCodes(organizationId);
+    const requiredDocumentCodes = this.requiresNewClientDocuments(cartera)
+      ? await this.catalogsService.requiredDocumentCodes(organizationId)
+      : [];
     const tariffs = await this.tariffsService.findSelectable(
       organizationId,
       cartera.clientId,
@@ -210,7 +210,7 @@ export class WasteRequestsService {
     );
 
     const required = new Set<string>();
-    if (!cartera.found) {
+    if (this.requiresNewClientDocuments(cartera)) {
       const requiredForNewClient =
         await this.catalogsService.requiredDocumentCodes(organizationId);
       requiredForNewClient.forEach((code) => required.add(code));
@@ -280,6 +280,7 @@ export class WasteRequestsService {
       ...dto,
       channel,
       status,
+      statusReason: this.resolveCreationStatusReason(cartera),
       clientId: cartera.clientId,
       tariffValue: tariffValue > 0 ? tariffValue : null,
       items,
@@ -288,23 +289,24 @@ export class WasteRequestsService {
       draftId,
     });
 
-    if (status === 'BLOQUEADA' && !cartera.found) {
+    if (status === 'BLOQUEADA') {
       try {
-        await this.notificationsService.notifyNewClientBlocked(
-          organizationId,
-          created,
-        );
-      } catch {
-        void 0;
-      }
-    }
-
-    if (status === 'BLOQUEADA' && cartera.found && cartera.hasOverdue) {
-      try {
-        await this.notificationsService.notifyCarteraRetained(
-          organizationId,
-          created,
-        );
+        if (cartera.checkFailed) {
+          await this.notificationsService.notifyPendingSiesaValidation(
+            organizationId,
+            created,
+          );
+        } else if (!cartera.found) {
+          await this.notificationsService.notifyNewClientBlocked(
+            organizationId,
+            created,
+          );
+        } else if (cartera.hasOverdue) {
+          await this.notificationsService.notifyCarteraRetained(
+            organizationId,
+            created,
+          );
+        }
       } catch {
         void 0;
       }
@@ -351,6 +353,25 @@ export class WasteRequestsService {
   ): WasteRequestStatus {
     if (checkFailed || !found || hasOverdue) return 'BLOQUEADA';
     return 'PENDIENTE';
+  }
+
+  private requiresNewClientDocuments(cartera: CarteraCheckResult): boolean {
+    return !cartera.found && !cartera.checkFailed;
+  }
+
+  private resolveCreationStatusReason(
+    cartera: CarteraCheckResult,
+  ): string | null {
+    if (cartera.checkFailed) {
+      return 'Pendiente de validación de cartera: no fue posible confirmar el estado del cliente en Siesa en este momento.';
+    }
+    if (!cartera.found) {
+      return 'Cliente nuevo: pendiente de validación y creación en Siesa.';
+    }
+    if (cartera.hasOverdue) {
+      return 'Cliente con cartera pendiente en Siesa.';
+    }
+    return null;
   }
 
   private async resolveDisposalSiteId(
@@ -524,9 +545,10 @@ export class WasteRequestsService {
       clientId: cartera.clientId,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckedAt: new Date(),
-      statusReason: !cartera.found
-        ? 'Cliente aún no encontrado (revalidación manual).'
-        : 'Cliente validado (revalidación manual).',
+      statusReason:
+        newStatus === 'BLOQUEADA'
+          ? `${this.resolveCreationStatusReason(cartera)} (revalidación manual)`
+          : 'Cliente validado (revalidación manual).',
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });

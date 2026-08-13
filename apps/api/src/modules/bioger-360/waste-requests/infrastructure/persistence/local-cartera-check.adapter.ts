@@ -4,18 +4,25 @@ import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../../../clients/domain/ports/client.repository.port';
+import { SiesaSyncHealthService } from '../../../siesa/application/siesa-sync-health.service';
+import {
+  SIESA_ACCOUNT_STATEMENT_GATEWAY,
+  type SiesaAccountStatementGatewayPort,
+} from '../../../siesa/domain/ports/siesa-account-statement-gateway.port';
+import { hasOverdueBalance } from '../../../siesa/domain/account-statement-cartera';
 import type {
   CarteraCheckPort,
   CarteraCheckResult,
 } from '../../domain/ports/cartera-check.port';
-
-const UP_TO_DATE_STATUS = 'AL_DIA';
 
 @Injectable()
 export class LocalCarteraCheckAdapter implements CarteraCheckPort {
   constructor(
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
+    @Inject(SIESA_ACCOUNT_STATEMENT_GATEWAY)
+    private readonly accountStatementGateway: SiesaAccountStatementGatewayPort,
+    private readonly siesaSyncHealth: SiesaSyncHealthService,
   ) {}
 
   async check(
@@ -28,20 +35,31 @@ export class LocalCarteraCheckAdapter implements CarteraCheckPort {
       normalized,
     );
     if (!client) {
+      const health = await this.siesaSyncHealth.getHealth();
       return {
         found: false,
         hasOverdue: false,
         clientId: null,
-        checkFailed: false,
+        checkFailed: !health.isHealthy,
       };
     }
-    const hasOverdue =
-      client.daysDelinquent > 0 || client.creditStatus !== UP_TO_DATE_STATUS;
-    return {
-      found: true,
-      hasOverdue,
-      clientId: client.id,
-      checkFailed: false,
-    };
+    try {
+      const rows = await this.accountStatementGateway.pullAccountStatement(
+        client.code,
+      );
+      return {
+        found: true,
+        hasOverdue: hasOverdueBalance(rows),
+        clientId: client.id,
+        checkFailed: false,
+      };
+    } catch {
+      return {
+        found: true,
+        hasOverdue: false,
+        clientId: client.id,
+        checkFailed: true,
+      };
+    }
   }
 }

@@ -61,4 +61,23 @@ describe('SiesaHttpClientAdapter', () => {
       adapter.request({ method: 'GET', url: '' }),
     ).rejects.toMatchObject({ message: 'descripcion inválida' });
   });
+
+  it('returns an empty array when Siesa reports "no se encontraron registros" via a non-2xx response', async () => {
+    const request = jest.fn().mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          codigo: 1,
+          mensaje: 'Error',
+          detalle: 'No se encontraron registros, por favor verifique.',
+        },
+      },
+    });
+    const adapter = makeAdapter(request);
+
+    const result = await adapter.request({ method: 'GET', url: '' });
+
+    expect(result).toEqual([]);
+  });
 });

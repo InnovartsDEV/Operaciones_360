@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, Tag } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Tag, RefreshCw, Receipt } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -12,6 +12,7 @@ import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
+import { ClientAccountStatement } from '../components/ClientAccountStatement';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -28,6 +29,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { Label } from '../components/ui/label';
+import { Input } from '../components/ui/input';
 
 export const Route = createFileRoute('/clients')({
     beforeLoad: async ({ context }) => {
@@ -38,17 +41,23 @@ export const Route = createFileRoute('/clients')({
 
 type ClientsResponse = { items: Client[]; total: number };
 
+function buildClientsPath(search: string) {
+    const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+    return `/api/clients${qs}`;
+}
+
 function ClientsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const [search, setSearch] = useState('');
 
     const {
         data,
         isPending,
         error,
     } = useQuery({
-        queryKey: clientsQueryKey,
-        queryFn: () => apiClient.get<ClientsResponse>('/api/clients'),
+        queryKey: [...clientsQueryKey, search],
+        queryFn: () => apiClient.get<ClientsResponse>(buildClientsPath(search)),
     });
 
     const clients = data?.items;
@@ -68,6 +77,7 @@ function ClientsPage() {
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
     const [tariffsTarget, setTariffsTarget] = useState<Client | null>(null);
+    const [accountStatementTarget, setAccountStatementTarget] = useState<Client | null>(null);
 
     function startCreate() {
         setEditingClient(null);
@@ -85,6 +95,17 @@ function ClientsPage() {
             setDeleteTarget(null);
             toast.success('Cliente eliminado.');
             await queryClient.invalidateQueries({ queryKey: clientsQueryKey });
+        },
+    });
+
+    const syncSiesa = useMutation({
+        mutationFn: () => apiClient.get<Client[]>('/api/siesa/clients/sync'),
+        onSuccess: async (synced) => {
+            toast.success(`Sincronizados ${synced.length} clientes desde Siesa.`);
+            await queryClient.invalidateQueries({ queryKey: clientsQueryKey });
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo sincronizar con Siesa.');
         },
     });
 
@@ -147,13 +168,6 @@ function ClientsPage() {
                 },
             },
             {
-                accessorKey: 'creditStatus',
-                header: 'Estado de cartera',
-                cell: ({ row }) => (
-                    <span className="text-muted-foreground">{row.original.creditStatus}</span>
-                ),
-            },
-            {
                 accessorKey: 'isActive',
                 header: 'Estado',
                 cell: ({ row }) =>
@@ -183,6 +197,16 @@ function ClientsPage() {
                 header: () => <span className="sr-only">Acciones</span>,
                 cell: ({ row }) => (
                     <div className="flex items-center justify-end gap-1">
+                        {can('siesa', 'read') && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => setAccountStatementTarget(row.original)}
+                            >
+                                <Receipt />
+                                <span className="sr-only">Estado de cuenta</span>
+                            </Button>
+                        )}
                         {can('tariff', 'assign') && (
                             <Button
                                 variant="ghost"
@@ -224,12 +248,34 @@ function ClientsPage() {
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Clientes</h1>
-                {can('client', 'create') && (
-                    <Button onClick={startCreate}>
-                        <Plus />
-                        Crear cliente
-                    </Button>
-                )}
+                <div className="flex items-center gap-2">
+                    {can('siesa', 'sync') && (
+                        <Button
+                            variant="outline"
+                            disabled={syncSiesa.isPending}
+                            onClick={() => syncSiesa.mutate()}
+                        >
+                            <RefreshCw className={syncSiesa.isPending ? 'animate-spin' : undefined} />
+                            {syncSiesa.isPending ? 'Sincronizando…' : 'Sincronizar con Siesa'}
+                        </Button>
+                    )}
+                    {can('client', 'create') && (
+                        <Button onClick={startCreate}>
+                            <Plus />
+                            Crear cliente
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            <div className="grid max-w-xs gap-2">
+                <Label htmlFor="filter-search-clients">Buscar por nombre</Label>
+                <Input
+                    id="filter-search-clients"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Ej. Daniela Cárdenas"
+                />
             </div>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -261,7 +307,7 @@ function ClientsPage() {
 
             {!isPending && (!clients || clients.length === 0) && (
                 <p className="py-8 text-center text-sm text-muted-foreground">
-                    Todavía no hay clientes.
+                    {search ? 'Ningún cliente coincide con la búsqueda.' : 'Todavía no hay clientes.'}
                 </p>
             )}
 
@@ -277,6 +323,17 @@ function ClientsPage() {
             <Sheet open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
                 <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
                     {tariffsTarget && <ClientTariffsForm client={tariffsTarget} />}
+                </SheetContent>
+            </Sheet>
+
+            <Sheet
+                open={!!accountStatementTarget}
+                onOpenChange={(open) => !open && setAccountStatementTarget(null)}
+            >
+                <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+                    {accountStatementTarget && (
+                        <ClientAccountStatement client={accountStatementTarget} />
+                    )}
                 </SheetContent>
             </Sheet>
 

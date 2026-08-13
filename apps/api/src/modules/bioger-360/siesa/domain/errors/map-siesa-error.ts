@@ -16,6 +16,25 @@ function isAxiosErrorLike(error: unknown): error is AxiosErrorLike {
   );
 }
 
+export function isSiesaNoRecordsFoundError(error: unknown): boolean {
+  if (!isAxiosErrorLike(error) || !error.response) return false;
+  const detalle = extractSiesaMessage(error.response.data);
+  return (
+    typeof detalle === 'string' &&
+    detalle.toLowerCase().includes('no se encontraron registros')
+  );
+}
+
+function extractSiesaMessage(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const body = data as { mensaje?: unknown; detalle?: unknown };
+  const parts = [body.mensaje, body.detalle].filter(
+    (value): value is string =>
+      typeof value === 'string' && value.trim().length > 0,
+  );
+  return parts.length > 0 ? parts.join(': ') : null;
+}
+
 export function mapSiesaError(error: unknown): SiesaIntegrationException {
   if (error instanceof SiesaIntegrationException) {
     return error;
@@ -65,8 +84,11 @@ export function mapSiesaError(error: unknown): SiesaIntegrationException {
       data,
     );
   }
+  const siesaMessage = extractSiesaMessage(data);
   return new SiesaIntegrationException(
-    `Siesa respondió con estado ${status}`,
+    siesaMessage
+      ? `Siesa respondió con error: ${siesaMessage}`
+      : `Siesa respondió con estado ${status}`,
     HttpStatus.BAD_GATEWAY,
     data,
   );

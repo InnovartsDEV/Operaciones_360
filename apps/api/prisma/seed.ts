@@ -138,6 +138,7 @@ const noopMailer: MailPort = {
   async sendInvitationEmail() {},
   async sendWasteRequestClientValidationAlert() {},
   async sendWasteRequestCarteraRetainedAlert() {},
+  async sendWasteRequestPendingSiesaValidationAlert() {},
   async sendClientPortalInvitation() {},
 };
 

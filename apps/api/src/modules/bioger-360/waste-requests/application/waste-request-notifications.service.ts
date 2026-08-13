@@ -86,6 +86,26 @@ export class WasteRequestNotificationsService {
     });
   }
 
+  async notifyPendingSiesaValidation(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ): Promise<void> {
+    const recipients = await this.recipientsFor(organizationId);
+    if (recipients.length === 0) {
+      this.logger.warn(
+        `Solicitud ${wasteRequest.folio} pendiente de validación de cartera (Siesa no disponible), pero no hay correos de comercial/contabilidad configurados para la organización ${organizationId}.`,
+      );
+      return;
+    }
+    const organization = await this.organizationName(organizationId);
+    await this.mailer.sendWasteRequestPendingSiesaValidationAlert(recipients, {
+      folio: wasteRequest.folio,
+      requesterName: wasteRequest.requesterName,
+      requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
+      organizationName: organization,
+    });
+  }
+
   private async recipientsFor(organizationId: string): Promise<string[]> {
     const settings = await this.getSettings(organizationId);
     return [...settings.commercialEmails, ...settings.accountingEmails];

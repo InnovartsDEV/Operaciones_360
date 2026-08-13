@@ -1,4 +1,5 @@
 import { SiesaClientsSyncService } from './siesa-clients-sync.service';
+import type { SiesaSyncHealthService } from './siesa-sync-health.service';
 import type { SiesaClientsGatewayPort } from '../domain/ports/siesa-clients-gateway.port';
 import type { ClientRepositoryPort } from '../../clients/domain/ports/client.repository.port';
 import type { Client } from '../../clients/domain/entities/client.entity';
@@ -62,16 +63,20 @@ describe('SiesaClientsSyncService', () => {
     gateway: Partial<SiesaClientsGatewayPort>,
     repository: Partial<ClientRepositoryPort>,
     config: Partial<SiesaConfigService> = {},
+    syncHealth: Partial<SiesaSyncHealthService> = {},
   ) {
     return new SiesaClientsSyncService(
       gateway as SiesaClientsGatewayPort,
       repository as ClientRepositoryPort,
       {
         clientNitField: undefined,
-        clientCreditStatusField: undefined,
-        clientDaysDelinquentField: undefined,
         ...config,
       } as SiesaConfigService,
+      {
+        recordSuccess: jest.fn().mockResolvedValue(undefined),
+        recordFailure: jest.fn().mockResolvedValue(undefined),
+        ...syncHealth,
+      } as SiesaSyncHealthService,
     );
   }
 
@@ -96,6 +101,23 @@ describe('SiesaClientsSyncService', () => {
     expect(result).toHaveLength(1);
   });
 
+  it('leaves cartera on the schema defaults on create (up to date, no client-list field carries it)', async () => {
+    const create: jest.MockedFunction<ClientRepositoryPort['create']> = jest
+      .fn()
+      .mockResolvedValue(makeClient());
+    const service = makeService(
+      { pullClients: jest.fn().mockResolvedValue([payload]) },
+      { findByCode: jest.fn().mockResolvedValue(null), create },
+    );
+
+    await service.pullClients('org-1');
+
+    const [, dto] = create.mock.calls[0];
+    expect(dto).toEqual(
+      expect.objectContaining({ creditStatus: 'AL_DIA', daysDelinquent: 0 }),
+    );
+  });
+
   it('updates the existing local client when the Siesa id already matches one', async () => {
     const existing = makeClient();
     const update = jest
@@ -114,7 +136,7 @@ describe('SiesaClientsSyncService', () => {
     );
   });
 
-  it('does not overwrite local cartera on update when Siesa carries no cartera fields', async () => {
+  it('does not overwrite cartera fields on update (cartera is checked live, not synced)', async () => {
     const existing = makeClient({ creditStatus: 'MORA', daysDelinquent: 45 });
     const update: jest.MockedFunction<ClientRepositoryPort['update']> = jest
       .fn()
@@ -131,28 +153,52 @@ describe('SiesaClientsSyncService', () => {
     expect(dto).not.toHaveProperty('daysDelinquent');
   });
 
-  it('maps cartera fields from the Siesa payload when configured', async () => {
-    const existing = makeClient({ creditStatus: 'AL_DIA', daysDelinquent: 0 });
-    const update = jest.fn().mockResolvedValue(existing);
-    const payloadWithCartera = {
-      ...payload,
-      EstadoCartera: 'MORA',
-      DiasMora: '30',
-    };
+  it('records sync success once Siesa responds', async () => {
+    const recordSuccess = jest.fn().mockResolvedValue(undefined);
     const service = makeService(
-      { pullClients: jest.fn().mockResolvedValue([payloadWithCartera]) },
-      { findByCode: jest.fn().mockResolvedValue(existing), update },
+      { pullClients: jest.fn().mockResolvedValue([payload]) },
       {
-        clientCreditStatusField: 'EstadoCartera',
-        clientDaysDelinquentField: 'DiasMora',
+        findByCode: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(makeClient()),
       },
+      {},
+      { recordSuccess },
     );
 
     await service.pullClients('org-1');
 
-    expect(update).toHaveBeenCalledWith(
-      existing.id,
-      expect.objectContaining({ creditStatus: 'MORA', daysDelinquent: 30 }),
+    expect(recordSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('records sync failure and rethrows when Siesa does not respond', async () => {
+    const recordFailure = jest.fn().mockResolvedValue(undefined);
+    const error = new Error('Siesa timeout');
+    const service = makeService(
+      { pullClients: jest.fn().mockRejectedValue(error) },
+      {},
+      {},
+      { recordFailure },
     );
+
+    await expect(service.pullClients('org-1')).rejects.toThrow('Siesa timeout');
+    expect(recordFailure).toHaveBeenCalledWith('Siesa timeout');
+  });
+
+  it('skips a client that fails to upsert (e.g. duplicate document number) without blocking the rest', async () => {
+    const okPayload = { ...payload, id: '2', cliente: 'OTRO CLIENTE' };
+    const create = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('Unique constraint failed'))
+      .mockResolvedValueOnce(makeClient({ id: 'client-2', code: '2' }));
+    const service = makeService(
+      { pullClients: jest.fn().mockResolvedValue([payload, okPayload]) },
+      { findByCode: jest.fn().mockResolvedValue(null), create },
+    );
+
+    const result = await service.pullClients('org-1');
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(result).toHaveLength(1);
+    expect(result[0].code).toBe('2');
   });
 });

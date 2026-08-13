@@ -14,6 +14,13 @@ export type WasteRequestCarteraRetainedAlertDetails = {
   organizationName: string;
 };
 
+export type WasteRequestPendingSiesaValidationAlertDetails = {
+  folio: string;
+  requesterName: string;
+  requesterDocumentNumber: string;
+  organizationName: string;
+};
+
 export interface MailPort {
   sendVerificationEmail(to: string, url: string): Promise<void>;
   sendResetPassword(to: string, url: string): Promise<void>;
@@ -25,6 +32,10 @@ export interface MailPort {
   sendWasteRequestCarteraRetainedAlert(
     to: string[],
     details: WasteRequestCarteraRetainedAlertDetails,
+  ): Promise<void>;
+  sendWasteRequestPendingSiesaValidationAlert(
+    to: string[],
+    details: WasteRequestPendingSiesaValidationAlertDetails,
   ): Promise<void>;
   sendClientPortalInvitation(to: string, url: string): Promise<void>;
 }
