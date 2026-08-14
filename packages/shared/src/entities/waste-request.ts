@@ -62,6 +62,7 @@ export type WasteRequest = {
     statusReason: string | null;
     statusChangedAt: string | null;
     statusChangedBy: string | null;
+    statusChangedByName?: string | null;
     submittedAt: string;
     deletedAt: string | null;
     createdAt: string;

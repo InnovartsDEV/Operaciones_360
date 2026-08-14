@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQueries } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
@@ -27,8 +27,6 @@ import { useWasteRequestWizard } from './useWasteRequestWizard';
 import { useWasteRequestPrecheck } from './useWasteRequestPrecheck';
 import { useWasteRequestDraft } from './useWasteRequestDraft';
 import type { Catalogs, WizardStepId, WizardTransport } from './types';
-
-const EMPTY_KINDS = new Set<string>();
 
 const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
     requester: ClipboardList,
@@ -64,6 +62,7 @@ export function WasteRequestWizard({
         stepLabel,
         form,
         canAdvance: stepCanAdvance,
+        missingFields: stepMissingFields,
         next,
         back,
         goTo,
@@ -72,8 +71,10 @@ export function WasteRequestWizard({
         catalogs,
         precheck.result,
         precheck.isChecking,
-        EMPTY_KINDS,
     );
+
+    const [showValidation, setShowValidation] = useState(false);
+    useEffect(() => setShowValidation(false), [stepId]);
 
 
     const setForm = useCallback(
@@ -223,10 +224,33 @@ export function WasteRequestWizard({
         (p) => isSupportDocument(p.attributes) && !requiredDocumentCodes.has(p.code),
     );
 
+    const documentsMissingFields =
+        !draft.draft || draft.isCreating
+            ? ['Espera a que se prepare la carga de documentos']
+            : requiredDocs.filter((doc) => !draft.uploaded[doc.code]).map((doc) => doc.name);
+
     const canAdvance =
         stepId === 'documents'
             ? documentsComplete && !!draft.draft && !draft.isCreating
             : stepCanAdvance;
+
+    const missingFields = stepId === 'documents' ? documentsMissingFields : stepMissingFields;
+
+    function handleNext() {
+        if (!canAdvance) {
+            setShowValidation(true);
+            return;
+        }
+        next();
+    }
+
+    function handleSubmit() {
+        if (!canAdvance) {
+            setShowValidation(true);
+            return;
+        }
+        submit.mutate();
+    }
 
     return (
         <StepChrome
@@ -249,20 +273,24 @@ export function WasteRequestWizard({
                         </Button>
                     )}
                     {isLastStep ? (
-                        <Button
-                            onClick={() => submit.mutate()}
-                            disabled={!canAdvance || submit.isPending}
-                        >
+                        <Button onClick={handleSubmit} disabled={submit.isPending}>
                             {submit.isPending ? 'Enviando…' : 'Enviar solicitud'}
                         </Button>
                     ) : (
-                        <Button onClick={next} disabled={!canAdvance}>
-                            Siguiente
-                        </Button>
+                        <Button onClick={handleNext}>Siguiente</Button>
                     )}
                 </>
             }
         >
+            {showValidation && missingFields.length > 0 && (
+                <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>
+                        Falta completar en el formulario de solicitud: {missingFields.join(', ')}.
+                    </AlertDescription>
+                </Alert>
+            )}
+
             {submit.error && (
                 <Alert variant="destructive">
                     <AlertCircle />

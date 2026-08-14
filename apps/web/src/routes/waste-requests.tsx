@@ -8,6 +8,7 @@ import {
     WASTE_REQUEST_STATUS_LABEL,
     WASTE_REQUEST_STATUS_TRANSITIONS,
     WASTE_REQUEST_STATUS_VARIANT,
+    type CarteraDecision,
     type WasteRequest,
     type WasteRequestDocument,
     type WasteRequestStatus,
@@ -34,6 +35,7 @@ import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
+import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
@@ -193,6 +195,9 @@ function WasteRequestsPage() {
         (status) => hiddenStatuses.has(status) && boardRequests?.some((wr) => wr.status === status),
     );
     const visibleColumns = STATUS_COLUMNS.filter((status) => !hiddenStatuses.has(status));
+    const carteraPendingCount =
+        boardRequests?.filter((wr) => wr.status === 'BLOQUEADA' && wr.carteraHasOverdue === true)
+            .length ?? 0;
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Solicitudes de recolección' }]}>
@@ -297,6 +302,32 @@ function WasteRequestsPage() {
                         <p className="py-8 text-center text-sm text-muted-foreground">
                             {search ? 'Ninguna solicitud coincide con la búsqueda.' : 'Todavía no hay solicitudes.'}
                         </p>
+                    )}
+
+                    {carteraPendingCount > 0 && (
+                        <Alert variant="warning">
+                            <AlertCircle />
+                            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                    {carteraPendingCount === 1
+                                        ? '1 solicitud con cartera pendiente espera aprobación comercial.'
+                                        : `${carteraPendingCount} solicitudes con cartera pendiente esperan aprobación comercial.`}
+                                </span>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        setHiddenStatuses((prev) => {
+                                            const next = new Set(prev);
+                                            next.delete('BLOQUEADA');
+                                            return next;
+                                        })
+                                    }
+                                >
+                                    Ver
+                                </Button>
+                            </AlertDescription>
+                        </Alert>
                     )}
 
                     {hiddenWithRequests.length > 0 && (
@@ -608,6 +639,9 @@ function WasteRequestDetail({
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [carteraDecision, setCarteraDecision] = useState<CarteraDecision['decision'] | null>(
+        null,
+    );
 
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
@@ -704,8 +738,12 @@ function WasteRequestDetail({
         );
     }
 
+    const isCarteraPending =
+        wasteRequest.status === 'BLOQUEADA' && wasteRequest.carteraHasOverdue === true;
+    const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
     const canChangeStatus =
         can('wasteRequest', 'update') &&
+        !isCarteraPending &&
         (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).length > 0 &&
         !(wasteRequest.status === 'CERRADA' && wasteRequest.closureReason !== 'RECHAZADA');
     const canRevalidateClient =
@@ -743,6 +781,21 @@ function WasteRequestDetail({
                         <Button size="sm" variant="outline" onClick={() => setShowStatusForm(true)}>
                             Cambiar estado
                         </Button>
+                    )}
+                    {canDecideCartera && (
+                        <>
+                            <Button size="sm" onClick={() => setCarteraDecision('APROBAR')}>
+                                Aprobar continuidad
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => setCarteraDecision('RECHAZAR')}
+                            >
+                                Rechazar continuidad
+                            </Button>
+                        </>
                     )}
                     {canRevalidateClient && (
                         <Button
@@ -792,6 +845,18 @@ function WasteRequestDetail({
                         wasteRequest={wasteRequest}
                         onDone={() => setShowStatusForm(false)}
                     />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!carteraDecision} onOpenChange={(open) => !open && setCarteraDecision(null)}>
+                <DialogContent>
+                    {carteraDecision && (
+                        <WasteRequestCarteraDecisionForm
+                            wasteRequest={wasteRequest}
+                            decision={carteraDecision}
+                            onDone={() => setCarteraDecision(null)}
+                        />
+                    )}
                 </DialogContent>
             </Dialog>
 
@@ -884,6 +949,21 @@ function WasteRequestDetail({
                 {wasteRequest.statusReason && (
                     <DetailSection title="Último cambio de estado">
                         <DetailRow label="Motivo" value={wasteRequest.statusReason} />
+                        <DetailRow
+                            label="Usuario"
+                            value={wasteRequest.statusChangedByName ?? '—'}
+                        />
+                        <DetailRow
+                            label="Fecha"
+                            value={
+                                wasteRequest.statusChangedAt
+                                    ? new Intl.DateTimeFormat('es-CO', {
+                                            dateStyle: 'medium',
+                                            timeStyle: 'short',
+                                        }).format(new Date(wasteRequest.statusChangedAt))
+                                    : '—'
+                            }
+                        />
                     </DetailSection>
                 )}
 

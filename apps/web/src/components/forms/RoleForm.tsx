@@ -20,6 +20,11 @@ export const RESOURCE_LABELS: Record<string, string> = {
     zone: 'Zonas',
     disposalSite: 'Sitios de disposición',
     scale: 'Básculas',
+    client: 'Clientes',
+    siesa: 'Siesa',
+    wasteRequest: 'Solicitudes de recolección',
+    tariff: 'Tarifas',
+    treatment: 'Tratamientos',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -28,6 +33,14 @@ export const ACTION_LABELS: Record<string, string> = {
     delete: 'Eliminar',
     toggleActive: 'Activar/desactivar',
     read: 'Ver',
+    assignMember: 'Asignar miembros',
+    assignWasteType: 'Asignar tipo de residuo',
+    export: 'Exportar',
+    validateClient: 'Validar cliente',
+    manageNotificationSettings: 'Gestionar notificaciones',
+    decideCartera: 'Decidir cartera pendiente',
+    assign: 'Asignar',
+    sync: 'Sincronizar',
 };
 
 function emptyPermissions(): Record<string, string[]> {

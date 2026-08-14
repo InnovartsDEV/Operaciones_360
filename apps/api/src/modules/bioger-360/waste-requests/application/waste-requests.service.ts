@@ -11,6 +11,7 @@ import {
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
+  type CarteraDecision,
   type ClientRespondWasteRequest,
   type CreateWasteRequest,
   type UpdateWasteRequestStatus,
@@ -438,7 +439,15 @@ export class WasteRequestsService {
       organizationId,
       [wasteRequest],
     );
-    return withDocsPendientes;
+    const statusChangedByName = wasteRequest.statusChangedBy
+      ? (
+          await this.prisma.user.findUnique({
+            where: { id: wasteRequest.statusChangedBy },
+            select: { name: true },
+          })
+        )?.name ?? null
+      : null;
+    return { ...withDocsPendientes, statusChangedByName };
   }
 
   private async attachDocsPendientes(
@@ -631,7 +640,12 @@ export class WasteRequestsService {
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
       ...(dto.status === 'CERRADA'
-        ? { closureReason: 'EJECUTADA' as const }
+        ? {
+            closureReason:
+              wasteRequest.status === 'BLOQUEADA'
+                ? ('RECHAZADA' as const)
+                : ('EJECUTADA' as const),
+          }
         : {}),
     });
 
@@ -649,6 +663,35 @@ export class WasteRequestsService {
     }
 
     return updated;
+  }
+
+  async decideCartera(
+    id: string,
+    organizationId: string,
+    dto: CarteraDecision,
+    actorUserId: string | null,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.status !== 'BLOQUEADA') {
+      throw new BadRequestException(
+        'Solo aplica a solicitudes bloqueadas.',
+      );
+    }
+    if (wasteRequest.carteraHasOverdue !== true) {
+      throw new BadRequestException(
+        'Esta acción solo aplica a solicitudes bloqueadas por cartera pendiente.',
+      );
+    }
+
+    return this.wasteRequestRepository.updateStatus(id, {
+      status: dto.decision === 'APROBAR' ? 'PENDIENTE' : 'CERRADA',
+      statusReason: dto.reason.trim(),
+      statusChangedAt: new Date(),
+      statusChangedBy: actorUserId,
+      ...(dto.decision === 'RECHAZAR'
+        ? { closureReason: 'RECHAZADA' as const }
+        : {}),
+    });
   }
 
   findAllForClientPortal(accounts: ClientPortalOwnership[]) {

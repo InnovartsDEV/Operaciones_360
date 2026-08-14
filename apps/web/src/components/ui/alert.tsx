@@ -12,7 +12,7 @@ const alertVariants = cva(
         destructive:
           "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
         warning:
-          "bg-secondary/15 text-secondary-foreground border-secondary/40 *:data-[slot=alert-description]:text-secondary-foreground/80 *:[svg]:text-current",
+          "bg-secondary/15 text-foreground border-secondary/40 *:data-[slot=alert-description]:text-foreground/80 *:[svg]:text-secondary",
       },
     },
     defaultVariants: {

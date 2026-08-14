@@ -26,6 +26,7 @@ import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDraftsService } from '../../application/waste-request-drafts.service';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
 import {
+  CarteraDecisionDto,
   CreateWasteRequestDraftDto,
   CreateWasteRequestDto,
   UpdateWasteRequestStatusDto,
@@ -233,6 +234,22 @@ export class WasteRequestsController {
     return this.wasteRequestsService.confirmScheduling(
       id,
       session.session.activeOrganizationId!,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['decideCartera'] } })
+  @Patch(':id/cartera-decision')
+  decideCartera(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: CarteraDecisionDto,
+  ) {
+    return this.wasteRequestsService.decideCartera(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
       session.user.id,
     );
   }

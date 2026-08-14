@@ -64,6 +64,12 @@ export const updateWasteRequestStatusSchema = z.object({
 });
 export type UpdateWasteRequestStatus = z.infer<typeof updateWasteRequestStatusSchema>;
 
+export const carteraDecisionSchema = z.object({
+    decision: z.enum(['APROBAR', 'RECHAZAR']),
+    reason: z.string().trim().min(1).max(500),
+});
+export type CarteraDecision = z.infer<typeof carteraDecisionSchema>;
+
 export const RUT_REQUIRED_MESSAGE =
     'El RUT es obligatorio cuando el tipo de documento es NIT.';
 

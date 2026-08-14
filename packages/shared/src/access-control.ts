@@ -10,7 +10,7 @@ export const customStatement = {
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive'],
     siesa: ['sync', 'read'],
-    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings'],
+    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
 } as const;
@@ -26,7 +26,7 @@ export const adminPermissions = {
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive'],
     siesa: ['sync', 'read'],
-    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings'],
+    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
 } as const;
