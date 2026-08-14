@@ -102,9 +102,10 @@ export function WasteDetailStep({
 
     const offeredTariffs = (
         catalog: WasteTypeCatalog | null,
+        wasteTypeId: string,
         treatmentId: string | null | undefined,
     ) =>
-        (catalog?.tariffs ?? tariffs).filter(
+        (catalog?.tariffs ?? tariffs.filter((t) => t.wasteTypeId === wasteTypeId)).filter(
             (t) => !treatmentId || t.tratamientoId === treatmentId,
         );
 
@@ -115,7 +116,7 @@ export function WasteDetailStep({
                     const catalog = item.wasteTypeId
                         ? catalogsByWasteType[item.wasteTypeId] ?? null
                         : null;
-                    const treatmentTariffs = offeredTariffs(catalog, item.treatmentId);
+                    const treatmentTariffs = offeredTariffs(catalog, item.wasteTypeId, item.treatmentId);
                     return (
                         <div
                             key={index}
@@ -266,7 +267,11 @@ export function WasteDetailStep({
 
                                 <div className="grid gap-2">
                                     <Label>Tarifa del servicio</Label>
-                                    {treatmentTariffs.length === 0 ? (
+                                    {!item.wasteTypeId ? (
+                                        <p className="text-sm text-muted-foreground">
+                                            Selecciona un tipo de residuo para ver las tarifas disponibles.
+                                        </p>
+                                    ) : treatmentTariffs.length === 0 ? (
                                         <p className="text-sm text-muted-foreground">
                                             Aún no hay tarifas configuradas para tu perfil. Un asesor te contactará con la
                                             cotización correspondiente.

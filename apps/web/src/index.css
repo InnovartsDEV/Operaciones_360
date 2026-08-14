@@ -50,18 +50,7 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/*
- * Blaze palette on the zinc neutral scale (shadcn's own neutral family).
- * blaze-charcoal #18181b = zinc-900, blaze-bg-light #fafafa = zinc-50,
- * blaze-border #e4e4e7 = zinc-200, blaze-cream #fff7ed = orange-50.
- *
- * Contrast rule (verified, not assumed): white text on blaze-orange is
- * 2.80:1 and on blaze-amber is 2.15:1 — both fail WCAG AA. Charcoal text on
- * those same surfaces is 7.49:1 / 9.78:1. So every *-foreground token paired
- * with primary/secondary below is zinc-900 (charcoal), never white — in both
- * light and dark mode, since the dark accents are a lighter step of the same
- * hues and only gain contrast headroom.
- */
+
 :root {
     --background: oklch(0.985 0 0);
     --foreground: oklch(0.21 0.006 285.885);
@@ -70,9 +59,9 @@
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.21 0.006 285.885);
     --primary: oklch(0.705 0.213 47.604);
-    --primary-foreground: oklch(0.21 0.006 285.885);
+    --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.769 0.188 70.08);
-    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.967 0.001 286.375);
     --muted-foreground: oklch(0.442 0.017 285.786);
     --accent: oklch(0.967 0.001 286.375);
@@ -107,9 +96,9 @@
     --popover: oklch(0.21 0.006 285.885);
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.75 0.183 55.934);
-    --primary-foreground: oklch(0.21 0.006 285.885);
+    --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.828 0.189 84.429);
-    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.274 0.006 286.033);
     --muted-foreground: oklch(0.705 0.015 286.067);
     --accent: oklch(0.274 0.006 286.033);
@@ -150,4 +139,8 @@
   [data-slot="button"]:not(:disabled):not([aria-disabled="true"]) {
     cursor: pointer;
     }
+}
+
+.auth-form [data-slot="input"] {
+    background-color: var(--card);
 }

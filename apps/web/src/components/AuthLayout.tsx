@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { ParticleBackground } from './ParticleBackground';
 import { staggerContainer } from '../lib/motion';
-import { useAuthBranding } from '../lib/auth-branding';
+import { useApplyAuthBranding, useAuthBranding } from '../lib/auth-branding';
 
 export function AuthLayout({ children }: { children: ReactNode }) {
     const branding = useAuthBranding();
+    useApplyAuthBranding(branding);
 
     return (
         <div className="flex min-h-svh bg-background font-sans">
@@ -36,7 +37,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             <div className="relative flex items-center justify-center overflow-hidden bg-background p-6 max-lg:w-full sm:p-12 lg:w-1/2">
                 <ParticleBackground color={branding.particleColor} />
                 <motion.div
-                    className="relative z-10 flex w-full max-w-sm flex-col gap-6"
+                    className="auth-form relative z-10 flex w-full max-w-sm flex-col gap-6"
                     variants={staggerContainer}
                     initial="hidden"
                     animate="visible"

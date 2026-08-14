@@ -28,6 +28,9 @@ function ParticleCanvas({ id, color }: { id: string; color: string }) {
                     value: 70,
                 },
                 color: { value: color },
+                paint: {
+                    fill: { enable: true, color: { value: color } },
+                },
                 shape: { type: 'circle' },
                 opacity: { value: 1 },
                 size: { value: 2.8 },
