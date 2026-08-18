@@ -107,6 +107,14 @@ function PortalDetailPage() {
                                 value={`${item.approximateQuantity} ${item.measurementUnitId || ''}`.trim()}
                             />
                         ))}
+                        {(wasteRequest.pickupDepartment || wasteRequest.pickupCity) && (
+                            <Row
+                                label="Ciudad de recolección"
+                                value={[wasteRequest.pickupCity, wasteRequest.pickupDepartment]
+                                    .filter(Boolean)
+                                    .join(', ')}
+                            />
+                        )}
                         {wasteRequest.pickupAddress && (
                             <Row label="Dirección de recolección" value={wasteRequest.pickupAddress} />
                         )}

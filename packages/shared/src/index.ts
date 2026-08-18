@@ -16,6 +16,7 @@ export * from './entities/waste-request';
 export * from './entities/tariff';
 export * from './entities/treatment';
 export * from './const/waste-request-catalogs';
+export * from './const/colombia-divipola';
 export * from './lib/document-number';
 export * from './schemas/common';
 export * from './schemas/parameter-type';

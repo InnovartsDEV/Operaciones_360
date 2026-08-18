@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { WasteRequestStatus } from '../entities/waste-request';
 import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
+import { getCitiesByDepartment } from '../const/colombia-divipola';
 
 export const wasteRequestChannelSchema = z.enum(['PUBLIC', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
@@ -100,6 +101,10 @@ const wasteRequestFieldsSchema = z.object({
     requiresTransport: z.boolean().default(false),
     vehicleTypeId: z.string().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),
+    pickupDepartment: z.string().min(1).nullable().optional(),
+    pickupCity: z.string().min(1).nullable().optional(),
+    pickupLat: z.number().nullable().optional(),
+    pickupLng: z.number().nullable().optional(),
     pickupFrequencyId: z.string().nullable().optional(),
     pickupStartDate: z.string().nullable().optional(),
     pickupWeekdays: z.array(z.string()).default([]),
@@ -128,6 +133,29 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                     code: z.ZodIssueCode.custom,
                     path: ['pickupAddress'],
                     message: 'La dirección de recolección es obligatoria cuando se requiere transporte.',
+                });
+            }
+            if (!data.pickupDepartment) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['pickupDepartment'],
+                    message: 'El departamento de recolección es obligatorio cuando se requiere transporte.',
+                });
+            }
+            if (!data.pickupCity) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['pickupCity'],
+                    message: 'La ciudad de recolección es obligatoria cuando se requiere transporte.',
+                });
+            } else if (
+                data.pickupDepartment &&
+                !getCitiesByDepartment(data.pickupDepartment).includes(data.pickupCity)
+            ) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['pickupCity'],
+                    message: 'La ciudad de recolección no pertenece al departamento seleccionado.',
                 });
             }
             if (!data.pickupFrequencyId) {

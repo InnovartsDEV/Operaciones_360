@@ -39,3 +39,5 @@ yarn-error.log*
 
 # Uploaded documents (waste requests, etc.) — dev bind-mount writes here
 apps/api/uploads
+schema_dump.sql
+schema.sql

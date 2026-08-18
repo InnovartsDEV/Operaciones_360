@@ -86,6 +86,10 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               requiresTransport: data.requiresTransport,
               vehicleTypeId: data.vehicleTypeId,
               pickupAddress: data.pickupAddress,
+              pickupDepartment: data.pickupDepartment,
+              pickupCity: data.pickupCity,
+              pickupLat: data.pickupLat,
+              pickupLng: data.pickupLng,
               pickupFrequencyId: data.pickupFrequencyId,
               pickupStartDate: data.pickupStartDate
                 ? new Date(data.pickupStartDate)

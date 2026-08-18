@@ -513,13 +513,16 @@ model WasteRequest {
   requiresTransport Boolean   @default(false) @map("requires_transport")
   vehicleTypeId     String?   @map("vehicle_type_id")
   pickupAddress     String?   @map("pickup_address")
+  pickupDepartment  String?   @map("pickup_department")
+  pickupCity        String?   @map("pickup_city")
+  pickupLat         Float?    @map("pickup_lat")
+  pickupLng         Float?    @map("pickup_lng")
   pickupFrequencyId String?   @map("pickup_frequency_id")
   pickupStartDate   DateTime? @map("pickup_start_date")
   pickupWeekdays    String[]  @default([]) @map("pickup_weekdays")
 
   observations           String?                  @db.Text
   dataProcessingAccepted Boolean                  @default(false) @map("data_processing_accepted")
-  // RN vista: paymentTerms distinto de CONTADO exige creditStudyAuthorized.
   paymentTerms           WasteRequestPaymentTerms @default(CONTADO) @map("payment_terms")
   creditStudyAuthorized  Boolean                  @default(false) @map("credit_study_authorized")
 
@@ -713,7 +716,7 @@ model ClientTariff {
 
 /**
  * ************************************************
- * BIOGER 360 (TRATAMIENTOS)
+ * TRATAMIENTOS (BIOGER 360)
  * *************************************************
  */
 

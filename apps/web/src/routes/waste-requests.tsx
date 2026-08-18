@@ -33,6 +33,7 @@ import { usePermissions } from '../lib/permissions';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
+import { PickupRequestsMap } from '../components/PickupRequestsMap';
 import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
@@ -149,7 +150,7 @@ function buildExportPath(search: string, statusFilter: StatusFilterValue) {
 
 function WasteRequestsPage() {
     const { can } = usePermissions();
-    const [tab, setTab] = useState<'tablero' | 'listado'>('tablero');
+    const [tab, setTab] = useState<'tablero' | 'listado' | 'mapa'>('tablero');
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<StatusFilterValue>(STATUS_FILTER_ALL);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestStatus>>(loadHiddenColumns);
@@ -187,9 +188,21 @@ function WasteRequestsPage() {
         enabled: tab === 'listado',
     });
 
+    const mapQuery = useQuery({
+        queryKey: [...wasteRequestsQueryKey, 'map', search],
+        queryFn: () => apiClient.get<WasteRequestsResponse>(buildBoardPath(search)),
+        enabled: tab === 'mapa',
+    });
+
     const boardRequests = boardQuery.data?.items;
     const listRequests = listQuery.data?.items;
     const listTotal = listQuery.data?.total ?? 0;
+    const mapPickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
+    const mapPickupFrequencyName = (id: string | null) =>
+        id ? (mapPickupFrequencies.data?.find((p) => p.id === id)?.name ?? id) : 'Sin definir';
+    const mapPins = (mapQuery.data?.items ?? []).filter(
+        (wr) => wr.requiresTransport && wr.pickupLat !== null && wr.pickupLng !== null,
+    );
 
     const hiddenWithRequests = STATUS_COLUMNS.filter(
         (status) => hiddenStatuses.has(status) && boardRequests?.some((wr) => wr.status === status),
@@ -263,10 +276,11 @@ function WasteRequestsPage() {
                 </div>
             </div>
 
-            <Tabs value={tab} onValueChange={(v) => setTab(v as 'tablero' | 'listado')}>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as 'tablero' | 'listado' | 'mapa')}>
                 <TabsList variant={"line"}>
                     <TabsTrigger value="tablero">Tablero</TabsTrigger>
                     <TabsTrigger value="listado">Listado</TabsTrigger>
+                    <TabsTrigger value="mapa">Mapa</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="tablero" className="flex flex-col gap-4 py-2">
@@ -458,6 +472,39 @@ function WasteRequestsPage() {
                             onOpenDetail={(wr) => setDetailTarget(wr)}
                             emptyMessage={`No hay solicitudes para mostrar (${listTotal} en total).`}
                         />
+                    )}
+                </TabsContent>
+
+                <TabsContent value="mapa" className="flex flex-col gap-4 py-2">
+                    <div className="grid gap-2 sm:max-w-sm">
+                        <Label htmlFor="filter-search-map">Buscar por folio o solicitante</Label>
+                        <Input
+                            id="filter-search-map"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Ej. RCH-00001"
+                        />
+                    </div>
+
+                    {mapQuery.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(mapQuery.error as ApiError).message ?? 'No se pudieron cargar las solicitudes.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {mapQuery.isPending && <Skeleton className="h-128 w-full" />}
+
+                    {!mapQuery.isPending && mapPins.length === 0 && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            Ninguna solicitud con transporte tiene una ubicación marcada todavía.
+                        </p>
+                    )}
+
+                    {mapPins.length > 0 && (
+                        <PickupRequestsMap requests={mapPins} frequencyName={mapPickupFrequencyName} />
                     )}
                 </TabsContent>
             </Tabs>
@@ -911,6 +958,8 @@ function WasteRequestDetail({
 
                 {wasteRequest.requiresTransport && (
                     <DetailSection title="Transporte">
+                        <DetailRow label="Departamento" value={wasteRequest.pickupDepartment ?? '—'} />
+                        <DetailRow label="Ciudad" value={wasteRequest.pickupCity ?? '—'} />
                         <DetailRow label="Dirección" value={wasteRequest.pickupAddress ?? '—'} />
                         <DetailRow label="Frecuencia" value={nameById(pickupFrequencies.data, wasteRequest.pickupFrequencyId)} />
                         <DetailRow

@@ -44,6 +44,10 @@ export type WasteRequest = {
     requiresTransport: boolean;
     vehicleTypeId: string | null;
     pickupAddress: string | null;
+    pickupDepartment: string | null;
+    pickupCity: string | null;
+    pickupLat: number | null;
+    pickupLng: number | null;
     pickupFrequencyId: string | null;
     pickupStartDate: string | null;
     pickupWeekdays: string[];

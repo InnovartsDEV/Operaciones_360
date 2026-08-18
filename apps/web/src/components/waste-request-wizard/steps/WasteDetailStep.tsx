@@ -1,4 +1,4 @@
-import type { SelectableTariff, WasteTypeCatalog } from '@repo/shared';
+import { COLOMBIA_DEPARTMENTS, getCitiesByDepartment, type SelectableTariff, type WasteTypeCatalog } from '@repo/shared';
 import { CheckCircle2, LandPlot, Loader2, Plus, Trash2, Truck } from 'lucide-react';
 import { Input } from '../../ui/input';
 import { DatePicker } from '../../ui/date-picker';
@@ -10,6 +10,27 @@ import { Button } from '../../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { cn } from '../../../lib/utils';
 import type { StepProps } from '../types';
+import { PickupLocationMap, type PickupLocationGuess } from '../PickupLocationMap';
+
+function normalize(value: string): string {
+    return value
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function matchDepartment(guess: string | undefined): string | null {
+    if (!guess) return null;
+    const norm = normalize(guess);
+    return COLOMBIA_DEPARTMENTS.find((d) => normalize(d) === norm) ?? null;
+}
+
+function matchCity(department: string | null, guess: string | undefined): string | null {
+    if (!department || !guess) return null;
+    const norm = normalize(guess);
+    return getCitiesByDepartment(department).find((c) => normalize(c) === norm) ?? null;
+}
 
 const currencyFormatter = new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -346,6 +367,10 @@ export function WasteDetailStep({
                                 ...form,
                                 requiresTransport: checked === true,
                                 pickupAddress: checked === true ? form.pickupAddress : null,
+                                pickupDepartment: checked === true ? form.pickupDepartment : null,
+                                pickupCity: checked === true ? form.pickupCity : null,
+                                pickupLat: checked === true ? form.pickupLat : null,
+                                pickupLng: checked === true ? form.pickupLng : null,
                                 pickupFrequencyId: checked === true ? form.pickupFrequencyId : null,
                                 pickupStartDate: checked === true ? form.pickupStartDate : null,
                                 pickupWeekdays: checked === true ? form.pickupWeekdays : [],
@@ -364,16 +389,75 @@ export function WasteDetailStep({
                 </label>
                 {form.requiresTransport && (
                     <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="wrw-pickup-department">Departamento</Label>
+                            <Select
+                                value={form.pickupDepartment ?? undefined}
+                                onValueChange={(value) =>
+                                    setForm({ ...form, pickupDepartment: value, pickupCity: null })
+                                }
+                            >
+                                <SelectTrigger id="wrw-pickup-department" className="w-full">
+                                    <SelectValue placeholder="Selecciona" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {COLOMBIA_DEPARTMENTS.map((department) => (
+                                        <SelectItem key={department} value={department}>
+                                            {department}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="wrw-pickup-city">Ciudad / Municipio</Label>
+                            <Select
+                                value={form.pickupCity ?? undefined}
+                                onValueChange={(value) => setForm({ ...form, pickupCity: value })}
+                                disabled={!form.pickupDepartment}
+                            >
+                                <SelectTrigger id="wrw-pickup-city" className="w-full">
+                                    <SelectValue placeholder="Selecciona un departamento primero" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {getCitiesByDepartment(form.pickupDepartment).map((city) => (
+                                        <SelectItem key={city} value={city}>
+                                            {city}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="wrw-pickup-address">Dirección de recolección</Label>
+                            <Label htmlFor="wrw-pickup-address">Dirección (calle, carrera, número)</Label>
                             <Input
                                 id="wrw-pickup-address"
                                 required
-                                placeholder="Ej. Calle 12 #34-56, Bogotá"
+                                placeholder="Ej. Calle 12 #34-56"
                                 value={form.pickupAddress ?? ''}
                                 onChange={(e) =>
                                     setForm({ ...form, pickupAddress: e.target.value || null })
                                 }
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label>Ubicación en el mapa</Label>
+                            <PickupLocationMap
+                                lat={form.pickupLat ?? null}
+                                lng={form.pickupLng ?? null}
+                                onChange={({ lat, lng }) =>
+                                    setForm((prev) => ({ ...prev, pickupLat: lat, pickupLng: lng }))
+                                }
+                                onAddressGuess={(guess: PickupLocationGuess) => {
+                                    const department = matchDepartment(guess.department);
+                                    if (!department) return;
+                                    const city = matchCity(department, guess.city);
+                                    setForm((prev) => ({
+                                        ...prev,
+                                        pickupDepartment: department,
+                                        pickupCity: city ?? prev.pickupCity,
+                                    }));
+                                }}
                             />
                         </div>
                         <div className="grid gap-2 sm:col-span-2">

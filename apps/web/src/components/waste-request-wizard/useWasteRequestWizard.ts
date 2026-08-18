@@ -55,6 +55,10 @@ const emptyForm: CreateWasteRequest = {
     requiresTransport: false,
     vehicleTypeId: null,
     pickupAddress: null,
+    pickupDepartment: null,
+    pickupCity: null,
+    pickupLat: null,
+    pickupLng: null,
     pickupFrequencyId: null,
     pickupStartDate: null,
     pickupWeekdays: [],
@@ -109,6 +113,8 @@ function missingFieldsForStep(
                 missing.push('Tipo de residuo, unidad y cantidad de al menos un residuo');
             }
             if (form.requiresTransport) {
+                if (!form.pickupDepartment) missing.push('Departamento de recolección');
+                if (!form.pickupCity) missing.push('Ciudad de recolección');
                 if (!form.pickupAddress) missing.push('Dirección de recolección');
                 if (!form.pickupFrequencyId) missing.push('Frecuencia de recolección');
                 if (!form.pickupStartDate) missing.push('Fecha de inicio de recolección');
