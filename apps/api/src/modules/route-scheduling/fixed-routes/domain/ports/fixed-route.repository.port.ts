@@ -1,4 +1,7 @@
-import type { FixedRoute, FixedRouteStop } from '../entities/fixed-route.entity';
+import type {
+  FixedRoute,
+  FixedRouteStop,
+} from '../entities/fixed-route.entity';
 
 export const FIXED_ROUTE_REPOSITORY = Symbol('FIXED_ROUTE_REPOSITORY');
 
@@ -15,6 +18,7 @@ export interface FixedRouteStopInput {
 
 export interface FixedRouteToCreate {
   vehicleId: string;
+  disposalSiteId?: string | null;
   name?: string | null;
   weekdays: string[];
   stops: FixedRouteStopInput[];
@@ -22,6 +26,7 @@ export interface FixedRouteToCreate {
 
 export interface FixedRouteToUpdate {
   vehicleId?: string;
+  disposalSiteId?: string | null;
   name?: string | null;
   weekdays?: string[];
 }

@@ -14,6 +14,10 @@ import {
   VEHICLE_REPOSITORY,
   type VehicleRepositoryPort,
 } from '../../vehicles/domain/ports/vehicle.repository.port';
+import {
+  DISPOSAL_SITE_REPOSITORY,
+  type DisposalSiteRepositoryPort,
+} from '../../../parameters/disposal-sites/domain/ports/disposal-site.repository.port';
 
 @Injectable()
 export class FixedRoutesService {
@@ -22,10 +26,15 @@ export class FixedRoutesService {
     private readonly fixedRouteRepository: FixedRouteRepositoryPort,
     @Inject(VEHICLE_REPOSITORY)
     private readonly vehicleRepository: VehicleRepositoryPort,
+    @Inject(DISPOSAL_SITE_REPOSITORY)
+    private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
   ) {}
 
   async create(organizationId: string, dto: CreateFixedRoute) {
     await this.assertVehicleOwned(organizationId, dto.vehicleId);
+    if (dto.disposalSiteId) {
+      await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
+    }
     return this.fixedRouteRepository.create(organizationId, dto);
   }
 
@@ -53,18 +62,19 @@ export class FixedRoutesService {
     if (dto.vehicleId) {
       await this.assertVehicleOwned(organizationId, dto.vehicleId);
     }
+    if (dto.disposalSiteId) {
+      await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
+    }
 
     let fixedRoute = await this.fixedRouteRepository.update(id, {
       vehicleId: dto.vehicleId,
+      disposalSiteId: dto.disposalSiteId,
       name: dto.name,
       weekdays: dto.weekdays,
     });
 
     if (dto.stops) {
-      fixedRoute = await this.fixedRouteRepository.replaceStops(
-        id,
-        dto.stops,
-      );
+      fixedRoute = await this.fixedRouteRepository.replaceStops(id, dto.stops);
     }
 
     return fixedRoute;
@@ -85,6 +95,17 @@ export class FixedRoutesService {
 
     if (!vehicle || vehicle.organizationId !== organizationId) {
       throw new BadRequestException('Vehicle not found');
+    }
+  }
+
+  private async assertDisposalSiteOwned(
+    organizationId: string,
+    disposalSiteId: string,
+  ) {
+    const site = await this.disposalSiteRepository.findById(disposalSiteId);
+
+    if (!site || site.organizationId !== organizationId) {
+      throw new BadRequestException('Disposal site not found');
     }
   }
 }

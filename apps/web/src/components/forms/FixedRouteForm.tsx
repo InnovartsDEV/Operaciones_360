@@ -1,6 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Client, CreateFixedRoute, FixedRoute, Vehicle, WasteRequest, WeekdayCode } from '@repo/shared';
+import type {
+    Client,
+    CreateFixedRoute,
+    DisposalSite,
+    FixedRoute,
+    Vehicle,
+    WasteRequest,
+    WeekdayCode,
+} from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
 import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -70,6 +78,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     const queryClient = useQueryClient();
     const [form, setForm] = useState<{
         vehicleId: string;
+        disposalSiteId: string | null;
         name: string;
         weekdays: WeekdayCode[];
         stops: StopDraft[];
@@ -77,6 +86,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         fixedRoute
             ? {
                   vehicleId: fixedRoute.vehicleId,
+                  disposalSiteId: fixedRoute.disposalSiteId,
                   name: fixedRoute.name ?? '',
                   weekdays: fixedRoute.weekdays as WeekdayCode[],
                   stops: fixedRoute.stops.map((stop) => ({
@@ -85,7 +95,13 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                       lng: stop.lng,
                   })),
               }
-            : { vehicleId: '', name: '', weekdays: [] as WeekdayCode[], stops: [] },
+            : {
+                  vehicleId: '',
+                  disposalSiteId: null,
+                  name: '',
+                  weekdays: [] as WeekdayCode[],
+                  stops: [],
+              },
     );
     const [selectedClientsById, setSelectedClientsById] = useState<Record<string, Client>>({});
     const [clientSearch, setClientSearch] = useState('');
@@ -112,6 +128,11 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
     });
 
+    const { data: disposalSites } = useQuery({
+        queryKey: ['disposal-sites'] as const,
+        queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
+    });
+
     const { data: clientsData, isPending: clientsPending } = useQuery({
         queryKey: ['clients-picker', clientSearch] as const,
         queryFn: () =>
@@ -123,6 +144,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         mutationFn: async () => {
             const dto: CreateFixedRoute = {
                 vehicleId: form.vehicleId,
+                disposalSiteId: form.disposalSiteId,
                 name: form.name,
                 weekdays: form.weekdays,
                 stops: form.stops,
@@ -237,6 +259,29 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                             value={form.name ?? ''}
                             onChange={(e) => setForm({ ...form, name: e.target.value })}
                         />
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="route-disposal-site">Destino (opcional)</Label>
+                        <Select
+                            value={form.disposalSiteId ?? 'none'}
+                            onValueChange={(value) =>
+                                setForm({ ...form, disposalSiteId: value === 'none' ? null : value })
+                            }
+                        >
+                            <SelectTrigger id="route-disposal-site" className="w-full">
+                                <SelectValue placeholder="Sin destino asignado" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">Sin destino asignado</SelectItem>
+                                {disposalSites
+                                    ?.filter((site) => site.active)
+                                    .map((site) => (
+                                        <SelectItem key={site.id} value={site.id}>
+                                            {site.name}
+                                        </SelectItem>
+                                    ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
 

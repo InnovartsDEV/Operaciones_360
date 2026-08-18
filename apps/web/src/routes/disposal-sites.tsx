@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, Settings2 } from 'lucide-react';
@@ -8,7 +8,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { DisposalSiteForm, disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
+import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { SiteWasteTypesDialog } from '../components/forms/SiteWasteTypesDialog';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -17,7 +17,6 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -38,6 +37,7 @@ export const Route = createFileRoute('/disposal-sites')({
 
 function DisposalSitesPage() {
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
     const { can } = usePermissions();
     const {
         data: sites,
@@ -48,20 +48,8 @@ function DisposalSitesPage() {
         queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
     });
 
-    const [editingSite, setEditingSite] = useState<DisposalSite | null>(null);
-    const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<DisposalSite | null>(null);
     const [wasteTypesTarget, setWasteTypesTarget] = useState<DisposalSite | null>(null);
-
-    function startCreate() {
-        setEditingSite(null);
-        setShowForm(true);
-    }
-
-    function startEdit(site: DisposalSite) {
-        setEditingSite(site);
-        setShowForm(true);
-    }
 
     const remove = useMutation({
         mutationFn: (id: string) => apiClient.delete<DisposalSite>(`/api/disposal-sites/${id}`),
@@ -91,18 +79,12 @@ function DisposalSitesPage() {
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold text-foreground">Celdas de disposición final</h1>
                 {can('disposalSite', 'create') && (
-                    <Button onClick={startCreate}>
+                    <Button onClick={() => navigate({ to: '/disposal-sites/new' })}>
                         <Plus />
                         Crear sitio
                     </Button>
                 )}
             </div>
-
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
-                    <DisposalSiteForm site={editingSite ?? undefined} onDone={() => setShowForm(false)} />
-                </DialogContent>
-            </Dialog>
 
             {wasteTypesTarget && (
                 <SiteWasteTypesDialog
@@ -201,7 +183,16 @@ function DisposalSitesPage() {
                                             </Button>
                                         )}
                                         {can('disposalSite', 'update') && (
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(site)}>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                onClick={() =>
+                                                    navigate({
+                                                        to: '/disposal-sites/$disposalSiteId/edit',
+                                                        params: { disposalSiteId: site.id },
+                                                    })
+                                                }
+                                            >
                                                 <Pencil />
                                                 <span className="sr-only">Editar</span>
                                             </Button>

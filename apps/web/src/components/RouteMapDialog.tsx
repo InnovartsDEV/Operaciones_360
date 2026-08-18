@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Client, FixedRoute, FixedRouteStop } from '@repo/shared';
-import { AlertTriangle } from 'lucide-react';
+import type { Client, DisposalSite, FixedRoute, FixedRouteStop } from '@repo/shared';
+import { AlertTriangle, Factory } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Map, MapMarker, MapPolyline, MapPopup, MapTileLayer, MapZoomControl } from './ui/map';
@@ -45,7 +45,19 @@ function StopMarker({ stop, order }: { stop: FixedRouteStop; order: number }) {
 
 function RouteMapContent({ fixedRoute }: { fixedRoute: FixedRoute }) {
     const located = fixedRoute.stops.filter((stop) => stop.lat !== null && stop.lng !== null);
-    const points = located.map((stop) => ({ lat: stop.lat as number, lng: stop.lng as number }));
+    const stopPoints = located.map((stop) => ({ lat: stop.lat as number, lng: stop.lng as number }));
+
+    const { data: disposalSite } = useQuery({
+        queryKey: ['disposal-site', fixedRoute.disposalSiteId] as const,
+        queryFn: () => apiClient.get<DisposalSite>(`/api/disposal-sites/${fixedRoute.disposalSiteId}`),
+        enabled: !!fixedRoute.disposalSiteId,
+    });
+    const destination =
+        disposalSite && disposalSite.lat !== null && disposalSite.lng !== null
+            ? { lat: disposalSite.lat, lng: disposalSite.lng }
+            : null;
+
+    const points = destination ? [...stopPoints, destination] : stopPoints;
 
     const roadRoute = useQuery({
         queryKey: ['route-road', fixedRoute.id, points] as const,
@@ -82,6 +94,20 @@ function RouteMapContent({ fixedRoute }: { fixedRoute: FixedRoute }) {
                     {located.map((stop, index) => (
                         <StopMarker key={stop.id} stop={stop} order={index + 1} />
                     ))}
+                    {destination && disposalSite && (
+                        <MapMarker
+                            position={[destination.lat, destination.lng]}
+                            icon={
+                                <div className="flex size-7 items-center justify-center rounded-full border-2 border-background bg-foreground text-background">
+                                    <Factory className="size-3.5" />
+                                </div>
+                            }
+                        >
+                            <MapPopup>
+                                <span className="text-sm font-medium">{disposalSite.name}</span>
+                            </MapPopup>
+                        </MapMarker>
+                    )}
                 </Map>
             </div>
         </div>

@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, CreateDisposalSite } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
+import { LocationPinMap } from '../LocationPinMap';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 
 export const disposalSitesQueryKey = ['disposal-sites'] as const;
 
@@ -19,6 +19,8 @@ const emptyForm: CreateDisposalSite = {
     address: '',
     schedule: '',
     capacity: null,
+    lat: null,
+    lng: null,
     active: true,
 };
 
@@ -32,10 +34,13 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                   address: site.address ?? '',
                   schedule: site.schedule ?? '',
                   capacity: site.capacity,
+                  lat: site.lat,
+                  lng: site.lng,
                   active: site.active,
               }
             : emptyForm,
     );
+    const [showMap, setShowMap] = useState(false);
 
     const save = useMutation({
         mutationFn: async () => {
@@ -57,96 +62,102 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
     }
 
     return (
-        <>
-            <DialogHeader>
-                <DialogTitle>{site ? 'Editar sitio' : 'Crear sitio'}</DialogTitle>
-                <DialogDescription>
-                    {site
-                        ? 'Modifica los datos del sitio de disposición.'
-                        : 'Completa los datos para crear un sitio de disposición final.'}
-                </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <div className="flex flex-col gap-4">
-                    {save.error && (
-                        <Alert variant="destructive">
-                            <AlertCircle />
-                            <AlertDescription>
-                                {(save.error as ApiError).message ?? 'No se pudo guardar el sitio.'}
-                            </AlertDescription>
-                        </Alert>
-                    )}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="site-code">Código</Label>
-                            <Input
-                                id="site-code"
-                                required
-                                value={form.code}
-                                onChange={(e) => setForm({ ...form, code: e.target.value })}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="site-name">Nombre</Label>
-                            <Input
-                                id="site-name"
-                                required
-                                value={form.name}
-                                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                            />
-                        </div>
-                        <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="site-address">Dirección</Label>
-                            <Input
-                                id="site-address"
-                                value={form.address ?? ''}
-                                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="site-schedule">Horario</Label>
-                            <Input
-                                id="site-schedule"
-                                value={form.schedule ?? ''}
-                                onChange={(e) => setForm({ ...form, schedule: e.target.value })}
-                            />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="site-capacity">Capacidad</Label>
-                            <Input
-                                id="site-capacity"
-                                type="number"
-                                min={0}
-                                value={form.capacity ?? ''}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        capacity: e.target.value === '' ? null : Number(e.target.value),
-                                    })
-                                }
-                            />
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Checkbox
-                            id="site-active"
-                            checked={form.active ?? true}
-                            onCheckedChange={(checked) => setForm({ ...form, active: checked === true })}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4">
+                {save.error && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {(save.error as ApiError).message ?? 'No se pudo guardar el sitio.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="site-code">Código</Label>
+                        <Input
+                            id="site-code"
+                            required
+                            value={form.code}
+                            onChange={(e) => setForm({ ...form, code: e.target.value })}
                         />
-                        <Label htmlFor="site-active" className="font-normal">
-                            Activo
-                        </Label>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="site-name">Nombre</Label>
+                        <Input
+                            id="site-name"
+                            required
+                            value={form.name}
+                            onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        />
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="site-address">Dirección</Label>
+                        <Input
+                            id="site-address"
+                            value={form.address ?? ''}
+                            onChange={(e) => setForm({ ...form, address: e.target.value })}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="site-schedule">Horario</Label>
+                        <Input
+                            id="site-schedule"
+                            value={form.schedule ?? ''}
+                            onChange={(e) => setForm({ ...form, schedule: e.target.value })}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="site-capacity">Capacidad</Label>
+                        <Input
+                            id="site-capacity"
+                            type="number"
+                            min={0}
+                            value={form.capacity ?? ''}
+                            onChange={(e) =>
+                                setForm({
+                                    ...form,
+                                    capacity: e.target.value === '' ? null : Number(e.target.value),
+                                })
+                            }
+                        />
                     </div>
                 </div>
-                <div className="flex justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={onDone}>
-                        Cancelar
-                    </Button>
-                    <Button type="submit" disabled={save.isPending}>
-                        {save.isPending ? 'Guardando…' : 'Guardar'}
-                    </Button>
+                <div className="grid gap-2">
+                    <div className="flex items-center justify-between">
+                        <Label>Ubicación</Label>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setShowMap(!showMap)}>
+                            <MapPin />
+                            {showMap ? 'Ocultar' : form.lat !== null ? 'Editar ubicación' : 'Ubicar en mapa'}
+                        </Button>
+                    </div>
+                    {showMap && (
+                        <LocationPinMap
+                            lat={form.lat ?? null}
+                            lng={form.lng ?? null}
+                            onChange={(lat, lng) => setForm({ ...form, lat, lng })}
+                        />
+                    )}
                 </div>
-            </form>
-        </>
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        id="site-active"
+                        checked={form.active ?? true}
+                        onCheckedChange={(checked) => setForm({ ...form, active: checked === true })}
+                    />
+                    <Label htmlFor="site-active" className="font-normal">
+                        Activo
+                    </Label>
+                </div>
+            </div>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancelar
+                </Button>
+                <Button type="submit" disabled={save.isPending}>
+                    {save.isPending ? 'Guardando…' : 'Guardar'}
+                </Button>
+            </div>
+        </form>
     );
 }

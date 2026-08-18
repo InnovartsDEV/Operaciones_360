@@ -6,6 +6,8 @@ export const createDisposalSiteSchema = z.object({
     address: z.string().nullish(),
     schedule: z.string().nullish(),
     capacity: z.coerce.number().int().nonnegative().nullish(),
+    lat: z.number().nullish(),
+    lng: z.number().nullish(),
     active: z.boolean().default(true),
 });
 export type CreateDisposalSite = z.infer<typeof createDisposalSiteSchema>;

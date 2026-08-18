@@ -319,6 +319,8 @@ model DisposalSite {
   address        String?
   schedule       String?
   capacity       Int?
+  lat            Float?    @map("lat")
+  lng            Float?    @map("lng")
   active         Boolean   @default(true)
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")
@@ -327,6 +329,7 @@ model DisposalSite {
   scales        Scale[]
   wasteTypes    DisposalSiteWasteType[]
   wasteRequests WasteRequestItem[]
+  fixedRoutes   FixedRoute[]
 
   @@index([organizationId])
   @@map("disposal_sites")
@@ -789,21 +792,24 @@ model Vehicle {
 }
 
 model FixedRoute {
-  id             String    @id @default(ulid())
-  organizationId String    @map("organization_id")
-  vehicleId      String    @map("vehicle_id")
-  vehicle        Vehicle   @relation(fields: [vehicleId], references: [id])
-  name           String?   @map("name")
-  weekdays       String[]  @map("weekdays")
-  isActive       Boolean   @default(true) @map("is_active")
-  deletedAt      DateTime? @map("deleted_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  id             String        @id @default(ulid())
+  organizationId String        @map("organization_id")
+  vehicleId      String        @map("vehicle_id")
+  vehicle        Vehicle       @relation(fields: [vehicleId], references: [id])
+  disposalSiteId String?       @map("disposal_site_id")
+  disposalSite   DisposalSite? @relation(fields: [disposalSiteId], references: [id])
+  name           String?       @map("name")
+  weekdays       String[]      @map("weekdays")
+  isActive       Boolean       @default(true) @map("is_active")
+  deletedAt      DateTime?     @map("deleted_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
 
   stops FixedRouteStop[]
 
   @@index([organizationId])
   @@index([vehicleId])
+  @@index([disposalSiteId])
   @@map("fixed_routes")
 }
 

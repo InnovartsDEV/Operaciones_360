@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
-import { FixedRoute, FixedRouteStop } from '../../domain/entities/fixed-route.entity';
+import {
+  FixedRoute,
+  FixedRouteStop,
+} from '../../domain/entities/fixed-route.entity';
 import {
   FixedRouteFilters,
   FixedRouteRepositoryPort,
@@ -20,6 +23,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       data: {
         organizationId,
         vehicleId: dto.vehicleId,
+        disposalSiteId: dto.disposalSiteId ?? null,
         name: dto.name ?? null,
         weekdays: dto.weekdays,
         stops: {
@@ -82,6 +86,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       where: { id },
       data: {
         vehicleId: dto.vehicleId,
+        disposalSiteId: dto.disposalSiteId,
         name: dto.name,
         weekdays: dto.weekdays,
       },

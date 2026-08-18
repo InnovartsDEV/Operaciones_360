@@ -12,6 +12,8 @@ export type DisposalSite = {
     address: string | null;
     schedule: string | null;
     capacity: number | null;
+    lat: number | null;
+    lng: number | null;
     active: boolean;
     deletedAt: string | null;
     createdAt: string;

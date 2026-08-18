@@ -12,6 +12,7 @@ export type FixedRouteStopInput = z.infer<typeof fixedRouteStopSchema>;
 
 export const createFixedRouteSchema = z.object({
     vehicleId: z.string().min(1),
+    disposalSiteId: z.string().nullish(),
     name: z.string().nullish(),
     weekdays: z.array(z.enum(WEEKDAY_CODES)).min(1),
     stops: z.array(fixedRouteStopSchema).min(1),

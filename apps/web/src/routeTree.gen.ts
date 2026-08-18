@@ -37,12 +37,14 @@ import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
 import { Route as ZonesRouteImport } from './routes/zones'
+import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.new'
 import { Route as FixedRoutesNewRouteImport } from './routes/fixed-routes_.new'
 import { Route as PortalIdRouteImport } from './routes/portal_.$id'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 import { Route as SolicitudOrgSlugRouteImport } from './routes/solicitud.$orgSlug'
 import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.new'
 import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
+import { Route as DisposalSitesDisposalSiteIdEditRouteImport } from './routes/disposal-sites_.$disposalSiteId.edit'
 import { Route as FixedRoutesFixedRouteIdEditRouteImport } from './routes/fixed-routes_.$fixedRouteId.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -185,6 +187,11 @@ const ZonesRoute = ZonesRouteImport.update({
   path: '/zones',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DisposalSitesNewRoute = DisposalSitesNewRouteImport.update({
+  id: '/disposal-sites_/new',
+  path: '/disposal-sites/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FixedRoutesNewRoute = FixedRoutesNewRouteImport.update({
   id: '/fixed-routes_/new',
   path: '/fixed-routes/new',
@@ -215,6 +222,12 @@ const WasteRequestsSettingsRoute = WasteRequestsSettingsRouteImport.update({
   path: '/waste-requests/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DisposalSitesDisposalSiteIdEditRoute =
+  DisposalSitesDisposalSiteIdEditRouteImport.update({
+    id: '/disposal-sites_/$disposalSiteId/edit',
+    path: '/disposal-sites/$disposalSiteId/edit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const FixedRoutesFixedRouteIdEditRoute =
   FixedRoutesFixedRouteIdEditRouteImport.update({
     id: '/fixed-routes_/$fixedRouteId/edit',
@@ -251,12 +264,14 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -288,12 +303,14 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
 }
 export interface FileRoutesById {
@@ -326,12 +343,14 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/disposal-sites_/new': typeof DisposalSitesNewRoute
   '/fixed-routes_/new': typeof FixedRoutesNewRoute
   '/portal_/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests_/new': typeof WasteRequestsNewRoute
   '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
+  '/disposal-sites_/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes_/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
 }
 export interface FileRouteTypes {
@@ -365,12 +384,14 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/disposal-sites/new'
     | '/fixed-routes/new'
     | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -402,12 +423,14 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/disposal-sites/new'
     | '/fixed-routes/new'
     | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
   id:
     | '__root__'
@@ -439,12 +462,14 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/disposal-sites_/new'
     | '/fixed-routes_/new'
     | '/portal_/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests_/new'
     | '/waste-requests_/settings'
+    | '/disposal-sites_/$disposalSiteId/edit'
     | '/fixed-routes_/$fixedRouteId/edit'
   fileRoutesById: FileRoutesById
 }
@@ -477,12 +502,14 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   WasteRequestsRoute: typeof WasteRequestsRoute
   ZonesRoute: typeof ZonesRoute
+  DisposalSitesNewRoute: typeof DisposalSitesNewRoute
   FixedRoutesNewRoute: typeof FixedRoutesNewRoute
   PortalIdRoute: typeof PortalIdRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
   SolicitudOrgSlugRoute: typeof SolicitudOrgSlugRoute
   WasteRequestsNewRoute: typeof WasteRequestsNewRoute
   WasteRequestsSettingsRoute: typeof WasteRequestsSettingsRoute
+  DisposalSitesDisposalSiteIdEditRoute: typeof DisposalSitesDisposalSiteIdEditRoute
   FixedRoutesFixedRouteIdEditRoute: typeof FixedRoutesFixedRouteIdEditRoute
 }
 
@@ -684,6 +711,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZonesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/disposal-sites_/new': {
+      id: '/disposal-sites_/new'
+      path: '/disposal-sites/new'
+      fullPath: '/disposal-sites/new'
+      preLoaderRoute: typeof DisposalSitesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/fixed-routes_/new': {
       id: '/fixed-routes_/new'
       path: '/fixed-routes/new'
@@ -726,6 +760,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WasteRequestsSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/disposal-sites_/$disposalSiteId/edit': {
+      id: '/disposal-sites_/$disposalSiteId/edit'
+      path: '/disposal-sites/$disposalSiteId/edit'
+      fullPath: '/disposal-sites/$disposalSiteId/edit'
+      preLoaderRoute: typeof DisposalSitesDisposalSiteIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/fixed-routes_/$fixedRouteId/edit': {
       id: '/fixed-routes_/$fixedRouteId/edit'
       path: '/fixed-routes/$fixedRouteId/edit'
@@ -765,12 +806,14 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   WasteRequestsRoute: WasteRequestsRoute,
   ZonesRoute: ZonesRoute,
+  DisposalSitesNewRoute: DisposalSitesNewRoute,
   FixedRoutesNewRoute: FixedRoutesNewRoute,
   PortalIdRoute: PortalIdRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
   SolicitudOrgSlugRoute: SolicitudOrgSlugRoute,
   WasteRequestsNewRoute: WasteRequestsNewRoute,
   WasteRequestsSettingsRoute: WasteRequestsSettingsRoute,
+  DisposalSitesDisposalSiteIdEditRoute: DisposalSitesDisposalSiteIdEditRoute,
   FixedRoutesFixedRouteIdEditRoute: FixedRoutesFixedRouteIdEditRoute,
 }
 export const routeTree = rootRouteImport

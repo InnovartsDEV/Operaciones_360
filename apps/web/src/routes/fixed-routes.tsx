@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FixedRoute, Vehicle } from '@repo/shared';
+import type { DisposalSite, FixedRoute, Vehicle } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, Map as MapIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -57,6 +57,12 @@ function FixedRoutesPage() {
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
     });
     const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
+
+    const { data: disposalSites } = useQuery({
+        queryKey: ['disposal-sites'] as const,
+        queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
+    });
+    const disposalSiteById = new Map((disposalSites ?? []).map((site) => [site.id, site]));
 
     const {
         data: fixedRoutes,
@@ -160,6 +166,7 @@ function FixedRoutesPage() {
                             <TableRow>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Vehículo</TableHead>
+                                <TableHead>Destino</TableHead>
                                 <TableHead>Días</TableHead>
                                 <TableHead>Clientes</TableHead>
                                 <TableHead>Estado</TableHead>
@@ -169,11 +176,17 @@ function FixedRoutesPage() {
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                             {fixedRoutes.map((route) => {
                                 const vehicle = vehicleById.get(route.vehicleId);
+                                const disposalSite = route.disposalSiteId
+                                    ? disposalSiteById.get(route.disposalSiteId)
+                                    : undefined;
                                 return (
                                     <MotionTableRow variants={rowFade} key={route.id}>
                                         <TableCell>{route.name ?? '—'}</TableCell>
                                         <TableCell className="font-mono text-xs">
                                             {vehicle ? `${vehicle.plate}${vehicle.name ? ` — ${vehicle.name}` : ''}` : '—'}
+                                        </TableCell>
+                                        <TableCell className="text-muted-foreground">
+                                            {disposalSite?.name ?? '—'}
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-wrap gap-1">

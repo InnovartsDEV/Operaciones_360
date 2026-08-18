@@ -12,6 +12,7 @@ export type FixedRoute = {
     id: string;
     organizationId: string;
     vehicleId: string;
+    disposalSiteId: string | null;
     name: string | null;
     weekdays: string[];
     isActive: boolean;

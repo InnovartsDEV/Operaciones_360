@@ -29,6 +29,8 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
         address: dto.address,
         schedule: dto.schedule,
         capacity: dto.capacity,
+        lat: dto.lat,
+        lng: dto.lng,
         active: dto.active,
       },
     });
@@ -77,6 +79,8 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
         address: dto.address,
         schedule: dto.schedule,
         capacity: dto.capacity,
+        lat: dto.lat,
+        lng: dto.lng,
         active: dto.active,
       },
     });
@@ -140,6 +144,8 @@ function mapSite(site: {
   address: string | null;
   schedule: string | null;
   capacity: number | null;
+  lat: number | null;
+  lng: number | null;
   active: boolean;
   deletedAt: Date | null;
   createdAt: Date;
@@ -158,6 +164,8 @@ function mapSite(site: {
     address: site.address,
     schedule: site.schedule,
     capacity: site.capacity,
+    lat: site.lat,
+    lng: site.lng,
     active: site.active,
     deletedAt: site.deletedAt,
     createdAt: site.createdAt,
