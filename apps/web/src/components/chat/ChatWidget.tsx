@@ -20,7 +20,7 @@ export function ChatWidget() {
 
             <Button
                 size="icon"
-                className="fixed bottom-6 right-4 z-40 size-12 rounded-full"
+                className="fixed bottom-10 right-5 z-50 size-12 rounded-full"
                 onClick={() => setOpen((value) => !value)}
                 aria-label={open ? 'Cerrar asistente' : 'Abrir asistente'}
             >

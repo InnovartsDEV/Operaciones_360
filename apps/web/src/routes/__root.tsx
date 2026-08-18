@@ -12,7 +12,7 @@ function RootComponent() {
     return (
         <TooltipProvider delayDuration={200}>
             <Outlet />
-            <Toaster />
+            <Toaster position="top-right" />
             {import.meta.env.DEV && <TanStackRouterDevtools position="bottom-right" />}
         </TooltipProvider>
     );
