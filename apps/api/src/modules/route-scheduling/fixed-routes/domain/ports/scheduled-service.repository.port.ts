@@ -1,6 +1,8 @@
 import type { ScheduledService } from '../entities/scheduled-service.entity';
 
-export const SCHEDULED_SERVICE_REPOSITORY = Symbol('SCHEDULED_SERVICE_REPOSITORY');
+export const SCHEDULED_SERVICE_REPOSITORY = Symbol(
+  'SCHEDULED_SERVICE_REPOSITORY',
+);
 
 export interface ScheduledServiceToUpsert {
   organizationId: string;

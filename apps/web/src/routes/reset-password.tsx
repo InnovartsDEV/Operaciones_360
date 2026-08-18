@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
+import { useAuthBranding } from '../lib/auth-branding';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Input } from '../components/ui/input';
@@ -30,6 +31,7 @@ function ResetPasswordPage() {
     const [confirm, setConfirm] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [done, setDone] = useState(false);
+    const { passwordMinLength } = useAuthBranding();
 
     const reset = useMutation({
         mutationFn: async () => {
@@ -101,7 +103,7 @@ function ResetPasswordPage() {
                             id="password"
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
-                            minLength={8}
+                            minLength={passwordMinLength}
                             required
                             disabled={!token}
                             className="pr-10"
@@ -117,6 +119,7 @@ function ResetPasswordPage() {
                             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
                     </div>
+                    <p className="text-xs text-muted-foreground">Mínimo {passwordMinLength} caracteres.</p>
                 </div>
 
                 <div className="grid gap-2">
@@ -125,7 +128,7 @@ function ResetPasswordPage() {
                         id="confirm"
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="new-password"
-                        minLength={8}
+                        minLength={passwordMinLength}
                         required
                         disabled={!token}
                         value={confirm}

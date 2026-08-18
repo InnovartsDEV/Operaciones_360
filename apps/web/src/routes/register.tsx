@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
+import { useAuthBranding } from '../lib/auth-branding';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Input } from '../components/ui/input';
@@ -30,6 +31,7 @@ function RegisterPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const { passwordMinLength } = useAuthBranding();
 
     const signUp = useMutation({
         mutationFn: async () => {
@@ -118,7 +120,7 @@ function RegisterPage() {
                             id="password"
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
-                            minLength={8}
+                            minLength={passwordMinLength}
                             required
                             className="pr-10"
                             value={password}
@@ -133,6 +135,7 @@ function RegisterPage() {
                             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
                     </div>
+                    <p className="text-xs text-muted-foreground">Mínimo {passwordMinLength} caracteres.</p>
                 </div>
 
                 <Button type="submit" size="lg" className="w-full" disabled={signUp.isPending}>

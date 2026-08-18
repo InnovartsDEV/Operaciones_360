@@ -92,9 +92,7 @@ export class RouteScheduleService {
       throw new NotFoundException('Route stop not found');
     }
 
-    const route = await this.fixedRouteRepository.findById(
-      stop.fixedRouteId,
-    );
+    const route = await this.fixedRouteRepository.findById(stop.fixedRouteId);
     if (!route || route.organizationId !== organizationId) {
       throw new NotFoundException('Route stop not found');
     }

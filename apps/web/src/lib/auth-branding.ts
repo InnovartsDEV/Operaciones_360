@@ -9,6 +9,7 @@ export const DEFAULT_AUTH_BRANDING: AuthBranding = {
     authGradientFrom: '#f97316',
     authGradientTo: '#fb923c',
     particleColor: '#f97316',
+    passwordMinLength: 8,
 };
 
 export function useAuthBranding() {

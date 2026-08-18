@@ -62,6 +62,11 @@ export type WasteRequest = {
     carteraCheckedAt: string | null;
     pendienteDeProgramacion: boolean;
     closureReason: WasteRequestClosureReason | null;
+    quotedValue: number | null;
+    quoteObservations: string | null;
+    scheduledVehicleId: string | null;
+    scheduledDriverName: string | null;
+    scheduledPickupDate: string | null;
     docsPendientes?: boolean;
     statusReason: string | null;
     statusChangedAt: string | null;

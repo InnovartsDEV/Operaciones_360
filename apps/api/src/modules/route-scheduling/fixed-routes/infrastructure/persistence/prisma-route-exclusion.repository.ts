@@ -7,9 +7,7 @@ import {
 } from '../../domain/ports/route-exclusion.repository.port';
 
 @Injectable()
-export class PrismaRouteExclusionRepository
-  implements RouteExclusionRepositoryPort
-{
+export class PrismaRouteExclusionRepository implements RouteExclusionRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   create(data: RouteExclusionToCreate): Promise<RouteExclusion> {

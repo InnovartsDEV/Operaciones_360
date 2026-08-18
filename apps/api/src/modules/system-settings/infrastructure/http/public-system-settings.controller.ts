@@ -15,6 +15,7 @@ export class PublicSystemSettingsController {
       authGradientFrom: settings.authGradientFrom.trim(),
       authGradientTo: settings.authGradientTo.trim(),
       particleColor: settings.particleColor.trim(),
+      passwordMinLength: settings.passwordMinLength,
     };
   }
 }

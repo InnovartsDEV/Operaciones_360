@@ -65,6 +65,19 @@ export const updateWasteRequestStatusSchema = z.object({
 });
 export type UpdateWasteRequestStatus = z.infer<typeof updateWasteRequestStatusSchema>;
 
+export const generateQuoteSchema = z.object({
+    value: z.number().positive(),
+    observations: z.string().trim().max(1000).optional(),
+});
+export type GenerateQuote = z.infer<typeof generateQuoteSchema>;
+
+export const scheduleWasteRequestSchema = z.object({
+    vehicleId: z.string().min(1),
+    driverName: z.string().trim().min(1),
+    pickupDate: z.string().min(1),
+});
+export type ScheduleWasteRequest = z.infer<typeof scheduleWasteRequestSchema>;
+
 export const carteraDecisionSchema = z.object({
     decision: z.enum(['APROBAR', 'RECHAZAR']),
     reason: z.string().trim().min(1).max(500),

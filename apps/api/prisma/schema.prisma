@@ -538,6 +538,14 @@ model WasteRequest {
   pendienteDeProgramacion Boolean                    @default(false) @map("pendiente_de_programacion")
   closureReason           WasteRequestClosureReason? @map("closure_reason")
 
+  quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
+  quoteObservations String?  @map("quote_observations") @db.Text
+
+  scheduledVehicleId  String?   @map("scheduled_vehicle_id")
+  scheduledVehicle    Vehicle?  @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
+  scheduledDriverName String?   @map("scheduled_driver_name")
+  scheduledPickupDate DateTime? @map("scheduled_pickup_date")
+
   statusReason    String?   @map("status_reason") @db.Text
   statusChangedAt DateTime? @map("status_changed_at")
   statusChangedBy String?   @map("status_changed_by")
@@ -554,6 +562,7 @@ model WasteRequest {
   @@index([organizationId])
   @@index([status])
   @@index([clientId])
+  @@index([scheduledVehicleId])
   @@map("waste_requests")
 }
 
@@ -785,7 +794,8 @@ model Vehicle {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  fixedRoutes FixedRoute[]
+  fixedRoutes   FixedRoute[]
+  wasteRequests WasteRequest[]
 
   @@index([organizationId])
   @@map("vehicles")

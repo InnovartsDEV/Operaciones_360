@@ -25,10 +25,13 @@ import { SkipApiResponse } from '../../../../../common/decorators/skip-api-respo
 import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDraftsService } from '../../application/waste-request-drafts.service';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
+import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.repository.port';
 import {
   CarteraDecisionDto,
   CreateWasteRequestDraftDto,
   CreateWasteRequestDto,
+  GenerateQuoteDto,
+  ScheduleWasteRequestDto,
   UpdateWasteRequestStatusDto,
   WasteRequestPrecheckDto,
 } from './dto/create-waste-request.dto';
@@ -153,6 +156,9 @@ export class WasteRequestsController {
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
     @Query('clientId') clientId?: string,
+    @Query('treatmentId') treatmentId?: string,
+    @Query('wasteTypeId') wasteTypeId?: string,
+    @Query('clientStatus') clientStatus?: WasteRequestClientStatus,
   ) {
     return this.wasteRequestsService.findAll(
       session.session.activeOrganizationId!,
@@ -161,6 +167,9 @@ export class WasteRequestsController {
       limit ? Number(limit) : undefined,
       offset ? Number(offset) : undefined,
       clientId,
+      treatmentId,
+      wasteTypeId,
+      clientStatus,
     );
   }
 
@@ -232,10 +241,15 @@ export class WasteRequestsController {
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/confirm-scheduling')
-  confirmScheduling(@Session() session: UserSession, @Param('id') id: string) {
+  confirmScheduling(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: ScheduleWasteRequestDto,
+  ) {
     return this.wasteRequestsService.confirmScheduling(
       id,
       session.session.activeOrganizationId!,
+      dto,
       session.user.id,
     );
   }
@@ -249,6 +263,22 @@ export class WasteRequestsController {
     @Body() dto: CarteraDecisionDto,
   ) {
     return this.wasteRequestsService.decideCartera(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/quote')
+  generateQuote(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: GenerateQuoteDto,
+  ) {
+    return this.wasteRequestsService.generateQuote(
       id,
       session.session.activeOrganizationId!,
       dto,

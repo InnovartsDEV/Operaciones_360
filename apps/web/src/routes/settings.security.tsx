@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../lib/auth-client';
+import { useAuthBranding } from '../lib/auth-branding';
 import { sessionQueryKey, sessionQueryOptions } from '../lib/session';
 import { AppLayout } from '../components/AppLayout';
 import { Input } from '../components/ui/input';
@@ -59,6 +60,7 @@ function ChangePasswordCard() {
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [revokeOtherSessions, setRevokeOtherSessions] = useState(false);
+    const { passwordMinLength } = useAuthBranding();
 
     const changePassword = useMutation({
         mutationFn: async () => {
@@ -123,10 +125,12 @@ function ChangePasswordCard() {
                             id="new-password"
                             type="password"
                             autoComplete="new-password"
+                            minLength={passwordMinLength}
                             required
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                         />
+                        <p className="text-xs text-muted-foreground">Mínimo {passwordMinLength} caracteres.</p>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="confirm-password">Confirmar nueva contraseña</Label>
@@ -134,6 +138,7 @@ function ChangePasswordCard() {
                             id="confirm-password"
                             type="password"
                             autoComplete="new-password"
+                            minLength={passwordMinLength}
                             required
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}

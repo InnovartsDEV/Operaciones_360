@@ -14,6 +14,8 @@ import {
   type CarteraDecision,
   type ClientRespondWasteRequest,
   type CreateWasteRequest,
+  type GenerateQuote,
+  type ScheduleWasteRequest,
   type UpdateWasteRequestStatus,
   type WasteRequestPrecheckResult,
   type WasteTypeCatalog,
@@ -26,6 +28,7 @@ import {
 import {
   WASTE_REQUEST_REPOSITORY,
   type ClientPortalOwnership,
+  type WasteRequestClientStatus,
   type WasteRequestItemToCreate,
   type WasteRequestRepositoryPort,
 } from '../domain/ports/waste-request.repository.port';
@@ -77,7 +80,10 @@ const CSV_HEADER = [
   'Fecha de solicitud',
 ];
 
-const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = ['PROGRAMADA'];
+const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = [
+  'PROGRAMADA',
+  'COTIZADA',
+];
 
 @Injectable()
 export class WasteRequestsService {
@@ -420,11 +426,17 @@ export class WasteRequestsService {
     limit?: number,
     offset?: number,
     clientId?: string,
+    treatmentId?: string,
+    wasteTypeId?: string,
+    clientStatus?: WasteRequestClientStatus,
   ) {
     const page = await this.wasteRequestRepository.findAll(organizationId, {
       status,
       search,
       clientId,
+      treatmentId,
+      wasteTypeId,
+      clientStatus,
       limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
       offset: offset ?? 0,
     });
@@ -444,12 +456,12 @@ export class WasteRequestsService {
       [wasteRequest],
     );
     const statusChangedByName = wasteRequest.statusChangedBy
-      ? (
+      ? ((
           await this.prisma.user.findUnique({
             where: { id: wasteRequest.statusChangedBy },
             select: { name: true },
           })
-        )?.name ?? null
+        )?.name ?? null)
       : null;
     return { ...withDocsPendientes, statusChangedByName };
   }
@@ -572,6 +584,7 @@ export class WasteRequestsService {
   async confirmScheduling(
     id: string,
     organizationId: string,
+    dto: ScheduleWasteRequest,
     actorUserId: string | null,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
@@ -583,10 +596,21 @@ export class WasteRequestsService {
         'Solo aplica a solicitudes programadas pendientes de confirmación.',
       );
     }
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: dto.vehicleId, organizationId, deletedAt: null },
+    });
+    if (!vehicle) {
+      throw new BadRequestException(
+        'Vehículo no válido para esta organización.',
+      );
+    }
     return this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
       pendienteDeProgramacion: false,
+      scheduledVehicleId: dto.vehicleId,
+      scheduledDriverName: dto.driverName.trim(),
+      scheduledPickupDate: new Date(dto.pickupDate),
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
@@ -628,18 +652,6 @@ export class WasteRequestsService {
       );
     }
 
-    if (dto.status === 'COTIZADA') {
-      const documents = await this.documentRepository.findByWasteRequest(id);
-      const hasQuoteDocument = documents.some(
-        (doc) => doc.documentKind === 'COTIZACION',
-      );
-      if (!hasQuoteDocument) {
-        throw new BadRequestException(
-          'Debe adjuntar el documento de cotización antes de marcar la solicitud como cotizada.',
-        );
-      }
-    }
-
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: dto.status,
       statusReason: dto.reason?.trim() || null,
@@ -655,7 +667,41 @@ export class WasteRequestsService {
         : {}),
     });
 
-    if (dto.status === 'COTIZADA' && updated.clientId) {
+    return updated;
+  }
+
+  async generateQuote(
+    id: string,
+    organizationId: string,
+    dto: GenerateQuote,
+    actorUserId: string | null,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
+      throw new BadRequestException(
+        'Solo aplica a solicitudes pendientes de cotización.',
+      );
+    }
+    const documents = await this.documentRepository.findByWasteRequest(id);
+    const hasQuoteDocument = documents.some(
+      (doc) => doc.documentKind === 'COTIZACION',
+    );
+    if (!hasQuoteDocument) {
+      throw new BadRequestException(
+        'Debe adjuntar el documento de cotización antes de marcar la solicitud como cotizada.',
+      );
+    }
+
+    const updated = await this.wasteRequestRepository.updateStatus(id, {
+      status: 'COTIZADA',
+      statusReason: null,
+      statusChangedAt: new Date(),
+      statusChangedBy: actorUserId,
+      quotedValue: dto.value,
+      quoteObservations: dto.observations?.trim() || null,
+    });
+
+    if (updated.clientId) {
       try {
         await this.clientPortalProvisioning.ensureAccountAndInvite(
           organizationId,
@@ -679,9 +725,7 @@ export class WasteRequestsService {
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
     if (wasteRequest.status !== 'BLOQUEADA') {
-      throw new BadRequestException(
-        'Solo aplica a solicitudes bloqueadas.',
-      );
+      throw new BadRequestException('Solo aplica a solicitudes bloqueadas.');
     }
     if (wasteRequest.carteraHasOverdue !== true) {
       throw new BadRequestException(

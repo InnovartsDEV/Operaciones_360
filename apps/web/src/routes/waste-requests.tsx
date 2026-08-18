@@ -4,11 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { motion } from 'motion/react';
 import {
+    NIT_DOCUMENT_TYPE_CODE,
     WASTE_REQUEST_CLOSURE_REASON_LABEL,
     WASTE_REQUEST_STATUS_LABEL,
     WASTE_REQUEST_STATUS_TRANSITIONS,
     WASTE_REQUEST_STATUS_VARIANT,
     type CarteraDecision,
+    type TreatmentWithWasteTypeIds,
+    type Vehicle,
     type WasteRequest,
     type WasteRequestDocument,
     type WasteRequestStatus,
@@ -25,6 +28,7 @@ import {
     Trash2,
     CalendarCheck,
     Eye,
+    MoreVertical,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -37,6 +41,8 @@ import { PickupRequestsMap } from '../components/PickupRequestsMap';
 import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
+import { WasteRequestQuoteForm } from '../components/forms/WasteRequestQuoteForm';
+import { WasteRequestScheduleForm } from '../components/forms/WasteRequestScheduleForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
@@ -46,7 +52,7 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
 import { fadeUp, staggerContainer } from '../lib/motion';
 import { Dialog, DialogContent } from '../components/ui/dialog';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import {
     Select,
@@ -59,6 +65,7 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
@@ -119,6 +126,16 @@ const STATUS_FILTER_OPTIONS: { label: string; value: StatusFilterValue }[] = [
     })),
 ];
 
+const FILTER_ALL = '__ALL__';
+
+type ClientStatusFilterValue = 'NEW' | 'EXISTING' | typeof FILTER_ALL;
+
+const CLIENT_STATUS_FILTER_OPTIONS: { label: string; value: ClientStatusFilterValue }[] = [
+    { label: 'Todos los clientes', value: FILTER_ALL },
+    { label: 'Cliente nuevo', value: 'NEW' },
+    { label: 'Cliente existente', value: 'EXISTING' },
+];
+
 type WasteRequestsResponse = { items: WasteRequest[]; total: number };
 
 const currencyFormatter = new Intl.NumberFormat('es-CO', {
@@ -127,10 +144,19 @@ const currencyFormatter = new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 0,
 });
 
-function buildListPath(search: string, statusFilter: StatusFilterValue) {
+function buildListPath(
+    search: string,
+    statusFilter: StatusFilterValue,
+    treatmentFilter: string,
+    wasteTypeFilter: string,
+    clientStatusFilter: ClientStatusFilterValue,
+) {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
     if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
+    if (treatmentFilter !== FILTER_ALL) params.set('treatmentId', treatmentFilter);
+    if (wasteTypeFilter !== FILTER_ALL) params.set('wasteTypeId', wasteTypeFilter);
+    if (clientStatusFilter !== FILTER_ALL) params.set('clientStatus', clientStatusFilter);
     const qs = params.toString();
     return `/api/waste-requests${qs ? `?${qs}` : ''}`;
 }
@@ -153,6 +179,9 @@ function WasteRequestsPage() {
     const [tab, setTab] = useState<'tablero' | 'listado' | 'mapa'>('tablero');
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<StatusFilterValue>(STATUS_FILTER_ALL);
+    const [treatmentFilter, setTreatmentFilter] = useState<string>(FILTER_ALL);
+    const [wasteTypeFilter, setWasteTypeFilter] = useState<string>(FILTER_ALL);
+    const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
 
@@ -183,8 +212,25 @@ function WasteRequestsPage() {
     });
 
     const listQuery = useQuery({
-        queryKey: [...wasteRequestsQueryKey, 'list', search, statusFilter],
-        queryFn: () => apiClient.get<WasteRequestsResponse>(buildListPath(search, statusFilter)),
+        queryKey: [
+            ...wasteRequestsQueryKey,
+            'list',
+            search,
+            statusFilter,
+            treatmentFilter,
+            wasteTypeFilter,
+            clientStatusFilter,
+        ],
+        queryFn: () =>
+            apiClient.get<WasteRequestsResponse>(
+                buildListPath(search, statusFilter, treatmentFilter, wasteTypeFilter, clientStatusFilter),
+            ),
+        enabled: tab === 'listado',
+    });
+
+    const treatmentsQuery = useQuery({
+        queryKey: ['treatments', 'active'],
+        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
         enabled: tab === 'listado',
     });
 
@@ -208,9 +254,10 @@ function WasteRequestsPage() {
         (status) => hiddenStatuses.has(status) && boardRequests?.some((wr) => wr.status === status),
     );
     const visibleColumns = STATUS_COLUMNS.filter((status) => !hiddenStatuses.has(status));
-    const carteraPendingCount =
-        boardRequests?.filter((wr) => wr.status === 'BLOQUEADA' && wr.carteraHasOverdue === true)
-            .length ?? 0;
+    const carteraPendingRequests =
+        boardRequests?.filter((wr) => wr.status === 'BLOQUEADA' && wr.carteraHasOverdue === true) ??
+        [];
+    const carteraPendingCount = carteraPendingRequests.length;
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Solicitudes de recolección' }]}>
@@ -330,13 +377,16 @@ function WasteRequestsPage() {
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    onClick={() =>
+                                    onClick={() => {
                                         setHiddenStatuses((prev) => {
                                             const next = new Set(prev);
                                             next.delete('BLOQUEADA');
                                             return next;
-                                        })
-                                    }
+                                        });
+                                        if (carteraPendingRequests[0]) {
+                                            setDetailTarget(carteraPendingRequests[0]);
+                                        }
+                                    }}
                                 >
                                     Ver
                                 </Button>
@@ -438,6 +488,14 @@ function WasteRequestsPage() {
                         onSearchChange={setSearch}
                         statusFilter={statusFilter}
                         onStatusFilterChange={setStatusFilter}
+                        treatmentFilter={treatmentFilter}
+                        onTreatmentFilterChange={setTreatmentFilter}
+                        treatments={treatmentsQuery.data}
+                        wasteTypeFilter={wasteTypeFilter}
+                        onWasteTypeFilterChange={setWasteTypeFilter}
+                        wasteTypeOptions={wasteTypes.data}
+                        clientStatusFilter={clientStatusFilter}
+                        onClientStatusFilterChange={setClientStatusFilter}
                     />
 
                     {listQuery.error && (
@@ -528,16 +586,32 @@ function WasteRequestsListFilters({
     onSearchChange,
     statusFilter,
     onStatusFilterChange,
+    treatmentFilter,
+    onTreatmentFilterChange,
+    treatments,
+    wasteTypeFilter,
+    onWasteTypeFilterChange,
+    wasteTypeOptions,
+    clientStatusFilter,
+    onClientStatusFilterChange,
 }: {
     search: string;
     onSearchChange: (value: string) => void;
     statusFilter: StatusFilterValue;
     onStatusFilterChange: (value: StatusFilterValue) => void;
+    treatmentFilter: string;
+    onTreatmentFilterChange: (value: string) => void;
+    treatments: TreatmentWithWasteTypeIds[] | undefined;
+    wasteTypeFilter: string;
+    onWasteTypeFilterChange: (value: string) => void;
+    wasteTypeOptions: { id: string; name: string }[] | undefined;
+    clientStatusFilter: ClientStatusFilterValue;
+    onClientStatusFilterChange: (value: ClientStatusFilterValue) => void;
 }) {
     return (
         <div className="flex flex-wrap items-end gap-4">
             <div className="grid max-w-xs grow gap-2">
-                <Label htmlFor="filter-search-list">Buscar por folio o solicitante</Label>
+                <Label htmlFor="filter-search-list">Buscar por folio, solicitante o NIT</Label>
                 <Input
                     id="filter-search-list"
                     value={search}
@@ -556,6 +630,56 @@ function WasteRequestsListFilters({
                     </SelectTrigger>
                     <SelectContent>
                         {STATUS_FILTER_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="grid w-56 gap-2">
+                <Label htmlFor="filter-treatment">Tratamiento</Label>
+                <Select value={treatmentFilter} onValueChange={onTreatmentFilterChange}>
+                    <SelectTrigger id="filter-treatment" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value={FILTER_ALL}>Todos los tratamientos</SelectItem>
+                        {treatments?.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                                {t.name}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="grid w-56 gap-2">
+                <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
+                <Select value={wasteTypeFilter} onValueChange={onWasteTypeFilterChange}>
+                    <SelectTrigger id="filter-waste-type" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value={FILTER_ALL}>Todos los tipos de residuo</SelectItem>
+                        {wasteTypeOptions?.map((w) => (
+                            <SelectItem key={w.id} value={w.id}>
+                                {w.name}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="grid w-56 gap-2">
+                <Label htmlFor="filter-client-status">Cliente</Label>
+                <Select
+                    value={clientStatusFilter}
+                    onValueChange={(v) => onClientStatusFilterChange(v as ClientStatusFilterValue)}
+                >
+                    <SelectTrigger id="filter-client-status" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {CLIENT_STATUS_FILTER_OPTIONS.map((option) => (
                             <SelectItem key={option.value} value={option.value}>
                                 {option.label}
                             </SelectItem>
@@ -657,10 +781,25 @@ function WasteRequestsTable({
     );
 }
 
-function WasteRequestFlags({ wasteRequest: wr }: { wasteRequest: WasteRequest }) {
+function WasteRequestFlags({
+    wasteRequest: wr,
+    className = 'flex flex-wrap gap-1',
+}: {
+    wasteRequest: WasteRequest;
+    className?: string;
+}) {
     return (
-        <div className="flex flex-wrap gap-1">
-            <Badge variant="outline">{wr.clientId ? 'Existente' : 'Nuevo'}</Badge>
+        <div className={className}>
+            <Badge
+                variant="outline"
+                className={
+                    wr.clientId
+                        ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                        : 'border-primary/30 bg-primary/15 text-primary'
+                }
+            >
+                {wr.clientId ? 'Existente' : 'Nuevo'}
+            </Badge>
             {wr.carteraHasOverdue === true && <Badge variant="destructive">Cartera</Badge>}
             {wr.docsPendientes && <Badge variant="destructive">Docs pendientes</Badge>}
             {wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && (
@@ -685,6 +824,8 @@ function WasteRequestDetail({
     const { can } = usePermissions();
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
+    const [showQuoteForm, setShowQuoteForm] = useState(false);
+    const [showScheduleForm, setShowScheduleForm] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [carteraDecision, setCarteraDecision] = useState<CarteraDecision['decision'] | null>(
         null,
@@ -711,18 +852,6 @@ function WasteRequestDetail({
         },
         onError: (error) =>
             toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
-    });
-
-    const confirmScheduling = useMutation({
-        mutationFn: () =>
-            apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}/confirm-scheduling`, {}),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
-            await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequestId] });
-            toast.success('Programación confirmada.');
-        },
-        onError: (error) =>
-            toast.error((error as ApiError).message ?? 'No se pudo confirmar la programación.'),
     });
 
     const remove = useMutation({
@@ -772,6 +901,17 @@ function WasteRequestDetail({
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
 
+    const { data: vehicles } = useQuery({
+        queryKey: ['vehicles', 'active'],
+        queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
+    });
+    const vehicleLabel = (id: string | null) => {
+        if (!id) return '—';
+        const vehicle = vehicles?.find((v) => v.id === id);
+        if (!vehicle) return '—';
+        return vehicle.name ? `${vehicle.plate} — ${vehicle.name}` : vehicle.plate;
+    };
+
     if (!wasteRequest) {
         return (
             <>
@@ -799,73 +939,99 @@ function WasteRequestDetail({
         can('wasteRequest', 'validateClient');
     const canUploadQuote =
         wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'update');
+    const canGenerateQuote =
+        wasteRequest.status === 'PENDIENTE_COTIZACION' &&
+        can('wasteRequest', 'update') &&
+        !!documents?.some((d) => d.documentKind === 'COTIZACION');
     const canConfirmScheduling =
         wasteRequest.status === 'PROGRAMADA' &&
         wasteRequest.pendienteDeProgramacion &&
         can('wasteRequest', 'update');
+    const hasAnyAction =
+        canConfirmScheduling ||
+        canGenerateQuote ||
+        canChangeStatus ||
+        canRevalidateClient ||
+        canDecideCartera ||
+        can('wasteRequest', 'delete');
 
     return (
         <>
             <SheetHeader>
                 <SheetTitle>{wasteRequest.folio}</SheetTitle>
-                <SheetDescription className="flex flex-wrap items-center gap-2">
-                    <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
-                        {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
-                    </Badge>
-                    <WasteRequestFlags wasteRequest={wasteRequest} />
-                    {canConfirmScheduling && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => confirmScheduling.mutate()}
-                            disabled={confirmScheduling.isPending}
-                        >
-                            <CalendarCheck />
-                            {confirmScheduling.isPending ? 'Confirmando…' : 'Confirmar programación'}
-                        </Button>
+                <div className="flex items-start justify-between gap-2 pt-1">
+                    <div className="flex flex-col items-start gap-1">
+                        <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
+                            {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
+                        </Badge>
+                        <WasteRequestFlags
+                            wasteRequest={wasteRequest}
+                            className="flex flex-col items-start gap-1"
+                        />
+                    </div>
+                    {hasAnyAction && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button size="sm" variant="outline">
+                                    <MoreVertical />
+                                    Acciones
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-56">
+                                {canConfirmScheduling && (
+                                    <DropdownMenuItem onSelect={() => setShowScheduleForm(true)}>
+                                        <CalendarCheck />
+                                        Confirmar programación
+                                    </DropdownMenuItem>
+                                )}
+                                {canGenerateQuote && (
+                                    <DropdownMenuItem onSelect={() => setShowQuoteForm(true)}>
+                                        Generar cotización
+                                    </DropdownMenuItem>
+                                )}
+                                {canChangeStatus && (
+                                    <DropdownMenuItem onSelect={() => setShowStatusForm(true)}>
+                                        Cambiar estado
+                                    </DropdownMenuItem>
+                                )}
+                                {canRevalidateClient && (
+                                    <DropdownMenuItem
+                                        disabled={revalidate.isPending}
+                                        onSelect={() => revalidate.mutate()}
+                                    >
+                                        {revalidate.isPending ? 'Revalidando…' : 'Revalidar cliente'}
+                                    </DropdownMenuItem>
+                                )}
+                                {canDecideCartera && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onSelect={() => setCarteraDecision('APROBAR')}>
+                                            Aprobar continuidad
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            onSelect={() => setCarteraDecision('RECHAZAR')}
+                                        >
+                                            Rechazar continuidad
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+                                {can('wasteRequest', 'delete') && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            onSelect={() => setShowDeleteConfirm(true)}
+                                        >
+                                            <Trash2 />
+                                            Eliminar
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     )}
-                    {canChangeStatus && (
-                        <Button size="sm" variant="outline" onClick={() => setShowStatusForm(true)}>
-                            Cambiar estado
-                        </Button>
-                    )}
-                    {canDecideCartera && (
-                        <>
-                            <Button size="sm" onClick={() => setCarteraDecision('APROBAR')}>
-                                Aprobar continuidad
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => setCarteraDecision('RECHAZAR')}
-                            >
-                                Rechazar continuidad
-                            </Button>
-                        </>
-                    )}
-                    {canRevalidateClient && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => revalidate.mutate()}
-                            disabled={revalidate.isPending}
-                        >
-                            {revalidate.isPending ? 'Revalidando…' : 'Revalidar cliente'}
-                        </Button>
-                    )}
-                    {can('wasteRequest', 'delete') && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => setShowDeleteConfirm(true)}
-                        >
-                            <Trash2 />
-                            Eliminar
-                        </Button>
-                    )}
-                </SheetDescription>
+                </div>
             </SheetHeader>
 
             <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
@@ -895,6 +1061,24 @@ function WasteRequestDetail({
                 </DialogContent>
             </Dialog>
 
+            <Dialog open={showQuoteForm} onOpenChange={setShowQuoteForm}>
+                <DialogContent>
+                    <WasteRequestQuoteForm
+                        wasteRequest={wasteRequest}
+                        onDone={() => setShowQuoteForm(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={showScheduleForm} onOpenChange={setShowScheduleForm}>
+                <DialogContent>
+                    <WasteRequestScheduleForm
+                        wasteRequest={wasteRequest}
+                        onDone={() => setShowScheduleForm(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+
             <Dialog open={!!carteraDecision} onOpenChange={(open) => !open && setCarteraDecision(null)}>
                 <DialogContent>
                     {carteraDecision && (
@@ -909,7 +1093,12 @@ function WasteRequestDetail({
 
             <div className="flex flex-col gap-6 px-4 pb-6">
                 <DetailSection title="Solicitante">
+                    <DetailRow label="Tipo de cliente" value={wasteRequest.clientId ? 'Existente' : 'Nuevo'} />
                     <DetailRow label="Tipo de documento" value={nameById(documentTypes.data, wasteRequest.requesterDocumentTypeId)} />
+                    {documentTypes.data?.find((d) => d.id === wasteRequest.requesterDocumentTypeId)?.code ===
+                        NIT_DOCUMENT_TYPE_CODE && (
+                        <DetailRow label="NIT" value={wasteRequest.requesterDocumentNumber} />
+                    )}
                     <DetailRow label="Número de documento" value={wasteRequest.requesterDocumentNumber} />
                     {wasteRequest.requesterRut && (
                         <DetailRow label="RUT" value={wasteRequest.requesterRut} />
@@ -950,9 +1139,17 @@ function WasteRequestDetail({
                     )}
                 </DetailSection>
 
-                {wasteRequest.tariffValue !== null && (
+                {(wasteRequest.tariffValue !== null || wasteRequest.quotedValue !== null) && (
                     <DetailSection title="Servicio">
-                        <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
+                        {wasteRequest.tariffValue !== null && (
+                            <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
+                        )}
+                        {wasteRequest.quotedValue !== null && (
+                            <DetailRow label="Valor cotizado" value={currencyFormatter.format(wasteRequest.quotedValue)} />
+                        )}
+                        {wasteRequest.quoteObservations && (
+                            <DetailRow label="Observaciones de cotización" value={wasteRequest.quoteObservations} />
+                        )}
                     </DetailSection>
                 )}
 
@@ -977,6 +1174,23 @@ function WasteRequestDetail({
                             value={
                                 wasteRequest.pickupWeekdays.length > 0
                                     ? wasteRequest.pickupWeekdays.join(', ')
+                                    : '—'
+                            }
+                        />
+                    </DetailSection>
+                )}
+
+                {wasteRequest.scheduledVehicleId && (
+                    <DetailSection title="Programación">
+                        <DetailRow label="Vehículo" value={vehicleLabel(wasteRequest.scheduledVehicleId)} />
+                        <DetailRow label="Conductor" value={wasteRequest.scheduledDriverName ?? '—'} />
+                        <DetailRow
+                            label="Fecha de recolección"
+                            value={
+                                wasteRequest.scheduledPickupDate
+                                    ? new Intl.DateTimeFormat('es-CO', {
+                                            dateStyle: 'medium',
+                                        }).format(new Date(wasteRequest.scheduledPickupDate))
                                     : '—'
                             }
                         />

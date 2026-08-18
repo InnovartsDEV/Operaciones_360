@@ -7,9 +7,7 @@ import {
 } from '../../domain/ports/scheduled-service.repository.port';
 
 @Injectable()
-export class PrismaScheduledServiceRepository
-  implements ScheduledServiceRepositoryPort
-{
+export class PrismaScheduledServiceRepository implements ScheduledServiceRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   findByDate(organizationId: string, date: Date): Promise<ScheduledService[]> {

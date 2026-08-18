@@ -8,10 +8,15 @@ import type { WasteRequest } from '../entities/waste-request.entity';
 
 export const WASTE_REQUEST_REPOSITORY = Symbol('WASTE_REQUEST_REPOSITORY');
 
+export type WasteRequestClientStatus = 'NEW' | 'EXISTING';
+
 export type WasteRequestListQuery = {
   status?: WasteRequestStatus;
   search?: string;
   clientId?: string;
+  treatmentId?: string;
+  wasteTypeId?: string;
+  clientStatus?: WasteRequestClientStatus;
   limit: number;
   offset: number;
 };
@@ -53,6 +58,11 @@ export type WasteRequestStatusUpdate = {
   carteraCheckedAt?: Date | null;
   pendienteDeProgramacion?: boolean;
   closureReason?: WasteRequestClosureReason | null;
+  quotedValue?: number | null;
+  quoteObservations?: string | null;
+  scheduledVehicleId?: string | null;
+  scheduledDriverName?: string | null;
+  scheduledPickupDate?: Date | null;
 };
 
 export type ClientPortalOwnership = {

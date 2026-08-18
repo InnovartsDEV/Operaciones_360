@@ -15,10 +15,7 @@ export class RouteScheduleController {
   constructor(private readonly routeScheduleService: RouteScheduleService) {}
 
   @Get()
-  getSchedule(
-    @Session() session: UserSession,
-    @Query('date') date: string,
-  ) {
+  getSchedule(@Session() session: UserSession, @Query('date') date: string) {
     return this.routeScheduleService.getSchedule(
       session.session.activeOrganizationId!,
       date,
@@ -26,10 +23,7 @@ export class RouteScheduleController {
   }
 
   @Get('week')
-  getWeek(
-    @Session() session: UserSession,
-    @Query('start') start: string,
-  ) {
+  getWeek(@Session() session: UserSession, @Query('start') start: string) {
     return this.routeScheduleService.getWeek(
       session.session.activeOrganizationId!,
       start,
@@ -39,10 +33,7 @@ export class RouteScheduleController {
   @Audited('RouteExclusion')
   @MemberHasPermission({ permissions: { fixedRoute: ['exclude'] } })
   @Post('exclude')
-  exclude(
-    @Session() session: UserSession,
-    @Body() dto: ExcludeServiceDto,
-  ) {
+  exclude(@Session() session: UserSession, @Body() dto: ExcludeServiceDto) {
     return this.routeScheduleService.excludeService(
       session.session.activeOrganizationId!,
       dto,

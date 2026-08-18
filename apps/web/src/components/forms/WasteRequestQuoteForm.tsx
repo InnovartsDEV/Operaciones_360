@@ -1,0 +1,107 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { GenerateQuote, WasteRequest } from '@repo/shared';
+import { AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../../lib/api-client';
+import { wasteRequestsQueryKey } from './WasteRequestForm';
+import { Button } from '../ui/button';
+import { Label } from '../ui/label';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Alert, AlertDescription } from '../ui/alert';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+
+export function WasteRequestQuoteForm({
+    wasteRequest,
+    onDone,
+}: {
+    wasteRequest: WasteRequest;
+    onDone: () => void;
+}) {
+    const queryClient = useQueryClient();
+    const [value, setValue] = useState('');
+    const [observations, setObservations] = useState('');
+
+    const numericValue = Number(value);
+    const isValueValid = value.trim() !== '' && Number.isFinite(numericValue) && numericValue > 0;
+
+    const save = useMutation({
+        mutationFn: () => {
+            const body: GenerateQuote = {
+                value: numericValue,
+                ...(observations.trim() ? { observations: observations.trim() } : {}),
+            };
+            return apiClient.patch<WasteRequest>(
+                `/api/waste-requests/${wasteRequest.id}/quote`,
+                body,
+            );
+        },
+        onSuccess: async () => {
+            toast.success('Cotización registrada.');
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+            await queryClient.invalidateQueries({
+                queryKey: ['waste-request', wasteRequest.id],
+            });
+            onDone();
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        if (!isValueValid) return;
+        save.mutate();
+    }
+
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>Generar cotización</DialogTitle>
+                <DialogDescription>
+                    Folio {wasteRequest.folio} — registra el valor cotizado antes de pasar la
+                    solicitud a Cotizada.
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                {save.error && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {(save.error as ApiError).message ?? 'No se pudo registrar la cotización.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                <div className="grid gap-2">
+                    <Label htmlFor="wr-quote-value">Valor cotizado</Label>
+                    <Input
+                        id="wr-quote-value"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={value}
+                        onChange={(e) => setValue(e.target.value)}
+                        required
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="wr-quote-observations">Observaciones (opcional)</Label>
+                    <Textarea
+                        id="wr-quote-observations"
+                        value={observations}
+                        onChange={(e) => setObservations(e.target.value)}
+                        maxLength={1000}
+                        rows={3}
+                    />
+                </div>
+                <DialogFooter>
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending || !isValueValid}>
+                        {save.isPending ? 'Guardando…' : 'Confirmar'}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </>
+    );
+}

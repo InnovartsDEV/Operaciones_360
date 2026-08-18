@@ -38,6 +38,7 @@ export function WasteRequestStatusForm({
     const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter(
         (s) =>
             s !== 'PROGRAMADA' &&
+            s !== 'COTIZADA' &&
             !(
                 s === 'PENDIENTE_COTIZACION' &&
                 wasteRequest.status === 'CERRADA' &&

@@ -54,6 +54,11 @@ export interface WasteRequest {
   carteraCheckedAt: Date | null;
   pendienteDeProgramacion: boolean;
   closureReason: WasteRequestClosureReason | null;
+  quotedValue: number | null;
+  quoteObservations: string | null;
+  scheduledVehicleId: string | null;
+  scheduledDriverName: string | null;
+  scheduledPickupDate: Date | null;
   statusReason: string | null;
   statusChangedAt: Date | null;
   statusChangedBy: string | null;

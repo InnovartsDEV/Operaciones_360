@@ -40,6 +40,7 @@ function toWasteRequest(row: PrismaWasteRequestWithItems): WasteRequest {
     ...row,
     items,
     tariffValue: tariffValue > 0 ? tariffValue : null,
+    quotedValue: row.quotedValue === null ? null : row.quotedValue.toNumber(),
   };
 }
 
@@ -158,9 +159,26 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                   mode: 'insensitive',
                 },
               },
+              {
+                requesterDocumentNumber: {
+                  contains: query.search,
+                  mode: 'insensitive',
+                },
+              },
             ],
           }
         : {}),
+      ...(query.treatmentId
+        ? { items: { some: { treatmentId: query.treatmentId } } }
+        : {}),
+      ...(query.wasteTypeId
+        ? { items: { some: { wasteTypeId: query.wasteTypeId } } }
+        : {}),
+      ...(query.clientStatus === 'NEW'
+        ? { clientId: null }
+        : query.clientStatus === 'EXISTING'
+          ? { clientId: { not: null } }
+          : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -209,6 +227,21 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
         ...(data.closureReason !== undefined
           ? { closureReason: data.closureReason }
+          : {}),
+        ...(data.quotedValue !== undefined
+          ? { quotedValue: data.quotedValue }
+          : {}),
+        ...(data.quoteObservations !== undefined
+          ? { quoteObservations: data.quoteObservations }
+          : {}),
+        ...(data.scheduledVehicleId !== undefined
+          ? { scheduledVehicleId: data.scheduledVehicleId }
+          : {}),
+        ...(data.scheduledDriverName !== undefined
+          ? { scheduledDriverName: data.scheduledDriverName }
+          : {}),
+        ...(data.scheduledPickupDate !== undefined
+          ? { scheduledPickupDate: data.scheduledPickupDate }
           : {}),
       },
     });

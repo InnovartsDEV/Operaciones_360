@@ -3,6 +3,8 @@ import {
   carteraDecisionSchema,
   createWasteRequestDraftSchema,
   createWasteRequestSchema,
+  generateQuoteSchema,
+  scheduleWasteRequestSchema,
   updateWasteRequestStatusSchema,
   wasteRequestPrecheckSchema,
 } from '@repo/shared';
@@ -23,6 +25,10 @@ export class UpdateWasteRequestStatusDto extends createZodDto(
   updateWasteRequestStatusSchema,
 ) {}
 
-export class CarteraDecisionDto extends createZodDto(
-  carteraDecisionSchema,
+export class CarteraDecisionDto extends createZodDto(carteraDecisionSchema) {}
+
+export class GenerateQuoteDto extends createZodDto(generateQuoteSchema) {}
+
+export class ScheduleWasteRequestDto extends createZodDto(
+  scheduleWasteRequestSchema,
 ) {}
