@@ -11,6 +11,7 @@ export const WASTE_REQUEST_REPOSITORY = Symbol('WASTE_REQUEST_REPOSITORY');
 export type WasteRequestListQuery = {
   status?: WasteRequestStatus;
   search?: string;
+  clientId?: string;
   limit: number;
   offset: number;
 };

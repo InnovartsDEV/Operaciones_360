@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "fixed_route_stops" ADD COLUMN     "lat" DOUBLE PRECISION,
+ADD COLUMN     "lng" DOUBLE PRECISION,
+ADD COLUMN     "order" INTEGER NOT NULL DEFAULT 0;

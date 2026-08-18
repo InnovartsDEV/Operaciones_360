@@ -13,6 +13,8 @@ export const customStatement = {
     wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
+    vehicle: ['create', 'update', 'delete', 'toggleActive'],
+    fixedRoute: ['create', 'update', 'delete', 'toggleActive', 'exclude'],
 } as const;
 
 export const adminPermissions = {
@@ -29,6 +31,8 @@ export const adminPermissions = {
     wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
+    vehicle: ['create', 'update', 'delete', 'toggleActive'],
+    fixedRoute: ['create', 'update', 'delete', 'toggleActive', 'exclude'],
 } as const;
 
 export const memberPermissions = {
@@ -36,4 +40,6 @@ export const memberPermissions = {
     parameterType: [],
     area: [],
     wasteRequest: ['create', 'read'],
+    vehicle: [],
+    fixedRoute: [],
 } as const;

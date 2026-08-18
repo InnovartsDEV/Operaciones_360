@@ -419,10 +419,12 @@ export class WasteRequestsService {
     search?: string,
     limit?: number,
     offset?: number,
+    clientId?: string,
   ) {
     const page = await this.wasteRequestRepository.findAll(organizationId, {
       status,
       search,
+      clientId,
       limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
       offset: offset ?? 0,
     });

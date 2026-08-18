@@ -16,6 +16,7 @@ import { Route as AuditLogRouteImport } from './routes/audit-log'
 import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
+import { Route as FixedRoutesRouteImport } from './routes/fixed-routes'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
@@ -25,20 +26,24 @@ import { Route as PortalRouteImport } from './routes/portal'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RolesRouteImport } from './routes/roles'
+import { Route as RouteScheduleRouteImport } from './routes/route-schedule'
 import { Route as ScalesRouteImport } from './routes/scales'
 import { Route as SystemSettingsRouteImport } from './routes/system-settings'
 import { Route as TariffsRouteImport } from './routes/tariffs'
 import { Route as TreatmentsRouteImport } from './routes/treatments'
 import { Route as UsersRouteImport } from './routes/users'
+import { Route as VehiclesRouteImport } from './routes/vehicles'
 import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
 import { Route as ZonesRouteImport } from './routes/zones'
+import { Route as FixedRoutesNewRouteImport } from './routes/fixed-routes_.new'
 import { Route as PortalIdRouteImport } from './routes/portal_.$id'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 import { Route as SolicitudOrgSlugRouteImport } from './routes/solicitud.$orgSlug'
 import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.new'
 import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
+import { Route as FixedRoutesFixedRouteIdEditRouteImport } from './routes/fixed-routes_.$fixedRouteId.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -73,6 +78,11 @@ const ClientsRoute = ClientsRouteImport.update({
 const DisposalSitesRoute = DisposalSitesRouteImport.update({
   id: '/disposal-sites',
   path: '/disposal-sites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FixedRoutesRoute = FixedRoutesRouteImport.update({
+  id: '/fixed-routes',
+  path: '/fixed-routes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -120,6 +130,11 @@ const RolesRoute = RolesRouteImport.update({
   path: '/roles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RouteScheduleRoute = RouteScheduleRouteImport.update({
+  id: '/route-schedule',
+  path: '/route-schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScalesRoute = ScalesRouteImport.update({
   id: '/scales',
   path: '/scales',
@@ -145,6 +160,11 @@ const UsersRoute = UsersRouteImport.update({
   path: '/users',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VehiclesRoute = VehiclesRouteImport.update({
+  id: '/vehicles',
+  path: '/vehicles',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Verify2faRoute = Verify2faRouteImport.update({
   id: '/verify-2fa',
   path: '/verify-2fa',
@@ -163,6 +183,11 @@ const WasteRequestsRoute = WasteRequestsRouteImport.update({
 const ZonesRoute = ZonesRouteImport.update({
   id: '/zones',
   path: '/zones',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FixedRoutesNewRoute = FixedRoutesNewRouteImport.update({
+  id: '/fixed-routes_/new',
+  path: '/fixed-routes/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalIdRoute = PortalIdRouteImport.update({
@@ -190,6 +215,12 @@ const WasteRequestsSettingsRoute = WasteRequestsSettingsRouteImport.update({
   path: '/waste-requests/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FixedRoutesFixedRouteIdEditRoute =
+  FixedRoutesFixedRouteIdEditRouteImport.update({
+    id: '/fixed-routes_/$fixedRouteId/edit',
+    path: '/fixed-routes/$fixedRouteId/edit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -199,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
+  '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
@@ -208,20 +240,24 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/route-schedule': typeof RouteScheduleRoute
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
   '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
+  '/vehicles': typeof VehiclesRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -231,6 +267,7 @@ export interface FileRoutesByTo {
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
+  '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
@@ -240,20 +277,24 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/route-schedule': typeof RouteScheduleRoute
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
   '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
+  '/vehicles': typeof VehiclesRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -264,6 +305,7 @@ export interface FileRoutesById {
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
+  '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
@@ -273,20 +315,24 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
+  '/route-schedule': typeof RouteScheduleRoute
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
   '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
+  '/vehicles': typeof VehiclesRoute
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/fixed-routes_/new': typeof FixedRoutesNewRoute
   '/portal_/$id': typeof PortalIdRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests_/new': typeof WasteRequestsNewRoute
   '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
+  '/fixed-routes_/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -298,6 +344,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/clients'
     | '/disposal-sites'
+    | '/fixed-routes'
     | '/forgot-password'
     | '/login'
     | '/members'
@@ -307,20 +354,24 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/route-schedule'
     | '/scales'
     | '/system-settings'
     | '/tariffs'
     | '/treatments'
     | '/users'
+    | '/vehicles'
     | '/verify-2fa'
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/fixed-routes/new'
     | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/fixed-routes/$fixedRouteId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -330,6 +381,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/clients'
     | '/disposal-sites'
+    | '/fixed-routes'
     | '/forgot-password'
     | '/login'
     | '/members'
@@ -339,20 +391,24 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/route-schedule'
     | '/scales'
     | '/system-settings'
     | '/tariffs'
     | '/treatments'
     | '/users'
+    | '/vehicles'
     | '/verify-2fa'
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/fixed-routes/new'
     | '/portal/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/fixed-routes/$fixedRouteId/edit'
   id:
     | '__root__'
     | '/'
@@ -362,6 +418,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/clients'
     | '/disposal-sites'
+    | '/fixed-routes'
     | '/forgot-password'
     | '/login'
     | '/members'
@@ -371,20 +428,24 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/roles'
+    | '/route-schedule'
     | '/scales'
     | '/system-settings'
     | '/tariffs'
     | '/treatments'
     | '/users'
+    | '/vehicles'
     | '/verify-2fa'
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/fixed-routes_/new'
     | '/portal_/$id'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests_/new'
     | '/waste-requests_/settings'
+    | '/fixed-routes_/$fixedRouteId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -395,6 +456,7 @@ export interface RootRouteChildren {
   BrandingRoute: typeof BrandingRoute
   ClientsRoute: typeof ClientsRoute
   DisposalSitesRoute: typeof DisposalSitesRoute
+  FixedRoutesRoute: typeof FixedRoutesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
@@ -404,20 +466,24 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RolesRoute: typeof RolesRoute
+  RouteScheduleRoute: typeof RouteScheduleRoute
   ScalesRoute: typeof ScalesRoute
   SystemSettingsRoute: typeof SystemSettingsRoute
   TariffsRoute: typeof TariffsRoute
   TreatmentsRoute: typeof TreatmentsRoute
   UsersRoute: typeof UsersRoute
+  VehiclesRoute: typeof VehiclesRoute
   Verify2faRoute: typeof Verify2faRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   WasteRequestsRoute: typeof WasteRequestsRoute
   ZonesRoute: typeof ZonesRoute
+  FixedRoutesNewRoute: typeof FixedRoutesNewRoute
   PortalIdRoute: typeof PortalIdRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
   SolicitudOrgSlugRoute: typeof SolicitudOrgSlugRoute
   WasteRequestsNewRoute: typeof WasteRequestsNewRoute
   WasteRequestsSettingsRoute: typeof WasteRequestsSettingsRoute
+  FixedRoutesFixedRouteIdEditRoute: typeof FixedRoutesFixedRouteIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -469,6 +535,13 @@ declare module '@tanstack/react-router' {
       path: '/disposal-sites'
       fullPath: '/disposal-sites'
       preLoaderRoute: typeof DisposalSitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fixed-routes': {
+      id: '/fixed-routes'
+      path: '/fixed-routes'
+      fullPath: '/fixed-routes'
+      preLoaderRoute: typeof FixedRoutesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -534,6 +607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RolesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/route-schedule': {
+      id: '/route-schedule'
+      path: '/route-schedule'
+      fullPath: '/route-schedule'
+      preLoaderRoute: typeof RouteScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scales': {
       id: '/scales'
       path: '/scales'
@@ -569,6 +649,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vehicles': {
+      id: '/vehicles'
+      path: '/vehicles'
+      fullPath: '/vehicles'
+      preLoaderRoute: typeof VehiclesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify-2fa': {
       id: '/verify-2fa'
       path: '/verify-2fa'
@@ -595,6 +682,13 @@ declare module '@tanstack/react-router' {
       path: '/zones'
       fullPath: '/zones'
       preLoaderRoute: typeof ZonesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fixed-routes_/new': {
+      id: '/fixed-routes_/new'
+      path: '/fixed-routes/new'
+      fullPath: '/fixed-routes/new'
+      preLoaderRoute: typeof FixedRoutesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal_/$id': {
@@ -632,6 +726,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WasteRequestsSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/fixed-routes_/$fixedRouteId/edit': {
+      id: '/fixed-routes_/$fixedRouteId/edit'
+      path: '/fixed-routes/$fixedRouteId/edit'
+      fullPath: '/fixed-routes/$fixedRouteId/edit'
+      preLoaderRoute: typeof FixedRoutesFixedRouteIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -643,6 +744,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrandingRoute: BrandingRoute,
   ClientsRoute: ClientsRoute,
   DisposalSitesRoute: DisposalSitesRoute,
+  FixedRoutesRoute: FixedRoutesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
@@ -652,20 +754,24 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RolesRoute: RolesRoute,
+  RouteScheduleRoute: RouteScheduleRoute,
   ScalesRoute: ScalesRoute,
   SystemSettingsRoute: SystemSettingsRoute,
   TariffsRoute: TariffsRoute,
   TreatmentsRoute: TreatmentsRoute,
   UsersRoute: UsersRoute,
+  VehiclesRoute: VehiclesRoute,
   Verify2faRoute: Verify2faRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   WasteRequestsRoute: WasteRequestsRoute,
   ZonesRoute: ZonesRoute,
+  FixedRoutesNewRoute: FixedRoutesNewRoute,
   PortalIdRoute: PortalIdRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
   SolicitudOrgSlugRoute: SolicitudOrgSlugRoute,
   WasteRequestsNewRoute: WasteRequestsNewRoute,
   WasteRequestsSettingsRoute: WasteRequestsSettingsRoute,
+  FixedRoutesFixedRouteIdEditRoute: FixedRoutesFixedRouteIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

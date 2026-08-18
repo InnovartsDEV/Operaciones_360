@@ -1,0 +1,119 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CreateVehicle, Vehicle } from '@repo/shared';
+import { AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../../lib/api-client';
+import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../../lib/waste-request-catalogs';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Alert, AlertDescription } from '../ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+
+export const vehiclesQueryKey = ['vehicles'] as const;
+
+const emptyForm: CreateVehicle = { plate: '', name: '', vehicleTypeId: null };
+
+export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: () => void }) {
+    const queryClient = useQueryClient();
+    const [form, setForm] = useState<CreateVehicle>(
+        vehicle
+            ? { plate: vehicle.plate, name: vehicle.name ?? '', vehicleTypeId: vehicle.vehicleTypeId }
+            : emptyForm,
+    );
+    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+
+    const save = useMutation({
+        mutationFn: async () => {
+            if (vehicle) {
+                return apiClient.patch<Vehicle>(`/api/vehicles/${vehicle.id}`, form);
+            }
+            return apiClient.post<Vehicle>('/api/vehicles', form);
+        },
+        onSuccess: async () => {
+            toast.success(vehicle ? 'Vehículo actualizado.' : 'Vehículo creado.');
+            await queryClient.invalidateQueries({ queryKey: vehiclesQueryKey });
+            onDone();
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        save.mutate();
+    }
+
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>{vehicle ? 'Editar vehículo' : 'Crear vehículo'}</DialogTitle>
+                <DialogDescription>
+                    {vehicle
+                        ? 'Modifica los datos del vehículo.'
+                        : 'Completa los datos para registrar un vehículo.'}
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-4">
+                    {save.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(save.error as ApiError).message ?? 'No se pudo guardar el vehículo.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="vehicle-plate">Placa</Label>
+                            <Input
+                                id="vehicle-plate"
+                                required
+                                value={form.plate}
+                                onChange={(e) => setForm({ ...form, plate: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="vehicle-name">Nombre</Label>
+                            <Input
+                                id="vehicle-name"
+                                value={form.name ?? ''}
+                                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="vehicle-type">Tipo de vehículo</Label>
+                            <Select
+                                value={form.vehicleTypeId ?? '__none__'}
+                                onValueChange={(value) =>
+                                    setForm({ ...form, vehicleTypeId: value === '__none__' ? null : value })
+                                }
+                            >
+                                <SelectTrigger id="vehicle-type" className="w-full">
+                                    <SelectValue placeholder="Sin tipo de vehículo asociado" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="__none__">Sin tipo de vehículo asociado</SelectItem>
+                                    {vehicleTypes.data?.map((parameter) => (
+                                        <SelectItem key={parameter.id} value={parameter.id}>
+                                            {parameter.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending}>
+                        {save.isPending ? 'Guardando…' : 'Guardar'}
+                    </Button>
+                </div>
+            </form>
+        </>
+    );
+}

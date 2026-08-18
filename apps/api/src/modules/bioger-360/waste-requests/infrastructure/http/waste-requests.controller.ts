@@ -152,6 +152,7 @@ export class WasteRequestsController {
     @Query('search') search?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
+    @Query('clientId') clientId?: string,
   ) {
     return this.wasteRequestsService.findAll(
       session.session.activeOrganizationId!,
@@ -159,6 +160,7 @@ export class WasteRequestsController {
       search,
       limit ? Number(limit) : undefined,
       offset ? Number(offset) : undefined,
+      clientId,
     );
   }
 

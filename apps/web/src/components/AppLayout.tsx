@@ -22,6 +22,9 @@ import {
     UserCog,
     Settings,
     Palette,
+    Truck,
+    Route as RouteIcon,
+    CalendarDays,
     type LucideIcon,
 } from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
@@ -89,6 +92,9 @@ const NAV_GROUPS: NavGroup[] = [
             { to: '/treatments', label: 'Tratamientos', icon: Beaker, resource: 'treatment' },
             { to: '/waste-requests', label: 'Solicitudes', icon: ClipboardList, resource: 'wasteRequest' },
             { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
+            { to: '/vehicles', label: 'Vehículos', icon: Truck, resource: 'vehicle' },
+            { to: '/fixed-routes', label: 'Rutas fijas', icon: RouteIcon, resource: 'fixedRoute' },
+            { to: '/route-schedule', label: 'Programación', icon: CalendarDays, resource: 'fixedRoute' },
         ],
     },
     {

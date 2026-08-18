@@ -147,6 +147,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       organizationId,
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
+      ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.search
         ? {
             OR: [

@@ -1,0 +1,32 @@
+import { Module } from '@nestjs/common';
+import { VehiclesModule } from '../vehicles/vehicles.module';
+import { FixedRoutesController } from './infrastructure/http/fixed-routes.controller';
+import { RouteScheduleController } from './infrastructure/http/route-schedule.controller';
+import { PrismaFixedRouteRepository } from './infrastructure/persistence/prisma-fixed-route.repository';
+import { PrismaScheduledServiceRepository } from './infrastructure/persistence/prisma-scheduled-service.repository';
+import { PrismaRouteExclusionRepository } from './infrastructure/persistence/prisma-route-exclusion.repository';
+import { FixedRoutesService } from './application/fixed-routes.service';
+import { RouteScheduleService } from './application/route-schedule.service';
+import { FIXED_ROUTE_REPOSITORY } from './domain/ports/fixed-route.repository.port';
+import { SCHEDULED_SERVICE_REPOSITORY } from './domain/ports/scheduled-service.repository.port';
+import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repository.port';
+
+@Module({
+  imports: [VehiclesModule],
+  controllers: [FixedRoutesController, RouteScheduleController],
+  providers: [
+    FixedRoutesService,
+    RouteScheduleService,
+    { provide: FIXED_ROUTE_REPOSITORY, useClass: PrismaFixedRouteRepository },
+    {
+      provide: SCHEDULED_SERVICE_REPOSITORY,
+      useClass: PrismaScheduledServiceRepository,
+    },
+    {
+      provide: ROUTE_EXCLUSION_REPOSITORY,
+      useClass: PrismaRouteExclusionRepository,
+    },
+  ],
+  exports: [FIXED_ROUTE_REPOSITORY, FixedRoutesService, RouteScheduleService],
+})
+export class FixedRoutesModule {}
