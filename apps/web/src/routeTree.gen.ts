@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation'
 import { Route as AreasRouteImport } from './routes/areas'
+import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
 import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as ClientsRouteImport } from './routes/clients'
@@ -60,6 +61,11 @@ const AcceptInvitationRoute = AcceptInvitationRouteImport.update({
 const AreasRoute = AreasRouteImport.update({
   id: '/areas',
   path: '/areas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssistantRoute = AssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuditLogRoute = AuditLogRouteImport.update({
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
+  '/assistant': typeof AssistantRoute
   '/audit-log': typeof AuditLogRoute
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
@@ -278,6 +285,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
+  '/assistant': typeof AssistantRoute
   '/audit-log': typeof AuditLogRoute
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
@@ -318,6 +326,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/accept-invitation': typeof AcceptInvitationRoute
   '/areas': typeof AreasRoute
+  '/assistant': typeof AssistantRoute
   '/audit-log': typeof AuditLogRoute
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
@@ -359,6 +368,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invitation'
     | '/areas'
+    | '/assistant'
     | '/audit-log'
     | '/branding'
     | '/clients'
@@ -398,6 +408,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invitation'
     | '/areas'
+    | '/assistant'
     | '/audit-log'
     | '/branding'
     | '/clients'
@@ -437,6 +448,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invitation'
     | '/areas'
+    | '/assistant'
     | '/audit-log'
     | '/branding'
     | '/clients'
@@ -477,6 +489,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcceptInvitationRoute: typeof AcceptInvitationRoute
   AreasRoute: typeof AreasRoute
+  AssistantRoute: typeof AssistantRoute
   AuditLogRoute: typeof AuditLogRoute
   BrandingRoute: typeof BrandingRoute
   ClientsRoute: typeof ClientsRoute
@@ -534,6 +547,13 @@ declare module '@tanstack/react-router' {
       path: '/areas'
       fullPath: '/areas'
       preLoaderRoute: typeof AreasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assistant': {
+      id: '/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/audit-log': {
@@ -781,6 +801,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcceptInvitationRoute: AcceptInvitationRoute,
   AreasRoute: AreasRoute,
+  AssistantRoute: AssistantRoute,
   AuditLogRoute: AuditLogRoute,
   BrandingRoute: BrandingRoute,
   ClientsRoute: ClientsRoute,

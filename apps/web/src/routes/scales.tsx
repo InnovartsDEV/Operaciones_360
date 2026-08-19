@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Scale, DisposalSite } from '@repo/shared';
@@ -10,11 +10,14 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { ScaleForm, scalesQueryKey } from '../components/forms/ScaleForm';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
+import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Dialog, DialogContent } from '../components/ui/dialog';
@@ -55,9 +58,32 @@ function ScalesPage() {
 
     const siteNameById = new Map((disposalSites ?? []).map((site) => [site.id, site.name]));
 
+    const [view, setView] = useState<'table' | 'cards'>('table');
     const [editingScale, setEditingScale] = useState<Scale | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Scale | null>(null);
+
+    const stats = useMemo(() => {
+        if (!scales) return null;
+        return [
+            { value: scales.length, label: 'Básculas totales' },
+            { value: scales.filter((s) => s.active).length, label: 'Activas' },
+            { value: new Set(scales.map((s) => s.disposalSiteId)).size, label: 'Sitios de disposición' },
+        ];
+    }, [scales]);
+
+    const scalesBySite = useMemo(() => {
+        if (!scales) return [];
+        const bySite = new Map<string, Scale[]>();
+        for (const scale of scales) {
+            const list = bySite.get(scale.disposalSiteId) ?? [];
+            list.push(scale);
+            bySite.set(scale.disposalSiteId, list);
+        }
+        return (disposalSites ?? [])
+            .filter((site) => bySite.has(site.id))
+            .map((site) => ({ site, scales: bySite.get(site.id)! }));
+    }, [scales, disposalSites]);
 
     function startCreate() {
         setEditingScale(null);
@@ -91,115 +117,165 @@ function ScalesPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Básculas' }]}>
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-semibold text-foreground">Básculas</h1>
-                {can('scale', 'create') && (
-                    <Button onClick={startCreate}>
-                        <Plus />
-                        Crear báscula
-                    </Button>
+            <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'cards')} className="contents">
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="text-2xl font-semibold text-foreground">Básculas</h1>
+                    <div className="flex items-center gap-2">
+                        <TabsList variant="line">
+                            <TabsTrigger value="table">Tabla</TabsTrigger>
+                            <TabsTrigger value="cards">Tarjetas</TabsTrigger>
+                        </TabsList>
+                        {can('scale', 'create') && (
+                            <Button onClick={startCreate}>
+                                <Plus />
+                                Crear báscula
+                            </Button>
+                        )}
+                    </div>
+                </div>
+
+                {stats && <StatStrip stats={stats} />}
+
+                <Dialog open={showForm} onOpenChange={setShowForm}>
+                    <DialogContent className="sm:max-w-lg">
+                        <ScaleForm
+                            scale={editingScale ?? undefined}
+                            disposalSites={disposalSites}
+                            onDone={() => setShowForm(false)}
+                        />
+                    </DialogContent>
+                </Dialog>
+
+                {error && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {(error as ApiError).message ?? 'No se pudieron cargar las básculas.'}
+                        </AlertDescription>
+                    </Alert>
                 )}
-            </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
-                    <ScaleForm
-                        scale={editingScale ?? undefined}
-                        disposalSites={disposalSites}
-                        onDone={() => setShowForm(false)}
-                    />
-                </DialogContent>
-            </Dialog>
+                {isPending && (
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                )}
 
-            {error && (
-                <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudieron cargar las básculas.'}
-                    </AlertDescription>
-                </Alert>
-            )}
+                {!isPending && (!scales || scales.length === 0) && (
+                    <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay básculas.</p>
+                )}
 
-            {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
-            )}
+                {!!scales?.length && (
+                    <>
+                        <TabsContent value="table">
+                            <div className="rounded-lg border border-border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Código</TableHead>
+                                            <TableHead>Nombre</TableHead>
+                                            <TableHead>Sitio</TableHead>
+                                            <TableHead>Capacidad máx.</TableHead>
+                                            <TableHead>Estado</TableHead>
+                                            <TableHead className="text-right">Acciones</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                        {scales.map((scale) => (
+                                            <MotionTableRow variants={rowFade} key={scale.id}>
+                                                <TableCell className="font-mono text-xs">{scale.code}</TableCell>
+                                                <TableCell>{scale.name}</TableCell>
+                                                <TableCell className="text-muted-foreground">
+                                                    {siteNameById.get(scale.disposalSiteId) ?? '—'}
+                                                </TableCell>
+                                                <TableCell className="text-muted-foreground">
+                                                    {scale.maxCapacity ?? '—'}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {can('scale', 'toggleActive') ? (
+                                                        <Badge variant={scale.active ? 'default' : 'outline'} asChild>
+                                                            <button
+                                                                type="button"
+                                                                disabled={toggleActive.isPending}
+                                                                onClick={() =>
+                                                                    toggleActive.mutate({ id: scale.id, active: !scale.active })
+                                                                }
+                                                            >
+                                                                {scale.active ? 'Activa' : 'Inactiva'}
+                                                            </button>
+                                                        </Badge>
+                                                    ) : (
+                                                        <Badge variant={scale.active ? 'default' : 'outline'}>
+                                                            {scale.active ? 'Activa' : 'Inactiva'}
+                                                        </Badge>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {can('scale', 'update') && (
+                                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(scale)}>
+                                                            <Pencil />
+                                                            <span className="sr-only">Editar</span>
+                                                        </Button>
+                                                    )}
+                                                    {can('scale', 'delete') && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            className="text-destructive hover:text-destructive"
+                                                            onClick={() => setDeleteTarget(scale)}
+                                                        >
+                                                            <Trash2 />
+                                                            <span className="sr-only">Eliminar</span>
+                                                        </Button>
+                                                    )}
+                                                </TableCell>
+                                            </MotionTableRow>
+                                        ))}
+                                    </MotionTableBody>
+                                </Table>
+                            </div>
+                        </TabsContent>
 
-            {!isPending && (!scales || scales.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay básculas.</p>
-            )}
-
-            {!!scales?.length && (
-                <div className="rounded-lg border border-border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Código</TableHead>
-                                <TableHead>Nombre</TableHead>
-                                <TableHead>Sitio</TableHead>
-                                <TableHead>Capacidad máx.</TableHead>
-                                <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {scales.map((scale) => (
-                                <MotionTableRow variants={rowFade} key={scale.id}>
-                                    <TableCell className="font-mono text-xs">{scale.code}</TableCell>
-                                    <TableCell>{scale.name}</TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {siteNameById.get(scale.disposalSiteId) ?? '—'}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {scale.maxCapacity ?? '—'}
-                                    </TableCell>
-                                    <TableCell>
-                                        {can('scale', 'toggleActive') ? (
-                                            <Badge variant={scale.active ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({ id: scale.id, active: !scale.active })
-                                                    }
-                                                >
-                                                    {scale.active ? 'Activa' : 'Inactiva'}
-                                                </button>
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant={scale.active ? 'default' : 'outline'}>
-                                                {scale.active ? 'Activa' : 'Inactiva'}
-                                            </Badge>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('scale', 'update') && (
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(scale)}>
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                        )}
-                                        {can('scale', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(scale)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
-                                </MotionTableRow>
+                        <TabsContent value="cards" className="flex flex-col gap-3">
+                            {scalesBySite.map(({ site, scales: siteScales }) => (
+                                <Card key={site.id} size="sm">
+                                    <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+                                        <div className="min-w-0">
+                                            <CardTitle className="truncate">{site.name}</CardTitle>
+                                            {site.address && (
+                                                <CardDescription className="truncate">{site.address}</CardDescription>
+                                            )}
+                                        </div>
+                                        <Badge variant="outline" className="shrink-0">
+                                            {siteScales.length} {siteScales.length === 1 ? 'báscula' : 'básculas'}
+                                        </Badge>
+                                    </CardHeader>
+                                    <CardContent className="flex flex-wrap gap-2">
+                                        {siteScales.map((scale) => (
+                                            <div key={scale.id} className="w-52 rounded-lg border border-border p-3">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="truncate text-sm font-medium text-foreground">
+                                                        {scale.name}
+                                                    </span>
+                                                    <Badge variant={scale.active ? 'default' : 'outline'}>
+                                                        {scale.active ? 'Activa' : 'Inactiva'}
+                                                    </Badge>
+                                                </div>
+                                                <p className="mt-1 font-mono text-xs text-muted-foreground">{scale.code}</p>
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    Capacidad máx. {scale.maxCapacity ?? '—'}
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </CardContent>
+                                </Card>
                             ))}
-                        </MotionTableBody>
-                    </Table>
-                </div>
-            )}
+                        </TabsContent>
+                    </>
+                )}
+            </Tabs>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>

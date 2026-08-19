@@ -1,0 +1,276 @@
+import { useEffect, useRef, useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
+import { Copy, Check, Loader2, Plus, Send, Sparkles, Square } from 'lucide-react';
+import { toast } from 'sonner';
+import { streamChat, type ChatMessage, type ChatStreamEvent } from '../lib/chat';
+import { requireActiveOrganization } from '../lib/route-guards';
+import { AppLayout } from '../components/AppLayout';
+import { MarkdownMessage } from '../components/chat/MarkdownMessage';
+import { Button } from '../components/ui/button';
+import { Textarea } from '../components/ui/textarea';
+
+export const Route = createFileRoute('/assistant')({
+    beforeLoad: async ({ context }) => {
+        await requireActiveOrganization(context.queryClient);
+    },
+    component: AssistantPage,
+});
+
+const TOOL_LABELS: Record<string, string> = {
+    listar_miembros: 'Consultando miembros…',
+    detalle_miembro: 'Consultando miembro…',
+    listar_areas: 'Consultando áreas…',
+    detalle_area: 'Consultando área…',
+    listar_roles: 'Consultando roles…',
+    detalle_rol: 'Consultando rol…',
+    listar_permisos: 'Consultando permisos…',
+    listar_parametros: 'Consultando parámetros…',
+    listar_tipos_parametro: 'Consultando tipos de parámetro…',
+    consultar_auditoria: 'Consultando auditoría…',
+};
+
+const SUGGESTIONS = [
+    '¿Cuántos miembros tiene la organización?',
+    '¿Qué áreas existen?',
+    '¿Qué roles hay y qué permisos tiene cada uno?',
+];
+
+function AssistantPage() {
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [input, setInput] = useState('');
+    const [streamingText, setStreamingText] = useState('');
+    const [isStreaming, setIsStreaming] = useState(false);
+    const [toolLabel, setToolLabel] = useState<string | null>(null);
+    const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const messagesRef = useRef(messages);
+    useEffect(() => {
+        messagesRef.current = messages;
+    }, [messages]);
+
+    useEffect(() => {
+        const scroll = scrollRef.current;
+        if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    }, [messages, streamingText, toolLabel]);
+
+    useEffect(() => {
+        return () => {
+            abortRef.current?.abort();
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        };
+    }, []);
+
+    async function handleSend(raw?: string) {
+        const text = (raw ?? input).trim();
+        if (!text || isStreaming) return;
+
+        const next = [...messagesRef.current, { role: 'user' as const, content: text }];
+        setMessages(next);
+        setInput('');
+        setStreamingText('');
+        setIsStreaming(true);
+        setToolLabel(null);
+
+        const controller = new AbortController();
+        abortRef.current = controller;
+
+        let assistantText = '';
+        try {
+            await streamChat(
+                next,
+                (event: ChatStreamEvent) => {
+                    if (event.type === 'token') {
+                        assistantText += event.content;
+                        setStreamingText(assistantText);
+                    } else if (event.type === 'tool-call') {
+                        setToolLabel(TOOL_LABELS[event.name] ?? 'Consultando datos…');
+                    } else if (event.type === 'done') {
+                        setToolLabel(null);
+                    }
+                },
+                controller.signal,
+            );
+            if (assistantText) {
+                setMessages([...next, { role: 'assistant' as const, content: assistantText }]);
+            }
+        } catch (error) {
+            if ((error as { name?: string }).name === 'AbortError') {
+                if (assistantText) {
+                    setMessages([...next, { role: 'assistant' as const, content: `${assistantText} [detenido]` }]);
+                }
+            } else {
+                const message = (error as { message?: string }).message ?? 'No se pudo obtener respuesta de la IA.';
+                toast.error(message);
+            }
+        } finally {
+            setIsStreaming(false);
+            setStreamingText('');
+            setToolLabel(null);
+        }
+    }
+
+    function handleStop() {
+        abortRef.current?.abort();
+    }
+
+    function handleReset() {
+        abortRef.current?.abort();
+        setMessages([]);
+        setInput('');
+        setStreamingText('');
+        setIsStreaming(false);
+        setToolLabel(null);
+    }
+
+    function handleCopy(index: number, content: string) {
+        void navigator.clipboard.writeText(content);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        setCopiedIndex(index);
+        copyTimerRef.current = setTimeout(() => setCopiedIndex(null), 1400);
+    }
+
+    const showEmptyState = messages.length === 0 && !isStreaming;
+    const showThinking = isStreaming && !toolLabel && !streamingText;
+
+    return (
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Asistente IA' }]}>
+            <div className="flex flex-1 flex-col min-h-0">
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="flex items-center gap-2 text-2xl font-semibold text-foreground">
+                        <Sparkles className="size-5 text-primary" aria-hidden="true" />
+                        Asistente IA
+                    </h1>
+                    <Button variant="outline" onClick={handleReset} disabled={messages.length === 0 && !isStreaming}>
+                        <Plus />
+                        Nueva conversación
+                    </Button>
+                </div>
+
+                <div ref={scrollRef} className="mt-4 flex-1 min-h-0 overflow-y-auto">
+                    <div className="mx-auto flex max-w-2xl flex-col gap-4 pb-4">
+                        {showEmptyState && (
+                            <div className="mx-auto mt-12 flex max-w-md flex-col items-center gap-2 text-center">
+                                <Sparkles className="size-8 text-primary" aria-hidden="true" />
+                                <p className="text-base font-semibold text-foreground">Preguntá lo que necesites</p>
+                                <p className="text-sm text-muted-foreground">
+                                    Consultá tus miembros, áreas, roles, permisos o parámetros de la organización.
+                                </p>
+                                <div className="mt-2 flex w-full flex-col gap-2">
+                                    {SUGGESTIONS.map((suggestion) => (
+                                        <Button
+                                            key={suggestion}
+                                            variant="outline"
+                                            className="justify-start text-left"
+                                            onClick={() => handleSend(suggestion)}
+                                        >
+                                            {suggestion}
+                                        </Button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {messages.map((message, index) =>
+                            message.role === 'user' ? (
+                                <div key={index} className="flex justify-end">
+                                    <div className="max-w-[78%] rounded-xl bg-primary px-3.5 py-2.5 text-sm text-primary-foreground">
+                                        {message.content}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div key={index} className="group relative flex justify-start">
+                                    <div className="max-w-[88%] rounded-xl bg-muted px-3.5 py-2.5 text-foreground">
+                                        <MarkdownMessage content={message.content} />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="absolute -bottom-2 right-2 flex size-6 items-center justify-center rounded-md border border-border bg-card text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                                        onClick={() => handleCopy(index, message.content)}
+                                        title="Copiar respuesta"
+                                    >
+                                        {copiedIndex === index ? (
+                                            <Check className="size-3.5 text-primary" aria-hidden="true" />
+                                        ) : (
+                                            <Copy className="size-3.5" aria-hidden="true" />
+                                        )}
+                                        <span className="sr-only">Copiar respuesta</span>
+                                    </button>
+                                </div>
+                            ),
+                        )}
+
+                        {showThinking && (
+                            <div className="flex justify-start">
+                                <div className="inline-flex items-center gap-1 rounded-xl bg-muted px-3.5 py-3">
+                                    <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
+                                    <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
+                                    <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground" />
+                                </div>
+                            </div>
+                        )}
+
+                        {isStreaming && toolLabel && (
+                            <div className="flex items-center gap-2 pl-1 text-xs text-muted-foreground">
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                                {toolLabel}
+                            </div>
+                        )}
+
+                        {isStreaming && streamingText && (
+                            <div className="flex justify-start">
+                                <div className="max-w-[88%] rounded-xl bg-muted px-3.5 py-2.5 text-foreground">
+                                    <MarkdownMessage content={streamingText} />
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                <div className="border-t border-border pt-3">
+                    <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-xl border border-border bg-card p-2 pl-3.5">
+                        <Textarea
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    void handleSend();
+                                }
+                            }}
+                            placeholder="Escribe tu pregunta…"
+                            className="min-h-9 max-h-40 flex-1 resize-none border-none px-1 shadow-none focus-visible:ring-0"
+                            rows={1}
+                        />
+                        {isStreaming ? (
+                            <Button
+                                size="icon"
+                                variant="outline"
+                                className="size-9 shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={handleStop}
+                                aria-label="Detener"
+                            >
+                                <Square className="size-3.5 fill-current" aria-hidden="true" />
+                            </Button>
+                        ) : (
+                            <Button
+                                size="icon"
+                                className="size-9 shrink-0"
+                                onClick={() => void handleSend()}
+                                disabled={!input.trim()}
+                                aria-label="Enviar"
+                            >
+                                <Send className="size-4" aria-hidden="true" />
+                            </Button>
+                        )}
+                    </div>
+                    <p className="mx-auto mt-1.5 max-w-2xl text-center text-[11px] text-muted-foreground">
+                        El asistente puede cometer errores. Verificá la información importante.
+                    </p>
+                </div>
+            </div>
+        </AppLayout>
+    );
+}

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Vehicle } from '@repo/shared';
+import type { FixedRoute, Vehicle } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -9,11 +9,15 @@ import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { VehicleForm, vehiclesQueryKey } from '../components/forms/VehicleForm';
+import { fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
+import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Dialog, DialogContent } from '../components/ui/dialog';
@@ -47,9 +51,34 @@ function VehiclesPage() {
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
     });
 
+    const { data: fixedRoutes } = useQuery({
+        queryKey: fixedRoutesQueryKey,
+        queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
+    });
+
+    const [view, setView] = useState<'table' | 'cards'>('table');
     const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
+
+    const routesByVehicle = useMemo(() => {
+        const map = new Map<string, FixedRoute[]>();
+        for (const route of fixedRoutes ?? []) {
+            const list = map.get(route.vehicleId) ?? [];
+            list.push(route);
+            map.set(route.vehicleId, list);
+        }
+        return map;
+    }, [fixedRoutes]);
+
+    const stats = useMemo(() => {
+        if (!vehicles) return null;
+        return [
+            { value: vehicles.length, label: 'Vehículos totales' },
+            { value: vehicles.filter((v) => v.isActive).length, label: 'Activos' },
+            { value: routesByVehicle.size, label: 'Con ruta asignada' },
+        ];
+    }, [vehicles, routesByVehicle]);
 
     function startCreate() {
         setEditingVehicle(null);
@@ -83,106 +112,157 @@ function VehiclesPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Vehículos' }]}>
-            <div className="flex items-center justify-between gap-4">
-                <h1 className="text-2xl font-semibold text-foreground">Vehículos</h1>
-                {can('vehicle', 'create') && (
-                    <Button onClick={startCreate}>
-                        <Plus />
-                        Crear vehículo
-                    </Button>
-                )}
-            </div>
-
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
-                    <VehicleForm vehicle={editingVehicle ?? undefined} onDone={() => setShowForm(false)} />
-                </DialogContent>
-            </Dialog>
-
-            {listError && (
-                <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertDescription>
-                        {(listError as ApiError).message ?? 'No se pudieron cargar los vehículos.'}
-                    </AlertDescription>
-                </Alert>
-            )}
-
-            {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
+            <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'cards')} className="contents">
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="text-2xl font-semibold text-foreground">Vehículos</h1>
+                    <div className="flex items-center gap-2">
+                        <TabsList variant="line">
+                            <TabsTrigger value="table">Tabla</TabsTrigger>
+                            <TabsTrigger value="cards">Tarjetas</TabsTrigger>
+                        </TabsList>
+                        {can('vehicle', 'create') && (
+                            <Button onClick={startCreate}>
+                                <Plus />
+                                Crear vehículo
+                            </Button>
+                        )}
+                    </div>
                 </div>
-            )}
 
-            {!isPending && (!vehicles || vehicles.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay vehículos.</p>
-            )}
+                {stats && <StatStrip stats={stats} />}
 
-            {!!vehicles?.length && (
-                <div className="rounded-lg border border-border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Placa</TableHead>
-                                <TableHead>Nombre</TableHead>
-                                <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {vehicles.map((vehicle) => (
-                                <MotionTableRow variants={rowFade} key={vehicle.id}>
-                                    <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
-                                    <TableCell>{vehicle.name ?? '—'}</TableCell>
-                                    <TableCell>
-                                        {can('vehicle', 'toggleActive') ? (
-                                            <Badge variant={vehicle.isActive ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({
-                                                            id: vehicle.id,
-                                                            isActive: !vehicle.isActive,
-                                                        })
-                                                    }
-                                                >
-                                                    {vehicle.isActive ? 'Activo' : 'Inactivo'}
-                                                </button>
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
+                <Dialog open={showForm} onOpenChange={setShowForm}>
+                    <DialogContent className="sm:max-w-lg">
+                        <VehicleForm vehicle={editingVehicle ?? undefined} onDone={() => setShowForm(false)} />
+                    </DialogContent>
+                </Dialog>
+
+                {listError && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {(listError as ApiError).message ?? 'No se pudieron cargar los vehículos.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {isPending && (
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                )}
+
+                {!isPending && (!vehicles || vehicles.length === 0) && (
+                    <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay vehículos.</p>
+                )}
+
+                {!!vehicles?.length && (
+                    <>
+                        <TabsContent value="table">
+                            <div className="rounded-lg border border-border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Placa</TableHead>
+                                            <TableHead>Nombre</TableHead>
+                                            <TableHead>Estado</TableHead>
+                                            <TableHead className="text-right">Acciones</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                        {vehicles.map((vehicle) => (
+                                            <MotionTableRow variants={rowFade} key={vehicle.id}>
+                                                <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
+                                                <TableCell>{vehicle.name ?? '—'}</TableCell>
+                                                <TableCell>
+                                                    {can('vehicle', 'toggleActive') ? (
+                                                        <Badge variant={vehicle.isActive ? 'default' : 'outline'} asChild>
+                                                            <button
+                                                                type="button"
+                                                                disabled={toggleActive.isPending}
+                                                                onClick={() =>
+                                                                    toggleActive.mutate({
+                                                                        id: vehicle.id,
+                                                                        isActive: !vehicle.isActive,
+                                                                    })
+                                                                }
+                                                            >
+                                                                {vehicle.isActive ? 'Activo' : 'Inactivo'}
+                                                            </button>
+                                                        </Badge>
+                                                    ) : (
+                                                        <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
+                                                            {vehicle.isActive ? 'Activo' : 'Inactivo'}
+                                                        </Badge>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {can('vehicle', 'update') && (
+                                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(vehicle)}>
+                                                            <Pencil />
+                                                            <span className="sr-only">Editar</span>
+                                                        </Button>
+                                                    )}
+                                                    {can('vehicle', 'delete') && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            className="text-destructive hover:text-destructive"
+                                                            onClick={() => setDeleteTarget(vehicle)}
+                                                        >
+                                                            <Trash2 />
+                                                            <span className="sr-only">Eliminar</span>
+                                                        </Button>
+                                                    )}
+                                                </TableCell>
+                                            </MotionTableRow>
+                                        ))}
+                                    </MotionTableBody>
+                                </Table>
+                            </div>
+                        </TabsContent>
+
+                        <TabsContent value="cards" className="flex flex-wrap gap-3">
+                            {vehicles.map((vehicle) => {
+                                const routes = routesByVehicle.get(vehicle.id) ?? [];
+                                return (
+                                    <Card key={vehicle.id} size="sm" className="w-72">
+                                        <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+                                            <div className="min-w-0">
+                                                <CardTitle className="font-mono">{vehicle.plate}</CardTitle>
+                                                {vehicle.name && <CardDescription>{vehicle.name}</CardDescription>}
+                                            </div>
+                                            <Badge variant={vehicle.isActive ? 'default' : 'outline'} className="shrink-0">
                                                 {vehicle.isActive ? 'Activo' : 'Inactivo'}
                                             </Badge>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('vehicle', 'update') && (
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(vehicle)}>
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                        )}
-                                        {can('vehicle', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(vehicle)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
-                                </MotionTableRow>
-                            ))}
-                        </MotionTableBody>
-                    </Table>
-                </div>
-            )}
+                                        </CardHeader>
+                                        <CardContent className="flex flex-col gap-1.5">
+                                            {routes.length === 0 && (
+                                                <p className="text-xs text-muted-foreground">Sin rutas asignadas</p>
+                                            )}
+                                            {routes.map((route) => (
+                                                <div
+                                                    key={route.id}
+                                                    className="flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5"
+                                                >
+                                                    <span className="truncate text-sm text-foreground">
+                                                        {route.name ?? 'Ruta sin nombre'}
+                                                    </span>
+                                                    <span className="shrink-0 text-xs text-muted-foreground">
+                                                        {route.weekdays.join(' · ')}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </CardContent>
+                                    </Card>
+                                );
+                            })}
+                        </TabsContent>
+                    </>
+                )}
+            </Tabs>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DisposalSite } from '@repo/shared';
+import type { DisposalSite, FixedRoute, Scale } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -10,11 +10,16 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { SiteWasteTypesDialog } from '../components/forms/SiteWasteTypesDialog';
+import { fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
+import { scalesQueryKey } from '../components/forms/ScaleForm';
+import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
 import {
@@ -48,8 +53,49 @@ function DisposalSitesPage() {
         queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
     });
 
+    const { data: scales } = useQuery({
+        queryKey: scalesQueryKey,
+        queryFn: () => apiClient.get<Scale[]>('/api/scales'),
+    });
+
+    const { data: fixedRoutes } = useQuery({
+        queryKey: fixedRoutesQueryKey,
+        queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
+    });
+
+    const [view, setView] = useState<'table' | 'cards'>('table');
     const [deleteTarget, setDeleteTarget] = useState<DisposalSite | null>(null);
     const [wasteTypesTarget, setWasteTypesTarget] = useState<DisposalSite | null>(null);
+
+    const scalesBySite = useMemo(() => {
+        const map = new Map<string, Scale[]>();
+        for (const scale of scales ?? []) {
+            const list = map.get(scale.disposalSiteId) ?? [];
+            list.push(scale);
+            map.set(scale.disposalSiteId, list);
+        }
+        return map;
+    }, [scales]);
+
+    const routesBySite = useMemo(() => {
+        const map = new Map<string, FixedRoute[]>();
+        for (const route of fixedRoutes ?? []) {
+            if (!route.disposalSiteId) continue;
+            const list = map.get(route.disposalSiteId) ?? [];
+            list.push(route);
+            map.set(route.disposalSiteId, list);
+        }
+        return map;
+    }, [fixedRoutes]);
+
+    const stats = useMemo(() => {
+        if (!sites) return null;
+        return [
+            { value: sites.length, label: 'Sitios totales' },
+            { value: sites.filter((s) => s.active).length, label: 'Activos' },
+            { value: scalesBySite.size, label: 'Con básculas asignadas' },
+        ];
+    }, [sites, scalesBySite]);
 
     const remove = useMutation({
         mutationFn: (id: string) => apiClient.delete<DisposalSite>(`/api/disposal-sites/${id}`),
@@ -76,15 +122,24 @@ function DisposalSitesPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Celdas de disposición' }]}>
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-semibold text-foreground">Celdas de disposición final</h1>
-                {can('disposalSite', 'create') && (
-                    <Button onClick={() => navigate({ to: '/disposal-sites/new' })}>
-                        <Plus />
-                        Crear sitio
-                    </Button>
-                )}
-            </div>
+            <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'cards')} className="contents">
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="text-2xl font-semibold text-foreground">Celdas de disposición final</h1>
+                    <div className="flex items-center gap-2">
+                        <TabsList variant="line">
+                            <TabsTrigger value="table">Tabla</TabsTrigger>
+                            <TabsTrigger value="cards">Tarjetas</TabsTrigger>
+                        </TabsList>
+                        {can('disposalSite', 'create') && (
+                            <Button onClick={() => navigate({ to: '/disposal-sites/new' })}>
+                                <Plus />
+                                Crear sitio
+                            </Button>
+                        )}
+                    </div>
+                </div>
+
+                {stats && <StatStrip stats={stats} />}
 
             {wasteTypesTarget && (
                 <SiteWasteTypesDialog
@@ -115,6 +170,8 @@ function DisposalSitesPage() {
             )}
 
             {!!sites?.length && (
+                <>
+                <TabsContent value="table">
                 <div className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
@@ -214,7 +271,56 @@ function DisposalSitesPage() {
                         </MotionTableBody>
                     </Table>
                 </div>
+                </TabsContent>
+
+                <TabsContent value="cards" className="flex flex-wrap gap-3">
+                    {sites.map((site) => {
+                        const siteScales = scalesBySite.get(site.id) ?? [];
+                        const siteRoutes = routesBySite.get(site.id) ?? [];
+                        return (
+                            <Card key={site.id} size="sm" className="w-72">
+                                <CardHeader className="space-y-0">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <CardTitle className="truncate">{site.name}</CardTitle>
+                                            {site.address && (
+                                                <CardDescription className="truncate">{site.address}</CardDescription>
+                                            )}
+                                        </div>
+                                        <Badge variant={site.active ? 'default' : 'outline'} className="shrink-0">
+                                            {site.active ? 'Activo' : 'Inactivo'}
+                                        </Badge>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="flex flex-col gap-2">
+                                    <div className="flex flex-wrap gap-1.5">
+                                        <Badge variant="outline">
+                                            {siteScales.length} {siteScales.length === 1 ? 'báscula' : 'básculas'}
+                                        </Badge>
+                                        <Badge variant="outline">
+                                            {siteRoutes.length} {siteRoutes.length === 1 ? 'ruta' : 'rutas'}
+                                        </Badge>
+                                        {site.capacity != null && (
+                                            <Badge variant="outline">Capacidad {site.capacity}</Badge>
+                                        )}
+                                    </div>
+                                    {site.wasteTypes && site.wasteTypes.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {site.wasteTypes.map((link) => (
+                                                <Badge key={link.id} variant="secondary" className="font-normal">
+                                                    {link.wasteType.name}
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        );
+                    })}
+                </TabsContent>
+                </>
             )}
+            </Tabs>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>

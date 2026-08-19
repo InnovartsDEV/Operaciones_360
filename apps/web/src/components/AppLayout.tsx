@@ -5,8 +5,8 @@ import { pageFade } from '../lib/motion';
 import {
     LayoutGrid,
     Users,
-    ChevronRight,
     Server,
+    Sparkles,
     LandPlot,
     Map,
     Warehouse,
@@ -29,9 +29,10 @@ import {
 } from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
 import { useApplyBranding } from '../lib/org-branding';
+import { authClient } from '../lib/auth-client';
 import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
-import { ChatWidget } from './chat/ChatWidget';
+import { SidebarTree } from './SidebarTree';
 import {
     SidebarProvider,
     Sidebar,
@@ -39,18 +40,9 @@ import {
     SidebarContent,
     SidebarFooter,
     SidebarRail,
-    SidebarGroup,
-    SidebarGroupContent,
-    SidebarMenu,
-    SidebarMenuItem,
-    SidebarMenuButton,
-    SidebarMenuSub,
-    SidebarMenuSubItem,
-    SidebarMenuSubButton,
     SidebarInset,
     SidebarTrigger,
 } from './ui/sidebar';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { Separator } from './ui/separator';
 import {
     Breadcrumb,
@@ -83,6 +75,7 @@ const NAV_GROUPS: NavGroup[] = [
         icon: LayoutGrid,
         defaultOpen: true,
         items: [
+            { to: '/assistant', label: 'Asistente IA', icon: Sparkles },
             { to: '/areas', label: 'Áreas', icon: LandPlot, resource: 'area' },
             { to: '/zones', label: 'Zonas', icon: Map, resource: 'zone' },
             { to: '/disposal-sites', label: 'Celdas de disposición', icon: Warehouse, resource: 'disposalSite' },
@@ -130,16 +123,18 @@ export function AppLayout({
 }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { canAny, isSuperAdmin, role } = usePermissions();
+    const { data: session } = authClient.useSession();
+    const { data: activeOrganization } = authClient.useActiveOrganization();
     useApplyBranding();
+
+    const roles = (role ?? '').split(',').map((r) => r.trim());
+    const isOrgAdmin = isSuperAdmin || roles.includes('admin');
 
     const visibleGroups = NAV_GROUPS.map((group) => ({
         ...group,
         items: group.items.filter((link) => {
             if (link.superadminOnly) return isSuperAdmin;
-            if (link.adminOnly) {
-                const roles = (role ?? '').split(',').map((r) => r.trim());
-                return isSuperAdmin || roles.includes('admin');
-            }
+            if (link.adminOnly) return isOrgAdmin;
             if (link.resource) return canAny(link.resource);
             return true;
         }),
@@ -147,58 +142,21 @@ export function AppLayout({
 
     return (
         <SidebarProvider>
-            <Sidebar collapsible="icon">
+            <Sidebar collapsible="offcanvas">
                 <SidebarHeader>
                     <OrgSwitcher />
                 </SidebarHeader>
 
                 <SidebarContent>
-                    <SidebarGroup>
-                        <SidebarGroupContent>
-                            <SidebarMenu>
-                                {visibleGroups.map((group) => {
-                                    const isGroupActive = group.items.some((item) =>
-                                        pathname.startsWith(item.to),
-                                    );
-                                    return (
-                                        <Collapsible
-                                            key={group.label}
-                                            asChild
-                                            defaultOpen={group.defaultOpen || isGroupActive}
-                                            className="group/collapsible"
-                                        >
-                                            <SidebarMenuItem>
-                                                <CollapsibleTrigger asChild>
-                                                    <SidebarMenuButton tooltip={group.label}>
-                                                        <group.icon />
-                                                        <span>{group.label}</span>
-                                                        <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-                                                    </SidebarMenuButton>
-                                                </CollapsibleTrigger>
-                                                <CollapsibleContent>
-                                                    <SidebarMenuSub>
-                                                        {group.items.map((link) => (
-                                                            <SidebarMenuSubItem key={link.to}>
-                                                                <SidebarMenuSubButton
-                                                                    asChild
-                                                                    isActive={pathname.startsWith(link.to)}
-                                                                >
-                                                                    <Link to={link.to}>
-                                                                        <link.icon />
-                                                                        <span>{link.label}</span>
-                                                                    </Link>
-                                                                </SidebarMenuSubButton>
-                                                            </SidebarMenuSubItem>
-                                                        ))}
-                                                    </SidebarMenuSub>
-                                                </CollapsibleContent>
-                                            </SidebarMenuItem>
-                                        </Collapsible>
-                                    );
-                                })}
-                            </SidebarMenu>
-                        </SidebarGroupContent>
-                    </SidebarGroup>
+                    {session?.user.id && (
+                        <SidebarTree
+                            key={`${activeOrganization?.id ?? 'none'}-${session.user.id}`}
+                            userId={session.user.id}
+                            groups={visibleGroups}
+                            pathname={pathname}
+                            canCustomize={isOrgAdmin}
+                        />
+                    )}
                 </SidebarContent>
 
                 <SidebarFooter>
@@ -241,7 +199,6 @@ export function AppLayout({
                     {children}
                 </motion.main>
             </SidebarInset>
-            <ChatWidget />
         </SidebarProvider>
     );
 }

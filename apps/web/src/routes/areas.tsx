@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Area, Member } from '@repo/shared';
@@ -11,6 +11,7 @@ import { authClient } from '../lib/auth-client';
 import { AppLayout } from '../components/AppLayout';
 import { AreaForm, areasQueryKey } from '../components/forms/AreaForm';
 import { OrgChart } from '../components/OrgChart';
+import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -68,6 +69,16 @@ function AreasPage() {
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Area | null>(null);
 
+    const stats = useMemo(() => {
+        if (!areas) return null;
+        const parentIds = new Set(areas.map((a) => a.parentId).filter((id): id is string => !!id));
+        return [
+            { value: areas.length, label: 'Áreas totales' },
+            { value: areas.filter((a) => a.active).length, label: 'Activas' },
+            { value: parentIds.size, label: 'Con sub-áreas' },
+        ];
+    }, [areas]);
+
     function startCreate() {
         setEditingArea(null);
         setShowForm(true);
@@ -120,6 +131,8 @@ function AreasPage() {
                         )}
                     </div>
                 </div>
+
+                {stats && <StatStrip stats={stats} />}
 
                 <Dialog open={showForm} onOpenChange={setShowForm}>
                     <DialogContent className="sm:max-w-lg">

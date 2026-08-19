@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, FixedRoute, Vehicle } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, Map as MapIcon } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Check, Map as MapIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -11,11 +11,13 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
 import { RouteMapDialog } from '../components/RouteMapDialog';
+import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
@@ -73,8 +75,18 @@ function FixedRoutesPage() {
         queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter)),
     });
 
+    const [view, setView] = useState<'table' | 'coverage'>('table');
     const [deleteTarget, setDeleteTarget] = useState<FixedRoute | null>(null);
     const [mapRoute, setMapRoute] = useState<FixedRoute | null>(null);
+
+    const stats = useMemo(() => {
+        if (!fixedRoutes) return null;
+        return [
+            { value: fixedRoutes.length, label: 'Rutas totales' },
+            { value: fixedRoutes.filter((r) => r.isActive).length, label: 'Activas' },
+            { value: new Set(fixedRoutes.map((r) => r.vehicleId)).size, label: 'Vehículos con ruta' },
+        ];
+    }, [fixedRoutes]);
 
     const remove = useMutation({
         mutationFn: (id: string) => apiClient.delete<FixedRoute>(`/api/fixed-routes/${id}`),
@@ -98,17 +110,26 @@ function FixedRoutesPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Rutas fijas' }]}>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
-                {can('fixedRoute', 'create') && (
-                    <Button onClick={() => navigate({ to: '/fixed-routes/new' })}>
-                        <Plus />
-                        Crear ruta fija
-                    </Button>
-                )}
-            </div>
+            <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'coverage')} className="contents">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
+                    <div className="flex items-center gap-2">
+                        <TabsList variant="line">
+                            <TabsTrigger value="table">Tabla</TabsTrigger>
+                            <TabsTrigger value="coverage">Cobertura semanal</TabsTrigger>
+                        </TabsList>
+                        {can('fixedRoute', 'create') && (
+                            <Button onClick={() => navigate({ to: '/fixed-routes/new' })}>
+                                <Plus />
+                                Crear ruta fija
+                            </Button>
+                        )}
+                    </div>
+                </div>
 
-            <div className="flex flex-wrap gap-2">
+                {stats && <StatStrip stats={stats} />}
+
+                <div className="flex flex-wrap gap-2">
                 <Select value={vehicleFilter || 'all'} onValueChange={(v) => setVehicleFilter(v === 'all' ? '' : v)}>
                     <SelectTrigger className="w-56">
                         <SelectValue placeholder="Todos los vehículos" />
@@ -160,6 +181,8 @@ function FixedRoutesPage() {
             )}
 
             {!!fixedRoutes?.length && (
+                <>
+                <TabsContent value="table">
                 <div className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
@@ -258,7 +281,48 @@ function FixedRoutesPage() {
                         </MotionTableBody>
                     </Table>
                 </div>
+                </TabsContent>
+
+                <TabsContent value="coverage">
+                    <div className="overflow-x-auto rounded-lg border border-border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Ruta</TableHead>
+                                    <TableHead>Vehículo</TableHead>
+                                    {WEEKDAY_CODES.map((day) => (
+                                        <TableHead key={day} className="text-center">
+                                            {day}
+                                        </TableHead>
+                                    ))}
+                                </TableRow>
+                            </TableHeader>
+                            <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                {fixedRoutes.map((route) => {
+                                    const vehicle = vehicleById.get(route.vehicleId);
+                                    return (
+                                        <MotionTableRow variants={rowFade} key={route.id}>
+                                            <TableCell>{route.name ?? '—'}</TableCell>
+                                            <TableCell className="font-mono text-xs text-muted-foreground">
+                                                {vehicle?.plate ?? '—'}
+                                            </TableCell>
+                                            {WEEKDAY_CODES.map((day) => (
+                                                <TableCell key={day} className="text-center">
+                                                    {route.weekdays.includes(day) && (
+                                                        <Check className="mx-auto size-3.5 text-primary" aria-hidden="true" />
+                                                    )}
+                                                </TableCell>
+                                            ))}
+                                        </MotionTableRow>
+                                    );
+                                })}
+                            </MotionTableBody>
+                        </Table>
+                    </div>
+                </TabsContent>
+                </>
             )}
+            </Tabs>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>
