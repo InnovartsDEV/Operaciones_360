@@ -1,11 +1,10 @@
-
-
 type ErrorContext = {
     code?: string | null;
     status?: number | null;
+    field?: string | null;
 };
 
-/** code de better-auth -> mensaje en español. */
+/** Códigos de better-auth -> mensaje seguro en español. */
 const AUTH_ERROR_CODE_MAP: Record<string, string> = {
     INVALID_EMAIL_OR_PASSWORD: 'Correo/usuario o contraseña incorrectos.',
     INVALID_PASSWORD: 'La contraseña no es válida.',
@@ -46,11 +45,131 @@ const AUTH_ERROR_CODE_MAP: Record<string, string> = {
     COULDNT_UPDATE_USER: 'No se pudo actualizar el usuario.',
 };
 
+const FIELD_LABELS: Record<string, string> = {
+    requesterDocumentTypeId: 'Tipo de documento',
+    requesterDocumentNumber: 'Número de documento',
+    requesterRut: 'RUT',
+    requesterName: 'Razón social o nombre',
+    requesterEmail: 'Correo del solicitante',
+    requesterPhone: 'Teléfono de contacto',
+    isPublicUtility: 'Empresa de servicios públicos',
+    nuapCode: 'Código NUAP',
+    items: 'Residuos',
+    wasteTypeId: 'Tipo de residuo',
+    approximateQuantity: 'Cantidad aproximada',
+    measurementUnitId: 'Unidad de medida',
+    tariffId: 'Tarifa',
+    treatmentId: 'Tratamiento',
+    disposalSiteId: 'Sitio de disposición',
+    requiresTransport: 'Transporte',
+    vehicleTypeId: 'Tipo de vehículo',
+    pickupAddress: 'Dirección de recolección',
+    pickupDepartment: 'Departamento de recolección',
+    pickupCity: 'Ciudad de recolección',
+    pickupFrequencyId: 'Frecuencia de recolección',
+    pickupStartDate: 'Fecha de inicio de recolección',
+    pickupWeekdays: 'Días de recolección',
+    observations: 'Observaciones',
+    dataProcessingAccepted: 'Autorización de tratamiento de datos',
+    paymentTerms: 'Condición de pago',
+    creditStudyAuthorized: 'Autorización del estudio de crédito',
+    status: 'Estado',
+    reason: 'Motivo',
+    value: 'Valor',
+    driverName: 'Nombre del conductor',
+    pickupDate: 'Fecha de recolección',
+    documentNumber: 'Número de documento',
+    documentKind: 'Tipo de documento',
+};
+
 type PatternRule = { test: RegExp; es: string };
 
+const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
+    { test: /^Debe agregar al menos un residuo\.?$/i, es: 'Agrega al menos un residuo.' },
+    {
+        test: /^Debe aceptar el Tratamiento de Datos Personales\.?$/i,
+        es: 'Debes aceptar la Política de Tratamiento de Datos Personales.',
+    },
+    {
+        test: /^El código NUAP es obligatorio/i,
+        es: 'El código NUAP es obligatorio para empresas prestadoras de servicios públicos.',
+    },
+    {
+        test: /^El RUT es obligatorio/i,
+        es: 'El RUT es obligatorio cuando el tipo de documento es NIT.',
+    },
+    {
+        test: /^La ciudad de recolección no pertenece/i,
+        es: 'La ciudad de recolección no pertenece al departamento seleccionado.',
+    },
+    {
+        test: /^La (dirección|ciudad|frecuencia|fecha|fecha de inicio|departamento) de recolección/i,
+        es: 'Completa los datos de recolección requeridos para el transporte.',
+    },
+    {
+        test: /^Debe seleccionar al menos un día/i,
+        es: 'Selecciona al menos un día de recolección.',
+    },
+    {
+        test: /^Debe autorizar el estudio de crédito/i,
+        es: 'Debes autorizar el estudio de crédito para continuar.',
+    },
+    {
+        test: /^Debe indicar un motivo de rechazo\.?$/i,
+        es: 'Indica un motivo de rechazo.',
+    },
+    {
+        test: /^Debe cargar el archivo del RUT/i,
+        es: 'Debes cargar el archivo del RUT para continuar.',
+    },
+    {
+        test: /^Cliente nuevo:/i,
+        es: 'Cliente no registrado. Usa el flujo de borrador y adjunta los documentos obligatorios.',
+    },
+    {
+        test: /^Faltan documentos obligatorios:/i,
+        es: 'Debes adjuntar todos los documentos obligatorios.',
+    },
+    {
+        test: /^Tarifa no válida para este tratamiento\.?$/i,
+        es: 'La tarifa seleccionada no aplica al tratamiento elegido.',
+    },
+    {
+        test: /^El tratamiento seleccionado no aplica/i,
+        es: 'El tratamiento seleccionado no aplica al tipo de residuo.',
+    },
+    {
+        test: /^La celda de disposición no corresponde/i,
+        es: 'El sitio de disposición no corresponde al tipo de residuo seleccionado.',
+    },
+    {
+        test: /^El parque de disposición debe estar activo/i,
+        es: 'Selecciona un sitio de disposición activo.',
+    },
+    { test: /^Este borrador ya fue utilizado\.?$/i, es: 'Este borrador ya fue utilizado.' },
+    { test: /^El borrador ha expirado\.?$/i, es: 'El borrador expiró. Inicia una nueva solicitud.' },
+    { test: /^documentKind es obligatorio\.?$/i, es: 'Selecciona el tipo de documento.' },
+    { test: /^Debe adjuntar un archivo\.?$/i, es: 'Adjunta un archivo para continuar.' },
+    { test: /^An area cannot be its own parent$/i, es: 'Un área no puede ser su propio padre.' },
+    { test: /^A zone cannot be its own parent$/i, es: 'Una zona no puede ser su propio padre.' },
+    { test: /^Cyclic (area|zone) hierarchy not allowed$/i, es: 'La jerarquía no puede contener ciclos.' },
+    { test: /^Parent (area|zone) not found$/i, es: 'El elemento padre seleccionado no existe.' },
+    { test: /^Disposal site not found$/i, es: 'El sitio de disposición seleccionado no existe.' },
+    { test: /^Member not found$/i, es: 'El miembro seleccionado no existe.' },
+    { test: /^Area not found$/i, es: 'El área seleccionada no existe.' },
+    { test: /^Vehicle not found$/i, es: 'El vehículo seleccionado no existe.' },
+    { test: /^Ya existe un área con el código/i, es: 'Ya existe un área con ese código.' },
+    { test: /^Ya existe una zona con el código/i, es: 'Ya existe una zona con ese código.' },
+    { test: /^Ya existe un cliente con el código/i, es: 'Ya existe un cliente con ese código.' },
+    { test: /^Ya existe un cliente con el documento/i, es: 'Ya existe un cliente con ese documento.' },
+    { test: /^Ya existe una báscula con el código/i, es: 'Ya existe una báscula con ese código.' },
+    { test: /^Ya existe un parámetro con el código/i, es: 'Ya existe un parámetro con ese código.' },
+    { test: /^Ya existe un tipo de parámetro con el código/i, es: 'Ya existe un tipo de parámetro con ese código.' },
+    { test: /^Ya existe un tratamiento con el código/i, es: 'Ya existe un tratamiento con ese código.' },
+    { test: /^Ya existe una tarifa con el nombre/i, es: 'Ya existe una tarifa con ese nombre.' },
+];
 
 const MESSAGE_PATTERNS: PatternRule[] = [
-    { test: /validation failed/i, es: 'Los datos enviados no son válidos. Revisa los campos del formulario.' },
     { test: /invalid (email|username) or password/i, es: 'Correo/usuario o contraseña incorrectos.' },
     { test: /user already exists|already (has |have )?an? account/i, es: 'Ya existe una cuenta con este correo.' },
     { test: /user not found/i, es: 'No encontramos una cuenta con esos datos.' },
@@ -71,25 +190,56 @@ const MESSAGE_PATTERNS: PatternRule[] = [
     { test: /username (is )?too long/i, es: 'El nombre de usuario es demasiado largo.' },
     { test: /forbidden|not allowed|permission denied|not authorized/i, es: 'No tienes permiso para realizar esta acción.' },
     { test: /unauthorized/i, es: 'No tienes permiso para realizar esta acción.' },
-    // Validaciones de tipo (zod / class-validator), normalmente llegan como
-    // "ruta: mensaje" — sólo se traduce el segmento del mensaje.
-    { test: /must be (a |an )?valid email|invalid email/i, es: 'debe ser un correo válido' },
-    { test: /must be (a |an )?string/i, es: 'debe ser texto' },
-    { test: /must be (a |an )?number/i, es: 'debe ser un número' },
-    { test: /must be (a |an )?boolean/i, es: 'debe ser verdadero o falso' },
-    { test: /must be (a |an )?date/i, es: 'debe ser una fecha' },
-    { test: /must be (a |an )?uuid/i, es: 'debe ser un identificador válido' },
-    { test: /expected (string|number|date|boolean)/i, es: 'el tipo de dato no es válido' },
-    { test: /(is )?required|should not be (empty|null|undefined)|cannot be (empty|null|undefined)/i, es: 'es obligatorio' },
-    { test: /(must|should) not be empty|cannot be empty|empty string/i, es: 'no puede estar vacío' },
-    { test: /too (short|small)/i, es: 'es demasiado corto' },
-    { test: /too (long|large|big)/i, es: 'es demasiado largo' },
-    { test: /at least \d+/i, es: 'es demasiado corto' },
-    { test: /at most \d+/i, es: 'es demasiado largo' },
-    { test: /invalid (input|value|format)/i, es: 'el valor no es válido' },
+    { test: /invalid email|invalid email address/i, es: 'Escribe un correo electrónico válido.' },
+    { test: /invalid date|expected date/i, es: 'Ingresa una fecha válida.' },
+    { test: /invalid uuid|expected uuid/i, es: 'Selecciona un registro válido.' },
+    { test: /received (undefined|null)|is required|should not be (empty|null|undefined)|cannot be (empty|null|undefined)/i, es: 'Completa este campo.' },
+    { test: /must not be empty|cannot be empty|empty string/i, es: 'Completa este campo.' },
+    { test: /expected string, received/i, es: 'Ingresa un valor de texto.' },
+    { test: /expected number, received/i, es: 'Ingresa un número válido.' },
+    { test: /expected boolean, received/i, es: 'Selecciona una opción válida.' },
+    { test: /expected (string|number|date|boolean)/i, es: 'El tipo de dato ingresado no es válido.' },
+    { test: /invalid option|invalid enum|expected .*one of/i, es: 'Selecciona una opción válida.' },
+    { test: /too short/i, es: 'El valor es demasiado corto.' },
+    { test: /too long/i, es: 'El valor es demasiado largo.' },
+    { test: /at least \d+|>=\s*\d+/i, es: 'El valor no alcanza el mínimo permitido.' },
+    { test: /at most \d+|<=\s*\d+/i, es: 'El valor supera el máximo permitido.' },
+    { test: /greater than zero|positive|must be greater than/i, es: 'Ingresa un valor mayor que cero.' },
+    { test: /invalid (input|value|format)/i, es: 'El valor ingresado no es válido.' },
 ];
 
+function formatFieldPath(path: string): string {
+    const normalized = path.replace(/\[(\d+)\]/g, '.$1').replace(/^\./, '');
+    const itemMatch = normalized.match(/^items\.(\d+)(?:\.(.*))?$/);
+    if (itemMatch) {
+        const suffix = itemMatch[2] ?? 'items';
+        return `Residuo ${Number(itemMatch[1]) + 1}: ${FIELD_LABELS[suffix] ?? 'dato'}`;
+    }
 
+    const attributeMatch = normalized.match(/^attributeDefinitions\.(\d+)(?:\.(.*))?$/);
+    if (attributeMatch) {
+        const suffix = attributeMatch[2] ?? 'attributeDefinitions';
+        return `Atributo ${Number(attributeMatch[1]) + 1}: ${FIELD_LABELS[suffix] ?? 'dato'}`;
+    }
+
+    return FIELD_LABELS[normalized] ?? 'Este campo';
+}
+
+function validationFallback(status?: number | null): string {
+    if (status === 401) return 'Tu sesión expiró. Inicia sesión de nuevo.';
+    if (status === 403) return 'No tienes permiso para realizar esta acción.';
+    if (status === 404) return 'No encontramos el recurso solicitado.';
+    if (status === 409) return 'No se pudo guardar porque ya existe un registro con esos datos.';
+    if (status && status >= 500) return 'No se pudo completar la operación. Intenta de nuevo más tarde.';
+    if (status === 400 || status === 422) return 'Revisa los datos ingresados en el formulario.';
+    return 'No se pudo completar la operación. Intenta de nuevo.';
+}
+
+function matchPattern(raw: string, rules: PatternRule[]): string | null {
+    return rules.find((rule) => rule.test.test(raw))?.es ?? null;
+}
+
+/** Traduce errores de API sin mostrar mensajes internos o datos sensibles. */
 export function translateApiMessage(
     raw: string | undefined | null,
     ctx: ErrorContext = {},
@@ -98,12 +248,17 @@ export function translateApiMessage(
         const mapped = AUTH_ERROR_CODE_MAP[ctx.code];
         if (mapped) return mapped;
     }
+
     const s = (raw ?? '').trim();
-    if (!s) return 'Ocurrió un error inesperado.';
-    for (const rule of MESSAGE_PATTERNS) {
-        if (rule.test.test(s)) return rule.es;
-    }
-    return s;
+    if (!s) return validationFallback(ctx.status);
+
+    const safeMessage = matchPattern(s, SAFE_MESSAGE_PATTERNS);
+    if (safeMessage) return safeMessage;
+
+    const translated = matchPattern(s, MESSAGE_PATTERNS);
+    if (translated) return translated;
+
+    return validationFallback(ctx.status);
 }
 
 type AuthErrorLike = {
@@ -112,28 +267,29 @@ type AuthErrorLike = {
     status?: number;
 } | null;
 
-/**
- * Traduce el objeto `error` que devuelven los métodos de `authClient`
- * (`signIn.email`, `signUp`, etc.). Devuelve null si no hay error.
- */
+/** Traduce el objeto `error` que devuelven los métodos de `authClient`. */
 export function translateAuthError(error: AuthErrorLike): string | null {
     if (!error) return null;
     return translateApiMessage(error.message, { code: error.code, status: error.status });
 }
 
 /**
- * Traduce un mensaje compuesto por varios issues (p. ej.
- * "correo: Invalid email, nombre: too short"). Conserva el prefijo de ruta y
- * traduce cada segmento tras ":". Pensado para el `body.error` del ZodValidationPipe.
+ * Traduce issues Zod enviados como `ruta: mensaje` y reemplaza rutas técnicas
+ * por etiquetas útiles para formularios, incluyendo elementos de arrays.
  */
 export function translateIssueList(issues: string[]): string {
     return issues
         .map((issue) => {
             const idx = issue.indexOf(':');
-            if (idx === -1) return translateApiMessage(issue);
-            const path = issue.slice(0, idx + 1);
-            const msg = issue.slice(idx + 1);
-            return `${path} ${translateApiMessage(msg)}`.trim();
+            if (idx === -1) return translateApiMessage(issue, { status: 400 });
+
+            const path = issue.slice(0, idx).trim();
+            const message = translateApiMessage(issue.slice(idx + 1), {
+                status: 400,
+                field: path,
+            });
+            return path ? `${formatFieldPath(path)}: ${message}` : message;
         })
-        .join(', ');
+        .filter(Boolean)
+        .join(' ');
 }

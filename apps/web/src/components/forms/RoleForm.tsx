@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 
 export const RESOURCE_LABELS: Record<string, string> = {
+    member: 'Miembros',
     parameter: 'Parámetros',
     parameterType: 'Tipos de parámetro',
     area: 'Áreas',
@@ -41,6 +42,8 @@ export const ACTION_LABELS: Record<string, string> = {
     decideCartera: 'Decidir cartera pendiente',
     assign: 'Asignar',
     sync: 'Sincronizar',
+    updateUser: 'Editar datos de la cuenta',
+    setPassword: 'Restablecer contraseña',
 };
 
 function emptyPermissions(): Record<string, string[]> {

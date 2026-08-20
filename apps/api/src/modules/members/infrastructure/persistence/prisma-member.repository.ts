@@ -3,7 +3,13 @@ import type { AssignMemberArea } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { MemberRepositoryPort } from '../../domain/ports/member.repository.port';
 
-const userSelect = { id: true, name: true, email: true, image: true } as const;
+const userSelect = {
+  id: true,
+  name: true,
+  email: true,
+  image: true,
+  username: true,
+} as const;
 
 @Injectable()
 export class PrismaMemberRepository implements MemberRepositoryPort {

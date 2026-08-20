@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -7,7 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '@thallesp/nestjs-better-auth';
 import { randomBytes } from 'crypto';
-import type { AssignMemberArea, CreateMemberAccount } from '@repo/shared';
+import type {
+  AssignMemberArea,
+  CreateMemberAccount,
+  SetMemberPassword,
+  UpdateMemberUser,
+} from '@repo/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AREA_REPOSITORY } from '../../areas/domain/ports/area.repository.port';
 import {
@@ -16,6 +22,7 @@ import {
 } from '../domain/ports/member.repository.port';
 import type { AreaRepositoryPort } from '../../areas/domain/ports/area.repository.port';
 import type { Auth } from '../../../lib/Auth';
+import { getSystemSettings } from '../../../lib/system-settings-cache';
 
 @Injectable()
 export class MembersService {
@@ -114,6 +121,109 @@ export class MembersService {
     }
 
     return member;
+  }
+
+  async updateMemberUser(
+    id: string,
+    organizationId: string,
+    dto: UpdateMemberUser,
+  ) {
+    const user = await this.resolveTargetUser(id, organizationId);
+
+    const email = dto.email.toLowerCase();
+    const emailChanged = email !== user.email.toLowerCase();
+
+    try {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          name: dto.name,
+          email,
+          username: dto.username?.toLowerCase() ?? user.username,
+          displayUsername: dto.username ?? user.displayUsername,
+          ...(emailChanged ? { emailVerified: true } : {}),
+        },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        throw new BadRequestException(
+          'Ya existe otra cuenta con ese correo o usuario.',
+        );
+      }
+      throw error;
+    }
+
+    return this.memberRepository.findById(id);
+  }
+
+  async setMemberPassword(
+    id: string,
+    organizationId: string,
+    actorUserId: string,
+    dto: SetMemberPassword,
+  ) {
+    const user = await this.resolveTargetUser(id, organizationId);
+
+    if (user.id === actorUserId) {
+      throw new ForbiddenException(
+        'Cambia tu propia contraseña desde Seguridad.',
+      );
+    }
+
+    const { passwordMinLength } = await getSystemSettings(this.prisma);
+    if (dto.newPassword.length < passwordMinLength) {
+      throw new BadRequestException(
+        `La contraseña debe tener al menos ${passwordMinLength} caracteres.`,
+      );
+    }
+
+    const ctx = await this.authService.instance.$context;
+    const hash = await ctx.password.hash(dto.newPassword);
+    const accounts = await ctx.internalAdapter.findAccounts(user.id);
+    const credential = accounts.find(
+      (account) => account.providerId === 'credential',
+    );
+
+    if (credential) {
+      await ctx.internalAdapter.updateAccount(credential.id, {
+        password: hash,
+      });
+    } else {
+      await ctx.internalAdapter.linkAccount({
+        userId: user.id,
+        providerId: 'credential',
+        accountId: user.id,
+        password: hash,
+      });
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { failedLoginCount: 0, lockedUntil: null },
+    });
+    await this.prisma.session.deleteMany({ where: { userId: user.id } });
+
+    return { id: user.id };
+  }
+
+  private async resolveTargetUser(id: string, organizationId: string) {
+    const member = await this.findOne(id, organizationId);
+    const user = await this.prisma.user.findUnique({
+      where: { id: member.userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const globalRoles = (user.role ?? '').split(',');
+    if (globalRoles.includes('superadmin')) {
+      throw new ForbiddenException(
+        'No puedes modificar la cuenta de un superadministrador.',
+      );
+    }
+
+    return user;
   }
 
   async updateArea(id: string, organizationId: string, dto: AssignMemberArea) {

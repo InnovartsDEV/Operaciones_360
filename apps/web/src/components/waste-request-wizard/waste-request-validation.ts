@@ -1,0 +1,107 @@
+import {
+    isRutRequired,
+    type CreateWasteRequest,
+    type WasteRequestPrecheckResult,
+} from '@repo/shared';
+import type { Catalogs } from './types';
+
+export type WasteRequestValidationStep =
+    | 'requester'
+    | 'documents'
+    | 'wasteDetail'
+    | 'authorizations';
+
+type ValidationOptions = {
+    requiresPrecheck?: boolean;
+    precheck?: WasteRequestPrecheckResult | null;
+    isChecking?: boolean;
+    documentsMissing?: string[];
+};
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function getWasteRequestStepErrors(
+    stepId: WasteRequestValidationStep,
+    form: CreateWasteRequest,
+    catalogs: Catalogs,
+    options: ValidationOptions = {},
+): string[] {
+    switch (stepId) {
+        case 'requester': {
+            const errors: string[] = [];
+            const docType = catalogs.documentType.find(
+                (parameter) => parameter.id === form.requesterDocumentTypeId,
+            );
+
+            if (!form.requesterDocumentTypeId) errors.push('Selecciona el tipo de documento.');
+            if (!form.requesterDocumentNumber.trim()) {
+                errors.push('Ingresa el número de documento.');
+            }
+            if (isRutRequired(docType?.code) && !form.requesterRut?.trim()) {
+                errors.push('Ingresa el RUT porque el tipo de documento es NIT.');
+            }
+            if (!form.requesterName.trim()) errors.push('Ingresa la razón social o el nombre.');
+            if (!form.requesterEmail.trim()) {
+                errors.push('Ingresa el correo del solicitante.');
+            } else if (!EMAIL_PATTERN.test(form.requesterEmail.trim())) {
+                errors.push('El correo del solicitante no tiene un formato válido.');
+            }
+            if (!form.requesterPhone.trim()) errors.push('Ingresa el teléfono de contacto.');
+            if (form.isPublicUtility && !form.nuapCode?.trim()) {
+                errors.push('Ingresa el código NUAP para continuar.');
+            }
+
+            if (
+                errors.length === 0 &&
+                options.requiresPrecheck &&
+                (options.isChecking || !options.precheck)
+            ) {
+                errors.push('Espera a que termine la validación del documento.');
+            }
+            return errors;
+        }
+        case 'documents':
+            return (options.documentsMissing ?? []).map(
+                (documentName) => `Adjunta el documento obligatorio: ${documentName}.`,
+            );
+        case 'wasteDetail': {
+            const errors: string[] = [];
+            if (form.items.length === 0) errors.push('Agrega al menos un residuo.');
+
+            form.items.forEach((item, index) => {
+                const itemNumber = index + 1;
+                if (!item.wasteTypeId) {
+                    errors.push(`Residuo ${itemNumber}: selecciona el tipo de residuo.`);
+                }
+                if (!Number.isFinite(item.approximateQuantity) || item.approximateQuantity <= 0) {
+                    errors.push(`Residuo ${itemNumber}: ingresa una cantidad mayor que cero.`);
+                }
+                if (!item.measurementUnitId) {
+                    errors.push(`Residuo ${itemNumber}: selecciona la unidad de medida.`);
+                }
+            });
+
+            if (form.requiresTransport) {
+                if (!form.pickupDepartment) errors.push('Selecciona el departamento de recolección.');
+                if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');
+                if (!form.pickupAddress?.trim()) errors.push('Ingresa la dirección de recolección.');
+                if (!form.pickupFrequencyId) errors.push('Selecciona la frecuencia de recolección.');
+                if (!form.pickupStartDate) errors.push('Selecciona la fecha de inicio de recolección.');
+                if (form.pickupWeekdays.length === 0) {
+                    errors.push('Selecciona al menos un día de recolección.');
+                }
+            }
+            return errors;
+        }
+        case 'authorizations': {
+            const errors: string[] = [];
+            if (!form.dataProcessingAccepted) {
+                errors.push('Acepta la Política de Tratamiento de Datos Personales.');
+            }
+            if (form.paymentTerms !== 'CONTADO' && !form.creditStudyAuthorized) {
+                errors.push('Autoriza el estudio de crédito para continuar.');
+            }
+            return errors;
+        }
+    }
+}

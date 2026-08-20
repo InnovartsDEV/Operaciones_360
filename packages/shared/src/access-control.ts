@@ -1,5 +1,6 @@
 
 export const customStatement = {
+    member: ['create', 'update', 'delete', 'updateUser', 'setPassword'],
     parameter: ['create', 'update', 'delete', 'toggleActive'],
     parameterType: ['create', 'update', 'delete'],
     area: ['create', 'update', 'delete', 'toggleActive', 'assignMember'],
@@ -18,6 +19,7 @@ export const customStatement = {
 } as const;
 
 export const adminPermissions = {
+    member: ['create', 'update', 'delete', 'updateUser', 'setPassword'],
     parameter: ['create', 'update', 'delete', 'toggleActive'],
     parameterType: ['create', 'update', 'delete'],
     area: ['create', 'update', 'delete', 'toggleActive', 'assignMember'],

@@ -19,6 +19,8 @@ import { AssignMemberAreaDto } from './dto/assign-member-area.dto';
 import { CreateMemberDto } from './dto/create-member.dto';
 import { CreateMemberAccountDto } from './dto/create-member-account.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
+import { SetMemberPasswordDto } from './dto/set-member-password.dto';
+import { UpdateMemberUserDto } from './dto/update-member-user.dto';
 
 @RequireActiveOrg()
 @Controller('members')
@@ -68,6 +70,37 @@ export class MembersController {
     return this.membersService.findOne(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('Member')
+  @MemberHasPermission({ permissions: { member: ['updateUser'] } })
+  @Patch(':id/user')
+  updateMemberUser(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: UpdateMemberUserDto,
+  ) {
+    return this.membersService.updateMemberUser(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+    );
+  }
+
+  @Audited('Member')
+  @MemberHasPermission({ permissions: { member: ['setPassword'] } })
+  @Post(':id/password')
+  setMemberPassword(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: SetMemberPasswordDto,
+  ) {
+    return this.membersService.setMemberPassword(
+      id,
+      session.session.activeOrganizationId!,
+      session.user.id,
+      dto,
     );
   }
 

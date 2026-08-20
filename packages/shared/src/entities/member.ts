@@ -7,5 +7,5 @@ export type Member = {
     role: string;
     areaId: string | null;
     createdAt: Date;
-    user: Pick<User, 'id' | 'name' | 'email' | 'image'>;
+    user: Pick<User, 'id' | 'name' | 'email' | 'image' | 'username'>;
 };

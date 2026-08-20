@@ -33,6 +33,24 @@ const ACTION_BY_METHOD: Record<string, string> = {
 
 const METHODS_WITH_BODY = new Set(['POST', 'PATCH', 'PUT']);
 
+const REDACTED_KEYS = new Set([
+  'password',
+  'newPassword',
+  'currentPassword',
+  'token',
+  'secret',
+]);
+
+function redact(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redact);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, item]) =>
+      REDACTED_KEYS.has(key) ? [key, '[redacted]'] : [key, redact(item)],
+    ),
+  );
+}
+
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
   private readonly logger = new Logger(AuditInterceptor.name);
@@ -59,7 +77,7 @@ export class AuditInterceptor implements NestInterceptor {
       tap((response: unknown) => {
         const entityId = this.extractEntityId(response, request);
         const metadata = METHODS_WITH_BODY.has(request.method)
-          ? { body: request.body }
+          ? { body: redact(request.body) }
           : { result: this.extractPayload(response) };
 
         void this.auditLog

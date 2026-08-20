@@ -19,12 +19,12 @@ const statement = { ...defaultStatements, ...customStatement } as const;
 export const ac = createAccessControl(statement);
 
 export const adminRole = ac.newRole({
-  ...adminPermissions,
   ...adminAc.statements,
+  ...adminPermissions,
 });
 export const memberRole = ac.newRole({
-  ...memberPermissions,
   ...memberAc.statements,
+  ...memberPermissions,
 });
 
 export const globalAc = createAccessControl(globalStatements);

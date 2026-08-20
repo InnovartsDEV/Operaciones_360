@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQueries } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
@@ -74,8 +74,6 @@ export function WasteRequestWizard({
     );
 
     const [showValidation, setShowValidation] = useState(false);
-    useEffect(() => setShowValidation(false), [stepId]);
-
 
     const setForm = useCallback(
         (
@@ -198,7 +196,13 @@ export function WasteRequestWizard({
         label: stepLabel(id),
         state:
             index < stepIndex ? 'completed' : index === stepIndex ? 'active' : 'pending',
-        onClick: index < stepIndex ? () => goTo(index) : undefined,
+        onClick:
+            index < stepIndex
+                ? () => {
+                      setShowValidation(false);
+                      goTo(index);
+                  }
+                : undefined,
     }));
 
     const progress = Math.round((stepIndex / Math.max(1, stepIds.length - 1)) * 100);
@@ -241,7 +245,13 @@ export function WasteRequestWizard({
             setShowValidation(true);
             return;
         }
+        setShowValidation(false);
         next();
+    }
+
+    function handleBack() {
+        setShowValidation(false);
+        back();
     }
 
     function handleSubmit() {
@@ -268,7 +278,7 @@ export function WasteRequestWizard({
                         </Button>
                     )}
                     {stepIndex > 0 && (
-                        <Button type="button" variant="outline" onClick={back}>
+                        <Button type="button" variant="outline" onClick={handleBack}>
                             Atrás
                         </Button>
                     )}
@@ -286,7 +296,12 @@ export function WasteRequestWizard({
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
-                        Falta completar en el formulario de solicitud: {missingFields.join(', ')}.
+                        <div className="flex flex-col gap-1">
+                            <span>Revisa estos datos antes de continuar:</span>
+                            {missingFields.map((field) => (
+                                <span key={field}>- {field}</span>
+                            ))}
+                        </div>
                     </AlertDescription>
                 </Alert>
             )}

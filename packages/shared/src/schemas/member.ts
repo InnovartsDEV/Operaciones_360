@@ -23,3 +23,15 @@ export const createMemberAccountSchema = z.object({
     role: z.string().min(1),
 });
 export type CreateMemberAccount = z.infer<typeof createMemberAccountSchema>;
+
+export const updateMemberUserSchema = z.object({
+    name: z.string().min(1).max(120),
+    email: z.string().email(),
+    username: z.string().min(3).max(50).optional(),
+});
+export type UpdateMemberUser = z.infer<typeof updateMemberUserSchema>;
+
+export const setMemberPasswordSchema = z.object({
+    newPassword: z.string().min(1).max(128),
+});
+export type SetMemberPassword = z.infer<typeof setMemberPasswordSchema>;

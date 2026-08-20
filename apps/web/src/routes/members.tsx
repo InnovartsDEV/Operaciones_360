@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Member } from '@repo/shared';
-import { AlertCircle, Mail, Trash2, UserPlus } from 'lucide-react';
+import { AlertCircle, KeyRound, Mail, Pencil, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { authClient } from '../lib/auth-client';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -11,6 +11,8 @@ import { rolesQueryOptions, usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { InviteMemberForm } from '../components/forms/InviteMemberForm';
 import { AddMemberForm } from '../components/forms/AddMemberForm';
+import { MemberUserForm } from '../components/forms/MemberUserForm';
+import { MemberPasswordForm } from '../components/forms/MemberPasswordForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -86,6 +88,8 @@ function MembersPage() {
     const [showInvite, setShowInvite] = useState(false);
     const [showAdd, setShowAdd] = useState(false);
     const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
+    const [editTarget, setEditTarget] = useState<Member | null>(null);
+    const [passwordTarget, setPasswordTarget] = useState<Member | null>(null);
 
     const changeRole = useMutation({
         mutationFn: async ({ memberId, role }: { memberId: string; role: string }) => {
@@ -167,6 +171,20 @@ function MembersPage() {
             <Dialog open={showAdd} onOpenChange={setShowAdd}>
                 <DialogContent className="sm:max-w-md">
                     <AddMemberForm roles={assignableRoles} onDone={() => setShowAdd(false)} />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+                <DialogContent className="sm:max-w-md">
+                    {editTarget && <MemberUserForm member={editTarget} onDone={() => setEditTarget(null)} />}
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!passwordTarget} onOpenChange={(open) => !open && setPasswordTarget(null)}>
+                <DialogContent className="sm:max-w-md">
+                    {passwordTarget && (
+                        <MemberPasswordForm member={passwordTarget} onDone={() => setPasswordTarget(null)} />
+                    )}
                 </DialogContent>
             </Dialog>
 
@@ -283,6 +301,28 @@ function MembersPage() {
                                         {new Date(member.createdAt).toLocaleDateString()}
                                     </TableCell>
                                     <TableCell className="text-right">
+                                        {can('member', 'updateUser') && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                title="Editar datos"
+                                                onClick={() => setEditTarget(member)}
+                                            >
+                                                <Pencil />
+                                                <span className="sr-only">Editar datos</span>
+                                            </Button>
+                                        )}
+                                        {!isSelf && can('member', 'setPassword') && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                title="Restablecer contraseña"
+                                                onClick={() => setPasswordTarget(member)}
+                                            >
+                                                <KeyRound />
+                                                <span className="sr-only">Restablecer contraseña</span>
+                                            </Button>
+                                        )}
                                         {!isSelf && can('member', 'delete') && (
                                             <Button
                                                 variant="ghost"
