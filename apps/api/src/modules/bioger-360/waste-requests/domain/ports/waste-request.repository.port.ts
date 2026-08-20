@@ -3,7 +3,7 @@ import type {
   WasteRequestClosureReason,
   WasteRequestStatus,
 } from '@prisma/client';
-import type { CreateWasteRequest } from '@repo/shared';
+import type { CreateWasteRequest, UpdateWasteRequest } from '@repo/shared';
 import type { WasteRequest } from '../entities/waste-request.entity';
 
 export const WASTE_REQUEST_REPOSITORY = Symbol('WASTE_REQUEST_REPOSITORY');
@@ -17,6 +17,7 @@ export type WasteRequestListQuery = {
   treatmentId?: string;
   wasteTypeId?: string;
   clientStatus?: WasteRequestClientStatus;
+  assignedMemberId?: string;
   limit: number;
   offset: number;
 };
@@ -56,6 +57,8 @@ export type WasteRequestStatusUpdate = {
   clientId?: string | null;
   carteraHasOverdue?: boolean | null;
   carteraCheckedAt?: Date | null;
+  carteraOverdueApproved?: boolean;
+  assignedMemberId?: string | null;
   pendienteDeProgramacion?: boolean;
   closureReason?: WasteRequestClosureReason | null;
   quotedValue?: number | null;
@@ -63,6 +66,11 @@ export type WasteRequestStatusUpdate = {
   scheduledVehicleId?: string | null;
   scheduledDriverName?: string | null;
   scheduledPickupDate?: Date | null;
+};
+
+export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {
+  items: WasteRequestItemToCreate[];
+  tariffValue: number | null;
 };
 
 export type ClientPortalOwnership = {
@@ -80,6 +88,7 @@ export interface WasteRequestRepositoryPort {
     query: WasteRequestListQuery,
   ): Promise<WasteRequestPage>;
   findById(id: string): Promise<WasteRequest | null>;
+  update(id: string, data: WasteRequestToUpdate): Promise<WasteRequest>;
   updateStatus(
     id: string,
     data: WasteRequestStatusUpdate,

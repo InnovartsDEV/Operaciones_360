@@ -84,6 +84,13 @@ export const carteraDecisionSchema = z.object({
 });
 export type CarteraDecision = z.infer<typeof carteraDecisionSchema>;
 
+export const assignWasteRequestMemberSchema = z.object({
+    assignedMemberId: z.string().min(1).nullish(),
+});
+export type AssignWasteRequestMember = z.infer<
+    typeof assignWasteRequestMemberSchema
+>;
+
 export const RUT_REQUIRED_MESSAGE =
     'El RUT es obligatorio cuando el tipo de documento es NIT.';
 
@@ -208,6 +215,15 @@ export type CreateWasteRequest = z.infer<typeof createWasteRequestSchema>;
 
 export const publicCreateWasteRequestSchema = createWasteRequestSchema;
 export type PublicCreateWasteRequest = z.infer<typeof publicCreateWasteRequestSchema>;
+
+/**
+ * Edición general de una solicitud existente. Acepta el mismo shape que la
+ * creación (los datos del cliente — clientId, cartera, status — se preservan
+ * en el backend, no vienen en el DTO). El frontend precarga el formulario
+ * desde `GET /:id` y envía el shape completo.
+ */
+export const updateWasteRequestSchema = createWasteRequestSchema;
+export type UpdateWasteRequest = z.infer<typeof updateWasteRequestSchema>;
 
 export const wasteRequestPrecheckSchema = z.object({
     documentNumber: z.string().min(1),

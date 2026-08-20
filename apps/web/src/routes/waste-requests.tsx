@@ -10,6 +10,7 @@ import {
     WASTE_REQUEST_STATUS_TRANSITIONS,
     WASTE_REQUEST_STATUS_VARIANT,
     type CarteraDecision,
+    type Member,
     type TreatmentWithWasteTypeIds,
     type Vehicle,
     type WasteRequest,
@@ -29,6 +30,8 @@ import {
     CalendarCheck,
     Eye,
     MoreVertical,
+    Pencil,
+    UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -43,6 +46,8 @@ import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusFo
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
 import { WasteRequestQuoteForm } from '../components/forms/WasteRequestQuoteForm';
 import { WasteRequestScheduleForm } from '../components/forms/WasteRequestScheduleForm';
+import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
+import { WasteRequestAssigneeForm } from '../components/forms/WasteRequestAssigneeForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
@@ -150,6 +155,7 @@ function buildListPath(
     treatmentFilter: string,
     wasteTypeFilter: string,
     clientStatusFilter: ClientStatusFilterValue,
+    assignedMemberFilter: string,
 ) {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
@@ -157,6 +163,7 @@ function buildListPath(
     if (treatmentFilter !== FILTER_ALL) params.set('treatmentId', treatmentFilter);
     if (wasteTypeFilter !== FILTER_ALL) params.set('wasteTypeId', wasteTypeFilter);
     if (clientStatusFilter !== FILTER_ALL) params.set('clientStatus', clientStatusFilter);
+    if (assignedMemberFilter !== FILTER_ALL) params.set('assignedMemberId', assignedMemberFilter);
     const qs = params.toString();
     return `/api/waste-requests${qs ? `?${qs}` : ''}`;
 }
@@ -176,14 +183,16 @@ function buildExportPath(search: string, statusFilter: StatusFilterValue) {
 
 function WasteRequestsPage() {
     const { can } = usePermissions();
-    const [tab, setTab] = useState<'tablero' | 'listado' | 'mapa'>('tablero');
+    const [tab, setTab] = useState<'tablero' | 'listado' | 'mapa'>('listado');
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<StatusFilterValue>(STATUS_FILTER_ALL);
     const [treatmentFilter, setTreatmentFilter] = useState<string>(FILTER_ALL);
     const [wasteTypeFilter, setWasteTypeFilter] = useState<string>(FILTER_ALL);
     const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
+    const [assignedMemberFilter, setAssignedMemberFilter] = useState<string>(FILTER_ALL);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
+    const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
 
     useEffect(() => {
         localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify([...hiddenStatuses]));
@@ -220,12 +229,18 @@ function WasteRequestsPage() {
             treatmentFilter,
             wasteTypeFilter,
             clientStatusFilter,
+            assignedMemberFilter,
         ],
         queryFn: () =>
             apiClient.get<WasteRequestsResponse>(
-                buildListPath(search, statusFilter, treatmentFilter, wasteTypeFilter, clientStatusFilter),
+                buildListPath(search, statusFilter, treatmentFilter, wasteTypeFilter, clientStatusFilter, assignedMemberFilter),
             ),
         enabled: tab === 'listado',
+    });
+
+    const membersQuery = useQuery({
+        queryKey: ['members'],
+        queryFn: () => apiClient.get<Member[]>('/api/members'),
     });
 
     const treatmentsQuery = useQuery({
@@ -323,13 +338,69 @@ function WasteRequestsPage() {
                 </div>
             </div>
 
-            <Tabs value={tab} onValueChange={(v) => setTab(v as 'tablero' | 'listado' | 'mapa')}>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as 'listado' | 'tablero' | 'mapa')}>
                 <TabsList variant={"line"}>
-                    <TabsTrigger value="tablero">Tablero</TabsTrigger>
                     <TabsTrigger value="listado">Listado</TabsTrigger>
+                    <TabsTrigger value="tablero">Tablero</TabsTrigger>
                     <TabsTrigger value="mapa">Mapa</TabsTrigger>
                 </TabsList>
+                
 
+                <TabsContent value="listado" className="flex flex-col gap-4 py-2">
+                    <WasteRequestsListFilters
+                        search={search}
+                        onSearchChange={setSearch}
+                        statusFilter={statusFilter}
+                        onStatusFilterChange={setStatusFilter}
+                        treatmentFilter={treatmentFilter}
+                        onTreatmentFilterChange={setTreatmentFilter}
+                        treatments={treatmentsQuery.data}
+                        wasteTypeFilter={wasteTypeFilter}
+                        onWasteTypeFilterChange={setWasteTypeFilter}
+                        wasteTypeOptions={wasteTypes.data}
+                        clientStatusFilter={clientStatusFilter}
+                        onClientStatusFilterChange={setClientStatusFilter}
+                        assignedMemberFilter={assignedMemberFilter}
+                        onAssignedMemberFilterChange={setAssignedMemberFilter}
+                        members={membersQuery.data}
+                    />
+
+                    {listQuery.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(listQuery.error as ApiError).message ?? 'No se pudieron cargar las solicitudes.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {listQuery.isPending && (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    )}
+
+                    {!listQuery.isPending && (!listRequests || listRequests.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            {search || statusFilter !== STATUS_FILTER_ALL
+                                ? 'Ninguna solicitud coincide con los filtros.'
+                                : 'Todavía no hay solicitudes.'}
+                        </p>
+                    )}
+
+                    {!!listRequests?.length && (
+                        <WasteRequestsTable
+                            requests={listRequests}
+                            wasteTypesName={wasteTypesName}
+                            onOpenDetail={(wr) => setDetailTarget(wr)}
+                            onAssign={(wr) => setAssignTarget(wr)}
+                            emptyMessage={`No hay solicitudes para mostrar (${listTotal} en total).`}
+                        />
+                    )}
+                </TabsContent>
+                
                 <TabsContent value="tablero" className="flex flex-col gap-4 py-2">
                     <div className="grid max-w-xs gap-2">
                         <Label htmlFor="filter-search-board">Buscar por folio o solicitante</Label>
@@ -470,6 +541,11 @@ function WasteRequestsPage() {
                                                         <p className="text-xs text-muted-foreground">
                                                             {new Date(wr.submittedAt).toLocaleDateString('es-CO')}
                                                         </p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {wr.assignedMember
+                                                                ? `Responsable: ${wr.assignedMember.user.name}`
+                                                                : 'Sin asignar'}
+                                                        </p>
                                                         <WasteRequestFlags wasteRequest={wr} />
                                                     </Card>
                                                 </motion.div>
@@ -482,56 +558,7 @@ function WasteRequestsPage() {
                     )}
                 </TabsContent>
 
-                <TabsContent value="listado" className="flex flex-col gap-4 py-2">
-                    <WasteRequestsListFilters
-                        search={search}
-                        onSearchChange={setSearch}
-                        statusFilter={statusFilter}
-                        onStatusFilterChange={setStatusFilter}
-                        treatmentFilter={treatmentFilter}
-                        onTreatmentFilterChange={setTreatmentFilter}
-                        treatments={treatmentsQuery.data}
-                        wasteTypeFilter={wasteTypeFilter}
-                        onWasteTypeFilterChange={setWasteTypeFilter}
-                        wasteTypeOptions={wasteTypes.data}
-                        clientStatusFilter={clientStatusFilter}
-                        onClientStatusFilterChange={setClientStatusFilter}
-                    />
-
-                    {listQuery.error && (
-                        <Alert variant="destructive">
-                            <AlertCircle />
-                            <AlertDescription>
-                                {(listQuery.error as ApiError).message ?? 'No se pudieron cargar las solicitudes.'}
-                            </AlertDescription>
-                        </Alert>
-                    )}
-
-                    {listQuery.isPending && (
-                        <div className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
-                    )}
-
-                    {!listQuery.isPending && (!listRequests || listRequests.length === 0) && (
-                        <p className="py-8 text-center text-sm text-muted-foreground">
-                            {search || statusFilter !== STATUS_FILTER_ALL
-                                ? 'Ninguna solicitud coincide con los filtros.'
-                                : 'Todavía no hay solicitudes.'}
-                        </p>
-                    )}
-
-                    {!!listRequests?.length && (
-                        <WasteRequestsTable
-                            requests={listRequests}
-                            wasteTypesName={wasteTypesName}
-                            onOpenDetail={(wr) => setDetailTarget(wr)}
-                            emptyMessage={`No hay solicitudes para mostrar (${listTotal} en total).`}
-                        />
-                    )}
-                </TabsContent>
+                
 
                 <TabsContent value="mapa" className="flex flex-col gap-4 py-2">
                     <div className="grid gap-2 sm:max-w-sm">
@@ -577,6 +604,18 @@ function WasteRequestsPage() {
                     )}
                 </SheetContent>
             </Sheet>
+
+            <Dialog open={!!assignTarget} onOpenChange={(open) => !open && setAssignTarget(null)}>
+                <DialogContent>
+                    {assignTarget && (
+                        <WasteRequestAssigneeForm
+                            wasteRequest={assignTarget}
+                            members={membersQuery.data ?? []}
+                            onDone={() => setAssignTarget(null)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }
@@ -594,6 +633,9 @@ function WasteRequestsListFilters({
     wasteTypeOptions,
     clientStatusFilter,
     onClientStatusFilterChange,
+    assignedMemberFilter,
+    onAssignedMemberFilterChange,
+    members,
 }: {
     search: string;
     onSearchChange: (value: string) => void;
@@ -607,6 +649,9 @@ function WasteRequestsListFilters({
     wasteTypeOptions: { id: string; name: string }[] | undefined;
     clientStatusFilter: ClientStatusFilterValue;
     onClientStatusFilterChange: (value: ClientStatusFilterValue) => void;
+    assignedMemberFilter: string;
+    onAssignedMemberFilterChange: (value: string) => void;
+    members: Member[] | undefined;
 }) {
     return (
         <div className="flex flex-wrap items-end gap-4">
@@ -687,6 +732,25 @@ function WasteRequestsListFilters({
                     </SelectContent>
                 </Select>
             </div>
+            <div className="grid w-56 gap-2">
+                <Label htmlFor="filter-assigned-member">Responsable</Label>
+                <Select
+                    value={assignedMemberFilter}
+                    onValueChange={onAssignedMemberFilterChange}
+                >
+                    <SelectTrigger id="filter-assigned-member" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value={FILTER_ALL}>Todos los responsables</SelectItem>
+                        {members?.map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                                {m.user.name}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
         </div>
     );
 }
@@ -695,11 +759,13 @@ function WasteRequestsTable({
     requests,
     wasteTypesName,
     onOpenDetail,
+    onAssign,
     emptyMessage,
 }: {
     requests: WasteRequest[];
     wasteTypesName: (wr: WasteRequest) => string;
     onOpenDetail: (wr: WasteRequest) => void;
+    onAssign: (wr: WasteRequest) => void;
     emptyMessage: string;
 }) {
     const { can } = usePermissions();
@@ -746,6 +812,15 @@ function WasteRequestsTable({
                 ),
             },
             {
+                id: 'assignedMember',
+                header: 'Responsable',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">
+                        {row.original.assignedMember?.user.name ?? '—'}
+                    </span>
+                ),
+            },
+            {
                 accessorKey: 'submittedAt',
                 header: 'Creada',
                 cell: ({ row }) => new Date(row.original.submittedAt).toLocaleDateString('es-CO'),
@@ -765,11 +840,32 @@ function WasteRequestsTable({
                                 <span className="sr-only">Ver detalle</span>
                             </Button>
                         )}
+                        {can('wasteRequest', 'assignMember') && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => onAssign(row.original)}
+                            >
+                                <UserRound />
+                                <span className="sr-only">Asignar responsable</span>
+                            </Button>
+                        )}
+                        {can('wasteRequest', 'update') && (
+                            <Button variant="ghost" size="icon-sm" asChild>
+                                <Link
+                                    to="/waste-requests/$id/edit"
+                                    params={{ id: row.original.id }}
+                                >
+                                    <Pencil />
+                                    <span className="sr-only">Editar solicitud</span>
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                 ),
             },
         ];
-    }, [can, wasteTypesName, onOpenDetail]);
+    }, [can, wasteTypesName, onOpenDetail, onAssign]);
 
     return (
         <DataTable
@@ -801,6 +897,16 @@ function WasteRequestFlags({
                 {wr.clientId ? 'Existente' : 'Nuevo'}
             </Badge>
             {wr.carteraHasOverdue === true && <Badge variant="destructive">Cartera</Badge>}
+            {wr.carteraOverdueApproved && (
+                <Badge variant="outline" className="border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                    Aprobada con cartera
+                </Badge>
+            )}
+            {wr.assignedMember && (
+                <Badge variant="outline" className="border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-400">
+                    Asignada a {wr.assignedMember.user.name}
+                </Badge>
+            )}
             {wr.docsPendientes && <Badge variant="destructive">Docs pendientes</Badge>}
             {wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && (
                 <Badge variant="secondary">Pendiente de programación</Badge>
@@ -830,10 +936,17 @@ function WasteRequestDetail({
     const [carteraDecision, setCarteraDecision] = useState<CarteraDecision['decision'] | null>(
         null,
     );
+    const [editMode, setEditMode] = useState(false);
+    const [showAssigneeForm, setShowAssigneeForm] = useState(false);
 
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
         queryFn: () => apiClient.get<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
+    });
+
+    const { data: members } = useQuery({
+        queryKey: ['members'],
+        queryFn: () => apiClient.get<Member[]>('/api/members'),
     });
 
     const documentsQueryKey = ['waste-request-documents', wasteRequestId];
@@ -953,7 +1066,8 @@ function WasteRequestDetail({
         canChangeStatus ||
         canRevalidateClient ||
         canDecideCartera ||
-        can('wasteRequest', 'delete');
+        can('wasteRequest', 'delete') ||
+        can('wasteRequest', 'assignMember');
 
     return (
         <>
@@ -969,7 +1083,18 @@ function WasteRequestDetail({
                             className="flex flex-col items-start gap-1"
                         />
                     </div>
-                    {hasAnyAction && (
+                    <div className="flex items-center gap-2">
+                        {can('wasteRequest', 'update') && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setEditMode((v) => !v)}
+                            >
+                                {editMode ? <Eye /> : <Pencil />}
+                                {editMode ? 'Ver detalle' : 'Editar'}
+                            </Button>
+                        )}
+                        {hasAnyAction && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button size="sm" variant="outline">
@@ -1002,6 +1127,12 @@ function WasteRequestDetail({
                                         {revalidate.isPending ? 'Revalidando…' : 'Revalidar cliente'}
                                     </DropdownMenuItem>
                                 )}
+                                {can('wasteRequest', 'assignMember') && (
+                                    <DropdownMenuItem onSelect={() => setShowAssigneeForm(true)}>
+                                        <UserRound />
+                                        Asignar responsable
+                                    </DropdownMenuItem>
+                                )}
                                 {canDecideCartera && (
                                     <>
                                         <DropdownMenuSeparator />
@@ -1031,6 +1162,7 @@ function WasteRequestDetail({
                             </DropdownMenuContent>
                         </DropdownMenu>
                     )}
+                    </div>
                 </div>
             </SheetHeader>
 
@@ -1091,9 +1223,49 @@ function WasteRequestDetail({
                 </DialogContent>
             </Dialog>
 
-            <div className="flex flex-col gap-6 px-4 pb-6">
+            <Dialog open={showAssigneeForm} onOpenChange={setShowAssigneeForm}>
+                <DialogContent>
+                    <WasteRequestAssigneeForm
+                        wasteRequest={wasteRequest}
+                        members={members ?? []}
+                        onDone={() => setShowAssigneeForm(false)}
+                    />
+                </DialogContent>
+            </Dialog>
+
+            {editMode && can('wasteRequest', 'update') ? (
+                <div className="px-4 pb-6">
+                    <WasteRequestEditForm
+                        key={String(wasteRequest.updatedAt)}
+                        chrome="dialog"
+                        wasteRequestId={wasteRequestId}
+                        wasteRequest={wasteRequest}
+                        onDone={() => setEditMode(false)}
+                    />
+                </div>
+            ) : (
+                <div className="flex flex-col gap-6 px-4 pb-6">
                 <DetailSection title="Solicitante">
                     <DetailRow label="Tipo de cliente" value={wasteRequest.clientId ? 'Existente' : 'Nuevo'} />
+                    <div className="flex items-center justify-between gap-4 text-sm">
+                        <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground">Responsable</span>
+                            {can('wasteRequest', 'assignMember') && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 gap-1 px-2 text-xs"
+                                    onClick={() => setShowAssigneeForm(true)}
+                                >
+                                    <UserRound className="size-3.5" />
+                                    {wasteRequest.assignedMember ? 'Cambiar' : 'Asignar'}
+                                </Button>
+                            )}
+                        </div>
+                        <span className="text-right font-medium text-foreground">
+                            {wasteRequest.assignedMember?.user.name ?? 'Sin asignar'}
+                        </span>
+                    </div>
                     <DetailRow label="Tipo de documento" value={nameById(documentTypes.data, wasteRequest.requesterDocumentTypeId)} />
                     {documentTypes.data?.find((d) => d.id === wasteRequest.requesterDocumentTypeId)?.code ===
                         NIT_DOCUMENT_TYPE_CODE && (
@@ -1206,6 +1378,9 @@ function WasteRequestDetail({
                 {wasteRequest.carteraHasOverdue !== null && (
                     <DetailSection title="Cartera">
                         <DetailRow label="Cartera vencida" value={wasteRequest.carteraHasOverdue ? 'Sí' : 'No'} />
+                        {wasteRequest.carteraOverdueApproved && (
+                            <DetailRow label="Aprobada pese a cartera" value="Sí" />
+                        )}
                     </DetailSection>
                 )}
 
@@ -1277,7 +1452,8 @@ function WasteRequestDetail({
                         </a>
                     ))}
                 </DetailSection>
-            </div>
+                </div>
+            )}
         </>
     );
 }

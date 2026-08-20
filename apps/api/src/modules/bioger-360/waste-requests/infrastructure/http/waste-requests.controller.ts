@@ -27,11 +27,13 @@ import { WasteRequestDraftsService } from '../../application/waste-request-draft
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
 import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.repository.port';
 import {
+  AssignWasteRequestMemberDto,
   CarteraDecisionDto,
   CreateWasteRequestDraftDto,
   CreateWasteRequestDto,
   GenerateQuoteDto,
   ScheduleWasteRequestDto,
+  UpdateWasteRequestDto,
   UpdateWasteRequestStatusDto,
   WasteRequestPrecheckDto,
 } from './dto/create-waste-request.dto';
@@ -159,6 +161,7 @@ export class WasteRequestsController {
     @Query('treatmentId') treatmentId?: string,
     @Query('wasteTypeId') wasteTypeId?: string,
     @Query('clientStatus') clientStatus?: WasteRequestClientStatus,
+    @Query('assignedMemberId') assignedMemberId?: string,
   ) {
     return this.wasteRequestsService.findAll(
       session.session.activeOrganizationId!,
@@ -170,6 +173,7 @@ export class WasteRequestsController {
       treatmentId,
       wasteTypeId,
       clientStatus,
+      assignedMemberId,
     );
   }
 
@@ -214,6 +218,21 @@ export class WasteRequestsController {
     return this.wasteRequestsService.findOne(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id')
+  update(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: UpdateWasteRequestDto,
+  ) {
+    return this.wasteRequestsService.update(
+      session.session.activeOrganizationId!,
+      id,
+      dto,
     );
   }
 
@@ -295,6 +314,22 @@ export class WasteRequestsController {
     @Body() dto: UpdateWasteRequestStatusDto,
   ) {
     return this.wasteRequestsService.changeStatus(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['assignMember'] } })
+  @Patch(':id/assignee')
+  assignMember(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: AssignWasteRequestMemberDto,
+  ) {
+    return this.wasteRequestsService.assignMember(
       id,
       session.session.activeOrganizationId!,
       dto,

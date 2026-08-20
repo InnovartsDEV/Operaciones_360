@@ -11,11 +11,13 @@ import {
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
+  type AssignWasteRequestMember,
   type CarteraDecision,
   type ClientRespondWasteRequest,
   type CreateWasteRequest,
   type GenerateQuote,
   type ScheduleWasteRequest,
+  type UpdateWasteRequest,
   type UpdateWasteRequestStatus,
   type WasteRequestPrecheckResult,
   type WasteTypeCatalog,
@@ -241,6 +243,57 @@ export class WasteRequestsService {
     return this.persist(organizationId, channel, dto, cartera, draft.id);
   }
 
+  async update(
+    organizationId: string,
+    id: string,
+    dto: UpdateWasteRequest,
+  ): Promise<WasteRequest> {
+    await this.assertRutRule(organizationId, dto);
+
+    const existing = await this.wasteRequestRepository.findById(id);
+    if (!existing || existing.organizationId !== organizationId) {
+      throw new NotFoundException('Waste request not found');
+    }
+
+    const items: WasteRequestItemToCreate[] = [];
+    for (const item of dto.items) {
+      const tariffValue = await this.resolveTariffValue(
+        organizationId,
+        existing.clientId,
+        item.tariffId,
+        item.treatmentId,
+      );
+      const disposalSiteId = await this.resolveDisposalSiteId(
+        organizationId,
+        item.wasteTypeId,
+        item.disposalSiteId,
+      );
+      const treatmentId = await this.resolveTreatmentId(
+        organizationId,
+        item.wasteTypeId,
+        item.treatmentId,
+      );
+      items.push({
+        ...item,
+        tariffId: item.tariffId ?? null,
+        treatmentId,
+        disposalSiteId,
+        tariffValue,
+      });
+    }
+
+    const tariffValue = items.reduce(
+      (sum, item) => sum + (item.tariffValue ?? 0),
+      0,
+    );
+
+    return this.wasteRequestRepository.update(id, {
+      ...dto,
+      items,
+      tariffValue: tariffValue > 0 ? tariffValue : null,
+    });
+  }
+
   private async persist(
     organizationId: string,
     channel: 'PUBLIC' | 'INTERNAL',
@@ -429,6 +482,7 @@ export class WasteRequestsService {
     treatmentId?: string,
     wasteTypeId?: string,
     clientStatus?: WasteRequestClientStatus,
+    assignedMemberId?: string,
   ) {
     const page = await this.wasteRequestRepository.findAll(organizationId, {
       status,
@@ -437,6 +491,7 @@ export class WasteRequestsService {
       treatmentId,
       wasteTypeId,
       clientStatus,
+      assignedMemberId,
       limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
       offset: offset ?? 0,
     });
@@ -652,11 +707,23 @@ export class WasteRequestsService {
       );
     }
 
+    const approvingOverdueCarteraToQuote =
+      dto.status === 'PENDIENTE_COTIZACION' &&
+      wasteRequest.carteraHasOverdue === true;
+    if (approvingOverdueCarteraToQuote && !dto.reason?.trim()) {
+      throw new BadRequestException(
+        'Debe indicar un motivo al aprobar la cotización de un cliente con cartera vencida en Siesa.',
+      );
+    }
+
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: dto.status,
       statusReason: dto.reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
+      ...(approvingOverdueCarteraToQuote
+        ? { carteraOverdueApproved: true }
+        : {}),
       ...(dto.status === 'CERRADA'
         ? {
             closureReason:
@@ -734,13 +801,41 @@ export class WasteRequestsService {
     }
 
     return this.wasteRequestRepository.updateStatus(id, {
-      status: dto.decision === 'APROBAR' ? 'PENDIENTE' : 'CERRADA',
+      status: dto.decision === 'APROBAR' ? 'PENDIENTE_COTIZACION' : 'CERRADA',
       statusReason: dto.reason.trim(),
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
-      ...(dto.decision === 'RECHAZAR'
-        ? { closureReason: 'RECHAZADA' as const }
-        : {}),
+      ...(dto.decision === 'APROBAR'
+        ? { carteraOverdueApproved: true }
+        : { closureReason: 'RECHAZADA' as const }),
+    });
+  }
+
+  async assignMember(
+    id: string,
+    organizationId: string,
+    dto: AssignWasteRequestMember,
+    actorUserId: string | null,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+
+    if (dto.assignedMemberId) {
+      const member = await this.prisma.member.findUnique({
+        where: { id: dto.assignedMemberId },
+      });
+      if (!member || member.organizationId !== organizationId) {
+        throw new BadRequestException(
+          'El miembro asignado no pertenece a esta organización.',
+        );
+      }
+    }
+
+    return this.wasteRequestRepository.updateStatus(id, {
+      status: wasteRequest.status,
+      statusReason: wasteRequest.statusReason,
+      statusChangedAt: new Date(),
+      statusChangedBy: actorUserId,
+      assignedMemberId: dto.assignedMemberId ?? null,
     });
   }
 

@@ -169,7 +169,8 @@ model Member {
   areaId String? @map("area_id")
   area   Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
 
-  assignedClients Client[]
+  assignedClients        Client[]
+  assignedWasteRequests  WasteRequest[]
 
   @@unique([organizationId, userId])
   @@index([organizationId])
@@ -547,8 +548,12 @@ model WasteRequest {
   clientId String? @map("client_id")
   client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
-  carteraHasOverdue Boolean?  @map("cartera_has_overdue")
-  carteraCheckedAt  DateTime? @map("cartera_checked_at")
+  carteraHasOverdue      Boolean?  @map("cartera_has_overdue")
+  carteraCheckedAt       DateTime? @map("cartera_checked_at")
+  carteraOverdueApproved Boolean   @default(false) @map("cartera_overdue_approved")
+
+  assignedMemberId String?  @map("assigned_member_id")
+  assignedMember   Member?  @relation(fields: [assignedMemberId], references: [id], onDelete: SetNull)
 
   pendienteDeProgramacion Boolean                    @default(false) @map("pendiente_de_programacion")
   closureReason           WasteRequestClosureReason? @map("closure_reason")
@@ -577,6 +582,7 @@ model WasteRequest {
   @@index([organizationId])
   @@index([status])
   @@index([clientId])
+  @@index([assignedMemberId])
   @@index([scheduledVehicleId])
   @@map("waste_requests")
 }

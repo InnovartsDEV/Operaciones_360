@@ -1,12 +1,45 @@
 import { createAuthClient } from 'better-auth/react';
 import { twoFactorClient, usernameClient, adminClient, organizationClient } from 'better-auth/client/plugins';
 import { ac, adminRole, memberRole, globalAc, superadminRole, clientRole } from './access-control';
+import { translateApiMessage } from './i18n-errors';
+
+
+async function authFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const response = await fetch(input, init);
+    if (!response.ok) {
+        try {
+            const clone = response.clone();
+            const body = (await clone.json()) as {
+                code?: string;
+                message?: string;
+                status?: number;
+            } & Record<string, unknown>;
+            if (body && typeof body === 'object' && (body.message || body.code)) {
+                const translated = translateApiMessage(body.message, {
+                    code: body.code,
+                    status: body.status ?? response.status,
+                });
+                if (translated !== body.message) {
+                    return new Response(JSON.stringify({ ...body, message: translated }), {
+                        status: response.status,
+                        statusText: response.statusText,
+                        headers: response.headers,
+                    });
+                }
+            }
+        } catch {
+            // Respuesta no JSON o sin body: devolvemos la original tal cual.
+        }
+    }
+    return response;
+}
 
 export const authClient = createAuthClient({
     baseURL: import.meta.env.VITE_API_URL,
     basePath: '/api/auth',
     fetchOptions: {
         credentials: 'include',
+        customFetchImpl: authFetch,
     },
     plugins: [
         twoFactorClient({

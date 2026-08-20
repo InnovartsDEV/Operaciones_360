@@ -48,7 +48,8 @@ export function WasteRequestStatusForm({
     const reasonRequired =
         wasteRequest.status === 'BLOQUEADA' ||
         (wasteRequest.status === 'CERRADA' && wasteRequest.closureReason === 'RECHAZADA') ||
-        status === 'CERRADA';
+        status === 'CERRADA' ||
+        (status === 'PENDIENTE_COTIZACION' && wasteRequest.carteraHasOverdue === true);
 
     const save = useMutation({
         mutationFn: () => {

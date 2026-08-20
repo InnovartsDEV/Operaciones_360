@@ -1,3 +1,5 @@
+import { translateApiMessage, translateIssueList } from './i18n-errors';
+
 type ApiEnvelope<T> = {
     success: boolean;
     statusCode: number;
@@ -23,6 +25,18 @@ function redirectToLoginOnSessionExpired(statusCode: number) {
     window.location.href = '/login';
 }
 
+function resolveErrorMessage(envelope: ApiEnvelope<unknown>, fallbackStatus: number): string {
+    const generic = /^(validation failed|bad request|invalid input)$/i.test(
+        (envelope.message ?? '').trim(),
+    );
+    if (generic && Array.isArray(envelope.error) && envelope.error.length > 0) {
+        return translateIssueList(envelope.error);
+    }
+    const raw = envelope.message
+        ?? (Array.isArray(envelope.error) ? envelope.error.join(', ') : envelope.error);
+    return translateApiMessage(raw, { status: envelope.statusCode ?? fallbackStatus });
+}
+
 async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
     const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
         ...init,
@@ -36,8 +50,7 @@ async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<Api
     const body = (await response.json()) as ApiEnvelope<T>;
 
     if (!response.ok || !body.success) {
-        const errorText = Array.isArray(body.error) ? body.error.join(', ') : body.error;
-        const message = body.message ?? errorText ?? 'Ocurrió un error.';
+        const message = resolveErrorMessage(body, response.status);
         const statusCode = body.statusCode ?? response.status;
         redirectToLoginOnSessionExpired(statusCode);
         throw new ApiError(message, statusCode);
@@ -64,8 +77,7 @@ async function requestForm<T>(
     });
     const body = (await response.json()) as ApiEnvelope<T>;
     if (!response.ok || !body.success) {
-        const errorText = Array.isArray(body.error) ? body.error.join(', ') : body.error;
-        const message = body.message ?? errorText ?? 'Ocurrió un error.';
+        const message = resolveErrorMessage(body, response.status);
         const statusCode = body.statusCode ?? response.status;
         redirectToLoginOnSessionExpired(statusCode);
         throw new ApiError(message, statusCode);

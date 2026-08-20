@@ -400,7 +400,7 @@ export function WasteDetailStep({
                                 <SelectTrigger id="wrw-pickup-department" className="w-full">
                                     <SelectValue placeholder="Selecciona" />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent position="popper" sideOffset={4}>
                                     {COLOMBIA_DEPARTMENTS.map((department) => (
                                         <SelectItem key={department} value={department}>
                                             {department}
@@ -419,7 +419,7 @@ export function WasteDetailStep({
                                 <SelectTrigger id="wrw-pickup-city" className="w-full">
                                     <SelectValue placeholder="Selecciona un departamento primero" />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent position="popper" sideOffset={4}>
                                     {getCitiesByDepartment(form.pickupDepartment).map((city) => (
                                         <SelectItem key={city} value={city}>
                                             {city}
@@ -470,7 +470,7 @@ export function WasteDetailStep({
                         </div>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label>Días de la semana</Label>
-                            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                            <div className="flex flex-wrap gap-1.5">
                                 {WEEKDAYS.map((day) => {
                                     const active = form.pickupWeekdays.includes(day.code);
                                     return (

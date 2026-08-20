@@ -21,14 +21,30 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
       const res = exceptionResponse as {
         message?: string | string[];
-        error?: string;
+        error?: string | string[];
       };
+      error = res.error;
+
       if (Array.isArray(res.message)) {
         message = res.message.join(', ');
       } else if (typeof res.message === 'string') {
-        message = res.message;
+        const genericMessage =
+          !res.message.trim() ||
+          /^(validation failed|bad request|invalid input)$/i.test(
+            res.message.trim(),
+          );
+        if (
+          genericMessage &&
+          Array.isArray(res.error) &&
+          res.error.length > 0
+        ) {
+          message = res.error.join(', ');
+        } else {
+          message = res.message;
+        }
+      } else if (Array.isArray(res.error) && res.error.length > 0) {
+        message = res.error.join(', ');
       }
-      error = res.error;
     }
 
     const apiResponse = ApiResponseDto.fail(message, error, status);

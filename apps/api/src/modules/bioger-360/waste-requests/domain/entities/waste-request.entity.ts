@@ -52,6 +52,12 @@ export interface WasteRequest {
   tariffValue: number | null;
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
+  carteraOverdueApproved: boolean;
+  assignedMemberId: string | null;
+  assignedMember: {
+    id: string;
+    user: { name: string; email: string | null };
+  } | null;
   pendienteDeProgramacion: boolean;
   closureReason: WasteRequestClosureReason | null;
   quotedValue: number | null;

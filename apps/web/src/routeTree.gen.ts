@@ -47,6 +47,7 @@ import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.n
 import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
 import { Route as DisposalSitesDisposalSiteIdEditRouteImport } from './routes/disposal-sites_.$disposalSiteId.edit'
 import { Route as FixedRoutesFixedRouteIdEditRouteImport } from './routes/fixed-routes_.$fixedRouteId.edit'
+import { Route as WasteRequestsIdEditRouteImport } from './routes/waste-requests_.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -240,6 +241,11 @@ const FixedRoutesFixedRouteIdEditRoute =
     path: '/fixed-routes/$fixedRouteId/edit',
     getParentRoute: () => rootRouteImport,
   } as any)
+const WasteRequestsIdEditRoute = WasteRequestsIdEditRouteImport.update({
+  id: '/waste-requests_/$id/edit',
+  path: '/waste-requests/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -280,6 +286,7 @@ export interface FileRoutesByFullPath {
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
+  '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -320,6 +327,7 @@ export interface FileRoutesByTo {
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
+  '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -361,6 +369,7 @@ export interface FileRoutesById {
   '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
   '/disposal-sites_/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes_/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
+  '/waste-requests_/$id/edit': typeof WasteRequestsIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -403,6 +412,7 @@ export interface FileRouteTypes {
     | '/waste-requests/settings'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
+    | '/waste-requests/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -443,6 +453,7 @@ export interface FileRouteTypes {
     | '/waste-requests/settings'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
+    | '/waste-requests/$id/edit'
   id:
     | '__root__'
     | '/'
@@ -483,6 +494,7 @@ export interface FileRouteTypes {
     | '/waste-requests_/settings'
     | '/disposal-sites_/$disposalSiteId/edit'
     | '/fixed-routes_/$fixedRouteId/edit'
+    | '/waste-requests_/$id/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -524,6 +536,7 @@ export interface RootRouteChildren {
   WasteRequestsSettingsRoute: typeof WasteRequestsSettingsRoute
   DisposalSitesDisposalSiteIdEditRoute: typeof DisposalSitesDisposalSiteIdEditRoute
   FixedRoutesFixedRouteIdEditRoute: typeof FixedRoutesFixedRouteIdEditRoute
+  WasteRequestsIdEditRoute: typeof WasteRequestsIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -794,6 +807,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FixedRoutesFixedRouteIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/waste-requests_/$id/edit': {
+      id: '/waste-requests_/$id/edit'
+      path: '/waste-requests/$id/edit'
+      fullPath: '/waste-requests/$id/edit'
+      preLoaderRoute: typeof WasteRequestsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -836,6 +856,7 @@ const rootRouteChildren: RootRouteChildren = {
   WasteRequestsSettingsRoute: WasteRequestsSettingsRoute,
   DisposalSitesDisposalSiteIdEditRoute: DisposalSitesDisposalSiteIdEditRoute,
   FixedRoutesFixedRouteIdEditRoute: FixedRoutesFixedRouteIdEditRoute,
+  WasteRequestsIdEditRoute: WasteRequestsIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
