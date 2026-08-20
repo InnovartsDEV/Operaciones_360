@@ -20,6 +20,10 @@ export interface AiToolContext {
   headers: HeadersInit;
 }
 
+export interface AiToolCollection {
+  all(): AiTool[];
+}
+
 export type LLmStreamEvent =
   | { type: 'token'; content: string }
   | { type: 'tool-call'; name: string; args: Record<string, unknown> }

@@ -1,0 +1,564 @@
+import { Injectable } from '@nestjs/common';
+import type { WasteRequestStatus } from '@prisma/client';
+import type {
+  AiTool,
+  AiToolCollection,
+  AiToolContext,
+} from '../../domain/models/chat.types';
+import { WasteRequestsService } from '../../../bioger-360/waste-requests/application/waste-requests.service';
+import { WasteRequestCatalogsService } from '../../../bioger-360/waste-requests/application/waste-request-catalogs.service';
+import { PermissionGate } from './permission-gate';
+
+const WASTE_REQUEST_STATUSES = [
+  'PENDIENTE',
+  'BLOQUEADA',
+  'PENDIENTE_COTIZACION',
+  'COTIZADA',
+  'PROGRAMADA',
+  'CERRADA',
+];
+
+const CSV_PREVIEW_LIMIT = 8000;
+
+@Injectable()
+export class WasteRequestTools implements AiToolCollection {
+  constructor(
+    private readonly wasteRequestsService: WasteRequestsService,
+    private readonly catalogsService: WasteRequestCatalogsService,
+    private readonly permissionGate: PermissionGate,
+  ) {}
+
+  private actorId(ctx: AiToolContext): string | null {
+    return ctx.session.user?.id ?? null;
+  }
+
+  private readonly tools: AiTool[] = [
+    {
+      name: 'listar_solicitudes',
+      description:
+        'Lista las solicitudes de recolección de residuos de la organización activa con su folio, estado, solicitante, valor de tarifa y fecha. Requiere el permiso wasteRequest:read. Parámetros opcionales: estado, busqueda, clienteId, tratamientoId, tipoResiduoId, limite y desplazamiento.',
+      parameters: {
+        type: 'object',
+        properties: {
+          estado: {
+            type: 'string',
+            enum: WASTE_REQUEST_STATUSES,
+            description: 'Filtrar por estado de la solicitud',
+          },
+          busqueda: {
+            type: 'string',
+            description: 'Texto a buscar en folio, nombre o documento',
+          },
+          clienteId: { type: 'string', description: 'Filtrar por cliente' },
+          tratamientoId: {
+            type: 'string',
+            description: 'Filtrar por tratamiento',
+          },
+          tipoResiduoId: {
+            type: 'string',
+            description: 'Filtrar por tipo de residuo',
+          },
+          limite: {
+            type: 'number',
+            description: 'Máximo de solicitudes a devolver (máximo 100)',
+          },
+          desplazamiento: {
+            type: 'number',
+            description: 'Número de resultados a saltar para paginar',
+          },
+        },
+        additionalProperties: false,
+      },
+      execute: async (
+        args: {
+          estado?: WasteRequestStatus;
+          busqueda?: string;
+          clienteId?: string;
+          tratamientoId?: string;
+          tipoResiduoId?: string;
+          limite?: number;
+          desplazamiento?: number;
+        },
+        ctx,
+      ) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['read'],
+        });
+        const page = await this.wasteRequestsService.findAll(
+          ctx.organizationId,
+          args.estado,
+          args.busqueda,
+          args.limite,
+          args.desplazamiento,
+          args.clienteId,
+          args.tratamientoId,
+          args.tipoResiduoId,
+        );
+        return {
+          total: page.total,
+          solicitudes: page.items.map((wr) => ({
+            id: wr.id,
+            folio: wr.folio,
+            estado: wr.status,
+            canal: wr.channel,
+            solicitante: wr.requesterName,
+            documento: wr.requesterDocumentNumber,
+            email: wr.requesterEmail,
+            clienteId: wr.clientId,
+            valorTarifa: wr.tariffValue,
+            valorCotizado: wr.quotedValue,
+            carteraPendiente: wr.carteraHasOverdue,
+            documentosPendientes: wr.docsPendientes,
+            motivoEstado: wr.statusReason,
+            fechaSolicitud: wr.submittedAt,
+          })),
+        };
+      },
+    },
+    {
+      name: 'detalle_solicitud',
+      description:
+        'Devuelve el detalle completo de una solicitud de residuos por su id: solicitante, residuos solicitados, condiciones de recolección, cotización, programación y trazabilidad del último cambio de estado. Requiere el permiso wasteRequest:read.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Id de la solicitud' },
+        },
+        required: ['id'],
+        additionalProperties: false,
+      },
+      execute: async (args: { id: string }, ctx) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['read'],
+        });
+        const wr = await this.wasteRequestsService.findOne(
+          args.id,
+          ctx.organizationId,
+        );
+        return {
+          id: wr.id,
+          folio: wr.folio,
+          estado: wr.status,
+          canal: wr.channel,
+          motivoEstado: wr.statusReason,
+          motivoCierre: wr.closureReason,
+          solicitante: {
+            nombre: wr.requesterName,
+            documento: wr.requesterDocumentNumber,
+            rut: wr.requesterRut,
+            email: wr.requesterEmail,
+            telefono: wr.requesterPhone,
+          },
+          clienteId: wr.clientId,
+          residuos: wr.items.map((i) => ({
+            tipoResiduoId: i.wasteTypeId,
+            cantidadAproximada: i.approximateQuantity,
+            unidadMedidaId: i.measurementUnitId,
+            tarifaId: i.tariffId,
+            valorTarifa: i.tariffValue,
+            tratamientoId: i.treatmentId,
+            parqueDisposicionId: i.disposalSiteId,
+          })),
+          requiereTransporte: wr.requiresTransport,
+          recoleccion: {
+            direccion: wr.pickupAddress,
+            departamento: wr.pickupDepartment,
+            ciudad: wr.pickupCity,
+            frecuenciaId: wr.pickupFrequencyId,
+            fechaInicio: wr.pickupStartDate,
+            dias: wr.pickupWeekdays,
+          },
+          condicionPago: wr.paymentTerms,
+          valorTarifa: wr.tariffValue,
+          valorCotizado: wr.quotedValue,
+          observacionesCotizacion: wr.quoteObservations,
+          programacion: {
+            pendienteDeProgramacion: wr.pendienteDeProgramacion,
+            vehiculoId: wr.scheduledVehicleId,
+            conductor: wr.scheduledDriverName,
+            fechaRecoleccion: wr.scheduledPickupDate,
+          },
+          carteraPendiente: wr.carteraHasOverdue,
+          carteraRevisadaEl: wr.carteraCheckedAt,
+          documentosPendientes: wr.docsPendientes,
+          observaciones: wr.observations,
+          estadoCambiadoEl: wr.statusChangedAt,
+          estadoCambiadoPor: wr.statusChangedByName,
+          fechaSolicitud: wr.submittedAt,
+        };
+      },
+    },
+    {
+      name: 'listar_catalogos_solicitud',
+      description:
+        'Devuelve los catálogos necesarios para crear o interpretar una solicitud de residuos: tipos de documento, tipos de residuo, unidades de medida, frecuencias de recolección, tipos de vehículo y documentos requeridos, cada uno con su id, código y nombre. Requiere el permiso wasteRequest:read.',
+      parameters: null,
+      execute: async (_args, ctx) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['read'],
+        });
+        const catalogs = await this.catalogsService.forOrganization(
+          ctx.organizationId,
+        );
+        return Object.fromEntries(
+          Object.entries(catalogs).map(([key, parameters]) => [
+            key,
+            parameters.map((p) => ({
+              id: p.id,
+              codigo: p.code,
+              nombre: p.name,
+            })),
+          ]),
+        );
+      },
+    },
+    {
+      name: 'crear_solicitud',
+      description:
+        'Crea una solicitud interna de recolección de residuos para un cliente YA existente en Siesa. Requiere el permiso wasteRequest:create. Usa listar_catalogos_solicitud para resolver los ids de tipo de documento, tipo de residuo y unidad de medida antes de llamarla. No sirve para clientes nuevos ni cuando hay que adjuntar RUT: esos casos exigen el flujo de borrador con documentos desde la pantalla de solicitudes. Confirma todos los datos con el usuario antes de crearla.',
+      parameters: {
+        type: 'object',
+        properties: {
+          tipoDocumentoId: {
+            type: 'string',
+            description:
+              'Id del parámetro de tipo de documento del solicitante',
+          },
+          numeroDocumento: {
+            type: 'string',
+            description: 'Número de documento del solicitante',
+          },
+          nombre: { type: 'string', description: 'Nombre del solicitante' },
+          email: { type: 'string', description: 'Correo del solicitante' },
+          telefono: { type: 'string', description: 'Teléfono del solicitante' },
+          residuos: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                tipoResiduoId: {
+                  type: 'string',
+                  description: 'Id del parámetro de tipo de residuo',
+                },
+                cantidadAproximada: {
+                  type: 'number',
+                  description: 'Cantidad aproximada, mayor que cero',
+                },
+                unidadMedidaId: {
+                  type: 'string',
+                  description: 'Id del parámetro de unidad de medida',
+                },
+                tarifaId: { type: 'string', description: 'Id de la tarifa' },
+                tratamientoId: {
+                  type: 'string',
+                  description: 'Id del tratamiento',
+                },
+              },
+              required: [
+                'tipoResiduoId',
+                'cantidadAproximada',
+                'unidadMedidaId',
+              ],
+              additionalProperties: false,
+            },
+            description: 'Residuos incluidos en la solicitud, al menos uno',
+          },
+          requiereTransporte: {
+            type: 'boolean',
+            description:
+              'Si true, son obligatorios direccion, departamento, ciudad, frecuenciaId, fechaInicio y diasRecoleccion',
+          },
+          direccion: {
+            type: 'string',
+            description: 'Dirección de recolección',
+          },
+          departamento: {
+            type: 'string',
+            description: 'Departamento de recolección',
+          },
+          ciudad: {
+            type: 'string',
+            description:
+              'Ciudad de recolección, debe pertenecer al departamento indicado',
+          },
+          frecuenciaId: {
+            type: 'string',
+            description: 'Id del parámetro de frecuencia de recolección',
+          },
+          fechaInicio: {
+            type: 'string',
+            description: 'Fecha de inicio de recolección en formato AAAA-MM-DD',
+          },
+          diasRecoleccion: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Días de la semana para la recolección',
+          },
+          tipoVehiculoId: {
+            type: 'string',
+            description: 'Id del parámetro de tipo de vehículo, opcional',
+          },
+          observaciones: { type: 'string', description: 'Observaciones' },
+          condicionPago: {
+            type: 'string',
+            enum: ['CONTADO', 'CREDITO'],
+            description:
+              'Condición de pago. Con CREDITO hay que autorizar el estudio de crédito.',
+          },
+          autorizaEstudioCredito: {
+            type: 'boolean',
+            description:
+              'Obligatorio en true si la condición de pago es CREDITO',
+          },
+          aceptaTratamientoDatos: {
+            type: 'boolean',
+            description:
+              'Debe ser true. Confirma explícitamente con el usuario que el solicitante aceptó el Tratamiento de Datos Personales antes de enviarlo.',
+          },
+        },
+        required: [
+          'tipoDocumentoId',
+          'numeroDocumento',
+          'nombre',
+          'email',
+          'telefono',
+          'residuos',
+          'aceptaTratamientoDatos',
+        ],
+        additionalProperties: false,
+      },
+      execute: async (
+        args: {
+          tipoDocumentoId: string;
+          numeroDocumento: string;
+          nombre: string;
+          email: string;
+          telefono: string;
+          residuos: {
+            tipoResiduoId: string;
+            cantidadAproximada: number;
+            unidadMedidaId: string;
+            tarifaId?: string;
+            tratamientoId?: string;
+          }[];
+          requiereTransporte?: boolean;
+          direccion?: string;
+          departamento?: string;
+          ciudad?: string;
+          frecuenciaId?: string;
+          fechaInicio?: string;
+          diasRecoleccion?: string[];
+          tipoVehiculoId?: string;
+          observaciones?: string;
+          condicionPago?: 'CONTADO' | 'CREDITO';
+          autorizaEstudioCredito?: boolean;
+          aceptaTratamientoDatos: boolean;
+        },
+        ctx,
+      ) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['create'],
+        });
+        if (!args.aceptaTratamientoDatos) {
+          return {
+            error:
+              'No se puede crear la solicitud sin la aceptación del Tratamiento de Datos Personales por parte del solicitante.',
+          };
+        }
+        return this.wasteRequestsService.create(
+          ctx.organizationId,
+          'INTERNAL',
+          {
+            requesterDocumentTypeId: args.tipoDocumentoId,
+            requesterDocumentNumber: args.numeroDocumento,
+            requesterRut: null,
+            requesterName: args.nombre,
+            requesterEmail: args.email,
+            requesterPhone: args.telefono,
+            isPublicUtility: false,
+            nuapCode: null,
+            items: args.residuos.map((r) => ({
+              wasteTypeId: r.tipoResiduoId,
+              approximateQuantity: r.cantidadAproximada,
+              measurementUnitId: r.unidadMedidaId,
+              tariffId: r.tarifaId ?? null,
+              treatmentId: r.tratamientoId ?? null,
+              disposalSiteId: null,
+            })),
+            requiresTransport: args.requiereTransporte ?? false,
+            vehicleTypeId: args.tipoVehiculoId ?? null,
+            pickupAddress: args.direccion ?? null,
+            pickupDepartment: args.departamento ?? null,
+            pickupCity: args.ciudad ?? null,
+            pickupLat: null,
+            pickupLng: null,
+            pickupFrequencyId: args.frecuenciaId ?? null,
+            pickupStartDate: args.fechaInicio ?? null,
+            pickupWeekdays: args.diasRecoleccion ?? [],
+            observations: args.observaciones ?? null,
+            dataProcessingAccepted: true,
+            paymentTerms: args.condicionPago ?? 'CONTADO',
+            creditStudyAuthorized: args.autorizaEstudioCredito ?? false,
+          },
+        );
+      },
+    },
+    {
+      name: 'cambiar_estado_solicitud',
+      description:
+        'Cambia el estado de una solicitud de residuos. Requiere el permiso wasteRequest:update. Solo se permiten transiciones válidas: PENDIENTE→(BLOQUEADA, PENDIENTE_COTIZACION, CERRADA), BLOQUEADA→(PENDIENTE, CERRADA), PENDIENTE_COTIZACION→(PENDIENTE, COTIZADA, CERRADA), COTIZADA→CERRADA, PROGRAMADA→CERRADA, CERRADA→PENDIENTE_COTIZACION. COTIZADA y PROGRAMADA no son destinos manuales. El motivo es obligatorio al salir de BLOQUEADA, al reabrir una rechazada y al cerrar manualmente.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Id de la solicitud' },
+          estado: {
+            type: 'string',
+            enum: WASTE_REQUEST_STATUSES,
+            description: 'Nuevo estado',
+          },
+          motivo: {
+            type: 'string',
+            description: 'Motivo del cambio de estado',
+          },
+        },
+        required: ['id', 'estado'],
+        additionalProperties: false,
+      },
+      execute: async (
+        args: { id: string; estado: WasteRequestStatus; motivo?: string },
+        ctx,
+      ) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['update'],
+        });
+        return this.wasteRequestsService.changeStatus(
+          args.id,
+          ctx.organizationId,
+          { status: args.estado, reason: args.motivo },
+          this.actorId(ctx),
+        );
+      },
+    },
+    {
+      name: 'revalidar_cliente_solicitud',
+      description:
+        'Vuelve a consultar en Siesa el estado del cliente de una solicitud bloqueada pendiente de validación y actualiza su estado según el resultado. Requiere el permiso wasteRequest:validateClient. Solo aplica a solicitudes BLOQUEADA sin cliente asociado.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Id de la solicitud' },
+        },
+        required: ['id'],
+        additionalProperties: false,
+      },
+      execute: async (args: { id: string }, ctx) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['validateClient'],
+        });
+        return this.wasteRequestsService.revalidateClient(
+          args.id,
+          ctx.organizationId,
+          this.actorId(ctx),
+        );
+      },
+    },
+    {
+      name: 'decidir_cartera_solicitud',
+      description:
+        'Aprueba o rechaza una solicitud bloqueada por cartera pendiente. Requiere el permiso wasteRequest:decideCartera. APROBAR la pasa a PENDIENTE; RECHAZAR la cierra como rechazada. El motivo es obligatorio. Confirma la decisión con el usuario antes de ejecutarla.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Id de la solicitud' },
+          decision: {
+            type: 'string',
+            enum: ['APROBAR', 'RECHAZAR'],
+            description: 'Decisión sobre la cartera pendiente',
+          },
+          motivo: {
+            type: 'string',
+            description: 'Motivo de la decisión, obligatorio',
+          },
+        },
+        required: ['id', 'decision', 'motivo'],
+        additionalProperties: false,
+      },
+      execute: async (
+        args: { id: string; decision: 'APROBAR' | 'RECHAZAR'; motivo: string },
+        ctx,
+      ) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['decideCartera'],
+        });
+        return this.wasteRequestsService.decideCartera(
+          args.id,
+          ctx.organizationId,
+          { decision: args.decision, reason: args.motivo },
+          this.actorId(ctx),
+        );
+      },
+    },
+    {
+      name: 'exportar_solicitudes',
+      description:
+        'Genera el export CSV de solicitudes de residuos. Requiere el permiso wasteRequest:export. Devuelve una vista previa del CSV; si es muy largo se trunca, e indica al usuario que descargue el archivo completo desde la pantalla de solicitudes.',
+      parameters: {
+        type: 'object',
+        properties: {
+          estado: {
+            type: 'string',
+            enum: WASTE_REQUEST_STATUSES,
+            description: 'Filtrar por estado',
+          },
+          busqueda: {
+            type: 'string',
+            description: 'Texto a buscar en folio, nombre o documento',
+          },
+        },
+        additionalProperties: false,
+      },
+      execute: async (
+        args: { estado?: WasteRequestStatus; busqueda?: string },
+        ctx,
+      ) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['export'],
+        });
+        const csv = await this.wasteRequestsService.exportCsv(
+          ctx.organizationId,
+          args.estado,
+          args.busqueda,
+        );
+        const truncado = csv.length > CSV_PREVIEW_LIMIT;
+        return {
+          filas: Math.max(0, csv.split('\n').length - 1),
+          truncado,
+          csv: truncado ? csv.slice(0, CSV_PREVIEW_LIMIT) : csv,
+        };
+      },
+    },
+    {
+      name: 'eliminar_solicitud',
+      description:
+        'Elimina una solicitud de residuos. Requiere el permiso wasteRequest:delete. Acción destructiva: confirma con el usuario antes de usarla.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Id de la solicitud a eliminar' },
+        },
+        required: ['id'],
+        additionalProperties: false,
+      },
+      execute: async (args: { id: string }, ctx) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['delete'],
+        });
+        return this.wasteRequestsService.remove(args.id, ctx.organizationId);
+      },
+    },
+  ];
+
+  all(): AiTool[] {
+    return this.tools;
+  }
+}

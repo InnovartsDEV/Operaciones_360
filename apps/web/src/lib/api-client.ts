@@ -84,6 +84,7 @@ export const apiClient = {
     postForm: <T>(path: string, formData: FormData, headers?: Record<string, string>) =>
         requestForm<T>(path, formData, headers),
     patch: <T>(path: string, data?: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(data) }),
+    put: <T>(path: string, data?: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(data) }),
     delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
     patchWithMeta: async <T>(path: string, data?: unknown) => {
         const body = await requestEnvelope<T>(path, { method: 'PATCH', body: JSON.stringify(data) });

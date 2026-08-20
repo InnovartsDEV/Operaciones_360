@@ -1,8 +1,11 @@
-export type SidebarItemNode = { kind: 'item'; key: string };
-export type SidebarFolderNode = { kind: 'folder'; id: string; label: string; children: SidebarNode[] };
-export type SidebarNode = SidebarItemNode | SidebarFolderNode;
+import type {
+    SidebarFolderNode,
+    SidebarItemNode,
+    SidebarLayout,
+    SidebarNode,
+} from '@repo/shared';
 
-export type SidebarLayout = { nodes: SidebarNode[] };
+export type { SidebarFolderNode, SidebarItemNode, SidebarLayout, SidebarNode };
 
 type LayoutSourceGroup = { label: string; items: { to: string }[] };
 

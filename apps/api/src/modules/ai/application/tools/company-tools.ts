@@ -5,7 +5,7 @@ import {
   memberPermissions,
 } from '@repo/shared';
 import { adminRole, memberRole } from '../../../../lib/access-control';
-import type { AiTool, AiToolContext } from '../../domain/models/chat.types';
+import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
 import { MembersService } from '../../../members/application/members.service';
 import { AreasService } from '../../../areas/application/areas.service';
 import { RolesService } from '../../../roles/application/roles.service';
@@ -15,7 +15,7 @@ import { AuditLogService } from '../../../audit/application/audit-log.service';
 import { PermissionGate } from './permission-gate';
 
 @Injectable()
-export class CompanyTools {
+export class CompanyTools implements AiToolCollection {
   constructor(
     private readonly membersService: MembersService,
     private readonly areasService: AreasService,
@@ -316,17 +316,5 @@ export class CompanyTools {
 
   all(): AiTool[] {
     return this.tools;
-  }
-
-  async execute(
-    name: string,
-    args: Record<string, unknown>,
-    ctx: AiToolContext,
-  ): Promise<unknown> {
-    const tool = this.tools.find((t) => t.name === name);
-    if (!tool) {
-      return { error: `Herramienta desconocida: ${name}` };
-    }
-    return tool.execute(args, ctx);
   }
 }

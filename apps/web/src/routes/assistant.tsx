@@ -27,11 +27,87 @@ const TOOL_LABELS: Record<string, string> = {
     listar_parametros: 'Consultando parámetros…',
     listar_tipos_parametro: 'Consultando tipos de parámetro…',
     consultar_auditoria: 'Consultando auditoría…',
+
+    listar_zonas: 'Consultando zonas…',
+    detalle_zona: 'Consultando zona…',
+    crear_zona: 'Creando zona…',
+    actualizar_zona: 'Actualizando zona…',
+    eliminar_zona: 'Eliminando zona…',
+    cambiar_estado_zona: 'Cambiando estado de la zona…',
+
+    listar_basculas: 'Consultando básculas…',
+    detalle_bascula: 'Consultando báscula…',
+    crear_bascula: 'Creando báscula…',
+    actualizar_bascula: 'Actualizando báscula…',
+    eliminar_bascula: 'Eliminando báscula…',
+    cambiar_estado_bascula: 'Cambiando estado de la báscula…',
+
+    listar_parques_disposicion: 'Consultando parques de disposición…',
+    detalle_parque_disposicion: 'Consultando parque de disposición…',
+    listar_tipos_residuo_parque: 'Consultando tipos de residuo del parque…',
+    crear_parque_disposicion: 'Creando parque de disposición…',
+    actualizar_parque_disposicion: 'Actualizando parque de disposición…',
+    eliminar_parque_disposicion: 'Eliminando parque de disposición…',
+    cambiar_estado_parque_disposicion: 'Cambiando estado del parque…',
+    asignar_tipo_residuo_parque: 'Asignando tipo de residuo al parque…',
+    desasignar_tipo_residuo_parque: 'Quitando tipo de residuo del parque…',
+
+    listar_vehiculos: 'Consultando vehículos…',
+    detalle_vehiculo: 'Consultando vehículo…',
+    crear_vehiculo: 'Creando vehículo…',
+    actualizar_vehiculo: 'Actualizando vehículo…',
+    eliminar_vehiculo: 'Eliminando vehículo…',
+    cambiar_estado_vehiculo: 'Cambiando estado del vehículo…',
+
+    listar_rutas_fijas: 'Consultando rutas fijas…',
+    detalle_ruta_fija: 'Consultando ruta fija…',
+    crear_ruta_fija: 'Creando ruta fija…',
+    actualizar_ruta_fija: 'Actualizando ruta fija…',
+    eliminar_ruta_fija: 'Eliminando ruta fija…',
+    cambiar_estado_ruta_fija: 'Cambiando estado de la ruta…',
+    excluir_servicio_ruta: 'Excluyendo servicio de la ruta…',
+
+    listar_clientes: 'Consultando clientes…',
+    detalle_cliente: 'Consultando cliente…',
+    crear_cliente: 'Creando cliente…',
+    actualizar_cliente: 'Actualizando cliente…',
+    eliminar_cliente: 'Eliminando cliente…',
+    cambiar_estado_cliente: 'Cambiando estado del cliente…',
+
+    listar_tarifas: 'Consultando tarifas…',
+    detalle_tarifa: 'Consultando tarifa…',
+    listar_tarifas_cliente: 'Consultando tarifas del cliente…',
+    crear_tarifa: 'Creando tarifa…',
+    actualizar_tarifa: 'Actualizando tarifa…',
+    eliminar_tarifa: 'Eliminando tarifa…',
+    cambiar_estado_tarifa: 'Cambiando estado de la tarifa…',
+    asignar_tarifa_cliente: 'Asignando tarifa al cliente…',
+    desasignar_tarifa_cliente: 'Quitando tarifa del cliente…',
+
+    listar_tratamientos: 'Consultando tratamientos…',
+    detalle_tratamiento: 'Consultando tratamiento…',
+    crear_tratamiento: 'Creando tratamiento…',
+    actualizar_tratamiento: 'Actualizando tratamiento…',
+    eliminar_tratamiento: 'Eliminando tratamiento…',
+    cambiar_estado_tratamiento: 'Cambiando estado del tratamiento…',
+    asignar_tipo_residuo_tratamiento: 'Asignando tipo de residuo al tratamiento…',
+    desasignar_tipo_residuo_tratamiento: 'Quitando tipo de residuo del tratamiento…',
+
+    listar_solicitudes: 'Consultando solicitudes…',
+    detalle_solicitud: 'Consultando solicitud…',
+    listar_catalogos_solicitud: 'Consultando catálogos de solicitudes…',
+    crear_solicitud: 'Creando solicitud…',
+    cambiar_estado_solicitud: 'Cambiando estado de la solicitud…',
+    revalidar_cliente_solicitud: 'Revalidando cliente en Siesa…',
+    decidir_cartera_solicitud: 'Registrando decisión de cartera…',
+    exportar_solicitudes: 'Generando export de solicitudes…',
+    eliminar_solicitud: 'Eliminando solicitud…',
 };
 
 const SUGGESTIONS = [
-    '¿Cuántos miembros tiene la organización?',
-    '¿Qué áreas existen?',
+    '¿Cuántas solicitudes están bloqueadas por cartera?',
+    '¿Qué vehículos activos no tienen ruta fija asignada?',
+    '¿Qué tarifas hay vigentes y a qué tratamiento aplican?',
     '¿Qué roles hay y qué permisos tiene cada uno?',
 ];
 
@@ -156,7 +232,8 @@ function AssistantPage() {
                                 <Sparkles className="size-8 text-primary" aria-hidden="true" />
                                 <p className="text-base font-semibold text-foreground">Preguntá lo que necesites</p>
                                 <p className="text-sm text-muted-foreground">
-                                    Consultá tus miembros, áreas, roles, permisos o parámetros de la organización.
+                                    Consultá y gestioná miembros, áreas, zonas, parques, básculas, vehículos, rutas,
+                                    clientes, tarifas, tratamientos y solicitudes de residuos.
                                 </p>
                                 <div className="mt-2 flex w-full flex-col gap-2">
                                     {SUGGESTIONS.map((suggestion) => (

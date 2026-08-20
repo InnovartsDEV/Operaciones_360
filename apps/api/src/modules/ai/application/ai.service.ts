@@ -10,14 +10,21 @@ import {
   type LLmPort,
   type ToolExecutor,
 } from '../domain/ports/llm.port';
-import { CompanyTools } from './tools/company-tools';
+import { ToolRegistry } from './tools/tool-registry';
 
 const SYSTEM_PROMPT = `Eres el asistente de IA de operations360, una plataforma de gestión operativa.
 Respondes SIEMPRE en español, de forma clara y concisa.
 
-Para responder sobre los datos de la organización (miembros, áreas, roles, permisos, parámetros o auditoría),
-usa EXCLUSIVAMENTE las herramientas disponibles. Nunca inventes, adivines ni asumas datos que no hayan
-devuelto las herramientas.
+Para responder sobre los datos de la organización (miembros, áreas, roles, permisos, parámetros, auditoría,
+zonas, básculas, parques de disposición, vehículos, rutas fijas, clientes, tarifas, tratamientos y
+solicitudes de residuos), usa EXCLUSIVAMENTE las herramientas disponibles. Nunca inventes, adivines ni
+asumas datos que no hayan devuelto las herramientas.
+
+Algunas herramientas modifican datos (crear, actualizar, eliminar, cambiar estado, asignar). Antes de
+ejecutar cualquiera de ellas, resume al usuario exactamente qué vas a hacer y espera su confirmación
+explícita. Nunca encadenes varias modificaciones sin confirmar cada una. Si te faltan datos obligatorios,
+pídelos en lugar de inventarlos, y usa primero las herramientas de consulta para resolver los ids que
+necesites.
 
 Si una herramienta devuelve un error de permisos, indícalo al usuario con claridad.
 Si no encuentras la información, dilo honestamente.
@@ -30,7 +37,7 @@ export class AiService {
 
   constructor(
     @Inject(LLM_PORT) private readonly llm: LLmPort,
-    private readonly companyTools: CompanyTools,
+    private readonly toolRegistry: ToolRegistry,
   ) {}
 
   async *chat(
@@ -44,11 +51,11 @@ export class AiService {
     }
 
     const ctx: AiToolContext = { organizationId, session, headers };
-    const tools = this.companyTools.all();
+    const tools = this.toolRegistry.all();
 
     const executeTool: ToolExecutor = async (name, args) => {
       try {
-        return await this.companyTools.execute(name, args, ctx);
+        return await this.toolRegistry.execute(name, args, ctx);
       } catch (error) {
         this.logger.error(`Tool '${name}' failed: ${(error as Error).message}`);
         return { error: (error as Error).message ?? 'Error interno' };

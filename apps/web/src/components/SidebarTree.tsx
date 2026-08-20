@@ -18,11 +18,10 @@ import {
     nodeId,
     renameFolderNode,
     resolveLayout,
-    writeStorage,
     type SidebarFolderNode,
-    type SidebarLayout,
     type SidebarNode,
 } from '../lib/sidebar-layout';
+import { usePersistedSidebarLayout } from '../lib/user-preferences';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -187,9 +186,12 @@ export function SidebarTree({ groups, pathname, canCustomize, userId }: {
     canCustomize: boolean;
     userId: string;
 }) {
-    // Seeded once at mount from storage; kept in sync with live permission/org
-    // changes by deriving `layout` below rather than re-resolving in an effect.
-    const [rawLayout, setRawLayout] = useState<SidebarLayout>(() => resolveLayout(userId, groups));
+    // Seeded from localStorage at mount, replaced by the server copy once
+    // `GET /api/me/preferences` resolves; every edit writes through to both.
+    // Kept in sync with live permission/org changes by deriving `layout` below.
+    const { layout: rawLayout, save } = usePersistedSidebarLayout(userId, () =>
+        resolveLayout(userId, groups),
+    );
     const layout = useMemo(() => mergeLayout(rawLayout, groups), [rawLayout, groups]);
 
     const defaultOpenByLabel = useMemo(() => new Map(groups.map((g) => [g.label, g.defaultOpen])), [groups]);
@@ -225,9 +227,7 @@ export function SidebarTree({ groups, pathname, canCustomize, userId }: {
     }, [groups]);
 
     function persist(nodes: SidebarNode[]) {
-        const next = { nodes };
-        setRawLayout(next);
-        writeStorage(userId, next);
+        save({ nodes });
     }
 
     function toggleEdit() {

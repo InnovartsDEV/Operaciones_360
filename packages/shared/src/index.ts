@@ -38,4 +38,5 @@ export * from './schemas/treatment';
 export * from './schemas/vehicle';
 export * from './schemas/fixed-route';
 export * from './schemas/organization-branding';
+export * from './schemas/user-preferences';
 export * from './access-control';

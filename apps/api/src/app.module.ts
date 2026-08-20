@@ -33,6 +33,7 @@ import { ClientPortalModule } from './modules/bioger-360/client-portal/client-po
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RouteSchedulingModule } from './modules/route-scheduling/route-scheduling.module';
+import { UserPreferencesModule } from './modules/user-preferences/user-preferences.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 
 @Module({
@@ -69,6 +70,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     SystemSettingsModule,
     AiModule,
     RouteSchedulingModule,
+    UserPreferencesModule,
   ],
   controllers: [MeController],
   providers: [],

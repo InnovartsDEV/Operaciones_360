@@ -77,6 +77,10 @@ import { ClientPortalModule } from '../client-portal/client-portal.module';
     },
     { provide: CARTERA_CHECK_PORT, useClass: LocalCarteraCheckAdapter },
   ],
-  exports: [WasteRequestsService, WasteRequestDocumentsService],
+  exports: [
+    WasteRequestsService,
+    WasteRequestDocumentsService,
+    WasteRequestCatalogsService,
+  ],
 })
 export class WasteRequestsModule {}
