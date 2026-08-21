@@ -505,10 +505,6 @@ enum WasteRequestStatus {
   COTIZADA
   PROGRAMADA
   CERRADA
-}
-
-enum WasteRequestClosureReason {
-  EJECUTADA
   RECHAZADA
 }
 
@@ -555,8 +551,7 @@ model WasteRequest {
   assignedMemberId String?  @map("assigned_member_id")
   assignedMember   Member?  @relation(fields: [assignedMemberId], references: [id], onDelete: SetNull)
 
-  pendienteDeProgramacion Boolean                    @default(false) @map("pendiente_de_programacion")
-  closureReason           WasteRequestClosureReason? @map("closure_reason")
+  pendienteDeProgramacion Boolean @default(false) @map("pendiente_de_programacion")
 
   quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
   quoteObservations String?  @map("quote_observations") @db.Text

@@ -1,8 +1,4 @@
-import type {
-  WasteRequestChannel,
-  WasteRequestClosureReason,
-  WasteRequestStatus,
-} from '@prisma/client';
+import type { WasteRequestChannel, WasteRequestStatus } from '@prisma/client';
 import type { CreateWasteRequest, UpdateWasteRequest } from '@repo/shared';
 import type { WasteRequest } from '../entities/waste-request.entity';
 
@@ -60,7 +56,6 @@ export type WasteRequestStatusUpdate = {
   carteraOverdueApproved?: boolean;
   assignedMemberId?: string | null;
   pendienteDeProgramacion?: boolean;
-  closureReason?: WasteRequestClosureReason | null;
   quotedValue?: number | null;
   quoteObservations?: string | null;
   scheduledVehicleId?: string | null;

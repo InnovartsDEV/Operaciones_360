@@ -26,9 +26,19 @@ export class ClientPortalController {
     return this.service.listMyRequests(session.user.id);
   }
 
+  @Get('waste-type-names')
+  wasteTypeNames(@Session() session: UserSession) {
+    return this.service.myWasteTypeNames(session.user.id);
+  }
+
   @Get('waste-requests/:id')
   one(@Session() session: UserSession, @Param('id') id: string) {
     return this.service.getMyRequest(session.user.id, id);
+  }
+
+  @Get('waste-requests/:id/catalogs')
+  catalogs(@Session() session: UserSession, @Param('id') id: string) {
+    return this.service.getMyRequestCatalogs(session.user.id, id);
   }
 
   @Get('waste-requests/:id/documents')

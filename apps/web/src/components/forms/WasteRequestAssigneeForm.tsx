@@ -1,21 +1,24 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Member, WasteRequest } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ChevronsUpDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
+import { cn } from '../../lib/utils';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../ui/select';
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from '../ui/command';
 
 export function WasteRequestAssigneeForm({
     wasteRequest,
@@ -28,6 +31,8 @@ export function WasteRequestAssigneeForm({
 }) {
     const queryClient = useQueryClient();
     const [memberId, setMemberId] = useState<string>(wasteRequest.assignedMemberId ?? '');
+    const [open, setOpen] = useState(false);
+    const selectedMember = members.find((m) => m.id === memberId);
 
     const save = useMutation({
         mutationFn: (assignedMemberId: string | null) =>
@@ -56,10 +61,10 @@ export function WasteRequestAssigneeForm({
     return (
         <>
             <DialogHeader>
-                <DialogTitle>Asignar responsable</DialogTitle>
+                <DialogTitle>Asignar comercial</DialogTitle>
                 <DialogDescription>
                     Folio {wasteRequest.folio} — asigna un miembro de la organización a esta
-                    solicitud. La asignación quedará registrada con tu usuario.
+                    solicitud. <br /> La asignación quedará registrada con tu usuario.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -67,24 +72,56 @@ export function WasteRequestAssigneeForm({
                     <Alert variant="destructive">
                         <AlertCircle />
                         <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo asignar el responsable.'}
+                            {(save.error as ApiError).message ?? 'No se pudo asignar el comercial.'}
                         </AlertDescription>
                     </Alert>
                 )}
                 <div className="grid gap-2">
-                    <Label htmlFor="wr-assignee">Responsable</Label>
-                    <Select value={memberId || undefined} onValueChange={setMemberId}>
-                        <SelectTrigger id="wr-assignee" className="w-full">
-                            <SelectValue placeholder="Selecciona un miembro" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {members.map((m) => (
-                                <SelectItem key={m.id} value={m.id}>
-                                    {m.user.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    <Label htmlFor="wr-assignee">Comercial</Label>
+                    <Popover open={open} onOpenChange={setOpen}>
+                        <PopoverTrigger asChild>
+                            <Button
+                                id="wr-assignee"
+                                type="button"
+                                variant="outline"
+                                role="combobox"
+                                aria-expanded={open}
+                                className={cn(
+                                    'w-full justify-between font-normal',
+                                    !selectedMember && 'text-muted-foreground',
+                                )}
+                            >
+                                {selectedMember?.user.name ?? 'Selecciona un miembro'}
+                                <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                            className="w-(--radix-popover-trigger-width) p-0"
+                            align="start"
+                        >
+                            <Command>
+                                <CommandInput placeholder="Buscar miembro…" />
+                                <CommandList>
+                                    <CommandEmpty>Sin resultados.</CommandEmpty>
+                                    <CommandGroup>
+                                        {members.map((m) => (
+                                            <CommandItem
+                                                key={m.id}
+                                                value={m.user.name}
+                                                data-checked={memberId === m.id ? 'true' : undefined}
+                                                onSelect={() => {
+                                                    setMemberId(m.id);
+                                                    setOpen(false);
+                                                }}
+                                            >
+                                                {m.user.name}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
                 </div>
                 <DialogFooter className="flex items-center justify-between gap-2 sm:justify-between">
                     <Button

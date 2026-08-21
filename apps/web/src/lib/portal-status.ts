@@ -1,0 +1,80 @@
+import type { WasteRequest, WasteRequestDocument, WasteRequestStatus } from '@repo/shared';
+import { AlertTriangle, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
+import type { WasteTypeNames } from './portal';
+
+export type LabeledRow = { label: string; value: string };
+
+export type StatusPresentation = {
+    icon: typeof Clock;
+    heading: string;
+    description: string;
+    tone: 'neutral' | 'amber' | 'primary' | 'destructive';
+};
+
+export type PortalDetailViewProps = {
+    wasteRequest: WasteRequest;
+    requests: WasteRequest[];
+    wasteTypeNames?: WasteTypeNames;
+    documents?: WasteRequestDocument[];
+    itemRows: LabeledRow[];
+    pickupRows: LabeledRow[];
+    quoteRows: LabeledRow[];
+    responding: boolean;
+    onAccept: () => void;
+    onReject: (reason: string) => void;
+};
+
+export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
+    neutral: 'bg-muted text-muted-foreground',
+    amber: 'bg-secondary/15 text-amber-700 dark:text-amber-400',
+    primary: 'bg-primary/15 text-primary',
+    destructive: 'bg-destructive/12 text-destructive',
+};
+
+export function statusPresentation(wasteRequest: WasteRequest): StatusPresentation {
+    const map: Record<WasteRequestStatus, StatusPresentation> = {
+        PENDIENTE: {
+            icon: Clock,
+            heading: 'Solicitud recibida',
+            description: 'Tu solicitud está en revisión, pronto tendrás novedades.',
+            tone: 'neutral',
+        },
+        BLOQUEADA: {
+            icon: AlertTriangle,
+            heading: 'Solicitud en revisión',
+            description: 'Hay un tema de cartera pendiente con tu cuenta. Nuestro equipo te contactará.',
+            tone: 'amber',
+        },
+        PENDIENTE_COTIZACION: {
+            icon: Clock,
+            heading: 'Preparando tu cotización',
+            description: 'Estamos calculando el valor de tu servicio.',
+            tone: 'neutral',
+        },
+        COTIZADA: {
+            icon: FileText,
+            heading: 'Cotización lista',
+            description: 'Revisa el valor del servicio y confírmanos si la aceptas.',
+            tone: 'primary',
+        },
+        PROGRAMADA: {
+            icon: CheckCircle2,
+            heading: 'Recolección programada',
+            description: 'Tu solicitud fue aceptada y está lista para ejecutarse.',
+            tone: 'primary',
+        },
+        CERRADA: {
+            icon: CheckCircle2,
+            heading: 'Solicitud completada',
+            description: 'El servicio se cumplió y queda listo para ejecutarse con su frecuencia acordada.',
+            tone: 'neutral',
+        },
+        RECHAZADA: {
+            icon: XCircle,
+            heading: 'Solicitud rechazada',
+            description: wasteRequest.statusReason ?? 'Esta solicitud fue rechazada.',
+            tone: 'destructive',
+        },
+    };
+    return map[wasteRequest.status];
+}

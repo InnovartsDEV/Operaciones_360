@@ -295,9 +295,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ...(data.pendienteDeProgramacion !== undefined
           ? { pendienteDeProgramacion: data.pendienteDeProgramacion }
           : {}),
-        ...(data.closureReason !== undefined
-          ? { closureReason: data.closureReason }
-          : {}),
         ...(data.quotedValue !== undefined
           ? { quotedValue: data.quotedValue }
           : {}),
@@ -334,7 +331,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     const rows = await this.prisma.wasteRequest.findMany({
       where: {
         deletedAt: null,
-        status: { in: ['COTIZADA', 'PROGRAMADA', 'CERRADA'] },
+        status: { in: ['COTIZADA', 'PROGRAMADA', 'CERRADA', 'RECHAZADA'] },
         OR: accounts.map((a) => ({
           organizationId: a.organizationId,
           clientId: a.clientId,

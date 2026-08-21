@@ -16,23 +16,26 @@ export const wasteRequestStatusSchema = z.enum([
     'COTIZADA',
     'PROGRAMADA',
     'CERRADA',
+    'RECHAZADA',
 ]);
 export type WasteRequestStatusInput = z.infer<typeof wasteRequestStatusSchema>;
-
-export const wasteRequestClosureReasonSchema = z.enum(['EJECUTADA', 'RECHAZADA']);
-export type WasteRequestClosureReasonInput = z.infer<typeof wasteRequestClosureReasonSchema>;
 
 export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
     WasteRequestStatus,
     WasteRequestStatus[]
 > = {
-    PENDIENTE: ['BLOQUEADA', 'PENDIENTE_COTIZACION', 'CERRADA'],
-    BLOQUEADA: ['PENDIENTE', 'CERRADA'],
-    PENDIENTE_COTIZACION: ['PENDIENTE', 'COTIZADA', 'CERRADA'],
-    COTIZADA: ['CERRADA'],
-    PROGRAMADA: ['CERRADA'],
-    CERRADA: ['PENDIENTE_COTIZACION'],
+    PENDIENTE: ['BLOQUEADA', 'PENDIENTE_COTIZACION', 'CERRADA', 'RECHAZADA'],
+    BLOQUEADA: ['PENDIENTE', 'CERRADA', 'RECHAZADA'],
+    PENDIENTE_COTIZACION: ['PENDIENTE', 'COTIZADA', 'CERRADA', 'RECHAZADA'],
+    COTIZADA: ['CERRADA', 'RECHAZADA'],
+    PROGRAMADA: ['CERRADA', 'RECHAZADA'],
+    CERRADA: [],
+    RECHAZADA: ['PENDIENTE', 'PENDIENTE_COTIZACION'],
 };
+
+export function canChangeWasteRequestStatus(status: WasteRequestStatus): boolean {
+    return (WASTE_REQUEST_STATUS_TRANSITIONS[status] ?? []).length > 0;
+}
 
 export type WasteRequestStatusBadgeVariant = 'secondary' | 'default' | 'outline' | 'destructive';
 
@@ -43,6 +46,7 @@ export const WASTE_REQUEST_STATUS_LABEL: Record<WasteRequestStatus, string> = {
     COTIZADA: 'Cotizada',
     PROGRAMADA: 'Programada',
     CERRADA: 'Cerrada',
+    RECHAZADA: 'Rechazada',
 };
 
 export const WASTE_REQUEST_STATUS_VARIANT: Record<WasteRequestStatus, WasteRequestStatusBadgeVariant> = {
@@ -52,17 +56,18 @@ export const WASTE_REQUEST_STATUS_VARIANT: Record<WasteRequestStatus, WasteReque
     COTIZADA: 'default',
     PROGRAMADA: 'default',
     CERRADA: 'outline',
+    RECHAZADA: 'destructive',
 };
 
-export const WASTE_REQUEST_CLOSURE_REASON_LABEL: Record<WasteRequestClosureReasonInput, string> = {
-    EJECUTADA: 'Ejecutada',
-    RECHAZADA: 'Rechazada',
-};
-
-export const updateWasteRequestStatusSchema = z.object({
-    status: wasteRequestStatusSchema,
-    reason: z.string().trim().min(1).max(500).optional(),
-});
+export const updateWasteRequestStatusSchema = z
+    .object({
+        status: wasteRequestStatusSchema,
+        reason: z.string().trim().min(1).max(500).optional(),
+    })
+    .refine((data) => data.status !== 'RECHAZADA' || !!data.reason?.trim(), {
+        message: 'Debe indicar un motivo de rechazo.',
+        path: ['reason'],
+    });
 export type UpdateWasteRequestStatus = z.infer<typeof updateWasteRequestStatusSchema>;
 
 export const generateQuoteSchema = z.object({

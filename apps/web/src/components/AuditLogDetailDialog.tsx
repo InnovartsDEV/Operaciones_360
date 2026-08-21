@@ -90,7 +90,7 @@ function ContextRow({ label, value }: { label: string; value: string | null | un
     return (
         <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-2 text-sm">
             <span className="text-muted-foreground">{label}</span>
-            <span className="min-w-0 break-words text-foreground">
+            <span className="min-w-0 wrap-break-word text-foreground">
                 {value?.trim() ? value : '—'}
             </span>
         </div>

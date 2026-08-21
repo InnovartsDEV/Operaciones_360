@@ -3,6 +3,7 @@ import type { ClientRespondWasteRequest } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
+import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
 
 @Injectable()
 export class ClientPortalService {
@@ -10,6 +11,7 @@ export class ClientPortalService {
     private readonly prisma: PrismaService,
     private readonly wasteRequestsService: WasteRequestsService,
     private readonly documentsService: WasteRequestDocumentsService,
+    private readonly catalogsService: WasteRequestCatalogsService,
   ) {}
 
   private async myAccounts(userId: string) {
@@ -25,9 +27,31 @@ export class ClientPortalService {
     return this.wasteRequestsService.findAllForClientPortal(accounts);
   }
 
+  async myWasteTypeNames(userId: string) {
+    const accounts = await this.myAccounts(userId);
+    const organizationIds = [...new Set(accounts.map((a) => a.organizationId))];
+    const catalogs = await Promise.all(
+      organizationIds.map((organizationId) =>
+        this.catalogsService.forOrganization(organizationId),
+      ),
+    );
+    const names: Record<string, string> = {};
+    for (const catalog of catalogs) {
+      for (const parameter of catalog.wasteType) {
+        names[parameter.id] = parameter.name;
+      }
+    }
+    return names;
+  }
+
   async getMyRequest(userId: string, id: string) {
     const accounts = await this.myAccounts(userId);
     return this.wasteRequestsService.findOneForClientPortal(id, accounts);
+  }
+
+  async getMyRequestCatalogs(userId: string, id: string) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    return this.catalogsService.forOrganization(wasteRequest.organizationId);
   }
 
   async listMyRequestDocuments(userId: string, id: string) {

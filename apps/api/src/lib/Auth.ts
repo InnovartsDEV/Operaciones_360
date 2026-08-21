@@ -106,7 +106,7 @@ export function createAuth(
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 1,
-      requireEmailVerification: true,
+      requireEmailVerification: false,
       sendResetPassword: async ({ user, url }) => {
         const role = (user as { role?: string | null }).role ?? '';
         if (role.split(',').includes('client')) {

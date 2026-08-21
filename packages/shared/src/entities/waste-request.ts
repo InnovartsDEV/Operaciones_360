@@ -11,9 +11,8 @@ export type WasteRequestStatus =
     | 'PENDIENTE_COTIZACION'
     | 'COTIZADA'
     | 'PROGRAMADA'
-    | 'CERRADA';
-
-export type WasteRequestClosureReason = 'EJECUTADA' | 'RECHAZADA';
+    | 'CERRADA'
+    | 'RECHAZADA';
 
 export type WasteRequestItem = {
     id: string;
@@ -67,7 +66,6 @@ export type WasteRequest = {
         user: { name: string; email: string | null };
     } | null;
     pendienteDeProgramacion: boolean;
-    closureReason: WasteRequestClosureReason | null;
     quotedValue: number | null;
     quoteObservations: string | null;
     scheduledVehicleId: string | null;

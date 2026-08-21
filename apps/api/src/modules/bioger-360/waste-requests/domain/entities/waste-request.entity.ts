@@ -1,6 +1,5 @@
 import type {
   WasteRequestChannel,
-  WasteRequestClosureReason,
   WasteRequestPaymentTerms,
   WasteRequestStatus,
 } from '@prisma/client';
@@ -59,7 +58,6 @@ export interface WasteRequest {
     user: { name: string; email: string | null };
   } | null;
   pendienteDeProgramacion: boolean;
-  closureReason: WasteRequestClosureReason | null;
   quotedValue: number | null;
   quoteObservations: string | null;
   scheduledVehicleId: string | null;

@@ -1,0 +1,79 @@
+import type { ReactNode } from 'react';
+import type { WasteRequestDocument } from '@repo/shared';
+import { Download } from 'lucide-react';
+import { statusToneClasses, type StatusPresentation } from '../../lib/portal-status';
+import { cn } from '../../lib/utils';
+import { Card, CardContent } from '../ui/card';
+
+export function StatusIcon({ presentation }: { presentation: StatusPresentation }) {
+    const Icon = presentation.icon;
+    return (
+        <span
+            className={cn(
+                'flex size-9 shrink-0 items-center justify-center rounded-full',
+                statusToneClasses[presentation.tone],
+            )}
+        >
+            <Icon className="size-4.5" />
+        </span>
+    );
+}
+
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <Card size="sm" className="rounded-lg">
+            <CardContent className="flex flex-col gap-2.5">
+                <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                    {title}
+                </h2>
+                <div className="flex flex-col gap-2">{children}</div>
+            </CardContent>
+        </Card>
+    );
+}
+
+export function Row({
+    label,
+    value,
+    emphasis = 'value',
+}: {
+    label: string;
+    value: string;
+    emphasis?: 'value' | 'label';
+}) {
+    return (
+        <div className="flex items-baseline justify-between gap-4 text-sm">
+            <span className={emphasis === 'label' ? 'text-foreground' : 'text-muted-foreground'}>
+                {label}
+            </span>
+            <span
+                className={cn(
+                    'text-right font-medium',
+                    emphasis === 'label' ? 'text-muted-foreground' : 'text-foreground',
+                )}
+            >
+                {value}
+            </span>
+        </div>
+    );
+}
+
+export function DocumentLink({
+    wasteRequestId,
+    document,
+}: {
+    wasteRequestId: string;
+    document: WasteRequestDocument;
+}) {
+    return (
+        <a
+            href={`${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${wasteRequestId}/documents/${document.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2.5 text-[13px] transition-colors hover:bg-muted"
+        >
+            <span className="truncate text-foreground">{document.originalName}</span>
+            <Download className="size-4 shrink-0 text-muted-foreground" />
+        </a>
+    );
+}

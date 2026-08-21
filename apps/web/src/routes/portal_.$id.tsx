@@ -1,30 +1,35 @@
-import { useState, type ReactNode } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-    WASTE_REQUEST_STATUS_LABEL,
-    WASTE_REQUEST_STATUS_VARIANT,
-    type ClientRespondWasteRequest,
-    type WasteRequest,
-    type WasteRequestDocument,
+import type {
+    ClientRespondWasteRequest,
+    Parameter,
+    WasteRequest,
+    WasteRequestDocument,
 } from '@repo/shared';
-import { AlertCircle, ChevronLeft, Download } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { requireClientSession } from '../lib/route-guards';
 import { apiClient, ApiError } from '../lib/api-client';
-import { PortalLayout } from '../components/PortalLayout';
-import { Badge } from '../components/ui/badge';
-import { Button } from '../components/ui/button';
-import { Textarea } from '../components/ui/textarea';
-import { Label } from '../components/ui/label';
+import { portalCurrency, portalDate, type WasteTypeNames } from '../lib/portal';
+import { useIsPortalDesktop } from '../hooks/use-media-query';
+import { PortalLayout } from '../components/portal/PortalLayout';
+import { PortalDetailDesktop } from '../components/portal/PortalDetailDesktop';
+import { PortalDetailMobile } from '../components/portal/PortalDetailMobile';
+import type { LabeledRow } from '../lib/portal-status';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 
-const currencyFormatter = new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-});
+type Catalogs = {
+    wasteType: Parameter[];
+    measurementUnit: Parameter[];
+    pickupFrequency: Parameter[];
+    vehicleType: Parameter[];
+};
+
+const PAYMENT_TERMS_LABEL: Record<WasteRequest['paymentTerms'], string> = {
+    CONTADO: 'Contado',
+    CREDITO: 'Crédito',
+};
 
 export const Route = createFileRoute('/portal_/$id')({
     beforeLoad: async ({ context }) => {
@@ -36,8 +41,7 @@ export const Route = createFileRoute('/portal_/$id')({
 function PortalDetailPage() {
     const { id } = Route.useParams();
     const queryClient = useQueryClient();
-    const [rejecting, setRejecting] = useState(false);
-    const [reason, setReason] = useState('');
+    const isDesktop = useIsPortalDesktop();
 
     const requestQueryKey = ['client-portal-waste-request', id];
 
@@ -53,183 +57,120 @@ function PortalDetailPage() {
         enabled: !!wasteRequest,
     });
 
+    const { data: catalogs } = useQuery({
+        queryKey: ['client-portal-waste-request-catalogs', id],
+        queryFn: () => apiClient.get<Catalogs>(`/api/client-portal/waste-requests/${id}/catalogs`),
+        enabled: !!wasteRequest,
+    });
+
+    const { data: requests } = useQuery({
+        queryKey: ['client-portal-waste-requests'],
+        queryFn: () => apiClient.get<WasteRequest[]>('/api/client-portal/waste-requests'),
+        enabled: isDesktop,
+    });
+
+    const { data: wasteTypeNames } = useQuery({
+        queryKey: ['client-portal-waste-type-names'],
+        queryFn: () => apiClient.get<WasteTypeNames>('/api/client-portal/waste-type-names'),
+        enabled: isDesktop,
+    });
+
     const respond = useMutation({
         mutationFn: (body: ClientRespondWasteRequest) =>
             apiClient.post<WasteRequest>(`/api/client-portal/waste-requests/${id}/respond`, body),
         onSuccess: async () => {
             toast.success('Respuesta registrada.');
-            setRejecting(false);
             await queryClient.invalidateQueries({ queryKey: requestQueryKey });
             await queryClient.invalidateQueries({ queryKey: ['client-portal-waste-requests'] });
         },
         onError: (err) => toast.error((err as ApiError).message ?? 'No se pudo registrar la respuesta.'),
     });
 
-    return (
-        <PortalLayout title="Detalle de solicitud">
-            <Link to="/portal" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-                <ChevronLeft className="size-4" />
-                Volver
-            </Link>
-
-            {error && (
+    if (error) {
+        return (
+            <PortalLayout title="Detalle de solicitud" width={isDesktop ? 'wide' : 'narrow'}>
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
                         {(error as ApiError).message ?? 'No se pudo cargar la solicitud.'}
                     </AlertDescription>
                 </Alert>
-            )}
+            </PortalLayout>
+        );
+    }
 
-            {!wasteRequest && !error && <Skeleton className="h-64 w-full" />}
-
-            {wasteRequest && (
-                <div className="flex flex-col gap-6">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-sm text-muted-foreground">{wasteRequest.folio}</span>
-                        <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
-                            {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
-                        </Badge>
-                    </div>
-
-                    <Section title="Solicitante">
-                        <Row label="Nombre" value={wasteRequest.requesterName} />
-                        <Row label="Documento" value={wasteRequest.requesterDocumentNumber} />
-                        <Row label="Correo" value={wasteRequest.requesterEmail} />
-                        <Row label="Teléfono" value={wasteRequest.requesterPhone} />
-                    </Section>
-
-                    <Section title="Residuos">
-                        {wasteRequest.items.map((item, index) => (
-                            <Row
-                                key={index}
-                                label={`Residuo ${index + 1}`}
-                                value={`${item.approximateQuantity} ${item.measurementUnitId || ''}`.trim()}
-                            />
-                        ))}
-                        {(wasteRequest.pickupDepartment || wasteRequest.pickupCity) && (
-                            <Row
-                                label="Ciudad de recolección"
-                                value={[wasteRequest.pickupCity, wasteRequest.pickupDepartment]
-                                    .filter(Boolean)
-                                    .join(', ')}
-                            />
-                        )}
-                        {wasteRequest.pickupAddress && (
-                            <Row label="Dirección de recolección" value={wasteRequest.pickupAddress} />
-                        )}
-                    </Section>
-
-                    {wasteRequest.tariffValue !== null && (
-                        <Section title="Servicio">
-                            <Row
-                                label="Valor total"
-                                value={currencyFormatter.format(wasteRequest.tariffValue)}
-                            />
-                        </Section>
-                    )}
-
-                    {wasteRequest.observations && (
-                        <Section title="Observaciones">
-                            <p className="text-sm text-foreground">{wasteRequest.observations}</p>
-                        </Section>
-                    )}
-
-                    {wasteRequest.statusReason && (
-                        <Section title="Último cambio de estado">
-                            <p className="text-sm text-foreground">{wasteRequest.statusReason}</p>
-                        </Section>
-                    )}
-
-                    <Section title="Documentos">
-                        {!documents?.length && (
-                            <p className="text-sm text-muted-foreground">Sin documentos disponibles.</p>
-                        )}
-                        {documents?.map((doc) => (
-                            <a
-                                key={doc.id}
-                                href={`${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${wasteRequest.id}/documents/${doc.id}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm hover:bg-muted"
-                            >
-                                <span>{doc.originalName}</span>
-                                <Download className="size-4 text-muted-foreground" />
-                            </a>
-                        ))}
-                    </Section>
-
-                    {wasteRequest.status === 'COTIZADA' && (
-                        <Section title="Tu respuesta">
-                            {!rejecting && (
-                                <div className="flex gap-2">
-                                    <Button
-                                        onClick={() => respond.mutate({ decision: 'ACEPTADA_CLIENTE' })}
-                                        disabled={respond.isPending}
-                                    >
-                                        Aceptar
-                                    </Button>
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => setRejecting(true)}
-                                        disabled={respond.isPending}
-                                    >
-                                        Rechazar
-                                    </Button>
-                                </div>
-                            )}
-                            {rejecting && (
-                                <div className="flex flex-col gap-2">
-                                    <Label htmlFor="reject-reason">Motivo del rechazo</Label>
-                                    <Textarea
-                                        id="reject-reason"
-                                        value={reason}
-                                        onChange={(e) => setReason(e.target.value)}
-                                        maxLength={500}
-                                        rows={3}
-                                        required
-                                    />
-                                    <div className="flex justify-end gap-2">
-                                        <Button variant="ghost" onClick={() => setRejecting(false)}>
-                                            Cancelar
-                                        </Button>
-                                        <Button
-                                            variant="destructive"
-                                            disabled={!reason.trim() || respond.isPending}
-                                            onClick={() =>
-                                                respond.mutate({
-                                                    decision: 'RECHAZADA_CLIENTE',
-                                                    reason: reason.trim(),
-                                                })
-                                            }
-                                        >
-                                            Confirmar rechazo
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
-                        </Section>
-                    )}
+    if (!wasteRequest) {
+        return (
+            <PortalLayout title="Detalle de solicitud" width={isDesktop ? 'wide' : 'narrow'}>
+                <div className="flex flex-col gap-4">
+                    <Skeleton className="h-24 w-full rounded-lg" />
+                    <Skeleton className="h-16 w-full rounded-lg" />
+                    <Skeleton className="h-40 w-full rounded-lg" />
                 </div>
-            )}
-        </PortalLayout>
-    );
-}
+            </PortalLayout>
+        );
+    }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-    return (
-        <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
-            <div className="flex flex-col gap-1.5">{children}</div>
-        </section>
-    );
-}
+    const catalogName = (list: Parameter[] | undefined, parameterId: string | null) =>
+        parameterId ? (list?.find((p) => p.id === parameterId)?.name ?? null) : null;
 
-function Row({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="flex items-baseline justify-between gap-4 text-sm">
-            <span className="text-muted-foreground">{label}</span>
-            <span className="text-right font-medium text-foreground">{value}</span>
-        </div>
-    );
+    const keepFilled = (rows: { label: string; value: string | null }[]): LabeledRow[] =>
+        rows.filter((row): row is LabeledRow => !!row.value);
+
+    const itemRows: LabeledRow[] = wasteRequest.items.map((item) => ({
+        label: catalogName(catalogs?.wasteType, item.wasteTypeId) ?? 'Residuo',
+        value: `${item.approximateQuantity} ${
+            catalogName(catalogs?.measurementUnit, item.measurementUnitId) ?? ''
+        }`.trim(),
+    }));
+
+    const pickupRows: LabeledRow[] = [
+        {
+            label: 'Frecuencia',
+            value: catalogName(catalogs?.pickupFrequency, wasteRequest.pickupFrequencyId) ?? '—',
+        },
+        {
+            label: 'Ciudad',
+            value:
+                [wasteRequest.pickupCity, wasteRequest.pickupDepartment].filter(Boolean).join(', ') ||
+                '—',
+        },
+        { label: 'Dirección', value: wasteRequest.pickupAddress ?? '—' },
+        ...keepFilled([
+            {
+                label: 'Fecha de recolección',
+                value: wasteRequest.scheduledPickupDate
+                    ? portalDate.format(new Date(wasteRequest.scheduledPickupDate))
+                    : null,
+            },
+            { label: 'Conductor', value: wasteRequest.scheduledDriverName },
+        ]),
+    ];
+
+    const quoteRows = keepFilled([
+        { label: 'Forma de pago', value: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms] },
+        { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
+        {
+            label: 'Valor tarifa',
+            value:
+                wasteRequest.tariffValue !== null && wasteRequest.tariffValue !== wasteRequest.quotedValue
+                    ? portalCurrency.format(wasteRequest.tariffValue)
+                    : null,
+        },
+    ]);
+
+    const viewProps = {
+        wasteRequest,
+        requests: requests ?? [],
+        wasteTypeNames,
+        documents,
+        itemRows,
+        pickupRows,
+        quoteRows,
+        responding: respond.isPending,
+        onAccept: () => respond.mutate({ decision: 'ACEPTADA_CLIENTE' }),
+        onReject: (reason: string) => respond.mutate({ decision: 'RECHAZADA_CLIENTE', reason }),
+    };
+
+    return isDesktop ? <PortalDetailDesktop {...viewProps} /> : <PortalDetailMobile {...viewProps} />;
 }

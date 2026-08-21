@@ -1,0 +1,209 @@
+import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { WASTE_REQUEST_STATUS_LABEL, WASTE_REQUEST_STATUS_VARIANT } from '@repo/shared';
+import { ChevronDown, ChevronLeft } from 'lucide-react';
+import { portalCurrency, showsRail } from '../../lib/portal';
+import { cn } from '../../lib/utils';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { Card, CardContent } from '../ui/card';
+import { Label } from '../ui/label';
+import { Textarea } from '../ui/textarea';
+import { PortalLayout } from './PortalLayout';
+import { PortalStatusRail } from './PortalStatusRail';
+import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
+import { DocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
+
+export function PortalDetailMobile({
+    wasteRequest,
+    documents,
+    itemRows,
+    pickupRows,
+    quoteRows,
+    responding,
+    onAccept,
+    onReject,
+}: PortalDetailViewProps) {
+    const [rejecting, setRejecting] = useState(false);
+    const [reason, setReason] = useState('');
+    const [requesterOpen, setRequesterOpen] = useState(false);
+
+    const presentation = statusPresentation(wasteRequest);
+    const awaitingResponse = wasteRequest.status === 'COTIZADA';
+
+    return (
+        <PortalLayout title="Detalle de solicitud">
+            <div className={cn('flex flex-col gap-3.5', awaitingResponse && 'pb-28')}>
+                <Link
+                    to="/portal"
+                    className="flex w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                    <ChevronLeft className="size-4" />
+                    Volver a mis solicitudes
+                </Link>
+
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-col gap-0.5">
+                        <span className="text-xs text-muted-foreground">Solicitud</span>
+                        <span className="font-mono text-sm font-medium text-foreground">
+                            {wasteRequest.folio}
+                        </span>
+                    </div>
+                    <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
+                        {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
+                    </Badge>
+                </div>
+
+                <Card className="rounded-lg">
+                    <CardContent className="flex flex-col gap-4">
+                        <div className="flex items-start gap-3">
+                            <StatusIcon presentation={presentation} />
+                            <div className="flex flex-col gap-0.5 pt-0.5">
+                                <p className="text-[15px] font-medium text-foreground">
+                                    {presentation.heading}
+                                </p>
+                                <p className="text-[13px] text-muted-foreground">
+                                    {presentation.description}
+                                </p>
+                            </div>
+                        </div>
+                        {showsRail(wasteRequest.status) && (
+                            <PortalStatusRail status={wasteRequest.status} />
+                        )}
+                    </CardContent>
+                </Card>
+
+                {wasteRequest.quotedValue !== null && (
+                    <Card className="rounded-lg">
+                        <CardContent className="flex flex-col gap-3">
+                            <div className="flex flex-col gap-0.5">
+                                <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                    Valor cotizado
+                                </span>
+                                <span className="text-3xl font-semibold tracking-tight text-foreground">
+                                    {portalCurrency.format(wasteRequest.quotedValue)}
+                                </span>
+                            </div>
+                            <div className="flex flex-col gap-2 border-t border-border pt-2.5 text-[13px]">
+                                {quoteRows.map((row) => (
+                                    <Row key={row.label} label={row.label} value={row.value} />
+                                ))}
+                            </div>
+                            {wasteRequest.quoteObservations && (
+                                <p className="rounded-md bg-muted px-3 py-2.5 text-[13px] text-muted-foreground">
+                                    {wasteRequest.quoteObservations}
+                                </p>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+
+                <Section title="Residuos">
+                    {itemRows.map((row, index) => (
+                        <Row key={index} label={row.label} value={row.value} emphasis="label" />
+                    ))}
+                </Section>
+
+                <Section title="Recolección">
+                    {pickupRows.map((row) => (
+                        <Row key={row.label} label={row.label} value={row.value} />
+                    ))}
+                </Section>
+
+                {wasteRequest.observations && (
+                    <Section title="Observaciones">
+                        <p className="text-sm text-foreground">{wasteRequest.observations}</p>
+                    </Section>
+                )}
+
+                <Section title="Documentos">
+                    {!documents?.length && (
+                        <p className="text-sm text-muted-foreground">Sin documentos disponibles.</p>
+                    )}
+                    {documents?.map((doc) => (
+                        <DocumentLink key={doc.id} wasteRequestId={wasteRequest.id} document={doc} />
+                    ))}
+                </Section>
+
+                <button
+                    type="button"
+                    onClick={() => setRequesterOpen((open) => !open)}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-card px-4 py-3 text-[13px] text-muted-foreground ring-1 ring-foreground/10 transition-colors hover:bg-muted/50"
+                >
+                    Datos del solicitante
+                    <ChevronDown
+                        className={cn('size-4 shrink-0 transition-transform', requesterOpen && 'rotate-180')}
+                    />
+                </button>
+
+                {requesterOpen && (
+                    <Section title="Solicitante">
+                        <Row label="Nombre" value={wasteRequest.requesterName} />
+                        <Row label="Documento" value={wasteRequest.requesterDocumentNumber} />
+                        <Row label="Correo" value={wasteRequest.requesterEmail} />
+                        <Row label="Teléfono" value={wasteRequest.requesterPhone} />
+                    </Section>
+                )}
+            </div>
+
+            {awaitingResponse && (
+                <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background px-4 pt-3 pb-4">
+                    {!rejecting && (
+                        <div className="flex gap-2">
+                            <Button
+                                size="lg"
+                                className="h-11 flex-1"
+                                onClick={onAccept}
+                                disabled={responding}
+                            >
+                                Aceptar cotización
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="lg"
+                                className="h-11 px-4"
+                                onClick={() => setRejecting(true)}
+                                disabled={responding}
+                            >
+                                Rechazar
+                            </Button>
+                        </div>
+                    )}
+                    {rejecting && (
+                        <div className="flex flex-col gap-2">
+                            <Label htmlFor="reject-reason">Motivo del rechazo</Label>
+                            <Textarea
+                                id="reject-reason"
+                                value={reason}
+                                onChange={(e) => setReason(e.target.value)}
+                                maxLength={500}
+                                rows={2}
+                                required
+                                placeholder="Cuéntanos por qué no aceptas la cotización"
+                                className="bg-background"
+                            />
+                            <div className="flex justify-end gap-2">
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => {
+                                        setRejecting(false);
+                                        setReason('');
+                                    }}
+                                >
+                                    Cancelar
+                                </Button>
+                                <Button
+                                    variant="destructive"
+                                    disabled={!reason.trim() || responding}
+                                    onClick={() => onReject(reason.trim())}
+                                >
+                                    Confirmar rechazo
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+        </PortalLayout>
+    );
+}

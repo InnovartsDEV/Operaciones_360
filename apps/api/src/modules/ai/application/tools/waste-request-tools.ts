@@ -16,6 +16,7 @@ const WASTE_REQUEST_STATUSES = [
   'COTIZADA',
   'PROGRAMADA',
   'CERRADA',
+  'RECHAZADA',
 ];
 
 const CSV_PREVIEW_LIMIT = 8000;
@@ -141,7 +142,6 @@ export class WasteRequestTools implements AiToolCollection {
           estado: wr.status,
           canal: wr.channel,
           motivoEstado: wr.statusReason,
-          motivoCierre: wr.closureReason,
           solicitante: {
             nombre: wr.requesterName,
             documento: wr.requesterDocumentNumber,

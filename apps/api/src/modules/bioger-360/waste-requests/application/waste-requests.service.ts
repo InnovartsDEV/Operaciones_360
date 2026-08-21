@@ -687,23 +687,14 @@ export class WasteRequestsService {
     if (SYSTEM_OR_CLIENT_ONLY_STATUSES.includes(dto.status)) {
       throw new BadRequestException(`${dto.status} no es un destino manual.`);
     }
-    if (
-      wasteRequest.status === 'CERRADA' &&
-      wasteRequest.closureReason !== 'RECHAZADA'
-    ) {
-      throw new BadRequestException(
-        'Una solicitud cerrada por el asesor no se puede reabrir.',
-      );
-    }
 
     const leavingReview =
       wasteRequest.status === 'BLOQUEADA' ||
-      (wasteRequest.status === 'CERRADA' &&
-        wasteRequest.closureReason === 'RECHAZADA') ||
-      dto.status === 'CERRADA';
+      dto.status === 'CERRADA' ||
+      dto.status === 'RECHAZADA';
     if (leavingReview && !dto.reason?.trim()) {
       throw new BadRequestException(
-        'Debe indicar un motivo al salir de bloqueada, reabrir una solicitud rechazada o cerrar manualmente.',
+        'Debe indicar un motivo al salir de bloqueada, rechazar o cerrar manualmente.',
       );
     }
 
@@ -723,14 +714,6 @@ export class WasteRequestsService {
       statusChangedBy: actorUserId,
       ...(approvingOverdueCarteraToQuote
         ? { carteraOverdueApproved: true }
-        : {}),
-      ...(dto.status === 'CERRADA'
-        ? {
-            closureReason:
-              wasteRequest.status === 'BLOQUEADA'
-                ? ('RECHAZADA' as const)
-                : ('EJECUTADA' as const),
-          }
         : {}),
     });
 
@@ -801,13 +784,11 @@ export class WasteRequestsService {
     }
 
     return this.wasteRequestRepository.updateStatus(id, {
-      status: dto.decision === 'APROBAR' ? 'PENDIENTE_COTIZACION' : 'CERRADA',
+      status: dto.decision === 'APROBAR' ? 'PENDIENTE_COTIZACION' : 'RECHAZADA',
       statusReason: dto.reason.trim(),
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
-      ...(dto.decision === 'APROBAR'
-        ? { carteraOverdueApproved: true }
-        : { closureReason: 'RECHAZADA' as const }),
+      ...(dto.decision === 'APROBAR' ? { carteraOverdueApproved: true } : {}),
     });
   }
 
@@ -884,8 +865,7 @@ export class WasteRequestsService {
       });
     }
     return this.wasteRequestRepository.updateStatus(id, {
-      status: 'CERRADA',
-      closureReason: 'RECHAZADA',
+      status: 'RECHAZADA',
       statusReason: reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,

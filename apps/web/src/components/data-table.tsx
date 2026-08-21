@@ -2,6 +2,8 @@ import * as React from 'react';
 import {
     type ColumnDef,
     type ColumnFiltersState,
+    type OnChangeFn,
+    type RowSelectionState,
     flexRender,
     getCoreRowModel,
     getFilteredRowModel,
@@ -13,6 +15,7 @@ import {
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -47,6 +50,10 @@ type DataTableProps<TData, TV> = {
     toolbar?: React.ReactNode;
     emptyMessage?: string;
     className?: string;
+    enableRowSelection?: boolean;
+    rowSelection?: RowSelectionState;
+    onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+    getRowId?: (row: TData) => string;
 };
 
 function pageItems(pageIndex: number, pageCount: number): (number | 'ellipsis')[] {
@@ -76,6 +83,10 @@ export function DataTable<TData, TV = unknown>({
     toolbar,
     emptyMessage = 'Sin resultados.',
     className,
+    enableRowSelection = false,
+    rowSelection,
+    onRowSelectionChange,
+    getRowId,
 }: DataTableProps<TData, TV>) {
     const [sorting, setSorting] = React.useState<SortingState>([]);
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -84,13 +95,44 @@ export function DataTable<TData, TV = unknown>({
         pageSize: defaultPageSize,
     });
 
+    const tableColumns = React.useMemo<ColumnDef<TData, TV>[]>(() => {
+        if (!enableRowSelection) return columns;
+        const selectColumn: ColumnDef<TData, TV> = {
+            id: 'select',
+            header: ({ table }) => (
+                <Checkbox
+                    checked={
+                        table.getIsAllPageRowsSelected() ||
+                        (table.getIsSomePageRowsSelected() && 'indeterminate')
+                    }
+                    onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+                    aria-label="Seleccionar todas"
+                />
+            ),
+            cell: ({ row }) => (
+                <Checkbox
+                    checked={row.getIsSelected()}
+                    onCheckedChange={(value) => row.toggleSelected(!!value)}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label="Seleccionar fila"
+                />
+            ),
+            enableSorting: false,
+            enableColumnFilter: false,
+        };
+        return [selectColumn, ...columns];
+    }, [columns, enableRowSelection]);
+
     const table = useReactTable({
         data,
-        columns,
-        state: { sorting, columnFilters, pagination },
+        columns: tableColumns,
+        state: { sorting, columnFilters, pagination, ...(rowSelection ? { rowSelection } : {}) },
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
         onPaginationChange: setPagination,
+        onRowSelectionChange,
+        enableRowSelection,
+        getRowId: getRowId ? (row) => getRowId(row) : undefined,
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),

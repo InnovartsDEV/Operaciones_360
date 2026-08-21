@@ -36,19 +36,12 @@ export function WasteRequestStatusForm({
     const [reason, setReason] = useState('');
 
     const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter(
-        (s) =>
-            s !== 'PROGRAMADA' &&
-            s !== 'COTIZADA' &&
-            !(
-                s === 'PENDIENTE_COTIZACION' &&
-                wasteRequest.status === 'CERRADA' &&
-                wasteRequest.closureReason !== 'RECHAZADA'
-            ),
+        (s) => s !== 'PROGRAMADA' && s !== 'COTIZADA',
     );
     const reasonRequired =
         wasteRequest.status === 'BLOQUEADA' ||
-        (wasteRequest.status === 'CERRADA' && wasteRequest.closureReason === 'RECHAZADA') ||
         status === 'CERRADA' ||
+        status === 'RECHAZADA' ||
         (status === 'PENDIENTE_COTIZACION' && wasteRequest.carteraHasOverdue === true);
 
     const save = useMutation({
