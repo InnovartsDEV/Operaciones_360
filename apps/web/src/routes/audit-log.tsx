@@ -1,8 +1,8 @@
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { AuditLog } from '@repo/shared';
-import { AlertCircle, Info } from 'lucide-react';
+import { AlertCircle, Eye, Info } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
@@ -15,6 +15,14 @@ import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
+import { Dialog, DialogContent } from '../components/ui/dialog';
+import { AuditLogDetailDialog } from '../components/AuditLogDetailDialog';
+import {
+    actionInfo,
+    auditChangeSummary,
+    auditDisplayName,
+    entityLabel,
+} from '../lib/audit-log';
 
 export const Route = createFileRoute('/audit-log')({
     beforeLoad: async ({ context }) => {
@@ -26,67 +34,13 @@ export const Route = createFileRoute('/audit-log')({
 const ALL_ENTITIES = 'all';
 const PAGE_SIZE = 50;
 
-const ENTITY_TYPE_LABEL: Record<string, string> = {
-    Area: 'Área',
-    Zone: 'Zona',
-    DisposalSite: 'Sitio de disposición',
-    DisposalSiteWasteType: 'Tipo de residuo del sitio',
-    Scale: 'Báscula',
-    Parameter: 'Parámetro',
-    ParameterType: 'Tipo de parámetro',
-    Member: 'Miembro',
-    Role: 'Rol',
-    OrganizationSupportAccess: 'Acceso de soporte',
-    OrganizationBranding: 'Marca de la organización',
-    User: 'Usuario',
-    UserSession: 'Sesión de usuario',
-    SystemSettings: 'Configuración del sistema',
-    Client: 'Cliente',
-    ClientTariff: 'Tarifa de cliente',
-    Treatment: 'Tratamiento',
-    TreatmentWasteType: 'Tipo de residuo del tratamiento',
-    Tariff: 'Tarifa',
-    WasteRequest: 'Solicitud de recolección',
-    WasteRequestDraft: 'Borrador de solicitud',
-    WasteRequestDocument: 'Documento de solicitud',
-    WasteRequestNotificationSettings: 'Configuración de notificaciones',
-    SiesaSync: 'Sincronización SIESA',
-};
-
-function entityLabel(entityType: string): string {
-    return ENTITY_TYPE_LABEL[entityType] ?? entityType;
-}
-
-const ACTION_LABEL: Record<string, { label: string; variant: ComponentProps<typeof Badge>['variant'] }> = {
-    created: { label: 'Creación', variant: 'default' },
-    updated: { label: 'Actualización', variant: 'secondary' },
-    deleted: { label: 'Eliminación', variant: 'destructive' },
-};
-
-function actionInfo(action: string): { label: string; variant: ComponentProps<typeof Badge>['variant'] } {
-    const parts = action.split('.');
-    const verb = parts[parts.length - 1] ?? action;
-    return ACTION_LABEL[verb] ?? { label: action, variant: 'outline' };
-}
-
 type EntityTypeCount = { entityType: string; count: number };
 
 type AuditLogResponse = { items: AuditLog[]; total: number };
 
-function displayName(entry: AuditLog): string | null {
-    const source = (entry.metadata?.body ?? entry.metadata?.result) as
-        | Record<string, unknown>
-        | undefined;
-    if (!source) return null;
-    for (const key of ['name', 'folio', 'code', 'title']) {
-        const value = source[key];
-        if (typeof value === 'string' && value.trim()) return value;
-    }
-    return null;
-}
-
 function AuditLogPage() {
     const [entityType, setEntityType] = useState('');
+    const [detailTarget, setDetailTarget] = useState<AuditLog | null>(null);
     const [offset, setOffset] = useState(0);
 
     const { data, isPending, error } = useQuery({
@@ -165,6 +119,12 @@ function AuditLogPage() {
                 <p className="py-8 text-center text-sm text-muted-foreground">Sin eventos registrados.</p>
             )}
 
+            <Dialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+                <DialogContent className="sm:max-w-2xl">
+                    {detailTarget && <AuditLogDetailDialog entry={detailTarget} />}
+                </DialogContent>
+            </Dialog>
+
             {!!data?.items.length && (
                 <>
                     <div className="rounded-lg border border-border">
@@ -175,7 +135,7 @@ function AuditLogPage() {
                                     <TableHead>Acción</TableHead>
                                     <TableHead>Entidad</TableHead>
                                     <TableHead>Actor</TableHead>
-                                    <TableHead>Detalle</TableHead>
+                                    <TableHead className="text-right">Detalle</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <MotionTableBody
@@ -186,7 +146,8 @@ function AuditLogPage() {
                             >
                                 {data.items.map((entry) => {
                                     const info = actionInfo(entry.action);
-                                    const entityName = displayName(entry);
+                                    const entityName = auditDisplayName(entry);
+                                    const summary = auditChangeSummary(entry);
                                     return (
                                         <MotionTableRow variants={rowFade} key={entry.id}>
                                             <TableCell className="whitespace-nowrap text-muted-foreground">
@@ -215,8 +176,23 @@ function AuditLogPage() {
                                                     <span className="text-muted-foreground">—</span>
                                                 )}
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {entry.ipAddress ?? '—'}
+                                            <TableCell>
+                                                <div className="flex items-center justify-end gap-2">
+                                                    {summary && (
+                                                        <span className="text-sm text-muted-foreground">
+                                                            {summary}
+                                                        </span>
+                                                    )}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        title="Ver detalle"
+                                                        onClick={() => setDetailTarget(entry)}
+                                                    >
+                                                        <Eye />
+                                                        <span className="sr-only">Ver detalle</span>
+                                                    </Button>
+                                                </div>
                                             </TableCell>
                                         </MotionTableRow>
                                     );

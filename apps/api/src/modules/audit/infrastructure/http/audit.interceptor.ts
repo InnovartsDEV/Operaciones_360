@@ -8,13 +8,15 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import { Observable, tap } from 'rxjs';
+import { Observable, from, switchMap, tap } from 'rxjs';
 import { AuditContext } from '../../../../common/middleware/request-context.types';
+import { PrismaService } from '../../../prisma/prisma.service';
 import {
   AUDIT_LOG_PORT,
   type AuditLogPort,
 } from '../../domain/ports/audit-log.port';
-import { AUDITED_ENTITY_TYPE } from './audited.decorator';
+import { AUDITED_ENTITY_TYPE, AUDITED_MODEL } from './audited.decorator';
+import { diffEntities, isPlainRecord, normalize, redact } from './audit-diff';
 
 interface AuditableRequest {
   method: string;
@@ -31,25 +33,20 @@ const ACTION_BY_METHOD: Record<string, string> = {
   DELETE: 'deleted',
 };
 
-const METHODS_WITH_BODY = new Set(['POST', 'PATCH', 'PUT']);
+const SNAPSHOT_METHODS = new Set(['PATCH', 'PUT', 'DELETE']);
 
-const REDACTED_KEYS = new Set([
-  'password',
-  'newPassword',
-  'currentPassword',
-  'token',
-  'secret',
-]);
+const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
+  Role: 'organizationRole',
+  Treatment: 'tratamiento',
+  TreatmentWasteType: 'tratamientoTipoResiduo',
+  UserSession: null,
+  OrganizationSupportAccess: null,
+  SiesaSync: null,
+};
 
-function redact(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redact);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).map(([key, item]) =>
-      REDACTED_KEYS.has(key) ? [key, '[redacted]'] : [key, redact(item)],
-    ),
-  );
-}
+type PrismaDelegate = {
+  findUnique?: (args: { where: { id: string } }) => Promise<unknown>;
+};
 
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
@@ -57,6 +54,7 @@ export class AuditInterceptor implements NestInterceptor {
 
   constructor(
     private readonly reflector: Reflector,
+    private readonly prisma: PrismaService,
     @Inject(AUDIT_LOG_PORT) private readonly auditLog: AuditLogPort,
   ) {}
 
@@ -72,32 +70,99 @@ export class AuditInterceptor implements NestInterceptor {
 
     const request = context.switchToHttp().getRequest<AuditableRequest>();
     const action = `${entityType.toLowerCase()}.${ACTION_BY_METHOD[request.method] ?? 'mutated'}`;
+    const model = this.resolveModel(context, entityType);
 
-    return next.handle().pipe(
-      tap((response: unknown) => {
-        const entityId = this.extractEntityId(response, request);
-        const metadata = METHODS_WITH_BODY.has(request.method)
-          ? { body: redact(request.body) }
-          : { result: this.extractPayload(response) };
+    return from(this.loadSnapshot(request, model)).pipe(
+      switchMap((before) =>
+        next.handle().pipe(
+          tap((response: unknown) => {
+            const payload = this.extractPayload(response);
+            const entityId = this.extractEntityId(response, request);
 
-        void this.auditLog
-          .record({
-            action,
-            entityType,
-            entityId,
-            organizationId:
-              request.session?.session.activeOrganizationId ?? null,
-            actorUserId: request.session?.user.id ?? null,
-            requestId: request.auditContext?.requestId ?? null,
-            ipAddress: request.auditContext?.ip ?? null,
-            userAgent: request.auditContext?.userAgent ?? null,
-            metadata: metadata as Record<string, unknown> | null,
-          })
-          .catch((error: unknown) =>
-            this.logger.error('Failed to write audit log', error),
-          );
-      }),
+            void this.auditLog
+              .record({
+                action,
+                entityType,
+                entityId,
+                organizationId:
+                  request.session?.session.activeOrganizationId ?? null,
+                actorUserId: request.session?.user.id ?? null,
+                requestId: request.auditContext?.requestId ?? null,
+                ipAddress: request.auditContext?.ip ?? null,
+                userAgent: request.auditContext?.userAgent ?? null,
+                metadata: this.buildMetadata(request, before, payload),
+              })
+              .catch((error: unknown) =>
+                this.logger.error('Failed to write audit log', error),
+              );
+          }),
+        ),
+      ),
     );
+  }
+
+  private resolveModel(
+    context: ExecutionContext,
+    entityType: string,
+  ): string | null {
+    const override = this.reflector.get<string | null | undefined>(
+      AUDITED_MODEL,
+      context.getHandler(),
+    );
+    if (override !== undefined) return override;
+
+    if (entityType in MODEL_BY_ENTITY_TYPE) {
+      return MODEL_BY_ENTITY_TYPE[entityType];
+    }
+
+    return entityType.charAt(0).toLowerCase() + entityType.slice(1);
+  }
+
+  private async loadSnapshot(
+    request: AuditableRequest,
+    model: string | null,
+  ): Promise<Record<string, unknown> | null> {
+    if (!model || !SNAPSHOT_METHODS.has(request.method)) return null;
+
+    const id = request.params?.id;
+    if (!id) return null;
+
+    const delegate = (this.prisma as unknown as Record<string, PrismaDelegate>)[
+      model
+    ];
+    if (typeof delegate?.findUnique !== 'function') return null;
+
+    try {
+      const row = await delegate.findUnique({ where: { id } });
+      return isPlainRecord(row) ? row : null;
+    } catch (error) {
+      this.logger.warn(`Audit snapshot failed for model "${model}"`, error);
+      return null;
+    }
+  }
+
+  private buildMetadata(
+    request: AuditableRequest,
+    before: Record<string, unknown> | null,
+    payload: unknown,
+  ): Record<string, unknown> | null {
+    if (request.method === 'POST') {
+      const created = isPlainRecord(payload) ? payload : request.body;
+      return { after: redact(normalize(created)) };
+    }
+
+    if (request.method === 'DELETE') {
+      return before
+        ? { before: redact(normalize(before)) }
+        : { result: redact(normalize(payload)) };
+    }
+
+    if (before && isPlainRecord(payload)) {
+      const changes = diffEntities(before, payload);
+      if (Object.keys(changes).length > 0) return { changes };
+    }
+
+    return { body: redact(normalize(request.body)) };
   }
 
   private extractEntityId(
