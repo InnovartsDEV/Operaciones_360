@@ -41,7 +41,7 @@ export function WasteRequestAssigneeForm({
                 { assignedMemberId },
             ),
         onSuccess: async () => {
-            toast.success('Responsable actualizado.');
+            toast.success('Comercial actualizado.');
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
             await queryClient.invalidateQueries({
                 queryKey: ['waste-request', wasteRequest.id],

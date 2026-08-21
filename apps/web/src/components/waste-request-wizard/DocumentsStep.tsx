@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { ApiError } from '../../lib/api-client';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { WizardSection } from './WizardSection';
 
 const ACCEPTED = '.pdf,.jpg,.jpeg,.png';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -125,18 +126,17 @@ function DocumentGroup({
     if (documents.length === 0) return null;
     const uploadedCount = documents.filter((doc) => !!uploadedByCode[doc.code]).length;
     return (
-        <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {title}
-                </h3>
-                {documents.length > 1 && (
+        <WizardSection
+            title={title}
+            hint={caption}
+            actions={
+                documents.length > 1 && (
                     <Badge variant="secondary" className="text-xs">
                         {uploadedCount} de {documents.length}
                     </Badge>
-                )}
-            </div>
-            {caption && <div>{caption}</div>}
+                )
+            }
+        >
             {documents.map((doc) => (
                 <DocumentRow
                     key={doc.id}
@@ -147,7 +147,7 @@ function DocumentGroup({
                     onSelectFile={(file) => onUpload(doc.code, file)}
                 />
             ))}
-        </section>
+        </WizardSection>
     );
 }
 

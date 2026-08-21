@@ -2,6 +2,7 @@ import { Banknote, CreditCard } from 'lucide-react';
 import { Checkbox } from '../../ui/checkbox';
 import type { StepProps } from '../types';
 import { cn } from '../../../lib/utils';
+import { WizardSection } from '../WizardSection';
 
 const PAYMENT_TERMS = [
     {
@@ -28,15 +29,7 @@ export function AuthorizationsStep({ form, setForm, catalogs }: StepProps) {
 
     return (
         <div className="flex flex-col gap-6">
-            <section className="flex flex-col gap-3">
-                <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Condición de pago
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                        Selecciona cómo vas a pagar el servicio.
-                    </p>
-                </div>
+            <WizardSection title="Condición de pago" hint="Selecciona cómo vas a pagar el servicio.">
                 <div className="grid gap-3 sm:grid-cols-2">
                     {PAYMENT_TERMS.map((option) => {
                         const selected = form.paymentTerms === option.value;
@@ -73,15 +66,9 @@ export function AuthorizationsStep({ form, setForm, catalogs }: StepProps) {
                         );
                     })}
                 </div>
-            </section>
+            </WizardSection>
 
-            <section className="flex flex-col gap-3">
-                <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Autorizaciones
-                    </h3>
-                </div>
-
+            <WizardSection title="Autorizaciones">
                 <label
                     htmlFor="wrw-credit-study"
                     className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-4 transition-colors hover:bg-muted/40"
@@ -144,7 +131,7 @@ export function AuthorizationsStep({ form, setForm, catalogs }: StepProps) {
                         </span>
                     </div>
                 </label>
-            </section>
+            </WizardSection>
         </div>
     );
 }

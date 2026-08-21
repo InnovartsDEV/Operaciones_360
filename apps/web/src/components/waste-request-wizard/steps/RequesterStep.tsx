@@ -7,20 +7,10 @@ import { Checkbox } from '../../ui/checkbox';
 import { Alert, AlertDescription } from '../../ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import type { StepProps } from '../types';
+import { WizardSection } from '../WizardSection';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-muted-foreground">{children}</p>;
-}
-
-function SubHeader({ title, hint }: { title: string; hint?: string }) {
-    return (
-        <div className="flex flex-col gap-0.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {title}
-            </h3>
-            {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-        </div>
-    );
 }
 
 export function RequesterStep({
@@ -65,9 +55,8 @@ export function RequesterStep({
 
     return (
         <div className="flex flex-col gap-6">
-            <section className="flex flex-col gap-4">
-                <SubHeader title="Documentación" />
-                <div className="grid gap-4 sm:grid-cols-2">
+            <WizardSection title="Documentación">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="wrw-document-type">Tipo de documento</Label>
                         <Select
@@ -132,7 +121,7 @@ export function RequesterStep({
                         </div>
                     )}
                 </div>
-            </section>
+            </WizardSection>
 
             {precheckBanner && (
                 <Alert
@@ -149,9 +138,8 @@ export function RequesterStep({
                 </Alert>
             )}
 
-            <section className="flex flex-col gap-4">
-                <SubHeader title="Datos del solicitante" />
-                <div className="grid gap-4 sm:grid-cols-2">
+            <WizardSection title="Datos del solicitante">
+                <div className="grid items-start gap-4 sm:grid-cols-2">
                     <div className="grid gap-2 sm:col-span-2">
                         <Label htmlFor="wrw-name">Razón social / Nombre</Label>
                         <Input
@@ -187,10 +175,9 @@ export function RequesterStep({
                         />
                     </div>
                 </div>
-            </section>
+            </WizardSection>
 
-            <section className="flex flex-col gap-3">
-                <SubHeader title="Otros" hint="Marca si eres entidad prestadora de servicios públicos." />
+            <WizardSection title="Otros" hint="Marca si eres entidad prestadora de servicios públicos.">
                 <label
                     htmlFor="wrw-public-utility"
                     className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
@@ -226,7 +213,7 @@ export function RequesterStep({
                         />
                     </div>
                 )}
-            </section>
+            </WizardSection>
 
             {precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (
                 <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">
