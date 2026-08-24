@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQueries } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
-    isSupportDocument,
     RUT_DOCUMENT_CODE,
     type CreateWasteRequest,
     type WasteRequest,
@@ -225,7 +224,7 @@ export function WasteRequestWizard({
         requiredDocumentCodes.has(p.code),
     );
     const supportDocs = catalogs.requiredDocument.filter(
-        (p) => isSupportDocument(p.attributes) && !requiredDocumentCodes.has(p.code),
+        (p) => !requiredDocumentCodes.has(p.code),
     );
 
     const documentsMissingFields =

@@ -117,9 +117,10 @@ export class WasteRequestsService {
       organizationId,
       documentNumber,
     );
-    const requiredDocumentCodes = this.requiresNewClientDocuments(cartera)
-      ? await this.catalogsService.requiredDocumentCodes(organizationId)
-      : [];
+    const requiredDocumentCodes = await this.resolveRequiredDocumentCodes(
+      organizationId,
+      cartera,
+    );
     const tariffs = await this.tariffsService.findSelectable(
       organizationId,
       cartera.clientId,
@@ -220,12 +221,9 @@ export class WasteRequestsService {
       dto.requesterDocumentNumber,
     );
 
-    const required = new Set<string>();
-    if (this.requiresNewClientDocuments(cartera)) {
-      const requiredForNewClient =
-        await this.catalogsService.requiredDocumentCodes(organizationId);
-      requiredForNewClient.forEach((code) => required.add(code));
-    }
+    const required = new Set<string>(
+      await this.resolveRequiredDocumentCodes(organizationId, cartera),
+    );
     if (dto.requesterRut?.trim()) {
       required.add(RUT_DOCUMENT_CODE);
     }
@@ -419,6 +417,16 @@ export class WasteRequestsService {
 
   private requiresNewClientDocuments(cartera: CarteraCheckResult): boolean {
     return !cartera.found && !cartera.checkFailed;
+  }
+
+  private async resolveRequiredDocumentCodes(
+    organizationId: string,
+    cartera: CarteraCheckResult,
+  ): Promise<string[]> {
+    if (this.requiresNewClientDocuments(cartera)) {
+      return this.catalogsService.requiredDocumentCodes(organizationId);
+    }
+    return [RUT_DOCUMENT_CODE];
   }
 
   private resolveCreationStatusReason(
