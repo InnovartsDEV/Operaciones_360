@@ -77,7 +77,7 @@ export function SiteWasteTypesDialog({
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-16">
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Tipos de residuo</DialogTitle>
                     <DialogDescription>

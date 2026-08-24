@@ -31,8 +31,19 @@ import {
     MoreVertical,
     Pencil,
     UserRound,
-    MoreHorizontal,
     ListChecks,
+    User,
+    Package,
+    Wallet,
+    CalendarClock,
+    MessageSquare,
+    AlertTriangle,
+    History,
+    FileText,
+    type LucideIcon,
+    RefreshCw,
+    Settings2,
+    MoreHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -58,8 +69,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
 import { fadeUp, staggerContainer } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import {
     Select,
@@ -622,16 +632,16 @@ function WasteRequestsPage() {
                 </TabsContent>
             </Tabs>
 
-            <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+            <Dialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+                <DialogContent className="max-h-[88vh] w-full overflow-y-auto sm:max-w-2xl">
                     {detailTarget && (
                         <WasteRequestDetail
                             wasteRequestId={detailTarget.id}
                             onDeleted={() => setDetailTarget(null)}
                         />
                     )}
-                </SheetContent>
-            </Sheet>
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={!!assignTarget} onOpenChange={(open) => !open && setAssignTarget(null)}>
                 <DialogContent>
@@ -934,9 +944,9 @@ function WasteRequestsTable({
             },
             {
                 id: 'actions',
-                header: () => <span className="sr-only">Acciones</span>,
+                header: 'Acciones',
                 cell: ({ row }) => (
-                    <div className="flex justify-end">
+                    <div className="flex justify-center">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon-sm">
@@ -1101,6 +1111,7 @@ function WasteRequestDetail({
     );
     const [editMode, setEditMode] = useState(false);
     const [showAssigneeForm, setShowAssigneeForm] = useState(false);
+    const [activeDetailTab, setActiveDetailTab] = useState('solicitante');
 
     const { data: wasteRequest } = useQuery({
         queryKey: ['waste-request', wasteRequestId],
@@ -1191,10 +1202,10 @@ function WasteRequestDetail({
     if (!wasteRequest) {
         return (
             <>
-                <SheetHeader>
-                    <SheetTitle>Cargando…</SheetTitle>
-                </SheetHeader>
-                <div className="px-4 pb-6">
+                <DialogHeader>
+                    <DialogTitle>Cargando…</DialogTitle>
+                </DialogHeader>
+                <div>
                     <Skeleton className="h-40 w-full" />
                 </div>
             </>
@@ -1233,8 +1244,8 @@ function WasteRequestDetail({
 
     return (
         <>
-            <SheetHeader>
-                <SheetTitle>{wasteRequest.folio}</SheetTitle>
+            <DialogHeader>
+                <DialogTitle>{wasteRequest.folio}</DialogTitle>
                 <div className="flex items-start justify-between gap-2 pt-1">
                     <div className="flex flex-col items-start gap-1">
                         <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
@@ -1260,7 +1271,7 @@ function WasteRequestDetail({
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button size="sm" variant="outline">
-                                    <MoreVertical />
+                                    <MoreHorizontal />
                                     Acciones
                                 </Button>
                             </DropdownMenuTrigger>
@@ -1278,6 +1289,7 @@ function WasteRequestDetail({
                                 )}
                                 {canChangeStatus && (
                                     <DropdownMenuItem onSelect={() => setShowStatusForm(true)}>
+                                        <Settings2 />
                                         Cambiar estado
                                     </DropdownMenuItem>
                                 )}
@@ -1285,7 +1297,8 @@ function WasteRequestDetail({
                                     <DropdownMenuItem
                                         disabled={revalidate.isPending}
                                         onSelect={() => revalidate.mutate()}
-                                    >
+                                    > 
+                                        <RefreshCw />
                                         {revalidate.isPending ? 'Revalidando…' : 'Revalidar cliente'}
                                     </DropdownMenuItem>
                                 )}
@@ -1326,7 +1339,7 @@ function WasteRequestDetail({
                     )}
                     </div>
                 </div>
-            </SheetHeader>
+            </DialogHeader>
 
             <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
                 <AlertDialogContent>
@@ -1396,7 +1409,7 @@ function WasteRequestDetail({
             </Dialog>
 
             {editMode && can('wasteRequest', 'update') ? (
-                <div className="px-4 pb-6">
+                <div>
                     <WasteRequestEditForm
                         key={String(wasteRequest.updatedAt)}
                         chrome="dialog"
@@ -1406,224 +1419,318 @@ function WasteRequestDetail({
                     />
                 </div>
             ) : (
-                <div className="flex flex-col gap-6 px-4 pb-6">
-                <DetailSection title="Solicitante">
-                    <DetailRow label="Tipo de cliente" value={wasteRequest.clientId ? 'Existente' : 'Nuevo'} />
-                    <div className="flex items-center justify-between gap-4 text-sm">
-                        <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">Responsable</span>
-                            {can('wasteRequest', 'assignMember') && (
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 gap-1 px-2 text-xs"
-                                    onClick={() => setShowAssigneeForm(true)}
-                                >
-                                    <UserRound className="size-3.5" />
-                                    {wasteRequest.assignedMember ? 'Cambiar' : 'Asignar'}
-                                </Button>
-                            )}
-                        </div>
-                        <span className="text-right font-medium text-foreground">
-                            {wasteRequest.assignedMember?.user.name ?? 'Sin asignar'}
-                        </span>
-                    </div>
-                    <DetailRow label="Tipo de documento" value={nameById(documentTypes.data, wasteRequest.requesterDocumentTypeId)} />
-                    {documentTypes.data?.find((d) => d.id === wasteRequest.requesterDocumentTypeId)?.code ===
-                        NIT_DOCUMENT_TYPE_CODE && (
-                        <DetailRow label="NIT" value={wasteRequest.requesterDocumentNumber} />
-                    )}
-                    <DetailRow label="Número de documento" value={wasteRequest.requesterDocumentNumber} />
-                    {wasteRequest.requesterRut && (
-                        <DetailRow label="RUT" value={wasteRequest.requesterRut} />
-                    )}
-                    <DetailRow label="Nombre" value={wasteRequest.requesterName} />
-                    <DetailRow label="Correo" value={wasteRequest.requesterEmail} />
-                    <DetailRow label="Teléfono" value={wasteRequest.requesterPhone} />
-                    {wasteRequest.isPublicUtility && (
-                        <DetailRow label="Código NUAP" value={wasteRequest.nuapCode ?? '—'} />
-                    )}
-                </DetailSection>
+                (() => {
+                    const showLogistics = wasteRequest.requiresTransport || !!wasteRequest.scheduledVehicleId;
+                    const showHistorial =
+                        !!wasteRequest.observations ||
+                        wasteRequest.carteraHasOverdue !== null ||
+                        !!wasteRequest.statusReason;
 
-                <DetailSection title="Residuos">
-                    <div className="flex flex-col gap-3">
-                        {wasteRequest.items.map((item, index) => (
-                            <div
-                                key={index}
-                                className="flex flex-col gap-1 rounded-lg border border-border p-3"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="text-sm font-medium text-foreground">
-                                        {nameById(wasteTypes.data, item.wasteTypeId)}
-                                    </span>
-                                    {item.tariffValue !== null && (
-                                        <span className="text-sm font-semibold text-foreground">
-                                            {currencyFormatter.format(item.tariffValue)}
+                    const detailTabs: { id: string; label: string; icon: LucideIcon; content: ReactNode }[] = [
+                        {
+                            id: 'solicitante',
+                            label: 'Solicitante',
+                            icon: User,
+                            content: (
+                                <DetailSection title="Solicitante" icon={User}>
+                                    <DetailRow label="Tipo de cliente" value={wasteRequest.clientId ? 'Existente' : 'Nuevo'} />
+                                    <div className="flex items-center justify-between gap-4 text-sm">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-muted-foreground">Responsable</span>
+                                            {can('wasteRequest', 'assignMember') && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-6 gap-1 px-2 text-xs"
+                                                    onClick={() => setShowAssigneeForm(true)}
+                                                >
+                                                    <UserRound className="size-3.5" />
+                                                    {wasteRequest.assignedMember ? 'Cambiar' : 'Asignar'}
+                                                </Button>
+                                            )}
+                                        </div>
+                                        <span className="text-right font-medium text-foreground">
+                                            {wasteRequest.assignedMember?.user.name ?? 'Sin asignar'}
                                         </span>
+                                    </div>
+                                    <DetailRow label="Tipo de documento" value={nameById(documentTypes.data, wasteRequest.requesterDocumentTypeId)} />
+                                    {documentTypes.data?.find((d) => d.id === wasteRequest.requesterDocumentTypeId)?.code ===
+                                        NIT_DOCUMENT_TYPE_CODE && (
+                                        <DetailRow label="NIT" value={wasteRequest.requesterDocumentNumber} />
                                     )}
-                                </div>
-                                <span className="text-xs text-muted-foreground">
-                                    {item.approximateQuantity} {nameById(measurementUnits.data, item.measurementUnitId)}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                    {wasteRequest.vehicleTypeId && (
-                        <DetailRow label="Tipo de vehículo" value={nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)} />
-                    )}
-                </DetailSection>
+                                    <DetailRow label="Número de documento" value={wasteRequest.requesterDocumentNumber} />
+                                    {wasteRequest.requesterRut && (
+                                        <DetailRow label="RUT" value={wasteRequest.requesterRut} />
+                                    )}
+                                    <DetailRow label="Nombre" value={wasteRequest.requesterName} />
+                                    <DetailRow label="Correo" value={wasteRequest.requesterEmail} />
+                                    <DetailRow label="Teléfono" value={wasteRequest.requesterPhone} />
+                                    {wasteRequest.isPublicUtility && (
+                                        <DetailRow label="Código NUAP" value={wasteRequest.nuapCode ?? '—'} />
+                                    )}
+                                </DetailSection>
+                            ),
+                        },
+                        {
+                            id: 'residuo',
+                            label: 'Residuo',
+                            icon: Package,
+                            content: (
+                                <>
+                                    <DetailSection title="Residuos" icon={Package}>
+                                        <div className="flex flex-col gap-3">
+                                            {wasteRequest.items.map((item, index) => (
+                                                <div
+                                                    key={index}
+                                                    className="flex flex-col gap-1 rounded-lg border border-border p-3"
+                                                >
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="text-sm font-medium text-foreground">
+                                                            {nameById(wasteTypes.data, item.wasteTypeId)}
+                                                        </span>
+                                                        {item.tariffValue !== null && (
+                                                            <span className="text-sm font-semibold text-foreground">
+                                                                {currencyFormatter.format(item.tariffValue)}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {item.approximateQuantity} {nameById(measurementUnits.data, item.measurementUnitId)}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        {wasteRequest.vehicleTypeId && (
+                                            <DetailRow label="Tipo de vehículo" value={nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)} />
+                                        )}
+                                    </DetailSection>
 
-                {(wasteRequest.tariffValue !== null || wasteRequest.quotedValue !== null) && (
-                    <DetailSection title="Servicio">
-                        {wasteRequest.tariffValue !== null && (
-                            <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
-                        )}
-                        {wasteRequest.quotedValue !== null && (
-                            <DetailRow label="Valor cotizado" value={currencyFormatter.format(wasteRequest.quotedValue)} />
-                        )}
-                        {wasteRequest.quoteObservations && (
-                            <DetailRow label="Observaciones de cotización" value={wasteRequest.quoteObservations} />
-                        )}
-                    </DetailSection>
-                )}
+                                    {(wasteRequest.tariffValue !== null || wasteRequest.quotedValue !== null) && (
+                                        <DetailSection title="Servicio" icon={Wallet}>
+                                            {wasteRequest.tariffValue !== null && (
+                                                <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
+                                            )}
+                                            {wasteRequest.quotedValue !== null && (
+                                                <DetailRow label="Valor cotizado" value={currencyFormatter.format(wasteRequest.quotedValue)} />
+                                            )}
+                                            {wasteRequest.quoteObservations && (
+                                                <DetailRow label="Observaciones de cotización" value={wasteRequest.quoteObservations} />
+                                            )}
+                                        </DetailSection>
+                                    )}
+                                </>
+                            ),
+                        },
+                        ...(showLogistics
+                            ? [
+                                  {
+                                      id: 'logistica',
+                                      label: 'Logística',
+                                      icon: Truck,
+                                      content: (
+                                          <>
+                                              {wasteRequest.requiresTransport && (
+                                                  <DetailSection title="Transporte" icon={Truck}>
+                                                      <DetailRow label="Departamento" value={wasteRequest.pickupDepartment ?? '—'} />
+                                                      <DetailRow label="Ciudad" value={wasteRequest.pickupCity ?? '—'} />
+                                                      <DetailRow label="Dirección" value={wasteRequest.pickupAddress ?? '—'} />
+                                                      <DetailRow label="Frecuencia" value={nameById(pickupFrequencies.data, wasteRequest.pickupFrequencyId)} />
+                                                      <DetailRow
+                                                          label="Inicio de recolección"
+                                                          value={
+                                                              wasteRequest.pickupStartDate
+                                                                  ? new Intl.DateTimeFormat('es-CO', {
+                                                                          dateStyle: 'medium',
+                                                                      }).format(new Date(wasteRequest.pickupStartDate))
+                                                                  : '—'
+                                                          }
+                                                      />
+                                                      <DetailRow
+                                                          label="Días"
+                                                          value={
+                                                              wasteRequest.pickupWeekdays.length > 0
+                                                                  ? wasteRequest.pickupWeekdays.join(', ')
+                                                                  : '—'
+                                                          }
+                                                      />
+                                                  </DetailSection>
+                                              )}
 
-                {wasteRequest.requiresTransport && (
-                    <DetailSection title="Transporte">
-                        <DetailRow label="Departamento" value={wasteRequest.pickupDepartment ?? '—'} />
-                        <DetailRow label="Ciudad" value={wasteRequest.pickupCity ?? '—'} />
-                        <DetailRow label="Dirección" value={wasteRequest.pickupAddress ?? '—'} />
-                        <DetailRow label="Frecuencia" value={nameById(pickupFrequencies.data, wasteRequest.pickupFrequencyId)} />
-                        <DetailRow
-                            label="Inicio de recolección"
-                            value={
-                                wasteRequest.pickupStartDate
-                                    ? new Intl.DateTimeFormat('es-CO', {
-                                            dateStyle: 'medium',
-                                        }).format(new Date(wasteRequest.pickupStartDate))
-                                    : '—'
-                            }
-                        />
-                        <DetailRow
-                            label="Días"
-                            value={
-                                wasteRequest.pickupWeekdays.length > 0
-                                    ? wasteRequest.pickupWeekdays.join(', ')
-                                    : '—'
-                            }
-                        />
-                    </DetailSection>
-                )}
+                                              {wasteRequest.scheduledVehicleId && (
+                                                  <DetailSection title="Programación" icon={CalendarClock}>
+                                                      <DetailRow label="Vehículo" value={vehicleLabel(wasteRequest.scheduledVehicleId)} />
+                                                      <DetailRow label="Conductor" value={wasteRequest.scheduledDriverName ?? '—'} />
+                                                      <DetailRow
+                                                          label="Fecha de recolección"
+                                                          value={
+                                                              wasteRequest.scheduledPickupDate
+                                                                  ? new Intl.DateTimeFormat('es-CO', {
+                                                                          dateStyle: 'medium',
+                                                                      }).format(new Date(wasteRequest.scheduledPickupDate))
+                                                                  : '—'
+                                                          }
+                                                      />
+                                                  </DetailSection>
+                                              )}
+                                          </>
+                                      ),
+                                  },
+                              ]
+                            : []),
+                        {
+                            id: 'documentos',
+                            label: 'Documentos',
+                            icon: FileText,
+                            content: (
+                                <DetailSection title="Documentos" icon={FileText}>
+                                    {canUploadQuote && (
+                                        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border p-3">
+                                            <div className="flex items-center gap-2">
+                                                {documents?.some((d) => d.documentKind === 'COTIZACION') ? (
+                                                    <CheckCircle2 className="size-4 text-primary" />
+                                                ) : (
+                                                    <FileUp className="size-4 text-muted-foreground" />
+                                                )}
+                                                <span className="text-sm">Documento de cotización</span>
+                                            </div>
+                                            <label className={uploadQuote.isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}>
+                                                <span className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+                                                    {uploadQuote.isPending
+                                                        ? 'Cargando…'
+                                                        : documents?.some((d) => d.documentKind === 'COTIZACION')
+                                                          ? 'Reemplazar'
+                                                          : 'Cargar archivo'}
+                                                </span>
+                                                <input
+                                                    type="file"
+                                                    accept=".pdf,.jpg,.jpeg,.png"
+                                                    className="hidden"
+                                                    disabled={uploadQuote.isPending}
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0];
+                                                        e.target.value = '';
+                                                        if (file) uploadQuote.mutate(file);
+                                                    }}
+                                                />
+                                            </label>
+                                        </div>
+                                    )}
+                                    {!documents?.length && <p className="text-sm text-muted-foreground">Sin documentos cargados.</p>}
+                                    {documents?.map((doc) => (
+                                        <a
+                                            key={doc.id}
+                                            href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequest.id}/documents/${doc.id}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm hover:bg-muted"
+                                        >
+                                            <span>{nameByCode(doc.documentKind)}</span>
+                                            <Download className="size-4 text-muted-foreground" />
+                                        </a>
+                                    ))}
+                                </DetailSection>
+                            ),
+                        },
+                        ...(showHistorial
+                            ? [
+                                  {
+                                      id: 'historial',
+                                      label: 'Historial',
+                                      icon: History,
+                                      content: (
+                                          <>
+                                              {wasteRequest.observations && (
+                                                  <DetailSection title="Observaciones" icon={MessageSquare}>
+                                                      <p className="text-sm text-foreground">{wasteRequest.observations}</p>
+                                                  </DetailSection>
+                                              )}
 
-                {wasteRequest.scheduledVehicleId && (
-                    <DetailSection title="Programación">
-                        <DetailRow label="Vehículo" value={vehicleLabel(wasteRequest.scheduledVehicleId)} />
-                        <DetailRow label="Conductor" value={wasteRequest.scheduledDriverName ?? '—'} />
-                        <DetailRow
-                            label="Fecha de recolección"
-                            value={
-                                wasteRequest.scheduledPickupDate
-                                    ? new Intl.DateTimeFormat('es-CO', {
-                                            dateStyle: 'medium',
-                                        }).format(new Date(wasteRequest.scheduledPickupDate))
-                                    : '—'
-                            }
-                        />
-                    </DetailSection>
-                )}
+                                              {wasteRequest.carteraHasOverdue !== null && (
+                                                  <DetailSection title="Cartera" icon={AlertTriangle}>
+                                                      <DetailRow label="Cartera vencida" value={wasteRequest.carteraHasOverdue ? 'Sí' : 'No'} />
+                                                      {wasteRequest.carteraOverdueApproved && (
+                                                          <DetailRow label="Aprobada pese a cartera" value="Sí" />
+                                                      )}
+                                                  </DetailSection>
+                                              )}
 
-                {wasteRequest.observations && (
-                    <DetailSection title="Observaciones">
-                        <p className="text-sm text-foreground">{wasteRequest.observations}</p>
-                    </DetailSection>
-                )}
+                                              {wasteRequest.statusReason && (
+                                                  <DetailSection title="Último cambio de estado" icon={History}>
+                                                      <DetailRow label="Motivo" value={wasteRequest.statusReason} />
+                                                      <DetailRow
+                                                          label="Usuario"
+                                                          value={wasteRequest.statusChangedByName ?? '—'}
+                                                      />
+                                                      <DetailRow
+                                                          label="Fecha"
+                                                          value={
+                                                              wasteRequest.statusChangedAt
+                                                                  ? new Intl.DateTimeFormat('es-CO', {
+                                                                          dateStyle: 'medium',
+                                                                          timeStyle: 'short',
+                                                                      }).format(new Date(wasteRequest.statusChangedAt))
+                                                                  : '—'
+                                                          }
+                                                      />
+                                                  </DetailSection>
+                                              )}
+                                          </>
+                                      ),
+                                  },
+                              ]
+                            : []),
+                    ];
 
-                {wasteRequest.carteraHasOverdue !== null && (
-                    <DetailSection title="Cartera">
-                        <DetailRow label="Cartera vencida" value={wasteRequest.carteraHasOverdue ? 'Sí' : 'No'} />
-                        {wasteRequest.carteraOverdueApproved && (
-                            <DetailRow label="Aprobada pese a cartera" value="Sí" />
-                        )}
-                    </DetailSection>
-                )}
-
-                {wasteRequest.statusReason && (
-                    <DetailSection title="Último cambio de estado">
-                        <DetailRow label="Motivo" value={wasteRequest.statusReason} />
-                        <DetailRow
-                            label="Usuario"
-                            value={wasteRequest.statusChangedByName ?? '—'}
-                        />
-                        <DetailRow
-                            label="Fecha"
-                            value={
-                                wasteRequest.statusChangedAt
-                                    ? new Intl.DateTimeFormat('es-CO', {
-                                            dateStyle: 'medium',
-                                            timeStyle: 'short',
-                                        }).format(new Date(wasteRequest.statusChangedAt))
-                                    : '—'
-                            }
-                        />
-                    </DetailSection>
-                )}
-
-                <DetailSection title="Documentos">
-                    {canUploadQuote && (
-                        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border p-3">
-                            <div className="flex items-center gap-2">
-                                {documents?.some((d) => d.documentKind === 'COTIZACION') ? (
-                                    <CheckCircle2 className="size-4 text-primary" />
-                                ) : (
-                                    <FileUp className="size-4 text-muted-foreground" />
-                                )}
-                                <span className="text-sm">Documento de cotización</span>
-                            </div>
-                            <label className={uploadQuote.isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}>
-                                <span className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-                                    {uploadQuote.isPending
-                                        ? 'Cargando…'
-                                        : documents?.some((d) => d.documentKind === 'COTIZACION')
-                                          ? 'Reemplazar'
-                                          : 'Cargar archivo'}
-                                </span>
-                                <input
-                                    type="file"
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    className="hidden"
-                                    disabled={uploadQuote.isPending}
-                                    onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        e.target.value = '';
-                                        if (file) uploadQuote.mutate(file);
-                                    }}
-                                />
-                            </label>
-                        </div>
-                    )}
-                    {!documents?.length && <p className="text-sm text-muted-foreground">Sin documentos cargados.</p>}
-                    {documents?.map((doc) => (
-                        <a
-                            key={doc.id}
-                            href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequest.id}/documents/${doc.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm hover:bg-muted"
-                        >
-                            <span>{nameByCode(doc.documentKind)}</span>
-                            <Download className="size-4 text-muted-foreground" />
-                        </a>
-                    ))}
-                </DetailSection>
-                </div>
+                    return (
+                        <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab}>
+                            <TabsList>
+                                {detailTabs.map((t) => (
+                                    <TabsTrigger key={t.id} value={t.id}>
+                                        <t.icon className="size-3.5" />
+                                        {t.label}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                            {detailTabs.map((t) => (
+                                <TabsContent key={t.id} value={t.id} className="pt-3">
+                                    <motion.div
+                                        key={t.id}
+                                        variants={fadeUp}
+                                        initial="hidden"
+                                        animate="visible"
+                                        className="flex flex-col gap-4"
+                                    >
+                                        {t.content}
+                                    </motion.div>
+                                </TabsContent>
+                            ))}
+                        </Tabs>
+                    );
+                })()
             )}
         </>
     );
 }
 
-function DetailSection({ title, children }: { title: string; children: ReactNode }) {
+function DetailSection({
+    title,
+    icon: Icon,
+    children,
+}: {
+    title: string;
+    icon?: LucideIcon;
+    children: ReactNode;
+}) {
     return (
-        <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
+        <section className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-4">
+            <div className="flex items-center gap-2">
+                {Icon && (
+                    <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                        <Icon className="size-3.5" />
+                    </div>
+                )}
+                <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+            </div>
             <div className="flex flex-col gap-1.5">{children}</div>
         </section>
     );
