@@ -28,7 +28,6 @@ import {
     Trash2,
     CalendarCheck,
     Eye,
-    MoreVertical,
     Pencil,
     UserRound,
     ListChecks,
