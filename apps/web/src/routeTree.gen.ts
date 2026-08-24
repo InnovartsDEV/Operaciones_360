@@ -19,6 +19,7 @@ import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
 import { Route as FixedRoutesRouteImport } from './routes/fixed-routes'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as FormsRouteImport } from './routes/forms'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
@@ -47,6 +48,9 @@ import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.n
 import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
 import { Route as DisposalSitesDisposalSiteIdEditRouteImport } from './routes/disposal-sites_.$disposalSiteId.edit'
 import { Route as FixedRoutesFixedRouteIdEditRouteImport } from './routes/fixed-routes_.$fixedRouteId.edit'
+import { Route as FormsFormIdBuilderRouteImport } from './routes/forms_.$formId.builder'
+import { Route as FormsFormIdFillRouteImport } from './routes/forms_.$formId.fill'
+import { Route as FormsFormIdSubmissionsRouteImport } from './routes/forms_.$formId.submissions'
 import { Route as WasteRequestsIdEditRouteImport } from './routes/waste-requests_.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -97,6 +101,11 @@ const FixedRoutesRoute = FixedRoutesRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FormsRoute = FormsRouteImport.update({
+  id: '/forms',
+  path: '/forms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -241,6 +250,21 @@ const FixedRoutesFixedRouteIdEditRoute =
     path: '/fixed-routes/$fixedRouteId/edit',
     getParentRoute: () => rootRouteImport,
   } as any)
+const FormsFormIdBuilderRoute = FormsFormIdBuilderRouteImport.update({
+  id: '/forms_/$formId/builder',
+  path: '/forms/$formId/builder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FormsFormIdFillRoute = FormsFormIdFillRouteImport.update({
+  id: '/forms_/$formId/fill',
+  path: '/forms/$formId/fill',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FormsFormIdSubmissionsRoute = FormsFormIdSubmissionsRouteImport.update({
+  id: '/forms_/$formId/submissions',
+  path: '/forms/$formId/submissions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WasteRequestsIdEditRoute = WasteRequestsIdEditRouteImport.update({
   id: '/waste-requests_/$id/edit',
   path: '/waste-requests/$id/edit',
@@ -258,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/disposal-sites': typeof DisposalSitesRoute
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
   '/organizations': typeof OrganizationsRoute
@@ -286,6 +311,9 @@ export interface FileRoutesByFullPath {
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
+  '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
+  '/forms/$formId/fill': typeof FormsFormIdFillRoute
+  '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -299,6 +327,7 @@ export interface FileRoutesByTo {
   '/disposal-sites': typeof DisposalSitesRoute
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
   '/organizations': typeof OrganizationsRoute
@@ -327,6 +356,9 @@ export interface FileRoutesByTo {
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
+  '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
+  '/forms/$formId/fill': typeof FormsFormIdFillRoute
+  '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
 }
 export interface FileRoutesById {
@@ -341,6 +373,7 @@ export interface FileRoutesById {
   '/disposal-sites': typeof DisposalSitesRoute
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
   '/organizations': typeof OrganizationsRoute
@@ -369,6 +402,9 @@ export interface FileRoutesById {
   '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
   '/disposal-sites_/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes_/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
+  '/forms_/$formId/builder': typeof FormsFormIdBuilderRoute
+  '/forms_/$formId/fill': typeof FormsFormIdFillRoute
+  '/forms_/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/waste-requests_/$id/edit': typeof WasteRequestsIdEditRoute
 }
 export interface FileRouteTypes {
@@ -384,6 +420,7 @@ export interface FileRouteTypes {
     | '/disposal-sites'
     | '/fixed-routes'
     | '/forgot-password'
+    | '/forms'
     | '/login'
     | '/members'
     | '/organizations'
@@ -412,6 +449,9 @@ export interface FileRouteTypes {
     | '/waste-requests/settings'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
+    | '/forms/$formId/builder'
+    | '/forms/$formId/fill'
+    | '/forms/$formId/submissions'
     | '/waste-requests/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -425,6 +465,7 @@ export interface FileRouteTypes {
     | '/disposal-sites'
     | '/fixed-routes'
     | '/forgot-password'
+    | '/forms'
     | '/login'
     | '/members'
     | '/organizations'
@@ -453,6 +494,9 @@ export interface FileRouteTypes {
     | '/waste-requests/settings'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
+    | '/forms/$formId/builder'
+    | '/forms/$formId/fill'
+    | '/forms/$formId/submissions'
     | '/waste-requests/$id/edit'
   id:
     | '__root__'
@@ -466,6 +510,7 @@ export interface FileRouteTypes {
     | '/disposal-sites'
     | '/fixed-routes'
     | '/forgot-password'
+    | '/forms'
     | '/login'
     | '/members'
     | '/organizations'
@@ -494,6 +539,9 @@ export interface FileRouteTypes {
     | '/waste-requests_/settings'
     | '/disposal-sites_/$disposalSiteId/edit'
     | '/fixed-routes_/$fixedRouteId/edit'
+    | '/forms_/$formId/builder'
+    | '/forms_/$formId/fill'
+    | '/forms_/$formId/submissions'
     | '/waste-requests_/$id/edit'
   fileRoutesById: FileRoutesById
 }
@@ -508,6 +556,7 @@ export interface RootRouteChildren {
   DisposalSitesRoute: typeof DisposalSitesRoute
   FixedRoutesRoute: typeof FixedRoutesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  FormsRoute: typeof FormsRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
   OrganizationsRoute: typeof OrganizationsRoute
@@ -536,6 +585,9 @@ export interface RootRouteChildren {
   WasteRequestsSettingsRoute: typeof WasteRequestsSettingsRoute
   DisposalSitesDisposalSiteIdEditRoute: typeof DisposalSitesDisposalSiteIdEditRoute
   FixedRoutesFixedRouteIdEditRoute: typeof FixedRoutesFixedRouteIdEditRoute
+  FormsFormIdBuilderRoute: typeof FormsFormIdBuilderRoute
+  FormsFormIdFillRoute: typeof FormsFormIdFillRoute
+  FormsFormIdSubmissionsRoute: typeof FormsFormIdSubmissionsRoute
   WasteRequestsIdEditRoute: typeof WasteRequestsIdEditRoute
 }
 
@@ -609,6 +661,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forms': {
+      id: '/forms'
+      path: '/forms'
+      fullPath: '/forms'
+      preLoaderRoute: typeof FormsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -807,6 +866,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FixedRoutesFixedRouteIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forms_/$formId/builder': {
+      id: '/forms_/$formId/builder'
+      path: '/forms/$formId/builder'
+      fullPath: '/forms/$formId/builder'
+      preLoaderRoute: typeof FormsFormIdBuilderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forms_/$formId/fill': {
+      id: '/forms_/$formId/fill'
+      path: '/forms/$formId/fill'
+      fullPath: '/forms/$formId/fill'
+      preLoaderRoute: typeof FormsFormIdFillRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forms_/$formId/submissions': {
+      id: '/forms_/$formId/submissions'
+      path: '/forms/$formId/submissions'
+      fullPath: '/forms/$formId/submissions'
+      preLoaderRoute: typeof FormsFormIdSubmissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/waste-requests_/$id/edit': {
       id: '/waste-requests_/$id/edit'
       path: '/waste-requests/$id/edit'
@@ -828,6 +908,7 @@ const rootRouteChildren: RootRouteChildren = {
   DisposalSitesRoute: DisposalSitesRoute,
   FixedRoutesRoute: FixedRoutesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  FormsRoute: FormsRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
   OrganizationsRoute: OrganizationsRoute,
@@ -856,6 +937,9 @@ const rootRouteChildren: RootRouteChildren = {
   WasteRequestsSettingsRoute: WasteRequestsSettingsRoute,
   DisposalSitesDisposalSiteIdEditRoute: DisposalSitesDisposalSiteIdEditRoute,
   FixedRoutesFixedRouteIdEditRoute: FixedRoutesFixedRouteIdEditRoute,
+  FormsFormIdBuilderRoute: FormsFormIdBuilderRoute,
+  FormsFormIdFillRoute: FormsFormIdFillRoute,
+  FormsFormIdSubmissionsRoute: FormsFormIdSubmissionsRoute,
   WasteRequestsIdEditRoute: WasteRequestsIdEditRoute,
 }
 export const routeTree = rootRouteImport

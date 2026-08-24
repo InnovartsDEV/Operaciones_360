@@ -34,6 +34,7 @@ import { SystemSettingsModule } from './modules/system-settings/system-settings.
 import { AiModule } from './modules/ai/ai.module';
 import { RouteSchedulingModule } from './modules/route-scheduling/route-scheduling.module';
 import { UserPreferencesModule } from './modules/user-preferences/user-preferences.module';
+import { FormsModule } from './modules/forms/forms.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 
 @Module({
@@ -71,6 +72,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     AiModule,
     RouteSchedulingModule,
     UserPreferencesModule,
+    FormsModule,
   ],
   controllers: [MeController],
   providers: [],

@@ -16,6 +16,8 @@ export const customStatement = {
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
     vehicle: ['create', 'update', 'delete', 'toggleActive'],
     fixedRoute: ['create', 'update', 'delete', 'toggleActive', 'exclude'],
+    form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
+    formSubmission: ['create', 'read'],
 } as const;
 
 export const adminPermissions = {
@@ -35,6 +37,8 @@ export const adminPermissions = {
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
     vehicle: ['create', 'update', 'delete', 'toggleActive'],
     fixedRoute: ['create', 'update', 'delete', 'toggleActive', 'exclude'],
+    form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
+    formSubmission: ['create', 'read'],
 } as const;
 
 export const memberPermissions = {
@@ -44,4 +48,6 @@ export const memberPermissions = {
     wasteRequest: ['create', 'read'],
     vehicle: [],
     fixedRoute: [],
+    form: [],
+    formSubmission: ['create', 'read'],
 } as const;

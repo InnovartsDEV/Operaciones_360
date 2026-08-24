@@ -25,6 +25,7 @@ import {
     Truck,
     Route as RouteIcon,
     CalendarDays,
+    FileText,
     type LucideIcon,
 } from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
@@ -57,7 +58,7 @@ type NavLink = {
     to: string;
     label: string;
     icon: LucideIcon;
-    resource?: string;
+    resource?: string | string[];
     superadminOnly?: boolean;
     adminOnly?: boolean;
 };
@@ -88,6 +89,7 @@ const NAV_GROUPS: NavGroup[] = [
             { to: '/vehicles', label: 'Vehículos', icon: Truck, resource: 'vehicle' },
             { to: '/fixed-routes', label: 'Rutas fijas', icon: RouteIcon, resource: 'fixedRoute' },
             { to: '/route-schedule', label: 'Programación', icon: CalendarDays, resource: 'fixedRoute' },
+            { to: '/forms', label: 'Formularios', icon: FileText, resource: ['form', 'formSubmission'] },
         ],
     },
     {
@@ -135,7 +137,10 @@ export function AppLayout({
         items: group.items.filter((link) => {
             if (link.superadminOnly) return isSuperAdmin;
             if (link.adminOnly) return isOrgAdmin;
-            if (link.resource) return canAny(link.resource);
+            if (link.resource) {
+                const resources = Array.isArray(link.resource) ? link.resource : [link.resource];
+                return resources.some((resource) => canAny(resource));
+            }
             return true;
         }),
     })).filter((group) => group.items.length > 0);
