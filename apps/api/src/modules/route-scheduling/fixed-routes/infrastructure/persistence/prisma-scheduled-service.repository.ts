@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { ScheduledService } from '../../domain/entities/scheduled-service.entity';
 import {
+  AdHocScheduledServiceToUpsert,
   ScheduledServiceRepositoryPort,
   ScheduledServiceToUpsert,
 } from '../../domain/ports/scheduled-service.repository.port';
@@ -36,7 +37,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
           serviceDate: data.serviceDate,
         },
       },
-      create: data,
+      create: { ...data, sourceType: 'FIXED_ROUTE' },
       update: {},
     });
   }
@@ -47,6 +48,37 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
   ): Promise<void> {
     await this.prisma.scheduledService.deleteMany({
       where: { fixedRouteStopId, serviceDate: date },
+    });
+  }
+
+  upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService> {
+    return this.prisma.scheduledService.upsert({
+      where: { externalRequestId: data.externalRequestId },
+      create: { ...data, sourceType: 'AD_HOC' },
+      update: {
+        vehicleId: data.vehicleId,
+        clientId: data.clientId,
+        serviceDate: data.serviceDate,
+        pickupTime: data.pickupTime,
+        durationMinutes: data.durationMinutes,
+        driverName: data.driverName,
+        label: data.label,
+        estimatedLoad: data.estimatedLoad,
+      },
+    });
+  }
+
+  async deleteByExternalRequestId(externalRequestId: string): Promise<void> {
+    await this.prisma.scheduledService.deleteMany({
+      where: { externalRequestId },
+    });
+  }
+
+  findByExternalRequestId(
+    externalRequestId: string,
+  ): Promise<ScheduledService | null> {
+    return this.prisma.scheduledService.findUnique({
+      where: { externalRequestId },
     });
   }
 }

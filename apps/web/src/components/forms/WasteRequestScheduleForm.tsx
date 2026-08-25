@@ -225,7 +225,7 @@ export function WasteRequestScheduleForm({
                                     <div key={s.id} className="flex items-center justify-between">
                                         <span className="flex items-center gap-2">
                                             <Badge variant="outline">
-                                                {s.source === 'EXCLUSIVE' ? 'Exclusivo' : 'En ruta'}
+                                                {s.source === 'AD_HOC' ? 'Exclusivo' : 'En ruta'}
                                             </Badge>
                                             {s.label}
                                         </span>

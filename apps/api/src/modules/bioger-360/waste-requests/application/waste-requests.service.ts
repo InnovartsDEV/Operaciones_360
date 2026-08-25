@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -55,9 +54,8 @@ import {
   type ClientRepositoryPort,
 } from '../../clients/domain/ports/client.repository.port';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { VehiclesService } from '../../../route-scheduling/vehicles/application/vehicles.service';
 import { VehicleAvailabilityService } from '../../../route-scheduling/availability/application/vehicle-availability.service';
-import { addMinutesToTime } from '../../../route-scheduling/domain/time-window';
+import { ScheduledServicesService } from '../../../route-scheduling/scheduled-services/application/scheduled-services.service';
 import {
   EXCLUSIVE_DEMAND_PORT,
   type ExclusiveDemandPort,
@@ -115,8 +113,8 @@ export class WasteRequestsService {
     private readonly prisma: PrismaService,
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
-    private readonly vehiclesService: VehiclesService,
     private readonly vehicleAvailabilityService: VehicleAvailabilityService,
+    private readonly scheduledServicesService: ScheduledServicesService,
     @Inject(EXCLUSIVE_DEMAND_PORT)
     private readonly exclusiveDemand: ExclusiveDemandPort,
   ) {}
@@ -657,6 +655,24 @@ export class WasteRequestsService {
     });
   }
 
+  private async resolveEstimatedLoad(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ): Promise<number> {
+    const fromItems = wasteRequest.items.reduce(
+      (sum, item) => sum + Number(item.approximateQuantity),
+      0,
+    );
+    if (fromItems > 0) return fromItems;
+    return (
+      (await this.exclusiveDemand.estimateClientDailyLoad(
+        organizationId,
+        wasteRequest.clientId,
+        wasteRequest.id,
+      )) ?? 0
+    );
+  }
+
   async confirmScheduling(
     id: string,
     organizationId: string,
@@ -672,34 +688,32 @@ export class WasteRequestsService {
         'Solo aplica a solicitudes programadas pendientes de confirmación.',
       );
     }
-    try {
-      await this.vehiclesService.findOne(dto.vehicleId, organizationId);
-    } catch {
-      throw new BadRequestException(
-        'Vehículo no válido para esta organización.',
-      );
-    }
 
-    const conflict = await this.vehicleAvailabilityService.findTimeConflict(
+    const estimatedLoad = await this.resolveEstimatedLoad(
       organizationId,
-      dto.vehicleId,
-      dto.pickupDate,
-      dto.pickupTime,
-      dto.durationMinutes,
-      id,
+      wasteRequest,
     );
-    if (conflict) {
-      throw new ConflictException(
-        `El vehículo ya tiene la recolección ${conflict.label} programada de ${conflict.pickupTime} a ${addMinutesToTime(conflict.pickupTime, conflict.durationMinutes)}. Elige otra hora o vehículo.`,
-      );
-    }
+    const driverName = dto.driverName.trim();
+    const scheduledService = await this.scheduledServicesService.scheduleAdHoc({
+      organizationId,
+      externalRequestId: id,
+      vehicleId: dto.vehicleId,
+      clientId: wasteRequest.clientId,
+      serviceDate: dto.pickupDate,
+      pickupTime: dto.pickupTime,
+      durationMinutes: dto.durationMinutes,
+      driverName,
+      label: wasteRequest.folio,
+      estimatedLoad,
+    });
 
     return this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
       pendienteDeProgramacion: false,
+      scheduledServiceId: scheduledService.id,
       scheduledVehicleId: dto.vehicleId,
-      scheduledDriverName: dto.driverName.trim(),
+      scheduledDriverName: driverName,
       scheduledPickupDate: new Date(dto.pickupDate),
       scheduledPickupTime: dto.pickupTime,
       scheduledDurationMinutes: dto.durationMinutes,
@@ -717,19 +731,10 @@ export class WasteRequestsService {
     durationMinutes?: number,
   ): Promise<VehicleAvailability> {
     const wasteRequest = await this.findOne(id, organizationId);
-
-    let estimatedNewLoad = wasteRequest.items.reduce(
-      (sum, item) => sum + Number(item.approximateQuantity),
-      0,
+    const estimatedNewLoad = await this.resolveEstimatedLoad(
+      organizationId,
+      wasteRequest,
     );
-    if (estimatedNewLoad === 0) {
-      estimatedNewLoad =
-        (await this.exclusiveDemand.estimateClientDailyLoad(
-          organizationId,
-          wasteRequest.clientId,
-          id,
-        )) ?? 0;
-    }
 
     return this.vehicleAvailabilityService.checkAvailability({
       organizationId,

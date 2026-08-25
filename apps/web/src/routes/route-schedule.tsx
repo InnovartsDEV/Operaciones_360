@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
-import { schedulingKeys, useRouteScheduleWeek, useVehicles, ServiceChip, ExclusiveServiceChip } from '../features/scheduling';
+import { schedulingKeys, useRouteScheduleWeek, useVehicles, ServiceChip } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
@@ -131,7 +131,6 @@ function RouteSchedulePage() {
                         const iso = isoDate(date);
                         const day = week.find((d) => d.date === iso);
                         const services = day?.services ?? [];
-                        const exclusiveServices = day?.exclusiveServices ?? [];
                         const isToday = isoDate(new Date()) === iso;
                         return (
                             <div key={iso} className="flex flex-col bg-background">
@@ -159,13 +158,6 @@ function RouteSchedulePage() {
                                             vehicle={vehicleById.get(service.vehicleId)}
                                             onExclude={setExcludeTarget}
                                             canExclude={canExclude}
-                                        />
-                                    ))}
-                                    {exclusiveServices.map((service) => (
-                                        <ExclusiveServiceChip
-                                            key={service.id}
-                                            service={service}
-                                            vehicle={vehicleById.get(service.vehicleId)}
                                         />
                                     ))}
                                 </div>

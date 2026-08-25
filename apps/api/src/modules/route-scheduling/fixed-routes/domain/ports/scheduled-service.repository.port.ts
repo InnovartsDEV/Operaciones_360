@@ -13,6 +13,19 @@ export interface ScheduledServiceToUpsert {
   serviceDate: Date;
 }
 
+export interface AdHocScheduledServiceToUpsert {
+  organizationId: string;
+  vehicleId: string;
+  clientId: string | null;
+  serviceDate: Date;
+  pickupTime: string;
+  durationMinutes: number;
+  driverName: string | null;
+  label: string | null;
+  estimatedLoad: number;
+  externalRequestId: string;
+}
+
 export interface ScheduledServiceRepositoryPort {
   findByDate(organizationId: string, date: Date): Promise<ScheduledService[]>;
   findByVehicleAndDate(
@@ -22,4 +35,9 @@ export interface ScheduledServiceRepositoryPort {
   ): Promise<ScheduledService[]>;
   upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService>;
   deleteByStopAndDate(fixedRouteStopId: string, date: Date): Promise<void>;
+  upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService>;
+  deleteByExternalRequestId(externalRequestId: string): Promise<void>;
+  findByExternalRequestId(
+    externalRequestId: string,
+  ): Promise<ScheduledService | null>;
 }

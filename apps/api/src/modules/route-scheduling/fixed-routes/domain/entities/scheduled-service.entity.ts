@@ -1,11 +1,20 @@
+export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
+
 export interface ScheduledService {
   id: string;
   organizationId: string;
-  fixedRouteId: string;
-  fixedRouteStopId: string;
+  sourceType: ScheduledServiceSource;
+  fixedRouteId: string | null;
+  fixedRouteStopId: string | null;
   vehicleId: string;
-  clientId: string;
+  clientId: string | null;
   serviceDate: Date;
+  pickupTime: string | null;
+  durationMinutes: number | null;
+  driverName: string | null;
+  label: string | null;
+  estimatedLoad: number | null;
+  externalRequestId: string | null;
   createdAt: Date;
 }
 

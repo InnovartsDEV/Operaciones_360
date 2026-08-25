@@ -562,6 +562,8 @@ model WasteRequest {
   scheduledPickupDate      DateTime? @map("scheduled_pickup_date")
   scheduledPickupTime      String?   @map("scheduled_pickup_time")
   scheduledDurationMinutes Int?      @map("scheduled_duration_minutes")
+  scheduledServiceId       String?           @map("scheduled_service_id")
+  scheduledService         ScheduledService? @relation(fields: [scheduledServiceId], references: [id], onDelete: SetNull)
 
   statusReason    String?   @map("status_reason") @db.Text
   statusChangedAt DateTime? @map("status_changed_at")
@@ -581,6 +583,7 @@ model WasteRequest {
   @@index([clientId])
   @@index([assignedMemberId])
   @@index([scheduledVehicleId])
+  @@index([scheduledServiceId])
   @@map("waste_requests")
 }
 
@@ -874,16 +877,39 @@ model RouteExclusion {
   @@map("route_exclusions")
 }
 
+enum ScheduledServiceSource {
+  FIXED_ROUTE
+  AD_HOC
+}
+
 model ScheduledService {
-  id               String         @id @default(ulid())
-  organizationId   String         @map("organization_id")
-  fixedRouteId     String         @map("fixed_route_id")
-  fixedRouteStopId String         @map("fixed_route_stop_id")
-  fixedRouteStop   FixedRouteStop @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade)
-  vehicleId        String         @map("vehicle_id")
-  clientId         String         @map("client_id")
-  serviceDate      DateTime       @map("service_date") @db.Date
-  createdAt        DateTime       @default(now()) @map("created_at")
+  id               String                 @id @default(ulid())
+  organizationId   String                 @map("organization_id")
+  sourceType       ScheduledServiceSource @default(FIXED_ROUTE) @map("source_type")
+
+  fixedRouteId     String?         @map("fixed_route_id")
+  fixedRouteStopId String?         @map("fixed_route_stop_id")
+  fixedRouteStop   FixedRouteStop? @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade)
+
+  vehicleId        String   @map("vehicle_id")
+  clientId         String?  @map("client_id")
+
+  serviceDate      DateTime @map("service_date") @db.Date
+  pickupTime       String?  @map("pickup_time")
+  durationMinutes  Int?     @map("duration_minutes")
+  driverName       String?  @map("driver_name")
+  label            String?  @map("label")
+  estimatedLoad    Float?   @map("estimated_load")
+
+  // Opaque back-reference to the record that requested this service in the
+  // host app (e.g. a bioger-360 WasteRequest.id). Deliberately a plain
+  // string with no Prisma @relation: route-scheduling never references
+  // other modules' Prisma types. Integrity is enforced by the caller.
+  externalRequestId String? @unique @map("external_request_id")
+
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  wasteRequests WasteRequest[]
 
   @@unique([fixedRouteStopId, serviceDate])
   @@index([organizationId])

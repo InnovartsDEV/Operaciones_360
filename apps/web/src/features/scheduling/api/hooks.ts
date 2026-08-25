@@ -3,7 +3,6 @@ import type {
     Driver,
     FixedRoute,
     ScheduledService,
-    ScheduledWasteRequestService,
     TransportationCompany,
     Vehicle,
     VehicleAssignment,
@@ -66,7 +65,6 @@ export function useAssignedDrivers(vehicleId: string) {
 export type ScheduleWeekDay = {
     date: string;
     services: ScheduledService[];
-    exclusiveServices: ScheduledWasteRequestService[];
 };
 
 export function useRouteScheduleWeek(startIso: string) {

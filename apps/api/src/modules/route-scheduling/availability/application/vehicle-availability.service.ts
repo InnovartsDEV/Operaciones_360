@@ -10,7 +10,6 @@ import {
 import {
   EXCLUSIVE_DEMAND_PORT,
   type ExclusiveDemandPort,
-  type ExternalVehicleLoad,
 } from '../../domain/ports/exclusive-demand.port';
 import {
   CLIENT_DIRECTORY_PORT,
@@ -20,6 +19,7 @@ import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
 
 export type CheckAvailabilityParams = {
   organizationId: string;
@@ -45,35 +45,50 @@ export class VehicleAvailabilityService {
     private readonly scheduledServiceRepository: ScheduledServiceRepositoryPort,
   ) {}
 
+  private async findAdHocServices(
+    organizationId: string,
+    vehicleId: string,
+    date: Date,
+    excludeRequestId?: string,
+  ): Promise<ScheduledService[]> {
+    const services = await this.scheduledServiceRepository.findByVehicleAndDate(
+      organizationId,
+      vehicleId,
+      date,
+    );
+    return services.filter(
+      (s) =>
+        s.sourceType === 'AD_HOC' &&
+        (!excludeRequestId || s.externalRequestId !== excludeRequestId),
+    );
+  }
+
   private findConflictAmong(
-    loads: ExternalVehicleLoad[],
+    services: ScheduledService[],
     pickupTime: string | undefined,
     durationMinutes: number | undefined,
   ): VehicleTimeConflict | null {
     if (!pickupTime || !durationMinutes) return null;
-    const conflict = loads.find(
-      (load) =>
-        load.pickupTime !== null &&
-        load.durationMinutes !== null &&
+    const conflict = services.find(
+      (s) =>
+        s.pickupTime !== null &&
+        s.durationMinutes !== null &&
         timeWindowsOverlap(
           { pickupTime, durationMinutes },
-          {
-            pickupTime: load.pickupTime,
-            durationMinutes: load.durationMinutes,
-          },
+          { pickupTime: s.pickupTime, durationMinutes: s.durationMinutes },
         ),
     );
     if (!conflict) return null;
     return {
       id: conflict.id,
-      label: conflict.label,
+      label: conflict.label ?? conflict.id,
       pickupTime: conflict.pickupTime!,
       durationMinutes: conflict.durationMinutes!,
     };
   }
 
   /**
-   * Finds another exclusive booking on the same vehicle/date whose
+   * Finds another ad-hoc booking on the same vehicle/date whose
    * start-time + duration overlaps the given window. Returns null when no
    * pickupTime is given (legacy bookings without a time slot are never
    * checked) or when nothing overlaps. Used to block confirmScheduling.
@@ -87,13 +102,13 @@ export class VehicleAvailabilityService {
     excludeRequestId?: string,
   ): Promise<VehicleTimeConflict | null> {
     if (!pickupTime || !durationMinutes) return null;
-    const loads = await this.exclusiveDemand.findVehicleLoadsByDate(
+    const services = await this.findAdHocServices(
       organizationId,
       vehicleId,
       new Date(date),
       excludeRequestId,
     );
-    return this.findConflictAmong(loads, pickupTime, durationMinutes);
+    return this.findConflictAmong(services, pickupTime, durationMinutes);
   }
 
   async checkAvailability(
@@ -121,26 +136,28 @@ export class VehicleAvailabilityService {
     const maxCapacity = await this.vehicleCapacity.getMaxCapacity(vehicle);
     const serviceDate = new Date(date);
 
-    const exclusiveLoads = await this.exclusiveDemand.findVehicleLoadsByDate(
+    const services = await this.scheduledServiceRepository.findByVehicleAndDate(
       organizationId,
       vehicleId,
       serviceDate,
-      excludeRequestId,
     );
-    const exclusiveServices: VehicleAvailability['existingServices'] =
-      exclusiveLoads.map((load) => ({
-        id: load.id,
-        label: load.label,
-        estimatedLoad: load.estimatedLoad,
-        source: 'EXCLUSIVE',
+
+    const adHocServices = services.filter(
+      (s) =>
+        s.sourceType === 'AD_HOC' &&
+        (!excludeRequestId || s.externalRequestId !== excludeRequestId),
+    );
+    const adHocExistingServices: VehicleAvailability['existingServices'] =
+      adHocServices.map((s) => ({
+        id: s.id,
+        label: s.label ?? s.id,
+        estimatedLoad: s.estimatedLoad ?? 0,
+        source: 'AD_HOC',
       }));
 
-    const routeServices =
-      await this.scheduledServiceRepository.findByVehicleAndDate(
-        organizationId,
-        vehicleId,
-        serviceDate,
-      );
+    const routeServices = services.filter(
+      (s) => s.sourceType === 'FIXED_ROUTE',
+    );
     const routeServicesWithLoad: VehicleAvailability['existingServices'] = [];
     for (const service of routeServices) {
       const [avg, clientName] = await Promise.all([
@@ -149,17 +166,22 @@ export class VehicleAvailabilityService {
           service.clientId,
           excludeRequestId,
         ),
-        this.clientDirectory.findClientName(service.clientId),
+        service.clientId
+          ? this.clientDirectory.findClientName(service.clientId)
+          : Promise.resolve(null),
       ]);
       routeServicesWithLoad.push({
         id: service.id,
-        label: clientName ?? service.clientId,
+        label: clientName ?? service.clientId ?? service.id,
         estimatedLoad: avg ?? 0,
         source: 'ROUTE',
       });
     }
 
-    const existingServices = [...exclusiveServices, ...routeServicesWithLoad];
+    const existingServices = [
+      ...adHocExistingServices,
+      ...routeServicesWithLoad,
+    ];
     const scheduledLoad = existingServices.reduce(
       (sum, s) => sum + s.estimatedLoad,
       0,
@@ -171,7 +193,7 @@ export class VehicleAvailabilityService {
       remainingCapacity === null || remainingCapacity >= estimatedNewLoad;
 
     const timeConflict = this.findConflictAmong(
-      exclusiveLoads,
+      adHocServices,
       pickupTime,
       durationMinutes,
     );

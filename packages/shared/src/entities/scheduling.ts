@@ -2,7 +2,7 @@ export type VehicleAvailabilityService = {
     id: string;
     label: string;
     estimatedLoad: number;
-    source: 'EXCLUSIVE' | 'ROUTE';
+    source: 'AD_HOC' | 'ROUTE';
 };
 
 export type VehicleTimeConflict = {
@@ -22,15 +22,4 @@ export type VehicleAvailability = {
     hasCapacity: boolean;
     existingServices: VehicleAvailabilityService[];
     timeConflict: VehicleTimeConflict | null;
-};
-
-export type ScheduledWasteRequestService = {
-    id: string;
-    folio: string;
-    vehicleId: string;
-    requesterName: string;
-    driverName: string | null;
-    serviceDate: string;
-    pickupTime: string | null;
-    durationMinutes: number | null;
 };

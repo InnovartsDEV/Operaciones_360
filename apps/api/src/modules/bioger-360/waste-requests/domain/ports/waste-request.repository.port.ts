@@ -63,6 +63,7 @@ export type WasteRequestStatusUpdate = {
   scheduledPickupDate?: Date | null;
   scheduledPickupTime?: string | null;
   scheduledDurationMinutes?: number | null;
+  scheduledServiceId?: string | null;
 };
 
 export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {

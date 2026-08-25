@@ -5,11 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  WEEKDAY_CODES,
-  type ExcludeService,
-  type ScheduledWasteRequestService,
-} from '@repo/shared';
+import { WEEKDAY_CODES, type ExcludeService } from '@repo/shared';
 import type { ScheduledService } from '../domain/entities/scheduled-service.entity';
 import {
   FIXED_ROUTE_REPOSITORY,
@@ -23,15 +19,10 @@ import {
   ROUTE_EXCLUSION_REPOSITORY,
   type RouteExclusionRepositoryPort,
 } from '../domain/ports/route-exclusion.repository.port';
-import {
-  EXCLUSIVE_DEMAND_PORT,
-  type ExclusiveDemandPort,
-} from '../../domain/ports/exclusive-demand.port';
 
 export type DaySchedule = {
   date: string;
   services: ScheduledService[];
-  exclusiveServices: ScheduledWasteRequestService[];
 };
 
 @Injectable()
@@ -43,8 +34,6 @@ export class RouteScheduleService {
     private readonly scheduledServiceRepository: ScheduledServiceRepositoryPort,
     @Inject(ROUTE_EXCLUSION_REPOSITORY)
     private readonly routeExclusionRepository: RouteExclusionRepositoryPort,
-    @Inject(EXCLUSIVE_DEMAND_PORT)
-    private readonly exclusiveDemand: ExclusiveDemandPort,
   ) {}
 
   async getSchedule(
@@ -53,11 +42,11 @@ export class RouteScheduleService {
   ): Promise<DaySchedule> {
     const date = this.parseDate(dateParam);
     await this.generateForDate(organizationId, date);
-    const [services, exclusiveServices] = await Promise.all([
-      this.scheduledServiceRepository.findByDate(organizationId, date),
-      this.exclusiveDemand.findCommitmentsByDate(organizationId, date),
-    ]);
-    return { date: date.toISOString().slice(0, 10), services, exclusiveServices };
+    const services = await this.scheduledServiceRepository.findByDate(
+      organizationId,
+      date,
+    );
+    return { date: date.toISOString().slice(0, 10), services };
   }
 
   async getWeek(
@@ -71,14 +60,13 @@ export class RouteScheduleService {
       const date = new Date(start);
       date.setUTCDate(date.getUTCDate() + i);
       await this.generateForDate(organizationId, date);
-      const [services, exclusiveServices] = await Promise.all([
-        this.scheduledServiceRepository.findByDate(organizationId, date),
-        this.exclusiveDemand.findCommitmentsByDate(organizationId, date),
-      ]);
+      const services = await this.scheduledServiceRepository.findByDate(
+        organizationId,
+        date,
+      );
       days.push({
         date: date.toISOString().slice(0, 10),
         services,
-        exclusiveServices,
       });
     }
 

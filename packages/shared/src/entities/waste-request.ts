@@ -73,6 +73,7 @@ export type WasteRequest = {
     scheduledPickupDate: string | null;
     scheduledPickupTime: string | null;
     scheduledDurationMinutes: number | null;
+    scheduledServiceId: string | null;
     docsPendientes?: boolean;
     statusReason: string | null;
     statusChangedAt: string | null;

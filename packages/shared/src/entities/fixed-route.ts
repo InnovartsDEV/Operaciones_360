@@ -31,13 +31,22 @@ export type RouteExclusion = {
     createdAt: string;
 };
 
+export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
+
 export type ScheduledService = {
     id: string;
     organizationId: string;
-    fixedRouteId: string;
-    fixedRouteStopId: string;
+    sourceType: ScheduledServiceSource;
+    fixedRouteId: string | null;
+    fixedRouteStopId: string | null;
     vehicleId: string;
-    clientId: string;
+    clientId: string | null;
     serviceDate: string;
+    pickupTime: string | null;
+    durationMinutes: number | null;
+    driverName: string | null;
+    label: string | null;
+    estimatedLoad: number | null;
+    externalRequestId: string | null;
     createdAt: string;
 };
