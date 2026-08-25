@@ -51,6 +51,13 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         required: true,
         displayOrder: 0,
       },
+      {
+        name: 'DESIGNACION',
+        label: 'Designación',
+        type: 'STRING',
+        required: false,
+        displayOrder: 1,
+      },
     ],
   },
   { code: 'TIPO_DOCUMENTO', name: 'Tipo de Documento', attributeDefinitions: [] },

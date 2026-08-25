@@ -17,6 +17,7 @@ import { Route as AuditLogRouteImport } from './routes/audit-log'
 import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
+import { Route as DriversRouteImport } from './routes/drivers'
 import { Route as FixedRoutesRouteImport } from './routes/fixed-routes'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FormsRouteImport } from './routes/forms'
@@ -32,6 +33,7 @@ import { Route as RouteScheduleRouteImport } from './routes/route-schedule'
 import { Route as ScalesRouteImport } from './routes/scales'
 import { Route as SystemSettingsRouteImport } from './routes/system-settings'
 import { Route as TariffsRouteImport } from './routes/tariffs'
+import { Route as TransportationCompaniesRouteImport } from './routes/transportation-companies'
 import { Route as TreatmentsRouteImport } from './routes/treatments'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as VehiclesRouteImport } from './routes/vehicles'
@@ -91,6 +93,11 @@ const ClientsRoute = ClientsRouteImport.update({
 const DisposalSitesRoute = DisposalSitesRouteImport.update({
   id: '/disposal-sites',
   path: '/disposal-sites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriversRoute = DriversRouteImport.update({
+  id: '/drivers',
+  path: '/drivers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FixedRoutesRoute = FixedRoutesRouteImport.update({
@@ -166,6 +173,11 @@ const SystemSettingsRoute = SystemSettingsRouteImport.update({
 const TariffsRoute = TariffsRouteImport.update({
   id: '/tariffs',
   path: '/tariffs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TransportationCompaniesRoute = TransportationCompaniesRouteImport.update({
+  id: '/transportation-companies',
+  path: '/transportation-companies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TreatmentsRoute = TreatmentsRouteImport.update({
@@ -280,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
+  '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/forms': typeof FormsRoute
@@ -295,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
+  '/transportation-companies': typeof TransportationCompaniesRoute
   '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
   '/vehicles': typeof VehiclesRoute
@@ -325,6 +339,7 @@ export interface FileRoutesByTo {
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
+  '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/forms': typeof FormsRoute
@@ -340,6 +355,7 @@ export interface FileRoutesByTo {
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
+  '/transportation-companies': typeof TransportationCompaniesRoute
   '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
   '/vehicles': typeof VehiclesRoute
@@ -371,6 +387,7 @@ export interface FileRoutesById {
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
+  '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/forms': typeof FormsRoute
@@ -386,6 +403,7 @@ export interface FileRoutesById {
   '/scales': typeof ScalesRoute
   '/system-settings': typeof SystemSettingsRoute
   '/tariffs': typeof TariffsRoute
+  '/transportation-companies': typeof TransportationCompaniesRoute
   '/treatments': typeof TreatmentsRoute
   '/users': typeof UsersRoute
   '/vehicles': typeof VehiclesRoute
@@ -418,6 +436,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/clients'
     | '/disposal-sites'
+    | '/drivers'
     | '/fixed-routes'
     | '/forgot-password'
     | '/forms'
@@ -433,6 +452,7 @@ export interface FileRouteTypes {
     | '/scales'
     | '/system-settings'
     | '/tariffs'
+    | '/transportation-companies'
     | '/treatments'
     | '/users'
     | '/vehicles'
@@ -463,6 +483,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/clients'
     | '/disposal-sites'
+    | '/drivers'
     | '/fixed-routes'
     | '/forgot-password'
     | '/forms'
@@ -478,6 +499,7 @@ export interface FileRouteTypes {
     | '/scales'
     | '/system-settings'
     | '/tariffs'
+    | '/transportation-companies'
     | '/treatments'
     | '/users'
     | '/vehicles'
@@ -508,6 +530,7 @@ export interface FileRouteTypes {
     | '/branding'
     | '/clients'
     | '/disposal-sites'
+    | '/drivers'
     | '/fixed-routes'
     | '/forgot-password'
     | '/forms'
@@ -523,6 +546,7 @@ export interface FileRouteTypes {
     | '/scales'
     | '/system-settings'
     | '/tariffs'
+    | '/transportation-companies'
     | '/treatments'
     | '/users'
     | '/vehicles'
@@ -554,6 +578,7 @@ export interface RootRouteChildren {
   BrandingRoute: typeof BrandingRoute
   ClientsRoute: typeof ClientsRoute
   DisposalSitesRoute: typeof DisposalSitesRoute
+  DriversRoute: typeof DriversRoute
   FixedRoutesRoute: typeof FixedRoutesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   FormsRoute: typeof FormsRoute
@@ -569,6 +594,7 @@ export interface RootRouteChildren {
   ScalesRoute: typeof ScalesRoute
   SystemSettingsRoute: typeof SystemSettingsRoute
   TariffsRoute: typeof TariffsRoute
+  TransportationCompaniesRoute: typeof TransportationCompaniesRoute
   TreatmentsRoute: typeof TreatmentsRoute
   UsersRoute: typeof UsersRoute
   VehiclesRoute: typeof VehiclesRoute
@@ -647,6 +673,13 @@ declare module '@tanstack/react-router' {
       path: '/disposal-sites'
       fullPath: '/disposal-sites'
       preLoaderRoute: typeof DisposalSitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/drivers': {
+      id: '/drivers'
+      path: '/drivers'
+      fullPath: '/drivers'
+      preLoaderRoute: typeof DriversRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/fixed-routes': {
@@ -752,6 +785,13 @@ declare module '@tanstack/react-router' {
       path: '/tariffs'
       fullPath: '/tariffs'
       preLoaderRoute: typeof TariffsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/transportation-companies': {
+      id: '/transportation-companies'
+      path: '/transportation-companies'
+      fullPath: '/transportation-companies'
+      preLoaderRoute: typeof TransportationCompaniesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/treatments': {
@@ -906,6 +946,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrandingRoute: BrandingRoute,
   ClientsRoute: ClientsRoute,
   DisposalSitesRoute: DisposalSitesRoute,
+  DriversRoute: DriversRoute,
   FixedRoutesRoute: FixedRoutesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   FormsRoute: FormsRoute,
@@ -921,6 +962,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScalesRoute: ScalesRoute,
   SystemSettingsRoute: SystemSettingsRoute,
   TariffsRoute: TariffsRoute,
+  TransportationCompaniesRoute: TransportationCompaniesRoute,
   TreatmentsRoute: TreatmentsRoute,
   UsersRoute: UsersRoute,
   VehiclesRoute: VehiclesRoute,

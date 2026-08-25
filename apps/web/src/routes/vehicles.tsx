@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FixedRoute, Vehicle } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import type { Driver, FixedRoute, Vehicle, VehicleAssignment } from '@repo/shared';
+import { Plus, Pencil, Trash2, AlertCircle, IdCard } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -10,6 +10,11 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { VehicleForm, vehiclesQueryKey } from '../components/forms/VehicleForm';
 import { fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
+import { driversQueryKey } from '../components/forms/DriverForm';
+import {
+    VehicleAssignmentsDialog,
+    vehicleAssignmentsQueryKey,
+} from '../components/forms/VehicleAssignmentsDialog';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -56,10 +61,31 @@ function VehiclesPage() {
         queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
     });
 
+    const { data: drivers } = useQuery({
+        queryKey: driversQueryKey,
+        queryFn: () => apiClient.get<Driver[]>('/api/drivers'),
+    });
+
+    const { data: vehicleAssignments } = useQuery({
+        queryKey: vehicleAssignmentsQueryKey,
+        queryFn: () => apiClient.get<VehicleAssignment[]>('/api/vehicle-assignments'),
+    });
+
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
+    const [assigningVehicle, setAssigningVehicle] = useState<Vehicle | null>(null);
+
+    const assignmentsByVehicle = useMemo(() => {
+        const map = new Map<string, VehicleAssignment[]>();
+        for (const assignment of vehicleAssignments ?? []) {
+            const list = map.get(assignment.vehicleId) ?? [];
+            list.push(assignment);
+            map.set(assignment.vehicleId, list);
+        }
+        return map;
+    }, [vehicleAssignments]);
 
     const routesByVehicle = useMemo(() => {
         const map = new Map<string, FixedRoute[]>();
@@ -199,6 +225,14 @@ function VehiclesPage() {
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="text-right">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        onClick={() => setAssigningVehicle(vehicle)}
+                                                    >
+                                                        <IdCard />
+                                                        <span className="sr-only">Conductores asignados</span>
+                                                    </Button>
                                                     {can('vehicle', 'update') && (
                                                         <Button variant="ghost" size="icon-sm" onClick={() => startEdit(vehicle)}>
                                                             <Pencil />
@@ -227,6 +261,7 @@ function VehiclesPage() {
                         <TabsContent value="cards" className="flex flex-wrap gap-3">
                             {vehicles.map((vehicle) => {
                                 const routes = routesByVehicle.get(vehicle.id) ?? [];
+                                const assignedCount = assignmentsByVehicle.get(vehicle.id)?.length ?? 0;
                                 return (
                                     <Card key={vehicle.id} size="sm" className="w-72">
                                         <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
@@ -255,6 +290,18 @@ function VehiclesPage() {
                                                     </span>
                                                 </div>
                                             ))}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="mt-1 self-start"
+                                                onClick={() => setAssigningVehicle(vehicle)}
+                                            >
+                                                <IdCard />
+                                                {assignedCount === 0
+                                                    ? 'Sin conductores'
+                                                    : `${assignedCount} ${assignedCount === 1 ? 'conductor' : 'conductores'}`}
+                                            </Button>
                                         </CardContent>
                                     </Card>
                                 );
@@ -283,6 +330,15 @@ function VehiclesPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {assigningVehicle && (
+                <VehicleAssignmentsDialog
+                    vehicle={assigningVehicle}
+                    assignments={vehicleAssignments ?? []}
+                    drivers={drivers}
+                    onClose={() => setAssigningVehicle(null)}
+                />
+            )}
         </AppLayout>
     );
 }

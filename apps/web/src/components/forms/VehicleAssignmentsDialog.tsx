@@ -1,0 +1,179 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { Driver, Vehicle, VehicleAssignment } from '@repo/shared';
+import { AlertCircle, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../../lib/api-client';
+import { usePermissions } from '../../lib/permissions';
+import { Button } from '../ui/button';
+import { Badge } from '../ui/badge';
+import { Alert, AlertDescription } from '../ui/alert';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+
+export const vehicleAssignmentsQueryKey = ['vehicle-assignments'] as const;
+
+export function VehicleAssignmentsDialog({
+    vehicle,
+    assignments,
+    drivers,
+    onClose,
+}: {
+    vehicle: Vehicle;
+    assignments: VehicleAssignment[];
+    drivers?: Driver[];
+    onClose: () => void;
+}) {
+    const queryClient = useQueryClient();
+    const { can } = usePermissions();
+    const [selectedDriverId, setSelectedDriverId] = useState('');
+
+    const vehicleAssignments = assignments.filter((a) => a.vehicleId === vehicle.id);
+    const assignedDriverIds = new Set(vehicleAssignments.map((a) => a.driverId));
+    const driverById = new Map((drivers ?? []).map((d) => [d.id, d]));
+    const available = (drivers ?? []).filter((d) => !assignedDriverIds.has(d.id));
+
+    const invalidate = () => queryClient.invalidateQueries({ queryKey: vehicleAssignmentsQueryKey });
+
+    const assign = useMutation({
+        mutationFn: (driverId: string) =>
+            apiClient.post<VehicleAssignment>('/api/vehicle-assignments', { driverId, vehicleId: vehicle.id }),
+        onSuccess: async () => {
+            setSelectedDriverId('');
+            await invalidate();
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo asignar el conductor.');
+        },
+    });
+
+    const unassign = useMutation({
+        mutationFn: (id: string) => apiClient.delete<VehicleAssignment>(`/api/vehicle-assignments/${id}`),
+        onSuccess: async () => {
+            await invalidate();
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo quitar el conductor.');
+        },
+    });
+
+    const toggleActive = useMutation({
+        mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+            apiClient.patch<VehicleAssignment>(`/api/vehicle-assignments/${id}/active`, { isActive }),
+        onSuccess: async () => {
+            await invalidate();
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
+        },
+    });
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Conductores asignados</DialogTitle>
+                    <DialogDescription>
+                        Conductores asignados a {vehicle.plate}
+                        {vehicle.name ? ` · ${vehicle.name}` : ''}.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="flex flex-col gap-3">
+                    {can('vehicleAssignment', 'create') && (
+                        <div className="flex items-center gap-2">
+                            <Select value={selectedDriverId} onValueChange={setSelectedDriverId}>
+                                <SelectTrigger className="flex-1">
+                                    <SelectValue placeholder="Selecciona un conductor" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {available.map((driver) => (
+                                        <SelectItem key={driver.id} value={driver.id}>
+                                            {driver.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Button
+                                type="button"
+                                disabled={!selectedDriverId || assign.isPending}
+                                onClick={() => selectedDriverId && assign.mutate(selectedDriverId)}
+                            >
+                                Asignar
+                            </Button>
+                        </div>
+                    )}
+
+                    {assign.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(assign.error as ApiError).message ?? 'No se pudo asignar.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    <div className="flex flex-col gap-1.5">
+                        {vehicleAssignments.length > 0 ? (
+                            vehicleAssignments.map((assignment) => {
+                                const driver = driverById.get(assignment.driverId);
+                                return (
+                                    <div
+                                        key={assignment.id}
+                                        className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
+                                    >
+                                        <span className="text-sm">{driver?.name ?? 'Conductor eliminado'}</span>
+                                        <div className="flex items-center gap-1">
+                                            {can('vehicleAssignment', 'toggleActive') ? (
+                                                <Badge variant={assignment.isActive ? 'default' : 'outline'} asChild>
+                                                    <button
+                                                        type="button"
+                                                        disabled={toggleActive.isPending}
+                                                        onClick={() =>
+                                                            toggleActive.mutate({
+                                                                id: assignment.id,
+                                                                isActive: !assignment.isActive,
+                                                            })
+                                                        }
+                                                    >
+                                                        {assignment.isActive ? 'Activa' : 'Inactiva'}
+                                                    </button>
+                                                </Badge>
+                                            ) : (
+                                                <Badge variant={assignment.isActive ? 'default' : 'outline'}>
+                                                    {assignment.isActive ? 'Activa' : 'Inactiva'}
+                                                </Badge>
+                                            )}
+                                            {can('vehicleAssignment', 'delete') && (
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    disabled={unassign.isPending}
+                                                    onClick={() => unassign.mutate(assignment.id)}
+                                                >
+                                                    <X />
+                                                    <span className="sr-only">Quitar</span>
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <p className="py-4 text-center text-sm text-muted-foreground">
+                                No hay conductores asignados a este vehículo.
+                            </p>
+                        )}
+                    </div>
+                </div>
+
+                <DialogFooter>
+                    <Button type="button" variant="ghost" onClick={onClose}>
+                        Cerrar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

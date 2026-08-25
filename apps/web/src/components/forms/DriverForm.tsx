@@ -1,0 +1,165 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CreateDriver, Driver, TransportationCompany } from '@repo/shared';
+import { AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../../lib/api-client';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Alert, AlertDescription } from '../ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+
+export const driversQueryKey = ['drivers'] as const;
+
+const emptyForm: CreateDriver = {
+    name: '',
+    email: '',
+    phone: '',
+    typeDocument: '',
+    numberDocument: '',
+    companyId: null,
+};
+
+export function DriverForm({
+    driver,
+    companies,
+    onDone,
+}: {
+    driver?: Driver;
+    companies?: TransportationCompany[];
+    onDone: () => void;
+}) {
+    const queryClient = useQueryClient();
+    const [form, setForm] = useState<CreateDriver>(
+        driver
+            ? {
+                  name: driver.name,
+                  email: driver.email,
+                  phone: driver.phone ?? '',
+                  typeDocument: driver.typeDocument,
+                  numberDocument: driver.numberDocument,
+                  companyId: driver.companyId,
+              }
+            : emptyForm,
+    );
+
+    const save = useMutation({
+        mutationFn: async () => {
+            if (driver) {
+                return apiClient.patch<Driver>(`/api/drivers/${driver.id}`, form);
+            }
+            return apiClient.post<Driver>('/api/drivers', form);
+        },
+        onSuccess: async () => {
+            toast.success(driver ? 'Conductor actualizado.' : 'Conductor creado.');
+            await queryClient.invalidateQueries({ queryKey: driversQueryKey });
+            onDone();
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        save.mutate();
+    }
+
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>{driver ? 'Editar conductor' : 'Crear conductor'}</DialogTitle>
+                <DialogDescription>
+                    {driver ? 'Modifica los datos del conductor.' : 'Completa los datos para registrar un conductor.'}
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-4">
+                    {save.error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(save.error as ApiError).message ?? 'No se pudo guardar el conductor.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="driver-name">Nombre</Label>
+                            <Input
+                                id="driver-name"
+                                required
+                                value={form.name}
+                                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="driver-email">Correo</Label>
+                            <Input
+                                id="driver-email"
+                                type="email"
+                                required
+                                value={form.email}
+                                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="driver-phone">Teléfono</Label>
+                            <Input
+                                id="driver-phone"
+                                value={form.phone ?? ''}
+                                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="driver-type-document">Tipo de documento</Label>
+                            <Input
+                                id="driver-type-document"
+                                required
+                                value={form.typeDocument}
+                                onChange={(e) => setForm({ ...form, typeDocument: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="driver-number-document">Número de documento</Label>
+                            <Input
+                                id="driver-number-document"
+                                required
+                                value={form.numberDocument}
+                                onChange={(e) => setForm({ ...form, numberDocument: e.target.value })}
+                            />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="driver-company">Empresa de transporte</Label>
+                            <Select
+                                value={form.companyId ?? '__none__'}
+                                onValueChange={(value) =>
+                                    setForm({ ...form, companyId: value === '__none__' ? null : value })
+                                }
+                            >
+                                <SelectTrigger id="driver-company" className="w-full">
+                                    <SelectValue placeholder="Sin empresa asociada" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="__none__">Sin empresa asociada</SelectItem>
+                                    {companies?.map((company) => (
+                                        <SelectItem key={company.id} value={company.id}>
+                                            {company.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending}>
+                        {save.isPending ? 'Guardando…' : 'Guardar'}
+                    </Button>
+                </div>
+            </form>
+        </>
+    );
+}

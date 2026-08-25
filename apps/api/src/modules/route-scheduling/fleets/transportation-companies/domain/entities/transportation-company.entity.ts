@@ -1,0 +1,17 @@
+export interface TransportationCompany {
+  id: string;
+  organizationId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  typeDocument: string;
+  numberDocument: string;
+  country: string;
+  deparment: string;
+  city: string;
+  address: string;
+  isActive: boolean;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
