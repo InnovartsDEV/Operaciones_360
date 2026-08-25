@@ -3,14 +3,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateTransportationCompany, TransportationCompany } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Alert, AlertDescription } from '../ui/alert';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-
-export const transportationCompaniesQueryKey = ['transportation-companies'] as const;
+import { apiClient, ApiError } from '@/lib/api-client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { schedulingKeys } from '../api/query-keys';
 
 const emptyForm: CreateTransportationCompany = {
     name: '',
@@ -60,7 +59,7 @@ export function TransportationCompanyForm({
         },
         onSuccess: async () => {
             toast.success(company ? 'Empresa de transporte actualizada.' : 'Empresa de transporte creada.');
-            await queryClient.invalidateQueries({ queryKey: transportationCompaniesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.transportationCompanies() });
             onDone();
         },
     });

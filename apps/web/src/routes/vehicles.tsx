@@ -8,13 +8,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { VehicleForm, vehiclesQueryKey } from '../components/forms/VehicleForm';
-import { fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
-import { driversQueryKey } from '../components/forms/DriverForm';
-import {
-    VehicleAssignmentsDialog,
-    vehicleAssignmentsQueryKey,
-} from '../components/forms/VehicleAssignmentsDialog';
+import { VehicleForm, VehicleAssignmentsDialog, schedulingKeys } from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -52,22 +46,22 @@ function VehiclesPage() {
         isPending,
         error: listError,
     } = useQuery({
-        queryKey: vehiclesQueryKey,
+        queryKey: schedulingKeys.vehicles(),
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
     });
 
     const { data: fixedRoutes } = useQuery({
-        queryKey: fixedRoutesQueryKey,
+        queryKey: schedulingKeys.fixedRoutes(),
         queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
     });
 
     const { data: drivers } = useQuery({
-        queryKey: driversQueryKey,
+        queryKey: schedulingKeys.drivers(),
         queryFn: () => apiClient.get<Driver[]>('/api/drivers'),
     });
 
     const { data: vehicleAssignments } = useQuery({
-        queryKey: vehicleAssignmentsQueryKey,
+        queryKey: schedulingKeys.vehicleAssignments(),
         queryFn: () => apiClient.get<VehicleAssignment[]>('/api/vehicle-assignments'),
     });
 
@@ -121,7 +115,7 @@ function VehiclesPage() {
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success('Vehículo eliminado.');
-            await queryClient.invalidateQueries({ queryKey: vehiclesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
         },
     });
 
@@ -129,7 +123,7 @@ function VehiclesPage() {
         mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
             apiClient.patch<Vehicle>(`/api/vehicles/${id}/active`, { isActive }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: vehiclesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');

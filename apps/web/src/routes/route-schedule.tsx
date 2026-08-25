@@ -1,21 +1,21 @@
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Client, ScheduledService, Vehicle } from '@repo/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ScheduledService } from '@repo/shared';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Ban, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { schedulingKeys, useRouteScheduleWeek, useVehicles, ServiceChip, ExclusiveServiceChip } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
-import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import {
     Dialog,
     DialogContent,
@@ -27,19 +27,13 @@ import {
 
 export const Route = createFileRoute('/route-schedule')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requirePermission(context.queryClient, 'fixedRoute', 'read');
     },
     component: RouteSchedulePage,
 });
 
-type WeekDay = { date: string; services: ScheduledService[] };
-
 function isoDate(date: Date) {
     return format(date, 'yyyy-MM-dd');
-}
-
-function weekQueryKey(start: string) {
-    return ['route-schedule-week', start] as const;
 }
 
 function weekRangeLabel(weekStart: Date, weekEnd: Date) {
@@ -52,60 +46,6 @@ function weekRangeLabel(weekStart: Date, weekEnd: Date) {
     return `${format(weekStart, 'MMMM yyyy', { locale: es })} – ${format(weekEnd, 'MMMM yyyy', { locale: es })}`;
 }
 
-function ClientName({ clientId }: { clientId: string }) {
-    const { data } = useQuery({
-        queryKey: ['client', clientId] as const,
-        queryFn: () => apiClient.get<Client>(`/api/clients/${clientId}`),
-    });
-    return <>{data?.name ?? clientId}</>;
-}
-
-function ServiceChip({
-    service,
-    vehicle,
-    onExclude,
-    canExclude,
-}: {
-    service: ScheduledService;
-    vehicle: Vehicle | undefined;
-    onExclude: (service: ScheduledService) => void;
-    canExclude: boolean;
-}) {
-    return (
-        <Popover>
-            <PopoverTrigger asChild>
-                <button
-                    type="button"
-                    className="flex w-full items-center gap-1.5 rounded-md border border-primary/20 bg-primary/10 px-1.5 py-1 text-left text-xs text-primary transition-colors hover:bg-primary/20"
-                >
-                    <span className="truncate font-medium">
-                        <ClientName clientId={service.clientId} />
-                    </span>
-                </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-64">
-                <div className="flex flex-col gap-1">
-                    <p className="font-medium text-foreground">
-                        <ClientName clientId={service.clientId} />
-                    </p>
-                    <p className="font-mono text-xs text-muted-foreground">{vehicle?.plate ?? service.vehicleId}</p>
-                </div>
-                {canExclude && (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => onExclude(service)}
-                    >
-                        <Ban />
-                        Excluir para esta fecha
-                    </Button>
-                )}
-            </PopoverContent>
-        </Popover>
-    );
-}
-
 function RouteSchedulePage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
@@ -115,20 +55,10 @@ function RouteSchedulePage() {
 
     const weekStartIso = isoDate(weekStart);
 
-    const { data: vehicles } = useQuery({
-        queryKey: ['vehicles'] as const,
-        queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
-    });
+    const { data: vehicles } = useVehicles();
     const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
 
-    const {
-        data: week,
-        isPending,
-        error,
-    } = useQuery({
-        queryKey: weekQueryKey(weekStartIso),
-        queryFn: () => apiClient.get<WeekDay[]>(`/api/route-schedule/week?start=${weekStartIso}`),
-    });
+    const { data: week, isPending, error } = useRouteScheduleWeek(weekStartIso);
 
     const exclude = useMutation({
         mutationFn: (service: ScheduledService) =>
@@ -141,7 +71,9 @@ function RouteSchedulePage() {
             toast.success('Servicio excluido para esta fecha.');
             setExcludeTarget(null);
             setReason('');
-            await queryClient.invalidateQueries({ queryKey: weekQueryKey(weekStartIso) });
+            await queryClient.invalidateQueries({
+                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+            });
         },
         onError: (err) => {
             toast.error((err as ApiError).message ?? 'No se pudo excluir el servicio.');
@@ -199,6 +131,7 @@ function RouteSchedulePage() {
                         const iso = isoDate(date);
                         const day = week.find((d) => d.date === iso);
                         const services = day?.services ?? [];
+                        const exclusiveServices = day?.exclusiveServices ?? [];
                         const isToday = isoDate(new Date()) === iso;
                         return (
                             <div key={iso} className="flex flex-col bg-background">
@@ -226,6 +159,13 @@ function RouteSchedulePage() {
                                             vehicle={vehicleById.get(service.vehicleId)}
                                             onExclude={setExcludeTarget}
                                             canExclude={canExclude}
+                                        />
+                                    ))}
+                                    {exclusiveServices.map((service) => (
+                                        <ExclusiveServiceChip
+                                            key={service.id}
+                                            service={service}
+                                            vehicle={vehicleById.get(service.vehicleId)}
                                         />
                                     ))}
                                 </div>

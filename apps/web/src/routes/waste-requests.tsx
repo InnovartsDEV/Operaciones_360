@@ -11,7 +11,6 @@ import {
     type CarteraDecision,
     type Member,
     type TreatmentWithWasteTypeIds,
-    type Vehicle,
     type WasteRequest,
     type WasteRequestDocument,
     type WasteRequestStatus,
@@ -49,6 +48,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
+import { useVehicles } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { PickupRequestsMap } from '../components/PickupRequestsMap';
@@ -206,6 +206,7 @@ function WasteRequestsPage() {
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
     const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
     const [statusTarget, setStatusTarget] = useState<WasteRequest | null>(null);
+    const [scheduleTarget, setScheduleTarget] = useState<WasteRequest | null>(null);
     const [bulkAssignTarget, setBulkAssignTarget] = useState<string[] | null>(null);
 
     useEffect(() => {
@@ -424,6 +425,7 @@ function WasteRequestsPage() {
                             onOpenDetail={(wr) => setDetailTarget(wr)}
                             onAssign={(wr) => setAssignTarget(wr)}
                             onChangeStatus={(wr) => setStatusTarget(wr)}
+                            onSchedule={(wr) => setScheduleTarget(wr)}
                             onBulkAssign={(ids) => setBulkAssignTarget(ids)}
                             filterKey={[
                                 search,
@@ -665,6 +667,17 @@ function WasteRequestsPage() {
                 </DialogContent>
             </Dialog>
 
+            <Dialog open={!!scheduleTarget} onOpenChange={(open) => !open && setScheduleTarget(null)}>
+                <DialogContent>
+                    {scheduleTarget && (
+                        <WasteRequestScheduleForm
+                            wasteRequest={scheduleTarget}
+                            onDone={() => setScheduleTarget(null)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
+
             <Dialog
                 open={!!bulkAssignTarget}
                 onOpenChange={(open) => !open && setBulkAssignTarget(null)}
@@ -829,6 +842,7 @@ function WasteRequestsTable({
     onOpenDetail,
     onAssign,
     onChangeStatus,
+    onSchedule,
     onBulkAssign,
     filterKey,
     emptyMessage,
@@ -841,6 +855,7 @@ function WasteRequestsTable({
     onOpenDetail: (wr: WasteRequest) => void;
     onAssign: (wr: WasteRequest) => void;
     onChangeStatus: (wr: WasteRequest) => void;
+    onSchedule: (wr: WasteRequest) => void;
     onBulkAssign: (ids: string[]) => void;
     filterKey: string;
     emptyMessage: string;
@@ -859,6 +874,9 @@ function WasteRequestsTable({
         can('wasteRequest', 'update') &&
         !(wr.status === 'BLOQUEADA' && wr.carteraHasOverdue === true) &&
         canChangeWasteRequestStatus(wr.status);
+
+    const canConfirmScheduling = (wr: WasteRequest) =>
+        wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && can('wasteRequest', 'update');
 
     const columns = useMemo<ColumnDef<WasteRequest>[]>(() => {
         return [
@@ -954,6 +972,12 @@ function WasteRequestsTable({
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                                {canConfirmScheduling(row.original) && (
+                                    <DropdownMenuItem onSelect={() => onSchedule(row.original)}>
+                                        <CalendarCheck />
+                                        Programar
+                                    </DropdownMenuItem>
+                                )}
                                 {can('wasteRequest', 'read') && (
                                     <DropdownMenuItem onSelect={() => onOpenDetail(row.original)}>
                                         <Eye />
@@ -989,7 +1013,7 @@ function WasteRequestsTable({
                 ),
             },
         ];
-    }, [can, wasteTypesName, quantitiesText, documentValue, pickupFrequencyName, onOpenDetail, onAssign, onChangeStatus]);
+    }, [can, wasteTypesName, quantitiesText, documentValue, pickupFrequencyName, onOpenDetail, onAssign, onChangeStatus, onSchedule]);
 
     const canBulkAssign = can('wasteRequest', 'assignMember');
 
@@ -1187,10 +1211,7 @@ function WasteRequestDetail({
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
 
-    const { data: vehicles } = useQuery({
-        queryKey: ['vehicles', 'active'],
-        queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
-    });
+    const { data: vehicles } = useVehicles();
     const vehicleLabel = (id: string | null) => {
         if (!id) return '—';
         const vehicle = vehicles?.find((v) => v.id === id);
@@ -1566,6 +1587,18 @@ function WasteRequestDetail({
                                                                   ? new Intl.DateTimeFormat('es-CO', {
                                                                           dateStyle: 'medium',
                                                                       }).format(new Date(wasteRequest.scheduledPickupDate))
+                                                                  : '—'
+                                                          }
+                                                      />
+                                                      <DetailRow
+                                                          label="Hora de recolección"
+                                                          value={
+                                                              wasteRequest.scheduledPickupTime
+                                                                  ? `${wasteRequest.scheduledPickupTime}${
+                                                                        wasteRequest.scheduledDurationMinutes
+                                                                            ? ` (${wasteRequest.scheduledDurationMinutes} min)`
+                                                                            : ''
+                                                                    }`
                                                                   : '—'
                                                           }
                                                       />

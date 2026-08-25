@@ -8,10 +8,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import {
-    TransportationCompanyForm,
-    transportationCompaniesQueryKey,
-} from '../components/forms/TransportationCompanyForm';
+import { TransportationCompanyForm, schedulingKeys } from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -47,7 +44,7 @@ function TransportationCompaniesPage() {
         isPending,
         error,
     } = useQuery({
-        queryKey: transportationCompaniesQueryKey,
+        queryKey: schedulingKeys.transportationCompanies(),
         queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
     });
 
@@ -79,7 +76,7 @@ function TransportationCompaniesPage() {
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success('Empresa de transporte eliminada.');
-            await queryClient.invalidateQueries({ queryKey: transportationCompaniesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.transportationCompanies() });
         },
     });
 
@@ -89,7 +86,7 @@ function TransportationCompaniesPage() {
                 isActive,
             }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: transportationCompaniesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.transportationCompanies() });
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');

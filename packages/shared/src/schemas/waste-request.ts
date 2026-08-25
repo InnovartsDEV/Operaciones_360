@@ -80,6 +80,8 @@ export const scheduleWasteRequestSchema = z.object({
     vehicleId: z.string().min(1),
     driverName: z.string().trim().min(1),
     pickupDate: z.string().min(1),
+    pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (HH:mm).'),
+    durationMinutes: z.number().int().min(15).max(480),
 });
 export type ScheduleWasteRequest = z.infer<typeof scheduleWasteRequestSchema>;
 

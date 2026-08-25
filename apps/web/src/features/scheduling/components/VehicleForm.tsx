@@ -3,16 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateVehicle, Vehicle } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../../lib/waste-request-catalogs';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Alert, AlertDescription } from '../ui/alert';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-
-export const vehiclesQueryKey = ['vehicles'] as const;
+import { apiClient, ApiError } from '@/lib/api-client';
+import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '@/lib/waste-request-catalogs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { schedulingKeys } from '../api/query-keys';
 
 const emptyForm: CreateVehicle = { plate: '', name: '', vehicleTypeId: null };
 
@@ -34,7 +33,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
         },
         onSuccess: async () => {
             toast.success(vehicle ? 'Vehículo actualizado.' : 'Vehículo creado.');
-            await queryClient.invalidateQueries({ queryKey: vehiclesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
             onDone();
         },
     });

@@ -8,8 +8,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { DriverForm, driversQueryKey } from '../components/forms/DriverForm';
-import { transportationCompaniesQueryKey } from '../components/forms/TransportationCompanyForm';
+import { DriverForm, schedulingKeys } from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -45,12 +44,12 @@ function DriversPage() {
         isPending,
         error,
     } = useQuery({
-        queryKey: driversQueryKey,
+        queryKey: schedulingKeys.drivers(),
         queryFn: () => apiClient.get<Driver[]>('/api/drivers'),
     });
 
     const { data: companies } = useQuery({
-        queryKey: transportationCompaniesQueryKey,
+        queryKey: schedulingKeys.transportationCompanies(),
         queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
     });
 
@@ -84,7 +83,7 @@ function DriversPage() {
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success('Conductor eliminado.');
-            await queryClient.invalidateQueries({ queryKey: driversQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.drivers() });
         },
     });
 
@@ -92,7 +91,7 @@ function DriversPage() {
         mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
             apiClient.patch<Driver>(`/api/drivers/${id}/active`, { isActive }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: driversQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.drivers() });
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');

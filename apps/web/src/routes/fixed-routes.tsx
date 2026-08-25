@@ -9,8 +9,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
-import { RouteMapDialog } from '../components/RouteMapDialog';
+import { RouteMapDialog, schedulingKeys } from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -55,7 +54,7 @@ function FixedRoutesPage() {
     const [weekdayFilter, setWeekdayFilter] = useState('');
 
     const { data: vehicles } = useQuery({
-        queryKey: ['vehicles'] as const,
+        queryKey: schedulingKeys.vehicles(),
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
     });
     const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
@@ -71,7 +70,7 @@ function FixedRoutesPage() {
         isPending,
         error: listError,
     } = useQuery({
-        queryKey: [...fixedRoutesQueryKey, vehicleFilter, weekdayFilter],
+        queryKey: [...schedulingKeys.fixedRoutes(), vehicleFilter, weekdayFilter],
         queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter)),
     });
 
@@ -93,7 +92,7 @@ function FixedRoutesPage() {
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success('Ruta fija eliminada.');
-            await queryClient.invalidateQueries({ queryKey: fixedRoutesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
         },
     });
 
@@ -101,7 +100,7 @@ function FixedRoutesPage() {
         mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
             apiClient.patch<FixedRoute>(`/api/fixed-routes/${id}/active`, { isActive }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: fixedRoutesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');

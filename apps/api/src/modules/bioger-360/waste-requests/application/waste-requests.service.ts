@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -19,6 +20,7 @@ import {
   type ScheduleWasteRequest,
   type UpdateWasteRequest,
   type UpdateWasteRequestStatus,
+  type VehicleAvailability,
   type WasteRequestPrecheckResult,
   type WasteTypeCatalog,
 } from '@repo/shared';
@@ -53,6 +55,13 @@ import {
   type ClientRepositoryPort,
 } from '../../clients/domain/ports/client.repository.port';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { VehiclesService } from '../../../route-scheduling/vehicles/application/vehicles.service';
+import { VehicleAvailabilityService } from '../../../route-scheduling/availability/application/vehicle-availability.service';
+import { addMinutesToTime } from '../../../route-scheduling/domain/time-window';
+import {
+  EXCLUSIVE_DEMAND_PORT,
+  type ExclusiveDemandPort,
+} from '../../../route-scheduling/domain/ports/exclusive-demand.port';
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
@@ -106,6 +115,10 @@ export class WasteRequestsService {
     private readonly prisma: PrismaService,
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
+    private readonly vehiclesService: VehiclesService,
+    private readonly vehicleAvailabilityService: VehicleAvailabilityService,
+    @Inject(EXCLUSIVE_DEMAND_PORT)
+    private readonly exclusiveDemand: ExclusiveDemandPort,
   ) {}
 
   async precheck(
@@ -659,14 +672,28 @@ export class WasteRequestsService {
         'Solo aplica a solicitudes programadas pendientes de confirmación.',
       );
     }
-    const vehicle = await this.prisma.vehicle.findFirst({
-      where: { id: dto.vehicleId, organizationId, deletedAt: null },
-    });
-    if (!vehicle) {
+    try {
+      await this.vehiclesService.findOne(dto.vehicleId, organizationId);
+    } catch {
       throw new BadRequestException(
         'Vehículo no válido para esta organización.',
       );
     }
+
+    const conflict = await this.vehicleAvailabilityService.findTimeConflict(
+      organizationId,
+      dto.vehicleId,
+      dto.pickupDate,
+      dto.pickupTime,
+      dto.durationMinutes,
+      id,
+    );
+    if (conflict) {
+      throw new ConflictException(
+        `El vehículo ya tiene la recolección ${conflict.label} programada de ${conflict.pickupTime} a ${addMinutesToTime(conflict.pickupTime, conflict.durationMinutes)}. Elige otra hora o vehículo.`,
+      );
+    }
+
     return this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
@@ -674,8 +701,44 @@ export class WasteRequestsService {
       scheduledVehicleId: dto.vehicleId,
       scheduledDriverName: dto.driverName.trim(),
       scheduledPickupDate: new Date(dto.pickupDate),
+      scheduledPickupTime: dto.pickupTime,
+      scheduledDurationMinutes: dto.durationMinutes,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
+    });
+  }
+
+  async checkVehicleAvailability(
+    id: string,
+    organizationId: string,
+    vehicleId: string,
+    date: string,
+    pickupTime?: string,
+    durationMinutes?: number,
+  ): Promise<VehicleAvailability> {
+    const wasteRequest = await this.findOne(id, organizationId);
+
+    let estimatedNewLoad = wasteRequest.items.reduce(
+      (sum, item) => sum + Number(item.approximateQuantity),
+      0,
+    );
+    if (estimatedNewLoad === 0) {
+      estimatedNewLoad =
+        (await this.exclusiveDemand.estimateClientDailyLoad(
+          organizationId,
+          wasteRequest.clientId,
+          id,
+        )) ?? 0;
+    }
+
+    return this.vehicleAvailabilityService.checkAvailability({
+      organizationId,
+      vehicleId,
+      date,
+      estimatedNewLoad,
+      excludeRequestId: id,
+      pickupTime,
+      durationMinutes,
     });
   }
 

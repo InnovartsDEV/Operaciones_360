@@ -5,37 +5,25 @@ import type {
     CreateFixedRoute,
     DisposalSite,
     FixedRoute,
-    Vehicle,
-    WasteRequest,
     WeekdayCode,
 } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
 import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { LocationPinMap } from '../LocationPinMap';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Checkbox } from '../ui/checkbox';
-import { Alert, AlertDescription } from '../ui/alert';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-
-export const fixedRoutesQueryKey = ['fixed-routes'] as const;
+import { apiClient, ApiError } from '@/lib/api-client';
+import { LocationPinMap } from '@/components/LocationPinMap';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { schedulingKeys } from '../api/query-keys';
+import { useVehicles } from '../api/hooks';
+import { useClientReference } from '../integration/client-reference';
 
 type ClientsResponse = { items: Client[]; total: number };
-type WasteRequestsResponse = { items: WasteRequest[]; total: number };
 type StopDraft = { clientId: string; lat: number | null; lng: number | null };
-
-function useClientReference(clientId: string) {
-    return useQuery({
-        queryKey: ['waste-requests-reference', clientId],
-        queryFn: () =>
-            apiClient.get<WasteRequestsResponse>(
-                `/api/waste-requests?clientId=${encodeURIComponent(clientId)}&limit=1`,
-            ),
-    });
-}
 
 function StopLocationEditor({ stop, onChange }: { stop: StopDraft; onChange: (lat: number, lng: number) => void }) {
     const { data, error } = useClientReference(stop.clientId);
@@ -123,10 +111,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fixedRoute]);
 
-    const { data: vehicles } = useQuery({
-        queryKey: ['vehicles'] as const,
-        queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
-    });
+    const { data: vehicles } = useVehicles();
 
     const { data: disposalSites } = useQuery({
         queryKey: ['disposal-sites'] as const,
@@ -156,7 +141,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         },
         onSuccess: async () => {
             toast.success(fixedRoute ? 'Ruta fija actualizada.' : 'Ruta fija creada.');
-            await queryClient.invalidateQueries({ queryKey: fixedRoutesQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
             onDone();
         },
     });

@@ -3,15 +3,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Driver, Vehicle, VehicleAssignment } from '@repo/shared';
 import { AlertCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { usePermissions } from '../../lib/permissions';
-import { Button } from '../ui/button';
-import { Badge } from '../ui/badge';
-import { Alert, AlertDescription } from '../ui/alert';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-
-export const vehicleAssignmentsQueryKey = ['vehicle-assignments'] as const;
+import { apiClient, ApiError } from '@/lib/api-client';
+import { usePermissions } from '@/lib/permissions';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { schedulingKeys } from '../api/query-keys';
 
 export function VehicleAssignmentsDialog({
     vehicle,
@@ -33,7 +32,8 @@ export function VehicleAssignmentsDialog({
     const driverById = new Map((drivers ?? []).map((d) => [d.id, d]));
     const available = (drivers ?? []).filter((d) => !assignedDriverIds.has(d.id));
 
-    const invalidate = () => queryClient.invalidateQueries({ queryKey: vehicleAssignmentsQueryKey });
+    const invalidate = () =>
+        queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicleAssignments() });
 
     const assign = useMutation({
         mutationFn: (driverId: string) =>

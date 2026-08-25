@@ -17,6 +17,17 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     });
   }
 
+  findByVehicleAndDate(
+    organizationId: string,
+    vehicleId: string,
+    date: Date,
+  ): Promise<ScheduledService[]> {
+    return this.prisma.scheduledService.findMany({
+      where: { organizationId, vehicleId, serviceDate: date },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService> {
     return this.prisma.scheduledService.upsert({
       where: {

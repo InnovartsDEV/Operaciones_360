@@ -10,7 +10,7 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { SiteWasteTypesDialog } from '../components/forms/SiteWasteTypesDialog';
-import { fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
+import { schedulingKeys } from '../features/scheduling';
 import { scalesQueryKey } from '../components/forms/ScaleForm';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
@@ -59,7 +59,7 @@ function DisposalSitesPage() {
     });
 
     const { data: fixedRoutes } = useQuery({
-        queryKey: fixedRoutesQueryKey,
+        queryKey: schedulingKeys.fixedRoutes(),
         queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
     });
 

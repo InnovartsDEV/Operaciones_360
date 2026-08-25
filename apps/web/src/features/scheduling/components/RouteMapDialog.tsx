@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Client, DisposalSite, FixedRoute, FixedRouteStop } from '@repo/shared';
 import { AlertTriangle, Factory } from 'lucide-react';
-import { apiClient } from '../lib/api-client';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
-import { Map, MapMarker, MapPolyline, MapPopup, MapTileLayer, MapZoomControl } from './ui/map';
+import { apiClient } from '@/lib/api-client';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Map, MapMarker, MapPolyline, MapPopup, MapTileLayer, MapZoomControl } from '@/components/ui/map';
 
 type OsrmGeometry = { routes?: { geometry?: { coordinates?: [number, number][] } }[] };
 

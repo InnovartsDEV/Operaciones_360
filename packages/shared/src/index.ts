@@ -20,6 +20,7 @@ export * from './entities/driver';
 export * from './entities/transportation-company';
 export * from './entities/vehicle-assignment';
 export * from './entities/fixed-route';
+export * from './entities/scheduling';
 export * from './entities/form';
 export * from './const/waste-request-catalogs';
 export * from './const/colombia-divipola';

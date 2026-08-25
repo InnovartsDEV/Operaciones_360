@@ -556,10 +556,12 @@ model WasteRequest {
   quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
   quoteObservations String?  @map("quote_observations") @db.Text
 
-  scheduledVehicleId  String?   @map("scheduled_vehicle_id")
-  scheduledVehicle    Vehicle?  @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
-  scheduledDriverName String?   @map("scheduled_driver_name")
-  scheduledPickupDate DateTime? @map("scheduled_pickup_date")
+  scheduledVehicleId       String?   @map("scheduled_vehicle_id")
+  scheduledVehicle         Vehicle?  @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
+  scheduledDriverName      String?   @map("scheduled_driver_name")
+  scheduledPickupDate      DateTime? @map("scheduled_pickup_date")
+  scheduledPickupTime      String?   @map("scheduled_pickup_time")
+  scheduledDurationMinutes Int?      @map("scheduled_duration_minutes")
 
   statusReason    String?   @map("status_reason") @db.Text
   statusChangedAt DateTime? @map("status_changed_at")

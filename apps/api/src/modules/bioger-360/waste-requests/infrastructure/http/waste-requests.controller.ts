@@ -273,6 +273,26 @@ export class WasteRequestsController {
     );
   }
 
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Get(':id/vehicle-availability')
+  checkVehicleAvailability(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Query('vehicleId') vehicleId: string,
+    @Query('date') date: string,
+    @Query('pickupTime') pickupTime?: string,
+    @Query('durationMinutes') durationMinutes?: string,
+  ) {
+    return this.wasteRequestsService.checkVehicleAvailability(
+      id,
+      session.session.activeOrganizationId!,
+      vehicleId,
+      date,
+      pickupTime,
+      durationMinutes ? Number(durationMinutes) : undefined,
+    );
+  }
+
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['decideCartera'] } })
   @Patch(':id/cartera-decision')

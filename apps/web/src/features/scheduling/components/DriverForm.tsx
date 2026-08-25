@@ -3,15 +3,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateDriver, Driver, TransportationCompany } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Alert, AlertDescription } from '../ui/alert';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-
-export const driversQueryKey = ['drivers'] as const;
+import { apiClient, ApiError } from '@/lib/api-client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { schedulingKeys } from '../api/query-keys';
 
 const emptyForm: CreateDriver = {
     name: '',
@@ -54,7 +53,7 @@ export function DriverForm({
         },
         onSuccess: async () => {
             toast.success(driver ? 'Conductor actualizado.' : 'Conductor creado.');
-            await queryClient.invalidateQueries({ queryKey: driversQueryKey });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.drivers() });
             onDone();
         },
     });

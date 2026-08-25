@@ -28,6 +28,11 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
       useClass: PrismaRouteExclusionRepository,
     },
   ],
-  exports: [FIXED_ROUTE_REPOSITORY, FixedRoutesService, RouteScheduleService],
+  exports: [
+    FIXED_ROUTE_REPOSITORY,
+    SCHEDULED_SERVICE_REPOSITORY,
+    FixedRoutesService,
+    RouteScheduleService,
+  ],
 })
 export class FixedRoutesModule {}

@@ -3,6 +3,7 @@ import { MulterModule } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ClientsModule } from '../clients/clients.module';
 import { SiesaModule } from '../siesa/siesa.module';
+import { RouteSchedulingModule } from '../../route-scheduling/route-scheduling.module';
 import { TariffsModule } from '../tariffs/tariffs.module';
 import { TreatmentsModule } from '../treatments/treatments.module';
 import { OrganizationsModule } from '../../organizations/organizations.module';
@@ -53,6 +54,7 @@ import { ClientPortalModule } from '../client-portal/client-portal.module';
     }),
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),
     forwardRef(() => ClientPortalModule),
+    RouteSchedulingModule,
   ],
   controllers: [
     WasteRequestNotificationSettingsController,

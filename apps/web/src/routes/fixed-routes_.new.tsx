@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { Route as RouteIcon } from 'lucide-react';
 import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
-import { FixedRouteForm } from '../components/forms/FixedRouteForm';
+import { FixedRouteForm } from '../features/scheduling';
 
 export const Route = createFileRoute('/fixed-routes_/new')({
     beforeLoad: async ({ context }) => {

@@ -14,6 +14,7 @@ import { ExcludeServiceDto } from './dto/exclude-service.dto';
 export class RouteScheduleController {
   constructor(private readonly routeScheduleService: RouteScheduleService) {}
 
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
   @Get()
   getSchedule(@Session() session: UserSession, @Query('date') date: string) {
     return this.routeScheduleService.getSchedule(
@@ -22,6 +23,7 @@ export class RouteScheduleController {
     );
   }
 
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
   @Get('week')
   getWeek(@Session() session: UserSession, @Query('start') start: string) {
     return this.routeScheduleService.getWeek(

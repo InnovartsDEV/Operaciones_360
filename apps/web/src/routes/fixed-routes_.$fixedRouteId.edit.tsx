@@ -5,7 +5,7 @@ import { AlertCircle, Route as RouteIcon } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
-import { FixedRouteForm, fixedRoutesQueryKey } from '../components/forms/FixedRouteForm';
+import { FixedRouteForm, schedulingKeys } from '../features/scheduling';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 
@@ -25,7 +25,7 @@ function EditFixedRoutePage() {
         isPending,
         error,
     } = useQuery({
-        queryKey: [...fixedRoutesQueryKey, fixedRouteId] as const,
+        queryKey: [...schedulingKeys.fixedRoutes(), fixedRouteId] as const,
         queryFn: () => apiClient.get<FixedRoute>(`/api/fixed-routes/${fixedRouteId}`),
     });
 

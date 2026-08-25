@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ScheduleWasteRequest, Vehicle, WasteRequest } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import type { Driver, ScheduleWasteRequest, VehicleAvailability, WasteRequest } from '@repo/shared';
+import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
+import { useActiveVehicles, useDrivers, useVehicleAssignments } from '../../features/scheduling';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
+import { Badge } from '../ui/badge';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import {
@@ -17,6 +19,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from '../ui/select';
+
+const DEFAULT_DURATION_MINUTES = 60;
+
+function addMinutesToTime(hhmm: string, minutes: number): string {
+    const [h, m] = hhmm.split(':').map(Number);
+    const total = (h * 60 + m + minutes) % (24 * 60);
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
 
 export function WasteRequestScheduleForm({
     wasteRequest,
@@ -29,14 +39,46 @@ export function WasteRequestScheduleForm({
     const [vehicleId, setVehicleId] = useState('');
     const [driverName, setDriverName] = useState('');
     const [pickupDate, setPickupDate] = useState('');
+    const [pickupTime, setPickupTime] = useState('');
+    const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
 
-    const vehiclesQuery = useQuery({
-        queryKey: ['vehicles', 'active'],
-        queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
+    const { data: activeVehicles } = useActiveVehicles();
+    const { data: assignments } = useVehicleAssignments();
+    const { data: drivers } = useDrivers();
+    const driverById = new Map((drivers ?? []).map((d) => [d.id, d]));
+    const assignedDriversFor = (vId: string) =>
+        (assignments ?? [])
+            .filter((a) => a.vehicleId === vId && a.isActive)
+            .map((a) => driverById.get(a.driverId))
+            .filter((d): d is Driver => !!d);
+    const assignedDrivers = assignedDriversFor(vehicleId);
+
+    function handleVehicleChange(newVehicleId: string) {
+        setVehicleId(newVehicleId);
+        const drivers = assignedDriversFor(newVehicleId);
+        setDriverName(drivers.length === 1 ? drivers[0].name : '');
+    }
+
+    const availabilityQuery = useQuery({
+        queryKey: [
+            'waste-request-availability',
+            wasteRequest.id,
+            vehicleId,
+            pickupDate,
+            pickupTime,
+            durationMinutes,
+        ],
+        queryFn: () =>
+            apiClient.get<VehicleAvailability>(
+                `/api/waste-requests/${wasteRequest.id}/vehicle-availability?vehicleId=${vehicleId}&date=${pickupDate}&pickupTime=${pickupTime}&durationMinutes=${durationMinutes}`,
+            ),
+        enabled: !!vehicleId && !!pickupDate && !!pickupTime,
     });
-    const activeVehicles = vehiclesQuery.data?.filter((v) => v.isActive);
+    const availability = availabilityQuery.data;
+    const timeConflict = availability?.timeConflict ?? null;
 
-    const isValid = !!vehicleId && !!driverName.trim() && !!pickupDate;
+    const isValid =
+        !!vehicleId && !!driverName.trim() && !!pickupDate && !!pickupTime && !timeConflict;
 
     const save = useMutation({
         mutationFn: () => {
@@ -44,6 +86,8 @@ export function WasteRequestScheduleForm({
                 vehicleId,
                 driverName: driverName.trim(),
                 pickupDate,
+                pickupTime,
+                durationMinutes,
             };
             return apiClient.patch<WasteRequest>(
                 `/api/waste-requests/${wasteRequest.id}/confirm-scheduling`,
@@ -71,8 +115,8 @@ export function WasteRequestScheduleForm({
             <DialogHeader>
                 <DialogTitle>Programar recolección</DialogTitle>
                 <DialogDescription>
-                    Folio {wasteRequest.folio} — registra el vehículo, el conductor y la fecha de
-                    recolección.
+                    Folio {wasteRequest.folio} — registra el vehículo, el conductor, la fecha y la
+                    hora de recolección.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -86,7 +130,7 @@ export function WasteRequestScheduleForm({
                 )}
                 <div className="grid gap-2">
                     <Label htmlFor="wr-schedule-vehicle">Vehículo</Label>
-                    <Select value={vehicleId || undefined} onValueChange={setVehicleId}>
+                    <Select value={vehicleId || undefined} onValueChange={handleVehicleChange}>
                         <SelectTrigger id="wr-schedule-vehicle" className="w-full">
                             <SelectValue placeholder="Selecciona un vehículo" />
                         </SelectTrigger>
@@ -102,23 +146,116 @@ export function WasteRequestScheduleForm({
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="wr-schedule-driver">Conductor</Label>
-                    <Input
-                        id="wr-schedule-driver"
-                        value={driverName}
-                        onChange={(e) => setDriverName(e.target.value)}
-                        required
-                    />
+                    {assignedDrivers.length > 1 ? (
+                        <Select value={driverName || undefined} onValueChange={setDriverName}>
+                            <SelectTrigger id="wr-schedule-driver" className="w-full">
+                                <SelectValue placeholder="Selecciona un conductor" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {assignedDrivers.map((d) => (
+                                    <SelectItem key={d.id} value={d.name}>
+                                        {d.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    ) : (
+                        <Input
+                            id="wr-schedule-driver"
+                            value={driverName}
+                            onChange={(e) => setDriverName(e.target.value)}
+                            placeholder={
+                                vehicleId && assignedDrivers.length === 0
+                                    ? 'Este vehículo no tiene conductor asignado'
+                                    : undefined
+                            }
+                            required
+                        />
+                    )}
                 </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="wr-schedule-date">Fecha de recolección</Label>
-                    <Input
-                        id="wr-schedule-date"
-                        type="date"
-                        value={pickupDate}
-                        onChange={(e) => setPickupDate(e.target.value)}
-                        required
-                    />
+                <div className="grid grid-cols-3 gap-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="wr-schedule-date">Fecha</Label>
+                        <Input
+                            id="wr-schedule-date"
+                            type="date"
+                            value={pickupDate}
+                            onChange={(e) => setPickupDate(e.target.value)}
+                            required
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="wr-schedule-time">Hora</Label>
+                        <Input
+                            id="wr-schedule-time"
+                            type="time"
+                            value={pickupTime}
+                            onChange={(e) => setPickupTime(e.target.value)}
+                            required
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="wr-schedule-duration">Duración (min)</Label>
+                        <Input
+                            id="wr-schedule-duration"
+                            type="number"
+                            min={15}
+                            max={480}
+                            step={15}
+                            value={durationMinutes}
+                            onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                            required
+                        />
+                    </div>
                 </div>
+                {availability && (
+                    <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+                        <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Capacidad restante estimada</span>
+                            <span className="font-medium">
+                                {availability.maxCapacity === null
+                                    ? 'Capacidad no configurada para este vehículo'
+                                    : `${availability.remainingCapacity} / ${availability.maxCapacity}`}
+                            </span>
+                        </div>
+                        {availability.existingServices.length > 0 && (
+                            <div className="flex flex-col gap-1">
+                                <span className="text-muted-foreground">Programación existente ese día</span>
+                                {availability.existingServices.map((s) => (
+                                    <div key={s.id} className="flex items-center justify-between">
+                                        <span className="flex items-center gap-2">
+                                            <Badge variant="outline">
+                                                {s.source === 'EXCLUSIVE' ? 'Exclusivo' : 'En ruta'}
+                                            </Badge>
+                                            {s.label}
+                                        </span>
+                                        <span>{s.estimatedLoad}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {!availability.hasCapacity && (
+                            <Alert variant="destructive">
+                                <AlertTriangle />
+                                <AlertDescription>
+                                    Sin capacidad disponible para esta fecha. Se sugiere reprogramar para
+                                    otra fecha.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                        {timeConflict && (
+                            <Alert variant="destructive">
+                                <AlertTriangle />
+                                <AlertDescription>
+                                    Choque de horario: el vehículo ya tiene {timeConflict.label} de{' '}
+                                    {timeConflict.pickupTime} a{' '}
+                                    {addMinutesToTime(timeConflict.pickupTime, timeConflict.durationMinutes)}.
+                                    Elige otra hora o vehículo.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                    </div>
+                )}
                 <DialogFooter>
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar

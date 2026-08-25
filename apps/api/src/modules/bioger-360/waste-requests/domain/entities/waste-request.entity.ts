@@ -63,6 +63,8 @@ export interface WasteRequest {
   scheduledVehicleId: string | null;
   scheduledDriverName: string | null;
   scheduledPickupDate: Date | null;
+  scheduledPickupTime: string | null;
+  scheduledDurationMinutes: number | null;
   statusReason: string | null;
   statusChangedAt: Date | null;
   statusChangedBy: string | null;

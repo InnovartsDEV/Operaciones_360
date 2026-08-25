@@ -1,0 +1,9 @@
+export const CLIENT_DIRECTORY_PORT = Symbol('CLIENT_DIRECTORY_PORT');
+
+/**
+ * Minimal read access to the host app's client directory, used to label
+ * route stops/services by client name.
+ */
+export interface ClientDirectoryPort {
+  findClientName(clientId: string): Promise<string | null>;
+}
