@@ -377,6 +377,9 @@ export class WasteRequestTools implements AiToolCollection {
             requesterPhone: args.telefono,
             isPublicUtility: false,
             nuapCode: null,
+            contractType: null,
+            isWasteGenerator: false,
+            wasteGeneratorName: null,
             items: args.residuos.map((r) => ({
               wasteTypeId: r.tipoResiduoId,
               approximateQuantity: r.cantidadAproximada,

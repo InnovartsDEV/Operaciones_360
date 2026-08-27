@@ -42,6 +42,9 @@ const emptyForm: CreateWasteRequest = {
     requesterPhone: '',
     isPublicUtility: false,
     nuapCode: null,
+    contractType: null,
+    isWasteGenerator: false,
+    wasteGeneratorName: null,
     items: [
         {
             wasteTypeId: '',

@@ -9,6 +9,9 @@ export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>
 export const wasteRequestPaymentTermsSchema = z.enum(['CONTADO', 'CREDITO']);
 export type WasteRequestPaymentTermsInput = z.infer<typeof wasteRequestPaymentTermsSchema>;
 
+export const wasteRequestContractTypeSchema = z.enum(['PUBLIC', 'PRIVATE']);
+export type WasteRequestContractTypeInput = z.infer<typeof wasteRequestContractTypeSchema>;
+
 export const wasteRequestStatusSchema = z.enum([
     'PENDIENTE',
     'BLOQUEADA',
@@ -144,6 +147,9 @@ const wasteRequestFieldsSchema = z.object({
         }),
     paymentTerms: wasteRequestPaymentTermsSchema.default('CONTADO'),
     creditStudyAuthorized: z.boolean().default(false),
+    contractType: wasteRequestContractTypeSchema.nullable().optional(),
+    isWasteGenerator: z.boolean().default(false),
+    wasteGeneratorName: z.string().max(200).nullable().optional(),
 });
 
 function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schema: T) {
@@ -213,6 +219,20 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 code: z.ZodIssueCode.custom,
                 path: ['creditStudyAuthorized'],
                 message: 'Debe autorizar el estudio de crédito cuando la condición de pago no es de contado.',
+            });
+        }
+        if (!data.contractType) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['contractType'],
+                message: 'Selecciona el tipo de contratación (pública o privada).',
+            });
+        }
+        if (data.isWasteGenerator && !data.wasteGeneratorName?.trim()) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['wasteGeneratorName'],
+                message: 'Ingresa el nombre del generador de residuos.',
             });
         }
     });

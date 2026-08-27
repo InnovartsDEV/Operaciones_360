@@ -32,6 +32,9 @@ export interface WasteRequest {
   requesterPhone: string;
   isPublicUtility: boolean;
   nuapCode: string | null;
+  contractType: string | null;
+  isWasteGenerator: boolean;
+  wasteGeneratorName: string | null;
   requiresTransport: boolean;
   vehicleTypeId: string | null;
   pickupAddress: string | null;

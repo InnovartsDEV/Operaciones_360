@@ -525,6 +525,10 @@ model WasteRequest {
   isPublicUtility Boolean @default(false) @map("is_public_utility")
   nuapCode        String? @map("nuap_code")
 
+  contractType       String?  @map("contract_type")
+  isWasteGenerator   Boolean  @default(false) @map("is_waste_generator")
+  wasteGeneratorName String?  @map("waste_generator_name")
+
   requiresTransport Boolean   @default(false) @map("requires_transport")
   vehicleTypeId     String?   @map("vehicle_type_id")
   pickupAddress     String?   @map("pickup_address")

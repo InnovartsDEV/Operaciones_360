@@ -50,6 +50,12 @@ export function getWasteRequestStepErrors(
             if (form.isPublicUtility && !form.nuapCode?.trim()) {
                 errors.push('Ingresa el código NUAP para continuar.');
             }
+            if (!form.contractType) {
+                errors.push('Selecciona el tipo de contratación (pública o privada).');
+            }
+            if (form.isWasteGenerator && !form.wasteGeneratorName?.trim()) {
+                errors.push('Ingresa el nombre del generador de residuos.');
+            }
 
             if (
                 errors.length === 0 &&

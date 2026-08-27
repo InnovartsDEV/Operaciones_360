@@ -3,6 +3,8 @@ import type { Treatment } from './treatment';
 
 export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
 
+export type WasteRequestContractType = 'PUBLIC' | 'PRIVATE';
+
 export type WasteRequestPaymentTerms = 'CONTADO' | 'CREDITO';
 
 export type WasteRequestStatus =
@@ -40,6 +42,9 @@ export type WasteRequest = {
     requesterPhone: string;
     isPublicUtility: boolean;
     nuapCode: string | null;
+    contractType: WasteRequestContractType | null;
+    isWasteGenerator: boolean;
+    wasteGeneratorName: string | null;
     requiresTransport: boolean;
     vehicleTypeId: string | null;
     pickupAddress: string | null;

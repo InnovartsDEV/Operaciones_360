@@ -65,6 +65,9 @@ function mapWasteRequestToForm(wr: WasteRequest): CreateWasteRequest {
         requesterPhone: wr.requesterPhone,
         isPublicUtility: wr.isPublicUtility,
         nuapCode: wr.nuapCode,
+        contractType: wr.contractType,
+        isWasteGenerator: wr.isWasteGenerator,
+        wasteGeneratorName: wr.wasteGeneratorName,
         items: wr.items.map((i) => ({
             wasteTypeId: i.wasteTypeId,
             approximateQuantity: i.approximateQuantity,

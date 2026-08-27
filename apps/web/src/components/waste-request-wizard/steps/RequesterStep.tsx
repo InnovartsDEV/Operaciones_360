@@ -215,6 +215,90 @@ export function RequesterStep({
                 )}
             </WizardSection>
 
+            <WizardSection title="Tipo de contratación" hint="Selecciona el tipo de contratación.">
+                <div className="flex flex-col gap-2">
+                    <label
+                        htmlFor="wrw-contract-public"
+                        className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+                    >
+                        <Checkbox
+                            id="wrw-contract-public"
+                            checked={form.contractType === 'PUBLIC'}
+                            onCheckedChange={(checked) =>
+                                setForm({
+                                    ...form,
+                                    contractType: checked ? 'PUBLIC' : null,
+                                })
+                            }
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                                Contratación pública
+                            </span>
+                        </div>
+                    </label>
+                    <label
+                        htmlFor="wrw-contract-private"
+                        className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+                    >
+                        <Checkbox
+                            id="wrw-contract-private"
+                            checked={form.contractType === 'PRIVATE'}
+                            onCheckedChange={(checked) =>
+                                setForm({
+                                    ...form,
+                                    contractType: checked ? 'PRIVATE' : null,
+                                })
+                            }
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                                Contratación privada
+                            </span>
+                        </div>
+                    </label>
+                </div>
+            </WizardSection>
+
+            <WizardSection title="Generador de residuos">
+                <label
+                    htmlFor="wrw-waste-generator"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+                >
+                    <Checkbox
+                        id="wrw-waste-generator"
+                        checked={form.isWasteGenerator}
+                        onCheckedChange={(checked) =>
+                            setForm({
+                                ...form,
+                                isWasteGenerator: checked === true,
+                                wasteGeneratorName: checked === true ? form.wasteGeneratorName : null,
+                            })
+                        }
+                    />
+                    <div className="flex flex-col gap-0.5">
+                        <span className="text-sm font-medium text-foreground">
+                            Generador de residuos
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                            Marca si el solicitante es generador directo de residuos.
+                        </span>
+                    </div>
+                </label>
+                {form.isWasteGenerator && (
+                    <div className="grid gap-2 pl-8">
+                        <Label htmlFor="wrw-waste-generator-name">Nombre del generador de residuos</Label>
+                        <Input
+                            id="wrw-waste-generator-name"
+                            required
+                            placeholder="Nombre o razón social del generador"
+                            value={form.wasteGeneratorName ?? ''}
+                            onChange={(e) => setForm({ ...form, wasteGeneratorName: e.target.value || null })}
+                        />
+                    </div>
+                )}
+            </WizardSection>
+
             {precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (
                 <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">
                     <ShieldCheck className="size-4 text-primary" />
