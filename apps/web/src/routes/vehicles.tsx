@@ -2,13 +2,18 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, FixedRoute, Vehicle, VehicleAssignment } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, IdCard } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, IdCard, Gauge } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { VehicleForm, VehicleAssignmentsDialog, schedulingKeys } from '../features/scheduling';
+import {
+    VehicleForm,
+    VehicleAssignmentsDialog,
+    VehicleAvailabilityDialog,
+    schedulingKeys,
+} from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -70,6 +75,7 @@ function VehiclesPage() {
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
     const [assigningVehicle, setAssigningVehicle] = useState<Vehicle | null>(null);
+    const [checkingAvailability, setCheckingAvailability] = useState<Vehicle | null>(null);
 
     const assignmentsByVehicle = useMemo(() => {
         const map = new Map<string, VehicleAssignment[]>();
@@ -222,6 +228,14 @@ function VehiclesPage() {
                                                     <Button
                                                         variant="ghost"
                                                         size="icon-sm"
+                                                        onClick={() => setCheckingAvailability(vehicle)}
+                                                    >
+                                                        <Gauge />
+                                                        <span className="sr-only">Disponibilidad</span>
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
                                                         onClick={() => setAssigningVehicle(vehicle)}
                                                     >
                                                         <IdCard />
@@ -284,18 +298,28 @@ function VehiclesPage() {
                                                     </span>
                                                 </div>
                                             ))}
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="mt-1 self-start"
-                                                onClick={() => setAssigningVehicle(vehicle)}
-                                            >
-                                                <IdCard />
-                                                {assignedCount === 0
-                                                    ? 'Sin conductores'
-                                                    : `${assignedCount} ${assignedCount === 1 ? 'conductor' : 'conductores'}`}
-                                            </Button>
+                                            <div className="mt-1 flex flex-wrap gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => setAssigningVehicle(vehicle)}
+                                                >
+                                                    <IdCard />
+                                                    {assignedCount === 0
+                                                        ? 'Sin conductores'
+                                                        : `${assignedCount} ${assignedCount === 1 ? 'conductor' : 'conductores'}`}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => setCheckingAvailability(vehicle)}
+                                                >
+                                                    <Gauge />
+                                                    Disponibilidad
+                                                </Button>
+                                            </div>
                                         </CardContent>
                                     </Card>
                                 );
@@ -331,6 +355,13 @@ function VehiclesPage() {
                     assignments={vehicleAssignments ?? []}
                     drivers={drivers}
                     onClose={() => setAssigningVehicle(null)}
+                />
+            )}
+
+            {checkingAvailability && (
+                <VehicleAvailabilityDialog
+                    vehicle={checkingAvailability}
+                    onClose={() => setCheckingAvailability(null)}
                 />
             )}
         </AppLayout>

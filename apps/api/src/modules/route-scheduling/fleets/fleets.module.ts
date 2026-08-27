@@ -4,7 +4,15 @@ import { TransportationCompaniesModule } from './transportation-companies/transp
 import { VehicleAssignmentsModule } from './vehicle-assignments/vehicle-assignments.module';
 
 @Module({
-  imports: [DriversModule, TransportationCompaniesModule, VehicleAssignmentsModule],
-  exports: [DriversModule, TransportationCompaniesModule, VehicleAssignmentsModule],
+  imports: [
+    DriversModule,
+    TransportationCompaniesModule,
+    VehicleAssignmentsModule,
+  ],
+  exports: [
+    DriversModule,
+    TransportationCompaniesModule,
+    VehicleAssignmentsModule,
+  ],
 })
 export class FleetsModule {}

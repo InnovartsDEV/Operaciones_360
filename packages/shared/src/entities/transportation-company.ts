@@ -1,10 +1,27 @@
+import type {
+    TransportationCompanyDocumentType,
+    TransportationCompanyEmailType,
+    TransportationCompanyPhoneType,
+} from '../schemas/transportation-company';
+
+export type TransportationCompanyPhone = {
+    id: string;
+    type: TransportationCompanyPhoneType;
+    countryCode: string;
+    phone: string;
+};
+
+export type TransportationCompanyEmail = {
+    id: string;
+    type: TransportationCompanyEmailType;
+    email: string;
+};
+
 export type TransportationCompany = {
     id: string;
     organizationId: string;
     name: string;
-    email: string;
-    phone: string | null;
-    typeDocument: string;
+    typeDocument: TransportationCompanyDocumentType;
     numberDocument: string;
     country: string;
     deparment: string;
@@ -14,4 +31,6 @@ export type TransportationCompany = {
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;
+    phones: TransportationCompanyPhone[];
+    emails: TransportationCompanyEmail[];
 };

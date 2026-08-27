@@ -21,6 +21,13 @@ export type WasteRequestPendingSiesaValidationAlertDetails = {
   organizationName: string;
 };
 
+export type UpcomingServiceReminderDetails = {
+  serviceNumber: string | null;
+  serviceDate: string;
+  pickupTime: string | null;
+  label: string | null;
+};
+
 export interface MailPort {
   sendVerificationEmail(to: string, url: string): Promise<void>;
   sendResetPassword(to: string, url: string): Promise<void>;
@@ -38,4 +45,8 @@ export interface MailPort {
     details: WasteRequestPendingSiesaValidationAlertDetails,
   ): Promise<void>;
   sendClientPortalInvitation(to: string, url: string): Promise<void>;
+  sendUpcomingServiceReminder(
+    to: string,
+    details: UpcomingServiceReminderDetails,
+  ): Promise<void>;
 }

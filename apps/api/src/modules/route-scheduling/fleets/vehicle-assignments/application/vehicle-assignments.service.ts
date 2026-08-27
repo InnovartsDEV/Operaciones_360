@@ -34,10 +34,7 @@ export class VehicleAssignmentsService {
     }
   }
 
-  private async assertVehicleOwned(
-    vehicleId: string,
-    organizationId: string,
-  ) {
+  private async assertVehicleOwned(vehicleId: string, organizationId: string) {
     const vehicle = await this.vehicleRepository.findById(vehicleId);
     if (!vehicle || vehicle.organizationId !== organizationId) {
       throw new NotFoundException('Vehicle not found');

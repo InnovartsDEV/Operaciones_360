@@ -166,8 +166,8 @@ function TransportationCompaniesPage() {
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">{company.city}</TableCell>
                                     <TableCell className="text-muted-foreground">
-                                        {company.email}
-                                        {company.phone ? ` · ${company.phone}` : ''}
+                                        {company.emails[0]?.email ?? '—'}
+                                        {company.phones[0]?.phone ? ` · ${company.phones[0].phone}` : ''}
                                     </TableCell>
                                     <TableCell>
                                         {can('transportationCompany', 'toggleActive') ? (

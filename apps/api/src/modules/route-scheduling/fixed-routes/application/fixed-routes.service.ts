@@ -3,8 +3,18 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { CreateFixedRoute, UpdateFixedRoute } from '@repo/shared';
+import {
+  RECURRING_DEMAND_PORT,
+  type ClientRecurringReference,
+  type RecurringDemandPort,
+} from '../../domain/ports/recurring-demand.port';
+import {
+  CLIENT_FINAL_DESTINATION_PORT,
+  type ClientFinalDestinationPort,
+} from '../../domain/ports/client-final-destination.port';
 import {
   FIXED_ROUTE_REPOSITORY,
   type FixedRouteFilters,
@@ -28,7 +38,35 @@ export class FixedRoutesService {
     private readonly vehicleRepository: VehicleRepositoryPort,
     @Inject(DISPOSAL_SITE_REPOSITORY)
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
+    @Optional()
+    @Inject(RECURRING_DEMAND_PORT)
+    private readonly recurringDemand?: RecurringDemandPort,
+    @Optional()
+    @Inject(CLIENT_FINAL_DESTINATION_PORT)
+    private readonly clientFinalDestination?: ClientFinalDestinationPort,
   ) {}
+
+  findClientReference(
+    organizationId: string,
+    clientId: string,
+  ): Promise<ClientRecurringReference | null> {
+    if (!this.recurringDemand) return Promise.resolve(null);
+    return this.recurringDemand.findClientRecurringReference(
+      organizationId,
+      clientId,
+    );
+  }
+
+  findClientFinalDestinations(
+    organizationId: string,
+    clientIds: string[],
+  ): Promise<Record<string, string[]>> {
+    if (!this.clientFinalDestination) return Promise.resolve({});
+    return this.clientFinalDestination.findClientFinalDestinationSiteIds(
+      organizationId,
+      clientIds,
+    );
+  }
 
   async create(organizationId: string, dto: CreateFixedRoute) {
     await this.assertVehicleOwned(organizationId, dto.vehicleId);

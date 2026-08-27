@@ -18,11 +18,15 @@ export function ServiceChip({
     vehicle,
     onExclude,
     canExclude,
+    onCancel,
+    canCancel,
 }: {
     service: ScheduledService;
     vehicle: Vehicle | undefined;
     onExclude: (service: ScheduledService) => void;
     canExclude: boolean;
+    onCancel: (service: ScheduledService) => void;
+    canCancel: boolean;
 }) {
     const isAdHoc = service.sourceType === 'AD_HOC';
     const title = service.clientId ? (
@@ -74,6 +78,17 @@ export function ServiceChip({
                     >
                         <Ban />
                         Excluir para esta fecha
+                    </Button>
+                )}
+                {canCancel && isAdHoc && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => onCancel(service)}
+                    >
+                        <Ban />
+                        Cancelar servicio
                     </Button>
                 )}
             </PopoverContent>

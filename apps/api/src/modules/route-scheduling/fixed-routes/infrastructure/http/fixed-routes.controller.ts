@@ -47,6 +47,35 @@ export class FixedRoutesController {
     );
   }
 
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
+  @Get('client-reference/:clientId')
+  findClientReference(
+    @Session() session: UserSession,
+    @Param('clientId') clientId: string,
+  ) {
+    return this.fixedRoutesService.findClientReference(
+      session.session.activeOrganizationId!,
+      clientId,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
+  @Get('client-final-destinations')
+  findClientFinalDestinations(
+    @Session() session: UserSession,
+    @Query('clientIds') clientIds?: string,
+  ) {
+    const ids = (clientIds ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0)
+      .slice(0, 200);
+    return this.fixedRoutesService.findClientFinalDestinations(
+      session.session.activeOrganizationId!,
+      ids,
+    );
+  }
+
   @Get(':id')
   findOne(@Session() session: UserSession, @Param('id') id: string) {
     return this.fixedRoutesService.findOne(

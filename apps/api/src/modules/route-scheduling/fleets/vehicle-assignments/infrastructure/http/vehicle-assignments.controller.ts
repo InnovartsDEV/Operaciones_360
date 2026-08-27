@@ -22,9 +22,7 @@ import { SetVehicleAssignmentActiveDto } from './dto/set-vehicle-assignment-acti
 @RequireActiveOrg()
 @Controller('vehicle-assignments')
 export class VehicleAssignmentsController {
-  constructor(
-    private readonly assignmentsService: VehicleAssignmentsService,
-  ) {}
+  constructor(private readonly assignmentsService: VehicleAssignmentsService) {}
 
   @Audited('VehicleAssignment')
   @MemberHasPermission({ permissions: { vehicleAssignment: ['create'] } })

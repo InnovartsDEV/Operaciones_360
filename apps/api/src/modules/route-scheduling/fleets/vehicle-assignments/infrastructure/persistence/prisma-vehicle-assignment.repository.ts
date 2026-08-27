@@ -8,9 +8,7 @@ import { VehicleAssignment } from '../../domain/entities/vehicle-assignment.enti
 import { VehicleAssignmentRepositoryPort } from '../../domain/ports/vehicle-assignment.repository.port';
 
 @Injectable()
-export class PrismaVehicleAssignmentRepository
-  implements VehicleAssignmentRepositoryPort
-{
+export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   create(
@@ -39,10 +37,7 @@ export class PrismaVehicleAssignmentRepository
     });
   }
 
-  update(
-    id: string,
-    dto: UpdateVehicleAssignment,
-  ): Promise<VehicleAssignment> {
+  update(id: string, dto: UpdateVehicleAssignment): Promise<VehicleAssignment> {
     return this.prisma.vehicleAssigned.update({
       where: { id },
       data: {

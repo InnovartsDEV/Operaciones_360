@@ -15,10 +15,7 @@ export interface VehicleAssignmentRepositoryPort {
   ): Promise<VehicleAssignment>;
   findAll(organizationId: string): Promise<VehicleAssignment[]>;
   findById(id: string): Promise<VehicleAssignment | null>;
-  update(
-    id: string,
-    dto: UpdateVehicleAssignment,
-  ): Promise<VehicleAssignment>;
+  update(id: string, dto: UpdateVehicleAssignment): Promise<VehicleAssignment>;
   setActive(id: string, isActive: boolean): Promise<VehicleAssignment>;
   remove(id: string): Promise<VehicleAssignment>;
 }

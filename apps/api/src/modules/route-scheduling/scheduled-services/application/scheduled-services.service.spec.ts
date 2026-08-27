@@ -1,4 +1,8 @@
-import { ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ScheduledServicesService } from './scheduled-services.service';
 import type { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
@@ -9,6 +13,8 @@ function makeService(overrides: {
   findTimeConflict?: jest.Mock;
   upsertAdHoc?: jest.Mock;
   deleteByExternalRequestId?: jest.Mock;
+  findById?: jest.Mock;
+  deleteById?: jest.Mock;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -33,6 +39,14 @@ function makeService(overrides: {
     findByVehicleAndDate: jest.fn(),
     upsert: jest.fn(),
     deleteByStopAndDate: jest.fn(),
+    findById:
+      overrides.findById ??
+      jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-1',
+        sourceType: 'AD_HOC',
+      }),
+    deleteById: overrides.deleteById ?? jest.fn().mockResolvedValue(undefined),
   } as unknown as ScheduledServiceRepositoryPort;
 
   return new ScheduledServicesService(
@@ -101,6 +115,7 @@ describe('ScheduledServicesService', () => {
       driverName: 'Juan',
       label: 'RCH-00001',
       estimatedLoad: 10,
+      notificationEmail: null,
       externalRequestId: 'wr-1',
     });
     expect(result.id).toBe('ss-1');
@@ -123,13 +138,53 @@ describe('ScheduledServicesService', () => {
   });
 
   describe('cancelAdHoc', () => {
-    it('deletes the scheduled service by externalRequestId', async () => {
-      const deleteByExternalRequestId = jest.fn().mockResolvedValue(undefined);
-      const service = makeService({ deleteByExternalRequestId });
+    it('deletes the ad-hoc scheduled service by id when it belongs to the organization', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-1',
+        sourceType: 'AD_HOC',
+      });
+      const deleteById = jest.fn().mockResolvedValue(undefined);
+      const service = makeService({ findById, deleteById });
 
-      await service.cancelAdHoc('wr-1');
+      await service.cancelAdHoc('ss-1', 'org-1');
 
-      expect(deleteByExternalRequestId).toHaveBeenCalledWith('wr-1');
+      expect(deleteById).toHaveBeenCalledWith('ss-1');
+    });
+
+    it('throws NotFoundException when the service does not exist', async () => {
+      const findById = jest.fn().mockResolvedValue(null);
+      const service = makeService({ findById });
+
+      await expect(service.cancelAdHoc('ss-1', 'org-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('throws NotFoundException when the service belongs to another organization', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-2',
+        sourceType: 'AD_HOC',
+      });
+      const service = makeService({ findById });
+
+      await expect(service.cancelAdHoc('ss-1', 'org-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('throws BadRequestException when the service was generated from a fixed route', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-1',
+        sourceType: 'FIXED_ROUTE',
+      });
+      const service = makeService({ findById });
+
+      await expect(service.cancelAdHoc('ss-1', 'org-1')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     });
   });
 });

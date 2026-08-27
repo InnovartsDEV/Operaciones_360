@@ -99,5 +99,18 @@ describe('RouteScheduleService', () => {
         expect.objectContaining({ fixedRouteStopId: 'stop-1' }),
       );
     });
+
+    it('asks the repository for routes in effect on the requested date', async () => {
+      const findActiveByWeekday = jest.fn().mockResolvedValue([]);
+      const service = makeService({ findActiveByWeekday });
+
+      await service.getSchedule('org-1', '2026-08-27');
+
+      expect(findActiveByWeekday).toHaveBeenCalledWith(
+        'org-1',
+        'Jue',
+        new Date('2026-08-27T00:00:00.000Z'),
+      );
+    });
   });
 });

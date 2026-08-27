@@ -147,6 +147,7 @@ const noopMailer: MailPort = {
   async sendWasteRequestCarteraRetainedAlert() {},
   async sendWasteRequestPendingSiesaValidationAlert() {},
   async sendClientPortalInvitation() {},
+  async sendUpcomingServiceReminder() {},
 };
 
 const config = {

@@ -3,6 +3,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
@@ -24,6 +25,7 @@ export type ScheduleAdHocInput = {
   driverName: string | null;
   label: string | null;
   estimatedLoad: number;
+  notificationEmail?: string | null;
 };
 
 @Injectable()
@@ -68,14 +70,22 @@ export class ScheduledServicesService {
       driverName: input.driverName,
       label: input.label,
       estimatedLoad: input.estimatedLoad,
+      notificationEmail: input.notificationEmail ?? null,
       externalRequestId: input.externalRequestId,
     });
   }
 
-  async cancelAdHoc(externalRequestId: string): Promise<void> {
-    await this.scheduledServiceRepository.deleteByExternalRequestId(
-      externalRequestId,
-    );
+  async cancelAdHoc(id: string, organizationId: string): Promise<void> {
+    const service = await this.scheduledServiceRepository.findById(id);
+    if (!service || service.organizationId !== organizationId) {
+      throw new NotFoundException('Servicio no encontrado.');
+    }
+    if (service.sourceType !== 'AD_HOC') {
+      throw new BadRequestException(
+        'Solo se pueden cancelar servicios puntuales (AD_HOC).',
+      );
+    }
+    await this.scheduledServiceRepository.deleteById(id);
   }
 
   findByExternalRequestId(

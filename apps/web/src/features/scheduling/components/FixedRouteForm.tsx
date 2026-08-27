@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
     Client,
+    ClientRecurringReference,
     CreateFixedRoute,
     DisposalSite,
     FixedRoute,
@@ -25,14 +26,21 @@ import { useClientReference } from '../integration/client-reference';
 type ClientsResponse = { items: Client[]; total: number };
 type StopDraft = { clientId: string; lat: number | null; lng: number | null };
 
-function StopLocationEditor({ stop, onChange }: { stop: StopDraft; onChange: (lat: number, lng: number) => void }) {
-    const { data, error } = useClientReference(stop.clientId);
-    const reference = data?.items?.[0];
-    const prefilled = reference?.pickupLat != null && reference?.pickupLng != null;
+function StopLocationEditor({
+    stop,
+    onChange,
+    onApplyRecurrence,
+}: {
+    stop: StopDraft;
+    onChange: (lat: number, lng: number) => void;
+    onApplyRecurrence: (reference: ClientRecurringReference) => void;
+}) {
+    const { data: reference, error } = useClientReference(stop.clientId);
+    const prefilled = reference?.lat != null && reference?.lng != null;
 
     useEffect(() => {
         if (stop.lat === null && stop.lng === null && prefilled) {
-            onChange(reference!.pickupLat as number, reference!.pickupLng as number);
+            onChange(reference!.lat as number, reference!.lng as number);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prefilled]);
@@ -45,14 +53,26 @@ function StopLocationEditor({ stop, onChange }: { stop: StopDraft; onChange: (la
                 </p>
             )}
             {!error && !reference && (
-                <p className="text-xs text-muted-foreground">Sin solicitudes registradas para este cliente.</p>
+                <p className="text-xs text-muted-foreground">Sin recolecciones registradas para este cliente.</p>
             )}
             {!error && reference && (
-                <p className="text-xs text-muted-foreground">
-                    Referencia: {reference.pickupAddress ?? 'sin dirección'}
-                    {reference.pickupWeekdays.length > 0 &&
-                        ` · Días habituales: ${reference.pickupWeekdays.join(', ')}`}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                    <p className="flex-1 text-xs text-muted-foreground">
+                        Referencia: {reference.address ?? 'sin dirección'}
+                        {reference.frequencyLabel && ` · ${reference.frequencyLabel}`}
+                        {reference.weekdays.length > 0 && ` · Días habituales: ${reference.weekdays.join(', ')}`}
+                    </p>
+                    {(reference.weekdays.length > 0 || reference.startDate) && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onApplyRecurrence(reference)}
+                        >
+                            Usar esta recurrencia
+                        </Button>
+                    )}
+                </div>
             )}
             <LocationPinMap lat={stop.lat} lng={stop.lng} onChange={onChange} />
             <p className="text-xs text-muted-foreground">
@@ -69,6 +89,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         disposalSiteId: string | null;
         name: string;
         weekdays: WeekdayCode[];
+        startDate: string;
+        endDate: string;
         stops: StopDraft[];
     }>(
         fixedRoute
@@ -77,6 +99,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                   disposalSiteId: fixedRoute.disposalSiteId,
                   name: fixedRoute.name ?? '',
                   weekdays: fixedRoute.weekdays as WeekdayCode[],
+                  startDate: fixedRoute.startDate?.slice(0, 10) ?? '',
+                  endDate: fixedRoute.endDate?.slice(0, 10) ?? '',
                   stops: fixedRoute.stops.map((stop) => ({
                       clientId: stop.clientId,
                       lat: stop.lat,
@@ -88,6 +112,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                   disposalSiteId: null,
                   name: '',
                   weekdays: [] as WeekdayCode[],
+                  startDate: '',
+                  endDate: '',
                   stops: [],
               },
     );
@@ -132,6 +158,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 disposalSiteId: form.disposalSiteId,
                 name: form.name,
                 weekdays: form.weekdays,
+                startDate: form.startDate || null,
+                endDate: form.endDate || null,
                 stops: form.stops,
             };
             if (fixedRoute) {
@@ -153,6 +181,18 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 ? current.weekdays.filter((d) => d !== day)
                 : [...current.weekdays, day],
         }));
+    }
+
+    function applyRecurrence(reference: ClientRecurringReference) {
+        const weekdays = reference.weekdays.filter((day): day is WeekdayCode =>
+            (WEEKDAY_CODES as readonly string[]).includes(day),
+        );
+        setForm((current) => ({
+            ...current,
+            weekdays: weekdays.length > 0 ? weekdays : current.weekdays,
+            startDate: reference.startDate ?? current.startDate,
+        }));
+        toast.success('Recurrencia aplicada desde la solicitud del cliente.');
     }
 
     function isSelected(clientId: string) {
@@ -295,6 +335,33 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     </div>
                 </div>
 
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="route-start-date">Vigente desde (opcional)</Label>
+                        <Input
+                            id="route-start-date"
+                            type="date"
+                            value={form.startDate}
+                            max={form.endDate || undefined}
+                            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="route-end-date">Vigente hasta (opcional)</Label>
+                        <Input
+                            id="route-end-date"
+                            type="date"
+                            value={form.endDate}
+                            min={form.startDate || undefined}
+                            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                        />
+                    </div>
+                    <p className="text-xs text-muted-foreground sm:col-span-2">
+                        Fuera de este rango la ruta no genera servicios en la programación. Sin fechas, la ruta corre
+                        indefinidamente.
+                    </p>
+                </div>
+
                 <div className="grid gap-2">
                     <Label>Paradas de la ruta ({form.stops.length})</Label>
                     {!!form.stops.length && (
@@ -357,6 +424,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                             <StopLocationEditor
                                                 stop={stop}
                                                 onChange={(lat, lng) => setStopLocation(stop.clientId, lat, lng)}
+                                                onApplyRecurrence={applyRecurrence}
                                             />
                                         )}
                                     </div>

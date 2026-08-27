@@ -1,10 +1,27 @@
+import type {
+  TransportationCompanyDocumentType,
+  TransportationCompanyEmailType,
+  TransportationCompanyPhoneType,
+} from '@repo/shared';
+
+export interface TransportationCompanyPhone {
+  id: string;
+  type: TransportationCompanyPhoneType;
+  countryCode: string;
+  phone: string;
+}
+
+export interface TransportationCompanyEmail {
+  id: string;
+  type: TransportationCompanyEmailType;
+  email: string;
+}
+
 export interface TransportationCompany {
   id: string;
   organizationId: string;
   name: string;
-  email: string;
-  phone: string | null;
-  typeDocument: string;
+  typeDocument: TransportationCompanyDocumentType;
   numberDocument: string;
   country: string;
   deparment: string;
@@ -14,4 +31,6 @@ export interface TransportationCompany {
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  phones: TransportationCompanyPhone[];
+  emails: TransportationCompanyEmail[];
 }

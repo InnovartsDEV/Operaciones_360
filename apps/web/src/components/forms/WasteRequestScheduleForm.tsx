@@ -41,6 +41,7 @@ export function WasteRequestScheduleForm({
     const [pickupDate, setPickupDate] = useState('');
     const [pickupTime, setPickupTime] = useState('');
     const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
+    const [notificationEmail, setNotificationEmail] = useState('');
 
     const { data: activeVehicles } = useActiveVehicles();
     const { data: assignments } = useVehicleAssignments();
@@ -88,6 +89,7 @@ export function WasteRequestScheduleForm({
                 pickupDate,
                 pickupTime,
                 durationMinutes,
+                notificationEmail: notificationEmail.trim() || undefined,
             };
             return apiClient.patch<WasteRequest>(
                 `/api/waste-requests/${wasteRequest.id}/confirm-scheduling`,
@@ -207,6 +209,18 @@ export function WasteRequestScheduleForm({
                             required
                         />
                     </div>
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="wr-schedule-notification-email">
+                        Correo de seguimiento (opcional)
+                    </Label>
+                    <Input
+                        id="wr-schedule-notification-email"
+                        type="email"
+                        value={notificationEmail}
+                        onChange={(e) => setNotificationEmail(e.target.value)}
+                        placeholder="Recibe un aviso un día antes del servicio"
+                    />
                 </div>
                 {availability && (
                     <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">

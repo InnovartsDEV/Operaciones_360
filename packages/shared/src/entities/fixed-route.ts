@@ -15,11 +15,22 @@ export type FixedRoute = {
     disposalSiteId: string | null;
     name: string | null;
     weekdays: string[];
+    startDate: string | null;
+    endDate: string | null;
     isActive: boolean;
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;
     stops: FixedRouteStop[];
+};
+
+export type ClientRecurringReference = {
+    weekdays: string[];
+    startDate: string | null;
+    frequencyLabel: string | null;
+    address: string | null;
+    lat: number | null;
+    lng: number | null;
 };
 
 export type RouteExclusion = {

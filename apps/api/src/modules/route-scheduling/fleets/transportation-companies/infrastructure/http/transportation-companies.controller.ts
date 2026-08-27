@@ -41,9 +41,7 @@ export class TransportationCompaniesController {
 
   @Get()
   findAll(@Session() session: UserSession) {
-    return this.companiesService.findAll(
-      session.session.activeOrganizationId!,
-    );
+    return this.companiesService.findAll(session.session.activeOrganizationId!);
   }
 
   @Get(':id')

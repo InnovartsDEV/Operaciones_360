@@ -23,6 +23,7 @@ export interface AdHocScheduledServiceToUpsert {
   driverName: string | null;
   label: string | null;
   estimatedLoad: number;
+  notificationEmail: string | null;
   externalRequestId: string;
 }
 
@@ -40,4 +41,8 @@ export interface ScheduledServiceRepositoryPort {
   findByExternalRequestId(
     externalRequestId: string,
   ): Promise<ScheduledService | null>;
+  findById(id: string): Promise<ScheduledService | null>;
+  deleteById(id: string): Promise<void>;
+  findAllByDateWithNotificationPending(date: Date): Promise<ScheduledService[]>;
+  markNotificationSent(id: string): Promise<void>;
 }

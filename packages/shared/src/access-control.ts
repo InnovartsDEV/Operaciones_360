@@ -19,6 +19,7 @@ export const customStatement = {
     transportationCompany: ['create', 'update', 'delete', 'toggleActive'],
     vehicleAssignment: ['create', 'update', 'delete', 'toggleActive'],
     fixedRoute: ['create', 'read', 'update', 'delete', 'toggleActive', 'exclude'],
+    scheduledService: ['create', 'read', 'delete'],
     form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
     formSubmission: ['create', 'read'],
 } as const;
@@ -43,6 +44,7 @@ export const adminPermissions = {
     transportationCompany: ['create', 'update', 'delete', 'toggleActive'],
     vehicleAssignment: ['create', 'update', 'delete', 'toggleActive'],
     fixedRoute: ['create', 'read', 'update', 'delete', 'toggleActive', 'exclude'],
+    scheduledService: ['create', 'read', 'delete'],
     form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
     formSubmission: ['create', 'read'],
 } as const;
@@ -57,6 +59,7 @@ export const memberPermissions = {
     transportationCompany: [],
     vehicleAssignment: [],
     fixedRoute: [],
+    scheduledService: [],
     form: [],
     formSubmission: ['create', 'read'],
 } as const;

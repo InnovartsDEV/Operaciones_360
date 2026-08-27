@@ -3,18 +3,32 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, FixedRoute, Vehicle } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { Plus, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { FixedRoutesMap, FixedRouteCard, routeColor, routeStrokeClass, schedulingKeys } from '../features/scheduling';
+import {
+    FixedRoutesMap,
+    FixedRouteCard,
+    routeColor,
+    routeStrokeClass,
+    schedulingKeys,
+    usePlannedRoute,
+} from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Checkbox } from '../components/ui/checkbox';
+import { Label } from '../components/ui/label';
+import { DatePicker } from '../components/ui/date-picker';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import { useClientFinalDestinations } from '../features/scheduling/integration/client-final-destination';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -48,6 +62,9 @@ function FixedRoutesPage() {
     const [vehicleFilter, setVehicleFilter] = useState('');
     const [weekdayFilter, setWeekdayFilter] = useState('');
     const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+    const [showClientDestinations, setShowClientDestinations] = useState(false);
+    const [showPlannedRoute, setShowPlannedRoute] = useState(false);
+    const [plannedDate, setPlannedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
     const [deleteTarget, setDeleteTarget] = useState<FixedRoute | null>(null);
 
     const { data: vehicles } = useQuery({
@@ -60,7 +77,10 @@ function FixedRoutesPage() {
         queryKey: ['disposal-sites'] as const,
         queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
     });
-    const disposalSiteById = new Map((disposalSites ?? []).map((site) => [site.id, site]));
+    const disposalSiteById = useMemo(
+        () => new Map((disposalSites ?? []).map((site) => [site.id, site])),
+        [disposalSites],
+    );
 
     const {
         data: fixedRoutes,
@@ -70,6 +90,55 @@ function FixedRoutesPage() {
         queryKey: [...schedulingKeys.fixedRoutes(), vehicleFilter, weekdayFilter],
         queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter)),
     });
+
+    const selectedRoute = fixedRoutes?.find((r) => r.id === selectedRouteId);
+    const effectiveShowClientDestinations = showClientDestinations && !!selectedRoute;
+    const effectiveShowPlannedRoute = showPlannedRoute && !!selectedRoute;
+
+    const destinationClientIds = useMemo(() => {
+        if (!effectiveShowClientDestinations || !selectedRoute) return [];
+        return selectedRoute.stops.filter((s) => s.lat !== null && s.lng !== null).map((s) => s.clientId);
+    }, [effectiveShowClientDestinations, selectedRoute]);
+
+    const { data: clientDestinations } = useClientFinalDestinations(destinationClientIds);
+
+    const destinationSummary = useMemo(() => {
+        if (!effectiveShowClientDestinations || !selectedRoute || !clientDestinations) return null;
+        let different = 0;
+        let unresolved = 0;
+        for (const stop of selectedRoute.stops) {
+            if (stop.lat === null || stop.lng === null) continue;
+            const siteIds = clientDestinations[stop.clientId] ?? [];
+            const otherSiteIds = siteIds.filter((id) => id !== selectedRoute.disposalSiteId);
+            if (otherSiteIds.length === 0) continue;
+            const hasResolved = otherSiteIds.some((id) => {
+                const site = disposalSiteById.get(id);
+                return !!site && site.lat !== null && site.lng !== null;
+            });
+            if (hasResolved) {
+                different += 1;
+            } else {
+                unresolved += 1;
+            }
+        }
+        return { different, unresolved };
+    }, [effectiveShowClientDestinations, selectedRoute, clientDestinations, disposalSiteById]);
+
+    const plannedVehicleId = selectedRoute?.vehicleId ?? null;
+    const {
+        data: plannedRoute,
+        isPending: isPlannedRoutePending,
+        error: plannedRouteError,
+    } = usePlannedRoute(plannedDate, plannedVehicleId, effectiveShowPlannedRoute);
+
+    const plannedSummary = useMemo(() => {
+        if (!plannedRoute) return null;
+        return {
+            drawn: plannedRoute.stops.length,
+            approx: plannedRoute.stops.filter((s) => s.locationSource === 'client_estimate').length,
+            unplotted: plannedRoute.unplotted.length,
+        };
+    }, [plannedRoute]);
 
     const colorByRouteId = useMemo(() => {
         const map = new Map<string, string>();
@@ -202,14 +271,116 @@ function FixedRoutesPage() {
                             />
                         ))}
                     </div>
-                    <div className="min-h-96 lg:h-[42rem]">
-                        <FixedRoutesMap
-                            routes={fixedRoutes}
-                            colorByRouteId={colorByRouteId}
-                            strokeClassByRouteId={strokeClassByRouteId}
-                            disposalSiteById={disposalSiteById}
-                            selectedRouteId={selectedRouteId}
-                        />
+                    <div className="flex flex-col gap-2 lg:h-[42rem]">
+                        <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    id="show-client-destinations"
+                                    checked={showClientDestinations}
+                                    onCheckedChange={(checked) => setShowClientDestinations(!!checked)}
+                                    disabled={!selectedRouteId}
+                                />
+                                <Label htmlFor="show-client-destinations" className="text-sm font-normal text-muted-foreground">
+                                    Comparar destino final por cliente
+                                </Label>
+                            </div>
+                            {destinationSummary && (
+                                <p className="pl-6 text-xs text-muted-foreground">
+                                    {destinationSummary.different} parada(s) con destino distinto al de la ruta
+                                    {destinationSummary.unresolved > 0
+                                        ? ` · ${destinationSummary.unresolved} sin poder resolver el sitio registrado`
+                                        : ''}
+                                </p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Checkbox
+                                    id="show-planned-route"
+                                    checked={showPlannedRoute}
+                                    onCheckedChange={(checked) => setShowPlannedRoute(!!checked)}
+                                    disabled={!selectedRouteId}
+                                />
+                                <Label htmlFor="show-planned-route" className="text-sm font-normal text-muted-foreground">
+                                    Ver recorrido programado
+                                </Label>
+                                <DatePicker
+                                    id="planned-route-date"
+                                    value={plannedDate}
+                                    onChange={(value) => value && setPlannedDate(value)}
+                                    disabled={!effectiveShowPlannedRoute}
+                                    className="w-44"
+                                />
+                            </div>
+                            {effectiveShowPlannedRoute && plannedVehicleId && (
+                                <div className="pl-6">
+                                    <p className="text-xs text-muted-foreground">
+                                        Vehículo {vehicleById.get(plannedVehicleId)?.plate ?? plannedVehicleId} ·{' '}
+                                        {format(new Date(`${plannedDate}T00:00:00`), 'PPP', { locale: es })}
+                                    </p>
+                                    {isPlannedRoutePending && (
+                                        <p className="text-xs text-muted-foreground">Cargando recorrido…</p>
+                                    )}
+                                    {plannedRouteError && (
+                                        <p className="text-xs text-destructive">
+                                            No se pudo cargar el recorrido programado.
+                                        </p>
+                                    )}
+                                    {plannedSummary &&
+                                        (plannedSummary.drawn === 0 && plannedSummary.unplotted === 0 ? (
+                                            <p className="text-xs text-muted-foreground">
+                                                Sin servicios programados para{' '}
+                                                {vehicleById.get(plannedVehicleId)?.plate ?? plannedVehicleId} el{' '}
+                                                {format(new Date(`${plannedDate}T00:00:00`), 'PPP', { locale: es })}.
+                                            </p>
+                                        ) : (
+                                            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                                                <span>
+                                                    {plannedSummary.drawn} servicio(s) en el mapa
+                                                    {plannedSummary.approx > 0
+                                                        ? ` · ${plannedSummary.approx} con ubicación aproximada`
+                                                        : ''}
+                                                    {plannedSummary.unplotted > 0
+                                                        ? ` · ${plannedSummary.unplotted} sin ubicación`
+                                                        : ''}
+                                                </span>
+                                                {plannedSummary.unplotted > 0 && plannedRoute && (
+                                                    <Popover>
+                                                        <PopoverTrigger asChild>
+                                                            <button
+                                                                type="button"
+                                                                className="underline underline-offset-2"
+                                                            >
+                                                                ver
+                                                            </button>
+                                                        </PopoverTrigger>
+                                                        <PopoverContent align="start" className="w-64 text-xs">
+                                                            <ul className="flex flex-col gap-1">
+                                                                {plannedRoute.unplotted.map((u) => (
+                                                                    <li key={u.scheduledServiceId}>
+                                                                        {u.clientName ?? u.label ?? u.serviceNumber ?? u.scheduledServiceId}
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </PopoverContent>
+                                                    </Popover>
+                                                )}
+                                            </p>
+                                        ))}
+                                </div>
+                            )}
+                        </div>
+                        <div className="min-h-96 flex-1">
+                            <FixedRoutesMap
+                                routes={fixedRoutes}
+                                colorByRouteId={colorByRouteId}
+                                strokeClassByRouteId={strokeClassByRouteId}
+                                disposalSiteById={disposalSiteById}
+                                selectedRouteId={selectedRouteId}
+                                showClientDestinations={effectiveShowClientDestinations}
+                                clientDestinations={clientDestinations}
+                                showPlannedRoute={effectiveShowPlannedRoute}
+                                plannedRoute={effectiveShowPlannedRoute ? plannedRoute : undefined}
+                            />
+                        </div>
                     </div>
                 </div>
             )}

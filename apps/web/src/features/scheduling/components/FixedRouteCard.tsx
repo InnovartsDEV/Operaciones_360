@@ -1,8 +1,18 @@
 import type { DisposalSite, FixedRoute, Vehicle } from '@repo/shared';
-import { Factory, MapPin, Pencil, Trash2, Truck } from 'lucide-react';
+import { CalendarRange, Factory, MapPin, Pencil, Trash2, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+
+const dateFormatter = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+
+function formatValidity(startDate: string | null, endDate: string | null) {
+    const format = (value: string) => dateFormatter.format(new Date(`${value.slice(0, 10)}T00:00:00`));
+    if (startDate && endDate) return `${format(startDate)} — ${format(endDate)}`;
+    if (startDate) return `Desde ${format(startDate)}`;
+    if (endDate) return `Hasta ${format(endDate)}`;
+    return null;
+}
 
 export function FixedRouteCard({
     route,
@@ -31,6 +41,8 @@ export function FixedRouteCard({
     canDelete: boolean;
     onDelete: () => void;
 }) {
+    const validity = formatValidity(route.startDate, route.endDate);
+
     return (
         <div
             role="button"
@@ -85,6 +97,13 @@ export function FixedRouteCard({
                     </Badge>
                 ))}
             </div>
+
+            {validity && (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <CalendarRange className="size-3.5" />
+                    <span>{validity}</span>
+                </div>
+            )}
 
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <MapPin className="size-3.5" />

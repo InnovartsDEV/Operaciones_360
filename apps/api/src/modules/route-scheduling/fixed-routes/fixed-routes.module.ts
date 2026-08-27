@@ -8,6 +8,8 @@ import { PrismaScheduledServiceRepository } from './infrastructure/persistence/p
 import { PrismaRouteExclusionRepository } from './infrastructure/persistence/prisma-route-exclusion.repository';
 import { FixedRoutesService } from './application/fixed-routes.service';
 import { RouteScheduleService } from './application/route-schedule.service';
+import { PlannedRouteService } from './application/planned-route.service';
+import { ScheduledServiceNumberService } from './application/scheduled-service-number.service';
 import { FIXED_ROUTE_REPOSITORY } from './domain/ports/fixed-route.repository.port';
 import { SCHEDULED_SERVICE_REPOSITORY } from './domain/ports/scheduled-service.repository.port';
 import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repository.port';
@@ -18,6 +20,8 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
   providers: [
     FixedRoutesService,
     RouteScheduleService,
+    PlannedRouteService,
+    ScheduledServiceNumberService,
     { provide: FIXED_ROUTE_REPOSITORY, useClass: PrismaFixedRouteRepository },
     {
       provide: SCHEDULED_SERVICE_REPOSITORY,

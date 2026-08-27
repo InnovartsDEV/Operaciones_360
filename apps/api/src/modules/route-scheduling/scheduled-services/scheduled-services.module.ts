@@ -3,10 +3,13 @@ import { VehiclesModule } from '../vehicles/vehicles.module';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { AvailabilityModule } from '../availability/availability.module';
 import { ScheduledServicesService } from './application/scheduled-services.service';
+import { UpcomingServiceAlertsService } from './application/upcoming-service-alerts.service';
+import { ScheduledServicesController } from './infrastructure/http/scheduled-services.controller';
 
 @Module({
   imports: [VehiclesModule, FixedRoutesModule, AvailabilityModule],
-  providers: [ScheduledServicesService],
+  controllers: [ScheduledServicesController],
+  providers: [ScheduledServicesService, UpcomingServiceAlertsService],
   exports: [ScheduledServicesService],
 })
 export class ScheduledServicesModule {}

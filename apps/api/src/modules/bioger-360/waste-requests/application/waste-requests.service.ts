@@ -705,6 +705,7 @@ export class WasteRequestsService {
       driverName,
       label: wasteRequest.folio,
       estimatedLoad,
+      notificationEmail: dto.notificationEmail ?? null,
     });
 
     return this.wasteRequestRepository.updateStatus(id, {

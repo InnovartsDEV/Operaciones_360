@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import {
   MailPort,
+  UpcomingServiceReminderDetails,
   WasteRequestCarteraRetainedAlertDetails,
   WasteRequestClientValidationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
@@ -214,6 +215,38 @@ export class NodemailerMailAdapter implements MailPort {
           `Solicitante: ${details.requesterName}`,
           `Documento: ${details.requesterDocumentNumber}`,
           'Esto no significa que el cliente sea nuevo. Verifica manualmente el estado de cartera y revalida la solicitud desde el tablero de solicitudes.',
+        ],
+      }),
+    );
+  }
+
+  async sendUpcomingServiceReminder(
+    to: string,
+    details: UpcomingServiceReminderDetails,
+  ) {
+    const reference = details.serviceNumber ?? details.label ?? 'programado';
+    const title = `Servicio próximo — ${reference}`;
+    const timeLine = details.pickupTime ? ` a las ${details.pickupTime}` : '';
+    const bodyHtml = `<p>Tienes un servicio programado para el <strong>${details.serviceDate}</strong>${timeLine}.</p>
+       <ul>
+         <li>Número de servicio: ${details.serviceNumber ?? 'N/A'}</li>
+         ${details.label ? `<li>Detalle: ${details.label}</li>` : ''}
+       </ul>`;
+    await this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'orange',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `Tienes un servicio programado para el ${details.serviceDate}${timeLine}.`,
+          `Número de servicio: ${details.serviceNumber ?? 'N/A'}`,
+          ...(details.label ? [`Detalle: ${details.label}`] : []),
         ],
       }),
     );

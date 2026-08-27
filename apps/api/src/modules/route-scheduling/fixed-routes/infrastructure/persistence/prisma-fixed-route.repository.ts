@@ -14,6 +14,11 @@ import {
 
 const STOPS_ORDER_BY = { orderBy: { order: 'asc' as const } };
 
+function toDate(value: string | null | undefined): Date | null | undefined {
+  if (value === undefined) return undefined;
+  return value === null ? null : new Date(`${value}T00:00:00.000Z`);
+}
+
 @Injectable()
 export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -26,6 +31,8 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         disposalSiteId: dto.disposalSiteId ?? null,
         name: dto.name ?? null,
         weekdays: dto.weekdays,
+        startDate: toDate(dto.startDate) ?? null,
+        endDate: toDate(dto.endDate) ?? null,
         stops: {
           create: dto.stops.map((stop, index) => ({
             clientId: stop.clientId,
@@ -65,6 +72,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   findActiveByWeekday(
     organizationId: string,
     weekday: string,
+    date: Date,
   ): Promise<FixedRoute[]> {
     return this.prisma.fixedRoute.findMany({
       where: {
@@ -72,6 +80,10 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         deletedAt: null,
         isActive: true,
         weekdays: { has: weekday },
+        AND: [
+          { OR: [{ startDate: null }, { startDate: { lte: date } }] },
+          { OR: [{ endDate: null }, { endDate: { gte: date } }] },
+        ],
       },
       include: { stops: STOPS_ORDER_BY },
     });
@@ -79,6 +91,21 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
 
   findStopById(stopId: string): Promise<FixedRouteStop | null> {
     return this.prisma.fixedRouteStop.findUnique({ where: { id: stopId } });
+  }
+
+  findStopsByIds(stopIds: string[]): Promise<FixedRouteStop[]> {
+    if (stopIds.length === 0) return Promise.resolve([]);
+    return this.prisma.fixedRouteStop.findMany({
+      where: { id: { in: stopIds } },
+    });
+  }
+
+  findByIds(routeIds: string[]): Promise<FixedRoute[]> {
+    if (routeIds.length === 0) return Promise.resolve([]);
+    return this.prisma.fixedRoute.findMany({
+      where: { id: { in: routeIds }, deletedAt: null },
+      include: { stops: STOPS_ORDER_BY },
+    });
   }
 
   update(id: string, dto: FixedRouteToUpdate): Promise<FixedRoute> {
@@ -89,6 +116,8 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         disposalSiteId: dto.disposalSiteId,
         name: dto.name,
         weekdays: dto.weekdays,
+        startDate: toDate(dto.startDate),
+        endDate: toDate(dto.endDate),
       },
       include: { stops: STOPS_ORDER_BY },
     });

@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -19,6 +18,7 @@ import {
   ROUTE_EXCLUSION_REPOSITORY,
   type RouteExclusionRepositoryPort,
 } from '../domain/ports/route-exclusion.repository.port';
+import { parseServiceDate } from '../domain/parse-service-date';
 
 export type DaySchedule = {
   date: string;
@@ -40,8 +40,8 @@ export class RouteScheduleService {
     organizationId: string,
     dateParam: string,
   ): Promise<DaySchedule> {
-    const date = this.parseDate(dateParam);
-    await this.generateForDate(organizationId, date);
+    const date = parseServiceDate(dateParam);
+    await this.materializeForDate(organizationId, date);
     const services = await this.scheduledServiceRepository.findByDate(
       organizationId,
       date,
@@ -53,13 +53,13 @@ export class RouteScheduleService {
     organizationId: string,
     weekStartParam: string,
   ): Promise<DaySchedule[]> {
-    const start = this.parseDate(weekStartParam);
+    const start = parseServiceDate(weekStartParam);
     const days: DaySchedule[] = [];
 
     for (let i = 0; i < 7; i++) {
       const date = new Date(start);
       date.setUTCDate(date.getUTCDate() + i);
-      await this.generateForDate(organizationId, date);
+      await this.materializeForDate(organizationId, date);
       const services = await this.scheduledServiceRepository.findByDate(
         organizationId,
         date,
@@ -73,11 +73,12 @@ export class RouteScheduleService {
     return days;
   }
 
-  private async generateForDate(organizationId: string, date: Date) {
+  async materializeForDate(organizationId: string, date: Date) {
     const weekday = this.weekdayCodeFor(date);
     const routes = await this.fixedRouteRepository.findActiveByWeekday(
       organizationId,
       weekday,
+      date,
     );
 
     if (routes.length === 0) return;
@@ -115,7 +116,7 @@ export class RouteScheduleService {
       throw new NotFoundException('Route stop not found');
     }
 
-    const date = this.parseDate(dto.date);
+    const date = parseServiceDate(dto.date);
     const alreadyExcluded =
       await this.routeExclusionRepository.existsForStopAndDate(
         dto.fixedRouteStopId,
@@ -146,13 +147,5 @@ export class RouteScheduleService {
     const jsDay = date.getUTCDay();
     const index = jsDay === 0 ? 6 : jsDay - 1;
     return WEEKDAY_CODES[index];
-  }
-
-  private parseDate(value: string): Date {
-    const date = new Date(`${value}T00:00:00.000Z`);
-    if (Number.isNaN(date.getTime())) {
-      throw new BadRequestException('Invalid date');
-    }
-    return date;
   }
 }

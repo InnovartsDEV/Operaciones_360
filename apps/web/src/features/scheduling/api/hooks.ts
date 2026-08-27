@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import type {
     Driver,
     FixedRoute,
+    PlannedRoute,
     ScheduledService,
     TransportationCompany,
     Vehicle,
     VehicleAssignment,
+    VehicleAvailability,
 } from '@repo/shared';
 import { apiClient } from '@/lib/api-client';
 import { schedulingKeys } from './query-keys';
@@ -72,5 +74,46 @@ export function useRouteScheduleWeek(startIso: string) {
         queryKey: schedulingKeys.routeScheduleWeek(startIso),
         queryFn: () =>
             apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${startIso}`),
+    });
+}
+
+export function usePlannedRoute(date: string, vehicleId: string | null, enabled: boolean) {
+    return useQuery({
+        queryKey: schedulingKeys.plannedRoute(date, vehicleId ?? ''),
+        queryFn: () =>
+            apiClient.get<PlannedRoute>(
+                `/api/route-schedule/planned-stops?date=${date}&vehicleId=${encodeURIComponent(vehicleId!)}`,
+            ),
+        enabled: enabled && !!vehicleId && !!date,
+    });
+}
+
+export type VehicleAvailabilityParams = {
+    date: string;
+    pickupTime?: string;
+    durationMinutes?: number;
+    estimatedLoad?: number;
+};
+
+export function useVehicleAvailability(vehicleId: string, params: VehicleAvailabilityParams) {
+    const { date, pickupTime, durationMinutes, estimatedLoad } = params;
+    return useQuery({
+        queryKey: schedulingKeys.vehicleAvailability(
+            vehicleId,
+            date,
+            pickupTime,
+            durationMinutes,
+            estimatedLoad,
+        ),
+        queryFn: () => {
+            const qs = [`date=${date}`];
+            if (pickupTime) qs.push(`pickupTime=${pickupTime}`);
+            if (durationMinutes) qs.push(`durationMinutes=${durationMinutes}`);
+            if (estimatedLoad) qs.push(`estimatedLoad=${estimatedLoad}`);
+            return apiClient.get<VehicleAvailability>(
+                `/api/vehicles/${vehicleId}/availability?${qs.join('&')}`,
+            );
+        },
+        enabled: !!vehicleId && !!date,
     });
 }

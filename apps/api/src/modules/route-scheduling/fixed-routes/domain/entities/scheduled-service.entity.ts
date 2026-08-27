@@ -14,6 +14,9 @@ export interface ScheduledService {
   driverName: string | null;
   label: string | null;
   estimatedLoad: number | null;
+  serviceNumber: string | null;
+  notificationEmail: string | null;
+  notificationSentAt: Date | null;
   externalRequestId: string | null;
   createdAt: Date;
 }

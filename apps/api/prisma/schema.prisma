@@ -832,6 +832,8 @@ model FixedRoute {
   disposalSite   DisposalSite? @relation(fields: [disposalSiteId], references: [id])
   name           String?       @map("name")
   weekdays       String[]      @map("weekdays")
+  startDate      DateTime?     @map("start_date") @db.Date
+  endDate        DateTime?     @map("end_date") @db.Date
   isActive       Boolean       @default(true) @map("is_active")
   deletedAt      DateTime?     @map("deleted_at")
   createdAt      DateTime      @default(now()) @map("created_at")
@@ -882,6 +884,14 @@ enum ScheduledServiceSource {
   AD_HOC
 }
 
+model ScheduledServiceCounter {
+  organizationId String   @id @map("organization_id")
+  lastValue      Int      @default(0) @map("last_value")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("scheduled_service_counters")
+}
+
 model ScheduledService {
   id               String                 @id @default(ulid())
   organizationId   String                 @map("organization_id")
@@ -901,10 +911,12 @@ model ScheduledService {
   label            String?  @map("label")
   estimatedLoad    Float?   @map("estimated_load")
 
-  // Opaque back-reference to the record that requested this service in the
-  // host app (e.g. a bioger-360 WasteRequest.id). Deliberately a plain
-  // string with no Prisma @relation: route-scheduling never references
-  // other modules' Prisma types. Integrity is enforced by the caller.
+  
+  serviceNumber String? @unique @map("service_number")
+
+  notificationEmail  String?   @map("notification_email")
+  notificationSentAt DateTime? @map("notification_sent_at")
+
   externalRequestId String? @unique @map("external_request_id")
 
   createdAt        DateTime @default(now()) @map("created_at")
@@ -943,8 +955,6 @@ model TransportationCompany {
   id             String    @id @default(ulid())
   organizationId String    @map("organization_id")
   name           String
-  email          String
-  phone          String?
   typeDocument   String    @map("type_document")
   numberDocument String    @map("number_document")
   country        String
@@ -957,9 +967,36 @@ model TransportationCompany {
   deletedAt      DateTime? @map("deleted_at")
 
   drivers Drivers[]
+  phones  TransportationCompanyPhone[]
+  emails  TransportationCompanyEmail[]
 
   @@index([organizationId])
   @@map("transportation_companies")
+}
+
+model TransportationCompanyPhone {
+  id                       String @id @default(ulid())
+  transportationCompanyId  String @map("transportation_company_id")
+  type                     String
+  countryCode              String @map("country_code")
+  phone                    String
+
+  transportationCompany TransportationCompany @relation(fields: [transportationCompanyId], references: [id], onDelete: Cascade)
+
+  @@index([transportationCompanyId])
+  @@map("transportation_company_phones")
+}
+
+model TransportationCompanyEmail {
+  id                       String @id @default(ulid())
+  transportationCompanyId  String @map("transportation_company_id")
+  type                     String
+  email                    String
+
+  transportationCompany TransportationCompany @relation(fields: [transportationCompanyId], references: [id], onDelete: Cascade)
+
+  @@index([transportationCompanyId])
+  @@map("transportation_company_emails")
 }
 
 model VehicleAssigned {
@@ -1019,9 +1056,6 @@ model Form {
   @@map("forms")
 }
 
-// Copy-on-write: fields live on a version, never mutated once that version
-// has been published (its submissions' answers depend on that shape).
-// Editing a published form clones its fields into a new draft version.
 model FormVersion {
   id          String    @id @default(ulid())
   formId      String    @map("form_id")
@@ -1043,7 +1077,6 @@ model FormField {
   formVersionId String      @map("form_version_id")
   formVersion   FormVersion @relation(fields: [formVersionId], references: [id], onDelete: Cascade)
 
-  // Reserved for v2 (repeaters/sub-fields and conditional display); unused for now.
   parentId    String? @map("parent_id")
   visibleWhen Json?   @map("visible_when")
 

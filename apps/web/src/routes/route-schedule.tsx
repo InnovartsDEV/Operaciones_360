@@ -9,7 +9,13 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
-import { schedulingKeys, useRouteScheduleWeek, useVehicles, ServiceChip } from '../features/scheduling';
+import {
+    schedulingKeys,
+    useRouteScheduleWeek,
+    useVehicles,
+    ServiceChip,
+    ScheduledServiceForm,
+} from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
@@ -52,6 +58,8 @@ function RouteSchedulePage() {
     const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
     const [excludeTarget, setExcludeTarget] = useState<ScheduledService | null>(null);
     const [reason, setReason] = useState('');
+    const [showCreateForm, setShowCreateForm] = useState(false);
+    const [cancelTarget, setCancelTarget] = useState<ScheduledService | null>(null);
 
     const weekStartIso = isoDate(weekStart);
 
@@ -80,9 +88,25 @@ function RouteSchedulePage() {
         },
     });
 
+    const cancel = useMutation({
+        mutationFn: (service: ScheduledService) => apiClient.delete(`/api/scheduled-services/${service.id}`),
+        onSuccess: async () => {
+            toast.success('Servicio puntual cancelado.');
+            setCancelTarget(null);
+            await queryClient.invalidateQueries({
+                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+            });
+        },
+        onError: (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo cancelar el servicio.');
+        },
+    });
+
     const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
     const weekEnd = addDays(weekStart, 6);
     const canExclude = can('fixedRoute', 'exclude');
+    const canCreateScheduledService = can('scheduledService', 'create');
+    const canCancelScheduledService = can('scheduledService', 'delete');
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Programación' }]}>
@@ -105,6 +129,11 @@ function RouteSchedulePage() {
                     <Button variant="outline" size="icon-sm" onClick={() => setWeekStart(addDays(weekStart, 7))}>
                         <ChevronRight />
                     </Button>
+                    {canCreateScheduledService && (
+                        <Button size="sm" onClick={() => setShowCreateForm(true)}>
+                            + Servicio puntual
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -158,6 +187,8 @@ function RouteSchedulePage() {
                                             vehicle={vehicleById.get(service.vehicleId)}
                                             onExclude={setExcludeTarget}
                                             canExclude={canExclude}
+                                            onCancel={setCancelTarget}
+                                            canCancel={canCancelScheduledService}
                                         />
                                     ))}
                                 </div>
@@ -200,6 +231,39 @@ function RouteSchedulePage() {
                             {exclude.isPending ? 'Excluyendo…' : 'Excluir'}
                         </Button>
                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Cancelar servicio puntual</DialogTitle>
+                        <DialogDescription>
+                            Esta acción elimina definitivamente el servicio {cancelTarget?.label ?? cancelTarget?.id}{' '}
+                            programado para {cancelTarget?.serviceDate.slice(0, 10)}. No se puede deshacer.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="ghost" onClick={() => setCancelTarget(null)}>
+                            Volver
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            disabled={cancel.isPending}
+                            onClick={() => cancelTarget && cancel.mutate(cancelTarget)}
+                        >
+                            {cancel.isPending ? 'Cancelando…' : 'Cancelar servicio'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={showCreateForm} onOpenChange={setShowCreateForm}>
+                <DialogContent className="sm:max-w-lg">
+                    <ScheduledServiceForm
+                        weekStartIso={weekStartIso}
+                        onDone={() => setShowCreateForm(false)}
+                    />
                 </DialogContent>
             </Dialog>
         </AppLayout>

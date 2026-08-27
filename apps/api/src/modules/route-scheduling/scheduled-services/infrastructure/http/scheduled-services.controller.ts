@@ -1,0 +1,52 @@
+import { randomUUID } from 'node:crypto';
+import { Body, Controller, Delete, Param, Post } from '@nestjs/common';
+import {
+  MemberHasPermission,
+  RequireActiveOrg,
+  Session,
+} from '@thallesp/nestjs-better-auth';
+import type { UserSession } from '@thallesp/nestjs-better-auth';
+import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { ScheduledServicesService } from '../../application/scheduled-services.service';
+import { CreateScheduledServiceDto } from './dto/create-scheduled-service.dto';
+import { NATIVE_EXTERNAL_ID_PREFIX } from '../../../domain/external-request-id';
+
+@RequireActiveOrg()
+@Controller('scheduled-services')
+export class ScheduledServicesController {
+  constructor(
+    private readonly scheduledServicesService: ScheduledServicesService,
+  ) {}
+
+  @Audited('ScheduledService')
+  @MemberHasPermission({ permissions: { scheduledService: ['create'] } })
+  @Post()
+  create(
+    @Session() session: UserSession,
+    @Body() dto: CreateScheduledServiceDto,
+  ) {
+    return this.scheduledServicesService.scheduleAdHoc({
+      organizationId: session.session.activeOrganizationId!,
+      externalRequestId: `${NATIVE_EXTERNAL_ID_PREFIX}${randomUUID()}`,
+      vehicleId: dto.vehicleId,
+      clientId: dto.clientId ?? null,
+      serviceDate: dto.serviceDate,
+      pickupTime: dto.pickupTime,
+      durationMinutes: dto.durationMinutes,
+      driverName: dto.driverName ?? null,
+      label: dto.label ?? null,
+      estimatedLoad: dto.estimatedLoad,
+      notificationEmail: dto.notificationEmail ?? null,
+    });
+  }
+
+  @Audited('ScheduledService')
+  @MemberHasPermission({ permissions: { scheduledService: ['delete'] } })
+  @Delete(':id')
+  cancel(@Session() session: UserSession, @Param('id') id: string) {
+    return this.scheduledServicesService.cancelAdHoc(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+}

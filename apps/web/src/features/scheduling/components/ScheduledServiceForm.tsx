@@ -1,0 +1,254 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Client, CreateScheduledService, ScheduledService } from '@repo/shared';
+import { AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '@/lib/api-client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { schedulingKeys } from '../api/query-keys';
+import { useActiveVehicles } from '../api/hooks';
+
+type ClientsResponse = { items: Client[]; total: number };
+
+const DEFAULT_DURATION_MINUTES = 60;
+
+export function ScheduledServiceForm({
+    weekStartIso,
+    onDone,
+}: {
+    weekStartIso: string;
+    onDone: () => void;
+}) {
+    const queryClient = useQueryClient();
+    const [vehicleId, setVehicleId] = useState('');
+    const [clientId, setClientId] = useState('');
+    const [clientSearch, setClientSearch] = useState('');
+    const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+    const [serviceDate, setServiceDate] = useState('');
+    const [pickupTime, setPickupTime] = useState('');
+    const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
+    const [driverName, setDriverName] = useState('');
+    const [label, setLabel] = useState('');
+    const [estimatedLoad, setEstimatedLoad] = useState('');
+    const [notificationEmail, setNotificationEmail] = useState('');
+
+    const { data: activeVehicles } = useActiveVehicles();
+
+    const { data: clientsData, isPending: clientsPending } = useQuery({
+        queryKey: ['clients-picker', clientSearch] as const,
+        queryFn: () =>
+            apiClient.get<ClientsResponse>(`/api/clients?search=${encodeURIComponent(clientSearch)}&limit=50`),
+        enabled: clientSearch.length > 0,
+    });
+    const clients = clientsData?.items ?? [];
+
+    function handleSelectClient(client: Client) {
+        setClientId(client.id);
+        setSelectedClient(client);
+        setClientSearch('');
+    }
+
+    const isValid = !!vehicleId && !!clientId && !!serviceDate && !!pickupTime;
+
+    const save = useMutation({
+        mutationFn: () => {
+            const body: CreateScheduledService = {
+                vehicleId,
+                clientId,
+                serviceDate,
+                pickupTime,
+                durationMinutes,
+                driverName: driverName.trim() || undefined,
+                label: label.trim() || undefined,
+                estimatedLoad: estimatedLoad ? Number(estimatedLoad) : 0,
+                notificationEmail: notificationEmail.trim() || undefined,
+            };
+            return apiClient.post<ScheduledService>('/api/scheduled-services', body);
+        },
+        onSuccess: async () => {
+            toast.success('Servicio puntual registrado.');
+            await queryClient.invalidateQueries({
+                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+            });
+            onDone();
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        if (!isValid) return;
+        save.mutate();
+    }
+
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>Registrar servicio puntual</DialogTitle>
+                <DialogDescription>
+                    Servicio no asociado a una ruta fija — se incluye en la programación operativa del
+                    día que elijas.
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                {save.error && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {(save.error as ApiError).message ?? 'No se pudo registrar el servicio.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-vehicle">Vehículo</Label>
+                    <Select value={vehicleId || undefined} onValueChange={setVehicleId}>
+                        <SelectTrigger id="ss-vehicle" className="w-full">
+                            <SelectValue placeholder="Selecciona un vehículo" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {activeVehicles?.map((v) => (
+                                <SelectItem key={v.id} value={v.id}>
+                                    {v.plate}
+                                    {v.name ? ` — ${v.name}` : ''}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-client">Cliente</Label>
+                    {selectedClient ? (
+                        <div className="flex items-center justify-between rounded-md border border-border p-2 text-sm">
+                            <span>{selectedClient.name}</span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setSelectedClient(null);
+                                    setClientId('');
+                                }}
+                            >
+                                Cambiar
+                            </Button>
+                        </div>
+                    ) : (
+                        <>
+                            <Input
+                                id="ss-client"
+                                placeholder="Buscar cliente por nombre o documento…"
+                                value={clientSearch}
+                                onChange={(e) => setClientSearch(e.target.value)}
+                            />
+                            {clientSearch.length > 0 && (
+                                <div className="max-h-40 overflow-y-auto rounded-md border border-border">
+                                    {clientsPending && (
+                                        <p className="p-3 text-sm text-muted-foreground">Buscando…</p>
+                                    )}
+                                    {!clientsPending && clients.length === 0 && (
+                                        <p className="p-3 text-sm text-muted-foreground">Sin resultados.</p>
+                                    )}
+                                    {clients.map((client) => (
+                                        <button
+                                            key={client.id}
+                                            type="button"
+                                            className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-accent"
+                                            onClick={() => handleSelectClient(client)}
+                                        >
+                                            {client.name}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-date">Fecha</Label>
+                        <Input
+                            id="ss-date"
+                            type="date"
+                            value={serviceDate}
+                            onChange={(e) => setServiceDate(e.target.value)}
+                            required
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-time">Hora</Label>
+                        <Input
+                            id="ss-time"
+                            type="time"
+                            value={pickupTime}
+                            onChange={(e) => setPickupTime(e.target.value)}
+                            required
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-duration">Duración (min)</Label>
+                        <Input
+                            id="ss-duration"
+                            type="number"
+                            min={15}
+                            max={480}
+                            step={15}
+                            value={durationMinutes}
+                            onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                            required
+                        />
+                    </div>
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-driver">Conductor (opcional)</Label>
+                    <Input
+                        id="ss-driver"
+                        value={driverName}
+                        onChange={(e) => setDriverName(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-label">Detalle (opcional)</Label>
+                    <Input id="ss-label" value={label} onChange={(e) => setLabel(e.target.value)} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-load">Carga estimada (opcional)</Label>
+                        <Input
+                            id="ss-load"
+                            type="number"
+                            min={0}
+                            value={estimatedLoad}
+                            onChange={(e) => setEstimatedLoad(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-notification-email">Correo de seguimiento (opcional)</Label>
+                        <Input
+                            id="ss-notification-email"
+                            type="email"
+                            value={notificationEmail}
+                            onChange={(e) => setNotificationEmail(e.target.value)}
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending || !isValid}>
+                        {save.isPending ? 'Guardando…' : 'Registrar'}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </>
+    );
+}

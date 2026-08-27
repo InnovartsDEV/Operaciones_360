@@ -21,6 +21,8 @@ export interface FixedRouteToCreate {
   disposalSiteId?: string | null;
   name?: string | null;
   weekdays: string[];
+  startDate?: string | null;
+  endDate?: string | null;
   stops: FixedRouteStopInput[];
 }
 
@@ -29,6 +31,8 @@ export interface FixedRouteToUpdate {
   disposalSiteId?: string | null;
   name?: string | null;
   weekdays?: string[];
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface FixedRouteRepositoryPort {
@@ -41,8 +45,11 @@ export interface FixedRouteRepositoryPort {
   findActiveByWeekday(
     organizationId: string,
     weekday: string,
+    date: Date,
   ): Promise<FixedRoute[]>;
   findStopById(stopId: string): Promise<FixedRouteStop | null>;
+  findStopsByIds(stopIds: string[]): Promise<FixedRouteStop[]>;
+  findByIds(routeIds: string[]): Promise<FixedRoute[]>;
   update(id: string, dto: FixedRouteToUpdate): Promise<FixedRoute>;
   replaceStops(
     fixedRouteId: string,

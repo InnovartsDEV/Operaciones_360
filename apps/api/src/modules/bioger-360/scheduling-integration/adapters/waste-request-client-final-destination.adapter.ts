@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../prisma/prisma.service';
+import type { ClientFinalDestinationPort } from '../../../route-scheduling/domain/ports/client-final-destination.port';
+
+@Injectable()
+export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDestinationPort {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findClientFinalDestinationSiteIds(
+    organizationId: string,
+    clientIds: string[],
+  ): Promise<Record<string, string[]>> {
+    if (clientIds.length === 0) return {};
+
+    const wasteRequests = await this.prisma.wasteRequest.findMany({
+      where: { organizationId, clientId: { in: clientIds }, deletedAt: null },
+      orderBy: { submittedAt: 'desc' },
+      select: {
+        clientId: true,
+        items: { select: { disposalSiteId: true } },
+      },
+    });
+
+    const result: Record<string, string[]> = {};
+    for (const wasteRequest of wasteRequests) {
+      if (!wasteRequest.clientId || result[wasteRequest.clientId]) continue;
+      result[wasteRequest.clientId] = Array.from(
+        new Set(
+          wasteRequest.items
+            .map((item) => item.disposalSiteId)
+            .filter((id): id is string => id !== null),
+        ),
+      );
+    }
+
+    return result;
+  }
+}

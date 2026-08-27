@@ -2,6 +2,9 @@ export interface FixedRouteStop {
   id: string;
   fixedRouteId: string;
   clientId: string;
+  lat: number | null;
+  lng: number | null;
+  order: number;
   createdAt: Date;
 }
 
@@ -12,6 +15,8 @@ export interface FixedRoute {
   disposalSiteId: string | null;
   name: string | null;
   weekdays: string[];
+  startDate: Date | null;
+  endDate: Date | null;
   isActive: boolean;
   deletedAt: Date | null;
   createdAt: Date;

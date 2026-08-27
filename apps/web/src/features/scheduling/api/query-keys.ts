@@ -4,5 +4,17 @@ export const schedulingKeys = {
     transportationCompanies: () => ['transportation-companies'] as const,
     vehicleAssignments: () => ['vehicle-assignments'] as const,
     fixedRoutes: () => ['fixed-routes'] as const,
+    clientFinalDestinations: (clientIds: string[]) =>
+        ['fixed-routes', 'client-final-destinations', [...clientIds].sort()] as const,
     routeScheduleWeek: (startIso: string) => ['route-schedule', 'week', startIso] as const,
+    plannedRoute: (date: string, vehicleId: string) =>
+        ['route-schedule', 'planned-stops', date, vehicleId] as const,
+    vehicleAvailability: (
+        vehicleId: string,
+        date: string,
+        pickupTime?: string,
+        durationMinutes?: number,
+        estimatedLoad?: number,
+    ) =>
+        ['vehicles', vehicleId, 'availability', date, pickupTime, durationMinutes, estimatedLoad] as const,
 };

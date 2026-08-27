@@ -10,16 +10,35 @@ export const fixedRouteStopSchema = z.object({
 });
 export type FixedRouteStopInput = z.infer<typeof fixedRouteStopSchema>;
 
-export const createFixedRouteSchema = z.object({
+const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa el formato AAAA-MM-DD');
+
+function assertValidRange(
+    data: { startDate?: string | null; endDate?: string | null },
+    ctx: z.RefinementCtx,
+) {
+    if (data.startDate && data.endDate && data.endDate < data.startDate) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['endDate'],
+            message: 'La fecha de fin no puede ser anterior a la de inicio.',
+        });
+    }
+}
+
+const fixedRouteFieldsSchema = z.object({
     vehicleId: z.string().min(1),
     disposalSiteId: z.string().nullish(),
     name: z.string().nullish(),
     weekdays: z.array(z.enum(WEEKDAY_CODES)).min(1),
+    startDate: isoDateSchema.nullish(),
+    endDate: isoDateSchema.nullish(),
     stops: z.array(fixedRouteStopSchema).min(1),
 });
+
+export const createFixedRouteSchema = fixedRouteFieldsSchema.superRefine(assertValidRange);
 export type CreateFixedRoute = z.infer<typeof createFixedRouteSchema>;
 
-export const updateFixedRouteSchema = createFixedRouteSchema.partial();
+export const updateFixedRouteSchema = fixedRouteFieldsSchema.partial().superRefine(assertValidRange);
 export type UpdateFixedRoute = z.infer<typeof updateFixedRouteSchema>;
 
 export const setFixedRouteActiveSchema = z.object({ isActive: z.boolean() });
