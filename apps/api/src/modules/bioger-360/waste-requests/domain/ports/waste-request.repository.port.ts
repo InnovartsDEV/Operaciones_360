@@ -43,6 +43,7 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
   draftId?: string | null;
+  assignedMemberId?: string | null;
 };
 
 export type WasteRequestStatusUpdate = {

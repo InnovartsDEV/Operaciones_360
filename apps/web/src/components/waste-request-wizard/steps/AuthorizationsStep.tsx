@@ -7,7 +7,7 @@ import { WizardSection } from '../WizardSection';
 const PAYMENT_TERMS = [
     {
         value: 'CONTADO',
-        label: 'Contado',
+        label: 'Anticipado',
         description: 'Pago al momento del servicio.',
         icon: Banknote,
     },

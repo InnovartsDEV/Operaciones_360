@@ -7,7 +7,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
-import { Input } from '../ui/input';
+import { CurrencyInput } from '../CurrencyInput';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -20,16 +20,15 @@ export function WasteRequestQuoteForm({
     onDone: () => void;
 }) {
     const queryClient = useQueryClient();
-    const [value, setValue] = useState('');
+    const [value, setValue] = useState<number | null>(wasteRequest.tariffValue);
     const [observations, setObservations] = useState('');
 
-    const numericValue = Number(value);
-    const isValueValid = value.trim() !== '' && Number.isFinite(numericValue) && numericValue > 0;
+    const isValueValid = value != null && Number.isFinite(value) && value > 0;
 
     const save = useMutation({
         mutationFn: () => {
             const body: GenerateQuote = {
-                value: numericValue,
+                value: value as number,
                 ...(observations.trim() ? { observations: observations.trim() } : {}),
             };
             return apiClient.patch<WasteRequest>(
@@ -73,15 +72,18 @@ export function WasteRequestQuoteForm({
                 )}
                 <div className="grid gap-2">
                     <Label htmlFor="wr-quote-value">Valor cotizado</Label>
-                    <Input
+                    <CurrencyInput
                         id="wr-quote-value"
-                        type="number"
-                        min="0"
-                        step="0.01"
                         value={value}
-                        onChange={(e) => setValue(e.target.value)}
+                        onValueChange={setValue}
                         required
                     />
+                    {wasteRequest.tariffValue != null && (
+                        <p className="text-xs text-muted-foreground">
+                            Calculado automáticamente a partir de las tarifas y cantidades de la
+                            solicitud. Podés ajustarlo antes de confirmar.
+                        </p>
+                    )}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="wr-quote-observations">Observaciones (opcional)</Label>

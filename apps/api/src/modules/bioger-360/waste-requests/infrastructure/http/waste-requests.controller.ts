@@ -135,6 +135,8 @@ export class WasteRequestsController {
       'INTERNAL',
       draftId,
       dto,
+      undefined,
+      session.user.id,
     );
   }
 
@@ -146,6 +148,7 @@ export class WasteRequestsController {
       session.session.activeOrganizationId!,
       'INTERNAL',
       dto,
+      session.user.id,
     );
   }
 
@@ -233,6 +236,7 @@ export class WasteRequestsController {
       session.session.activeOrganizationId!,
       id,
       dto,
+      session.user.id,
     );
   }
 

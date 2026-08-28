@@ -33,6 +33,7 @@ export class WasteRequestDocumentsService {
     organizationId: string,
     documentKind: string | undefined,
     file: Express.Multer.File | undefined,
+    actorUserId: string,
   ) {
     if (!file) {
       throw new BadRequestException('Debe adjuntar un archivo.');
@@ -42,7 +43,11 @@ export class WasteRequestDocumentsService {
       if (!documentKind?.trim()) {
         throw new BadRequestException('documentKind es obligatorio.');
       }
-      await this.wasteRequestsService.findOne(wasteRequestId, organizationId);
+      await this.wasteRequestsService.assertCanManage(
+        wasteRequestId,
+        organizationId,
+        actorUserId,
+      );
       await this.catalogsService.assertDocumentKind(
         organizationId,
         documentKind,
@@ -57,6 +62,17 @@ export class WasteRequestDocumentsService {
       throw error;
     }
 
+    const existing =
+      await this.documentRepository.findByWasteRequest(wasteRequestId);
+    for (const doc of existing) {
+      if (doc.documentKind === documentKind) {
+        await this.documentRepository.delete(doc.id);
+        await unlink(this.fileStorage.resolvePath(doc.storagePath)).catch(
+          () => undefined,
+        );
+      }
+    }
+
     return this.documentRepository.create({
       wasteRequestId,
       documentKind,
@@ -65,6 +81,28 @@ export class WasteRequestDocumentsService {
       mimeType: file.mimetype,
       sizeBytes: file.size,
     });
+  }
+
+  async remove(
+    wasteRequestId: string,
+    organizationId: string,
+    documentId: string,
+    actorUserId: string,
+  ) {
+    await this.wasteRequestsService.assertCanManage(
+      wasteRequestId,
+      organizationId,
+      actorUserId,
+    );
+    const document = await this.documentRepository.findById(documentId);
+    if (!document || document.wasteRequestId !== wasteRequestId) {
+      throw new NotFoundException('Document not found');
+    }
+    await this.documentRepository.delete(document.id);
+    await unlink(this.fileStorage.resolvePath(document.storagePath)).catch(
+      () => undefined,
+    );
+    return { id: document.id };
   }
 
   async uploadForDraft(

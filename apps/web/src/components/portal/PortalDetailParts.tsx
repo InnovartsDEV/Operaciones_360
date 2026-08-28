@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { WasteRequestDocument } from '@repo/shared';
 import { Download } from 'lucide-react';
 import { statusToneClasses, type StatusPresentation } from '../../lib/portal-status';
 import { cn } from '../../lib/utils';
 import { Card, CardContent } from '../ui/card';
+import { DocumentViewerDialog } from '../DocumentViewerDialog';
 
 export function StatusIcon({ presentation }: { presentation: StatusPresentation }) {
     const Icon = presentation.icon;
@@ -65,15 +66,40 @@ export function DocumentLink({
     wasteRequestId: string;
     document: WasteRequestDocument;
 }) {
+    const [viewerOpen, setViewerOpen] = useState(false);
+    const downloadUrl = `${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${wasteRequestId}/documents/${document.id}`;
+
     return (
-        <a
-            href={`${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${wasteRequestId}/documents/${document.id}`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2.5 text-[13px] transition-colors hover:bg-muted"
-        >
-            <span className="truncate text-foreground">{document.originalName}</span>
-            <Download className="size-4 shrink-0 text-muted-foreground" />
-        </a>
+        <>
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2.5 text-[13px] transition-colors hover:bg-muted">
+                <button
+                    type="button"
+                    onClick={() => setViewerOpen(true)}
+                    className="min-w-0 flex-1 truncate text-left text-foreground"
+                >
+                    {document.originalName}
+                </button>
+                <a
+                    href={downloadUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                    <Download className="size-4" />
+                    <span className="sr-only">Descargar {document.originalName}</span>
+                </a>
+            </div>
+            <DocumentViewerDialog
+                open={viewerOpen}
+                onOpenChange={setViewerOpen}
+                documents={[
+                    {
+                        uri: downloadUrl,
+                        fileType: document.mimeType,
+                        fileName: document.originalName,
+                    },
+                ]}
+            />
+        </>
     );
 }

@@ -75,6 +75,7 @@ export function usePermissions() {
         can,
         canAny,
         role: activeMemberQuery.data?.role,
+        memberId: activeMemberQuery.data?.id,
         isSuperAdmin: isSuperAdmin(session?.user.role),
         isPending: rolesQuery.isPending || activeMemberQuery.isPending,
     };

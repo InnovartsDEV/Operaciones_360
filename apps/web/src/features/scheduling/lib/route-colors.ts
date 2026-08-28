@@ -1,7 +1,4 @@
-// Tailwind's content scanner needs each arbitrary-value class to appear as a
-// literal string in source (dynamic template interpolation is invisible to
-// it), so the stroke classes are spelled out per palette entry instead of
-// built from the hex value at runtime.
+
 const ROUTE_PALETTE = [
     { hex: '#f97316', strokeClass: 'stroke-[#f97316]' },
     { hex: '#3b82f6', strokeClass: 'stroke-[#3b82f6]' },

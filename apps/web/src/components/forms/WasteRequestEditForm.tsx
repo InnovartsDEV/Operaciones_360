@@ -7,7 +7,7 @@ import {
     type WasteRequest,
     type WasteTypeCatalog,
 } from '@repo/shared';
-import { AlertCircle, ClipboardList, Package, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ClipboardList, FileText, Package, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, apiClient } from '../../lib/api-client';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../../lib/waste-request-catalogs';
@@ -18,19 +18,25 @@ import { WasteDetailStep } from '../waste-request-wizard/steps/WasteDetailStep';
 import { AuthorizationsStep } from '../waste-request-wizard/steps/AuthorizationsStep';
 import type { Catalogs } from '../waste-request-wizard/types';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
+import { WasteRequestEditDocuments } from './WasteRequestEditDocuments';
 import { Button } from '../ui/button';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Skeleton } from '../ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { getWasteRequestStepErrors } from '../waste-request-wizard/waste-request-validation';
 
-type EditStepId = 'requester' | 'wasteDetail' | 'authorizations';
+type EditStepId = 'requester' | 'documents' | 'wasteDetail' | 'authorizations';
 
 const STEP_META: Record<EditStepId, { label: string; title: string; description: string }> = {
     requester: {
         label: 'Solicitante',
         title: 'Datos del solicitante',
         description: 'Edita los datos de quien solicita la recolección.',
+    },
+    documents: {
+        label: 'Documentos',
+        title: 'Documentos',
+        description: 'Sube, reemplaza o quita los documentos adjuntos a la solicitud.',
     },
     wasteDetail: {
         label: 'Detalle del residuo',
@@ -47,9 +53,12 @@ const STEP_META: Record<EditStepId, { label: string; title: string; description:
 
 const STEP_ICONS: Record<EditStepId, typeof ClipboardList> = {
     requester: ClipboardList,
+    documents: FileText,
     wasteDetail: Package,
     authorizations: ShieldCheck,
 };
+
+const EDIT_STEP_IDS: EditStepId[] = ['requester', 'documents', 'wasteDetail', 'authorizations'];
 
 function toISODate(d: string | Date): string {
     return typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10);
@@ -157,7 +166,7 @@ export function WasteRequestEditForm({
 
     const requestedWasteTypeIds = useMemo(
         () =>
-            stepIndex === 1 && !!documentNumber
+            EDIT_STEP_IDS[stepIndex] === 'wasteDetail' && !!documentNumber
                 ? [...new Set(form.items.map((i) => i.wasteTypeId).filter(Boolean))]
                 : [],
         [stepIndex, documentNumber, form],
@@ -203,11 +212,11 @@ export function WasteRequestEditForm({
         return <Skeleton className="h-96 w-full" />;
     }
 
-    const stepIds: EditStepId[] = ['requester', 'wasteDetail', 'authorizations'];
+    const stepIds = EDIT_STEP_IDS;
     const stepId = stepIds[stepIndex];
     const meta = STEP_META[stepId];
     const StepIcon = STEP_ICONS[stepId];
-    const missing = getWasteRequestStepErrors(stepId, form, catalogs);
+    const missing = stepId === 'documents' ? [] : getWasteRequestStepErrors(stepId, form, catalogs);
     const canAdvance = missing.length === 0;
     const isLastStep = stepIndex === stepIds.length - 1;
 
@@ -278,6 +287,9 @@ export function WasteRequestEditForm({
                         isChecking={false}
                         precheckError={null}
                     />
+                )}
+                {stepId === 'documents' && (
+                    <WasteRequestEditDocuments wasteRequestId={wasteRequestId} canManage />
                 )}
                 {stepId === 'wasteDetail' && (
                     <WasteDetailStep

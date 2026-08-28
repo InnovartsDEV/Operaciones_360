@@ -119,6 +119,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               clientId: data.clientId,
               carteraHasOverdue: data.carteraHasOverdue,
               carteraCheckedAt: data.carteraCheckedAt,
+              assignedMemberId: data.assignedMemberId ?? null,
               items: {
                 create: data.items.map((item) => ({
                   wasteTypeId: item.wasteTypeId,

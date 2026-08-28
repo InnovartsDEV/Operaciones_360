@@ -27,7 +27,7 @@ type Catalogs = {
 };
 
 const PAYMENT_TERMS_LABEL: Record<WasteRequest['paymentTerms'], string> = {
-    CONTADO: 'Contado',
+    CONTADO: 'Anticipado',
     CREDITO: 'Crédito',
 };
 

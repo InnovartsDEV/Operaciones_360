@@ -12,7 +12,6 @@ function RecenterOnChange({ lat, lng }: { lat: number; lng: number }) {
     const map = useMap();
     useEffect(() => {
         map.setView([lat, lng], Math.max(map.getZoom(), SELECTED_ZOOM));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lat, lng]);
     return null;
 }

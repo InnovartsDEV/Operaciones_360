@@ -2,6 +2,7 @@ import { createReadStream } from 'fs';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -44,6 +45,23 @@ export class WasteRequestDocumentsController {
       session.session.activeOrganizationId!,
       documentKind,
       file,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequestDocument')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Delete(':documentId')
+  remove(
+    @Session() session: UserSession,
+    @Param('wasteRequestId') wasteRequestId: string,
+    @Param('documentId') documentId: string,
+  ) {
+    return this.documentsService.remove(
+      wasteRequestId,
+      session.session.activeOrganizationId!,
+      documentId,
+      session.user.id,
     );
   }
 

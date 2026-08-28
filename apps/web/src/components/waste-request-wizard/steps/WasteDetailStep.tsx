@@ -148,14 +148,20 @@ export function WasteDetailStep({
                                         <Label htmlFor={`wrw-waste-type-${index}`}>Tipo de residuo</Label>
                                         <Select
                                             value={item.wasteTypeId || undefined}
-                                            onValueChange={(value) =>
+                                            onValueChange={(value) => {
+                                                const defaultUnit = catalogs.wasteType.find(
+                                                    (p) => p.id === value,
+                                                )?.attributes?.defaultMeasurementUnitId;
                                                 setItem(index, {
                                                     wasteTypeId: value,
                                                     treatmentId: null,
                                                     tariffId: null,
                                                     disposalSiteId: null,
-                                                })
-                                            }
+                                                    ...(typeof defaultUnit === 'string' && defaultUnit
+                                                        ? { measurementUnitId: defaultUnit }
+                                                        : {}),
+                                                });
+                                            }}
                                         >
                                             <SelectTrigger id={`wrw-waste-type-${index}`} className="w-full">
                                                 <SelectValue placeholder="Selecciona" />

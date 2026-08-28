@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateParameter, Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
-import { AlertCircle, Download, Upload } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { WASTE_REQUEST_CATALOG_CODES, type CreateParameter, type Parameter, type ParameterType, type ParameterTypeAttribute } from '@repo/shared';
+import { AlertCircle, Eye, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { Button } from '../ui/button';
@@ -11,8 +11,10 @@ import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { DocumentViewerDialog } from '../DocumentViewerDialog';
 
 const ALLOWED_FORMAT_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx';
+const NO_DEFAULT_UNIT = '__none__';
 
 function formatDownloadUrl(parameterId: string): string {
     return `${import.meta.env.VITE_API_URL}/api/public/form-templates/${parameterId}/download`;
@@ -90,8 +92,19 @@ export function ParameterForm({
     );
     const [formError, setFormError] = useState<string | null>(null);
     const [uploadingAttribute, setUploadingAttribute] = useState<string | null>(null);
+    const [viewingStoragePath, setViewingStoragePath] = useState<string | null>(null);
 
     const selectedType = parameterTypes?.find((type) => type.id === form.parameterTypeId);
+    const isWasteType = selectedType?.code === WASTE_REQUEST_CATALOG_CODES.wasteType;
+    const measurementUnitTypeId = parameterTypes?.find(
+        (type) => type.code === WASTE_REQUEST_CATALOG_CODES.measurementUnit,
+    )?.id;
+
+    const { data: measurementUnits } = useQuery({
+        queryKey: ['parameters', measurementUnitTypeId],
+        queryFn: () => apiClient.get<Parameter[]>(`/api/parameters?parameterTypeId=${measurementUnitTypeId}`),
+        enabled: isWasteType && !!measurementUnitTypeId,
+    });
 
     function setAttribute(name: string, value: unknown) {
         setForm((prev) => ({ ...prev, attributes: { ...prev.attributes, [name]: value } }));
@@ -130,6 +143,13 @@ export function ParameterForm({
                 throw new Error('Elegí un tipo de parámetro.');
             }
             const attributes = buildAttributesPayload(selectedType, form.attributes);
+
+            if (selectedType.code === WASTE_REQUEST_CATALOG_CODES.wasteType) {
+                const defaultUnit = form.attributes.defaultMeasurementUnitId;
+                if (typeof defaultUnit === 'string' && defaultUnit) {
+                    attributes.defaultMeasurementUnitId = defaultUnit;
+                }
+            }
 
             const payload = {
                 parameterTypeId: form.parameterTypeId,
@@ -224,6 +244,34 @@ export function ParameterForm({
                         </div>
                     </div>
 
+                    {isWasteType && (
+                        <div className="grid gap-2 border-t border-border pt-4 sm:max-w-xs">
+                            <Label htmlFor="param-default-unit">Unidad de medida por defecto (opcional)</Label>
+                            <Select
+                                value={
+                                    typeof form.attributes.defaultMeasurementUnitId === 'string'
+                                        ? form.attributes.defaultMeasurementUnitId
+                                        : NO_DEFAULT_UNIT
+                                }
+                                onValueChange={(v) =>
+                                    setAttribute('defaultMeasurementUnitId', v === NO_DEFAULT_UNIT ? undefined : v)
+                                }
+                            >
+                                <SelectTrigger id="param-default-unit" className="w-full">
+                                    <SelectValue placeholder="Sin unidad por defecto" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={NO_DEFAULT_UNIT}>Sin unidad por defecto</SelectItem>
+                                    {measurementUnits?.map((unit) => (
+                                        <SelectItem key={unit.id} value={unit.id}>
+                                            {unit.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+
                     {selectedType && sortedAttributes(selectedType).length > 0 && (
                         <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
                             {sortedAttributes(selectedType).map((attr) => {
@@ -258,15 +306,14 @@ export function ParameterForm({
                                             </Label>
                                             <div className="flex items-center gap-2">
                                                 {storagePath && parameter && (
-                                                    <a
-                                                        href={formatDownloadUrl(parameter.id)}
-                                                        target="_blank"
-                                                        rel="noreferrer"
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setViewingStoragePath(storagePath)}
                                                         className="flex items-center gap-1.5 text-sm text-primary underline-offset-2 hover:underline"
                                                     >
-                                                        <Download className="size-3.5 shrink-0" />
+                                                        <Eye className="size-3.5 shrink-0" />
                                                         Ver archivo
-                                                    </a>
+                                                    </button>
                                                 )}
                                                 {storagePath && !parameter && (
                                                     <span className="text-sm text-muted-foreground">
@@ -368,6 +415,23 @@ export function ParameterForm({
                     </Button>
                 </div>
             </form>
+            {parameter && (
+                <DocumentViewerDialog
+                    open={viewingStoragePath !== null}
+                    onOpenChange={(open) => !open && setViewingStoragePath(null)}
+                    documents={
+                        viewingStoragePath
+                            ? [
+                                  {
+                                      uri: formatDownloadUrl(parameter.id),
+                                      fileType: viewingStoragePath.split('.').pop()?.toLowerCase(),
+                                      fileName: parameter.name,
+                                  },
+                              ]
+                            : []
+                    }
+                />
+            )}
         </>
     );
 }

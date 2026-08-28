@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -189,10 +190,24 @@ export class WasteRequestsService {
     };
   }
 
+  private async resolveAutoAssignMemberId(
+    organizationId: string,
+    actorUserId: string | null,
+  ): Promise<string | null> {
+    if (!actorUserId) {
+      return null;
+    }
+    const member = await this.prisma.member.findUnique({
+      where: { organizationId_userId: { organizationId, userId: actorUserId } },
+    });
+    return member?.id ?? null;
+  }
+
   async create(
     organizationId: string,
     channel: 'PUBLIC' | 'INTERNAL',
     dto: CreateWasteRequest,
+    actorUserId: string | null = null,
   ) {
     await this.assertRutRule(organizationId, dto);
     const cartera = await this.carteraCheckPort.check(
@@ -209,7 +224,18 @@ export class WasteRequestsService {
         'Debe cargar el archivo del RUT: use el flujo de borrador con documentos.',
       );
     }
-    return this.persist(organizationId, channel, dto, cartera, null);
+    const assignedMemberId = await this.resolveAutoAssignMemberId(
+      organizationId,
+      actorUserId,
+    );
+    return this.persist(
+      organizationId,
+      channel,
+      dto,
+      cartera,
+      null,
+      assignedMemberId,
+    );
   }
 
   async submit(
@@ -218,6 +244,7 @@ export class WasteRequestsService {
     draftId: string,
     dto: CreateWasteRequest,
     token?: string | null,
+    actorUserId: string | null = null,
   ) {
     await this.assertRutRule(organizationId, dto);
     const draft = await this.draftsService.requireUsable(
@@ -249,20 +276,53 @@ export class WasteRequestsService {
       }
     }
 
-    return this.persist(organizationId, channel, dto, cartera, draft.id);
+    const assignedMemberId = await this.resolveAutoAssignMemberId(
+      organizationId,
+      actorUserId,
+    );
+    return this.persist(
+      organizationId,
+      channel,
+      dto,
+      cartera,
+      draft.id,
+      assignedMemberId,
+    );
+  }
+
+  async assertCanManage(
+    id: string,
+    organizationId: string,
+    actorUserId: string,
+  ): Promise<WasteRequest> {
+    const wasteRequest = await this.findOne(id, organizationId);
+    const member = await this.prisma.member.findUnique({
+      where: { organizationId_userId: { organizationId, userId: actorUserId } },
+    });
+    if (member?.role === 'admin') {
+      return wasteRequest;
+    }
+    if (member && wasteRequest.assignedMemberId === member.id) {
+      return wasteRequest;
+    }
+    throw new ForbiddenException(
+      'Solo puedes modificar solicitudes asignadas a ti.',
+    );
   }
 
   async update(
     organizationId: string,
     id: string,
     dto: UpdateWasteRequest,
+    actorUserId: string,
   ): Promise<WasteRequest> {
     await this.assertRutRule(organizationId, dto);
 
-    const existing = await this.wasteRequestRepository.findById(id);
-    if (!existing || existing.organizationId !== organizationId) {
-      throw new NotFoundException('Waste request not found');
-    }
+    const existing = await this.assertCanManage(
+      id,
+      organizationId,
+      actorUserId,
+    );
 
     const items: WasteRequestItemToCreate[] = [];
     for (const item of dto.items) {
@@ -271,6 +331,7 @@ export class WasteRequestsService {
         existing.clientId,
         item.tariffId,
         item.treatmentId,
+        item.approximateQuantity,
       );
       const disposalSiteId = await this.resolveDisposalSiteId(
         organizationId,
@@ -309,6 +370,7 @@ export class WasteRequestsService {
     dto: CreateWasteRequest,
     cartera: CarteraCheckResult,
     draftId: string | null,
+    assignedMemberId: string | null = null,
   ) {
     const status = this.resolveStatus(
       cartera.found,
@@ -322,6 +384,7 @@ export class WasteRequestsService {
         cartera.clientId,
         item.tariffId,
         item.treatmentId,
+        item.approximateQuantity,
       );
       const disposalSiteId = await this.resolveDisposalSiteId(
         organizationId,
@@ -358,6 +421,7 @@ export class WasteRequestsService {
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckedAt: new Date(),
       draftId,
+      assignedMemberId,
     });
 
     if (status === 'BLOQUEADA') {
@@ -401,6 +465,7 @@ export class WasteRequestsService {
     clientId: string | null,
     tariffId: string | null | undefined,
     treatmentId: string | null | undefined,
+    quantity: number,
   ): Promise<number | null> {
     if (!tariffId) return null;
     const selectable = treatmentId
@@ -414,7 +479,7 @@ export class WasteRequestsService {
     if (!tariff) {
       throw new BadRequestException('Tarifa no válida para este tratamiento.');
     }
-    return tariff.value;
+    return Math.round(tariff.value * quantity * 100) / 100;
   }
 
   private resolveStatus(

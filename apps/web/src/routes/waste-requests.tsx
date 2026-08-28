@@ -860,7 +860,7 @@ function WasteRequestsTable({
     filterKey: string;
     emptyMessage: string;
 }) {
-    const { can } = usePermissions();
+    const { can, role, memberId } = usePermissions();
     const [selectionMode, setSelectionMode] = useState(false);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
@@ -869,6 +869,10 @@ function WasteRequestsTable({
     }, [filterKey]);
 
     const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
+
+    const canEditWasteRequest = (wr: WasteRequest) =>
+        can('wasteRequest', 'update') &&
+        (role === 'admin' || wr.assignedMember?.id === memberId);
 
     const canChangeStatus = (wr: WasteRequest) =>
         can('wasteRequest', 'update') &&
@@ -996,7 +1000,7 @@ function WasteRequestsTable({
                                         Estado
                                     </DropdownMenuItem>
                                 )}
-                                {can('wasteRequest', 'update') && (
+                                {canEditWasteRequest(row.original) && (
                                     <DropdownMenuItem asChild>
                                         <Link
                                             to="/waste-requests/$id/edit"
@@ -1013,7 +1017,19 @@ function WasteRequestsTable({
                 ),
             },
         ];
-    }, [can, wasteTypesName, quantitiesText, documentValue, pickupFrequencyName, onOpenDetail, onAssign, onChangeStatus, onSchedule]);
+    }, [
+        can,
+        role,
+        memberId,
+        wasteTypesName,
+        quantitiesText,
+        documentValue,
+        pickupFrequencyName,
+        onOpenDetail,
+        onAssign,
+        onChangeStatus,
+        onSchedule,
+    ]);
 
     const canBulkAssign = can('wasteRequest', 'assignMember');
 
@@ -1123,7 +1139,7 @@ function WasteRequestDetail({
     wasteRequestId: string;
     onDeleted: () => void;
 }) {
-    const { can } = usePermissions();
+    const { can, role, memberId } = usePermissions();
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
     const [showQuoteForm, setShowQuoteForm] = useState(false);
@@ -1253,6 +1269,9 @@ function WasteRequestDetail({
         wasteRequest.status === 'PROGRAMADA' &&
         wasteRequest.pendienteDeProgramacion &&
         can('wasteRequest', 'update');
+    const canEditWasteRequest =
+        can('wasteRequest', 'update') &&
+        (role === 'admin' || wasteRequest.assignedMember?.id === memberId);
     const hasAnyAction =
         canConfirmScheduling ||
         canGenerateQuote ||
@@ -1277,7 +1296,7 @@ function WasteRequestDetail({
                         />
                     </div>
                     <div className="flex items-center gap-2">
-                        {can('wasteRequest', 'update') && (
+                        {canEditWasteRequest && (
                             <Button
                                 size="sm"
                                 variant="outline"
@@ -1428,7 +1447,7 @@ function WasteRequestDetail({
                 </DialogContent>
             </Dialog>
 
-            {editMode && can('wasteRequest', 'update') ? (
+            {editMode && canEditWasteRequest ? (
                 <div>
                     <WasteRequestEditForm
                         key={String(wasteRequest.updatedAt)}
