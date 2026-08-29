@@ -12,11 +12,12 @@ import { Textarea } from '../ui/textarea';
 import { PortalLayout } from './PortalLayout';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
-import { DocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
+import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
 
 export function PortalDetailMobile({
     wasteRequest,
     documents,
+    approvalDocuments,
     itemRows,
     pickupRows,
     quoteRows,
@@ -124,6 +125,14 @@ export function PortalDetailMobile({
                         <DocumentLink key={doc.id} wasteRequestId={wasteRequest.id} document={doc} />
                     ))}
                 </Section>
+
+                {!!approvalDocuments?.length && (
+                    <Section title="Documentos de la organización">
+                        {approvalDocuments.map((doc) => (
+                            <ExternalDocumentLink key={doc.label} label={doc.label} url={doc.url} />
+                        ))}
+                    </Section>
+                )}
 
                 <button
                     type="button"

@@ -28,6 +28,7 @@ import {
     Route as RouteIcon,
     CalendarDays,
     FileText,
+    BarChart3,
     type LucideIcon,
 } from 'lucide-react';
 import { usePermissions } from '../lib/permissions';
@@ -108,6 +109,7 @@ const NAV_GROUPS: NavGroup[] = [
         items: [
             { to: '/members', label: 'Miembros', icon: UserCircle, resource: 'member' },
             { to: '/roles', label: 'Roles', icon: ShieldCheck, resource: 'ac' },
+            { to: '/reports', label: 'Reportes', icon: BarChart3, resource: 'reports' },
             { to: '/audit-log', label: 'Auditoría', icon: History, resource: 'auditLog' },
             { to: '/branding', label: 'Apariencia', icon: Palette, adminOnly: true },
         ],

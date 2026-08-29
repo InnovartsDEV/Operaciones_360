@@ -56,13 +56,21 @@ export function WasteDetailStep({
     tariffs,
     catalogsByWasteType,
     isCatalogLoading,
+    showPricing = true,
 }: StepProps & {
     tariffs: SelectableTariff[];
     catalogsByWasteType: Record<string, WasteTypeCatalog>;
     isCatalogLoading: boolean;
+    showPricing?: boolean;
 }) {
     const vehicleTypeName = (id: string | null) =>
         id ? (catalogs.vehicleType.find((p) => p.id === id)?.name ?? id) : null;
+
+    const vehicleCapacity = (id: string | null) => {
+        if (!id) return null;
+        const raw = catalogs.vehicleType.find((p) => p.id === id)?.attributes?.capacidad_maxima;
+        return typeof raw === 'number' ? raw : null;
+    };
 
     const setItem = (index: number, patch: Record<string, unknown>) =>
         setForm((prev) => ({
@@ -84,6 +92,7 @@ export function WasteDetailStep({
                     tariffId: null,
                     treatmentId: null,
                     disposalSiteId: null,
+                    manualTrips: null,
                 },
             ],
         }));
@@ -274,61 +283,133 @@ export function WasteDetailStep({
                                         </div>
                                     )}
 
-                                    <div className="grid gap-2">
-                                        <Label>Tarifa del servicio</Label>
-                                        {!item.wasteTypeId ? (
-                                            <p className="text-sm text-muted-foreground">
-                                                Selecciona un tipo de residuo para ver las tarifas disponibles.
-                                            </p>
-                                        ) : treatmentTariffs.length === 0 ? (
-                                            <p className="text-sm text-muted-foreground">
-                                                Aún no hay tarifas configuradas para tu perfil. Un asesor te contactará con la
-                                                cotización correspondiente.
-                                            </p>
-                                        ) : (
-                                            <div className="flex flex-col gap-2">
-                                                {treatmentTariffs.map((tariff) => {
-                                                    const selected = item.tariffId === tariff.id;
-                                                    const vehicleName = vehicleTypeName(tariff.vehicleTypeId);
-                                                    return (
-                                                        <button
-                                                            key={tariff.id}
-                                                            type="button"
-                                                            onClick={() => setItem(index, { tariffId: tariff.id })}
-                                                            className={cn(
-                                                                'flex items-center justify-between gap-3 rounded-lg border p-4 text-left transition-all',
-                                                                selected
-                                                                    ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-                                                                    : 'border-border hover:bg-muted',
-                                                            )}
-                                                        >
-                                                            <div className="flex flex-col gap-1">
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className="text-sm font-medium text-foreground">
-                                                                        {tariff.name}
-                                                                    </span>
-                                                                    {tariff.isNegotiated && (
-                                                                        <Badge variant="secondary">Tarifa negociada</Badge>
+                                    {showPricing && (
+                                        <div className="grid gap-2">
+                                            <Label>Tarifa del servicio</Label>
+                                            {!item.wasteTypeId ? (
+                                                <p className="text-sm text-muted-foreground">
+                                                    Selecciona un tipo de residuo para ver las tarifas disponibles.
+                                                </p>
+                                            ) : treatmentTariffs.length === 0 ? (
+                                                <p className="text-sm text-muted-foreground">
+                                                    Aún no hay tarifas configuradas para tu perfil. Un asesor te contactará con la
+                                                    cotización correspondiente.
+                                                </p>
+                                            ) : (
+                                                <div className="flex flex-col gap-2">
+                                                    {treatmentTariffs.map((tariff) => {
+                                                        const selected = item.tariffId === tariff.id;
+                                                        const vehicleName = vehicleTypeName(tariff.vehicleTypeId);
+                                                        return (
+                                                            <button
+                                                                key={tariff.id}
+                                                                type="button"
+                                                                onClick={() => setItem(index, { tariffId: tariff.id })}
+                                                                className={cn(
+                                                                    'flex items-center justify-between gap-3 rounded-lg border p-4 text-left transition-all',
+                                                                    selected
+                                                                        ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
+                                                                        : 'border-border hover:bg-muted',
+                                                                )}
+                                                            >
+                                                                <div className="flex flex-col gap-1">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className="text-sm font-medium text-foreground">
+                                                                            {tariff.name}
+                                                                        </span>
+                                                                        {tariff.isNegotiated && (
+                                                                            <Badge variant="secondary">Tarifa negociada</Badge>
+                                                                        )}
+                                                                    </div>
+                                                                    {vehicleName && (
+                                                                        <span className="text-xs text-muted-foreground">
+                                                                            Vehículo: {vehicleName}
+                                                                        </span>
                                                                     )}
                                                                 </div>
-                                                                {vehicleName && (
-                                                                    <span className="text-xs text-muted-foreground">
-                                                                        Vehículo: {vehicleName}
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-sm font-semibold text-foreground">
+                                                                        {currencyFormatter.format(tariff.value)}
                                                                     </span>
+                                                                    {selected && <CheckCircle2 className="size-4 text-primary" />}
+                                                                </div>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+
+                                            {item.tariffId &&
+                                                (() => {
+                                                    const selectedTariff = treatmentTariffs.find(
+                                                        (t) => t.id === item.tariffId,
+                                                    );
+                                                    if (!selectedTariff) return null;
+                                                    const capacity = vehicleCapacity(selectedTariff.vehicleTypeId);
+                                                    const autoTrips = capacity
+                                                        ? Math.ceil((item.approximateQuantity || 0) / capacity)
+                                                        : null;
+                                                    const trips = item.manualTrips ?? autoTrips;
+                                                    return (
+                                                        <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                                                            <div className="flex items-end gap-3">
+                                                                <div className="grid gap-1.5">
+                                                                    <Label htmlFor={`wrw-trips-${index}`}>Viajes</Label>
+                                                                    <Input
+                                                                        id={`wrw-trips-${index}`}
+                                                                        type="number"
+                                                                        min={1}
+                                                                        step={1}
+                                                                        className="w-24"
+                                                                        value={trips ?? ''}
+                                                                        onChange={(e) => {
+                                                                            const raw = e.target.value;
+                                                                            setItem(index, {
+                                                                                manualTrips:
+                                                                                    raw === ''
+                                                                                        ? null
+                                                                                        : Math.max(
+                                                                                              1,
+                                                                                              Math.round(Number(raw)),
+                                                                                          ),
+                                                                            });
+                                                                        }}
+                                                                    />
+                                                                </div>
+                                                                {item.manualTrips != null && (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="text-xs text-primary underline-offset-2 hover:underline"
+                                                                        onClick={() =>
+                                                                            setItem(index, { manualTrips: null })
+                                                                        }
+                                                                    >
+                                                                        Usar automático
+                                                                        {autoTrips ? ` (${autoTrips})` : ''}
+                                                                    </button>
                                                                 )}
                                                             </div>
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="text-sm font-semibold text-foreground">
-                                                                    {currencyFormatter.format(tariff.value)}
-                                                                </span>
-                                                                {selected && <CheckCircle2 className="size-4 text-primary" />}
-                                                            </div>
-                                                        </button>
+                                                            {trips != null ? (
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {trips} viaje{trips === 1 ? '' : 's'} ×{' '}
+                                                                    {currencyFormatter.format(selectedTariff.value)} ={' '}
+                                                                    <span className="font-medium text-foreground">
+                                                                        {currencyFormatter.format(
+                                                                            trips * selectedTariff.value,
+                                                                        )}
+                                                                    </span>
+                                                                </p>
+                                                            ) : (
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    El tipo de vehículo de esta tarifa no tiene capacidad
+                                                                    máxima configurada — ingresa los viajes manualmente.
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     );
-                                                })}
-                                            </div>
-                                        )}
-                                    </div>
+                                                })()}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         );

@@ -14,6 +14,7 @@ export interface WasteRequestItem {
   tariffValue: number | null;
   treatmentId: string | null;
   disposalSiteId: string | null;
+  manualTrips: number | null;
   createdAt: Date;
   updatedAt: Date;
 }

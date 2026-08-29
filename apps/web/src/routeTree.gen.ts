@@ -27,6 +27,7 @@ import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ParametersRouteImport } from './routes/parameters'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RolesRouteImport } from './routes/roles'
 import { Route as RouteScheduleRouteImport } from './routes/route-schedule'
@@ -143,6 +144,11 @@ const PortalRoute = PortalRouteImport.update({
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -302,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRoute
   '/register': typeof RegisterRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
   '/route-schedule': typeof RouteScheduleRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRoute
   '/register': typeof RegisterRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
   '/route-schedule': typeof RouteScheduleRoute
@@ -397,6 +405,7 @@ export interface FileRoutesById {
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRoute
   '/register': typeof RegisterRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/roles': typeof RolesRoute
   '/route-schedule': typeof RouteScheduleRoute
@@ -446,6 +455,7 @@ export interface FileRouteTypes {
     | '/parameters'
     | '/portal'
     | '/register'
+    | '/reports'
     | '/reset-password'
     | '/roles'
     | '/route-schedule'
@@ -493,6 +503,7 @@ export interface FileRouteTypes {
     | '/parameters'
     | '/portal'
     | '/register'
+    | '/reports'
     | '/reset-password'
     | '/roles'
     | '/route-schedule'
@@ -540,6 +551,7 @@ export interface FileRouteTypes {
     | '/parameters'
     | '/portal'
     | '/register'
+    | '/reports'
     | '/reset-password'
     | '/roles'
     | '/route-schedule'
@@ -588,6 +600,7 @@ export interface RootRouteChildren {
   ParametersRoute: typeof ParametersRoute
   PortalRoute: typeof PortalRoute
   RegisterRoute: typeof RegisterRoute
+  ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RolesRoute: typeof RolesRoute
   RouteScheduleRoute: typeof RouteScheduleRoute
@@ -743,6 +756,13 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register'
       preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -956,6 +976,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParametersRoute: ParametersRoute,
   PortalRoute: PortalRoute,
   RegisterRoute: RegisterRoute,
+  ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RolesRoute: RolesRoute,
   RouteScheduleRoute: RouteScheduleRoute,

@@ -43,11 +43,13 @@ export type RouteExclusion = {
 };
 
 export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
+export type ScheduledServiceStatus = 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO';
 
 export type ScheduledService = {
     id: string;
     organizationId: string;
     sourceType: ScheduledServiceSource;
+    status: ScheduledServiceStatus;
     fixedRouteId: string | null;
     fixedRouteStopId: string | null;
     vehicleId: string;

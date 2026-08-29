@@ -95,4 +95,16 @@ export class ScheduledServicesService {
       externalRequestId,
     );
   }
+
+  async updateStatus(
+    id: string,
+    organizationId: string,
+    status: 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO',
+  ): Promise<ScheduledService> {
+    const service = await this.scheduledServiceRepository.findById(id);
+    if (!service || service.organizationId !== organizationId) {
+      throw new NotFoundException('Servicio no encontrado.');
+    }
+    return this.scheduledServiceRepository.updateStatus(id, status);
+  }
 }

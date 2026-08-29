@@ -112,6 +112,19 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
       },
     ],
   },
+  {
+    code: 'DOCUMENTO_APROBACION',
+    name: 'Documento de Aprobación de Cotización',
+    attributeDefinitions: [
+      {
+        name: 'url',
+        label: 'Archivo',
+        type: 'FILE',
+        required: true,
+        displayOrder: 0,
+      },
+    ],
+  },
 ];
 
 const DOCUMENTO_REQUERIDO_DEFAULTS = [
@@ -127,6 +140,21 @@ const DOCUMENTO_REQUERIDO_DEFAULTS = [
   {
     code: 'SOPORTE',
     name: 'Documento de soporte',
+    attributes: { requiredAtIntake: false, supportDocument: true },
+  },
+  {
+    code: 'POLITICA_TRATAMIENTO_DATOS',
+    name: 'Política de tratamiento de datos',
+    attributes: { requiredAtIntake: false, supportDocument: true },
+  },
+  {
+    code: 'AUTORIZACION_DATACREDITO',
+    name: 'Autorización para consulta en Datacrédito',
+    attributes: { requiredAtIntake: false, supportDocument: true },
+  },
+  {
+    code: 'DOCUMENTO_ACEPTACION',
+    name: 'Documento de aceptación',
     attributes: { requiredAtIntake: false, supportDocument: true },
   },
 ];
@@ -148,6 +176,8 @@ const noopMailer: MailPort = {
   async sendWasteRequestPendingSiesaValidationAlert() {},
   async sendClientPortalInvitation() {},
   async sendUpcomingServiceReminder() {},
+  async sendQuotationReadyEmail() {},
+  async sendWasteRequestClientRejectionAlert() {},
 };
 
 const config = {

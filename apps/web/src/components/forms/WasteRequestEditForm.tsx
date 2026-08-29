@@ -84,6 +84,7 @@ function mapWasteRequestToForm(wr: WasteRequest): CreateWasteRequest {
             tariffId: i.tariffId,
             treatmentId: i.treatmentId,
             disposalSiteId: i.disposalSiteId,
+            manualTrips: i.manualTrips,
         })),
         requiresTransport: wr.requiresTransport,
         vehicleTypeId: wr.vehicleTypeId,
@@ -128,6 +129,7 @@ export function WasteRequestEditForm({
     const requiredDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.requiredDocument);
     const formTemplate = useParametersForType(WASTE_REQUEST_CATALOG_CODES.formTemplate);
     const dataPolicy = useParametersForType(WASTE_REQUEST_CATALOG_CODES.dataPolicy);
+    const approvalDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.approvalDocument);
 
     const catalogs: Catalogs | undefined = useMemo(
         () =>
@@ -138,7 +140,8 @@ export function WasteRequestEditForm({
             pickupFrequency.data &&
             requiredDocument.data &&
             formTemplate.data &&
-            dataPolicy.data
+            dataPolicy.data &&
+            approvalDocument.data
                 ? {
                       documentType: documentType.data,
                       wasteType: wasteType.data,
@@ -148,6 +151,7 @@ export function WasteRequestEditForm({
                       requiredDocument: requiredDocument.data,
                       formTemplate: formTemplate.data,
                       dataPolicy: dataPolicy.data,
+                      approvalDocument: approvalDocument.data,
                   }
                 : undefined,
         [
@@ -159,6 +163,7 @@ export function WasteRequestEditForm({
             requiredDocument.data,
             formTemplate.data,
             dataPolicy.data,
+            approvalDocument.data,
         ],
     );
 

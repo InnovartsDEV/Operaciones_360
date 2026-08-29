@@ -20,3 +20,8 @@ export const createScheduledServiceSchema = z.object({
     notificationEmail: z.string().email().optional(),
 });
 export type CreateScheduledService = z.infer<typeof createScheduledServiceSchema>;
+
+export const updateScheduledServiceStatusSchema = z.object({
+    status: z.enum(['PROGRAMADO', 'EJECUTADO', 'CANCELADO']),
+});
+export type UpdateScheduledServiceStatus = z.infer<typeof updateScheduledServiceStatusSchema>;

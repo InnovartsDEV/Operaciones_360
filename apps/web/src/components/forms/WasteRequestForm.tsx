@@ -35,6 +35,7 @@ export function WasteRequestForm({
     const requiredDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.requiredDocument);
     const formTemplate = useParametersForType(WASTE_REQUEST_CATALOG_CODES.formTemplate);
     const dataPolicy = useParametersForType(WASTE_REQUEST_CATALOG_CODES.dataPolicy);
+    const approvalDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.approvalDocument);
 
     const catalogs: Catalogs | undefined =
         documentType.data &&
@@ -44,7 +45,8 @@ export function WasteRequestForm({
         pickupFrequency.data &&
         requiredDocument.data &&
         formTemplate.data &&
-        dataPolicy.data
+        dataPolicy.data &&
+        approvalDocument.data
             ? {
                   documentType: documentType.data,
                   wasteType: wasteType.data,
@@ -54,6 +56,7 @@ export function WasteRequestForm({
                   requiredDocument: requiredDocument.data,
                   formTemplate: formTemplate.data,
                   dataPolicy: dataPolicy.data,
+                  approvalDocument: approvalDocument.data,
               }
             : undefined;
 

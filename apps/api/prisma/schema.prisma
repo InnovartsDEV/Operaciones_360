@@ -603,6 +603,7 @@ model WasteRequestItem {
   tariffId    String?  @map("tariff_id")
   tariff      Tariff?  @relation(fields: [tariffId], references: [id], onDelete: SetNull)
   tariffValue Decimal? @map("tariff_value") @db.Decimal(14, 2)
+  manualTrips Int?     @map("manual_trips")
 
   treatmentId    String?       @map("treatment_id")
   treatment      Tratamiento?  @relation(fields: [treatmentId], references: [id], onDelete: SetNull)
@@ -888,6 +889,12 @@ enum ScheduledServiceSource {
   AD_HOC
 }
 
+enum ScheduledServiceStatus {
+  PROGRAMADO
+  EJECUTADO
+  CANCELADO
+}
+
 model ScheduledServiceCounter {
   organizationId String   @id @map("organization_id")
   lastValue      Int      @default(0) @map("last_value")
@@ -900,6 +907,7 @@ model ScheduledService {
   id               String                 @id @default(ulid())
   organizationId   String                 @map("organization_id")
   sourceType       ScheduledServiceSource @default(FIXED_ROUTE) @map("source_type")
+  status           ScheduledServiceStatus @default(PROGRAMADO) @map("status")
 
   fixedRouteId     String?         @map("fixed_route_id")
   fixedRouteStopId String?         @map("fixed_route_stop_id")

@@ -24,6 +24,7 @@ type Catalogs = {
     measurementUnit: Parameter[];
     pickupFrequency: Parameter[];
     vehicleType: Parameter[];
+    approvalDocument: Parameter[];
 };
 
 const PAYMENT_TERMS_LABEL: Record<WasteRequest['paymentTerms'], string> = {
@@ -159,11 +160,19 @@ function PortalDetailPage() {
         },
     ]);
 
+    const approvalDocuments = (catalogs?.approvalDocument ?? [])
+        .map((p) => ({
+            label: p.name,
+            url: typeof p.attributes?.url === 'string' ? (p.attributes.url as string) : null,
+        }))
+        .filter((d): d is { label: string; url: string } => !!d.url);
+
     const viewProps = {
         wasteRequest,
         requests: requests ?? [],
         wasteTypeNames,
         documents,
+        approvalDocuments,
         itemRows,
         pickupRows,
         quoteRows,

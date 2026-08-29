@@ -272,7 +272,6 @@ export function RequesterStep({
                             setForm({
                                 ...form,
                                 isWasteGenerator: checked === true,
-                                wasteGeneratorName: checked === true ? form.wasteGeneratorName : null,
                             })
                         }
                     />
@@ -285,18 +284,20 @@ export function RequesterStep({
                         </span>
                     </div>
                 </label>
-                {form.isWasteGenerator && (
-                    <div className="grid gap-2 pl-8">
-                        <Label htmlFor="wrw-waste-generator-name">Nombre del generador de residuos</Label>
-                        <Input
-                            id="wrw-waste-generator-name"
-                            required
-                            placeholder="Nombre o razón social del generador"
-                            value={form.wasteGeneratorName ?? ''}
-                            onChange={(e) => setForm({ ...form, wasteGeneratorName: e.target.value || null })}
-                        />
-                    </div>
-                )}
+                <div className="grid gap-2 pl-8">
+                    <Label htmlFor="wrw-waste-generator-name">Nombre del generador de residuos</Label>
+                    <Input
+                        id="wrw-waste-generator-name"
+                        required
+                        placeholder="Nombre o razón social del generador"
+                        value={form.wasteGeneratorName ?? ''}
+                        onChange={(e) => setForm({ ...form, wasteGeneratorName: e.target.value || null })}
+                    />
+                    <FieldHint>
+                        Si el generador de residuos es el mismo solicitante, ingrese nuevamente el nombre de su
+                        empresa.
+                    </FieldHint>
+                </div>
             </WizardSection>
 
             {precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (

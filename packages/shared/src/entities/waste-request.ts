@@ -26,6 +26,7 @@ export type WasteRequestItem = {
     tariffValue: number | null;
     treatmentId: string | null;
     disposalSiteId: string | null;
+    manualTrips: number | null;
 };
 
 export type WasteRequest = {
@@ -125,4 +126,15 @@ export type WasteTypeCatalog = {
     treatments: Treatment[];
     tariffs: SelectableTariff[];
     disposalSite: { id: string; name: string; code: string } | null;
+};
+
+export type WasteRequestReportsSummary = {
+    total: number;
+    byStatus: Partial<Record<WasteRequestStatus, number>>;
+    proposalsSent: number;
+    proposalsAccepted: number;
+    proposalsRejected: number;
+    convertedToContract: number;
+    conversionRate: number;
+    byMember: Array<{ memberId: string; memberName: string; count: number }>;
 };

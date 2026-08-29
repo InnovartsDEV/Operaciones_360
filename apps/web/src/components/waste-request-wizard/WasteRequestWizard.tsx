@@ -40,12 +40,14 @@ export function WasteRequestWizard({
     chrome,
     transport,
     doneLabel,
+    showPricing = true,
 }: {
     catalogs: Catalogs;
     onDone: () => void;
     chrome: 'dialog' | 'standalone';
     transport: WizardTransport;
     doneLabel?: string;
+    showPricing?: boolean;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
     const [documentNumber, setDocumentNumber] = useState('');
@@ -353,6 +355,7 @@ export function WasteRequestWizard({
                         tariffs={precheck.result?.tariffs ?? []}
                         catalogsByWasteType={catalogsByWasteType}
                         isCatalogLoading={catalogQueries.some((q) => q.isPending)}
+                        showPricing={showPricing}
                     />
                 )}
                 {stepId === 'authorizations' && (

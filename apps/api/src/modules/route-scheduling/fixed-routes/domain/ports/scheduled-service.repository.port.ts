@@ -1,4 +1,7 @@
-import type { ScheduledService } from '../entities/scheduled-service.entity';
+import type {
+  ScheduledService,
+  ScheduledServiceStatus,
+} from '../entities/scheduled-service.entity';
 
 export const SCHEDULED_SERVICE_REPOSITORY = Symbol(
   'SCHEDULED_SERVICE_REPOSITORY',
@@ -45,4 +48,8 @@ export interface ScheduledServiceRepositoryPort {
   deleteById(id: string): Promise<void>;
   findAllByDateWithNotificationPending(date: Date): Promise<ScheduledService[]>;
   markNotificationSent(id: string): Promise<void>;
+  updateStatus(
+    id: string,
+    status: ScheduledServiceStatus,
+  ): Promise<ScheduledService>;
 }

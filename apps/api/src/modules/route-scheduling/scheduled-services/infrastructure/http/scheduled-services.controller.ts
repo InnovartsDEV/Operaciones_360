@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, Delete, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Param, Patch, Post } from '@nestjs/common';
 import {
   MemberHasPermission,
   RequireActiveOrg,
@@ -9,6 +9,7 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { ScheduledServicesService } from '../../application/scheduled-services.service';
 import { CreateScheduledServiceDto } from './dto/create-scheduled-service.dto';
+import { UpdateScheduledServiceStatusDto } from './dto/update-scheduled-service-status.dto';
 import { NATIVE_EXTERNAL_ID_PREFIX } from '../../../domain/external-request-id';
 
 @RequireActiveOrg()
@@ -47,6 +48,21 @@ export class ScheduledServicesController {
     return this.scheduledServicesService.cancelAdHoc(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('ScheduledService')
+  @MemberHasPermission({ permissions: { scheduledService: ['updateStatus'] } })
+  @Patch(':id/status')
+  updateStatus(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: UpdateScheduledServiceStatusDto,
+  ) {
+    return this.scheduledServicesService.updateStatus(
+      id,
+      session.session.activeOrganizationId!,
+      dto.status,
     );
   }
 }

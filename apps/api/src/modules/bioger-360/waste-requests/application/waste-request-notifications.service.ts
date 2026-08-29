@@ -1,7 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { UpdateWasteRequestNotificationSettings } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { MAIL_PORT, type MailPort } from '../../../mail/domain/ports/mail.port';
+import {
+  MAIL_PORT,
+  type MailPort,
+  type QuotationReadyDocumentLink,
+} from '../../../mail/domain/ports/mail.port';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 
 @Injectable()
@@ -10,6 +15,7 @@ export class WasteRequestNotificationsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
     @Inject(MAIL_PORT) private readonly mailer: MailPort,
   ) {}
 
@@ -104,6 +110,45 @@ export class WasteRequestNotificationsService {
       requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
       organizationName: organization,
     });
+  }
+
+  async notifyQuotationReady(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+    documents: QuotationReadyDocumentLink[],
+  ): Promise<void> {
+    const organization = await this.organizationName(organizationId);
+    const webUrl =
+      this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+    await this.mailer.sendQuotationReadyEmail(wasteRequest.requesterEmail, {
+      folio: wasteRequest.folio,
+      organizationName: organization,
+      portalUrl: `${webUrl}/portal/${wasteRequest.id}`,
+      documents,
+    });
+  }
+
+  async notifyClientRejection(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+    reason: string,
+  ): Promise<void> {
+    if (!wasteRequest.assignedMemberId) return;
+    const member = await this.prisma.member.findUnique({
+      where: { id: wasteRequest.assignedMemberId },
+      include: { user: { select: { email: true } } },
+    });
+    if (!member) return;
+    const organization = await this.organizationName(organizationId);
+    await this.mailer.sendWasteRequestClientRejectionAlert(
+      [member.user.email],
+      {
+        folio: wasteRequest.folio,
+        requesterName: wasteRequest.requesterName,
+        organizationName: organization,
+        reason,
+      },
+    );
   }
 
   private async recipientsFor(organizationId: string): Promise<string[]> {

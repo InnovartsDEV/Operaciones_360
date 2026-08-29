@@ -3,8 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import {
   MailPort,
+  QuotationReadyDetails,
   UpcomingServiceReminderDetails,
   WasteRequestCarteraRetainedAlertDetails,
+  WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
 } from '../../domain/ports/mail.port';
@@ -272,6 +274,69 @@ export class NodemailerMailAdapter implements MailPort {
           'Ya está lista la cotización de tu solicitud. Crea tu contraseña con el siguiente enlace:',
         ],
         cta,
+      }),
+    );
+  }
+
+  async sendQuotationReadyEmail(to: string, details: QuotationReadyDetails) {
+    const title = `Cotización lista — ${details.folio}`;
+    const cta = { label: 'Ver en el portal', url: details.portalUrl };
+    const documentsListHtml = details.documents.length
+      ? `<ul>${details.documents
+          .map((doc) => `<li><a href="${doc.url}">${doc.label}</a></li>`)
+          .join('')}</ul>`
+      : '';
+    const bodyHtml = `<p>La cotización de tu solicitud <strong>${details.folio}</strong> con <strong>${details.organizationName}</strong> ya está lista.</p>
+       <p>En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.</p>
+       ${documentsListHtml ? `<p>Documentos de la organización:</p>${documentsListHtml}` : ''}`;
+    await this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        cta,
+        accent: 'orange',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `La cotización de tu solicitud ${details.folio} con ${details.organizationName} ya está lista.`,
+          'En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.',
+          ...details.documents.map((doc) => `${doc.label}: ${doc.url}`),
+        ],
+        cta,
+      }),
+    );
+  }
+
+  async sendWasteRequestClientRejectionAlert(
+    to: string[],
+    details: WasteRequestClientRejectionAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = `Cliente rechazó la cotización — ${details.folio}`;
+    const bodyHtml = `<p>El cliente <strong>${details.requesterName}</strong> rechazó la cotización de la solicitud <strong>${details.folio}</strong> en <strong>${details.organizationName}</strong>.</p>
+       <p>Motivo indicado por el cliente:</p>
+       <p>${details.reason}</p>
+       <p>Actualiza la solicitud y reenvía una nueva propuesta desde el tablero de solicitudes si aplica.</p>`;
+    await this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'amber',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `El cliente ${details.requesterName} rechazó la cotización de la solicitud ${details.folio} en ${details.organizationName}.`,
+          `Motivo: ${details.reason}`,
+          'Actualiza la solicitud y reenvía una nueva propuesta desde el tablero de solicitudes si aplica.',
+        ],
       }),
     );
   }

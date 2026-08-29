@@ -106,6 +106,7 @@ function PublicWasteRequestPage() {
                         catalogs={catalogs.data}
                         onDone={() => {}}
                         transport={transport}
+                        showPricing={false}
                     />
                 )}
             </div>

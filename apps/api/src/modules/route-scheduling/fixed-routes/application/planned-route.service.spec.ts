@@ -18,6 +18,7 @@ function makeService(
     id: 'ss-1',
     organizationId: 'org-1',
     sourceType: 'AD_HOC',
+    status: 'PROGRAMADO',
     fixedRouteId: null,
     fixedRouteStopId: null,
     vehicleId: 'veh-1',

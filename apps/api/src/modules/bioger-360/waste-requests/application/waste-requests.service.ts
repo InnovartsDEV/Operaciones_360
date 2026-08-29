@@ -22,6 +22,7 @@ import {
   type UpdateWasteRequestStatus,
   type VehicleAvailability,
   type WasteRequestPrecheckResult,
+  type WasteRequestReportsSummary,
   type WasteTypeCatalog,
 } from '@repo/shared';
 import {
@@ -332,6 +333,7 @@ export class WasteRequestsService {
         item.tariffId,
         item.treatmentId,
         item.approximateQuantity,
+        item.manualTrips ?? null,
       );
       const disposalSiteId = await this.resolveDisposalSiteId(
         organizationId,
@@ -349,6 +351,7 @@ export class WasteRequestsService {
         treatmentId,
         disposalSiteId,
         tariffValue,
+        manualTrips: item.manualTrips ?? null,
       });
     }
 
@@ -385,6 +388,7 @@ export class WasteRequestsService {
         item.tariffId,
         item.treatmentId,
         item.approximateQuantity,
+        item.manualTrips ?? null,
       );
       const disposalSiteId = await this.resolveDisposalSiteId(
         organizationId,
@@ -402,6 +406,7 @@ export class WasteRequestsService {
         treatmentId,
         disposalSiteId,
         tariffValue,
+        manualTrips: item.manualTrips ?? null,
       });
     }
 
@@ -466,6 +471,7 @@ export class WasteRequestsService {
     tariffId: string | null | undefined,
     treatmentId: string | null | undefined,
     quantity: number,
+    manualTrips: number | null,
   ): Promise<number | null> {
     if (!tariffId) return null;
     const selectable = treatmentId
@@ -479,7 +485,37 @@ export class WasteRequestsService {
     if (!tariff) {
       throw new BadRequestException('Tarifa no válida para este tratamiento.');
     }
-    return Math.round(tariff.value * quantity * 100) / 100;
+    let trips: number;
+    if (manualTrips) {
+      trips = manualTrips;
+    } else {
+      if (!tariff.vehicleTypeId) {
+        throw new BadRequestException(
+          `La tarifa "${tariff.name}" no tiene un tipo de vehículo asignado; no se puede calcular el número de viajes.`,
+        );
+      }
+      const capacity = await this.resolveVehicleTypeCapacity(
+        tariff.vehicleTypeId,
+      );
+      if (!capacity || capacity <= 0) {
+        throw new BadRequestException(
+          `El tipo de vehículo de la tarifa "${tariff.name}" no tiene capacidad máxima configurada en Parámetros.`,
+        );
+      }
+      trips = Math.ceil(quantity / capacity);
+    }
+    return Math.round(tariff.value * trips * 100) / 100;
+  }
+
+  private async resolveVehicleTypeCapacity(
+    vehicleTypeParameterId: string,
+  ): Promise<number | null> {
+    const parameter = await this.prisma.parameter.findUnique({
+      where: { id: vehicleTypeParameterId },
+    });
+    const raw = (parameter?.attributes as Record<string, unknown> | undefined)
+      ?.capacidad_maxima;
+    return typeof raw === 'number' ? raw : null;
   }
 
   private resolveStatus(
@@ -906,6 +942,24 @@ export class WasteRequestsService {
       }
     }
 
+    try {
+      const catalogs =
+        await this.catalogsService.forOrganization(organizationId);
+      const approvalDocuments = catalogs.approvalDocument
+        .map((p) => ({
+          label: p.name,
+          url: typeof p.attributes?.url === 'string' ? p.attributes.url : null,
+        }))
+        .filter((d): d is { label: string; url: string } => !!d.url);
+      await this.notificationsService.notifyQuotationReady(
+        organizationId,
+        updated,
+        approvalDocuments,
+      );
+    } catch {
+      void 0;
+    }
+
     return updated;
   }
 
@@ -1006,11 +1060,89 @@ export class WasteRequestsService {
         statusChangedBy: actorUserId,
       });
     }
-    return this.wasteRequestRepository.updateStatus(id, {
+    const rejected = await this.wasteRequestRepository.updateStatus(id, {
       status: 'RECHAZADA',
       statusReason: reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
+
+    try {
+      await this.notificationsService.notifyClientRejection(
+        wasteRequest.organizationId,
+        rejected,
+        reason?.trim() || 'Sin motivo indicado.',
+      );
+    } catch {
+      void 0;
+    }
+
+    return rejected;
+  }
+
+  async getReportsSummary(
+    organizationId: string,
+  ): Promise<WasteRequestReportsSummary> {
+    const [byStatus, byMember] = await Promise.all([
+      this.prisma.wasteRequest.groupBy({
+        by: ['status'],
+        where: { organizationId, deletedAt: null },
+        _count: { _all: true },
+      }),
+      this.prisma.wasteRequest.groupBy({
+        by: ['assignedMemberId'],
+        where: {
+          organizationId,
+          deletedAt: null,
+          assignedMemberId: { not: null },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const statusCounts = Object.fromEntries(
+      byStatus.map((row) => [row.status, row._count._all]),
+    ) as Partial<Record<WasteRequestStatus, number>>;
+    const total = byStatus.reduce((sum, row) => sum + row._count._all, 0);
+    const proposalsSent =
+      (statusCounts.COTIZADA ?? 0) +
+      (statusCounts.PROGRAMADA ?? 0) +
+      (statusCounts.CERRADA ?? 0) +
+      (statusCounts.RECHAZADA ?? 0);
+    const convertedToContract =
+      (statusCounts.PROGRAMADA ?? 0) + (statusCounts.CERRADA ?? 0);
+
+    const memberIds = byMember
+      .map((row) => row.assignedMemberId)
+      .filter((id): id is string => !!id);
+    const members = memberIds.length
+      ? await this.prisma.member.findMany({
+          where: { id: { in: memberIds } },
+          include: { user: { select: { id: true, name: true } } },
+        })
+      : [];
+    const memberById = new Map(members.map((m) => [m.id, m]));
+
+    return {
+      total,
+      byStatus: statusCounts,
+      proposalsSent,
+      proposalsAccepted: statusCounts.PROGRAMADA ?? 0,
+      proposalsRejected: statusCounts.RECHAZADA ?? 0,
+      convertedToContract,
+      conversionRate:
+        proposalsSent > 0 ? convertedToContract / proposalsSent : 0,
+      byMember: byMember
+        .filter(
+          (row): row is typeof row & { assignedMemberId: string } =>
+            !!row.assignedMemberId,
+        )
+        .map((row) => ({
+          memberId: row.assignedMemberId,
+          memberName:
+            memberById.get(row.assignedMemberId)?.user.name ?? 'Sin nombre',
+          count: row._count._all,
+        })),
+    };
   }
 }

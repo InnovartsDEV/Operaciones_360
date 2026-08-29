@@ -31,6 +31,7 @@ export type WasteRequestItemToCreate = {
   tariffValue: number | null;
   treatmentId: string | null;
   disposalSiteId: string | null;
+  manualTrips: number | null;
 };
 
 export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {

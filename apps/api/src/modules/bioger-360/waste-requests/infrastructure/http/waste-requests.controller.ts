@@ -215,6 +215,14 @@ export class WasteRequestsController {
     return csv;
   }
 
+  @MemberHasPermission({ permissions: { reports: ['read'] } })
+  @Get('reports/summary')
+  reportsSummary(@Session() session: UserSession) {
+    return this.wasteRequestsService.getReportsSummary(
+      session.session.activeOrganizationId!,
+    );
+  }
+
   @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
   @Get(':id')
   findOne(@Session() session: UserSession, @Param('id') id: string) {

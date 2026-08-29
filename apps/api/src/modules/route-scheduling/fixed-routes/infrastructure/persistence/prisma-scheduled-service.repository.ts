@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../prisma/prisma.service';
-import { ScheduledService } from '../../domain/entities/scheduled-service.entity';
+import {
+  ScheduledService,
+  ScheduledServiceStatus,
+} from '../../domain/entities/scheduled-service.entity';
 import {
   AdHocScheduledServiceToUpsert,
   ScheduledServiceRepositoryPort,
@@ -134,6 +137,16 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     await this.prisma.scheduledService.update({
       where: { id },
       data: { notificationSentAt: new Date() },
+    });
+  }
+
+  updateStatus(
+    id: string,
+    status: ScheduledServiceStatus,
+  ): Promise<ScheduledService> {
+    return this.prisma.scheduledService.update({
+      where: { id },
+      data: { status },
     });
   }
 }

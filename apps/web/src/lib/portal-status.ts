@@ -16,6 +16,7 @@ export type PortalDetailViewProps = {
     requests: WasteRequest[];
     wasteTypeNames?: WasteTypeNames;
     documents?: WasteRequestDocument[];
+    approvalDocuments?: { label: string; url: string }[];
     itemRows: LabeledRow[];
     pickupRows: LabeledRow[];
     quoteRows: LabeledRow[];

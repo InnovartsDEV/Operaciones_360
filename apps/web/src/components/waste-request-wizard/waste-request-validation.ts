@@ -53,7 +53,7 @@ export function getWasteRequestStepErrors(
             if (!form.contractType) {
                 errors.push('Selecciona el tipo de contratación (pública o privada).');
             }
-            if (form.isWasteGenerator && !form.wasteGeneratorName?.trim()) {
+            if (!form.wasteGeneratorName?.trim()) {
                 errors.push('Ingresa el nombre del generador de residuos.');
             }
 

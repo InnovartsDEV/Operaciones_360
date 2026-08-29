@@ -116,6 +116,7 @@ export const wasteRequestItemSchema = z.object({
     tariffId: z.string().nullable().optional(),
     treatmentId: z.string().nullable().optional(),
     disposalSiteId: z.string().nullable().optional(),
+    manualTrips: z.number().int().positive().nullable().optional(),
 });
 export type WasteRequestItemInput = z.infer<typeof wasteRequestItemSchema>;
 
@@ -228,7 +229,7 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 message: 'Selecciona el tipo de contratación (pública o privada).',
             });
         }
-        if (data.isWasteGenerator && !data.wasteGeneratorName?.trim()) {
+        if (!data.wasteGeneratorName?.trim()) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['wasteGeneratorName'],

@@ -28,6 +28,25 @@ export type UpcomingServiceReminderDetails = {
   label: string | null;
 };
 
+export type QuotationReadyDocumentLink = {
+  label: string;
+  url: string;
+};
+
+export type QuotationReadyDetails = {
+  folio: string;
+  organizationName: string;
+  portalUrl: string;
+  documents: QuotationReadyDocumentLink[];
+};
+
+export type WasteRequestClientRejectionAlertDetails = {
+  folio: string;
+  requesterName: string;
+  organizationName: string;
+  reason: string;
+};
+
 export interface MailPort {
   sendVerificationEmail(to: string, url: string): Promise<void>;
   sendResetPassword(to: string, url: string): Promise<void>;
@@ -48,5 +67,13 @@ export interface MailPort {
   sendUpcomingServiceReminder(
     to: string,
     details: UpcomingServiceReminderDetails,
+  ): Promise<void>;
+  sendQuotationReadyEmail(
+    to: string,
+    details: QuotationReadyDetails,
+  ): Promise<void>;
+  sendWasteRequestClientRejectionAlert(
+    to: string[],
+    details: WasteRequestClientRejectionAlertDetails,
   ): Promise<void>;
 }

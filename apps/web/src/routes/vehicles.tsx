@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import { AppLayout } from '../components/AppLayout';
 import {
     VehicleForm,
@@ -69,6 +70,10 @@ function VehiclesPage() {
         queryKey: schedulingKeys.vehicleAssignments(),
         queryFn: () => apiClient.get<VehicleAssignment[]>('/api/vehicle-assignments'),
     });
+
+    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const vehicleTypeName = (id: string | null | undefined) =>
+        id ? (vehicleTypeParams.data?.find((p) => p.id === id)?.name ?? '—') : '—';
 
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
@@ -193,6 +198,7 @@ function VehiclesPage() {
                                         <TableRow>
                                             <TableHead>Placa</TableHead>
                                             <TableHead>Nombre</TableHead>
+                                            <TableHead>Tipo</TableHead>
                                             <TableHead>Estado</TableHead>
                                             <TableHead className="text-right">Acciones</TableHead>
                                         </TableRow>
@@ -202,6 +208,7 @@ function VehiclesPage() {
                                             <MotionTableRow variants={rowFade} key={vehicle.id}>
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
                                                 <TableCell>{vehicle.name ?? '—'}</TableCell>
+                                                <TableCell>{vehicleTypeName(vehicle.vehicleTypeId)}</TableCell>
                                                 <TableCell>
                                                     {can('vehicle', 'toggleActive') ? (
                                                         <Badge variant={vehicle.isActive ? 'default' : 'outline'} asChild>
@@ -276,6 +283,9 @@ function VehiclesPage() {
                                             <div className="min-w-0">
                                                 <CardTitle className="font-mono">{vehicle.plate}</CardTitle>
                                                 {vehicle.name && <CardDescription>{vehicle.name}</CardDescription>}
+                                                {vehicle.vehicleTypeId && (
+                                                    <CardDescription>{vehicleTypeName(vehicle.vehicleTypeId)}</CardDescription>
+                                                )}
                                             </div>
                                             <Badge variant={vehicle.isActive ? 'default' : 'outline'} className="shrink-0">
                                                 {vehicle.isActive ? 'Activo' : 'Inactivo'}

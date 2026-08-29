@@ -59,6 +59,20 @@ export function Row({
     );
 }
 
+export function ExternalDocumentLink({ label, url }: { label: string; url: string }) {
+    return (
+        <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2.5 text-[13px] text-foreground transition-colors hover:bg-muted"
+        >
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            <Download className="size-4 shrink-0 text-muted-foreground" />
+        </a>
+    );
+}
+
 export function DocumentLink({
     wasteRequestId,
     document,

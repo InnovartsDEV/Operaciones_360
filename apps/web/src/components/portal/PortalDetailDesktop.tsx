@@ -12,13 +12,14 @@ import { PortalLayout } from './PortalLayout';
 import { PortalRequestBrowser } from './PortalRequestBrowser';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
-import { DocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
+import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
 
 export function PortalDetailDesktop({
     wasteRequest,
     requests,
     wasteTypeNames,
     documents,
+    approvalDocuments,
     itemRows,
     pickupRows,
     quoteRows,
@@ -207,6 +208,16 @@ export function PortalDetailDesktop({
                             </div>
                         )}
                     </Section>
+
+                    {!!approvalDocuments?.length && (
+                        <Section title="Documentos de la organización">
+                            <div className="grid grid-cols-2 gap-2">
+                                {approvalDocuments.map((doc) => (
+                                    <ExternalDocumentLink key={doc.label} label={doc.label} url={doc.url} />
+                                ))}
+                            </div>
+                        </Section>
+                    )}
 
                     <button
                         type="button"

@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import {
     schedulingKeys,
     useRouteScheduleWeek,
@@ -22,6 +23,7 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
+import { cn } from '../lib/utils';
 import {
     Dialog,
     DialogContent,
@@ -102,11 +104,48 @@ function RouteSchedulePage() {
         },
     });
 
+    const updateStatus = useMutation({
+        mutationFn: ({ id, status }: { id: string; status: ScheduledService['status'] }) =>
+            apiClient.patch(`/api/scheduled-services/${id}/status`, { status }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({
+                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+            });
+        },
+        onError: (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo actualizar el estado del servicio.');
+        },
+    });
+
+    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const vehicleCapacity = (vehicleTypeId: string | null) => {
+        if (!vehicleTypeId) return null;
+        const raw = vehicleTypeParams.data?.find((p) => p.id === vehicleTypeId)?.attributes?.capacidad_maxima;
+        return typeof raw === 'number' ? raw : null;
+    };
+
     const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
     const weekEnd = addDays(weekStart, 6);
     const canExclude = can('fixedRoute', 'exclude');
     const canCreateScheduledService = can('scheduledService', 'create');
     const canCancelScheduledService = can('scheduledService', 'delete');
+    const canUpdateStatus = can('scheduledService', 'updateStatus');
+
+    const vehicleSummaries = (vehicles ?? [])
+        .filter((v) => v.isActive)
+        .map((vehicle) => {
+            const capacity = vehicleCapacity(vehicle.vehicleTypeId);
+            const dayLoads = days.map((date) => {
+                const iso = isoDate(date);
+                const services = (week ?? []).find((d) => d.date === iso)?.services ?? [];
+                const vehicleServices = services.filter((s) => s.vehicleId === vehicle.id);
+                const load = vehicleServices.reduce((sum, s) => sum + (s.estimatedLoad ?? 0), 0);
+                return { iso, count: vehicleServices.length, load };
+            });
+            const totalCount = dayLoads.reduce((sum, d) => sum + d.count, 0);
+            return { vehicle, capacity, dayLoads, totalCount };
+        })
+        .filter((s) => s.totalCount > 0);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Programación' }]}>
@@ -144,6 +183,49 @@ function RouteSchedulePage() {
                         {(error as ApiError).message ?? 'No se pudo cargar la programación.'}
                     </AlertDescription>
                 </Alert>
+            )}
+
+            {!isPending && vehicleSummaries.length > 0 && (
+                <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                    <p className="text-sm font-medium text-foreground">Servicios por vehículo esta semana</p>
+                    <div className="flex flex-wrap gap-3">
+                        {vehicleSummaries.map(({ vehicle, capacity, dayLoads, totalCount }) => (
+                            <div
+                                key={vehicle.id}
+                                className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5"
+                            >
+                                <span className="font-mono text-xs text-foreground">{vehicle.plate}</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {totalCount} servicio{totalCount === 1 ? '' : 's'}
+                                </span>
+                                <div className="flex gap-0.5">
+                                    {dayLoads.map(({ iso, load }) => {
+                                        const ratio = capacity ? load / capacity : null;
+                                        const color =
+                                            ratio === null
+                                                ? 'bg-muted-foreground/30'
+                                                : ratio > 1
+                                                  ? 'bg-destructive'
+                                                  : ratio >= 0.7
+                                                    ? 'bg-amber-500'
+                                                    : 'bg-emerald-500';
+                                        return (
+                                            <span
+                                                key={iso}
+                                                title={
+                                                    capacity
+                                                        ? `${iso}: ${load}/${capacity}`
+                                                        : `${iso}: sin capacidad configurada`
+                                                }
+                                                className={cn('size-2 rounded-full', color)}
+                                            />
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
             )}
 
             {isPending && (
@@ -189,6 +271,8 @@ function RouteSchedulePage() {
                                             canExclude={canExclude}
                                             onCancel={setCancelTarget}
                                             canCancel={canCancelScheduledService}
+                                            onUpdateStatus={(s, status) => updateStatus.mutate({ id: s.id, status })}
+                                            canUpdateStatus={canUpdateStatus}
                                         />
                                     ))}
                                 </div>
