@@ -1,9 +1,10 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { WASTE_REQUEST_CATALOG_CODES, type CreateParameter, type Parameter, type ParameterType, type ParameterTypeAttribute } from '@repo/shared';
+import { WASTE_REQUEST_CATALOG_CODES, type CreateParameter, type Parameter, type ParameterType } from '@repo/shared';
 import { AlertCircle, Eye, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
+import { sortedAttributes, formatDownloadUrl } from '../../lib/parameter-attributes';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -16,19 +17,10 @@ import { DocumentViewerDialog } from '../DocumentViewerDialog';
 const ALLOWED_FORMAT_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx';
 const NO_DEFAULT_UNIT = '__none__';
 
-function formatDownloadUrl(parameterId: string): string {
-    return `${import.meta.env.VITE_API_URL}/api/public/form-templates/${parameterId}/download`;
-}
-
 type ParameterFormValues = Omit<CreateParameter, 'attributes'> & { attributes: Record<string, unknown> };
 
 function emptyForm(parameterTypeId = ''): ParameterFormValues {
     return { parameterTypeId, code: '', name: '', description: '', active: true, attributes: {} };
-}
-
-function sortedAttributes(type: ParameterType | undefined): ParameterTypeAttribute[] {
-    if (!type) return [];
-    return [...type.attributeDefinitions].sort((a, b) => a.displayOrder - b.displayOrder);
 }
 
 function buildAttributesPayload(type: ParameterType, values: Record<string, unknown>) {
@@ -148,6 +140,7 @@ export function ParameterForm({
                 const defaultUnit = form.attributes.defaultMeasurementUnitId;
                 if (typeof defaultUnit === 'string' && defaultUnit) {
                     attributes.defaultMeasurementUnitId = defaultUnit;
+                    attributes.lockMeasurementUnit = Boolean(form.attributes.lockMeasurementUnit);
                 }
             }
 
@@ -245,30 +238,46 @@ export function ParameterForm({
                     </div>
 
                     {isWasteType && (
-                        <div className="grid gap-2 border-t border-border pt-4 sm:max-w-xs">
-                            <Label htmlFor="param-default-unit">Unidad de medida por defecto (opcional)</Label>
-                            <Select
-                                value={
-                                    typeof form.attributes.defaultMeasurementUnitId === 'string'
-                                        ? form.attributes.defaultMeasurementUnitId
-                                        : NO_DEFAULT_UNIT
-                                }
-                                onValueChange={(v) =>
-                                    setAttribute('defaultMeasurementUnitId', v === NO_DEFAULT_UNIT ? undefined : v)
-                                }
-                            >
-                                <SelectTrigger id="param-default-unit" className="w-full">
-                                    <SelectValue placeholder="Sin unidad por defecto" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={NO_DEFAULT_UNIT}>Sin unidad por defecto</SelectItem>
-                                    {measurementUnits?.map((unit) => (
-                                        <SelectItem key={unit.id} value={unit.id}>
-                                            {unit.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                        <div className="grid gap-3 border-t border-border pt-4 sm:max-w-xs">
+                            <div className="grid gap-2">
+                                <Label htmlFor="param-default-unit">Unidad de medida por defecto (opcional)</Label>
+                                <Select
+                                    value={
+                                        typeof form.attributes.defaultMeasurementUnitId === 'string'
+                                            ? form.attributes.defaultMeasurementUnitId
+                                            : NO_DEFAULT_UNIT
+                                    }
+                                    onValueChange={(v) => {
+                                        setAttribute('defaultMeasurementUnitId', v === NO_DEFAULT_UNIT ? undefined : v);
+                                        if (v === NO_DEFAULT_UNIT) {
+                                            setAttribute('lockMeasurementUnit', false);
+                                        }
+                                    }}
+                                >
+                                    <SelectTrigger id="param-default-unit" className="w-full">
+                                        <SelectValue placeholder="Sin unidad por defecto" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={NO_DEFAULT_UNIT}>Sin unidad por defecto</SelectItem>
+                                        {measurementUnits?.map((unit) => (
+                                            <SelectItem key={unit.id} value={unit.id}>
+                                                {unit.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    id="param-lock-unit"
+                                    checked={Boolean(form.attributes.lockMeasurementUnit)}
+                                    disabled={typeof form.attributes.defaultMeasurementUnitId !== 'string'}
+                                    onCheckedChange={(checked) => setAttribute('lockMeasurementUnit', checked === true)}
+                                />
+                                <Label htmlFor="param-lock-unit" className="font-normal">
+                                    No permitir cambiar la unidad (queda fija a la unidad por defecto)
+                                </Label>
+                            </div>
                         </div>
                     )}
 

@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import type {
+  ScheduledService as PrismaScheduledService,
+  ScheduledServiceResult as PrismaScheduledServiceResult,
+  ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
+} from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
   ScheduledService,
+  ScheduledServicePriority,
   ScheduledServiceStatus,
 } from '../../domain/entities/scheduled-service.entity';
 import {
@@ -11,6 +17,33 @@ import {
 } from '../../domain/ports/scheduled-service.repository.port';
 import { ScheduledServiceNumberService } from '../../application/scheduled-service-number.service';
 
+const RESULT_INCLUDE = { result: { include: { discharges: true } } } as const;
+
+type PrismaScheduledServiceWithResult = PrismaScheduledService & {
+  result:
+    | (PrismaScheduledServiceResult & {
+        discharges: PrismaScheduledServiceDischarge[];
+      })
+    | null;
+};
+
+function toScheduledService(
+  row: PrismaScheduledServiceWithResult,
+): ScheduledService {
+  if (!row.result) return { ...row, result: null };
+  return {
+    ...row,
+    result: {
+      ...row.result,
+      discharges: row.result.discharges.map((discharge) => ({
+        id: discharge.id,
+        wasteTypeId: discharge.wasteTypeId,
+        quantity: discharge.quantity.toNumber(),
+      })),
+    },
+  };
+}
+
 @Injectable()
 export class PrismaScheduledServiceRepository implements ScheduledServiceRepositoryPort {
   constructor(
@@ -18,22 +51,29 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     private readonly scheduledServiceNumberService: ScheduledServiceNumberService,
   ) {}
 
-  findByDate(organizationId: string, date: Date): Promise<ScheduledService[]> {
-    return this.prisma.scheduledService.findMany({
+  async findByDate(
+    organizationId: string,
+    date: Date,
+  ): Promise<ScheduledService[]> {
+    const rows = await this.prisma.scheduledService.findMany({
       where: { organizationId, serviceDate: date },
       orderBy: { createdAt: 'asc' },
+      include: RESULT_INCLUDE,
     });
+    return rows.map(toScheduledService);
   }
 
-  findByVehicleAndDate(
+  async findByVehicleAndDate(
     organizationId: string,
     vehicleId: string,
     date: Date,
   ): Promise<ScheduledService[]> {
-    return this.prisma.scheduledService.findMany({
+    const rows = await this.prisma.scheduledService.findMany({
       where: { organizationId, vehicleId, serviceDate: date },
       orderBy: { createdAt: 'asc' },
+      include: RESULT_INCLUDE,
     });
+    return rows.map(toScheduledService);
   }
 
   upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService> {
@@ -85,6 +125,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
             label: data.label,
             estimatedLoad: data.estimatedLoad,
             notificationEmail: data.notificationEmail,
+            priority: data.priority,
           },
         });
       }
@@ -147,6 +188,16 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return this.prisma.scheduledService.update({
       where: { id },
       data: { status },
+    });
+  }
+
+  updatePriority(
+    id: string,
+    priority: ScheduledServicePriority,
+  ): Promise<ScheduledService> {
+    return this.prisma.scheduledService.update({
+      where: { id },
+      data: { priority },
     });
   }
 }

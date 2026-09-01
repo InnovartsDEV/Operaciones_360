@@ -2,12 +2,18 @@ import { Module } from '@nestjs/common';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { AvailabilityModule } from '../availability/availability.module';
+import { FleetsModule } from '../fleets/fleets.module';
 import { ScheduledServicesService } from './application/scheduled-services.service';
 import { UpcomingServiceAlertsService } from './application/upcoming-service-alerts.service';
 import { ScheduledServicesController } from './infrastructure/http/scheduled-services.controller';
 
 @Module({
-  imports: [VehiclesModule, FixedRoutesModule, AvailabilityModule],
+  imports: [
+    VehiclesModule,
+    FixedRoutesModule,
+    AvailabilityModule,
+    FleetsModule,
+  ],
   controllers: [ScheduledServicesController],
   providers: [ScheduledServicesService, UpcomingServiceAlertsService],
   exports: [ScheduledServicesService],

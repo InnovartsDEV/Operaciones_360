@@ -37,6 +37,15 @@ export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepos
     });
   }
 
+  findActiveByVehicleId(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<VehicleAssignment[]> {
+    return this.prisma.vehicleAssigned.findMany({
+      where: { organizationId, vehicleId, isActive: true, deletedAt: null },
+    });
+  }
+
   update(id: string, dto: UpdateVehicleAssignment): Promise<VehicleAssignment> {
     return this.prisma.vehicleAssigned.update({
       where: { id },

@@ -3,16 +3,44 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
+import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
+import { DriversService } from '../../fleets/drivers/application/drivers.service';
 import { addMinutesToTime } from '../../domain/time-window';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
-import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
+import {
+  SCHEDULED_SERVICE_RESULT_REPOSITORY,
+  type ScheduledServiceResultRepositoryPort,
+} from '../../fixed-routes/domain/ports/scheduled-service-result.repository.port';
+import type {
+  ScheduledService,
+  ScheduledServicePriority,
+} from '../../fixed-routes/domain/entities/scheduled-service.entity';
+import type {
+  ScheduledServiceExecutionResult,
+  ScheduledServiceResult,
+} from '../../fixed-routes/domain/entities/scheduled-service-result.entity';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+} from '../../domain/ports/client-directory.port';
+import {
+  SCHEDULING_NOTIFICATION_PORT,
+  type SchedulingNotificationPort,
+} from '../../domain/ports/scheduling-notification.port';
+
+const CREW_NOTIFIED_PRIORITIES: ScheduledServicePriority[] = [
+  'ALTA',
+  'URGENTE',
+];
 
 export type ScheduleAdHocInput = {
   organizationId: string;
@@ -26,15 +54,27 @@ export type ScheduleAdHocInput = {
   label: string | null;
   estimatedLoad: number;
   notificationEmail?: string | null;
+  priority: ScheduledServicePriority;
 };
 
 @Injectable()
 export class ScheduledServicesService {
+  private readonly logger = new Logger(ScheduledServicesService.name);
+
   constructor(
     private readonly vehiclesService: VehiclesService,
     private readonly vehicleAvailabilityService: VehicleAvailabilityService,
+    private readonly vehicleAssignmentsService: VehicleAssignmentsService,
+    private readonly driversService: DriversService,
     @Inject(SCHEDULED_SERVICE_REPOSITORY)
     private readonly scheduledServiceRepository: ScheduledServiceRepositoryPort,
+    @Inject(SCHEDULED_SERVICE_RESULT_REPOSITORY)
+    private readonly scheduledServiceResultRepository: ScheduledServiceResultRepositoryPort,
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectoryPort: ClientDirectoryPort,
+    @Optional()
+    @Inject(SCHEDULING_NOTIFICATION_PORT)
+    private readonly notificationPort?: SchedulingNotificationPort,
   ) {}
 
   async scheduleAdHoc(input: ScheduleAdHocInput): Promise<ScheduledService> {
@@ -60,7 +100,7 @@ export class ScheduledServicesService {
       );
     }
 
-    return this.scheduledServiceRepository.upsertAdHoc({
+    const service = await this.scheduledServiceRepository.upsertAdHoc({
       organizationId: input.organizationId,
       vehicleId: input.vehicleId,
       clientId: input.clientId,
@@ -72,7 +112,51 @@ export class ScheduledServicesService {
       estimatedLoad: input.estimatedLoad,
       notificationEmail: input.notificationEmail ?? null,
       externalRequestId: input.externalRequestId,
+      priority: input.priority,
     });
+
+    if (CREW_NOTIFIED_PRIORITIES.includes(input.priority)) {
+      await this.notifyCrew(service);
+    }
+
+    return service;
+  }
+
+  private async notifyCrew(service: ScheduledService): Promise<void> {
+    if (!this.notificationPort) return;
+
+    try {
+      const assignments =
+        await this.vehicleAssignmentsService.findActiveByVehicleId(
+          service.organizationId,
+          service.vehicleId,
+        );
+      if (assignments.length === 0) return;
+
+      const clientName = service.clientId
+        ? await this.clientDirectoryPort.findClientName(service.clientId)
+        : null;
+
+      for (const assignment of assignments) {
+        const driver = await this.driversService.findOne(
+          assignment.driverId,
+          service.organizationId,
+        );
+        await this.notificationPort.notifyUrgentServiceToCrew(driver.email, {
+          serviceNumber: service.serviceNumber,
+          serviceDate: service.serviceDate,
+          pickupTime: service.pickupTime,
+          label: service.label,
+          clientName,
+          priority: service.priority as 'ALTA' | 'URGENTE',
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        `Failed to notify crew for scheduled service ${service.id}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   async cancelAdHoc(id: string, organizationId: string): Promise<void> {
@@ -106,5 +190,50 @@ export class ScheduledServicesService {
       throw new NotFoundException('Servicio no encontrado.');
     }
     return this.scheduledServiceRepository.updateStatus(id, status);
+  }
+
+  async recordResult(
+    id: string,
+    organizationId: string,
+    actorUserId: string | null,
+    input: {
+      executionResult: ScheduledServiceExecutionResult;
+      servicesAttendedCount: number;
+      discharges: { wasteTypeId: string; quantity: number }[];
+    },
+  ): Promise<ScheduledServiceResult> {
+    const service = await this.scheduledServiceRepository.findById(id);
+    if (!service || service.organizationId !== organizationId) {
+      throw new NotFoundException('Servicio no encontrado.');
+    }
+    return this.scheduledServiceResultRepository.upsert({
+      organizationId,
+      scheduledServiceId: id,
+      executionResult: input.executionResult,
+      servicesAttendedCount: input.servicesAttendedCount,
+      discharges: input.discharges,
+      recordedByUserId: actorUserId,
+    });
+  }
+
+  async updatePriority(
+    id: string,
+    organizationId: string,
+    priority: ScheduledServicePriority,
+  ): Promise<ScheduledService> {
+    const existing = await this.scheduledServiceRepository.findById(id);
+    if (!existing || existing.organizationId !== organizationId) {
+      throw new NotFoundException('Servicio no encontrado.');
+    }
+    const service = await this.scheduledServiceRepository.updatePriority(
+      id,
+      priority,
+    );
+
+    if (CREW_NOTIFIED_PRIORITIES.includes(priority)) {
+      await this.notifyCrew(service);
+    }
+
+    return service;
   }
 }

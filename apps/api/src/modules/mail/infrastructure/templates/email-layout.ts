@@ -1,10 +1,11 @@
-export type EmailAccent = 'orange' | 'amber';
+export type EmailAccent = 'orange' | 'amber' | 'red';
 
 export type EmailCta = { label: string; url: string };
 
 const ACCENT_COLORS: Record<EmailAccent, { from: string; to: string }> = {
   orange: { from: '#f97316', to: '#fb923c' },
   amber: { from: '#f59e0b', to: '#fbbf24' },
+  red: { from: '#dc2626', to: '#ef4444' },
 };
 
 function escapeHtml(value: string): string {

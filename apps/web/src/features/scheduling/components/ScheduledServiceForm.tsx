@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Client, CreateScheduledService, ScheduledService } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,13 @@ type ClientsResponse = { items: Client[]; total: number };
 
 const DEFAULT_DURATION_MINUTES = 60;
 
+const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: string }[] = [
+    { value: 'BAJA', label: 'Baja' },
+    { value: 'MEDIA', label: 'Media' },
+    { value: 'ALTA', label: 'Alta' },
+    { value: 'URGENTE', label: 'Urgente' },
+];
+
 export function ScheduledServiceForm({
     weekStartIso,
     onDone,
@@ -41,6 +48,7 @@ export function ScheduledServiceForm({
     const [label, setLabel] = useState('');
     const [estimatedLoad, setEstimatedLoad] = useState('');
     const [notificationEmail, setNotificationEmail] = useState('');
+    const [priority, setPriority] = useState<CreateScheduledService['priority']>('MEDIA');
 
     const { data: activeVehicles } = useActiveVehicles();
 
@@ -72,6 +80,7 @@ export function ScheduledServiceForm({
                 label: label.trim() || undefined,
                 estimatedLoad: estimatedLoad ? Number(estimatedLoad) : 0,
                 notificationEmail: notificationEmail.trim() || undefined,
+                priority,
             };
             return apiClient.post<ScheduledService>('/api/scheduled-services', body);
         },
@@ -207,14 +216,44 @@ export function ScheduledServiceForm({
                         />
                     </div>
                 </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="ss-driver">Conductor (opcional)</Label>
-                    <Input
-                        id="ss-driver"
-                        value={driverName}
-                        onChange={(e) => setDriverName(e.target.value)}
-                    />
+                <div className="grid grid-cols-2 gap-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-driver">Conductor (opcional)</Label>
+                        <Input
+                            id="ss-driver"
+                            value={driverName}
+                            onChange={(e) => setDriverName(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-priority">Prioridad</Label>
+                        <Select
+                            value={priority}
+                            onValueChange={(value) =>
+                                setPriority(value as CreateScheduledService['priority'])
+                            }
+                        >
+                            <SelectTrigger id="ss-priority" className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {PRIORITY_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
+                {(priority === 'ALTA' || priority === 'URGENTE') && (
+                    <Alert className="border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400">
+                        <AlertTriangle />
+                        <AlertDescription>
+                            Se notificará por correo a la tripulación asignada al vehículo.
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <div className="grid gap-2">
                     <Label htmlFor="ss-label">Detalle (opcional)</Label>
                     <Input id="ss-label" value={label} onChange={(e) => setLabel(e.target.value)} />

@@ -16,6 +16,7 @@ import {
     useVehicles,
     ServiceChip,
     ScheduledServiceForm,
+    ScheduledServiceResultForm,
 } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { Button } from '../components/ui/button';
@@ -62,6 +63,7 @@ function RouteSchedulePage() {
     const [reason, setReason] = useState('');
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [cancelTarget, setCancelTarget] = useState<ScheduledService | null>(null);
+    const [resultTarget, setResultTarget] = useState<ScheduledService | null>(null);
 
     const weekStartIso = isoDate(weekStart);
 
@@ -104,16 +106,17 @@ function RouteSchedulePage() {
         },
     });
 
-    const updateStatus = useMutation({
-        mutationFn: ({ id, status }: { id: string; status: ScheduledService['status'] }) =>
-            apiClient.patch(`/api/scheduled-services/${id}/status`, { status }),
+    const updatePriority = useMutation({
+        mutationFn: ({ id, priority }: { id: string; priority: ScheduledService['priority'] }) =>
+            apiClient.patch(`/api/scheduled-services/${id}/priority`, { priority }),
         onSuccess: async () => {
+            toast.success('Prioridad actualizada.');
             await queryClient.invalidateQueries({
                 queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
             });
         },
         onError: (err) => {
-            toast.error((err as ApiError).message ?? 'No se pudo actualizar el estado del servicio.');
+            toast.error((err as ApiError).message ?? 'No se pudo actualizar la prioridad.');
         },
     });
 
@@ -129,7 +132,8 @@ function RouteSchedulePage() {
     const canExclude = can('fixedRoute', 'exclude');
     const canCreateScheduledService = can('scheduledService', 'create');
     const canCancelScheduledService = can('scheduledService', 'delete');
-    const canUpdateStatus = can('scheduledService', 'updateStatus');
+    const canRecordResult = can('scheduledService', 'recordResult');
+    const canUpdatePriority = can('scheduledService', 'updatePriority');
 
     const vehicleSummaries = (vehicles ?? [])
         .filter((v) => v.isActive)
@@ -271,8 +275,12 @@ function RouteSchedulePage() {
                                             canExclude={canExclude}
                                             onCancel={setCancelTarget}
                                             canCancel={canCancelScheduledService}
-                                            onUpdateStatus={(s, status) => updateStatus.mutate({ id: s.id, status })}
-                                            canUpdateStatus={canUpdateStatus}
+                                            onOpenResultForm={setResultTarget}
+                                            canRecordResult={canRecordResult}
+                                            onUpdatePriority={(s, priority) =>
+                                                updatePriority.mutate({ id: s.id, priority })
+                                            }
+                                            canUpdatePriority={canUpdatePriority}
                                         />
                                     ))}
                                 </div>
@@ -348,6 +356,18 @@ function RouteSchedulePage() {
                         weekStartIso={weekStartIso}
                         onDone={() => setShowCreateForm(false)}
                     />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!resultTarget} onOpenChange={(open) => !open && setResultTarget(null)}>
+                <DialogContent className="sm:max-w-lg">
+                    {resultTarget && (
+                        <ScheduledServiceResultForm
+                            service={resultTarget}
+                            weekStartIso={weekStartIso}
+                            onDone={() => setResultTarget(null)}
+                        />
+                    )}
                 </DialogContent>
             </Dialog>
         </AppLayout>

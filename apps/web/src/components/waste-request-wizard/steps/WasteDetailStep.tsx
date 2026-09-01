@@ -72,6 +72,9 @@ export function WasteDetailStep({
         return typeof raw === 'number' ? raw : null;
     };
 
+    const isMeasurementUnitLocked = (wasteTypeId: string) =>
+        catalogs.wasteType.find((p) => p.id === wasteTypeId)?.attributes?.lockMeasurementUnit === true;
+
     const setItem = (index: number, patch: Record<string, unknown>) =>
         setForm((prev) => ({
             ...prev,
@@ -207,6 +210,7 @@ export function WasteDetailStep({
                                                 onValueChange={(value) =>
                                                     setItem(index, { measurementUnitId: value })
                                                 }
+                                                disabled={isMeasurementUnitLocked(item.wasteTypeId)}
                                             >
                                                 <SelectTrigger
                                                     id={`wrw-measurement-unit-${index}`}

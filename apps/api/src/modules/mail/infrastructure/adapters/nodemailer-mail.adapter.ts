@@ -5,6 +5,7 @@ import {
   MailPort,
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
+  UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
@@ -307,6 +308,42 @@ export class NodemailerMailAdapter implements MailPort {
           ...details.documents.map((doc) => `${doc.label}: ${doc.url}`),
         ],
         cta,
+      }),
+    );
+  }
+
+  async sendUrgentServiceCrewAlert(
+    to: string,
+    details: UrgentServiceCrewAlertDetails,
+  ) {
+    const reference = details.serviceNumber ?? details.label ?? 'sin folio';
+    const priorityLabel =
+      details.priority === 'URGENTE' ? 'Urgente' : 'Alta prioridad';
+    const title = `${priorityLabel} — servicio ${reference}`;
+    const timeLine = details.pickupTime ? ` a las ${details.pickupTime}` : '';
+    const bodyHtml = `<p>Se agregó un servicio de <strong>${priorityLabel.toLowerCase()}</strong> a tu ruta para el <strong>${details.serviceDate}</strong>${timeLine}.</p>
+       <ul>
+         <li>Número de servicio: ${details.serviceNumber ?? 'N/A'}</li>
+         ${details.clientName ? `<li>Cliente: ${details.clientName}</li>` : ''}
+         ${details.label ? `<li>Detalle: ${details.label}</li>` : ''}
+       </ul>`;
+    await this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'red',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `Se agregó un servicio de ${priorityLabel.toLowerCase()} a tu ruta para el ${details.serviceDate}${timeLine}.`,
+          `Número de servicio: ${details.serviceNumber ?? 'N/A'}`,
+          ...(details.clientName ? [`Cliente: ${details.clientName}`] : []),
+          ...(details.label ? [`Detalle: ${details.label}`] : []),
+        ],
       }),
     );
   }

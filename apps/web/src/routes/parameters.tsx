@@ -10,6 +10,7 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { ParameterForm } from '../components/forms/ParameterForm';
 import { ParameterTypeForm, parameterTypesQueryKey } from '../components/forms/ParameterTypeForm';
+import { sortedAttributes, formatAttributeValue } from '../lib/parameter-attributes';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
@@ -130,6 +131,9 @@ function ParametersPage() {
         return types?.find((type) => type.id === parameterTypeId)?.name ?? parameterTypeId;
     }
 
+    const selectedFilterType = filterTypeId ? types?.find((type) => type.id === filterTypeId) : undefined;
+    const dynamicAttrs = sortedAttributes(selectedFilterType);
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Parámetros' }]}>
             <div>
@@ -214,6 +218,9 @@ function ParametersPage() {
                                         <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Tipo</TableHead>
+                                        {dynamicAttrs.map((attr) => (
+                                            <TableHead key={attr.id}>{attr.label}</TableHead>
+                                        ))}
                                         <TableHead>Estado</TableHead>
                                         <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
@@ -226,6 +233,11 @@ function ParametersPage() {
                                             <TableCell className="text-muted-foreground">
                                                 {typeName(parameter.parameterTypeId)}
                                             </TableCell>
+                                            {dynamicAttrs.map((attr) => (
+                                                <TableCell key={attr.id} className="text-muted-foreground">
+                                                    {formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id)}
+                                                </TableCell>
+                                            ))}
                                             <TableCell>
                                                 {can('parameter', 'toggleActive') ? (
                                                     <Badge variant={parameter.active ? 'default' : 'outline'} asChild>

@@ -1,11 +1,15 @@
+import type { ScheduledServiceResult } from './scheduled-service-result.entity';
+
 export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
 export type ScheduledServiceStatus = 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO';
+export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 
 export interface ScheduledService {
   id: string;
   organizationId: string;
   sourceType: ScheduledServiceSource;
   status: ScheduledServiceStatus;
+  priority: ScheduledServicePriority;
   fixedRouteId: string | null;
   fixedRouteStopId: string | null;
   vehicleId: string;
@@ -21,6 +25,7 @@ export interface ScheduledService {
   notificationSentAt: Date | null;
   externalRequestId: string | null;
   createdAt: Date;
+  result?: ScheduledServiceResult | null;
 }
 
 export interface RouteExclusion {

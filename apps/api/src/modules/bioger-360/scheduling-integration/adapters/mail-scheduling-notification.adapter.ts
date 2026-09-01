@@ -3,6 +3,7 @@ import { MAIL_PORT, type MailPort } from '../../../mail/domain/ports/mail.port';
 import type {
   SchedulingNotificationPort,
   UpcomingServiceNotification,
+  UrgentServiceCrewNotification,
 } from '../../../route-scheduling/domain/ports/scheduling-notification.port';
 
 @Injectable()
@@ -18,6 +19,20 @@ export class MailSchedulingNotificationAdapter implements SchedulingNotification
       serviceDate: details.serviceDate.toISOString().slice(0, 10),
       pickupTime: details.pickupTime,
       label: details.label,
+    });
+  }
+
+  async notifyUrgentServiceToCrew(
+    to: string,
+    details: UrgentServiceCrewNotification,
+  ): Promise<void> {
+    await this.mailPort.sendUrgentServiceCrewAlert(to, {
+      serviceNumber: details.serviceNumber,
+      serviceDate: details.serviceDate.toISOString().slice(0, 10),
+      pickupTime: details.pickupTime,
+      label: details.label,
+      clientName: details.clientName,
+      priority: details.priority,
     });
   }
 }

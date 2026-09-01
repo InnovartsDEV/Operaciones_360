@@ -525,9 +525,9 @@ model WasteRequest {
   isPublicUtility Boolean @default(false) @map("is_public_utility")
   nuapCode        String? @map("nuap_code")
 
-  contractType       String?  @map("contract_type")
-  isWasteGenerator   Boolean  @default(false) @map("is_waste_generator")
-  wasteGeneratorName String?  @map("waste_generator_name")
+  contractType       String? @map("contract_type")
+  isWasteGenerator   Boolean @default(false) @map("is_waste_generator")
+  wasteGeneratorName String? @map("waste_generator_name")
 
   requiresTransport Boolean   @default(false) @map("requires_transport")
   vehicleTypeId     String?   @map("vehicle_type_id")
@@ -560,12 +560,12 @@ model WasteRequest {
   quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
   quoteObservations String?  @map("quote_observations") @db.Text
 
-  scheduledVehicleId       String?   @map("scheduled_vehicle_id")
-  scheduledVehicle         Vehicle?  @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
-  scheduledDriverName      String?   @map("scheduled_driver_name")
-  scheduledPickupDate      DateTime? @map("scheduled_pickup_date")
-  scheduledPickupTime      String?   @map("scheduled_pickup_time")
-  scheduledDurationMinutes Int?      @map("scheduled_duration_minutes")
+  scheduledVehicleId       String?           @map("scheduled_vehicle_id")
+  scheduledVehicle         Vehicle?          @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
+  scheduledDriverName      String?           @map("scheduled_driver_name")
+  scheduledPickupDate      DateTime?         @map("scheduled_pickup_date")
+  scheduledPickupTime      String?           @map("scheduled_pickup_time")
+  scheduledDurationMinutes Int?              @map("scheduled_duration_minutes")
   scheduledServiceId       String?           @map("scheduled_service_id")
   scheduledService         ScheduledService? @relation(fields: [scheduledServiceId], references: [id], onDelete: SetNull)
 
@@ -895,6 +895,13 @@ enum ScheduledServiceStatus {
   CANCELADO
 }
 
+enum ScheduledServicePriority {
+  BAJA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
 model ScheduledServiceCounter {
   organizationId String   @id @map("organization_id")
   lastValue      Int      @default(0) @map("last_value")
@@ -904,26 +911,26 @@ model ScheduledServiceCounter {
 }
 
 model ScheduledService {
-  id               String                 @id @default(ulid())
-  organizationId   String                 @map("organization_id")
-  sourceType       ScheduledServiceSource @default(FIXED_ROUTE) @map("source_type")
-  status           ScheduledServiceStatus @default(PROGRAMADO) @map("status")
+  id             String                   @id @default(ulid())
+  organizationId String                   @map("organization_id")
+  sourceType     ScheduledServiceSource   @default(FIXED_ROUTE) @map("source_type")
+  status         ScheduledServiceStatus   @default(PROGRAMADO) @map("status")
+  priority       ScheduledServicePriority @default(MEDIA) @map("priority")
 
   fixedRouteId     String?         @map("fixed_route_id")
   fixedRouteStopId String?         @map("fixed_route_stop_id")
   fixedRouteStop   FixedRouteStop? @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade)
 
-  vehicleId        String   @map("vehicle_id")
-  clientId         String?  @map("client_id")
+  vehicleId String  @map("vehicle_id")
+  clientId  String? @map("client_id")
 
-  serviceDate      DateTime @map("service_date") @db.Date
-  pickupTime       String?  @map("pickup_time")
-  durationMinutes  Int?     @map("duration_minutes")
-  driverName       String?  @map("driver_name")
-  label            String?  @map("label")
-  estimatedLoad    Float?   @map("estimated_load")
+  serviceDate     DateTime @map("service_date") @db.Date
+  pickupTime      String?  @map("pickup_time")
+  durationMinutes Int?     @map("duration_minutes")
+  driverName      String?  @map("driver_name")
+  label           String?  @map("label")
+  estimatedLoad   Float?   @map("estimated_load")
 
-  
   serviceNumber String? @unique @map("service_number")
 
   notificationEmail  String?   @map("notification_email")
@@ -931,14 +938,56 @@ model ScheduledService {
 
   externalRequestId String? @unique @map("external_request_id")
 
-  createdAt        DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   wasteRequests WasteRequest[]
+  result        ScheduledServiceResult?
 
   @@unique([fixedRouteStopId, serviceDate])
   @@index([organizationId])
   @@index([serviceDate])
   @@map("scheduled_services")
+}
+
+enum ScheduledServiceExecutionResult {
+  EJECUTADO
+  PARCIAL
+  NO_EJECUTADO
+}
+
+model ScheduledServiceResult {
+  id                 String           @id @default(ulid())
+  organizationId     String           @map("organization_id")
+  scheduledServiceId String           @unique @map("scheduled_service_id")
+  scheduledService   ScheduledService @relation(fields: [scheduledServiceId], references: [id], onDelete: Cascade)
+
+  executionResult       ScheduledServiceExecutionResult @map("execution_result")
+  servicesAttendedCount Int                             @default(0) @map("services_attended_count")
+
+  recordedAt         DateTime @default(now()) @map("recorded_at")
+  recordedByMemberId String?  @map("recorded_by_member_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  discharges ScheduledServiceDischarge[]
+
+  @@index([organizationId])
+  @@map("scheduled_service_results")
+}
+
+model ScheduledServiceDischarge {
+  id                       String                 @id @default(ulid())
+  scheduledServiceResultId String                 @map("scheduled_service_result_id")
+  scheduledServiceResult   ScheduledServiceResult @relation(fields: [scheduledServiceResultId], references: [id], onDelete: Cascade)
+
+  wasteTypeId String  @map("waste_type_id")
+  quantity    Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([scheduledServiceResultId])
+  @@map("scheduled_service_discharges")
 }
 
 model Drivers {
@@ -987,11 +1036,11 @@ model TransportationCompany {
 }
 
 model TransportationCompanyPhone {
-  id                       String @id @default(ulid())
-  transportationCompanyId  String @map("transportation_company_id")
-  type                     String
-  countryCode              String @map("country_code")
-  phone                    String
+  id                      String @id @default(ulid())
+  transportationCompanyId String @map("transportation_company_id")
+  type                    String
+  countryCode             String @map("country_code")
+  phone                   String
 
   transportationCompany TransportationCompany @relation(fields: [transportationCompanyId], references: [id], onDelete: Cascade)
 
@@ -1000,10 +1049,10 @@ model TransportationCompanyPhone {
 }
 
 model TransportationCompanyEmail {
-  id                       String @id @default(ulid())
-  transportationCompanyId  String @map("transportation_company_id")
-  type                     String
-  email                    String
+  id                      String @id @default(ulid())
+  transportationCompanyId String @map("transportation_company_id")
+  type                    String
+  email                   String
 
   transportationCompany TransportationCompany @relation(fields: [transportationCompanyId], references: [id], onDelete: Cascade)
 

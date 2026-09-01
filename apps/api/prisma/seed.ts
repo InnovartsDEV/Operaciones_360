@@ -58,6 +58,20 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         required: false,
         displayOrder: 1,
       },
+      {
+        name: 'numero_ejes',
+        label: 'Número de ejes',
+        type: 'NUMBER',
+        required: true,
+        displayOrder: 2,
+      },
+      {
+        name: 'codigo_runt',
+        label: 'Código/Nomenclatura RUNT',
+        type: 'STRING',
+        required: false,
+        displayOrder: 3,
+      },
     ],
   },
   { code: 'TIPO_DOCUMENTO', name: 'Tipo de Documento', attributeDefinitions: [] },
@@ -178,6 +192,7 @@ const noopMailer: MailPort = {
   async sendUpcomingServiceReminder() {},
   async sendQuotationReadyEmail() {},
   async sendWasteRequestClientRejectionAlert() {},
+  async sendUrgentServiceCrewAlert() {},
 };
 
 const config = {

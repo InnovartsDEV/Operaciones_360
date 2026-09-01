@@ -6,7 +6,15 @@ import {
 import { ScheduledServicesService } from './scheduled-services.service';
 import type { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
+import type { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
+import type { DriversService } from '../../fleets/drivers/application/drivers.service';
 import type { ScheduledServiceRepositoryPort } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import type {
+  RecordScheduledServiceResultInput,
+  ScheduledServiceResultRepositoryPort,
+} from '../../fixed-routes/domain/ports/scheduled-service-result.repository.port';
+import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
+import type { SchedulingNotificationPort } from '../../domain/ports/scheduling-notification.port';
 
 function makeService(overrides: {
   findOne?: jest.Mock;
@@ -15,6 +23,12 @@ function makeService(overrides: {
   deleteByExternalRequestId?: jest.Mock;
   findById?: jest.Mock;
   deleteById?: jest.Mock;
+  findActiveByVehicleId?: jest.Mock;
+  findDriverOne?: jest.Mock;
+  notifyUrgentServiceToCrew?: jest.Mock;
+  notificationPort?: SchedulingNotificationPort | undefined;
+  updatePriority?: jest.Mock;
+  recordResultUpsert?: jest.Mock;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -23,6 +37,15 @@ function makeService(overrides: {
     findTimeConflict:
       overrides.findTimeConflict ?? jest.fn().mockResolvedValue(null),
   } as unknown as VehicleAvailabilityService;
+  const vehicleAssignmentsService = {
+    findActiveByVehicleId:
+      overrides.findActiveByVehicleId ?? jest.fn().mockResolvedValue([]),
+  } as unknown as VehicleAssignmentsService;
+  const driversService = {
+    findOne:
+      overrides.findDriverOne ??
+      jest.fn().mockResolvedValue({ id: 'drv-1', email: 'driver@example.com' }),
+  } as unknown as DriversService;
   const scheduledServiceRepository = {
     upsertAdHoc:
       overrides.upsertAdHoc ??
@@ -47,12 +70,58 @@ function makeService(overrides: {
         sourceType: 'AD_HOC',
       }),
     deleteById: overrides.deleteById ?? jest.fn().mockResolvedValue(undefined),
+    updatePriority:
+      overrides.updatePriority ??
+      jest.fn().mockImplementation((id: string, priority: string) =>
+        Promise.resolve({
+          id,
+          organizationId: 'org-1',
+          sourceType: 'AD_HOC',
+          vehicleId: 'veh-1',
+          priority,
+        }),
+      ),
   } as unknown as ScheduledServiceRepositoryPort;
+  const scheduledServiceResultRepository = {
+    upsert:
+      overrides.recordResultUpsert ??
+      jest.fn().mockImplementation((input: RecordScheduledServiceResultInput) =>
+        Promise.resolve({
+          id: 'ssr-1',
+          organizationId: input.organizationId,
+          scheduledServiceId: input.scheduledServiceId,
+          executionResult: input.executionResult,
+          servicesAttendedCount: input.servicesAttendedCount,
+          recordedAt: new Date(),
+          recordedByMemberId: null,
+          createdAt: new Date(),
+          discharges: input.discharges,
+        }),
+      ),
+    findByScheduledServiceId: jest.fn(),
+  } as unknown as ScheduledServiceResultRepositoryPort;
+  const clientDirectoryPort = {
+    findClientName: jest.fn().mockResolvedValue(null),
+  } as unknown as ClientDirectoryPort;
+  const notificationPort =
+    overrides.notificationPort !== undefined
+      ? overrides.notificationPort
+      : ({
+          notifyUpcomingService: jest.fn(),
+          notifyUrgentServiceToCrew:
+            overrides.notifyUrgentServiceToCrew ??
+            jest.fn().mockResolvedValue(undefined),
+        } as unknown as SchedulingNotificationPort);
 
   return new ScheduledServicesService(
     vehiclesService,
     vehicleAvailabilityService,
+    vehicleAssignmentsService,
+    driversService,
     scheduledServiceRepository,
+    scheduledServiceResultRepository,
+    clientDirectoryPort,
+    notificationPort,
   );
 }
 
@@ -67,6 +136,7 @@ const baseInput = {
   driverName: 'Juan',
   label: 'RCH-00001',
   estimatedLoad: 10,
+  priority: 'MEDIA' as const,
 };
 
 describe('ScheduledServicesService', () => {
@@ -117,8 +187,88 @@ describe('ScheduledServicesService', () => {
       estimatedLoad: 10,
       notificationEmail: null,
       externalRequestId: 'wr-1',
+      priority: 'MEDIA',
     });
     expect(result.id).toBe('ss-1');
+  });
+
+  describe('crew notification on priority', () => {
+    it('does not notify the crew when priority is BAJA or MEDIA', async () => {
+      const notifyUrgentServiceToCrew = jest.fn();
+      const findActiveByVehicleId = jest
+        .fn()
+        .mockResolvedValue([{ driverId: 'drv-1' }]);
+      const service = makeService({
+        notifyUrgentServiceToCrew,
+        findActiveByVehicleId,
+      });
+
+      await service.scheduleAdHoc(baseInput);
+
+      expect(notifyUrgentServiceToCrew).not.toHaveBeenCalled();
+    });
+
+    it('notifies each actively assigned driver by email when priority is URGENTE', async () => {
+      const notifyUrgentServiceToCrew = jest.fn().mockResolvedValue(undefined);
+      const findActiveByVehicleId = jest
+        .fn()
+        .mockResolvedValue([{ driverId: 'drv-1' }, { driverId: 'drv-2' }]);
+      const findDriverOne = jest
+        .fn()
+        .mockImplementation((id: string) =>
+          Promise.resolve({ id, email: `${id}@example.com` }),
+        );
+      const service = makeService({
+        notifyUrgentServiceToCrew,
+        findActiveByVehicleId,
+        findDriverOne,
+      });
+
+      await service.scheduleAdHoc({ ...baseInput, priority: 'URGENTE' });
+
+      expect(notifyUrgentServiceToCrew).toHaveBeenCalledTimes(2);
+      expect(notifyUrgentServiceToCrew).toHaveBeenCalledWith(
+        'drv-1@example.com',
+        expect.objectContaining({ priority: 'URGENTE' }),
+      );
+      expect(notifyUrgentServiceToCrew).toHaveBeenCalledWith(
+        'drv-2@example.com',
+        expect.objectContaining({ priority: 'URGENTE' }),
+      );
+    });
+
+    it('does not throw and still returns the created service when the notification fails', async () => {
+      const findActiveByVehicleId = jest
+        .fn()
+        .mockResolvedValue([{ driverId: 'drv-1' }]);
+      const notifyUrgentServiceToCrew = jest
+        .fn()
+        .mockRejectedValue(new Error('smtp down'));
+      const service = makeService({
+        notifyUrgentServiceToCrew,
+        findActiveByVehicleId,
+      });
+
+      const result = await service.scheduleAdHoc({
+        ...baseInput,
+        priority: 'ALTA',
+      });
+
+      expect(result.id).toBe('ss-new');
+    });
+
+    it('does nothing when no crew is assigned to the vehicle', async () => {
+      const notifyUrgentServiceToCrew = jest.fn();
+      const findActiveByVehicleId = jest.fn().mockResolvedValue([]);
+      const service = makeService({
+        notifyUrgentServiceToCrew,
+        findActiveByVehicleId,
+      });
+
+      await service.scheduleAdHoc({ ...baseInput, priority: 'URGENTE' });
+
+      expect(notifyUrgentServiceToCrew).not.toHaveBeenCalled();
+    });
   });
 
   it('excludes its own prior booking from the conflict check', async () => {
@@ -135,6 +285,142 @@ describe('ScheduledServicesService', () => {
       60,
       'wr-1',
     );
+  });
+
+  describe('updatePriority', () => {
+    it('throws NotFoundException when the service does not exist', async () => {
+      const findById = jest.fn().mockResolvedValue(null);
+      const service = makeService({ findById });
+
+      await expect(
+        service.updatePriority('ss-1', 'org-1', 'URGENTE'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('throws NotFoundException when the service belongs to another organization', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-2',
+        sourceType: 'AD_HOC',
+      });
+      const service = makeService({ findById });
+
+      await expect(
+        service.updatePriority('ss-1', 'org-1', 'URGENTE'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('persists the new priority and returns the updated service', async () => {
+      const updatePriority = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-1',
+        sourceType: 'AD_HOC',
+        vehicleId: 'veh-1',
+        priority: 'ALTA',
+      });
+      const service = makeService({ updatePriority });
+
+      const result = await service.updatePriority('ss-1', 'org-1', 'ALTA');
+
+      expect(updatePriority).toHaveBeenCalledWith('ss-1', 'ALTA');
+      expect(result.priority).toBe('ALTA');
+    });
+
+    it('notifies the crew when the new priority is ALTA or URGENTE', async () => {
+      const notifyUrgentServiceToCrew = jest.fn().mockResolvedValue(undefined);
+      const findActiveByVehicleId = jest
+        .fn()
+        .mockResolvedValue([{ driverId: 'drv-1' }]);
+      const service = makeService({
+        notifyUrgentServiceToCrew,
+        findActiveByVehicleId,
+      });
+
+      await service.updatePriority('ss-1', 'org-1', 'URGENTE');
+
+      expect(notifyUrgentServiceToCrew).toHaveBeenCalledWith(
+        'driver@example.com',
+        expect.objectContaining({ priority: 'URGENTE' }),
+      );
+    });
+
+    it('does not notify the crew when the new priority is BAJA or MEDIA', async () => {
+      const notifyUrgentServiceToCrew = jest.fn();
+      const findActiveByVehicleId = jest
+        .fn()
+        .mockResolvedValue([{ driverId: 'drv-1' }]);
+      const service = makeService({
+        notifyUrgentServiceToCrew,
+        findActiveByVehicleId,
+      });
+
+      await service.updatePriority('ss-1', 'org-1', 'MEDIA');
+
+      expect(notifyUrgentServiceToCrew).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('recordResult', () => {
+    it('throws NotFoundException when the service does not exist', async () => {
+      const findById = jest.fn().mockResolvedValue(null);
+      const service = makeService({ findById });
+
+      await expect(
+        service.recordResult('ss-1', 'org-1', 'user-1', {
+          executionResult: 'EJECUTADO',
+          servicesAttendedCount: 3,
+          discharges: [],
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('throws NotFoundException when the service belongs to another organization', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-2',
+        sourceType: 'AD_HOC',
+      });
+      const service = makeService({ findById });
+
+      await expect(
+        service.recordResult('ss-1', 'org-1', 'user-1', {
+          executionResult: 'EJECUTADO',
+          servicesAttendedCount: 3,
+          discharges: [],
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('delegates to the result repository and returns the recorded result', async () => {
+      const recordResultUpsert = jest.fn().mockResolvedValue({
+        id: 'ssr-1',
+        organizationId: 'org-1',
+        scheduledServiceId: 'ss-1',
+        executionResult: 'PARCIAL',
+        servicesAttendedCount: 2,
+        recordedAt: new Date(),
+        recordedByMemberId: null,
+        createdAt: new Date(),
+        discharges: [{ id: 'd-1', wasteTypeId: 'wt-1', quantity: 10 }],
+      });
+      const service = makeService({ recordResultUpsert });
+
+      const result = await service.recordResult('ss-1', 'org-1', 'user-1', {
+        executionResult: 'PARCIAL',
+        servicesAttendedCount: 2,
+        discharges: [{ wasteTypeId: 'wt-1', quantity: 10 }],
+      });
+
+      expect(recordResultUpsert).toHaveBeenCalledWith({
+        organizationId: 'org-1',
+        scheduledServiceId: 'ss-1',
+        executionResult: 'PARCIAL',
+        servicesAttendedCount: 2,
+        discharges: [{ wasteTypeId: 'wt-1', quantity: 10 }],
+        recordedByUserId: 'user-1',
+      });
+      expect(result.executionResult).toBe('PARCIAL');
+    });
   });
 
   describe('cancelAdHoc', () => {

@@ -21,6 +21,7 @@ export { VehicleAssignmentsDialog } from './components/VehicleAssignmentsDialog'
 export { VehicleAvailabilityDialog } from './components/VehicleAvailabilityDialog';
 export { FixedRouteForm } from './components/FixedRouteForm';
 export { ScheduledServiceForm } from './components/ScheduledServiceForm';
+export { ScheduledServiceResultForm } from './components/ScheduledServiceResultForm';
 export { FixedRoutesMap } from './components/FixedRoutesMap';
 export { FixedRouteCard } from './components/FixedRouteCard';
 export { ServiceChip } from './components/ScheduleChips';

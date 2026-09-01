@@ -44,12 +44,31 @@ export type RouteExclusion = {
 
 export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
 export type ScheduledServiceStatus = 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO';
+export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
+export type ScheduledServiceExecutionResult = 'EJECUTADO' | 'PARCIAL' | 'NO_EJECUTADO';
+
+export type ScheduledServiceDischarge = {
+    id: string;
+    wasteTypeId: string;
+    quantity: number;
+};
+
+export type ScheduledServiceResult = {
+    id: string;
+    scheduledServiceId: string;
+    executionResult: ScheduledServiceExecutionResult;
+    servicesAttendedCount: number;
+    recordedAt: string;
+    recordedByMemberId: string | null;
+    discharges: ScheduledServiceDischarge[];
+};
 
 export type ScheduledService = {
     id: string;
     organizationId: string;
     sourceType: ScheduledServiceSource;
     status: ScheduledServiceStatus;
+    priority: ScheduledServicePriority;
     fixedRouteId: string | null;
     fixedRouteStopId: string | null;
     vehicleId: string;
@@ -62,4 +81,5 @@ export type ScheduledService = {
     estimatedLoad: number | null;
     externalRequestId: string | null;
     createdAt: string;
+    result?: ScheduledServiceResult | null;
 };

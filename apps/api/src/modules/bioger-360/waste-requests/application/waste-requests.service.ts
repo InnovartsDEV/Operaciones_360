@@ -345,11 +345,16 @@ export class WasteRequestsService {
         item.wasteTypeId,
         item.treatmentId,
       );
+      const measurementUnitId = await this.resolveMeasurementUnitId(
+        item.wasteTypeId,
+        item.measurementUnitId,
+      );
       items.push({
         ...item,
         tariffId: item.tariffId ?? null,
         treatmentId,
         disposalSiteId,
+        measurementUnitId,
         tariffValue,
         manualTrips: item.manualTrips ?? null,
       });
@@ -400,11 +405,16 @@ export class WasteRequestsService {
         item.wasteTypeId,
         item.treatmentId,
       );
+      const measurementUnitId = await this.resolveMeasurementUnitId(
+        item.wasteTypeId,
+        item.measurementUnitId,
+      );
       items.push({
         ...item,
         tariffId: item.tariffId ?? null,
         treatmentId,
         disposalSiteId,
+        measurementUnitId,
         tariffValue,
         manualTrips: item.manualTrips ?? null,
       });
@@ -590,6 +600,22 @@ export class WasteRequestsService {
       );
     }
     return clientValue;
+  }
+
+  private async resolveMeasurementUnitId(
+    wasteTypeId: string,
+    clientValue: string,
+  ): Promise<string> {
+    const wasteType = await this.prisma.parameter.findUnique({
+      where: { id: wasteTypeId },
+    });
+    const attrs = wasteType?.attributes as Record<string, unknown> | undefined;
+    const locked = attrs?.lockMeasurementUnit === true;
+    const defaultUnit =
+      typeof attrs?.defaultMeasurementUnitId === 'string'
+        ? attrs.defaultMeasurementUnitId
+        : null;
+    return locked && defaultUnit ? defaultUnit : clientValue;
   }
 
   async findAll(
@@ -807,6 +833,7 @@ export class WasteRequestsService {
       label: wasteRequest.folio,
       estimatedLoad,
       notificationEmail: dto.notificationEmail ?? null,
+      priority: 'MEDIA',
     });
 
     return this.wasteRequestRepository.updateStatus(id, {

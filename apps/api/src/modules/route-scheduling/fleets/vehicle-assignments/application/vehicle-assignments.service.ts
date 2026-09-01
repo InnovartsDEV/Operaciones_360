@@ -51,6 +51,13 @@ export class VehicleAssignmentsService {
     return this.assignmentRepository.findAll(organizationId);
   }
 
+  findActiveByVehicleId(organizationId: string, vehicleId: string) {
+    return this.assignmentRepository.findActiveByVehicleId(
+      organizationId,
+      vehicleId,
+    );
+  }
+
   private async findOwned(id: string, organizationId: string) {
     const assignment = await this.assignmentRepository.findById(id);
 

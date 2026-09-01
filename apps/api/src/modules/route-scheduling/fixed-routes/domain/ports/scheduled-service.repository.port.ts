@@ -1,5 +1,6 @@
 import type {
   ScheduledService,
+  ScheduledServicePriority,
   ScheduledServiceStatus,
 } from '../entities/scheduled-service.entity';
 
@@ -28,6 +29,7 @@ export interface AdHocScheduledServiceToUpsert {
   estimatedLoad: number;
   notificationEmail: string | null;
   externalRequestId: string;
+  priority: ScheduledServicePriority;
 }
 
 export interface ScheduledServiceRepositoryPort {
@@ -51,5 +53,9 @@ export interface ScheduledServiceRepositoryPort {
   updateStatus(
     id: string,
     status: ScheduledServiceStatus,
+  ): Promise<ScheduledService>;
+  updatePriority(
+    id: string,
+    priority: ScheduledServicePriority,
   ): Promise<ScheduledService>;
 }

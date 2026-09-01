@@ -10,6 +10,8 @@ import { Audited } from '../../../../audit/infrastructure/http/audited.decorator
 import { ScheduledServicesService } from '../../application/scheduled-services.service';
 import { CreateScheduledServiceDto } from './dto/create-scheduled-service.dto';
 import { UpdateScheduledServiceStatusDto } from './dto/update-scheduled-service-status.dto';
+import { UpdateScheduledServicePriorityDto } from './dto/update-scheduled-service-priority.dto';
+import { RecordScheduledServiceResultDto } from './dto/record-scheduled-service-result.dto';
 import { NATIVE_EXTERNAL_ID_PREFIX } from '../../../domain/external-request-id';
 
 @RequireActiveOrg()
@@ -38,6 +40,7 @@ export class ScheduledServicesController {
       label: dto.label ?? null,
       estimatedLoad: dto.estimatedLoad,
       notificationEmail: dto.notificationEmail ?? null,
+      priority: dto.priority,
     });
   }
 
@@ -63,6 +66,41 @@ export class ScheduledServicesController {
       id,
       session.session.activeOrganizationId!,
       dto.status,
+    );
+  }
+
+  @Audited('ScheduledService')
+  @MemberHasPermission({
+    permissions: { scheduledService: ['updatePriority'] },
+  })
+  @Patch(':id/priority')
+  updatePriority(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: UpdateScheduledServicePriorityDto,
+  ) {
+    return this.scheduledServicesService.updatePriority(
+      id,
+      session.session.activeOrganizationId!,
+      dto.priority,
+    );
+  }
+
+  @Audited('ScheduledService')
+  @MemberHasPermission({
+    permissions: { scheduledService: ['recordResult'] },
+  })
+  @Patch(':id/result')
+  recordResult(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: RecordScheduledServiceResultDto,
+  ) {
+    return this.scheduledServicesService.recordResult(
+      id,
+      session.session.activeOrganizationId!,
+      session.user.id,
+      dto,
     );
   }
 }
