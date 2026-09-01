@@ -482,6 +482,18 @@ model OrganizationRole {
   @@map("organization_role")
 }
 
+model RolePermissionOverride {
+  id             String   @id @default(ulid())
+  organizationId String   @map("organization_id")
+  role           String
+  permission     String   @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([organizationId, role])
+  @@map("role_permission_overrides")
+}
+
 /**
  * ************************************************
  * BIOGER 360 (SOLICITUDES PARA CLIENTES DE BIOGER)

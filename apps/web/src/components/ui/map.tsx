@@ -263,7 +263,7 @@ function MapTileLayer({
     const cartoApiKeyParam = cartoApiKey
         ? `?key=${encodeURIComponent(cartoApiKey)}`
         : ""
-    const DEFAULT_URL = `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png${cartoApiKeyParam}`
+    const DEFAULT_URL = `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png${cartoApiKeyParam}`
     const DEFAULT_DARK_URL = `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png${cartoApiKeyParam}`
 
     const { resolvedTheme } = useTheme()
@@ -748,7 +748,7 @@ function MapTooltip({
             {children}
             <div
                 className={cn(
-                    "bg-foreground fill-foreground absolute z-50 size-2.5 rotate-45 rounded-[2px]",
+                    "bg-foreground fill-foreground absolute z-50 size-2.5 rotate-45 rounded-xs",
                     ARROW_POSITION_CLASSES[side]
                 )}
             />

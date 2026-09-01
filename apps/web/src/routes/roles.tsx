@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
-import { AlertCircle, Check, Plus, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, Info, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { authClient } from '../lib/auth-client';
@@ -20,6 +20,7 @@ import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
 
 export const Route = createFileRoute('/roles')({
     beforeLoad: async ({ context }) => {
@@ -83,7 +84,7 @@ function buildPermissionMatrix(roles: Role[] | undefined): PermissionMatrixRow[]
 
 function RolesPage() {
     const queryClient = useQueryClient();
-    const { can } = usePermissions();
+    const { can, isSuperAdmin } = usePermissions();
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const organizationId = activeOrganization?.id;
     const {
@@ -103,7 +104,14 @@ function RolesPage() {
         },
     });
 
+    function canEditRole(role: Role) {
+        if (role.isCustom) return can('ac', 'update');
+        if (role.name === 'admin') return isSuperAdmin;
+        return can('ac', 'update');
+    }
+
     const [showForm, setShowForm] = useState(false);
+    const [editTarget, setEditTarget] = useState<Role | null>(null);
     const [detailTarget, setDetailTarget] = useState<Role | null>(null);
     const permissionMatrix = useMemo(() => buildPermissionMatrix(roles), [roles]);
     const matrixRoles = roles ?? [];
@@ -128,6 +136,12 @@ function RolesPage() {
             <Dialog open={showForm} onOpenChange={setShowForm}>
                 <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                     <RoleForm onDone={() => setShowForm(false)} />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                    {editTarget && <RoleForm role={editTarget} onDone={() => setEditTarget(null)} />}
                 </DialogContent>
             </Dialog>
 
@@ -190,6 +204,7 @@ function RolesPage() {
                                             <TableHead>Tipo</TableHead>
                                             <TableHead>Estado</TableHead>
                                             <TableHead>Permisos</TableHead>
+                                            <TableHead className="text-center">Acciones</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
@@ -233,6 +248,36 @@ function RolesPage() {
                                                         <ShieldCheck className="size-3.5 text-muted-foreground" />
                                                         {countPermissions(role.permission)} permisos
                                                     </Button>
+                                                </TableCell>
+                                                <TableCell className="whitespace-nowrap text-center">
+                                                    {can('ac', 'update') &&
+                                                        (canEditRole(role) ? (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="size-7"
+                                                                onClick={() => setEditTarget(role)}
+                                                            >
+                                                                <Pencil className="size-3.5" />
+                                                            </Button>
+                                                        ) : (
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        className="size-7 cursor-not-allowed text-muted-foreground"
+                                                                    >
+                                                                        <Info className="size-3.5" />
+                                                                    </Button>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    Solo un superadministrador puede editar los
+                                                                    permisos del rol Administrador.
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        ))}
                                                 </TableCell>
                                             </MotionTableRow>
                                         ))}

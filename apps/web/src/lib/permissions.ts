@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
+import { resolveGrantedPermissions } from '@repo/shared';
 import { apiClient } from './api-client';
 import { authClient } from './auth-client';
 import { isSuperAdmin } from './roles';
@@ -32,16 +33,8 @@ export function activeMemberQueryOptions(organizationId: string | undefined) {
 }
 
 export function resolvePermissions(roles: Role[] | undefined, memberRole: string | undefined | null) {
-    const granted = new Set<string>();
-    if (!roles || !memberRole) return granted;
-    const roleNames = memberRole.split(',');
-    for (const role of roles) {
-        if (!roleNames.includes(role.name)) continue;
-        for (const [resource, actions] of Object.entries(role.permission ?? {})) {
-            for (const action of actions) granted.add(`${resource}:${action}`);
-        }
-    }
-    return granted;
+    if (!roles) return new Set<string>();
+    return resolveGrantedPermissions(roles, memberRole);
 }
 
 export function usePermissions() {

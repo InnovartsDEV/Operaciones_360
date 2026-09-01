@@ -14,6 +14,7 @@ import {
   clientRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
+import { getEffectiveRoles } from './role-permissions';
 
 async function autoAcceptInvitations(
   prisma: PrismaClient,
@@ -76,7 +77,7 @@ export function createAuth(
 ) {
   const webUrl = config.get<string>('WEB_URL') ?? 'http://localhost:5173';
 
-  return betterAuth({
+  const auth = betterAuth({
     secret: config.get<string>('BETTER_AUTH_SECRET'),
     baseURL: config.get<string>('BETTER_AUTH_URL'),
     basePath: '/api/auth',
@@ -239,6 +240,55 @@ export function createAuth(
       }),
     ],
   });
+
+  // Roles admin/member son de código (adminRole/memberRole), sin fila en
+  // organizationRole, así que el merge aditivo nativo de better-auth no
+  // puede reflejar overrides de permisos por organización (solo puede
+  // sumar, nunca quitar). Si una org tiene overrides, resolvemos el check
+  // nosotros mismos con el mismo criterio que better-auth (algún rol
+  // asignado autoriza el permiso completo). Sin overrides, comportamiento
+  // idéntico al nativo.
+  const nativeHasPermission = auth.api.hasPermission.bind(auth.api);
+  auth.api.hasPermission = (async (input) => {
+    const { body, headers } = input;
+    const session = await auth.api.getSession({ headers });
+    const organizationId =
+      body.organizationId ?? session?.session?.activeOrganizationId;
+    if (!session || !organizationId) return nativeHasPermission(input);
+
+    const overrides = await prisma.rolePermissionOverride.findMany({
+      where: { organizationId },
+    });
+    if (overrides.length === 0) return nativeHasPermission(input);
+
+    const member = await prisma.member.findUnique({
+      where: {
+        organizationId_userId: { organizationId, userId: session.user.id },
+      },
+    });
+    if (!member) return nativeHasPermission(input);
+
+    const requested = body.permissions ?? body.permission;
+    if (!requested) return nativeHasPermission(input);
+
+    const customRoles = await prisma.organizationRole.findMany({
+      where: { organizationId },
+    });
+    const effectiveRoles = await getEffectiveRoles(
+      prisma,
+      organizationId,
+      customRoles,
+    );
+    const roleNames = member.role.split(',').map((r) => r.trim());
+    const success = roleNames.some((name) => {
+      const effective = effectiveRoles.find((r) => r.name === name);
+      if (!effective) return false;
+      return ac.newRole(effective.permission).authorize(requested)?.success === true;
+    });
+    return { error: null, success };
+  }) as typeof auth.api.hasPermission;
+
+  return auth;
 }
 
 export type Auth = ReturnType<typeof createAuth>;

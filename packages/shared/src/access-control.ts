@@ -51,6 +51,22 @@ export const adminPermissions = {
     reports: ['read'],
 } as const;
 
+export function resolveGrantedPermissions(
+    roles: { name: string; permission: Record<string, string[]> | null }[],
+    memberRole: string | null | undefined,
+): Set<string> {
+    const granted = new Set<string>();
+    if (!memberRole) return granted;
+    const roleNames = memberRole.split(',');
+    for (const role of roles) {
+        if (!roleNames.includes(role.name)) continue;
+        for (const [resource, actions] of Object.entries(role.permission ?? {})) {
+            for (const action of actions) granted.add(`${resource}:${action}`);
+        }
+    }
+    return granted;
+}
+
 export const memberPermissions = {
     parameter: ['create'],
     parameterType: [],

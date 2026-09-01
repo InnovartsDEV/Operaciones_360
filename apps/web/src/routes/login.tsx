@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
 import { sessionQueryKey, sessionQueryOptions } from '../lib/session';
 import { isClient } from '../lib/roles';
+import { resolvePostLoginPath } from '../lib/organization';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Input } from '../components/ui/input';
@@ -45,7 +46,8 @@ function LoginPage() {
             await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
             const session = await queryClient.ensureQueryData(sessionQueryOptions());
             const isClientAccount = isClient(session?.user.role);
-            window.location.assign(redirect ?? (isClientAccount ? '/portal' : '/settings/security'));
+            const destination = isClientAccount ? '/portal' : await resolvePostLoginPath(queryClient);
+            window.location.assign(redirect ?? destination);
         },
     });
 

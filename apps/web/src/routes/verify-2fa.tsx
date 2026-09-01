@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
-import { sessionQueryKey } from '../lib/session';
+import { sessionQueryKey, sessionQueryOptions } from '../lib/session';
+import { isClient } from '../lib/roles';
+import { resolvePostLoginPath } from '../lib/organization';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Input } from '../components/ui/input';
@@ -17,7 +19,6 @@ export const Route = createFileRoute('/verify-2fa')({
 });
 
 function VerifyTwoFactorPage() {
-    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [code, setCode] = useState('');
     const [useBackupCode, setUseBackupCode] = useState(false);
@@ -31,7 +32,9 @@ function VerifyTwoFactorPage() {
         },
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-            await navigate({ to: '/settings/security' });
+            const session = await queryClient.ensureQueryData(sessionQueryOptions());
+            const destination = isClient(session?.user.role) ? '/portal' : await resolvePostLoginPath(queryClient);
+            window.location.assign(destination);
         },
     });
 
