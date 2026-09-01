@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ClientsModule } from '../clients/clients.module';
@@ -31,7 +31,7 @@ import { FolioService } from './application/folio.service';
 import { WASTE_REQUEST_REPOSITORY } from './domain/ports/waste-request.repository.port';
 import { WASTE_REQUEST_DOCUMENT_REPOSITORY } from './domain/ports/waste-request-document.repository.port';
 import { CARTERA_CHECK_PORT } from './domain/ports/cartera-check.port';
-import { ClientPortalModule } from '../client-portal/client-portal.module';
+import { ClientPortalProvisioningModule } from '../client-portal/client-portal-provisioning.module';
 
 @Module({
   imports: [
@@ -53,7 +53,7 @@ import { ClientPortalModule } from '../client-portal/client-portal.module';
       }),
     }),
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),
-    forwardRef(() => ClientPortalModule),
+    ClientPortalProvisioningModule,
     RouteSchedulingModule,
   ],
   controllers: [

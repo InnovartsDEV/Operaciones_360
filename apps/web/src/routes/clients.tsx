@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt } from 'lucide-react';
+import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -78,6 +78,7 @@ function ClientsPage() {
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
     const [tariffsTarget, setTariffsTarget] = useState<Client | null>(null);
     const [accountStatementTarget, setAccountStatementTarget] = useState<Client | null>(null);
+    const [inviteTarget, setInviteTarget] = useState<Client | null>(null);
 
     function startCreate() {
         setEditingClient(null);
@@ -106,6 +107,17 @@ function ClientsPage() {
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo sincronizar con Siesa.');
+        },
+    });
+
+    const invitePortal = useMutation({
+        mutationFn: (id: string) => apiClient.post<void>(`/api/clients/${id}/portal-access`, {}),
+        onSuccess: () => {
+            toast.success('Acceso al portal enviado.');
+            setInviteTarget(null);
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo enviar el acceso al portal.');
         },
     });
 
@@ -227,6 +239,16 @@ function ClientsPage() {
                                 <span className="sr-only">Editar</span>
                             </Button>
                         )}
+                        {can('client', 'invitePortal') && row.original.email && (
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => setInviteTarget(row.original)}
+                            >
+                                <Send />
+                                <span className="sr-only">Dar acceso al portal</span>
+                            </Button>
+                        )}
                         {/* {can('client', 'delete') && (
                             <Button
                                 variant="ghost"
@@ -336,6 +358,27 @@ function ClientsPage() {
                     )}
                 </SheetContent>
             </Sheet>
+
+            <AlertDialog open={!!inviteTarget} onOpenChange={(open) => !open && setInviteTarget(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Dar acceso al portal a {inviteTarget?.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Enviaremos un correo a {inviteTarget?.email} con el enlace para crear su
+                            contraseña y entrar al portal de clientes.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={invitePortal.isPending}
+                            onClick={() => inviteTarget && invitePortal.mutate(inviteTarget.id)}
+                        >
+                            {invitePortal.isPending ? 'Enviando…' : 'Dar acceso'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>

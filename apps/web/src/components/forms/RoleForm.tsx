@@ -33,6 +33,7 @@ export const ACTION_LABELS: Record<string, string> = {
     update: 'Actualizar',
     delete: 'Eliminar',
     toggleActive: 'Activar/desactivar',
+    invitePortal: 'Dar acceso al portal',
     read: 'Ver',
     assignMember: 'Asignar miembros',
     assignWasteType: 'Asignar tipo de residuo',

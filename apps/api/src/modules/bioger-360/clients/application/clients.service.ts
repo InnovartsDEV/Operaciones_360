@@ -11,6 +11,10 @@ import {
   type MemberRepositoryPort,
 } from '../../../members/domain/ports/member.repository.port';
 import {
+  CLIENT_PORTAL_PROVISIONING_PORT,
+  type ClientPortalProvisioningPort,
+} from '../../waste-requests/domain/ports/client-portal-provisioning.port';
+import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../domain/ports/client.repository.port';
@@ -24,6 +28,8 @@ export class ClientsService {
     private readonly clientRepository: ClientRepositoryPort,
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepository: MemberRepositoryPort,
+    @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
+    private readonly clientPortalProvisioning: ClientPortalProvisioningPort,
   ) {}
 
   async create(organizationId: string, dto: CreateClient) {
@@ -123,5 +129,18 @@ export class ClientsService {
   async setActive(id: string, organizationId: string, isActive: boolean) {
     await this.findOwned(id, organizationId);
     return this.clientRepository.update(id, { isActive });
+  }
+
+  async invitePortalAccess(id: string, organizationId: string) {
+    const client = await this.findOwned(id, organizationId);
+    if (!client.email) {
+      throw new BadRequestException('El cliente no tiene correo registrado.');
+    }
+    await this.clientPortalProvisioning.ensureAccountAndInvite(
+      organizationId,
+      client.id,
+      client.email,
+      client.name,
+    );
   }
 }

@@ -97,4 +97,14 @@ export class ClientsController {
       dto.isActive,
     );
   }
+
+  @Audited('Client')
+  @MemberHasPermission({ permissions: { client: ['invitePortal'] } })
+  @Post(':id/portal-access')
+  invitePortalAccess(@Session() session: UserSession, @Param('id') id: string) {
+    return this.clientsService.invitePortalAccess(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
 }
