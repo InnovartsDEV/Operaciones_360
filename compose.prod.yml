@@ -66,6 +66,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL}
+        VITE_CARTO_API_KEY: ${VITE_CARTO_API_KEY}
     restart: unless-stopped
     depends_on:
       - api

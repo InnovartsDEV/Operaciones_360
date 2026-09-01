@@ -259,10 +259,12 @@ function MapTileLayer({
     }
 
     const context = useContext(MapLayersContext)
-    const DEFAULT_URL =
-        "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"
-    const DEFAULT_DARK_URL =
-        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
+    const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY
+    const cartoApiKeyParam = cartoApiKey
+        ? `?key=${encodeURIComponent(cartoApiKey)}`
+        : ""
+    const DEFAULT_URL = `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png${cartoApiKeyParam}`
+    const DEFAULT_DARK_URL = `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png${cartoApiKeyParam}`
 
     const { resolvedTheme } = useTheme()
     const resolvedUrl =

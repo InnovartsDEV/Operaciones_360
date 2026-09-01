@@ -20,7 +20,9 @@ RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
 ARG VITE_API_URL=http://localhost:3000
+ARG VITE_CARTO_API_KEY
 ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_CARTO_API_KEY=$VITE_CARTO_API_KEY
 COPY . .
 RUN pnpm --filter @repo/shared build
 RUN pnpm --filter web build
