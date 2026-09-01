@@ -116,6 +116,11 @@ export type WasteRequestPrecheckResult = {
     } | null;
 };
 
+export type WasteRequestCarteraStatus = {
+    hasOverdue: boolean;
+    checkFailed: boolean;
+};
+
 export type WasteRequestDraftCreated = {
     id: string;
     token: string;

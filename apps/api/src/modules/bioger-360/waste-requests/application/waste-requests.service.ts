@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -800,6 +801,31 @@ export class WasteRequestsService {
     );
   }
 
+  private async resolveCartera(
+    organizationId: string,
+    clientId: string | null,
+  ): Promise<CarteraCheckResult | null> {
+    if (!clientId) return null;
+    const client = await this.clientRepository.findById(clientId);
+    if (!client?.documentNumber) return null;
+    return this.carteraCheckPort.check(organizationId, client.documentNumber);
+  }
+
+  async checkCarteraForScheduling(
+    id: string,
+    organizationId: string,
+  ): Promise<{ hasOverdue: boolean; checkFailed: boolean }> {
+    const wasteRequest = await this.findOne(id, organizationId);
+    const cartera = await this.resolveCartera(
+      organizationId,
+      wasteRequest.clientId,
+    );
+    return {
+      hasOverdue: cartera?.hasOverdue ?? false,
+      checkFailed: cartera?.checkFailed ?? false,
+    };
+  }
+
   async confirmScheduling(
     id: string,
     organizationId: string,
@@ -813,6 +839,16 @@ export class WasteRequestsService {
     ) {
       throw new BadRequestException(
         'Solo aplica a solicitudes programadas pendientes de confirmación.',
+      );
+    }
+
+    const cartera = await this.resolveCartera(
+      organizationId,
+      wasteRequest.clientId,
+    );
+    if (cartera?.hasOverdue) {
+      throw new ConflictException(
+        'Cliente con cartera pendiente en Siesa. No se puede programar el servicio.',
       );
     }
 

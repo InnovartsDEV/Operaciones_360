@@ -1,6 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Driver, ScheduleWasteRequest, VehicleAvailability, WasteRequest } from '@repo/shared';
+import type {
+    Driver,
+    ScheduleWasteRequest,
+    VehicleAvailability,
+    WasteRequest,
+    WasteRequestCarteraStatus,
+} from '@repo/shared';
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
@@ -78,8 +84,30 @@ export function WasteRequestScheduleForm({
     const availability = availabilityQuery.data;
     const timeConflict = availability?.timeConflict ?? null;
 
+    const carteraQuery = useQuery({
+        queryKey: ['waste-request-cartera-status', wasteRequest.id],
+        queryFn: () =>
+            apiClient.get<WasteRequestCarteraStatus>(
+                `/api/waste-requests/${wasteRequest.id}/cartera-status`,
+            ),
+    });
+    const carteraHasOverdue = carteraQuery.data?.hasOverdue ?? false;
+
+    useEffect(() => {
+        if (carteraQuery.data?.hasOverdue) {
+            toast.warning(
+                'Cliente con cartera pendiente en Siesa. No se puede programar el servicio.',
+            );
+        }
+    }, [carteraQuery.data?.hasOverdue]);
+
     const isValid =
-        !!vehicleId && !!driverName.trim() && !!pickupDate && !!pickupTime && !timeConflict;
+        !!vehicleId &&
+        !!driverName.trim() &&
+        !!pickupDate &&
+        !!pickupTime &&
+        !timeConflict &&
+        !carteraHasOverdue;
 
     const save = useMutation({
         mutationFn: () => {
@@ -127,6 +155,14 @@ export function WasteRequestScheduleForm({
                         <AlertCircle />
                         <AlertDescription>
                             {(save.error as ApiError).message ?? 'No se pudo confirmar la programación.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {carteraHasOverdue && (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertDescription>
+                            Cliente con cartera pendiente en Siesa. No se puede programar el servicio.
                         </AlertDescription>
                     </Alert>
                 )}
