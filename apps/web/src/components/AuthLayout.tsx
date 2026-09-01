@@ -19,8 +19,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 <div className="flex h-full w-full flex-col items-center justify-between px-10">
                     <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center">
                         <motion.img
-                            src="/Logo.png"
-                            alt="OPERATIONS 360"
+                            src="/Logo-bioger.png"
+                            alt="BIOGER"
                             className="h-60 w-auto max-w-full object-contain"
                             initial={{ opacity: 0, scale: 0.96 }}
                             animate={{ opacity: 1, scale: 1 }}
