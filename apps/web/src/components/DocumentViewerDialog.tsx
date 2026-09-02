@@ -1,7 +1,15 @@
-import DocViewer, { DocViewerRenderers, type FileLoaderFunction, type IDocument } from '@cyntler/react-doc-viewer';
+import DocViewer, {
+    DocViewerRenderers,
+    MSDocRenderer,
+    type DocRenderer,
+    type DocRendererProps,
+    type FileLoaderFunction,
+    type IDocument,
+} from '@cyntler/react-doc-viewer';
 import '@cyntler/react-doc-viewer/dist/index.css';
+import { renderAsync } from 'docx-preview';
 import { AlertCircle, Download } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 
 const documentLoadErrors = new Map<string, string>();
@@ -48,10 +56,6 @@ const authenticatedFileLoader: FileLoaderFunction = ({ documentURI, signal, file
         });
 };
 
-for (const renderer of DocViewerRenderers) {
-    renderer.fileLoader = authenticatedFileLoader;
-}
-
 function DocumentLoadErrorFallback({ document, fileName, message }: { document?: IDocument; fileName?: string; message: string }) {
     return (
         <div className="flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground">
@@ -74,6 +78,69 @@ function DocumentLoadErrorFallback({ document, fileName, message }: { document?:
             )}
         </div>
     );
+}
+
+const DocxRenderer: DocRenderer = ({ mainState: { currentDocument } }: DocRendererProps) => {
+    const styleContainerRef = useRef<HTMLDivElement>(null);
+    const bodyContainerRef = useRef<HTMLDivElement>(null);
+    const [status, setStatus] = useState<'loading' | 'error' | 'success'>('loading');
+    const [errorMessage, setErrorMessage] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+        setStatus('loading');
+
+        async function run() {
+            if (!currentDocument || typeof currentDocument.fileData !== 'string') return;
+            if (styleContainerRef.current) styleContainerRef.current.innerHTML = '';
+            if (bodyContainerRef.current) bodyContainerRef.current.innerHTML = '';
+            try {
+                const blob = await fetch(currentDocument.fileData).then((res) => res.blob());
+                if (cancelled || !bodyContainerRef.current) return;
+                await renderAsync(blob, bodyContainerRef.current, styleContainerRef.current ?? undefined, {
+                    className: 'docx',
+                    inWrapper: true,
+                    breakPages: true,
+                    ignoreLastRenderedPageBreak: true,
+                });
+                if (cancelled) return;
+                setStatus('success');
+            } catch (error) {
+                if (cancelled) return;
+                const message = error instanceof Error ? error.message : 'Error desconocido';
+                if (currentDocument) setDocumentLoadError(currentDocument.uri, message);
+                setErrorMessage(message);
+                setStatus('error');
+            }
+        }
+
+        run();
+        return () => {
+            cancelled = true;
+        };
+    }, [currentDocument?.uri, currentDocument?.fileData]);
+
+    if (status === 'error') {
+        return <DocumentLoadErrorFallback document={currentDocument} fileName={currentDocument?.fileName} message={errorMessage} />;
+    }
+
+    return (
+        <div className="relative min-h-full">
+            {status === 'loading' && (
+                <div className="flex items-center justify-center p-10 text-sm text-muted-foreground">Cargando documento…</div>
+            )}
+            <div ref={styleContainerRef} />
+            <div ref={bodyContainerRef} className={status === 'success' ? 'mx-auto max-w-4xl px-4 py-6' : 'hidden'} />
+        </div>
+    );
+};
+DocxRenderer.fileTypes = ['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+DocxRenderer.weight = 1;
+
+const pluginRenderers = [...DocViewerRenderers.filter((renderer) => renderer !== MSDocRenderer), DocxRenderer];
+
+for (const renderer of pluginRenderers) {
+    renderer.fileLoader = authenticatedFileLoader;
 }
 
 function LoadingOrErrorRenderer({ document, fileName }: { document?: IDocument; fileName?: string }) {
@@ -122,7 +189,7 @@ export function DocumentViewerDialog({
                     {open && (
                         <DocViewer
                             documents={documents}
-                            pluginRenderers={DocViewerRenderers}
+                            pluginRenderers={pluginRenderers}
                             config={{
                                 header: { disableHeader: true, disableFileName: true },
                                 noRenderer: { overrideComponent: NoRendererFallback },
