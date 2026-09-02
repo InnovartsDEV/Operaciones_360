@@ -1,10 +1,11 @@
-import { memo } from 'react';
-import { Banknote, CreditCard, Download } from 'lucide-react';
+import { memo, useState } from 'react';
+import { Banknote, CreditCard, Eye } from 'lucide-react';
 import { Checkbox } from '../../ui/checkbox';
 import type { StepProps } from '../types';
 import { cn } from '../../../lib/utils';
 import { formatDownloadUrl } from '../../../lib/parameter-attributes';
 import { WizardSection } from '../WizardSection';
+import { DocumentViewerDialog } from '../../DocumentViewerDialog';
 
 const PAYMENT_TERMS = [
     {
@@ -26,10 +27,12 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
     setForm,
     catalogs,
 }: StepProps) {
+    const [viewingDocumentId, setViewingDocumentId] = useState<string | null>(null);
     const policyDocuments = catalogs.dataPolicy.filter((p) => {
         const url = p.attributes?.url;
         return typeof url === 'string' && url.length > 0;
     });
+    const viewingDocument = policyDocuments.find((doc) => doc.id === viewingDocumentId) ?? null;
 
     const creditStudyRequired = form.paymentTerms !== 'CONTADO';
 
@@ -126,16 +129,17 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                             <ul className="mt-1 flex flex-col gap-1">
                                 {policyDocuments.map((doc) => (
                                     <li key={doc.id}>
-                                        <a
-                                            href={formatDownloadUrl(doc.id)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            onClick={(e) => e.stopPropagation()}
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setViewingDocumentId(doc.id);
+                                            }}
                                             className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-2 hover:underline"
                                         >
-                                            <Download className="size-3 shrink-0" />
+                                            <Eye className="size-3 shrink-0" />
                                             {doc.name}
-                                        </a>
+                                        </button>
                                     </li>
                                 ))}
                             </ul>
@@ -143,6 +147,22 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                     </div>
                 </label>
             </WizardSection>
+
+            <DocumentViewerDialog
+                open={viewingDocument !== null}
+                onOpenChange={(open) => !open && setViewingDocumentId(null)}
+                documents={
+                    viewingDocument
+                        ? [
+                              {
+                                  uri: formatDownloadUrl(viewingDocument.id),
+                                  fileType: String(viewingDocument.attributes?.url ?? '').split('.').pop(),
+                                  fileName: viewingDocument.name,
+                              },
+                          ]
+                        : []
+                }
+            />
         </div>
     );
 });
