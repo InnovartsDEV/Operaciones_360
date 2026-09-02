@@ -883,7 +883,59 @@ function WasteRequestsTable({
         wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && can('wasteRequest', 'update');
 
     const columns = useMemo<ColumnDef<WasteRequest>[]>(() => {
-        return [
+        return [{
+                id: 'actions',
+                header: 'Acciones',
+                cell: ({ row }) => (
+                    <div className="flex justify-center">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon-sm">
+                                    <MoreHorizontal />
+                                    <span className="sr-only">Acciones</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {canConfirmScheduling(row.original) && (
+                                    <DropdownMenuItem onSelect={() => onSchedule(row.original)}>
+                                        <CalendarCheck />
+                                        Programar
+                                    </DropdownMenuItem>
+                                )}
+                                {can('wasteRequest', 'read') && (
+                                    <DropdownMenuItem onSelect={() => onOpenDetail(row.original)}>
+                                        <Eye />
+                                        Detalles
+                                    </DropdownMenuItem>
+                                )}
+                                {can('wasteRequest', 'assignMember') && (
+                                    <DropdownMenuItem onSelect={() => onAssign(row.original)}>
+                                        <UserRound />
+                                        Asignar
+                                    </DropdownMenuItem>
+                                )}
+                                {canChangeStatus(row.original) && (
+                                    <DropdownMenuItem onSelect={() => onChangeStatus(row.original)}>
+                                        <CheckCircle2 />
+                                        Estado
+                                    </DropdownMenuItem>
+                                )}
+                                {canEditWasteRequest(row.original) && (
+                                    <DropdownMenuItem asChild>
+                                        <Link
+                                            to="/waste-requests/$id/edit"
+                                            params={{ id: row.original.id }}
+                                        >
+                                            <Pencil />
+                                            Editar
+                                        </Link>
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                ),
+            },
             {
                 accessorKey: 'folio',
                 header: 'ID Solicitud',
@@ -963,59 +1015,7 @@ function WasteRequestsTable({
                 header: 'Fecha de solicitud',
                 cell: ({ row }) => new Date(row.original.submittedAt).toLocaleDateString('es-CO'),
             },
-            {
-                id: 'actions',
-                header: 'Acciones',
-                cell: ({ row }) => (
-                    <div className="flex justify-center">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-sm">
-                                    <MoreHorizontal />
-                                    <span className="sr-only">Acciones</span>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                {canConfirmScheduling(row.original) && (
-                                    <DropdownMenuItem onSelect={() => onSchedule(row.original)}>
-                                        <CalendarCheck />
-                                        Programar
-                                    </DropdownMenuItem>
-                                )}
-                                {can('wasteRequest', 'read') && (
-                                    <DropdownMenuItem onSelect={() => onOpenDetail(row.original)}>
-                                        <Eye />
-                                        Detalles
-                                    </DropdownMenuItem>
-                                )}
-                                {can('wasteRequest', 'assignMember') && (
-                                    <DropdownMenuItem onSelect={() => onAssign(row.original)}>
-                                        <UserRound />
-                                        Asignar
-                                    </DropdownMenuItem>
-                                )}
-                                {canChangeStatus(row.original) && (
-                                    <DropdownMenuItem onSelect={() => onChangeStatus(row.original)}>
-                                        <CheckCircle2 />
-                                        Estado
-                                    </DropdownMenuItem>
-                                )}
-                                {canEditWasteRequest(row.original) && (
-                                    <DropdownMenuItem asChild>
-                                        <Link
-                                            to="/waste-requests/$id/edit"
-                                            params={{ id: row.original.id }}
-                                        >
-                                            <Pencil />
-                                            Editar
-                                        </Link>
-                                    </DropdownMenuItem>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                ),
-            },
+            
         ];
     }, [
         can,

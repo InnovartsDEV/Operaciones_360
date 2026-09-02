@@ -30,6 +30,14 @@ export class PrismaWasteRequestDocumentRepository implements WasteRequestDocumen
     });
   }
 
+  findByWasteRequestIds(wasteRequestIds: string[]) {
+    if (wasteRequestIds.length === 0) return Promise.resolve([]);
+    return this.prisma.wasteRequestDocument.findMany({
+      where: { wasteRequestId: { in: wasteRequestIds } },
+      orderBy: { uploadedAt: 'asc' },
+    });
+  }
+
   findByDraft(draftId: string) {
     return this.prisma.wasteRequestDocument.findMany({
       where: { draftId },

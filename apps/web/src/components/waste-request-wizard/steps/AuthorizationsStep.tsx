@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Banknote, CreditCard } from 'lucide-react';
 import { Checkbox } from '../../ui/checkbox';
 import type { StepProps } from '../types';
@@ -19,7 +20,11 @@ const PAYMENT_TERMS = [
     },
 ] as const;
 
-export function AuthorizationsStep({ form, setForm, catalogs }: StepProps) {
+export const AuthorizationsStep = memo(function AuthorizationsStep({
+    form,
+    setForm,
+    catalogs,
+}: StepProps) {
     const policyUrl = catalogs.dataPolicy.find((p) => {
         const url = p.attributes?.url;
         return typeof url === 'string' && url.length > 0;
@@ -134,4 +139,4 @@ export function AuthorizationsStep({ form, setForm, catalogs }: StepProps) {
             </WizardSection>
         </div>
     );
-}
+});

@@ -22,7 +22,7 @@ import { AuthorizationsStep } from './steps/AuthorizationsStep';
 import { DocumentsStep } from './DocumentsStep';
 import { Confirmation } from './Confirmation';
 import { FormTemplatesPanel } from './FormTemplatesPanel';
-import { useWasteRequestWizard } from './useWasteRequestWizard';
+import { useWasteRequestWizard, emptyWasteRequestForm } from './useWasteRequestWizard';
 import { useWasteRequestPrecheck } from './useWasteRequestPrecheck';
 import { useWasteRequestDraft } from './useWasteRequestDraft';
 import type { Catalogs, WizardStepId, WizardTransport } from './types';
@@ -50,18 +50,18 @@ export function WasteRequestWizard({
     showPricing?: boolean;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
-    const [documentNumber, setDocumentNumber] = useState('');
+    const [form, setForm] = useState<CreateWasteRequest>(emptyWasteRequestForm);
+
+    const documentNumber = form.requesterDocumentNumber;
 
     const precheck = useWasteRequestPrecheck(documentNumber, transport.onPrecheck);
 
     const {
-        setForm: setWizardForm,
         stepId,
         stepIndex,
         stepIds,
         stepMeta,
         stepLabel,
-        form,
         canAdvance: stepCanAdvance,
         missingFields: stepMissingFields,
         next,
@@ -69,26 +69,14 @@ export function WasteRequestWizard({
         goTo,
         isLastStep,
     } = useWasteRequestWizard(
+        form,
+        setForm,
         catalogs,
         precheck.result,
         precheck.isChecking,
     );
 
     const [showValidation, setShowValidation] = useState(false);
-
-    const setForm = useCallback(
-        (
-            next: CreateWasteRequest | ((prev: CreateWasteRequest) => CreateWasteRequest),
-        ) => {
-            if (typeof next === 'function') {
-                setWizardForm(next);
-                return;
-            }
-            setWizardForm(next);
-            setDocumentNumber(next.requesterDocumentNumber);
-        },
-        [setWizardForm],
-    );
 
     const requestedWasteTypeIds = useMemo(
         () =>
@@ -98,23 +86,26 @@ export function WasteRequestWizard({
         [stepId, documentNumber, form.items],
     );
 
-    const catalogQueries = useQueries({
+    const { byWasteType: catalogsByWasteType, isPending: isCatalogLoading } = useQueries({
         queries: requestedWasteTypeIds.map((wasteTypeId) => ({
             queryKey: ['waste-type-catalog', documentNumber, wasteTypeId],
             queryFn: () =>
                 transport.onCatalogByWasteType(wasteTypeId, documentNumber),
             staleTime: 60_000,
+            refetchOnWindowFocus: false,
         })),
+        combine: (results) => {
+            const byWasteType: Record<string, WasteTypeCatalog> = {};
+            requestedWasteTypeIds.forEach((id, index) => {
+                const data = results[index]?.data;
+                if (data) byWasteType[id] = data;
+            });
+            return {
+                byWasteType,
+                isPending: results.some((r) => r.isPending),
+            };
+        },
     });
-
-    const catalogsByWasteType = useMemo(() => {
-        const map: Record<string, WasteTypeCatalog> = {};
-        requestedWasteTypeIds.forEach((id, index) => {
-            const data = catalogQueries[index]?.data;
-            if (data) map[id] = data;
-        });
-        return map;
-    }, [requestedWasteTypeIds, catalogQueries]);
 
     const [appliedCatalogs, setAppliedCatalogs] = useState<
         Record<string, WasteTypeCatalog>
@@ -193,40 +184,35 @@ export function WasteRequestWizard({
         },
     });
 
-    const steps: StepperStep[] = stepIds.map((id, index) => ({
-        label: stepLabel(id),
-        state:
-            index < stepIndex ? 'completed' : index === stepIndex ? 'active' : 'pending',
-        onClick:
-            index < stepIndex
-                ? () => {
-                      setShowValidation(false);
-                      goTo(index);
-                  }
-                : undefined,
-    }));
+    const steps: StepperStep[] = useMemo(
+        () =>
+            stepIds.map((id, index) => ({
+                label: stepLabel(id),
+                state:
+                    index < stepIndex ? 'completed' : index === stepIndex ? 'active' : 'pending',
+                onClick:
+                    index < stepIndex
+                        ? () => {
+                              setShowValidation(false);
+                              goTo(index);
+                          }
+                        : undefined,
+            })),
+        [stepIds, stepLabel, stepIndex, goTo],
+    );
 
     const progress = Math.round((stepIndex / Math.max(1, stepIds.length - 1)) * 100);
     const StepIcon = STEP_ICONS[stepId];
 
-    if (createdRequest && chrome === 'standalone') {
-        return (
-            <StepChrome chrome={chrome} title="Solicitud registrada">
-                <Confirmation wasteRequest={createdRequest} />
-                {doneLabel && (
-                    <div className="flex justify-center">
-                        <Button onClick={onDone}>{doneLabel}</Button>
-                    </div>
-                )}
-            </StepChrome>
-        );
-    }
-
-    const requiredDocs = catalogs.requiredDocument.filter((p) =>
-        requiredDocumentCodes.has(p.code),
+    const requiredDocs = useMemo(
+        () => catalogs.requiredDocument.filter((p) => requiredDocumentCodes.has(p.code)),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
     );
-    const supportDocs = catalogs.requiredDocument.filter(
-        (p) => !requiredDocumentCodes.has(p.code),
+    const supportDocs = useMemo(
+        () => catalogs.requiredDocument.filter((p) => !requiredDocumentCodes.has(p.code)),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
     );
 
     const documentsMissingFields =
@@ -241,26 +227,39 @@ export function WasteRequestWizard({
 
     const missingFields = stepId === 'documents' ? documentsMissingFields : stepMissingFields;
 
-    function handleNext() {
+    const handleNext = useCallback(() => {
         if (!canAdvance) {
             setShowValidation(true);
             return;
         }
         setShowValidation(false);
         next();
-    }
+    }, [canAdvance, next]);
 
-    function handleBack() {
+    const handleBack = useCallback(() => {
         setShowValidation(false);
         back();
-    }
+    }, [back]);
 
-    function handleSubmit() {
+    const handleSubmit = useCallback(() => {
         if (!canAdvance) {
             setShowValidation(true);
             return;
         }
         submit.mutate();
+    }, [canAdvance, submit]);
+
+    if (createdRequest && chrome === 'standalone') {
+        return (
+            <StepChrome chrome={chrome} title="Solicitud registrada">
+                <Confirmation wasteRequest={createdRequest} />
+                {doneLabel && (
+                    <div className="flex justify-center">
+                        <Button onClick={onDone}>{doneLabel}</Button>
+                    </div>
+                )}
+            </StepChrome>
+        );
     }
 
     return (
@@ -354,7 +353,7 @@ export function WasteRequestWizard({
                         catalogs={catalogs}
                         tariffs={precheck.result?.tariffs ?? []}
                         catalogsByWasteType={catalogsByWasteType}
-                        isCatalogLoading={catalogQueries.some((q) => q.isPending)}
+                        isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}
                     />
                 )}

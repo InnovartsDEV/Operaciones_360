@@ -32,14 +32,19 @@ export async function getRoleOverrides(
   );
 }
 
-export type EffectiveRole = { name: string; permission: Record<string, string[]> };
+export type EffectiveRole = {
+  name: string;
+  permission: Record<string, string[]>;
+};
 
 export async function getEffectiveRoles(
   prisma: PrismaClient,
   organizationId: string,
   customRoles: { role: string; permission: string }[],
+  preloadedOverrides?: Map<BuiltInRoleName, Record<string, string[]>>,
 ): Promise<EffectiveRole[]> {
-  const overrides = await getRoleOverrides(prisma, organizationId);
+  const overrides =
+    preloadedOverrides ?? (await getRoleOverrides(prisma, organizationId));
   const builtIn: EffectiveRole[] = BUILT_IN_ROLE_NAMES.map((name) => ({
     name,
     permission: overrides.get(name) ?? baseBuiltInPermission(name),

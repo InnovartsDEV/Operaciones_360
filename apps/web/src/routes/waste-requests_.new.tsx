@@ -3,11 +3,13 @@ import { ClipboardList } from 'lucide-react';
 import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { WasteRequestForm } from '../components/forms/WasteRequestForm';
+import { prefetchWasteRequestCatalogs } from '../lib/waste-request-catalogs';
 
 export const Route = createFileRoute('/waste-requests_/new')({
     beforeLoad: async ({ context }) => {
         await requirePermission(context.queryClient, 'wasteRequest', 'create');
     },
+    loader: ({ context }) => prefetchWasteRequestCatalogs(context.queryClient),
     component: NewWasteRequestPage,
 });
 

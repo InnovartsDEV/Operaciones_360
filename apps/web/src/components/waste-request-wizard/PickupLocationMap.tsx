@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useMap } from 'react-leaflet';
 import type L from 'leaflet';
 import { Loader2, MapPin, MapPinIcon, Search } from 'lucide-react';
@@ -12,6 +12,10 @@ const SEARCH_DEBOUNCE_MS = 1000;
 const MIN_QUERY_LENGTH = 5;
 
 type NominatimAddress = {
+    road?: string;
+    house_number?: string;
+    neighbourhood?: string;
+    suburb?: string;
     city?: string;
     town?: string;
     village?: string;
@@ -29,7 +33,15 @@ type NominatimResult = {
 export type PickupLocationGuess = {
     department?: string;
     city?: string;
+    address?: string;
 };
+
+function formatStreetAddress(address: NominatimAddress | undefined, fallback: string): string {
+    if (address?.road) {
+        return address.house_number ? `${address.road} ${address.house_number}` : address.road;
+    }
+    return fallback;
+}
 
 type PickupLocationMapProps = {
     lat: number | null;
@@ -81,19 +93,72 @@ function DraggableLocationMarker({
     );
 }
 
-export function PickupLocationMap({ lat, lng, onChange, onAddressGuess }: PickupLocationMapProps) {
+export const PickupLocationMap = memo(function PickupLocationMap({
+    lat,
+    lng,
+    onChange,
+    onAddressGuess,
+}: PickupLocationMapProps) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<NominatimResult[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [searchError, setSearchError] = useState<string | null>(null);
+    const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
+    const skipNextReverseGeocode = useRef(false);
+    const onAddressGuessRef = useRef(onAddressGuess);
+    useEffect(() => {
+        onAddressGuessRef.current = onAddressGuess;
+    }, [onAddressGuess]);
+
+    useEffect(() => {
+        if (lat === null || lng === null) return;
+        if (skipNextReverseGeocode.current) {
+            skipNextReverseGeocode.current = false;
+            return;
+        }
+        const controller = new AbortController();
+        const timeout = setTimeout(() => {
+            setIsReverseGeocoding(true);
+            const params = new URLSearchParams({
+                lat: String(lat),
+                lon: String(lng),
+                format: 'json',
+                addressdetails: '1',
+            });
+            fetch(`https://nominatim.openstreetmap.org/reverse?${params.toString()}`, {
+                signal: controller.signal,
+            })
+                .then((res) => {
+                    if (!res.ok) throw new Error('reverse_geocode_failed');
+                    return res.json() as Promise<NominatimResult>;
+                })
+                .then((result) => {
+                    onAddressGuessRef.current?.({
+                        department: result.address?.state,
+                        city:
+                            result.address?.city ??
+                            result.address?.town ??
+                            result.address?.village ??
+                            result.address?.municipality,
+                        address: formatStreetAddress(result.address, result.display_name),
+                    });
+                })
+                .catch(() => {})
+                .finally(() => setIsReverseGeocoding(false));
+        }, SEARCH_DEBOUNCE_MS);
+        return () => {
+            clearTimeout(timeout);
+            controller.abort();
+        };
+    }, [lat, lng]);
 
     useEffect(() => {
         if (query.trim().length < MIN_QUERY_LENGTH) {
             setResults([]);
             return;
         }
+        const controller = new AbortController();
         const timeout = setTimeout(() => {
-            const controller = new AbortController();
             setIsSearching(true);
             setSearchError(null);
             const params = new URLSearchParams({
@@ -119,12 +184,16 @@ export function PickupLocationMap({ lat, lng, onChange, onAddressGuess }: Pickup
                 })
                 .finally(() => setIsSearching(false));
         }, SEARCH_DEBOUNCE_MS);
-        return () => clearTimeout(timeout);
+        return () => {
+            clearTimeout(timeout);
+            controller.abort();
+        };
     }, [query]);
 
     function selectResult(result: NominatimResult) {
         const nextLat = Number(result.lat);
         const nextLng = Number(result.lon);
+        skipNextReverseGeocode.current = true;
         onChange({ lat: nextLat, lng: nextLng });
         onAddressGuess?.({
             department: result.address?.state,
@@ -133,6 +202,7 @@ export function PickupLocationMap({ lat, lng, onChange, onAddressGuess }: Pickup
                 result.address?.town ??
                 result.address?.village ??
                 result.address?.municipality,
+            address: formatStreetAddress(result.address, result.display_name),
         });
         setResults([]);
         setQuery(result.display_name);
@@ -187,9 +257,12 @@ export function PickupLocationMap({ lat, lng, onChange, onAddressGuess }: Pickup
                     )}
                 </Map>
             </div>
-            <p className="text-xs text-muted-foreground">
-                La ubicación es aproximada — arrastra el pin para ajustarla con precisión.
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {isReverseGeocoding && <Loader2 className="size-3 animate-spin" />}
+                {isReverseGeocoding
+                    ? 'Buscando la dirección de esta ubicación…'
+                    : 'La ubicación es aproximada — arrastra el pin para ajustarla con precisión.'}
             </p>
         </div>
     );
-}
+});

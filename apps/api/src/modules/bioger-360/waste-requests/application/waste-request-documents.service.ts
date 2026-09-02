@@ -43,15 +43,15 @@ export class WasteRequestDocumentsService {
       if (!documentKind?.trim()) {
         throw new BadRequestException('documentKind es obligatorio.');
       }
-      await this.wasteRequestsService.assertCanManage(
-        wasteRequestId,
-        organizationId,
-        actorUserId,
-      );
-      await this.catalogsService.assertDocumentKind(
-        organizationId,
-        documentKind,
-      );
+      const [, catalogs] = await Promise.all([
+        this.wasteRequestsService.assertCanManage(
+          wasteRequestId,
+          organizationId,
+          actorUserId,
+        ),
+        this.catalogsService.forOrganization(organizationId),
+      ]);
+      this.catalogsService.assertDocumentKind(catalogs, documentKind);
       if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
         throw new BadRequestException(
           `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
@@ -121,16 +121,16 @@ export class WasteRequestDocumentsService {
       if (!documentKind?.trim()) {
         throw new BadRequestException('documentKind es obligatorio.');
       }
-      await this.draftsService.requireUsable(
-        draftId,
-        organizationId,
-        channel,
-        token,
-      );
-      await this.catalogsService.assertDocumentKind(
-        organizationId,
-        documentKind,
-      );
+      const [, catalogs] = await Promise.all([
+        this.draftsService.requireUsable(
+          draftId,
+          organizationId,
+          channel,
+          token,
+        ),
+        this.catalogsService.forOrganization(organizationId),
+      ]);
+      this.catalogsService.assertDocumentKind(catalogs, documentKind);
       if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
         throw new BadRequestException(
           `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,

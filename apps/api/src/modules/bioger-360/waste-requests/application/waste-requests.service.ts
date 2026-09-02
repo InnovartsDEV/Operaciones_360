@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { WasteRequestStatus } from '@prisma/client';
@@ -47,7 +48,10 @@ import {
   type ClientPortalProvisioningPort,
 } from '../domain/ports/client-portal-provisioning.port';
 import { toCsv } from '../../../../common/csv/to-csv';
-import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
+import {
+  WasteRequestCatalogsService,
+  type WasteRequestCatalogs,
+} from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
 import { TariffsService } from '../../tariffs/application/tariffs.service';
@@ -99,6 +103,8 @@ const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = [
 
 @Injectable()
 export class WasteRequestsService {
+  private readonly logger = new Logger(WasteRequestsService.name);
+
   constructor(
     @Inject(WASTE_REQUEST_REPOSITORY)
     private readonly wasteRequestRepository: WasteRequestRepositoryPort,
@@ -127,22 +133,20 @@ export class WasteRequestsService {
     documentNumber: string,
     channel: 'PUBLIC' | 'INTERNAL',
   ): Promise<WasteRequestPrecheckResult> {
-    const cartera = await this.carteraCheckPort.check(
-      organizationId,
-      documentNumber,
-    );
-    const requiredDocumentCodes = await this.resolveRequiredDocumentCodes(
-      organizationId,
+    const [cartera, catalogs] = await Promise.all([
+      this.carteraCheckPort.check(organizationId, documentNumber),
+      this.catalogsService.forOrganization(organizationId),
+    ]);
+    const requiredDocumentCodes = this.resolveRequiredDocumentCodes(
+      catalogs,
       cartera,
     );
-    const tariffs = await this.tariffsService.findSelectable(
-      organizationId,
-      cartera.clientId,
-    );
-    const existingClient =
+    const [tariffs, existingClient] = await Promise.all([
+      this.tariffsService.findSelectable(organizationId, cartera.clientId),
       channel === 'INTERNAL' && cartera.clientId
-        ? await this.clientRepository.findById(cartera.clientId)
-        : null;
+        ? this.clientRepository.findById(cartera.clientId)
+        : Promise.resolve(null),
+    ]);
     return {
       isNewClient: !cartera.found,
       hasOverdue: cartera.hasOverdue,
@@ -211,11 +215,12 @@ export class WasteRequestsService {
     dto: CreateWasteRequest,
     actorUserId: string | null = null,
   ) {
-    await this.assertRutRule(organizationId, dto);
-    const cartera = await this.carteraCheckPort.check(
-      organizationId,
-      dto.requesterDocumentNumber,
-    );
+    const [cartera, catalogs, assignedMemberId] = await Promise.all([
+      this.carteraCheckPort.check(organizationId, dto.requesterDocumentNumber),
+      this.catalogsService.forOrganization(organizationId),
+      this.resolveAutoAssignMemberId(organizationId, actorUserId),
+    ]);
+    this.assertRutRule(catalogs, dto);
     if (!cartera.found) {
       throw new BadRequestException(
         'Cliente nuevo: use el flujo de borrador con documentos obligatorios.',
@@ -226,10 +231,6 @@ export class WasteRequestsService {
         'Debe cargar el archivo del RUT: use el flujo de borrador con documentos.',
       );
     }
-    const assignedMemberId = await this.resolveAutoAssignMemberId(
-      organizationId,
-      actorUserId,
-    );
     return this.persist(
       organizationId,
       channel,
@@ -248,7 +249,6 @@ export class WasteRequestsService {
     token?: string | null,
     actorUserId: string | null = null,
   ) {
-    await this.assertRutRule(organizationId, dto);
     const draft = await this.draftsService.requireUsable(
       draftId,
       organizationId,
@@ -256,13 +256,15 @@ export class WasteRequestsService {
       token,
     );
 
-    const cartera = await this.carteraCheckPort.check(
-      organizationId,
-      dto.requesterDocumentNumber,
-    );
+    const [cartera, catalogs, assignedMemberId] = await Promise.all([
+      this.carteraCheckPort.check(organizationId, dto.requesterDocumentNumber),
+      this.catalogsService.forOrganization(organizationId),
+      this.resolveAutoAssignMemberId(organizationId, actorUserId),
+    ]);
+    this.assertRutRule(catalogs, dto);
 
     const required = new Set<string>(
-      await this.resolveRequiredDocumentCodes(organizationId, cartera),
+      this.resolveRequiredDocumentCodes(catalogs, cartera),
     );
     if (dto.requesterRut?.trim()) {
       required.add(RUT_DOCUMENT_CODE);
@@ -278,10 +280,6 @@ export class WasteRequestsService {
       }
     }
 
-    const assignedMemberId = await this.resolveAutoAssignMemberId(
-      organizationId,
-      actorUserId,
-    );
     return this.persist(
       organizationId,
       channel,
@@ -318,7 +316,8 @@ export class WasteRequestsService {
     dto: UpdateWasteRequest,
     actorUserId: string,
   ): Promise<WasteRequest> {
-    await this.assertRutRule(organizationId, dto);
+    const catalogs = await this.catalogsService.forOrganization(organizationId);
+    this.assertRutRule(catalogs, dto);
 
     const existing = await this.assertCanManage(
       id,
@@ -326,40 +325,11 @@ export class WasteRequestsService {
       actorUserId,
     );
 
-    const items: WasteRequestItemToCreate[] = [];
-    for (const item of dto.items) {
-      const tariffValue = await this.resolveTariffValue(
-        organizationId,
-        existing.clientId,
-        item.tariffId,
-        item.treatmentId,
-        item.approximateQuantity,
-        item.manualTrips ?? null,
-      );
-      const disposalSiteId = await this.resolveDisposalSiteId(
-        organizationId,
-        item.wasteTypeId,
-        item.disposalSiteId,
-      );
-      const treatmentId = await this.resolveTreatmentId(
-        organizationId,
-        item.wasteTypeId,
-        item.treatmentId,
-      );
-      const measurementUnitId = await this.resolveMeasurementUnitId(
-        item.wasteTypeId,
-        item.measurementUnitId,
-      );
-      items.push({
-        ...item,
-        tariffId: item.tariffId ?? null,
-        treatmentId,
-        disposalSiteId,
-        measurementUnitId,
-        tariffValue,
-        manualTrips: item.manualTrips ?? null,
-      });
-    }
+    const items = await this.resolveItems(
+      organizationId,
+      existing.clientId,
+      dto.items,
+    );
 
     const tariffValue = items.reduce(
       (sum, item) => sum + (item.tariffValue ?? 0),
@@ -386,40 +356,11 @@ export class WasteRequestsService {
       cartera.hasOverdue,
       cartera.checkFailed,
     );
-    const items: WasteRequestItemToCreate[] = [];
-    for (const item of dto.items) {
-      const tariffValue = await this.resolveTariffValue(
-        organizationId,
-        cartera.clientId,
-        item.tariffId,
-        item.treatmentId,
-        item.approximateQuantity,
-        item.manualTrips ?? null,
-      );
-      const disposalSiteId = await this.resolveDisposalSiteId(
-        organizationId,
-        item.wasteTypeId,
-        item.disposalSiteId,
-      );
-      const treatmentId = await this.resolveTreatmentId(
-        organizationId,
-        item.wasteTypeId,
-        item.treatmentId,
-      );
-      const measurementUnitId = await this.resolveMeasurementUnitId(
-        item.wasteTypeId,
-        item.measurementUnitId,
-      );
-      items.push({
-        ...item,
-        tariffId: item.tariffId ?? null,
-        treatmentId,
-        disposalSiteId,
-        measurementUnitId,
-        tariffValue,
-        manualTrips: item.manualTrips ?? null,
-      });
-    }
+    const items = await this.resolveItems(
+      organizationId,
+      cartera.clientId,
+      dto.items,
+    );
 
     const tariffValue = items.reduce(
       (sum, item) => sum + (item.tariffValue ?? 0),
@@ -441,34 +382,85 @@ export class WasteRequestsService {
     });
 
     if (status === 'BLOQUEADA') {
-      try {
-        if (cartera.checkFailed) {
-          await this.notificationsService.notifyPendingSiesaValidation(
-            organizationId,
-            created,
-          );
-        } else if (!cartera.found) {
-          await this.notificationsService.notifyNewClientBlocked(
-            organizationId,
-            created,
-          );
-        } else if (cartera.hasOverdue) {
-          await this.notificationsService.notifyCarteraRetained(
-            organizationId,
-            created,
-          );
-        }
-      } catch {
-        void 0;
+      let notification: Promise<void> | null = null;
+      if (cartera.checkFailed) {
+        notification = this.notificationsService.notifyPendingSiesaValidation(
+          organizationId,
+          created,
+        );
+      } else if (!cartera.found) {
+        notification = this.notificationsService.notifyNewClientBlocked(
+          organizationId,
+          created,
+        );
+      } else if (cartera.hasOverdue) {
+        notification = this.notificationsService.notifyCarteraRetained(
+          organizationId,
+          created,
+        );
       }
+      notification?.catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn(
+          `No se pudo enviar la notificación de solicitud bloqueada ${created.folio}: ${message}`,
+        );
+      });
     }
 
     return created;
   }
 
-  private async assertRutRule(organizationId: string, dto: CreateWasteRequest) {
-    const code = await this.catalogsService.documentTypeCode(
-      organizationId,
+  private async resolveItems(
+    organizationId: string,
+    clientId: string | null,
+    items: CreateWasteRequest['items'],
+  ): Promise<WasteRequestItemToCreate[]> {
+    return Promise.all(
+      items.map(async (item) => {
+        const [tariffValue, disposalSiteId, treatmentId, measurementUnitId] =
+          await Promise.all([
+            this.resolveTariffValue(
+              organizationId,
+              clientId,
+              item.tariffId,
+              item.treatmentId,
+              item.approximateQuantity,
+              item.manualTrips ?? null,
+            ),
+            this.resolveDisposalSiteId(
+              organizationId,
+              item.wasteTypeId,
+              item.disposalSiteId,
+            ),
+            this.resolveTreatmentId(
+              organizationId,
+              item.wasteTypeId,
+              item.treatmentId,
+            ),
+            this.resolveMeasurementUnitId(
+              item.wasteTypeId,
+              item.measurementUnitId,
+            ),
+          ]);
+        return {
+          ...item,
+          tariffId: item.tariffId ?? null,
+          treatmentId,
+          disposalSiteId,
+          measurementUnitId,
+          tariffValue,
+          manualTrips: item.manualTrips ?? null,
+        };
+      }),
+    );
+  }
+
+  private assertRutRule(
+    catalogs: WasteRequestCatalogs,
+    dto: CreateWasteRequest,
+  ) {
+    const code = this.catalogsService.documentTypeCode(
+      catalogs,
       dto.requesterDocumentTypeId,
     );
     if (isRutRequired(code) && !dto.requesterRut?.trim()) {
@@ -542,12 +534,12 @@ export class WasteRequestsService {
     return !cartera.found && !cartera.checkFailed;
   }
 
-  private async resolveRequiredDocumentCodes(
-    organizationId: string,
+  private resolveRequiredDocumentCodes(
+    catalogs: WasteRequestCatalogs,
     cartera: CarteraCheckResult,
-  ): Promise<string[]> {
+  ): string[] {
     if (this.requiresNewClientDocuments(cartera)) {
-      return this.catalogsService.requiredDocumentCodes(organizationId);
+      return this.catalogsService.requiredDocumentCodes(catalogs);
     }
     return [RUT_DOCUMENT_CODE];
   }
@@ -574,7 +566,7 @@ export class WasteRequestsService {
   ): Promise<string | null> {
     const link = await this.prisma.disposalSiteWasteType.findUnique({
       where: { wasteTypeId },
-      include: { disposalSite: true },
+      select: { disposalSiteId: true },
     });
     const derived = link?.disposalSiteId ?? null;
     if (clientValue && clientValue !== derived) {
@@ -676,20 +668,31 @@ export class WasteRequestsService {
     if (newClientRequests.length === 0) {
       return requests.map((r) => ({ ...r, docsPendientes: false }));
     }
-    const requiredCodes =
-      await this.catalogsService.requiredDocumentCodes(organizationId);
+    const catalogs = await this.catalogsService.forOrganization(organizationId);
+    const requiredCodes = this.catalogsService.requiredDocumentCodes(catalogs);
     const missingById = new Map<string, boolean>();
     if (requiredCodes.length > 0) {
-      await Promise.all(
-        newClientRequests.map(async (r) => {
-          const docs = await this.documentRepository.findByWasteRequest(r.id);
-          const uploadedKinds = new Set(docs.map((d) => d.documentKind));
-          missingById.set(
-            r.id,
-            requiredCodes.some((code) => !uploadedKinds.has(code)),
-          );
-        }),
+      const docs = await this.documentRepository.findByWasteRequestIds(
+        newClientRequests.map((r) => r.id),
       );
+      const uploadedKindsByRequestId = new Map<string, Set<string>>();
+      for (const doc of docs) {
+        if (!doc.wasteRequestId) continue;
+        const bucket = uploadedKindsByRequestId.get(doc.wasteRequestId);
+        if (bucket) bucket.add(doc.documentKind);
+        else
+          uploadedKindsByRequestId.set(
+            doc.wasteRequestId,
+            new Set([doc.documentKind]),
+          );
+      }
+      for (const r of newClientRequests) {
+        const uploadedKinds = uploadedKindsByRequestId.get(r.id) ?? new Set();
+        missingById.set(
+          r.id,
+          requiredCodes.some((code) => !uploadedKinds.has(code)),
+        );
+      }
     }
     return requests.map((r) => ({
       ...r,
@@ -762,6 +765,7 @@ export class WasteRequestsService {
     const cartera = await this.carteraCheckPort.check(
       organizationId,
       wasteRequest.requesterDocumentNumber,
+      { fresh: true },
     );
     const newStatus = this.resolveStatus(
       cartera.found,
@@ -808,7 +812,9 @@ export class WasteRequestsService {
     if (!clientId) return null;
     const client = await this.clientRepository.findById(clientId);
     if (!client?.documentNumber) return null;
-    return this.carteraCheckPort.check(organizationId, client.documentNumber);
+    return this.carteraCheckPort.check(organizationId, client.documentNumber, {
+      fresh: true,
+    });
   }
 
   async checkCarteraForScheduling(

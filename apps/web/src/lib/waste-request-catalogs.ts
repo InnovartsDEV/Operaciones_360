@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { Parameter, ParameterType } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { apiClient } from './api-client';
+import type { Catalogs } from '../components/waste-request-wizard/types';
 
 export { WASTE_REQUEST_CATALOG_CODES };
 
@@ -21,4 +22,18 @@ export function useParametersForType(code: string) {
         enabled: !!type,
     });
     return { ...query, data: query.data?.filter((parameter) => parameter.active) };
+}
+
+export const wasteRequestCatalogsQuery = {
+    queryKey: ['waste-request-catalogs'] as const,
+    queryFn: () => apiClient.get<Catalogs>('/api/waste-requests/catalogs'),
+    staleTime: 5 * 60_000,
+};
+
+export function useWasteRequestCatalogs() {
+    return useQuery(wasteRequestCatalogsQuery);
+}
+
+export function prefetchWasteRequestCatalogs(queryClient: QueryClient) {
+    return queryClient.ensureQueryData(wasteRequestCatalogsQuery);
 }

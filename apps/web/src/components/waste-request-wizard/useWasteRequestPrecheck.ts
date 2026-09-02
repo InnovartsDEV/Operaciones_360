@@ -17,6 +17,7 @@ export function useWasteRequestPrecheck(
         queryFn: () => onPrecheck(debounced),
         enabled: debounced.length > 0,
         staleTime: 30_000,
+        refetchOnWindowFocus: false,
         retry: false,
     });
 

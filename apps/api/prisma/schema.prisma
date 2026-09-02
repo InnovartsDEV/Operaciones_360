@@ -229,6 +229,7 @@ model ParameterType {
   attributeDefinitions ParameterTypeAttribute[]
   parameters           Parameter[]
 
+  @@index([organizationId, deletedAt])
   @@map("parameter_types")
 }
 
@@ -275,6 +276,7 @@ model Parameter {
 
   @@index([parameterTypeId])
   @@index([organizationId])
+  @@index([organizationId, parameterTypeId, deletedAt])
   @@map("parameters")
 }
 
@@ -600,6 +602,7 @@ model WasteRequest {
   @@index([assignedMemberId])
   @@index([scheduledVehicleId])
   @@index([scheduledServiceId])
+  @@index([organizationId, deletedAt, submittedAt])
   @@map("waste_requests")
 }
 

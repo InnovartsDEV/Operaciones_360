@@ -9,6 +9,10 @@ export interface ParameterRepositoryPort {
     organizationId: string,
     parameterTypeId?: string,
   ): Promise<Parameter[]>;
+  findAllByTypeIds(
+    organizationId: string,
+    parameterTypeIds: string[],
+  ): Promise<Parameter[]>;
   findById(id: string): Promise<Parameter | null>;
   findByCode(
     organizationId: string,

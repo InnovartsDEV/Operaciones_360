@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { isRutRequired } from '@repo/shared';
 import type { WasteRequestPrecheckResult } from '@repo/shared';
 import { AlertTriangle, Info, Loader2, ShieldCheck } from 'lucide-react';
@@ -13,7 +14,7 @@ function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-muted-foreground">{children}</p>;
 }
 
-export function RequesterStep({
+export const RequesterStep = memo(function RequesterStep({
     form,
     setForm,
     catalogs,
@@ -308,4 +309,4 @@ export function RequesterStep({
             )}
         </div>
     );
-}
+});

@@ -25,6 +25,7 @@ import { SkipApiResponse } from '../../../../../common/decorators/skip-api-respo
 import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDraftsService } from '../../application/waste-request-drafts.service';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
+import { WasteRequestCatalogsService } from '../../application/waste-request-catalogs.service';
 import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.repository.port';
 import {
   AssignWasteRequestMemberDto,
@@ -45,6 +46,7 @@ export class WasteRequestsController {
     private readonly wasteRequestsService: WasteRequestsService,
     private readonly draftsService: WasteRequestDraftsService,
     private readonly documentsService: WasteRequestDocumentsService,
+    private readonly catalogsService: WasteRequestCatalogsService,
   ) {}
 
   @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
@@ -177,6 +179,14 @@ export class WasteRequestsController {
       wasteTypeId,
       clientStatus,
       assignedMemberId,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @Get('catalogs')
+  catalogs(@Session() session: UserSession) {
+    return this.catalogsService.forOrganization(
+      session.session.activeOrganizationId!,
     );
   }
 

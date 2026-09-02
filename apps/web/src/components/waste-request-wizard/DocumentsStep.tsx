@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { Parameter, WasteRequestDocument } from '@repo/shared';
 import { FileUp, FileCheck2, X } from 'lucide-react';
@@ -151,7 +151,7 @@ function DocumentGroup({
     );
 }
 
-export function DocumentsStep({
+export const DocumentsStep = memo(function DocumentsStep({
     requiredDocuments,
     supportDocuments,
     uploaded,
@@ -221,4 +221,4 @@ export function DocumentsStep({
                 )}
         </div>
     );
-}
+});

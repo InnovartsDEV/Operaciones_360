@@ -9,9 +9,9 @@ import type {
     WasteTypeCatalog,
 } from '@repo/shared';
 import { apiClient } from '../../lib/api-client';
-import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../../lib/waste-request-catalogs';
+import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
 import { WasteRequestWizard } from '../waste-request-wizard/WasteRequestWizard';
-import type { Catalogs, WizardTransport } from '../waste-request-wizard/types';
+import type { WizardTransport } from '../waste-request-wizard/types';
 import { Skeleton } from '../ui/skeleton';
 
 export const wasteRequestsQueryKey = ['waste-requests'] as const;
@@ -27,38 +27,7 @@ export function WasteRequestForm({
 }) {
     const queryClient = useQueryClient();
 
-    const documentType = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
-    const wasteType = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
-    const measurementUnit = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
-    const vehicleType = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const pickupFrequency = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
-    const requiredDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.requiredDocument);
-    const formTemplate = useParametersForType(WASTE_REQUEST_CATALOG_CODES.formTemplate);
-    const dataPolicy = useParametersForType(WASTE_REQUEST_CATALOG_CODES.dataPolicy);
-    const approvalDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.approvalDocument);
-
-    const catalogs: Catalogs | undefined =
-        documentType.data &&
-        wasteType.data &&
-        measurementUnit.data &&
-        vehicleType.data &&
-        pickupFrequency.data &&
-        requiredDocument.data &&
-        formTemplate.data &&
-        dataPolicy.data &&
-        approvalDocument.data
-            ? {
-                  documentType: documentType.data,
-                  wasteType: wasteType.data,
-                  measurementUnit: measurementUnit.data,
-                  vehicleType: vehicleType.data,
-                  pickupFrequency: pickupFrequency.data,
-                  requiredDocument: requiredDocument.data,
-                  formTemplate: formTemplate.data,
-                  dataPolicy: dataPolicy.data,
-                  approvalDocument: approvalDocument.data,
-              }
-            : undefined;
+    const { data: catalogs } = useWasteRequestCatalogs();
 
     const transport: WizardTransport = useMemo(
         () => ({
@@ -92,7 +61,7 @@ export function WasteRequestForm({
                           dto,
                       )
                     : await apiClient.post<WasteRequest>('/api/waste-requests', dto);
-                await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+                void queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
                 return result;
             },
         }),

@@ -7,9 +7,14 @@ export type CarteraCheckResult = {
   checkFailed: boolean;
 };
 
+export type CarteraCheckOptions = {
+  fresh?: boolean;
+};
+
 export interface CarteraCheckPort {
   check(
     organizationId: string,
     documentNumber: string,
+    options?: CarteraCheckOptions,
   ): Promise<CarteraCheckResult>;
 }

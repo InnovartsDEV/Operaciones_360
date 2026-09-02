@@ -14,7 +14,11 @@ import {
   clientRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
-import { getEffectiveRoles } from './role-permissions';
+import {
+  getEffectiveRoles,
+  isBuiltInRoleName,
+  type BuiltInRoleName,
+} from './role-permissions';
 
 async function autoAcceptInvitations(
   prisma: PrismaClient,
@@ -256,10 +260,10 @@ export function createAuth(
       body.organizationId ?? session?.session?.activeOrganizationId;
     if (!session || !organizationId) return nativeHasPermission(input);
 
-    const overrides = await prisma.rolePermissionOverride.findMany({
+    const overrideRows = await prisma.rolePermissionOverride.findMany({
       where: { organizationId },
     });
-    if (overrides.length === 0) return nativeHasPermission(input);
+    if (overrideRows.length === 0) return nativeHasPermission(input);
 
     const member = await prisma.member.findUnique({
       where: {
@@ -271,6 +275,14 @@ export function createAuth(
     const requested = body.permissions ?? body.permission;
     if (!requested) return nativeHasPermission(input);
 
+    const overrides = new Map<BuiltInRoleName, Record<string, string[]>>(
+      overrideRows
+        .filter((row) => isBuiltInRoleName(row.role))
+        .map((row) => [
+          row.role as BuiltInRoleName,
+          JSON.parse(row.permission) as Record<string, string[]>,
+        ]),
+    );
     const customRoles = await prisma.organizationRole.findMany({
       where: { organizationId },
     });
@@ -278,12 +290,15 @@ export function createAuth(
       prisma,
       organizationId,
       customRoles,
+      overrides,
     );
     const roleNames = member.role.split(',').map((r) => r.trim());
     const success = roleNames.some((name) => {
       const effective = effectiveRoles.find((r) => r.name === name);
       if (!effective) return false;
-      return ac.newRole(effective.permission).authorize(requested)?.success === true;
+      return (
+        ac.newRole(effective.permission).authorize(requested)?.success === true
+      );
     });
     return { error: null, success };
   }) as typeof auth.api.hasPermission;

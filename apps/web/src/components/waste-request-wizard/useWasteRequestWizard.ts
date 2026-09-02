@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
     type CreateWasteRequest,
     type WasteRequestPrecheckResult,
@@ -33,7 +33,7 @@ const STEP_META: Record<
     },
 };
 
-const emptyForm: CreateWasteRequest = {
+export const emptyWasteRequestForm: CreateWasteRequest = {
     requesterDocumentTypeId: '',
     requesterDocumentNumber: '',
     requesterRut: null,
@@ -75,13 +75,20 @@ function buildStepIds(): WizardStepId[] {
     return ['requester', 'documents', 'wasteDetail', 'authorizations'];
 }
 
+function stepLabelFor(id: WizardStepId): string {
+    return STEP_META[id].label;
+}
+
 export function useWasteRequestWizard(
+    form: CreateWasteRequest,
+    setForm: (
+        next: CreateWasteRequest | ((prev: CreateWasteRequest) => CreateWasteRequest),
+    ) => void,
     catalogs: Catalogs,
     precheck: WasteRequestPrecheckResult | null,
     isChecking: boolean,
 ) {
     const [stepIndex, setStepIndex] = useState(0);
-    const [form, setForm] = useState<CreateWasteRequest>(emptyForm);
 
     const existingClient = precheck?.existingClient ?? null;
     const [appliedExistingClient, setAppliedExistingClient] = useState(existingClient);
@@ -101,37 +108,42 @@ export function useWasteRequestWizard(
     const stepId = stepIds[safeIndex];
     const meta = STEP_META[stepId];
 
-    const missingFields = getWasteRequestStepErrors(
-        stepId,
-        form,
-        catalogs,
-        { requiresPrecheck: true, precheck, isChecking },
+    const missingFields = useMemo(
+        () =>
+            getWasteRequestStepErrors(stepId, form, catalogs, {
+                requiresPrecheck: true,
+                precheck,
+                isChecking,
+            }),
+        [stepId, form, catalogs, precheck, isChecking],
     );
     const canAdvance = missingFields.length === 0;
 
-    function next() {
-        if (safeIndex < stepIds.length - 1) setStepIndex(safeIndex + 1);
-    }
-    function back() {
-        if (safeIndex > 0) setStepIndex(safeIndex - 1);
-    }
-    function goTo(targetIndex: number) {
-        if (targetIndex >= 0 && targetIndex <= safeIndex) setStepIndex(targetIndex);
-    }
+    const next = useCallback(() => {
+        setStepIndex((current) =>
+            current < stepIds.length - 1 ? current + 1 : current,
+        );
+    }, [stepIds.length]);
+    const back = useCallback(() => {
+        setStepIndex((current) => (current > 0 ? current - 1 : current));
+    }, []);
+    const goTo = useCallback((targetIndex: number) => {
+        setStepIndex((current) =>
+            targetIndex >= 0 && targetIndex <= current ? targetIndex : current,
+        );
+    }, []);
 
     return {
         stepIndex: safeIndex,
         stepId,
         stepIds,
         stepMeta: meta,
-        form,
-        setForm,
         canAdvance,
         missingFields,
         next,
         back,
         goTo,
         isLastStep: safeIndex === stepIds.length - 1,
-        stepLabel: (id: WizardStepId) => STEP_META[id].label,
+        stepLabel: stepLabelFor,
     };
 }

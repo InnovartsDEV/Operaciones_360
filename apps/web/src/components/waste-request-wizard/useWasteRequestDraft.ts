@@ -23,6 +23,8 @@ export function useWasteRequestDraft(
         queryFn: () => onCreateDraft(trimmed),
         enabled: enabled && trimmed.length > 0,
         staleTime: Infinity,
+        gcTime: Infinity,
+        refetchOnWindowFocus: false,
         retry: false,
     });
 

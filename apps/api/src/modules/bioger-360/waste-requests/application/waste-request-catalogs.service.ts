@@ -1,9 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
 import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+
+export type WasteRequestCatalogs = Record<
+  keyof typeof WASTE_REQUEST_CATALOG_CODES,
+  Parameter[]
+>;
 
 @Injectable()
 export class WasteRequestCatalogsService {
@@ -34,41 +40,49 @@ export class WasteRequestCatalogsService {
     return { ...parameter, attributes };
   }
 
-  async forOrganization(organizationId: string) {
+  async forOrganization(organizationId: string): Promise<WasteRequestCatalogs> {
     const types = await this.parameterTypesService.findAll(organizationId);
-    const entries = await Promise.all(
-      Object.entries(WASTE_REQUEST_CATALOG_CODES).map(async ([key, code]) => {
+    const relevantTypeIds = Object.values(WASTE_REQUEST_CATALOG_CODES)
+      .map((code) => types.find((t) => t.code === code)?.id)
+      .filter((id): id is string => !!id);
+    const parameters = await this.parametersService.findAllByTypeIds(
+      organizationId,
+      relevantTypeIds,
+    );
+    const parametersByTypeId = new Map<string, Parameter[]>();
+    for (const parameter of parameters) {
+      const bucket = parametersByTypeId.get(parameter.parameterTypeId);
+      if (bucket) bucket.push(parameter);
+      else parametersByTypeId.set(parameter.parameterTypeId, [parameter]);
+    }
+
+    const entries = Object.entries(WASTE_REQUEST_CATALOG_CODES).map(
+      ([key, code]) => {
         const type = types.find((t) => t.code === code);
-        const parameters = type
-          ? await this.parametersService.findAll(organizationId, type.id)
-          : [];
-        const active = parameters.filter((p) => p.active);
+        const active = (
+          (type ? parametersByTypeId.get(type.id) : undefined) ?? []
+        ).filter((p) => p.active);
         return [
           key,
           type
             ? active.map((p) => this.resolveFileAttributes(p, type))
             : active,
         ] as const;
-      }),
+      },
     );
-    return Object.fromEntries(entries) as Record<
-      keyof typeof WASTE_REQUEST_CATALOG_CODES,
-      Awaited<ReturnType<ParametersService['findAll']>>
-    >;
+    return Object.fromEntries(entries) as WasteRequestCatalogs;
   }
 
-  async documentTypeCode(
-    organizationId: string,
+  documentTypeCode(
+    catalogs: WasteRequestCatalogs,
     parameterId: string,
-  ): Promise<string | null> {
-    const catalogs = await this.forOrganization(organizationId);
+  ): string | null {
     return (
       catalogs.documentType.find((p) => p.id === parameterId)?.code ?? null
     );
   }
 
-  async requiredDocumentCodes(organizationId: string): Promise<string[]> {
-    const catalogs = await this.forOrganization(organizationId);
+  requiredDocumentCodes(catalogs: WasteRequestCatalogs): string[] {
     return catalogs.requiredDocument
       .filter(
         (p) =>
@@ -78,16 +92,15 @@ export class WasteRequestCatalogsService {
       .map((p) => p.code);
   }
 
-  async documentKindCodes(organizationId: string): Promise<string[]> {
-    const catalogs = await this.forOrganization(organizationId);
+  documentKindCodes(catalogs: WasteRequestCatalogs): string[] {
     return catalogs.requiredDocument.map((p) => p.code);
   }
 
-  async assertDocumentKind(
-    organizationId: string,
+  assertDocumentKind(
+    catalogs: WasteRequestCatalogs,
     documentKind: string,
-  ): Promise<void> {
-    const codes = await this.documentKindCodes(organizationId);
+  ): void {
+    const codes = this.documentKindCodes(catalogs);
     if (!codes.includes(documentKind)) {
       throw new NotFoundException(
         `Tipo de documento no válido: ${documentKind}`,

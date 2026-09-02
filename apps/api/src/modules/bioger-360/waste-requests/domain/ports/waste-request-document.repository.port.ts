@@ -17,6 +17,9 @@ export type CreateWasteRequestDocument = {
 export interface WasteRequestDocumentRepositoryPort {
   create(data: CreateWasteRequestDocument): Promise<WasteRequestDocument>;
   findByWasteRequest(wasteRequestId: string): Promise<WasteRequestDocument[]>;
+  findByWasteRequestIds(
+    wasteRequestIds: string[],
+  ): Promise<WasteRequestDocument[]>;
   findByDraft(draftId: string): Promise<WasteRequestDocument[]>;
   findById(id: string): Promise<WasteRequestDocument | null>;
   delete(id: string): Promise<void>;

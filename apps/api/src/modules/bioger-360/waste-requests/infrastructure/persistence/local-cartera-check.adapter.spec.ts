@@ -189,4 +189,55 @@ describe('LocalCarteraCheckAdapter', () => {
       checkFailed: true,
     });
   });
+
+  it('reuses the cached result for the same org/document within the TTL', async () => {
+    const findByDocumentNumber = jest
+      .fn()
+      .mockResolvedValue(makeClient({ code: 'SIESA-1' }));
+    const pullAccountStatement = jest.fn().mockResolvedValue([]);
+    const adapter = makeAdapter(
+      { findByDocumentNumber },
+      { pullAccountStatement },
+    );
+
+    await adapter.check('org-1', '900123456');
+    await adapter.check('org-1', '900123456');
+
+    expect(findByDocumentNumber).toHaveBeenCalledTimes(1);
+    expect(pullAccountStatement).toHaveBeenCalledTimes(1);
+  });
+
+  it('bypasses the cache and re-queries Siesa when fresh: true is passed', async () => {
+    const findByDocumentNumber = jest
+      .fn()
+      .mockResolvedValue(makeClient({ code: 'SIESA-1' }));
+    const pullAccountStatement = jest.fn().mockResolvedValue([]);
+    const adapter = makeAdapter(
+      { findByDocumentNumber },
+      { pullAccountStatement },
+    );
+
+    await adapter.check('org-1', '900123456');
+    await adapter.check('org-1', '900123456', { fresh: true });
+
+    expect(pullAccountStatement).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache a failed check, so the next call retries against Siesa', async () => {
+    const pullAccountStatement = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('Siesa timeout'))
+      .mockResolvedValueOnce([]);
+    const adapter = makeAdapter(
+      { findByDocumentNumber: jest.fn().mockResolvedValue(makeClient()) },
+      { pullAccountStatement },
+    );
+
+    const first = await adapter.check('org-1', '900123456');
+    expect(first.checkFailed).toBe(true);
+
+    const second = await adapter.check('org-1', '900123456');
+    expect(second.checkFailed).toBe(false);
+    expect(pullAccountStatement).toHaveBeenCalledTimes(2);
+  });
 });

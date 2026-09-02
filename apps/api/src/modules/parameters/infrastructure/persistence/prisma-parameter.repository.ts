@@ -37,6 +37,21 @@ export class PrismaParameterRepository implements ParameterRepositoryPort {
     }) as unknown as Promise<Parameter[]>;
   }
 
+  findAllByTypeIds(
+    organizationId: string,
+    parameterTypeIds: string[],
+  ): Promise<Parameter[]> {
+    if (parameterTypeIds.length === 0) return Promise.resolve([]);
+    return this.prisma.parameter.findMany({
+      where: {
+        organizationId,
+        deletedAt: null,
+        parameterTypeId: { in: parameterTypeIds },
+      },
+      orderBy: { createdAt: 'asc' },
+    }) as unknown as Promise<Parameter[]>;
+  }
+
   findById(id: string): Promise<Parameter | null> {
     return this.prisma.parameter.findUnique({
       where: { id, deletedAt: null },

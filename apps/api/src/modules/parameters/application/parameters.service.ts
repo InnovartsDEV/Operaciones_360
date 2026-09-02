@@ -44,6 +44,13 @@ export class ParametersService {
     return this.parameterRepository.findAll(organizationId, parameterTypeId);
   }
 
+  findAllByTypeIds(organizationId: string, parameterTypeIds: string[]) {
+    return this.parameterRepository.findAllByTypeIds(
+      organizationId,
+      parameterTypeIds,
+    );
+  }
+
   private async findOwned(id: string, organizationId: string) {
     const parameter = await this.parameterRepository.findById(id);
 

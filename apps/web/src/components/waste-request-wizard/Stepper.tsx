@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -8,7 +9,7 @@ export type StepperStep = {
     onClick?: () => void;
 };
 
-export function Stepper({ steps }: { steps: StepperStep[] }) {
+export const Stepper = memo(function Stepper({ steps }: { steps: StepperStep[] }) {
     const total = steps.length;
     const activeIndex = steps.findIndex((s) => s.state === 'active');
 
@@ -88,4 +89,4 @@ export function Stepper({ steps }: { steps: StepperStep[] }) {
             </div>
         </div>
     );
-}
+});
