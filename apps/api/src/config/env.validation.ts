@@ -9,8 +9,8 @@ const envSchema = z.object({
   TRUSTED_ORIGINS: z.string().min(1, 'TRUSTED_ORIGINS is required'),
   SMTP_HOST: z.string().min(1, 'SMTP_HOST is required'),
   SMTP_PORT: z.coerce.number().int().positive(),
-  SMTP_USER: z.string().min(1, 'SMTP_USER is required'),
-  SMTP_PASS: z.string().min(1, 'SMTP_PASS is required'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().min(1, 'MAIL_FROM is required'),
 });
 
