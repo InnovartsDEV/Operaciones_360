@@ -433,7 +433,7 @@ export function ParameterForm({
                             ? [
                                   {
                                       uri: formatDownloadUrl(parameter.id),
-                                      fileType: viewingStoragePath.split('.').pop()?.toLowerCase(),
+                                      fileType: viewingStoragePath.split('.').pop()?.toLowerCase() || 'bin',
                                       fileName: parameter.name,
                                   },
                               ]

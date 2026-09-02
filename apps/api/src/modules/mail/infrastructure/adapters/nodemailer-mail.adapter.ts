@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import {
@@ -14,7 +14,7 @@ import {
 import { renderEmailLayout, renderEmailText } from '../templates/email-layout';
 
 @Injectable()
-export class NodemailerMailAdapter implements MailPort {
+export class NodemailerMailAdapter implements MailPort, OnModuleInit {
   private readonly logger = new Logger('App - Mail');
   private readonly transporter: Transporter;
   private readonly from: string;
@@ -24,15 +24,30 @@ export class NodemailerMailAdapter implements MailPort {
     this.from =
       this.config.get<string>('MAIL_FROM') ?? 'no-reply@operations360.local';
     this.logoUrl = `${this.config.get<string>('WEB_URL') ?? 'http://localhost:5173'}/Logo.png`;
+    const smtpSecure = this.config.get<string>('SMTP_SECURE');
     this.transporter = createTransport({
       host: this.config.get<string>('SMTP_HOST'),
       port: this.config.get<number>('SMTP_PORT'),
-      secure: this.config.get<string>('SMTP_PORT') === '465',
+      secure: smtpSecure
+        ? smtpSecure === 'true'
+        : this.config.get<string>('SMTP_PORT') === '465',
       auth: {
         user: this.config.get<string>('SMTP_USER'),
         pass: this.config.get<string>('SMTP_PASS'),
       },
     });
+  }
+
+  async onModuleInit() {
+    try {
+      await this.transporter.verify();
+      this.logger.log('SMTP transporter verified successfully');
+    } catch (error) {
+      this.logger.error(
+        'SMTP transporter verification FAILED — emails will not send',
+        error,
+      );
+    }
   }
 
   private async send(

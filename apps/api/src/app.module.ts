@@ -13,7 +13,9 @@ import { MailModule } from './modules/mail/mail.module';
 import { MAIL_PORT } from './modules/mail/domain/ports/mail.port';
 import type { MailPort } from './modules/mail/domain/ports/mail.port';
 import { createAuth } from './lib/Auth';
+import { validateEnv } from './config/env.validation';
 import { MeController } from './modules/auth/auth.controller';
+import { HealthController } from './modules/health/health.controller';
 import { ParametersModule } from './modules/parameters/parameters.module';
 import { MembersModule } from './modules/members/members.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -41,7 +43,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     ScheduleModule.forRoot(),
     PrismaModule,
     MailModule,
@@ -78,7 +80,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     UserPreferencesModule,
     FormsModule,
   ],
-  controllers: [MeController],
+  controllers: [MeController, HealthController],
   providers: [],
 })
 export class AppModule implements NestModule {
