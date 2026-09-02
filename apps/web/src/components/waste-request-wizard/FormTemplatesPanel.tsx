@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react';
 import type { Parameter } from '@repo/shared';
+import { formatDownloadUrl } from '../../lib/parameter-attributes';
 
 export function FormTemplatesPanel({ templates }: { templates: Parameter[] }) {
     const withUrl = templates.filter((p) => typeof p.attributes?.url === 'string' && p.attributes.url);
@@ -13,7 +14,7 @@ export function FormTemplatesPanel({ templates }: { templates: Parameter[] }) {
                 {withUrl.map((template) => (
                     <li key={template.id}>
                         <a
-                            href={String(template.attributes.url)}
+                            href={formatDownloadUrl(template.id)}
                             target="_blank"
                             rel="noreferrer"
                             className="flex items-center gap-2 text-sm text-primary underline-offset-2 hover:underline"

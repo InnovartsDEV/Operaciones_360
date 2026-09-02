@@ -1,8 +1,9 @@
 import { memo } from 'react';
-import { Banknote, CreditCard } from 'lucide-react';
+import { Banknote, CreditCard, Download } from 'lucide-react';
 import { Checkbox } from '../../ui/checkbox';
 import type { StepProps } from '../types';
 import { cn } from '../../../lib/utils';
+import { formatDownloadUrl } from '../../../lib/parameter-attributes';
 import { WizardSection } from '../WizardSection';
 
 const PAYMENT_TERMS = [
@@ -25,10 +26,10 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
     setForm,
     catalogs,
 }: StepProps) {
-    const policyUrl = catalogs.dataPolicy.find((p) => {
+    const policyDocuments = catalogs.dataPolicy.filter((p) => {
         const url = p.attributes?.url;
         return typeof url === 'string' && url.length > 0;
-    })?.attributes?.url as string | undefined;
+    });
 
     const creditStudyRequired = form.paymentTerms !== 'CONTADO';
 
@@ -115,25 +116,30 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                     />
                     <div className="flex flex-col gap-0.5">
                         <span className="text-sm font-medium text-foreground">
-                            Acepto la{' '}
-                            {policyUrl ? (
-                                <a
-                                    href={policyUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="font-medium text-primary underline-offset-2 hover:underline"
-                                    onClick={(e) => e.stopPropagation()}
-                                >
-                                    Política de Tratamiento de Datos Personales
-                                </a>
-                            ) : (
-                                'Política de Tratamiento de Datos Personales'
-                            )}
+                            Acepto la Política de Tratamiento de Datos Personales
                             <span className="text-destructive"> *</span>
                         </span>
                         <span className="text-xs text-muted-foreground">
                             Obligatorio. Tu información se tratará conforme a la política vigente.
                         </span>
+                        {policyDocuments.length > 0 && (
+                            <ul className="mt-1 flex flex-col gap-1">
+                                {policyDocuments.map((doc) => (
+                                    <li key={doc.id}>
+                                        <a
+                                            href={formatDownloadUrl(doc.id)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-2 hover:underline"
+                                        >
+                                            <Download className="size-3 shrink-0" />
+                                            {doc.name}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
                 </label>
             </WizardSection>
