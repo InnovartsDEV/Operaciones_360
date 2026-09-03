@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, CreateDisposalSite } from '@repo/shared';
-import { AlertCircle, MapPin } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { LocationPinMap } from '../LocationPinMap';
+import { AddressLocationMap } from '../AddressLocationMap';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -40,8 +40,6 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
               }
             : emptyForm,
     );
-    const [showMap, setShowMap] = useState(false);
-
     const save = useMutation({
         mutationFn: async () => {
             if (site) {
@@ -91,14 +89,6 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                             onChange={(e) => setForm({ ...form, name: e.target.value })}
                         />
                     </div>
-                    <div className="grid gap-2 sm:col-span-2">
-                        <Label htmlFor="site-address">Dirección</Label>
-                        <Input
-                            id="site-address"
-                            value={form.address ?? ''}
-                            onChange={(e) => setForm({ ...form, address: e.target.value })}
-                        />
-                    </div>
                     <div className="grid gap-2">
                         <Label htmlFor="site-schedule">Horario</Label>
                         <Input
@@ -124,20 +114,15 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                     </div>
                 </div>
                 <div className="grid gap-2">
-                    <div className="flex items-center justify-between">
-                        <Label>Ubicación</Label>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setShowMap(!showMap)}>
-                            <MapPin />
-                            {showMap ? 'Ocultar' : form.lat !== null ? 'Editar ubicación' : 'Ubicar en mapa'}
-                        </Button>
-                    </div>
-                    {showMap && (
-                        <LocationPinMap
-                            lat={form.lat ?? null}
-                            lng={form.lng ?? null}
-                            onChange={(lat, lng) => setForm({ ...form, lat, lng })}
-                        />
-                    )}
+                    <Label htmlFor="site-address">Dirección</Label>
+                    <AddressLocationMap
+                        inputId="site-address"
+                        address={form.address ?? ''}
+                        onAddressChange={(address) => setForm({ ...form, address })}
+                        lat={form.lat ?? null}
+                        lng={form.lng ?? null}
+                        onLocationChange={(lat, lng) => setForm({ ...form, lat, lng })}
+                    />
                 </div>
                 <div className="flex items-center gap-2">
                     <Checkbox
