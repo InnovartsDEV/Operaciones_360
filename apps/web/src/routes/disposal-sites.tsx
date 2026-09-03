@@ -200,8 +200,15 @@ function DisposalSitesPage() {
                                         {site.wasteTypes && site.wasteTypes.length > 0 ? (
                                             <div className="flex max-w-56 flex-wrap gap-1">
                                                 {site.wasteTypes.map((link) => (
-                                                    <Badge key={link.id} variant="secondary" className="font-normal">
-                                                        {link.wasteType.name}
+                                                    <Badge
+                                                        key={link.id}
+                                                        variant="secondary"
+                                                        className="max-w-40 font-normal"
+                                                        title={link.wasteType.name}
+                                                    >
+                                                        <span className="min-w-0 truncate">
+                                                            {link.wasteType.name}
+                                                        </span>
                                                     </Badge>
                                                 ))}
                                             </div>
