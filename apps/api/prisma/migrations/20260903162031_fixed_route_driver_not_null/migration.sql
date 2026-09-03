@@ -17,7 +17,7 @@ SET "driver_id" = (
 WHERE fr."driver_id" IS NULL;
 
 -- DropForeignKey
-ALTER TABLE "fixed_routes" DROP CONSTRAINT "fixed_routes_driver_id_fkey";
+ALTER TABLE "fixed_routes" DROP CONSTRAINT IF EXISTS "fixed_routes_driver_id_fkey";
 
 -- AlterTable
 ALTER TABLE "fixed_routes" ALTER COLUMN "driver_id" SET NOT NULL;
