@@ -158,12 +158,12 @@ export function ScheduledServiceResultForm({
                                 <p className="text-sm text-muted-foreground">Sin descargas registradas.</p>
                             )}
                             {discharges.map((row, index) => (
-                                <div key={index} className="flex items-center gap-2">
+                                <div key={index} className="flex items-center gap-2 min-w-0">
                                     <Select
                                         value={row.wasteTypeId || undefined}
                                         onValueChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
                                     >
-                                        <SelectTrigger className="w-full">
+                                        <SelectTrigger className="w-full min-w-0 flex-1">
                                             <SelectValue placeholder="Tipo de residuo" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -179,7 +179,7 @@ export function ScheduledServiceResultForm({
                                         min={0}
                                         step="0.01"
                                         placeholder="Cantidad"
-                                        className="w-32"
+                                        className="w-32 shrink-0"
                                         value={row.quantity}
                                         onChange={(e) => updateDischargeRow(index, { quantity: e.target.value })}
                                     />
@@ -187,7 +187,7 @@ export function ScheduledServiceResultForm({
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"
-                                        className="text-destructive hover:text-destructive"
+                                        className="shrink-0 text-destructive hover:text-destructive"
                                         onClick={() => removeDischargeRow(index)}
                                     >
                                         <Trash2 />

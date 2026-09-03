@@ -360,7 +360,7 @@ function RouteSchedulePage() {
             </Dialog>
 
             <Dialog open={!!resultTarget} onOpenChange={(open) => !open && setResultTarget(null)}>
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent className="sm:max-w-xl">
                     {resultTarget && (
                         <ScheduledServiceResultForm
                             service={resultTarget}
