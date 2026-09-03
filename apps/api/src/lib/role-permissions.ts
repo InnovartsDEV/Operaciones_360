@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { customStatement } from '@repo/shared';
 import { adminRole, memberRole } from './access-control';
 
 export const BUILT_IN_ROLE_NAMES = ['admin', 'member'] as const;
@@ -45,10 +46,16 @@ export async function getEffectiveRoles(
 ): Promise<EffectiveRole[]> {
   const overrides =
     preloadedOverrides ?? (await getRoleOverrides(prisma, organizationId));
-  const builtIn: EffectiveRole[] = BUILT_IN_ROLE_NAMES.map((name) => ({
-    name,
-    permission: overrides.get(name) ?? baseBuiltInPermission(name),
-  }));
+  const appResources = new Set(Object.keys(customStatement));
+  const builtIn: EffectiveRole[] = BUILT_IN_ROLE_NAMES.map((name) => {
+    const base = baseBuiltInPermission(name);
+    const override = overrides.get(name);
+    if (!override) return { name, permission: base };
+    const nonAppPermission = Object.fromEntries(
+      Object.entries(base).filter(([resource]) => !appResources.has(resource)),
+    );
+    return { name, permission: { ...nonAppPermission, ...override } };
+  });
   const custom: EffectiveRole[] = customRoles.map((row) => ({
     name: row.role,
     permission: JSON.parse(row.permission) as Record<string, string[]>,

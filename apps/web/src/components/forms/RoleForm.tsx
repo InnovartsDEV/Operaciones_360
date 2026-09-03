@@ -96,7 +96,10 @@ export function RoleForm({ onDone, role }: { onDone: () => void; role?: Role | n
             } else if (isEdit) {
                 const { error: updateError } = await authClient.organization.updateRole({
                     roleId: role!.id!,
-                    data: { roleName, permission },
+                    data: {
+                        ...(roleName !== role!.name ? { roleName } : {}),
+                        permission,
+                    },
                 });
                 if (updateError) throw updateError;
             } else {

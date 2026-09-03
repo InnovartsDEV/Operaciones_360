@@ -97,13 +97,17 @@ export class RolesService {
     }
 
     const validResources = new Set(Object.keys(customStatement));
-    for (const resource of Object.keys(permission)) {
-      if (!validResources.has(resource)) {
-        throw new BadRequestException(`Recurso inválido: ${resource}`);
-      }
-    }
+    const appPermission = Object.fromEntries(
+      Object.entries(permission).filter(([resource]) =>
+        validResources.has(resource),
+      ),
+    );
 
-    await this.roleOverrideRepository.upsert(organizationId, role, permission);
+    await this.roleOverrideRepository.upsert(
+      organizationId,
+      role,
+      appPermission,
+    );
 
     return {
       id: null,
