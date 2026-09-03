@@ -73,7 +73,7 @@ function UsersPage() {
             </Dialog>
 
             <Dialog open={!!sessionsTarget} onOpenChange={(open) => !open && setSessionsTarget(null)}>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                     {sessionsTarget && <UserSessionsDialog user={sessionsTarget} />}
                 </DialogContent>
             </Dialog>

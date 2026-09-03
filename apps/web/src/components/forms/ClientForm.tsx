@@ -113,7 +113,7 @@ export function ClientForm({
                     {client ? 'Modifica los datos del cliente.' : 'Completa los datos para crear un cliente.'}
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex max-h-[70vh] flex-col gap-6 overflow-y-auto pr-1">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-6">
                 {save.error && (
                     <Alert variant="destructive">
                         <AlertCircle />

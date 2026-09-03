@@ -17,6 +17,7 @@ export {
 
 export { VehicleForm } from './components/VehicleForm';
 export { DriverForm } from './components/DriverForm';
+export { CreateDriverButton } from './components/CreateDriverButton';
 export { DriverCrewMemberForm } from './components/DriverCrewMemberForm';
 export { CrewEditor } from './components/CrewEditor';
 export { TransportationCompanyForm } from './components/TransportationCompanyForm';

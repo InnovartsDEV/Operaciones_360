@@ -205,7 +205,7 @@ export function TransportationCompanyForm({
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-                <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto pr-1">
+                <div className="flex flex-col gap-4">
                     {save.error && (
                         <Alert variant="destructive">
                             <AlertCircle />

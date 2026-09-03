@@ -113,7 +113,7 @@ function TransportationCompaniesPage() {
             {stats && <StatStrip stats={stats} />}
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
                     <TransportationCompanyForm
                         company={editingCompany ?? undefined}
                         onDone={() => setShowForm(false)}

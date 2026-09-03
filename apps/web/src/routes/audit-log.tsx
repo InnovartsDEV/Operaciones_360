@@ -120,7 +120,7 @@ function AuditLogPage() {
             )}
 
             <Dialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                     {detailTarget && <AuditLogDetailDialog entry={detailTarget} />}
                 </DialogContent>
             </Dialog>

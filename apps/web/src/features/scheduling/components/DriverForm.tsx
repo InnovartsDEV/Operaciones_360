@@ -12,6 +12,13 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
 
+const documentTypeOptions = [
+    { value: 'CC', label: 'Cédula de ciudadanía' },
+    { value: 'CE', label: 'Cédula de extranjería' },
+    { value: 'TI', label: 'Tarjeta de identidad' },
+    { value: 'PASAPORTE', label: 'Pasaporte' },
+];
+
 const emptyForm: CreateDriver = {
     name: '',
     email: '',
@@ -28,7 +35,7 @@ export function DriverForm({
 }: {
     driver?: Driver;
     companies?: TransportationCompany[];
-    onDone: () => void;
+    onDone: (driver?: Driver) => void;
 }) {
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateDriver>(
@@ -51,10 +58,10 @@ export function DriverForm({
             }
             return apiClient.post<Driver>('/api/drivers', form);
         },
-        onSuccess: async () => {
+        onSuccess: async (savedDriver) => {
             toast.success(driver ? 'Conductor actualizado.' : 'Conductor creado.');
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.drivers() });
-            onDone();
+            onDone(savedDriver);
         },
     });
 
@@ -111,12 +118,21 @@ export function DriverForm({
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="driver-type-document">Tipo de documento</Label>
-                            <Input
-                                id="driver-type-document"
-                                required
-                                value={form.typeDocument}
-                                onChange={(e) => setForm({ ...form, typeDocument: e.target.value })}
-                            />
+                            <Select
+                                value={form.typeDocument || undefined}
+                                onValueChange={(value) => setForm({ ...form, typeDocument: value })}
+                            >
+                                <SelectTrigger id="driver-type-document" className="w-full">
+                                    <SelectValue placeholder="Selecciona un tipo" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {documentTypeOptions.map((option) => (
+                                        <SelectItem key={option.value} value={option.value}>
+                                            {option.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="driver-number-document">Número de documento</Label>
@@ -151,7 +167,7 @@ export function DriverForm({
                     </div>
                 </div>
                 <div className="flex justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={onDone}>
+                    <Button type="button" variant="ghost" onClick={() => onDone()}>
                         Cancelar
                     </Button>
                     <Button type="submit" disabled={save.isPending}>

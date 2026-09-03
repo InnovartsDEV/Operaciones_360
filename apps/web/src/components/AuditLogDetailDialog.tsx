@@ -122,7 +122,7 @@ export function AuditLogDetailDialog({ entry }: { entry: AuditLog }) {
                 </DialogDescription>
             </DialogHeader>
 
-            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto overflow-x-hidden">
+            <div className="flex flex-col gap-4 overflow-x-hidden">
                 {changes.length > 0 && (
                     <section className="flex flex-col gap-2">
                         <h3 className="text-sm font-medium text-foreground">Campos modificados</h3>

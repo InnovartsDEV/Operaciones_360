@@ -84,7 +84,7 @@ export function UserSessionsDialog({ user }: { user: User }) {
             )}
 
             {!!sessions?.length && (
-                <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border">
+                <div className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
                             <TableRow>

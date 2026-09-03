@@ -10,7 +10,7 @@ import type {
     WeekdayCode,
 } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
-import { AlertCircle, ChevronDown, ChevronUp, MapPin, Users, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, MapPin,Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { LocationPinMap } from '@/components/LocationPinMap';
@@ -25,6 +25,7 @@ import { useDrivers, useVehicles } from '../api/hooks';
 import { useClientReference } from '../integration/client-reference';
 import { mergeCrew } from '../lib/crew';
 import { CrewEditor } from './CrewEditor';
+import { CreateDriverButton } from './CreateDriverButton';
 
 type ClientsResponse = { items: Client[]; total: number };
 type StopDraft = { clientId: string; lat: number | null; lng: number | null };
@@ -100,35 +101,35 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     }>(
         fixedRoute
             ? {
-                  vehicleId: fixedRoute.vehicleId,
-                  driverId: fixedRoute.driverId,
-                  disposalSiteId: fixedRoute.disposalSiteId,
-                  name: fixedRoute.name ?? '',
-                  weekdays: fixedRoute.weekdays as WeekdayCode[],
-                  startDate: fixedRoute.startDate?.slice(0, 10) ?? '',
-                  endDate: fixedRoute.endDate?.slice(0, 10) ?? '',
-                  stops: fixedRoute.stops.map((stop) => ({
-                      clientId: stop.clientId,
-                      lat: stop.lat,
-                      lng: stop.lng,
-                  })),
-                  crew: fixedRoute.crew.map((m) => ({
-                      name: m.name,
-                      documentNumber: m.documentNumber,
-                      role: m.role,
-                  })),
-              }
+                vehicleId: fixedRoute.vehicleId,
+                driverId: fixedRoute.driverId,
+                disposalSiteId: fixedRoute.disposalSiteId,
+                name: fixedRoute.name ?? '',
+                weekdays: fixedRoute.weekdays as WeekdayCode[],
+                startDate: fixedRoute.startDate?.slice(0, 10) ?? '',
+                endDate: fixedRoute.endDate?.slice(0, 10) ?? '',
+                stops: fixedRoute.stops.map((stop) => ({
+                    clientId: stop.clientId,
+                    lat: stop.lat,
+                    lng: stop.lng,
+                })),
+                crew: fixedRoute.crew.map((m) => ({
+                    name: m.name,
+                    documentNumber: m.documentNumber,
+                    role: m.role,
+                })),
+            }
             : {
-                  vehicleId: '',
-                  driverId: '',
-                  disposalSiteId: null,
-                  name: '',
-                  weekdays: [] as WeekdayCode[],
-                  startDate: '',
-                  endDate: '',
-                  stops: [],
-                  crew: [],
-              },
+                vehicleId: '',
+                driverId: '',
+                disposalSiteId: null,
+                name: '',
+                weekdays: [] as WeekdayCode[],
+                startDate: '',
+                endDate: '',
+                stops: [],
+                crew: [],
+            },
     );
     const [selectedClientsById, setSelectedClientsById] = useState<Record<string, Client>>({});
     const [clientSearch, setClientSearch] = useState('');
@@ -261,7 +262,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     }
 
     return (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-2 overflow-hidden">
             <div className="flex flex-col gap-4">
                 {save.error && (
                     <Alert variant="destructive">
@@ -334,9 +335,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                             return (
                                 <label
                                     key={day}
-                                    className={`flex cursor-pointer items-center justify-center rounded-md border px-2 py-1.5 text-sm ${
-                                        active ? 'border-primary bg-primary text-primary-foreground' : 'border-border'
-                                    }`}
+                                    className={`flex cursor-pointer items-center justify-center rounded-md border px-2 py-1.5 text-sm ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-border'
+                                        }`}
                                 >
                                     <input
                                         type="checkbox"
@@ -398,6 +398,9 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                     ))}
                             </SelectContent>
                         </Select>
+                        <CreateDriverButton
+                            onCreated={(driver) => setForm({ ...form, driverId: driver.id })}
+                        />
                         <Button
                             type="button"
                             variant="default"
@@ -507,7 +510,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                         {clients.map((client) => (
                             <label
                                 key={client.id}
-                                className="flex cursor-pointer items-center gap-2 border-b border-border px-3 py-2 text-sm last:border-b-0 hover:bg-accent"
+                                className="relative flex cursor-pointer items-center gap-2 border-b border-border px-3 py-2 text-sm last:border-b-0 hover:bg-accent"
                             >
                                 <Checkbox
                                     checked={isSelected(client.id)}

@@ -19,6 +19,7 @@ import { schedulingKeys } from '../api/query-keys';
 import { useActiveVehicles, useDrivers } from '../api/hooks';
 import { mergeCrew } from '../lib/crew';
 import { CrewEditor } from './CrewEditor';
+import { CreateDriverButton } from './CreateDriverButton';
 
 type ClientsResponse = { items: Client[]; total: number };
 
@@ -251,6 +252,7 @@ export function ScheduledServiceForm({
                                     ))}
                                 </SelectContent>
                             </Select>
+                            <CreateDriverButton onCreated={(driver) => handleSelectDriver(driver.id)} />
                             <Button
                                 type="button"
                                 variant="default"
@@ -263,11 +265,14 @@ export function ScheduledServiceForm({
                             </Button>
                         </div>
                     ) : (
-                        <Input
-                            id="ss-driver"
-                            value={driverName}
-                            onChange={(e) => setDriverName(e.target.value)}
-                        />
+                        <div className="flex gap-2">
+                            <Input
+                                id="ss-driver"
+                                value={driverName}
+                                onChange={(e) => setDriverName(e.target.value)}
+                            />
+                            <CreateDriverButton onCreated={(driver) => handleSelectDriver(driver.id)} />
+                        </div>
                     )}
                 </div>
 

@@ -29,6 +29,7 @@ function DatePicker({
     onChange,
     placeholder = 'Selecciona una fecha',
     disabled = false,
+    size = 'default',
     className,
 }: {
     id: string;
@@ -36,6 +37,7 @@ function DatePicker({
     onChange: (value: string | null) => void;
     placeholder?: string;
     disabled?: boolean;
+    size?: 'default' | 'lg';
     className?: string;
 }) {
     const [open, setOpen] = React.useState(false);
@@ -50,11 +52,12 @@ function DatePicker({
                     disabled={disabled}
                     className={cn(
                         'w-full justify-start gap-2 px-3 text-left font-normal',
+                        size === 'lg' && 'h-11 px-4 text-base',
                         !value && 'text-muted-foreground',
                         className,
                     )}
                 >
-                    <CalendarIcon className="size-4 shrink-0" />
+                    <CalendarIcon className={cn('shrink-0', size === 'lg' ? 'size-5' : 'size-4')} />
                     {value ? format(parseDateValue(value)!, 'PPP', { locale: es }) : placeholder}
                 </Button>
             </PopoverTrigger>

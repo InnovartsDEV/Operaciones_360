@@ -329,7 +329,8 @@ function FixedRoutesPage() {
                                     value={plannedDate}
                                     onChange={(value) => value && setPlannedDate(value)}
                                     disabled={!effectiveShowPlannedRoute}
-                                    className="w-44"
+                                    size="lg"
+                                    className="w-60"
                                 />
                             </div>
                             {effectiveShowPlannedRoute && plannedVehicleId && (

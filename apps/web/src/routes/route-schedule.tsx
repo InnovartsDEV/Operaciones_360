@@ -351,7 +351,7 @@ function RouteSchedulePage() {
             </Dialog>
 
             <Dialog open={showCreateForm} onOpenChange={setShowCreateForm}>
-                <DialogContent className="sm:max-w-lg">
+                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
                     <ScheduledServiceForm
                         weekStartIso={weekStartIso}
                         onDone={() => setShowCreateForm(false)}
