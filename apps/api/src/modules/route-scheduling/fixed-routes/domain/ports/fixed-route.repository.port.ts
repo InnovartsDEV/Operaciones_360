@@ -8,6 +8,7 @@ export const FIXED_ROUTE_REPOSITORY = Symbol('FIXED_ROUTE_REPOSITORY');
 export interface FixedRouteFilters {
   vehicleId?: string;
   weekday?: string;
+  driverId?: string;
 }
 
 export interface FixedRouteStopInput {

@@ -67,6 +67,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         deletedAt: null,
         vehicleId: filters.vehicleId,
         weekdays: filters.weekday ? { has: filters.weekday } : undefined,
+        driverId: filters.driverId,
       },
       include: FULL_INCLUDE,
       orderBy: { createdAt: 'asc' },

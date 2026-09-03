@@ -40,10 +40,11 @@ export class FixedRoutesController {
     @Session() session: UserSession,
     @Query('vehicleId') vehicleId?: string,
     @Query('weekday') weekday?: string,
+    @Query('driverId') driverId?: string,
   ) {
     return this.fixedRoutesService.findAll(
       session.session.activeOrganizationId!,
-      { vehicleId, weekday },
+      { vehicleId, weekday, driverId },
     );
   }
 

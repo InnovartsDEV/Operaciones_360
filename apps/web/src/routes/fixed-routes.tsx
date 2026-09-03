@@ -18,6 +18,7 @@ import {
     routeStrokeClass,
     schedulingKeys,
     usePlannedRoute,
+    useDrivers,
 } from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
@@ -47,10 +48,11 @@ export const Route = createFileRoute('/fixed-routes')({
     component: FixedRoutesPage,
 });
 
-function buildPath(vehicleId: string, weekday: string) {
+function buildPath(vehicleId: string, weekday: string, driverId: string) {
     const params = new URLSearchParams();
     if (vehicleId) params.set('vehicleId', vehicleId);
     if (weekday) params.set('weekday', weekday);
+    if (driverId) params.set('driverId', driverId);
     const qs = params.toString();
     return `/api/fixed-routes${qs ? `?${qs}` : ''}`;
 }
@@ -61,6 +63,7 @@ function FixedRoutesPage() {
     const { can } = usePermissions();
     const [vehicleFilter, setVehicleFilter] = useState('');
     const [weekdayFilter, setWeekdayFilter] = useState('');
+    const [driverFilter, setDriverFilter] = useState('');
     const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
     const [showClientDestinations, setShowClientDestinations] = useState(false);
     const [showPlannedRoute, setShowPlannedRoute] = useState(false);
@@ -72,6 +75,9 @@ function FixedRoutesPage() {
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
     });
     const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
+
+    const { data: drivers } = useDrivers();
+    const driverById = new Map((drivers ?? []).map((driver) => [driver.id, driver]));
 
     const { data: disposalSites } = useQuery({
         queryKey: ['disposal-sites'] as const,
@@ -87,8 +93,8 @@ function FixedRoutesPage() {
         isPending,
         error: listError,
     } = useQuery({
-        queryKey: [...schedulingKeys.fixedRoutes(), vehicleFilter, weekdayFilter],
-        queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter)),
+        queryKey: [...schedulingKeys.fixedRoutes(), vehicleFilter, weekdayFilter, driverFilter],
+        queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter, driverFilter)),
     });
 
     const selectedRoute = fixedRoutes?.find((r) => r.id === selectedRouteId);
@@ -223,6 +229,21 @@ function FixedRoutesPage() {
                         ))}
                     </SelectContent>
                 </Select>
+                <Select value={driverFilter || 'all'} onValueChange={(v) => setDriverFilter(v === 'all' ? '' : v)}>
+                    <SelectTrigger className="w-56">
+                        <SelectValue placeholder="Todos los conductores" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todos los conductores</SelectItem>
+                        {drivers
+                            ?.filter((driver) => driver.isActive)
+                            .map((driver) => (
+                                <SelectItem key={driver.id} value={driver.id}>
+                                    {driver.name}
+                                </SelectItem>
+                            ))}
+                    </SelectContent>
+                </Select>
             </div>
 
             {listError && (
@@ -255,6 +276,7 @@ function FixedRoutesPage() {
                                 route={route}
                                 color={colorByRouteId.get(route.id) ?? '#f97316'}
                                 vehicle={vehicleById.get(route.vehicleId)}
+                                driver={driverById.get(route.driverId)}
                                 disposalSite={route.disposalSiteId ? disposalSiteById.get(route.disposalSiteId) : undefined}
                                 isSelected={selectedRouteId === route.id}
                                 onSelect={() => setSelectedRouteId(selectedRouteId === route.id ? null : route.id)}

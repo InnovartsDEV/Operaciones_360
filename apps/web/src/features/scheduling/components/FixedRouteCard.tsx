@@ -1,5 +1,5 @@
-import type { DisposalSite, FixedRoute, Vehicle } from '@repo/shared';
-import { CalendarRange, Factory, MapPin, Pencil, Trash2, Truck } from 'lucide-react';
+import type { DisposalSite, Driver, FixedRoute, Vehicle } from '@repo/shared';
+import { CalendarRange, Factory, MapPin, Pencil, Trash2, Truck, User, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ export function FixedRouteCard({
     route,
     color,
     vehicle,
+    driver,
     disposalSite,
     isSelected,
     onSelect,
@@ -31,6 +32,7 @@ export function FixedRouteCard({
     route: FixedRoute;
     color: string;
     vehicle: Vehicle | undefined;
+    driver: Driver | undefined;
     disposalSite: DisposalSite | undefined;
     isSelected: boolean;
     onSelect: () => void;
@@ -87,6 +89,20 @@ export function FixedRouteCard({
                 <Truck className="size-3.5" />
                 <span className="font-mono">
                     {vehicle ? `${vehicle.plate}${vehicle.name ? ` — ${vehicle.name}` : ''}` : 'Sin vehículo'}
+                </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <User className="size-3.5" />
+                <span>{driver?.name ?? 'Sin conductor'}</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Users className="size-3.5" />
+                <span>
+                    {route.crew.length > 0
+                        ? `${route.crew.length} tripulante${route.crew.length === 1 ? '' : 's'}`
+                        : 'Sin tripulación'}
                 </span>
             </div>
 
