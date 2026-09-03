@@ -3,6 +3,7 @@ export {
     useVehicles,
     useActiveVehicles,
     useDrivers,
+    useDriverCrewMembers,
     useTransportationCompanies,
     useVehicleAssignments,
     useFixedRoutes,
@@ -16,6 +17,8 @@ export {
 
 export { VehicleForm } from './components/VehicleForm';
 export { DriverForm } from './components/DriverForm';
+export { DriverCrewMemberForm } from './components/DriverCrewMemberForm';
+export { CrewEditor } from './components/CrewEditor';
 export { TransportationCompanyForm } from './components/TransportationCompanyForm';
 export { VehicleAssignmentsDialog } from './components/VehicleAssignmentsDialog';
 export { VehicleAvailabilityDialog } from './components/VehicleAvailabilityDialog';

@@ -8,10 +8,19 @@ export interface FixedRouteStop {
   createdAt: Date;
 }
 
+export interface FixedRouteCrewMember {
+  id: string;
+  fixedRouteId: string;
+  name: string;
+  documentNumber: string;
+  role: string | null;
+}
+
 export interface FixedRoute {
   id: string;
   organizationId: string;
   vehicleId: string;
+  driverId: string;
   disposalSiteId: string | null;
   name: string | null;
   weekdays: string[];
@@ -22,4 +31,5 @@ export interface FixedRoute {
   createdAt: Date;
   updatedAt: Date;
   stops: FixedRouteStop[];
+  crew: FixedRouteCrewMember[];
 }

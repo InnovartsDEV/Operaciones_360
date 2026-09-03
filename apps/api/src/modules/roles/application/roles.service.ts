@@ -54,8 +54,7 @@ export class RolesService {
           }
         : {
             id:
-              customRoleRows.find((row) => row.role === role.name)?.id ??
-              null,
+              customRoleRows.find((row) => row.role === role.name)?.id ?? null,
             organizationId,
             name: role.name,
             isCustom: true,

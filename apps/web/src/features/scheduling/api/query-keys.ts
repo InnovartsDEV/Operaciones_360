@@ -1,6 +1,7 @@
 export const schedulingKeys = {
     vehicles: () => ['vehicles'] as const,
     drivers: () => ['drivers'] as const,
+    driverCrewMembers: () => ['driver-crew-members'] as const,
     transportationCompanies: () => ['transportation-companies'] as const,
     vehicleAssignments: () => ['vehicle-assignments'] as const,
     fixedRoutes: () => ['fixed-routes'] as const,

@@ -4,12 +4,13 @@ import type {
     Client,
     ClientRecurringReference,
     CreateFixedRoute,
+    CrewMemberDraft,
     DisposalSite,
     FixedRoute,
     WeekdayCode,
 } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
-import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, MapPin, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { LocationPinMap } from '@/components/LocationPinMap';
@@ -20,8 +21,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useVehicles } from '../api/hooks';
+import { useDrivers, useVehicles } from '../api/hooks';
 import { useClientReference } from '../integration/client-reference';
+import { mergeCrew } from '../lib/crew';
+import { CrewEditor } from './CrewEditor';
 
 type ClientsResponse = { items: Client[]; total: number };
 type StopDraft = { clientId: string; lat: number | null; lng: number | null };
@@ -86,16 +89,19 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     const queryClient = useQueryClient();
     const [form, setForm] = useState<{
         vehicleId: string;
+        driverId: string;
         disposalSiteId: string | null;
         name: string;
         weekdays: WeekdayCode[];
         startDate: string;
         endDate: string;
         stops: StopDraft[];
+        crew: CrewMemberDraft[];
     }>(
         fixedRoute
             ? {
                   vehicleId: fixedRoute.vehicleId,
+                  driverId: fixedRoute.driverId,
                   disposalSiteId: fixedRoute.disposalSiteId,
                   name: fixedRoute.name ?? '',
                   weekdays: fixedRoute.weekdays as WeekdayCode[],
@@ -106,15 +112,22 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                       lat: stop.lat,
                       lng: stop.lng,
                   })),
+                  crew: fixedRoute.crew.map((m) => ({
+                      name: m.name,
+                      documentNumber: m.documentNumber,
+                      role: m.role,
+                  })),
               }
             : {
                   vehicleId: '',
+                  driverId: '',
                   disposalSiteId: null,
                   name: '',
                   weekdays: [] as WeekdayCode[],
                   startDate: '',
                   endDate: '',
                   stops: [],
+                  crew: [],
               },
     );
     const [selectedClientsById, setSelectedClientsById] = useState<Record<string, Client>>({});
@@ -138,6 +151,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     }, [fixedRoute]);
 
     const { data: vehicles } = useVehicles();
+    const { data: drivers } = useDrivers();
 
     const { data: disposalSites } = useQuery({
         queryKey: ['disposal-sites'] as const,
@@ -155,12 +169,14 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         mutationFn: async () => {
             const dto: CreateFixedRoute = {
                 vehicleId: form.vehicleId,
+                driverId: form.driverId,
                 disposalSiteId: form.disposalSiteId,
                 name: form.name,
                 weekdays: form.weekdays,
                 startDate: form.startDate || null,
                 endDate: form.endDate || null,
                 stops: form.stops,
+                crew: form.crew,
             };
             if (fixedRoute) {
                 return apiClient.patch<FixedRoute>(`/api/fixed-routes/${fixedRoute.id}`, dto);
@@ -363,6 +379,52 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 </div>
 
                 <div className="grid gap-2">
+                    <Label htmlFor="route-driver">Conductor</Label>
+                    <div className="flex gap-2">
+                        <Select
+                            value={form.driverId || undefined}
+                            onValueChange={(value) => setForm({ ...form, driverId: value })}
+                        >
+                            <SelectTrigger id="route-driver" className="w-full">
+                                <SelectValue placeholder="Seleccionar conductor" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {drivers
+                                    ?.filter((driver) => driver.isActive)
+                                    .map((driver) => (
+                                        <SelectItem key={driver.id} value={driver.id}>
+                                            {driver.name}
+                                        </SelectItem>
+                                    ))}
+                            </SelectContent>
+                        </Select>
+                        <Button
+                            type="button"
+                            variant="default"
+                            className="shrink-0"
+                            disabled={!form.driverId}
+                            onClick={() => {
+                                const driver = drivers?.find((d) => d.id === form.driverId);
+                                if (!driver) return;
+                                setForm((current) => ({
+                                    ...current,
+                                    crew: mergeCrew(current.crew, driver.crewMembers),
+                                }));
+                            }}
+                        >
+                            <Users />
+                            Agregar tripulación
+                        </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                        Al seleccionar el conductor y hacer clic en &ldquo;Agregar tripulación&rdquo; podrás
+                        registrar a los miembros de la tripulación.
+                    </p>
+                </div>
+
+                <CrewEditor crew={form.crew} onChange={(crew) => setForm({ ...form, crew })} />
+
+                <div className="grid gap-2">
                     <Label>Paradas de la ruta ({form.stops.length})</Label>
                     {!!form.stops.length && (
                         <div className="rounded-md border border-border">
@@ -464,7 +526,11 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 <Button
                     type="submit"
                     disabled={
-                        save.isPending || !form.vehicleId || form.weekdays.length === 0 || form.stops.length === 0
+                        save.isPending ||
+                        !form.vehicleId ||
+                        !form.driverId ||
+                        form.weekdays.length === 0 ||
+                        form.stops.length === 0
                     }
                 >
                     {save.isPending ? 'Guardando…' : 'Guardar'}

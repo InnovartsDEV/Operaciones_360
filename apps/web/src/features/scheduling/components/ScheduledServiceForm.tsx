@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Client, CreateScheduledService, ScheduledService } from '@repo/shared';
-import { AlertCircle, AlertTriangle } from 'lucide-react';
+import type { Client, CreateScheduledService, CrewMemberDraft, ScheduledService } from '@repo/shared';
+import { AlertCircle, AlertTriangle, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,9 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useActiveVehicles } from '../api/hooks';
+import { useActiveVehicles, useDrivers } from '../api/hooks';
+import { mergeCrew } from '../lib/crew';
+import { CrewEditor } from './CrewEditor';
 
 type ClientsResponse = { items: Client[]; total: number };
 
@@ -44,13 +46,28 @@ export function ScheduledServiceForm({
     const [serviceDate, setServiceDate] = useState('');
     const [pickupTime, setPickupTime] = useState('');
     const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
+    const [driverId, setDriverId] = useState('');
     const [driverName, setDriverName] = useState('');
+    const [crew, setCrew] = useState<CrewMemberDraft[]>([]);
     const [label, setLabel] = useState('');
     const [estimatedLoad, setEstimatedLoad] = useState('');
     const [notificationEmail, setNotificationEmail] = useState('');
     const [priority, setPriority] = useState<CreateScheduledService['priority']>('MEDIA');
 
     const { data: activeVehicles } = useActiveVehicles();
+    const { data: drivers } = useDrivers();
+    const activeDrivers = drivers?.filter((driver) => driver.isActive) ?? [];
+
+    function handleSelectDriver(id: string) {
+        setDriverId(id);
+        setDriverName(activeDrivers.find((driver) => driver.id === id)?.name ?? '');
+    }
+
+    function addCrewFromDriver() {
+        const driver = activeDrivers.find((d) => d.id === driverId);
+        if (!driver) return;
+        setCrew((current) => mergeCrew(current, driver.crewMembers));
+    }
 
     const { data: clientsData, isPending: clientsPending } = useQuery({
         queryKey: ['clients-picker', clientSearch] as const,
@@ -76,11 +93,13 @@ export function ScheduledServiceForm({
                 serviceDate,
                 pickupTime,
                 durationMinutes,
+                driverId: driverId || undefined,
                 driverName: driverName.trim() || undefined,
                 label: label.trim() || undefined,
                 estimatedLoad: estimatedLoad ? Number(estimatedLoad) : 0,
                 notificationEmail: notificationEmail.trim() || undefined,
                 priority,
+                crew,
             };
             return apiClient.post<ScheduledService>('/api/scheduled-services', body);
         },
@@ -216,35 +235,61 @@ export function ScheduledServiceForm({
                         />
                     </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                    <div className="grid gap-2">
-                        <Label htmlFor="ss-driver">Conductor (opcional)</Label>
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-driver">Conductor (opcional)</Label>
+                    {activeDrivers.length > 0 ? (
+                        <div className="flex gap-2">
+                            <Select value={driverId || undefined} onValueChange={handleSelectDriver}>
+                                <SelectTrigger id="ss-driver" className="w-full">
+                                    <SelectValue placeholder="Selecciona un conductor" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {activeDrivers.map((driver) => (
+                                        <SelectItem key={driver.id} value={driver.id}>
+                                            {driver.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Button
+                                type="button"
+                                variant="default"
+                                className="shrink-0"
+                                disabled={!driverId}
+                                onClick={addCrewFromDriver}
+                            >
+                                <Users />
+                                Agregar tripulación
+                            </Button>
+                        </div>
+                    ) : (
                         <Input
                             id="ss-driver"
                             value={driverName}
                             onChange={(e) => setDriverName(e.target.value)}
                         />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="ss-priority">Prioridad</Label>
-                        <Select
-                            value={priority}
-                            onValueChange={(value) =>
-                                setPriority(value as CreateScheduledService['priority'])
-                            }
-                        >
-                            <SelectTrigger id="ss-priority" className="w-full">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {PRIORITY_OPTIONS.map((option) => (
-                                    <SelectItem key={option.value} value={option.value}>
-                                        {option.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
+                    )}
+                </div>
+
+                <CrewEditor crew={crew} onChange={setCrew} />
+
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-priority">Prioridad</Label>
+                    <Select
+                        value={priority}
+                        onValueChange={(value) => setPriority(value as CreateScheduledService['priority'])}
+                    >
+                        <SelectTrigger id="ss-priority" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {PRIORITY_OPTIONS.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                    {option.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
                 {(priority === 'ALTA' || priority === 'URGENTE') && (
                     <Alert className="border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400">

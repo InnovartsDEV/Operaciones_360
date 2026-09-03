@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Driver, TransportationCompany } from '@repo/shared';
+import type { Driver, DriverCrewMember, TransportationCompany } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { DriverForm, schedulingKeys } from '../features/scheduling';
+import { DriverForm, DriverCrewMemberForm, schedulingKeys, useDriverCrewMembers } from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { rowFade, rowStagger } from '../lib/motion';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import {
     AlertDialog,
@@ -53,11 +54,22 @@ function DriversPage() {
         queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
     });
 
+    const {
+        data: crewMembers,
+        isPending: crewMembersPending,
+        error: crewMembersError,
+    } = useDriverCrewMembers();
+
     const companyNameById = new Map((companies ?? []).map((c) => [c.id, c.name]));
+    const driverNameById = new Map((drivers ?? []).map((d) => [d.id, d.name]));
 
     const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
+
+    const [editingCrewMember, setEditingCrewMember] = useState<DriverCrewMember | null>(null);
+    const [showCrewMemberForm, setShowCrewMemberForm] = useState(false);
+    const [deleteCrewMemberTarget, setDeleteCrewMemberTarget] = useState<DriverCrewMember | null>(null);
 
     const stats = useMemo(() => {
         if (!drivers) return null;
@@ -98,143 +110,311 @@ function DriversPage() {
         },
     });
 
+    function startCreateCrewMember() {
+        setEditingCrewMember(null);
+        setShowCrewMemberForm(true);
+    }
+
+    function startEditCrewMember(member: DriverCrewMember) {
+        setEditingCrewMember(member);
+        setShowCrewMemberForm(true);
+    }
+
+    const removeCrewMember = useMutation({
+        mutationFn: (id: string) => apiClient.delete<DriverCrewMember>(`/api/driver-crew-members/${id}`),
+        onSuccess: async () => {
+            setDeleteCrewMemberTarget(null);
+            toast.success('Miembro eliminado.');
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: schedulingKeys.driverCrewMembers() }),
+                queryClient.invalidateQueries({ queryKey: schedulingKeys.drivers() }),
+            ]);
+        },
+    });
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Conductores' }]}>
-            <div className="flex items-center justify-between gap-4">
-                <h1 className="text-2xl font-semibold text-foreground">Conductores</h1>
-                {can('driver', 'create') && (
-                    <Button onClick={startCreate}>
-                        <Plus />
-                        Crear conductor
-                    </Button>
-                )}
-            </div>
+            <Tabs defaultValue="conductores">
+                <TabsList variant="line">
+                    <TabsTrigger value="conductores">Conductores</TabsTrigger>
+                    <TabsTrigger value="tripulacion">Tripulación</TabsTrigger>
+                </TabsList>
 
-            {stats && <StatStrip stats={stats} />}
+                <TabsContent value="conductores" className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-4">
+                        <h1 className="text-2xl font-semibold text-foreground">Conductores</h1>
+                        {can('driver', 'create') && (
+                            <Button onClick={startCreate}>
+                                <Plus />
+                                Crear conductor
+                            </Button>
+                        )}
+                    </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
-                    <DriverForm
-                        driver={editingDriver ?? undefined}
-                        companies={companies}
-                        onDone={() => setShowForm(false)}
-                    />
-                </DialogContent>
-            </Dialog>
+                    {stats && <StatStrip stats={stats} />}
 
-            {error && (
-                <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudieron cargar los conductores.'}
-                    </AlertDescription>
-                </Alert>
-            )}
+                    <Dialog open={showForm} onOpenChange={setShowForm}>
+                        <DialogContent className="sm:max-w-lg">
+                            <DriverForm
+                                driver={editingDriver ?? undefined}
+                                companies={companies}
+                                onDone={() => setShowForm(false)}
+                            />
+                        </DialogContent>
+                    </Dialog>
 
-            {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
-            )}
+                    {error && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(error as ApiError).message ?? 'No se pudieron cargar los conductores.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
 
-            {!isPending && (!drivers || drivers.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay conductores.</p>
-            )}
+                    {isPending && (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    )}
 
-            {!!drivers?.length && (
-                <div className="rounded-lg border border-border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Nombre</TableHead>
-                                <TableHead>Documento</TableHead>
-                                <TableHead>Contacto</TableHead>
-                                <TableHead>Empresa</TableHead>
-                                <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                            {drivers.map((driver) => (
-                                <MotionTableRow variants={rowFade} key={driver.id}>
-                                    <TableCell>{driver.name}</TableCell>
-                                    <TableCell className="font-mono text-xs text-muted-foreground">
-                                        {driver.typeDocument} {driver.numberDocument}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {driver.email}
-                                        {driver.phone ? ` · ${driver.phone}` : ''}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {driver.companyId ? (companyNameById.get(driver.companyId) ?? '—') : '—'}
-                                    </TableCell>
-                                    <TableCell>
-                                        {can('driver', 'toggleActive') ? (
-                                            <Badge variant={driver.isActive ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({
-                                                            id: driver.id,
-                                                            isActive: !driver.isActive,
-                                                        })
-                                                    }
-                                                >
-                                                    {driver.isActive ? 'Activo' : 'Inactivo'}
-                                                </button>
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant={driver.isActive ? 'default' : 'outline'}>
-                                                {driver.isActive ? 'Activo' : 'Inactivo'}
-                                            </Badge>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('driver', 'update') && (
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(driver)}>
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                        )}
-                                        {can('driver', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(driver)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
-                                </MotionTableRow>
-                            ))}
-                        </MotionTableBody>
-                    </Table>
-                </div>
-            )}
+                    {!isPending && (!drivers || drivers.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay conductores.</p>
+                    )}
 
-            <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>¿Eliminar {deleteTarget?.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={remove.isPending}
-                            onClick={() => deleteTarget && remove.mutate(deleteTarget.id)}
-                        >
-                            {remove.isPending ? 'Eliminando…' : 'Eliminar'}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                    {!!drivers?.length && (
+                        <div className="rounded-lg border border-border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Nombre</TableHead>
+                                        <TableHead>Documento</TableHead>
+                                        <TableHead>Contacto</TableHead>
+                                        <TableHead>Empresa</TableHead>
+                                        <TableHead>Estado</TableHead>
+                                        <TableHead className="text-right">Acciones</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                    {drivers.map((driver) => (
+                                        <MotionTableRow variants={rowFade} key={driver.id}>
+                                            <TableCell>{driver.name}</TableCell>
+                                            <TableCell className="font-mono text-xs text-muted-foreground">
+                                                {driver.typeDocument} {driver.numberDocument}
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {driver.email}
+                                                {driver.phone ? ` · ${driver.phone}` : ''}
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {driver.companyId
+                                                    ? (companyNameById.get(driver.companyId) ?? '—')
+                                                    : '—'}
+                                            </TableCell>
+                                            <TableCell>
+                                                {can('driver', 'toggleActive') ? (
+                                                    <Badge variant={driver.isActive ? 'default' : 'outline'} asChild>
+                                                        <button
+                                                            type="button"
+                                                            disabled={toggleActive.isPending}
+                                                            onClick={() =>
+                                                                toggleActive.mutate({
+                                                                    id: driver.id,
+                                                                    isActive: !driver.isActive,
+                                                                })
+                                                            }
+                                                        >
+                                                            {driver.isActive ? 'Activo' : 'Inactivo'}
+                                                        </button>
+                                                    </Badge>
+                                                ) : (
+                                                    <Badge variant={driver.isActive ? 'default' : 'outline'}>
+                                                        {driver.isActive ? 'Activo' : 'Inactivo'}
+                                                    </Badge>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {can('driver', 'update') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        onClick={() => startEdit(driver)}
+                                                    >
+                                                        <Pencil />
+                                                        <span className="sr-only">Editar</span>
+                                                    </Button>
+                                                )}
+                                                {can('driver', 'delete') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-destructive hover:text-destructive"
+                                                        onClick={() => setDeleteTarget(driver)}
+                                                    >
+                                                        <Trash2 />
+                                                        <span className="sr-only">Eliminar</span>
+                                                    </Button>
+                                                )}
+                                            </TableCell>
+                                        </MotionTableRow>
+                                    ))}
+                                </MotionTableBody>
+                            </Table>
+                        </div>
+                    )}
+
+                    <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>¿Eliminar {deleteTarget?.name}?</AlertDialogTitle>
+                                <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction
+                                    disabled={remove.isPending}
+                                    onClick={() => deleteTarget && remove.mutate(deleteTarget.id)}
+                                >
+                                    {remove.isPending ? 'Eliminando…' : 'Eliminar'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </TabsContent>
+
+                <TabsContent value="tripulacion" className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-4">
+                        <div>
+                            <h1 className="text-2xl font-semibold text-foreground">Tripulación</h1>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Miembros de tripulación de la organización, asignables a un conductor.
+                            </p>
+                        </div>
+                        {can('driver', 'create') && (
+                            <Button onClick={startCreateCrewMember}>
+                                <Plus />
+                                Crear miembro
+                            </Button>
+                        )}
+                    </div>
+
+                    <Dialog open={showCrewMemberForm} onOpenChange={setShowCrewMemberForm}>
+                        <DialogContent className="sm:max-w-lg">
+                            <DriverCrewMemberForm
+                                member={editingCrewMember ?? undefined}
+                                drivers={drivers}
+                                onDone={() => setShowCrewMemberForm(false)}
+                            />
+                        </DialogContent>
+                    </Dialog>
+
+                    {crewMembersError && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(crewMembersError as ApiError).message ??
+                                    'No se pudo cargar la tripulación.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {crewMembersPending && (
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    )}
+
+                    {!crewMembersPending && (!crewMembers || crewMembers.length === 0) && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            Todavía no hay miembros de tripulación.
+                        </p>
+                    )}
+
+                    {!!crewMembers?.length && (
+                        <div className="rounded-lg border border-border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Nombre</TableHead>
+                                        <TableHead>Cédula</TableHead>
+                                        <TableHead>Rol</TableHead>
+                                        <TableHead>Conductor asignado</TableHead>
+                                        <TableHead className="text-right">Acciones</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                    {crewMembers.map((member) => (
+                                        <MotionTableRow variants={rowFade} key={member.id}>
+                                            <TableCell>{member.name}</TableCell>
+                                            <TableCell className="font-mono text-xs text-muted-foreground">
+                                                {member.documentNumber}
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {member.role ?? '—'}
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {member.driverId
+                                                    ? (driverNameById.get(member.driverId) ?? '—')
+                                                    : 'Sin asignar'}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {can('driver', 'update') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        onClick={() => startEditCrewMember(member)}
+                                                    >
+                                                        <Pencil />
+                                                        <span className="sr-only">Editar</span>
+                                                    </Button>
+                                                )}
+                                                {can('driver', 'delete') && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        className="text-destructive hover:text-destructive"
+                                                        onClick={() => setDeleteCrewMemberTarget(member)}
+                                                    >
+                                                        <Trash2 />
+                                                        <span className="sr-only">Eliminar</span>
+                                                    </Button>
+                                                )}
+                                            </TableCell>
+                                        </MotionTableRow>
+                                    ))}
+                                </MotionTableBody>
+                            </Table>
+                        </div>
+                    )}
+
+                    <AlertDialog
+                        open={!!deleteCrewMemberTarget}
+                        onOpenChange={(open) => !open && setDeleteCrewMemberTarget(null)}
+                    >
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>¿Eliminar {deleteCrewMemberTarget?.name}?</AlertDialogTitle>
+                                <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction
+                                    disabled={removeCrewMember.isPending}
+                                    onClick={() =>
+                                        deleteCrewMemberTarget && removeCrewMember.mutate(deleteCrewMemberTarget.id)
+                                    }
+                                >
+                                    {removeCrewMember.isPending ? 'Eliminando…' : 'Eliminar'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </TabsContent>
+            </Tabs>
         </AppLayout>
     );
 }

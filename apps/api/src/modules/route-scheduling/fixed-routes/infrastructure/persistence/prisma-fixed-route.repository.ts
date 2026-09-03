@@ -5,6 +5,7 @@ import {
   FixedRouteStop,
 } from '../../domain/entities/fixed-route.entity';
 import {
+  CrewMemberInput,
   FixedRouteFilters,
   FixedRouteRepositoryPort,
   FixedRouteStopInput,
@@ -13,6 +14,8 @@ import {
 } from '../../domain/ports/fixed-route.repository.port';
 
 const STOPS_ORDER_BY = { orderBy: { order: 'asc' as const } };
+const CREW_ORDER_BY = { orderBy: { createdAt: 'asc' as const } };
+const FULL_INCLUDE = { stops: STOPS_ORDER_BY, crew: CREW_ORDER_BY };
 
 function toDate(value: string | null | undefined): Date | null | undefined {
   if (value === undefined) return undefined;
@@ -28,6 +31,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       data: {
         organizationId,
         vehicleId: dto.vehicleId,
+        driverId: dto.driverId,
         disposalSiteId: dto.disposalSiteId ?? null,
         name: dto.name ?? null,
         weekdays: dto.weekdays,
@@ -41,8 +45,15 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
             order: index,
           })),
         },
+        crew: {
+          create: dto.crew.map((member) => ({
+            name: member.name,
+            documentNumber: member.documentNumber,
+            role: member.role ?? null,
+          })),
+        },
       },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
     });
   }
 
@@ -57,7 +68,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         vehicleId: filters.vehicleId,
         weekdays: filters.weekday ? { has: filters.weekday } : undefined,
       },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });
   }
@@ -65,7 +76,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   findById(id: string): Promise<FixedRoute | null> {
     return this.prisma.fixedRoute.findUnique({
       where: { id, deletedAt: null },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
     });
   }
 
@@ -85,7 +96,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
           { OR: [{ endDate: null }, { endDate: { gte: date } }] },
         ],
       },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
     });
   }
 
@@ -104,7 +115,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     if (routeIds.length === 0) return Promise.resolve([]);
     return this.prisma.fixedRoute.findMany({
       where: { id: { in: routeIds }, deletedAt: null },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
     });
   }
 
@@ -113,13 +124,14 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       where: { id },
       data: {
         vehicleId: dto.vehicleId,
+        driverId: dto.driverId,
         disposalSiteId: dto.disposalSiteId,
         name: dto.name,
         weekdays: dto.weekdays,
         startDate: toDate(dto.startDate),
         endDate: toDate(dto.endDate),
       },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
     });
   }
 
@@ -165,11 +177,33 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     return fixedRoute!;
   }
 
+  async replaceCrew(
+    fixedRouteId: string,
+    crew: CrewMemberInput[],
+  ): Promise<FixedRoute> {
+    await this.prisma.$transaction([
+      this.prisma.fixedRouteCrewMember.deleteMany({
+        where: { fixedRouteId },
+      }),
+      this.prisma.fixedRouteCrewMember.createMany({
+        data: crew.map((member) => ({
+          fixedRouteId,
+          name: member.name,
+          documentNumber: member.documentNumber,
+          role: member.role ?? null,
+        })),
+      }),
+    ]);
+
+    const fixedRoute = await this.findById(fixedRouteId);
+    return fixedRoute!;
+  }
+
   setActive(id: string, isActive: boolean): Promise<FixedRoute> {
     return this.prisma.fixedRoute.update({
       where: { id },
       data: { isActive },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
     });
   }
 
@@ -177,7 +211,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     return this.prisma.fixedRoute.update({
       where: { id },
       data: { deletedAt: new Date() },
-      include: { stops: STOPS_ORDER_BY },
+      include: FULL_INCLUDE,
     });
   }
 }

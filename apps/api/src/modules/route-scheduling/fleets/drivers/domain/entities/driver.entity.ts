@@ -1,3 +1,11 @@
+export interface DriverCrewMember {
+  id: string;
+  driverId: string | null;
+  name: string;
+  documentNumber: string;
+  role: string | null;
+}
+
 export interface Driver {
   id: string;
   organizationId: string;
@@ -11,4 +19,5 @@ export interface Driver {
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  crewMembers: DriverCrewMember[];
 }

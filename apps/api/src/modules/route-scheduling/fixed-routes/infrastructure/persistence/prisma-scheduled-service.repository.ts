@@ -3,6 +3,7 @@ import type {
   ScheduledService as PrismaScheduledService,
   ScheduledServiceResult as PrismaScheduledServiceResult,
   ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
+  ScheduledServiceCrewMember as PrismaScheduledServiceCrewMember,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
@@ -17,7 +18,11 @@ import {
 } from '../../domain/ports/scheduled-service.repository.port';
 import { ScheduledServiceNumberService } from '../../application/scheduled-service-number.service';
 
-const RESULT_INCLUDE = { result: { include: { discharges: true } } } as const;
+const CREW_INCLUDE = { crew: { orderBy: { createdAt: 'asc' as const } } };
+const FULL_INCLUDE = {
+  result: { include: { discharges: true } },
+  ...CREW_INCLUDE,
+} as const;
 
 type PrismaScheduledServiceWithResult = PrismaScheduledService & {
   result:
@@ -25,6 +30,7 @@ type PrismaScheduledServiceWithResult = PrismaScheduledService & {
         discharges: PrismaScheduledServiceDischarge[];
       })
     | null;
+  crew: PrismaScheduledServiceCrewMember[];
 };
 
 function toScheduledService(
@@ -44,6 +50,24 @@ function toScheduledService(
   };
 }
 
+function toScheduledServiceOrNull(
+  row: PrismaScheduledServiceWithResult | null,
+): ScheduledService | null {
+  return row ? toScheduledService(row) : null;
+}
+
+function toCrewCreate(member: {
+  name: string;
+  documentNumber: string;
+  role?: string | null;
+}) {
+  return {
+    name: member.name,
+    documentNumber: member.documentNumber,
+    role: member.role ?? null,
+  };
+}
+
 @Injectable()
 export class PrismaScheduledServiceRepository implements ScheduledServiceRepositoryPort {
   constructor(
@@ -58,7 +82,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     const rows = await this.prisma.scheduledService.findMany({
       where: { organizationId, serviceDate: date },
       orderBy: { createdAt: 'asc' },
-      include: RESULT_INCLUDE,
+      include: FULL_INCLUDE,
     });
     return rows.map(toScheduledService);
   }
@@ -71,13 +95,13 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     const rows = await this.prisma.scheduledService.findMany({
       where: { organizationId, vehicleId, serviceDate: date },
       orderBy: { createdAt: 'asc' },
-      include: RESULT_INCLUDE,
+      include: FULL_INCLUDE,
     });
     return rows.map(toScheduledService);
   }
 
-  upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService> {
-    return this.prisma.$transaction(async (tx) => {
+  async upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService> {
+    const row = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.scheduledService.findUnique({
         where: {
           fixedRouteStopId_serviceDate: {
@@ -85,6 +109,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
             serviceDate: data.serviceDate,
           },
         },
+        include: FULL_INCLUDE,
       });
       if (existing) return existing;
 
@@ -94,8 +119,10 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
       );
       return tx.scheduledService.create({
         data: { ...data, sourceType: 'FIXED_ROUTE', serviceNumber },
+        include: FULL_INCLUDE,
       });
     });
+    return toScheduledService(row);
   }
 
   async deleteByStopAndDate(
@@ -107,26 +134,35 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     });
   }
 
-  upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService> {
-    return this.prisma.$transaction(async (tx) => {
+  async upsertAdHoc(
+    data: AdHocScheduledServiceToUpsert,
+  ): Promise<ScheduledService> {
+    const { crew, ...rest } = data;
+    const row = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.scheduledService.findUnique({
         where: { externalRequestId: data.externalRequestId },
       });
       if (existing) {
+        await tx.scheduledServiceCrewMember.deleteMany({
+          where: { scheduledServiceId: existing.id },
+        });
         return tx.scheduledService.update({
           where: { externalRequestId: data.externalRequestId },
           data: {
-            vehicleId: data.vehicleId,
-            clientId: data.clientId,
-            serviceDate: data.serviceDate,
-            pickupTime: data.pickupTime,
-            durationMinutes: data.durationMinutes,
-            driverName: data.driverName,
-            label: data.label,
-            estimatedLoad: data.estimatedLoad,
-            notificationEmail: data.notificationEmail,
-            priority: data.priority,
+            vehicleId: rest.vehicleId,
+            clientId: rest.clientId,
+            serviceDate: rest.serviceDate,
+            pickupTime: rest.pickupTime,
+            durationMinutes: rest.durationMinutes,
+            driverId: rest.driverId,
+            driverName: rest.driverName,
+            label: rest.label,
+            estimatedLoad: rest.estimatedLoad,
+            notificationEmail: rest.notificationEmail,
+            priority: rest.priority,
+            crew: { create: crew.map(toCrewCreate) },
           },
+          include: FULL_INCLUDE,
         });
       }
 
@@ -135,9 +171,16 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         data.organizationId,
       );
       return tx.scheduledService.create({
-        data: { ...data, sourceType: 'AD_HOC', serviceNumber },
+        data: {
+          ...rest,
+          sourceType: 'AD_HOC',
+          serviceNumber,
+          crew: { create: crew.map(toCrewCreate) },
+        },
+        include: FULL_INCLUDE,
       });
     });
+    return toScheduledService(row);
   }
 
   async deleteByExternalRequestId(externalRequestId: string): Promise<void> {
@@ -146,32 +189,40 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     });
   }
 
-  findByExternalRequestId(
+  async findByExternalRequestId(
     externalRequestId: string,
   ): Promise<ScheduledService | null> {
-    return this.prisma.scheduledService.findUnique({
+    const row = await this.prisma.scheduledService.findUnique({
       where: { externalRequestId },
+      include: FULL_INCLUDE,
     });
+    return toScheduledServiceOrNull(row);
   }
 
-  findById(id: string): Promise<ScheduledService | null> {
-    return this.prisma.scheduledService.findUnique({ where: { id } });
+  async findById(id: string): Promise<ScheduledService | null> {
+    const row = await this.prisma.scheduledService.findUnique({
+      where: { id },
+      include: FULL_INCLUDE,
+    });
+    return toScheduledServiceOrNull(row);
   }
 
   async deleteById(id: string): Promise<void> {
     await this.prisma.scheduledService.delete({ where: { id } });
   }
 
-  findAllByDateWithNotificationPending(
+  async findAllByDateWithNotificationPending(
     date: Date,
   ): Promise<ScheduledService[]> {
-    return this.prisma.scheduledService.findMany({
+    const rows = await this.prisma.scheduledService.findMany({
       where: {
         serviceDate: date,
         notificationEmail: { not: null },
         notificationSentAt: null,
       },
+      include: FULL_INCLUDE,
     });
+    return rows.map(toScheduledService);
   }
 
   async markNotificationSent(id: string): Promise<void> {
@@ -181,23 +232,27 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     });
   }
 
-  updateStatus(
+  async updateStatus(
     id: string,
     status: ScheduledServiceStatus,
   ): Promise<ScheduledService> {
-    return this.prisma.scheduledService.update({
+    const row = await this.prisma.scheduledService.update({
       where: { id },
       data: { status },
+      include: FULL_INCLUDE,
     });
+    return toScheduledService(row);
   }
 
-  updatePriority(
+  async updatePriority(
     id: string,
     priority: ScheduledServicePriority,
   ): Promise<ScheduledService> {
-    return this.prisma.scheduledService.update({
+    const row = await this.prisma.scheduledService.update({
       where: { id },
       data: { priority },
+      include: FULL_INCLUDE,
     });
+    return toScheduledService(row);
   }
 }

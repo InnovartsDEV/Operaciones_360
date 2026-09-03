@@ -182,12 +182,14 @@ describe('ScheduledServicesService', () => {
       serviceDate: new Date('2026-08-27'),
       pickupTime: '09:00',
       durationMinutes: 60,
+      driverId: null,
       driverName: 'Juan',
       label: 'RCH-00001',
       estimatedLoad: 10,
       notificationEmail: null,
       externalRequestId: 'wr-1',
       priority: 'MEDIA',
+      crew: [],
     });
     expect(result.id).toBe('ss-1');
   });

@@ -11,7 +11,10 @@ import { ROLE_OVERRIDE_REPOSITORY } from './domain/ports/role-override.repositor
   providers: [
     RolesService,
     { provide: ROLE_REPOSITORY, useClass: PrismaRoleRepository },
-    { provide: ROLE_OVERRIDE_REPOSITORY, useClass: PrismaRoleOverrideRepository },
+    {
+      provide: ROLE_OVERRIDE_REPOSITORY,
+      useClass: PrismaRoleOverrideRepository,
+    },
   ],
   exports: [RolesService],
 })

@@ -1,3 +1,11 @@
+export type DriverCrewMember = {
+    id: string;
+    driverId: string | null;
+    name: string;
+    documentNumber: string;
+    role: string | null;
+};
+
 export type Driver = {
     id: string;
     organizationId: string;
@@ -11,4 +19,5 @@ export type Driver = {
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;
+    crewMembers: DriverCrewMember[];
 };

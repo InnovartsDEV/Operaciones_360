@@ -3,6 +3,7 @@ import type {
   ScheduledServicePriority,
   ScheduledServiceStatus,
 } from '../entities/scheduled-service.entity';
+import type { CrewMemberInput } from './fixed-route.repository.port';
 
 export const SCHEDULED_SERVICE_REPOSITORY = Symbol(
   'SCHEDULED_SERVICE_REPOSITORY',
@@ -24,12 +25,14 @@ export interface AdHocScheduledServiceToUpsert {
   serviceDate: Date;
   pickupTime: string;
   durationMinutes: number;
+  driverId: string | null;
   driverName: string | null;
   label: string | null;
   estimatedLoad: number;
   notificationEmail: string | null;
   externalRequestId: string;
   priority: ScheduledServicePriority;
+  crew: CrewMemberInput[];
 }
 
 export interface ScheduledServiceRepositoryPort {

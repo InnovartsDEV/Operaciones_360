@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
     Driver,
+    DriverCrewMember,
     FixedRoute,
     PlannedRoute,
     ScheduledService,
@@ -28,6 +29,13 @@ export function useDrivers() {
     return useQuery({
         queryKey: schedulingKeys.drivers(),
         queryFn: () => apiClient.get<Driver[]>('/api/drivers'),
+    });
+}
+
+export function useDriverCrewMembers() {
+    return useQuery({
+        queryKey: schedulingKeys.driverCrewMembers(),
+        queryFn: () => apiClient.get<DriverCrewMember[]>('/api/driver-crew-members'),
     });
 }
 

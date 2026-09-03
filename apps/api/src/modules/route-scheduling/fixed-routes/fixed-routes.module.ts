@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { DisposalSitesModule } from '../../parameters/disposal-sites/disposal-sites.module';
+import { DriversModule } from '../fleets/drivers/drivers.module';
 import { FixedRoutesController } from './infrastructure/http/fixed-routes.controller';
 import { RouteScheduleController } from './infrastructure/http/route-schedule.controller';
 import { PrismaFixedRouteRepository } from './infrastructure/persistence/prisma-fixed-route.repository';
@@ -17,7 +18,7 @@ import { SCHEDULED_SERVICE_RESULT_REPOSITORY } from './domain/ports/scheduled-se
 import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repository.port';
 
 @Module({
-  imports: [VehiclesModule, DisposalSitesModule],
+  imports: [VehiclesModule, DisposalSitesModule, DriversModule],
   controllers: [FixedRoutesController, RouteScheduleController],
   providers: [
     FixedRoutesService,

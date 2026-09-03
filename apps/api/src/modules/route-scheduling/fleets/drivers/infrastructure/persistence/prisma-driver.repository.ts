@@ -4,6 +4,10 @@ import { PrismaService } from '../../../../../prisma/prisma.service';
 import { Driver } from '../../domain/entities/driver.entity';
 import { DriverRepositoryPort } from '../../domain/ports/driver.repository.port';
 
+const CREW_INCLUDE = {
+  crewMembers: { orderBy: { createdAt: 'asc' as const } },
+};
+
 @Injectable()
 export class PrismaDriverRepository implements DriverRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -19,6 +23,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
         numberDocument: dto.numberDocument,
         companyId: dto.companyId ?? null,
       },
+      include: CREW_INCLUDE,
     });
   }
 
@@ -26,11 +31,15 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
     return this.prisma.drivers.findMany({
       where: { organizationId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
+      include: CREW_INCLUDE,
     });
   }
 
   findById(id: string): Promise<Driver | null> {
-    return this.prisma.drivers.findUnique({ where: { id, deletedAt: null } });
+    return this.prisma.drivers.findUnique({
+      where: { id, deletedAt: null },
+      include: CREW_INCLUDE,
+    });
   }
 
   update(id: string, dto: UpdateDriver): Promise<Driver> {
@@ -44,17 +53,23 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
         numberDocument: dto.numberDocument,
         companyId: dto.companyId,
       },
+      include: CREW_INCLUDE,
     });
   }
 
   setActive(id: string, isActive: boolean): Promise<Driver> {
-    return this.prisma.drivers.update({ where: { id }, data: { isActive } });
+    return this.prisma.drivers.update({
+      where: { id },
+      data: { isActive },
+      include: CREW_INCLUDE,
+    });
   }
 
   remove(id: string): Promise<Driver> {
     return this.prisma.drivers.update({
       where: { id },
       data: { deletedAt: new Date() },
+      include: CREW_INCLUDE,
     });
   }
 }

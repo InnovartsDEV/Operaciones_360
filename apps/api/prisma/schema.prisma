@@ -848,6 +848,8 @@ model FixedRoute {
   organizationId String        @map("organization_id")
   vehicleId      String        @map("vehicle_id")
   vehicle        Vehicle       @relation(fields: [vehicleId], references: [id])
+  driverId       String        @map("driver_id")
+  driver         Drivers       @relation(fields: [driverId], references: [id])
   disposalSiteId String?       @map("disposal_site_id")
   disposalSite   DisposalSite? @relation(fields: [disposalSiteId], references: [id])
   name           String?       @map("name")
@@ -860,11 +862,27 @@ model FixedRoute {
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
   stops FixedRouteStop[]
+  crew  FixedRouteCrewMember[]
 
   @@index([organizationId])
   @@index([vehicleId])
+  @@index([driverId])
   @@index([disposalSiteId])
   @@map("fixed_routes")
+}
+
+model FixedRouteCrewMember {
+  id             String     @id @default(ulid())
+  fixedRouteId   String     @map("fixed_route_id")
+  fixedRoute     FixedRoute @relation(fields: [fixedRouteId], references: [id], onDelete: Cascade)
+  name           String
+  documentNumber String     @map("document_number")
+  role           String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([fixedRouteId])
+  @@map("fixed_route_crew_members")
 }
 
 model FixedRouteStop {
@@ -936,8 +954,10 @@ model ScheduledService {
   fixedRouteStopId String?         @map("fixed_route_stop_id")
   fixedRouteStop   FixedRouteStop? @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade)
 
-  vehicleId String  @map("vehicle_id")
-  clientId  String? @map("client_id")
+  vehicleId String   @map("vehicle_id")
+  clientId  String?  @map("client_id")
+  driverId  String?  @map("driver_id")
+  driver    Drivers? @relation(fields: [driverId], references: [id])
 
   serviceDate     DateTime @map("service_date") @db.Date
   pickupTime      String?  @map("pickup_time")
@@ -957,11 +977,27 @@ model ScheduledService {
 
   wasteRequests WasteRequest[]
   result        ScheduledServiceResult?
+  crew          ScheduledServiceCrewMember[]
 
   @@unique([fixedRouteStopId, serviceDate])
   @@index([organizationId])
   @@index([serviceDate])
+  @@index([driverId])
   @@map("scheduled_services")
+}
+
+model ScheduledServiceCrewMember {
+  id                 String           @id @default(ulid())
+  scheduledServiceId String           @map("scheduled_service_id")
+  scheduledService   ScheduledService @relation(fields: [scheduledServiceId], references: [id], onDelete: Cascade)
+  name               String
+  documentNumber     String           @map("document_number")
+  role               String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([scheduledServiceId])
+  @@map("scheduled_service_crew_members")
 }
 
 enum ScheduledServiceExecutionResult {
@@ -1021,10 +1057,30 @@ model Drivers {
   companyId             String?                @map("company_id")
   transportationCompany TransportationCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   vehicleAssigneds      VehicleAssigned[]
+  crewMembers           DriverCrewMember[]
+  fixedRoutes           FixedRoute[]
+  scheduledServices     ScheduledService[]
 
   @@index([organizationId])
   @@index([companyId])
   @@map("drivers")
+}
+
+model DriverCrewMember {
+  id             String   @id @default(ulid())
+  organizationId String   @map("organization_id")
+  driverId       String?  @map("driver_id")
+  driver         Drivers? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  name           String
+  documentNumber String   @map("document_number")
+  role           String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@index([driverId])
+  @@map("driver_crew_members")
 }
 
 model TransportationCompany {

@@ -16,18 +16,27 @@ export interface FixedRouteStopInput {
   lng?: number | null;
 }
 
+export interface CrewMemberInput {
+  name: string;
+  documentNumber: string;
+  role?: string | null;
+}
+
 export interface FixedRouteToCreate {
   vehicleId: string;
+  driverId: string;
   disposalSiteId?: string | null;
   name?: string | null;
   weekdays: string[];
   startDate?: string | null;
   endDate?: string | null;
   stops: FixedRouteStopInput[];
+  crew: CrewMemberInput[];
 }
 
 export interface FixedRouteToUpdate {
   vehicleId?: string;
+  driverId?: string;
   disposalSiteId?: string | null;
   name?: string | null;
   weekdays?: string[];
@@ -54,6 +63,10 @@ export interface FixedRouteRepositoryPort {
   replaceStops(
     fixedRouteId: string,
     stops: FixedRouteStopInput[],
+  ): Promise<FixedRoute>;
+  replaceCrew(
+    fixedRouteId: string,
+    crew: CrewMemberInput[],
   ): Promise<FixedRoute>;
   setActive(id: string, isActive: boolean): Promise<FixedRoute>;
   remove(id: string): Promise<FixedRoute>;

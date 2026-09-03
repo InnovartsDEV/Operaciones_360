@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { crewMemberSchema } from './crew-member';
 
 export const WEEKDAY_CODES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
 export type WeekdayCode = (typeof WEEKDAY_CODES)[number];
@@ -27,12 +28,14 @@ function assertValidRange(
 
 const fixedRouteFieldsSchema = z.object({
     vehicleId: z.string().min(1),
+    driverId: z.string().min(1),
     disposalSiteId: z.string().nullish(),
     name: z.string().nullish(),
     weekdays: z.array(z.enum(WEEKDAY_CODES)).min(1),
     startDate: isoDateSchema.nullish(),
     endDate: isoDateSchema.nullish(),
     stops: z.array(fixedRouteStopSchema).min(1),
+    crew: z.array(crewMemberSchema).default([]),
 });
 
 export const createFixedRouteSchema = fixedRouteFieldsSchema.superRefine(assertValidRange);

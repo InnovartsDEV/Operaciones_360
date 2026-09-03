@@ -95,6 +95,10 @@ export class FixedRouteTools implements AiToolCollection {
             type: 'string',
             description: 'Id del vehículo que cubre la ruta',
           },
+          conductorId: {
+            type: 'string',
+            description: 'Id del conductor asignado a la ruta',
+          },
           nombre: {
             type: 'string',
             description: 'Nombre de la ruta, opcional',
@@ -123,12 +127,13 @@ export class FixedRouteTools implements AiToolCollection {
             description: 'Paradas de la ruta, en orden de recorrido',
           },
         },
-        required: ['vehiculoId', 'diasSemana', 'paradas'],
+        required: ['vehiculoId', 'conductorId', 'diasSemana', 'paradas'],
         additionalProperties: false,
       },
       execute: async (
         args: {
           vehiculoId: string;
+          conductorId: string;
           nombre?: string;
           parqueId?: string;
           diasSemana: WeekdayCode[];
@@ -141,6 +146,7 @@ export class FixedRouteTools implements AiToolCollection {
         });
         return this.fixedRoutesService.create(ctx.organizationId, {
           vehicleId: args.vehiculoId,
+          driverId: args.conductorId,
           name: args.nombre ?? null,
           disposalSiteId: args.parqueId ?? null,
           weekdays: args.diasSemana,
@@ -149,6 +155,7 @@ export class FixedRouteTools implements AiToolCollection {
             lat: p.latitud ?? null,
             lng: p.longitud ?? null,
           })),
+          crew: [],
         });
       },
     },
@@ -161,6 +168,7 @@ export class FixedRouteTools implements AiToolCollection {
         properties: {
           id: { type: 'string', description: 'Id de la ruta a actualizar' },
           vehiculoId: { type: 'string', description: 'Nuevo vehículo' },
+          conductorId: { type: 'string', description: 'Nuevo conductor' },
           nombre: { type: 'string', description: 'Nuevo nombre' },
           parqueId: {
             type: 'string',
@@ -194,6 +202,7 @@ export class FixedRouteTools implements AiToolCollection {
         args: {
           id: string;
           vehiculoId?: string;
+          conductorId?: string;
           nombre?: string;
           parqueId?: string;
           diasSemana?: WeekdayCode[];
@@ -210,6 +219,7 @@ export class FixedRouteTools implements AiToolCollection {
         });
         return this.fixedRoutesService.update(args.id, ctx.organizationId, {
           ...(args.vehiculoId !== undefined && { vehicleId: args.vehiculoId }),
+          ...(args.conductorId !== undefined && { driverId: args.conductorId }),
           ...(args.nombre !== undefined && { name: args.nombre }),
           ...(args.parqueId !== undefined && { disposalSiteId: args.parqueId }),
           ...(args.diasSemana !== undefined && { weekdays: args.diasSemana }),

@@ -28,6 +28,10 @@ import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
 } from '../../../parameters/disposal-sites/domain/ports/disposal-site.repository.port';
+import {
+  DRIVER_REPOSITORY,
+  type DriverRepositoryPort,
+} from '../../fleets/drivers/domain/ports/driver.repository.port';
 
 @Injectable()
 export class FixedRoutesService {
@@ -38,6 +42,8 @@ export class FixedRoutesService {
     private readonly vehicleRepository: VehicleRepositoryPort,
     @Inject(DISPOSAL_SITE_REPOSITORY)
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
+    @Inject(DRIVER_REPOSITORY)
+    private readonly driverRepository: DriverRepositoryPort,
     @Optional()
     @Inject(RECURRING_DEMAND_PORT)
     private readonly recurringDemand?: RecurringDemandPort,
@@ -70,6 +76,7 @@ export class FixedRoutesService {
 
   async create(organizationId: string, dto: CreateFixedRoute) {
     await this.assertVehicleOwned(organizationId, dto.vehicleId);
+    await this.assertDriverOwned(organizationId, dto.driverId);
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
     }
@@ -100,12 +107,16 @@ export class FixedRoutesService {
     if (dto.vehicleId) {
       await this.assertVehicleOwned(organizationId, dto.vehicleId);
     }
+    if (dto.driverId) {
+      await this.assertDriverOwned(organizationId, dto.driverId);
+    }
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
     }
 
     let fixedRoute = await this.fixedRouteRepository.update(id, {
       vehicleId: dto.vehicleId,
+      driverId: dto.driverId,
       disposalSiteId: dto.disposalSiteId,
       name: dto.name,
       weekdays: dto.weekdays,
@@ -113,6 +124,10 @@ export class FixedRoutesService {
 
     if (dto.stops) {
       fixedRoute = await this.fixedRouteRepository.replaceStops(id, dto.stops);
+    }
+
+    if (dto.crew) {
+      fixedRoute = await this.fixedRouteRepository.replaceCrew(id, dto.crew);
     }
 
     return fixedRoute;
@@ -144,6 +159,14 @@ export class FixedRoutesService {
 
     if (!site || site.organizationId !== organizationId) {
       throw new BadRequestException('Disposal site not found');
+    }
+  }
+
+  private async assertDriverOwned(organizationId: string, driverId: string) {
+    const driver = await this.driverRepository.findById(driverId);
+
+    if (!driver || driver.organizationId !== organizationId) {
+      throw new BadRequestException('Driver not found');
     }
   }
 }

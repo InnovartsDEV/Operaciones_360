@@ -4,6 +4,14 @@ export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
 export type ScheduledServiceStatus = 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO';
 export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 
+export interface ScheduledServiceCrewMember {
+  id: string;
+  scheduledServiceId: string;
+  name: string;
+  documentNumber: string;
+  role: string | null;
+}
+
 export interface ScheduledService {
   id: string;
   organizationId: string;
@@ -14,6 +22,7 @@ export interface ScheduledService {
   fixedRouteStopId: string | null;
   vehicleId: string;
   clientId: string | null;
+  driverId: string | null;
   serviceDate: Date;
   pickupTime: string | null;
   durationMinutes: number | null;
@@ -26,6 +35,7 @@ export interface ScheduledService {
   externalRequestId: string | null;
   createdAt: Date;
   result?: ScheduledServiceResult | null;
+  crew: ScheduledServiceCrewMember[];
 }
 
 export interface RouteExclusion {

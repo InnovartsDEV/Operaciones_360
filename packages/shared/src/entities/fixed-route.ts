@@ -8,10 +8,18 @@ export type FixedRouteStop = {
     createdAt: string;
 };
 
+export type FixedRouteCrewMember = {
+    id: string;
+    name: string;
+    documentNumber: string;
+    role: string | null;
+};
+
 export type FixedRoute = {
     id: string;
     organizationId: string;
     vehicleId: string;
+    driverId: string;
     disposalSiteId: string | null;
     name: string | null;
     weekdays: string[];
@@ -22,6 +30,7 @@ export type FixedRoute = {
     createdAt: string;
     updatedAt: string;
     stops: FixedRouteStop[];
+    crew: FixedRouteCrewMember[];
 };
 
 export type ClientRecurringReference = {
@@ -63,6 +72,13 @@ export type ScheduledServiceResult = {
     discharges: ScheduledServiceDischarge[];
 };
 
+export type ScheduledServiceCrewMember = {
+    id: string;
+    name: string;
+    documentNumber: string;
+    role: string | null;
+};
+
 export type ScheduledService = {
     id: string;
     organizationId: string;
@@ -73,6 +89,7 @@ export type ScheduledService = {
     fixedRouteStopId: string | null;
     vehicleId: string;
     clientId: string | null;
+    driverId: string | null;
     serviceDate: string;
     pickupTime: string | null;
     durationMinutes: number | null;
@@ -82,4 +99,5 @@ export type ScheduledService = {
     externalRequestId: string | null;
     createdAt: string;
     result?: ScheduledServiceResult | null;
+    crew: ScheduledServiceCrewMember[];
 };

@@ -16,6 +16,7 @@ import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { CrewMemberInput } from '../../fixed-routes/domain/ports/fixed-route.repository.port';
 import {
   SCHEDULED_SERVICE_RESULT_REPOSITORY,
   type ScheduledServiceResultRepositoryPort,
@@ -50,11 +51,13 @@ export type ScheduleAdHocInput = {
   serviceDate: string;
   pickupTime: string;
   durationMinutes: number;
+  driverId?: string | null;
   driverName: string | null;
   label: string | null;
   estimatedLoad: number;
   notificationEmail?: string | null;
   priority: ScheduledServicePriority;
+  crew?: CrewMemberInput[];
 };
 
 @Injectable()
@@ -86,6 +89,16 @@ export class ScheduledServicesService {
       );
     }
 
+    if (input.driverId) {
+      try {
+        await this.driversService.findOne(input.driverId, input.organizationId);
+      } catch {
+        throw new BadRequestException(
+          'Conductor no válido para esta organización.',
+        );
+      }
+    }
+
     const conflict = await this.vehicleAvailabilityService.findTimeConflict(
       input.organizationId,
       input.vehicleId,
@@ -107,12 +120,14 @@ export class ScheduledServicesService {
       serviceDate: new Date(input.serviceDate),
       pickupTime: input.pickupTime,
       durationMinutes: input.durationMinutes,
+      driverId: input.driverId ?? null,
       driverName: input.driverName,
       label: input.label,
       estimatedLoad: input.estimatedLoad,
       notificationEmail: input.notificationEmail ?? null,
       externalRequestId: input.externalRequestId,
       priority: input.priority,
+      crew: input.crew ?? [],
     });
 
     if (CREW_NOTIFIED_PRIORITIES.includes(input.priority)) {

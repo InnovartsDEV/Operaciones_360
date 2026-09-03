@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { crewMemberSchema } from './crew-member';
 
 export const vehicleAvailabilityQuerySchema = z.object({
     date: z.string().min(1),
@@ -16,11 +17,13 @@ export const createScheduledServiceSchema = z.object({
     serviceDate: z.string().min(1),
     pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (HH:mm).'),
     durationMinutes: z.number().int().min(15).max(480),
+    driverId: z.string().min(1).nullish(),
     driverName: z.string().trim().min(1).optional(),
     label: z.string().trim().max(200).optional(),
     estimatedLoad: z.number().nonnegative().default(0),
     notificationEmail: z.string().email().optional(),
     priority: scheduledServicePrioritySchema.default('MEDIA'),
+    crew: z.array(crewMemberSchema).default([]),
 });
 export type CreateScheduledService = z.infer<typeof createScheduledServiceSchema>;
 

@@ -34,6 +34,7 @@ function makeService(
     notificationSentAt: null,
     externalRequestId: null,
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
+    crew: [],
     ...overrides,
   };
 }
@@ -56,6 +57,7 @@ function makeRoute(overrides: Partial<FixedRoute> = {}): FixedRoute {
     id: 'route-1',
     organizationId: 'org-1',
     vehicleId: 'veh-1',
+    driverId: 'drv-1',
     disposalSiteId: null,
     name: 'Ruta 1',
     weekdays: ['Mié'],
@@ -66,6 +68,7 @@ function makeRoute(overrides: Partial<FixedRoute> = {}): FixedRoute {
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
     updatedAt: new Date('2026-08-01T00:00:00.000Z'),
     stops: [],
+    crew: [],
     ...overrides,
   };
 }
