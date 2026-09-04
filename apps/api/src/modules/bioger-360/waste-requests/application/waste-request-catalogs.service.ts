@@ -107,4 +107,12 @@ export class WasteRequestCatalogsService {
       );
     }
   }
+
+  documentMaxFiles(catalogs: WasteRequestCatalogs, documentKind: string): number {
+    const attributes = catalogs.requiredDocument.find(
+      (p) => p.code === documentKind,
+    )?.attributes as { maxFiles?: unknown } | undefined;
+    const value = Number(attributes?.maxFiles);
+    return Number.isInteger(value) && value > 0 ? value : 1;
+  }
 }

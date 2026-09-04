@@ -17,6 +17,9 @@ export const ALLOWED_FORMAT_MIME_TYPES = [
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ];
+export const ALLOWED_QUOTE_DOCUMENT_MIME_TYPES = Array.from(
+  new Set([...ALLOWED_DOCUMENT_MIME_TYPES, ...ALLOWED_FORMAT_MIME_TYPES]),
+);
 export const MAX_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024;
 
 @Injectable()

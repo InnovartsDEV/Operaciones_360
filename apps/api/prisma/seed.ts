@@ -98,6 +98,13 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         required: false,
         displayOrder: 1,
       },
+      {
+        name: 'maxFiles',
+        label: 'Máximo de archivos permitidos',
+        type: 'NUMBER',
+        required: false,
+        displayOrder: 2,
+      },
     ],
   },
   {
@@ -149,7 +156,7 @@ const DOCUMENTO_REQUERIDO_DEFAULTS = [
   {
     code: 'COTIZACION',
     name: 'Documento de cotización',
-    attributes: { requiredAtIntake: false },
+    attributes: { requiredAtIntake: false, maxFiles: 3 },
   },
   {
     code: 'SOPORTE',

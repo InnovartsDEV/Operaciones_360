@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   ALLOWED_DOCUMENT_MIME_TYPES,
+  ALLOWED_QUOTE_DOCUMENT_MIME_TYPES,
   FileStorageService,
 } from '../../../../common/storage/file-storage.service';
 import {
@@ -39,6 +40,8 @@ export class WasteRequestDocumentsService {
       throw new BadRequestException('Debe adjuntar un archivo.');
     }
 
+    const isQuoteDocument = documentKind === 'COTIZACION';
+
     try {
       if (!documentKind?.trim()) {
         throw new BadRequestException('documentKind es obligatorio.');
@@ -52,25 +55,44 @@ export class WasteRequestDocumentsService {
         this.catalogsService.forOrganization(organizationId),
       ]);
       this.catalogsService.assertDocumentKind(catalogs, documentKind);
-      if (!ALLOWED_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
+      const allowedMimeTypes = isQuoteDocument
+        ? ALLOWED_QUOTE_DOCUMENT_MIME_TYPES
+        : ALLOWED_DOCUMENT_MIME_TYPES;
+      if (!allowedMimeTypes.includes(file.mimetype)) {
         throw new BadRequestException(
-          `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
+          isQuoteDocument
+            ? `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG, PNG, Word o Excel.`
+            : `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
         );
+      }
+
+      const existing =
+        await this.documentRepository.findByWasteRequest(wasteRequestId);
+      const existingOfKind = existing.filter(
+        (doc) => doc.documentKind === documentKind,
+      );
+
+      if (isQuoteDocument) {
+        const maxFiles = this.catalogsService.documentMaxFiles(
+          catalogs,
+          documentKind,
+        );
+        if (existingOfKind.length >= maxFiles) {
+          throw new BadRequestException(
+            `Ya alcanzaste el máximo de ${maxFiles} documentos de cotización para esta solicitud. Elimina uno para cargar otro.`,
+          );
+        }
+      } else {
+        for (const doc of existingOfKind) {
+          await this.documentRepository.delete(doc.id);
+          await unlink(this.fileStorage.resolvePath(doc.storagePath)).catch(
+            () => undefined,
+          );
+        }
       }
     } catch (error) {
       await unlink(file.path).catch(() => undefined);
       throw error;
-    }
-
-    const existing =
-      await this.documentRepository.findByWasteRequest(wasteRequestId);
-    for (const doc of existing) {
-      if (doc.documentKind === documentKind) {
-        await this.documentRepository.delete(doc.id);
-        await unlink(this.fileStorage.resolvePath(doc.storagePath)).catch(
-          () => undefined,
-        );
-      }
     }
 
     return this.documentRepository.create({
