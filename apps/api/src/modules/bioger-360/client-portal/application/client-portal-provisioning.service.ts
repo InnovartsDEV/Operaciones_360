@@ -44,7 +44,7 @@ export class ClientPortalProvisioningService implements ClientPortalProvisioning
           `Client portal invite skipped: ${normalizedEmail} already belongs to a staff account.`,
         );
         throw new ConflictException(
-          'Correo ya registrado como miembro del equipo. Por favor, use otra cuenta de correo electronico'
+          'Correo ya registrado como miembro del equipo. Por favor, use otra cuenta de correo electronico',
         );
       }
     } else {

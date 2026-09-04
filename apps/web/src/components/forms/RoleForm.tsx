@@ -58,6 +58,7 @@ export const ACTION_LABELS: Record<string, string> = {
     updateUser: 'Editar datos de la cuenta',
     setPassword: 'Restablecer contraseña',
     exclude: 'Excluir',
+    reassignVehicle: 'Cambiar vehículo',
     updateStatus: 'Actualizar estado',
     updatePriority: 'Actualizar prioridad',
     recordResult: 'Registrar resultado',

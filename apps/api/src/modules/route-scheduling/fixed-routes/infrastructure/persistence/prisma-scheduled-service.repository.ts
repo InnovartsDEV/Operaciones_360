@@ -255,4 +255,29 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     });
     return toScheduledService(row);
   }
+
+  async reassignVehicle(
+    organizationId: string,
+    fromVehicleId: string,
+    toVehicleId: string,
+    date: Date,
+  ): Promise<ScheduledService[]> {
+    const affected = await this.prisma.scheduledService.findMany({
+      where: { organizationId, vehicleId: fromVehicleId, serviceDate: date },
+      select: { id: true },
+    });
+    if (affected.length === 0) return [];
+
+    const ids = affected.map((row) => row.id);
+    await this.prisma.scheduledService.updateMany({
+      where: { id: { in: ids } },
+      data: { vehicleId: toVehicleId },
+    });
+    const rows = await this.prisma.scheduledService.findMany({
+      where: { id: { in: ids } },
+      orderBy: { createdAt: 'asc' },
+      include: FULL_INCLUDE,
+    });
+    return rows.map(toScheduledService);
+  }
 }

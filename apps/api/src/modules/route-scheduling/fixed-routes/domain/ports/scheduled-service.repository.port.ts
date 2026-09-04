@@ -61,4 +61,10 @@ export interface ScheduledServiceRepositoryPort {
     id: string,
     priority: ScheduledServicePriority,
   ): Promise<ScheduledService>;
+  reassignVehicle(
+    organizationId: string,
+    fromVehicleId: string,
+    toVehicleId: string,
+    date: Date,
+  ): Promise<ScheduledService[]>;
 }

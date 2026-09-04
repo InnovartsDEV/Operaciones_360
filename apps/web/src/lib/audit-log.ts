@@ -32,12 +32,14 @@ const ENTITY_TYPE_LABEL: Record<string, string> = {
     WasteRequestDocument: 'Documento de solicitud',
     WasteRequestNotificationSettings: 'Configuración de notificaciones',
     SiesaSync: 'Sincronización SIESA',
+    ScheduledService: 'Servicio programado',
 };
 
 const ACTION_LABEL: Record<string, { label: string; variant: AuditBadgeVariant }> = {
     created: { label: 'Creación', variant: 'default' },
     updated: { label: 'Actualización', variant: 'secondary' },
     deleted: { label: 'Eliminación', variant: 'destructive' },
+    vehicleReassigned: { label: 'Cambio de vehículo', variant: 'secondary' },
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -114,6 +116,9 @@ const FIELD_LABELS: Record<string, string> = {
     documentKind: 'Tipo de documento',
     plate: 'Placa',
     capacity: 'Capacidad',
+    fromVehicleId: 'Vehículo con novedad',
+    toVehicleId: 'Vehículo alterno',
+    serviceIds: 'Servicios trasladados',
     latitude: 'Latitud',
     longitude: 'Longitud',
 };

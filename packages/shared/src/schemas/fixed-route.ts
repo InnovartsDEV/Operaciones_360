@@ -53,3 +53,11 @@ export const excludeServiceSchema = z.object({
     reason: z.string().nullish(),
 });
 export type ExcludeService = z.infer<typeof excludeServiceSchema>;
+
+export const reassignVehicleSchema = z.object({
+    date: z.string().min(1),
+    fromVehicleId: z.string().min(1),
+    toVehicleId: z.string().min(1),
+    reason: z.string().min(1, 'Indica el motivo del cambio de vehículo.'),
+});
+export type ReassignVehicle = z.infer<typeof reassignVehicleSchema>;

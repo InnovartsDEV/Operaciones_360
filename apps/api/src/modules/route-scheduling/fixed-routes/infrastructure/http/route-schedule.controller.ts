@@ -16,6 +16,7 @@ import { Audited } from '../../../../audit/infrastructure/http/audited.decorator
 import { RouteScheduleService } from '../../application/route-schedule.service';
 import { PlannedRouteService } from '../../application/planned-route.service';
 import { ExcludeServiceDto } from './dto/exclude-service.dto';
+import { ReassignVehicleDto } from './dto/reassign-vehicle.dto';
 
 @RequireActiveOrg()
 @Controller('route-schedule')
@@ -67,6 +68,19 @@ export class RouteScheduleController {
     return this.routeScheduleService.excludeService(
       session.session.activeOrganizationId!,
       dto,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { fixedRoute: ['reassignVehicle'] } })
+  @Post('reassign-vehicle')
+  reassignVehicle(
+    @Session() session: UserSession,
+    @Body() dto: ReassignVehicleDto,
+  ) {
+    return this.routeScheduleService.reassignVehicle(
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
     );
   }
 }

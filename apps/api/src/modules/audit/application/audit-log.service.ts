@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AUDIT_LOG_PORT,
   type AuditLogPort,
+  type NewAuditLogEntry,
 } from '../domain/ports/audit-log.port';
 
 const MAX_LIMIT = 100;
@@ -29,5 +30,9 @@ export class AuditLogService {
 
   findEntityTypes(organizationId: string) {
     return this.auditLogPort.findEntityTypes(organizationId);
+  }
+
+  record(entry: NewAuditLogEntry) {
+    return this.auditLogPort.record(entry);
   }
 }
