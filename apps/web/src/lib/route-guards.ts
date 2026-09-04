@@ -12,7 +12,7 @@ export async function requireSession(queryClient: QueryClient) {
     return session;
 }
 
-async function requireStaffSession(queryClient: QueryClient) {
+export async function requireStaffSession(queryClient: QueryClient) {
     const session = await requireSession(queryClient);
     if (isClient(session.user.role)) {
         throw redirect({ to: '/portal' });

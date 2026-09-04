@@ -5,7 +5,7 @@ import { AlertCircle, Plus } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { switchOrganization } from '../lib/organization';
 import { usePermissions } from '../lib/permissions';
-import { requireSession } from '../lib/route-guards';
+import { requireStaffSession } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { OrganizationForm } from '../components/forms/OrganizationForm';
 import { Button } from '../components/ui/button';
@@ -20,7 +20,7 @@ import { Dialog, DialogContent } from '../components/ui/dialog';
 
 export const Route = createFileRoute('/organizations')({
     beforeLoad: async ({ context }) => {
-        await requireSession(context.queryClient);
+        await requireStaffSession(context.queryClient);
     },
     component: OrganizationsPage,
 });
