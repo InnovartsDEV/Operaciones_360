@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '@thallesp/nestjs-better-auth';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -43,7 +43,9 @@ export class ClientPortalProvisioningService implements ClientPortalProvisioning
         this.logger.warn(
           `Client portal invite skipped: ${normalizedEmail} already belongs to a staff account.`,
         );
-        return;
+        throw new ConflictException(
+          'Correo ya registrado como miembro del equipo. Por favor, use otra cuenta de correo electronico'
+        );
       }
     } else {
       const tempPassword = randomBytes(18).toString('base64url');

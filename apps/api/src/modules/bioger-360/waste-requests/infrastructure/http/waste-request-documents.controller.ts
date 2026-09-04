@@ -31,7 +31,7 @@ export class WasteRequestDocumentsController {
   ) {}
 
   @Audited('WasteRequestDocument')
-  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @MemberHasPermission({ permissions: { wasteRequest: ['manageDocuments'] } })
   @Post()
   @UseInterceptors(FileInterceptor('file'))
   async upload(
@@ -50,7 +50,7 @@ export class WasteRequestDocumentsController {
   }
 
   @Audited('WasteRequestDocument')
-  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @MemberHasPermission({ permissions: { wasteRequest: ['manageDocuments'] } })
   @Delete(':documentId')
   remove(
     @Session() session: UserSession,

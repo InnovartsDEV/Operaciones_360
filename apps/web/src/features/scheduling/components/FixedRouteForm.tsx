@@ -10,7 +10,7 @@ import type {
     WeekdayCode,
 } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
-import { AlertCircle, ChevronDown, ChevronUp, MapPin,Users, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { LocationPinMap } from '@/components/LocationPinMap';
@@ -23,7 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { schedulingKeys } from '../api/query-keys';
 import { useDrivers, useVehicles } from '../api/hooks';
 import { useClientReference } from '../integration/client-reference';
-import { mergeCrew } from '../lib/crew';
 import { CrewEditor } from './CrewEditor';
 import { CreateDriverButton } from './CreateDriverButton';
 
@@ -401,28 +400,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                         <CreateDriverButton
                             onCreated={(driver) => setForm({ ...form, driverId: driver.id })}
                         />
-                        <Button
-                            type="button"
-                            variant="default"
-                            className="shrink-0"
-                            disabled={!form.driverId}
-                            onClick={() => {
-                                const driver = drivers?.find((d) => d.id === form.driverId);
-                                if (!driver) return;
-                                setForm((current) => ({
-                                    ...current,
-                                    crew: mergeCrew(current.crew, driver.crewMembers),
-                                }));
-                            }}
-                        >
-                            <Users />
-                            Agregar tripulación
-                        </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                        Al seleccionar el conductor y hacer clic en &ldquo;Agregar tripulación&rdquo; podrás
-                        registrar a los miembros de la tripulación.
-                    </p>
                 </div>
 
                 <CrewEditor crew={form.crew} onChange={(crew) => setForm({ ...form, crew })} />

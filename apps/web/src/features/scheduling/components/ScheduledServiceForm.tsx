@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Client, CreateScheduledService, CrewMemberDraft, ScheduledService } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Users } from 'lucide-react';
+import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,6 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
 import { useActiveVehicles, useDrivers } from '../api/hooks';
-import { mergeCrew } from '../lib/crew';
 import { CrewEditor } from './CrewEditor';
 import { CreateDriverButton } from './CreateDriverButton';
 
@@ -62,12 +61,6 @@ export function ScheduledServiceForm({
     function handleSelectDriver(id: string) {
         setDriverId(id);
         setDriverName(activeDrivers.find((driver) => driver.id === id)?.name ?? '');
-    }
-
-    function addCrewFromDriver() {
-        const driver = activeDrivers.find((d) => d.id === driverId);
-        if (!driver) return;
-        setCrew((current) => mergeCrew(current, driver.crewMembers));
     }
 
     const { data: clientsData, isPending: clientsPending } = useQuery({
@@ -253,16 +246,6 @@ export function ScheduledServiceForm({
                                 </SelectContent>
                             </Select>
                             <CreateDriverButton onCreated={(driver) => handleSelectDriver(driver.id)} />
-                            <Button
-                                type="button"
-                                variant="default"
-                                className="shrink-0"
-                                disabled={!driverId}
-                                onClick={addCrewFromDriver}
-                            >
-                                <Users />
-                                Agregar tripulación
-                            </Button>
                         </div>
                     ) : (
                         <div className="flex gap-2">

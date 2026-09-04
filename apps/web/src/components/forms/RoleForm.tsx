@@ -52,6 +52,7 @@ export const ACTION_LABELS: Record<string, string> = {
     validateClient: 'Validar cliente',
     manageNotificationSettings: 'Gestionar notificaciones',
     decideCartera: 'Decidir cartera pendiente',
+    manageDocuments: 'Cargar documentos',
     assign: 'Asignar',
     sync: 'Sincronizar',
     updateUser: 'Editar datos de la cuenta',

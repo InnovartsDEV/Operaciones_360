@@ -1260,7 +1260,7 @@ function WasteRequestDetail({
         wasteRequest.clientId === null &&
         can('wasteRequest', 'validateClient');
     const canUploadQuote =
-        wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'update');
+        wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'manageDocuments');
     const canGenerateQuote =
         wasteRequest.status === 'PENDIENTE_COTIZACION' &&
         can('wasteRequest', 'update') &&

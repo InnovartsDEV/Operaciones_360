@@ -167,6 +167,10 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
     { test: /^Ya existe un tipo de parámetro con el código/i, es: 'Ya existe un tipo de parámetro con ese código.' },
     { test: /^Ya existe un tratamiento con el código/i, es: 'Ya existe un tratamiento con ese código.' },
     { test: /^Ya existe una tarifa con el nombre/i, es: 'Ya existe una tarifa con ese nombre.' },
+    {
+        test: /^Correo ya registrado como miembro del equipo\.?/i,
+        es: 'Ese correo ya es miembro de la organización.',
+    },
 ];
 
 const MESSAGE_PATTERNS: PatternRule[] = [
