@@ -27,6 +27,24 @@ export class ClientPortalService {
     return this.wasteRequestsService.findAllForClientPortal(accounts);
   }
 
+  async myOrganizations(userId: string) {
+    const accounts = await this.myAccounts(userId);
+    const organizationIds = [...new Set(accounts.map((a) => a.organizationId))];
+    const organizations = await this.prisma.organization.findMany({
+      where: { id: { in: organizationIds } },
+      select: { id: true, name: true, slug: true },
+    });
+    const clientIdByOrg = new Map(
+      accounts.map((a) => [a.organizationId, a.clientId]),
+    );
+    return organizations.map((org) => ({
+      organizationId: org.id,
+      organizationName: org.name,
+      organizationSlug: org.slug,
+      clientId: clientIdByOrg.get(org.id) ?? null,
+    }));
+  }
+
   async myWasteTypeNames(userId: string) {
     const accounts = await this.myAccounts(userId);
     const organizationIds = [...new Set(accounts.map((a) => a.organizationId))];

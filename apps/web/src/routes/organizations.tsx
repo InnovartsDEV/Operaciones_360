@@ -41,7 +41,7 @@ function OrganizationsPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio' }]}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Organizaciones</h1>
                 {isSuperAdmin && (
                     <Button onClick={() => setShowForm(true)}>

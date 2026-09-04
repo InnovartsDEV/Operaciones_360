@@ -31,6 +31,11 @@ export class ClientPortalController {
     return this.service.myWasteTypeNames(session.user.id);
   }
 
+  @Get('organizations')
+  organizations(@Session() session: UserSession) {
+    return this.service.myOrganizations(session.user.id);
+  }
+
   @Get('waste-requests/:id')
   one(@Session() session: UserSession, @Param('id') id: string) {
     return this.service.getMyRequest(session.user.id, id);

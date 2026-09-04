@@ -301,7 +301,7 @@ function WasteRequestsPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Solicitudes de recolección' }]}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Solicitudes de recolección</h1>
                 <div className="flex items-center gap-2">
                     {tab === 'tablero' && (

@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ScheduledService } from '@repo/shared';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AlertCircle, ArrowRightLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -33,6 +33,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '../components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 
 export const Route = createFileRoute('/route-schedule')({
     beforeLoad: async ({ context }) => {
@@ -64,6 +65,10 @@ function RouteSchedulePage() {
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [cancelTarget, setCancelTarget] = useState<ScheduledService | null>(null);
     const [resultTarget, setResultTarget] = useState<ScheduledService | null>(null);
+    const [reassignDate, setReassignDate] = useState<string | null>(null);
+    const [reassignFrom, setReassignFrom] = useState('');
+    const [reassignTo, setReassignTo] = useState('');
+    const [reassignReason, setReassignReason] = useState('');
 
     const weekStartIso = isoDate(weekStart);
 
@@ -106,6 +111,29 @@ function RouteSchedulePage() {
         },
     });
 
+    const reassignVehicle = useMutation({
+        mutationFn: () =>
+            apiClient.post('/api/route-schedule/reassign-vehicle', {
+                date: reassignDate,
+                fromVehicleId: reassignFrom,
+                toVehicleId: reassignTo,
+                reason: reassignReason,
+            }),
+        onSuccess: async () => {
+            toast.success('Servicios trasladados al vehículo alterno.');
+            setReassignDate(null);
+            setReassignFrom('');
+            setReassignTo('');
+            setReassignReason('');
+            await queryClient.invalidateQueries({
+                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+            });
+        },
+        onError: (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo trasladar los servicios.');
+        },
+    });
+
     const updatePriority = useMutation({
         mutationFn: ({ id, priority }: { id: string; priority: ScheduledService['priority'] }) =>
             apiClient.patch(`/api/scheduled-services/${id}/priority`, { priority }),
@@ -130,6 +158,7 @@ function RouteSchedulePage() {
     const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
     const weekEnd = addDays(weekStart, 6);
     const canExclude = can('fixedRoute', 'exclude');
+    const canReassignVehicle = can('fixedRoute', 'reassignVehicle');
     const canCreateScheduledService = can('scheduledService', 'create');
     const canCancelScheduledService = can('scheduledService', 'delete');
     const canRecordResult = can('scheduledService', 'recordResult');
@@ -233,7 +262,7 @@ function RouteSchedulePage() {
             )}
 
             {isPending && (
-                <div className="grid grid-cols-7 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-7">
                     {Array.from({ length: 7 }).map((_, i) => (
                         <Skeleton key={i} className="h-96 w-full" />
                     ))}
@@ -241,7 +270,7 @@ function RouteSchedulePage() {
             )}
 
             {!isPending && week && (
-                <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-border bg-border">
+                <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-7">
                     {days.map((date) => {
                         const iso = isoDate(date);
                         const day = week.find((d) => d.date === iso);
@@ -264,6 +293,21 @@ function RouteSchedulePage() {
                                     >
                                         {format(date, 'd')}
                                     </span>
+                                    {canReassignVehicle && services.length > 0 && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            title="Cambiar vehículo"
+                                            onClick={() => {
+                                                setReassignDate(iso);
+                                                setReassignFrom('');
+                                                setReassignTo('');
+                                                setReassignReason('');
+                                            }}
+                                        >
+                                            <ArrowRightLeft className="size-3.5" />
+                                        </Button>
+                                    )}
                                 </div>
                                 <div className="flex min-h-24 flex-1 flex-col gap-1 overflow-y-auto p-1.5 sm:max-h-[28rem]">
                                     {services.map((service) => (
@@ -289,6 +333,96 @@ function RouteSchedulePage() {
                     })}
                 </div>
             )}
+
+            <Dialog
+                open={!!reassignDate}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setReassignDate(null);
+                        setReassignFrom('');
+                        setReassignTo('');
+                        setReassignReason('');
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Cambiar vehículo</DialogTitle>
+                        <DialogDescription>
+                            Traslada los servicios programados de un vehículo con novedad a un vehículo alterno,
+                            solo para {reassignDate}. La ruta fija no se modifica.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {(() => {
+                        const dayServices = (week ?? []).find((d) => d.date === reassignDate)?.services ?? [];
+                        const fromOptions = Array.from(new Set(dayServices.map((s) => s.vehicleId)))
+                            .map((id) => vehicleById.get(id))
+                            .filter((v): v is NonNullable<typeof v> => !!v);
+                        const toOptions = (vehicles ?? []).filter(
+                            (v) => v.isActive && v.id !== reassignFrom,
+                        );
+                        return (
+                            <div className="grid gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="reassign-from">Vehículo con novedad</Label>
+                                    <Select value={reassignFrom || undefined} onValueChange={setReassignFrom}>
+                                        <SelectTrigger id="reassign-from" className="w-full">
+                                            <SelectValue placeholder="Selecciona un vehículo" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {fromOptions.map((v) => (
+                                                <SelectItem key={v.id} value={v.id}>
+                                                    {v.plate}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="reassign-to">Vehículo alterno</Label>
+                                    <Select value={reassignTo || undefined} onValueChange={setReassignTo}>
+                                        <SelectTrigger id="reassign-to" className="w-full">
+                                            <SelectValue placeholder="Selecciona un vehículo" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {toOptions.map((v) => (
+                                                <SelectItem key={v.id} value={v.id}>
+                                                    {v.plate}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="reassign-reason">Motivo</Label>
+                                    <Textarea
+                                        id="reassign-reason"
+                                        value={reassignReason}
+                                        onChange={(e) => setReassignReason(e.target.value)}
+                                        placeholder="Novedad mecánica, logística, etc."
+                                    />
+                                </div>
+                            </div>
+                        );
+                    })()}
+                    <DialogFooter>
+                        <Button variant="ghost" onClick={() => setReassignDate(null)}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            disabled={
+                                reassignVehicle.isPending ||
+                                !reassignFrom ||
+                                !reassignTo ||
+                                !reassignReason.trim()
+                            }
+                            onClick={() => reassignVehicle.mutate()}
+                        >
+                            {reassignVehicle.isPending ? 'Trasladando…' : 'Trasladar servicios'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <Dialog
                 open={!!excludeTarget}

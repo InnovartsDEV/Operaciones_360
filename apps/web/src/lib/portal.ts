@@ -12,6 +12,13 @@ export const portalShortDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric'
 
 export type WasteTypeNames = Record<string, string>;
 
+export type ClientPortalOrganization = {
+    organizationId: string;
+    organizationName: string;
+    organizationSlug: string;
+    clientId: string | null;
+};
+
 export function wasteSummary(wasteRequest: WasteRequest, names?: WasteTypeNames): string {
     const labels = wasteRequest.items
         .map((item) => names?.[item.wasteTypeId])

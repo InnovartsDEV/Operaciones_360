@@ -116,7 +116,7 @@ function AreasPage() {
                 onValueChange={(value) => setView(value as 'table' | 'chart')}
                 className="contents"
             >
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground">Áreas</h1>
                     <div className="flex items-center gap-2">
                         <TabsList variant="line" >

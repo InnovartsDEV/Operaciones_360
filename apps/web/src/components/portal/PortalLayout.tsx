@@ -1,9 +1,18 @@
 import type { ReactNode } from 'react';
-import { useNavigate } from '@tanstack/react-router';
-import { LogOut } from 'lucide-react';
+import { useNavigate, Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { LogOut, Plus } from 'lucide-react';
 import { authClient } from '../../lib/auth-client';
+import { apiClient } from '../../lib/api-client';
 import { cn } from '../../lib/utils';
+import { type ClientPortalOrganization } from '../../lib/portal';
 import { Button } from '../ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 
 export function PortalLayout({
     title,
@@ -16,6 +25,11 @@ export function PortalLayout({
 }) {
     const navigate = useNavigate();
     const container = width === 'wide' ? 'max-w-5xl' : 'max-w-2xl';
+
+    const { data: organizations } = useQuery({
+        queryKey: ['client-portal-organizations'],
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
+    });
 
     async function handleSignOut() {
         await authClient.signOut();
@@ -36,9 +50,46 @@ export function PortalLayout({
                         <span className="h-5 w-px bg-border" aria-hidden="true" />
                         <span className="text-sm font-medium text-foreground">{title}</span>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={handleSignOut} aria-label="Cerrar sesión">
-                        <LogOut className="size-4" />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        {!!organizations?.length && organizations.length === 1 && (
+                            <Button asChild size="sm">
+                                <Link
+                                    to="/solicitud/$orgSlug"
+                                    params={{ orgSlug: organizations[0].organizationSlug }}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    <Plus />
+                                    Nueva solicitud
+                                </Link>
+                            </Button>
+                        )}
+                        {!!organizations?.length && organizations.length > 1 && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button size="sm">
+                                        <Plus />
+                                        Nueva solicitud
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    {organizations.map((org) => (
+                                        <DropdownMenuItem
+                                            key={org.organizationId}
+                                            onSelect={() =>
+                                                window.open(`/solicitud/${org.organizationSlug}`, '_blank', 'noreferrer')
+                                            }
+                                        >
+                                            {org.organizationName}
+                                        </DropdownMenuItem>
+                                    ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
+                        <Button variant="ghost" size="icon" onClick={handleSignOut} aria-label="Cerrar sesión">
+                            <LogOut className="size-4" />
+                        </Button>
+                    </div>
                 </div>
             </header>
             <main
