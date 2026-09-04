@@ -52,6 +52,7 @@ import { useVehicles } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { PickupRequestsMap } from '../components/PickupRequestsMap';
+import { DocumentViewerDialog } from '../components/DocumentViewerDialog';
 import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
@@ -1163,6 +1164,7 @@ function WasteRequestDetail({
     });
 
     const documentsQueryKey = ['waste-request-documents', wasteRequestId];
+    const [viewingDocument, setViewingDocument] = useState<WasteRequestDocument | null>(null);
 
     const revalidate = useMutation({
         mutationFn: () =>
@@ -1464,6 +1466,22 @@ function WasteRequestDetail({
                 </DialogContent>
             </Dialog>
 
+            <DocumentViewerDialog
+                open={viewingDocument !== null}
+                onOpenChange={(open) => !open && setViewingDocument(null)}
+                documents={
+                    viewingDocument
+                        ? [
+                              {
+                                  uri: `${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequestId}/documents/${viewingDocument.id}`,
+                                  fileType: viewingDocument.mimeType,
+                                  fileName: viewingDocument.originalName,
+                              },
+                          ]
+                        : []
+                }
+            />
+
             {editMode && canEditWasteRequest ? (
                 <div>
                     <WasteRequestEditForm
@@ -1696,14 +1714,13 @@ function WasteRequestDetail({
                                             key={doc.id}
                                             className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm"
                                         >
-                                            <a
-                                                href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequest.id}/documents/${doc.id}`}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="flex flex-1 items-center gap-2 hover:underline"
+                                            <button
+                                                type="button"
+                                                onClick={() => setViewingDocument(doc)}
+                                                className="flex flex-1 items-center gap-2 text-left hover:underline"
                                             >
                                                 <span>{nameByCode(doc.documentKind)}</span>
-                                            </a>
+                                            </button>
                                             <div className="flex items-center gap-1">
                                                 <a
                                                     href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequest.id}/documents/${doc.id}`}
