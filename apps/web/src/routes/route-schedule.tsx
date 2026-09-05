@@ -25,14 +25,9 @@ import { Textarea } from '../components/ui/textarea';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { cn } from '../lib/utils';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '../components/ui/dialog';
+import { useMediaQuery } from '../hooks/use-media-query';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 
 export const Route = createFileRoute('/route-schedule')({
@@ -69,6 +64,8 @@ function RouteSchedulePage() {
     const [reassignFrom, setReassignFrom] = useState('');
     const [reassignTo, setReassignTo] = useState('');
     const [reassignReason, setReassignReason] = useState('');
+    const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
+    const isCompactWeek = useMediaQuery('(max-width: 1023px)');
 
     const weekStartIso = isoDate(weekStart);
 
@@ -156,6 +153,15 @@ function RouteSchedulePage() {
     };
 
     const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+    const weekIsos = days.map(isoDate);
+    const todayIso = isoDate(new Date());
+    const activeDayIso =
+        selectedDayIso && weekIsos.includes(selectedDayIso)
+            ? selectedDayIso
+            : weekIsos.includes(todayIso)
+              ? todayIso
+              : weekIsos[0];
+    const visibleDays = isCompactWeek ? days.filter((date) => isoDate(date) === activeDayIso) : days;
     const weekEnd = addDays(weekStart, 6);
     const canExclude = can('fixedRoute', 'exclude');
     const canReassignVehicle = can('fixedRoute', 'reassignVehicle');
@@ -187,7 +193,7 @@ function RouteSchedulePage() {
                     <h1 className="text-2xl font-semibold text-foreground">Programación semanal</h1>
                     <p className="text-sm capitalize text-muted-foreground">{weekRangeLabel(weekStart, weekEnd)}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <Button variant="outline" size="icon-sm" onClick={() => setWeekStart(addDays(weekStart, -7))}>
                         <ChevronLeft />
                     </Button>
@@ -262,16 +268,42 @@ function RouteSchedulePage() {
             )}
 
             {isPending && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-7">
-                    {Array.from({ length: 7 }).map((_, i) => (
+                <div className="grid grid-cols-1 gap-2 lg:grid-cols-7">
+                    {Array.from({ length: isCompactWeek ? 1 : 7 }).map((_, i) => (
                         <Skeleton key={i} className="h-96 w-full" />
                     ))}
                 </div>
             )}
 
             {!isPending && week && (
-                <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-7">
+                <>
+                <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
                     {days.map((date) => {
+                        const iso = isoDate(date);
+                        const isActive = iso === activeDayIso;
+                        const count = week.find((d) => d.date === iso)?.services.length ?? 0;
+                        return (
+                            <button
+                                key={iso}
+                                type="button"
+                                onClick={() => setSelectedDayIso(iso)}
+                                aria-pressed={isActive}
+                                className={cn(
+                                    'flex min-w-11 flex-1 flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-xs transition-colors',
+                                    isActive
+                                        ? 'border-primary bg-primary/10 text-foreground'
+                                        : 'border-border text-muted-foreground',
+                                )}
+                            >
+                                <span className="capitalize">{format(date, 'EEE', { locale: es })}</span>
+                                <span className="text-sm font-medium">{format(date, 'd')}</span>
+                                <span className="text-[10px]">{count > 0 ? count : '·'}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-7">
+                    {visibleDays.map((date) => {
                         const iso = isoDate(date);
                         const day = week.find((d) => d.date === iso);
                         const services = day?.services ?? [];
@@ -309,7 +341,7 @@ function RouteSchedulePage() {
                                         </Button>
                                     )}
                                 </div>
-                                <div className="flex min-h-24 flex-1 flex-col gap-1 overflow-y-auto p-1.5 sm:max-h-[28rem]">
+                                <div className="flex min-h-24 flex-1 flex-col gap-1 overflow-y-auto p-1.5 lg:max-h-[28rem]">
                                     {services.map((service) => (
                                         <ServiceChip
                                             key={service.id}
@@ -332,9 +364,10 @@ function RouteSchedulePage() {
                         );
                     })}
                 </div>
+                </>
             )}
 
-            <Dialog
+            <ResponsiveDialog
                 open={!!reassignDate}
                 onOpenChange={(open) => {
                     if (!open) {
@@ -345,7 +378,7 @@ function RouteSchedulePage() {
                     }
                 }}
             >
-                <DialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Cambiar vehículo</DialogTitle>
                         <DialogDescription>
@@ -421,10 +454,10 @@ function RouteSchedulePage() {
                             {reassignVehicle.isPending ? 'Trasladando…' : 'Trasladar servicios'}
                         </Button>
                     </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog
+            <ResponsiveDialog
                 open={!!excludeTarget}
                 onOpenChange={(open) => {
                     if (!open) {
@@ -433,7 +466,7 @@ function RouteSchedulePage() {
                     }
                 }}
             >
-                <DialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Excluir servicio</DialogTitle>
                         <DialogDescription>
@@ -457,11 +490,11 @@ function RouteSchedulePage() {
                             {exclude.isPending ? 'Excluyendo…' : 'Excluir'}
                         </Button>
                     </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
-                <DialogContent className="sm:max-w-md">
+            <ResponsiveDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
+                <ResponsiveDialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Cancelar servicio puntual</DialogTitle>
                         <DialogDescription>
@@ -481,20 +514,20 @@ function RouteSchedulePage() {
                             {cancel.isPending ? 'Cancelando…' : 'Cancelar servicio'}
                         </Button>
                     </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={showCreateForm} onOpenChange={setShowCreateForm}>
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+            <ResponsiveDialog open={showCreateForm} onOpenChange={setShowCreateForm}>
+                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
                     <ScheduledServiceForm
                         weekStartIso={weekStartIso}
                         onDone={() => setShowCreateForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!resultTarget} onOpenChange={(open) => !open && setResultTarget(null)}>
-                <DialogContent className="sm:max-w-xl">
+            <ResponsiveDialog open={!!resultTarget} onOpenChange={(open) => !open && setResultTarget(null)}>
+                <ResponsiveDialogContent className="sm:max-w-xl">
                     {resultTarget && (
                         <ScheduledServiceResultForm
                             service={resultTarget}
@@ -502,8 +535,8 @@ function RouteSchedulePage() {
                             onDone={() => setResultTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </AppLayout>
     );
 }

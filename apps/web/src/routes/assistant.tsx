@@ -214,7 +214,7 @@ function AssistantPage() {
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Asistente IA' }]}>
             <div className="flex flex-1 flex-col min-h-0">
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="flex items-center gap-2 text-2xl font-semibold text-foreground">
                         <Sparkles className="size-5 text-primary" aria-hidden="true" />
                         Asistente IA

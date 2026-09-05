@@ -28,6 +28,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardAction }
 import { Separator } from '../components/ui/separator';
 import { Skeleton } from '../components/ui/skeleton';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../components/ui/table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { fadeUp } from '../lib/motion';
 
@@ -274,7 +275,54 @@ function SessionsCard() {
                 )}
 
                 {!isPending && !error && !!sessions?.length && (
-                    <div className="rounded-lg border border-border">
+                    <RecordCardList>
+                        {sortedSessions.map((item) => {
+                            const isCurrent = item.token === currentToken;
+                            const device = describeDevice(item.userAgent);
+                            const DeviceIcon = device.mobile ? Smartphone : Monitor;
+                            return (
+                                <RecordCard
+                                    key={item.token}
+                                    title={
+                                        <span className="flex items-center gap-2">
+                                            <DeviceIcon className="size-4 text-muted-foreground" />
+                                            {device.label}
+                                        </span>
+                                    }
+                                    subtitle={device.os}
+                                    badge={
+                                        isCurrent ? (
+                                            <Badge variant="outline">
+                                                <KeyRound /> Esta sesión
+                                            </Badge>
+                                        ) : undefined
+                                    }
+                                    fields={[
+                                        { label: 'IP', value: <span className="font-mono text-xs">{item.ipAddress ?? '—'}</span> },
+                                        { label: 'Última actividad', value: new Date(item.updatedAt).toLocaleString('es-CO') },
+                                    ]}
+                                    actions={
+                                        !isCurrent ? (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="text-destructive hover:text-destructive"
+                                                disabled={revoke.isPending}
+                                                onClick={() => revoke.mutate(item.token)}
+                                            >
+                                                <Trash2 />
+                                                Cerrar sesión
+                                            </Button>
+                                        ) : undefined
+                                    }
+                                />
+                            );
+                        })}
+                    </RecordCardList>
+                )}
+
+                {!isPending && !error && !!sessions?.length && (
+                    <DesktopOnly className="rounded-lg border border-border">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -336,7 +384,7 @@ function SessionsCard() {
                                 })}
                             </TableBody>
                         </Table>
-                    </div>
+                    </DesktopOnly>
                 )}
 
                 {!isPending && !error && !!sessions && sessions.length > 1 && (
@@ -582,7 +630,7 @@ function SecurityPage() {
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Seguridad' }]}>
             <div className="flex flex-col gap-6">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground">Seguridad</h1>
                 </div>
 

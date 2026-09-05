@@ -4,7 +4,8 @@ import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useVehicleAvailability } from '../api/hooks';
@@ -19,8 +20,8 @@ export function VehicleAvailabilityDialog({ vehicle, onClose }: { vehicle: Vehic
     const { data: availability, isFetching } = useVehicleAvailability(vehicle.id, { date });
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-lg">
+        <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
+            <ResponsiveDialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Disponibilidad del vehículo</DialogTitle>
                     <DialogDescription>
@@ -98,7 +99,7 @@ export function VehicleAvailabilityDialog({ vehicle, onClose }: { vehicle: Vehic
                         Cerrar
                     </Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

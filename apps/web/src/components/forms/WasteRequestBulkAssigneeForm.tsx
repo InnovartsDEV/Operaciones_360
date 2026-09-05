@@ -128,7 +128,7 @@ export function WasteRequestBulkAssigneeForm({
                         </PopoverContent>
                     </Popover>
                 </div>
-                <DialogFooter className="flex items-center justify-between gap-2 sm:justify-between">
+                <DialogFooter className="sm:justify-between">
                     <Button
                         type="button"
                         variant="ghost"
@@ -137,7 +137,7 @@ export function WasteRequestBulkAssigneeForm({
                     >
                         {save.isPending ? 'Guardando…' : 'Quitar asignación a todas'}
                     </Button>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={onDone}>
                             Cancelar
                         </Button>

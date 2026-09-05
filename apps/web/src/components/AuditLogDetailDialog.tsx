@@ -88,7 +88,7 @@ function DetailRow({
 
 function ContextRow({ label, value }: { label: string; value: string | null | undefined }) {
     return (
-        <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-2 text-sm">
+        <div className="grid grid-cols-1 gap-0.5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-2">
             <span className="text-muted-foreground">{label}</span>
             <span className="min-w-0 wrap-break-word text-foreground">
                 {value?.trim() ? value : '—'}

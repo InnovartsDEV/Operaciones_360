@@ -194,7 +194,7 @@ export function ScheduledServiceForm({
                         </>
                     )}
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid gap-2 sm:grid-cols-3">
                     <div className="grid gap-2">
                         <Label htmlFor="ss-date">Fecha</Label>
                         <Input
@@ -291,7 +291,7 @@ export function ScheduledServiceForm({
                     <Label htmlFor="ss-label">Detalle (opcional)</Label>
                     <Input id="ss-label" value={label} onChange={(e) => setLabel(e.target.value)} />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="ss-load">Carga estimada (opcional)</Label>
                         <Input

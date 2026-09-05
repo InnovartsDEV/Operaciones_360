@@ -66,7 +66,7 @@ export function OrganizationForm({ onDone }: { onDone: () => void }) {
                     <Label htmlFor="org-name">Nombre</Label>
                     <Input id="org-name" required value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>

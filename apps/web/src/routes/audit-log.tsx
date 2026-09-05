@@ -12,10 +12,11 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { AuditLogDetailDialog } from '../components/AuditLogDetailDialog';
 import {
     actionInfo,
@@ -119,15 +120,49 @@ function AuditLogPage() {
                 <p className="py-8 text-center text-sm text-muted-foreground">Sin eventos registrados.</p>
             )}
 
-            <Dialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+            <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                     {detailTarget && <AuditLogDetailDialog entry={detailTarget} />}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {!!data?.items.length && (
                 <>
-                    <div className="rounded-lg border border-border">
+                    <RecordCardList>
+                        {data.items.map((entry) => {
+                            const info = actionInfo(entry.action);
+                            const entityName = auditDisplayName(entry);
+                            const summary = auditChangeSummary(entry);
+                            return (
+                                <RecordCard
+                                    key={entry.id}
+                                    title={entityLabel(entry.entityType)}
+                                    subtitle={entityName ?? undefined}
+                                    badge={<Badge variant={info.variant}>{info.label}</Badge>}
+                                    fields={[
+                                        {
+                                            label: 'Fecha',
+                                            value: `${new Date(entry.createdAt).toLocaleDateString('es-CO')} ${new Date(entry.createdAt).toLocaleTimeString('es-CO')}`,
+                                        },
+                                        { label: 'Actor', value: entry.actorName ?? '—' },
+                                        { label: 'Resumen', value: summary || undefined },
+                                    ]}
+                                    actions={
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            title="Ver detalle"
+                                            onClick={() => setDetailTarget(entry)}
+                                        >
+                                            <Eye />
+                                            <span className="sr-only">Ver detalle</span>
+                                        </Button>
+                                    }
+                                />
+                            );
+                        })}
+                    </RecordCardList>
+                    <DesktopOnly className="rounded-lg border border-border">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -199,9 +234,9 @@ function AuditLogPage() {
                                 })}
                             </MotionTableBody>
                         </Table>
-                    </div>
+                    </DesktopOnly>
 
-                    <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                         <span>
                             {from}–{to} de {total}
                         </span>

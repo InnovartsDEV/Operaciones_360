@@ -19,8 +19,9 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import {
     AlertDialog,
@@ -137,6 +138,75 @@ function MembersPage() {
 
     const pendingInvitations = (invitations ?? []).filter((invitation) => invitation.status === 'pending');
 
+    const renderInvitationActions = (invitationId: string) =>
+        can('invitation', 'cancel') ? (
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-destructive hover:text-destructive"
+                disabled={cancelInvitation.isPending}
+                onClick={() => cancelInvitation.mutate(invitationId)}
+            >
+                <Trash2 />
+                <span className="sr-only">Cancelar invitación</span>
+            </Button>
+        ) : null;
+
+    const renderMemberRole = (member: Member, isSelf: boolean) =>
+        !isSelf && can('member', 'update') ? (
+            <Select
+                value={member.role}
+                onValueChange={(role) => changeRole.mutate({ memberId: member.id, role })}
+                disabled={changeRole.isPending}
+            >
+                <SelectTrigger size="sm" className="w-36">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {assignableRoles?.map((item) => (
+                        <SelectItem key={item.name} value={item.name}>
+                            {item.name}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        ) : (
+            <Badge variant="secondary">{member.role}</Badge>
+        );
+
+    const renderMemberActions = (member: Member, isSelf: boolean) => (
+        <>
+            {can('member', 'updateUser') && (
+                <Button variant="ghost" size="icon-sm" title="Editar datos" onClick={() => setEditTarget(member)}>
+                    <Pencil />
+                    <span className="sr-only">Editar datos</span>
+                </Button>
+            )}
+            {!isSelf && can('member', 'setPassword') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Restablecer contraseña"
+                    onClick={() => setPasswordTarget(member)}
+                >
+                    <KeyRound />
+                    <span className="sr-only">Restablecer contraseña</span>
+                </Button>
+            )}
+            {!isSelf && can('member', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setRemoveTarget(member)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar miembro</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Miembros' }]}>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -146,7 +216,7 @@ function MembersPage() {
                         Invita por correo, agrega un usuario registrado o crea la cuenta del miembro directamente.
                     </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     {can('member', 'create') && (
                         <Button variant="outline" onClick={() => setShowAdd(true)}>
                             <UserPlus />
@@ -162,36 +232,49 @@ function MembersPage() {
                 </div>
             </div>
 
-            <Dialog open={showInvite} onOpenChange={setShowInvite}>
-                <DialogContent className="sm:max-w-md">
+            <ResponsiveDialog open={showInvite} onOpenChange={setShowInvite}>
+                <ResponsiveDialogContent className="sm:max-w-md">
                     <InviteMemberForm roles={assignableRoles} organizationId={organizationId} onDone={() => setShowInvite(false)} />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={showAdd} onOpenChange={setShowAdd}>
-                <DialogContent className="sm:max-w-md">
+            <ResponsiveDialog open={showAdd} onOpenChange={setShowAdd}>
+                <ResponsiveDialogContent className="sm:max-w-md">
                     <AddMemberForm roles={assignableRoles} onDone={() => setShowAdd(false)} />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-                <DialogContent className="sm:max-w-md">
+            <ResponsiveDialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+                <ResponsiveDialogContent className="sm:max-w-md">
                     {editTarget && <MemberUserForm member={editTarget} onDone={() => setEditTarget(null)} />}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!passwordTarget} onOpenChange={(open) => !open && setPasswordTarget(null)}>
-                <DialogContent className="sm:max-w-md">
+            <ResponsiveDialog open={!!passwordTarget} onOpenChange={(open) => !open && setPasswordTarget(null)}>
+                <ResponsiveDialogContent className="sm:max-w-md">
                     {passwordTarget && (
                         <MemberPasswordForm member={passwordTarget} onDone={() => setPasswordTarget(null)} />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {pendingInvitations.length > 0 && (
                 <section className="flex flex-col gap-2">
                     <h2 className="text-sm font-medium text-muted-foreground">Invitaciones pendientes</h2>
-                    <div className="rounded-lg border border-border">
+                    <RecordCardList>
+                        {pendingInvitations.map((invitation) => (
+                            <RecordCard
+                                key={invitation.id}
+                                title={invitation.email}
+                                badge={<Badge variant="secondary">{invitation.role}</Badge>}
+                                fields={[
+                                    { label: 'Enviada', value: new Date(invitation.createdAt).toLocaleDateString() },
+                                ]}
+                                actions={renderInvitationActions(invitation.id)}
+                            />
+                        ))}
+                    </RecordCardList>
+                    <DesktopOnly className="rounded-lg border border-border">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -212,24 +295,13 @@ function MembersPage() {
                                             {new Date(invitation.createdAt).toLocaleDateString()}
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            {can('invitation', 'cancel') && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon-sm"
-                                                    className="text-destructive hover:text-destructive"
-                                                    disabled={cancelInvitation.isPending}
-                                                    onClick={() => cancelInvitation.mutate(invitation.id)}
-                                                >
-                                                    <Trash2 />
-                                                    <span className="sr-only">Cancelar invitación</span>
-                                                </Button>
-                                            )}
+                                            {renderInvitationActions(invitation.id)}
                                         </TableCell>
                                     </MotionTableRow>
                                 ))}
                             </MotionTableBody>
                         </Table>
-                    </div>
+                    </DesktopOnly>
                 </section>
             )}
 
@@ -255,7 +327,27 @@ function MembersPage() {
             )}
 
             {!!members?.length && (
-                <div className="rounded-lg border border-border">
+                <RecordCardList>
+                    {members.map((member) => {
+                        const isSelf = member.userId === session?.user.id;
+                        return (
+                            <RecordCard
+                                key={member.id}
+                                title={member.user.name}
+                                subtitle={member.user.email}
+                                fields={[
+                                    { label: 'Rol', value: renderMemberRole(member, isSelf) },
+                                    { label: 'Desde', value: new Date(member.createdAt).toLocaleDateString() },
+                                ]}
+                                actions={renderMemberActions(member, isSelf)}
+                            />
+                        );
+                    })}
+                </RecordCardList>
+            )}
+
+            {!!members?.length && (
+                <DesktopOnly className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -273,74 +365,17 @@ function MembersPage() {
                                 <MotionTableRow variants={rowFade} key={member.id}>
                                     <TableCell>{member.user.name}</TableCell>
                                     <TableCell className="text-muted-foreground">{member.user.email}</TableCell>
-                                    <TableCell>
-                                        {!isSelf && can('member', 'update') ? (
-                                            <Select
-                                                value={member.role}
-                                                onValueChange={(role) =>
-                                                    changeRole.mutate({ memberId: member.id, role })
-                                                }
-                                                disabled={changeRole.isPending}
-                                            >
-                                                <SelectTrigger size="sm" className="w-36">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {assignableRoles?.map((item) => (
-                                                        <SelectItem key={item.name} value={item.name}>
-                                                            {item.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        ) : (
-                                            <Badge variant="secondary">{member.role}</Badge>
-                                        )}
-                                    </TableCell>
+                                    <TableCell>{renderMemberRole(member, isSelf)}</TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {new Date(member.createdAt).toLocaleDateString()}
                                     </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('member', 'updateUser') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                title="Editar datos"
-                                                onClick={() => setEditTarget(member)}
-                                            >
-                                                <Pencil />
-                                                <span className="sr-only">Editar datos</span>
-                                            </Button>
-                                        )}
-                                        {!isSelf && can('member', 'setPassword') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                title="Restablecer contraseña"
-                                                onClick={() => setPasswordTarget(member)}
-                                            >
-                                                <KeyRound />
-                                                <span className="sr-only">Restablecer contraseña</span>
-                                            </Button>
-                                        )}
-                                        {!isSelf && can('member', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setRemoveTarget(member)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar miembro</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
+                                    <TableCell className="text-right">{renderMemberActions(member, isSelf)}</TableCell>
                                 </MotionTableRow>
                                 );
                             })}
                         </MotionTableBody>
                     </Table>
-                </div>
+                </DesktopOnly>
             )}
 
             <AlertDialog open={!!removeTarget} onOpenChange={(open) => !open && setRemoveTarget(null)}>

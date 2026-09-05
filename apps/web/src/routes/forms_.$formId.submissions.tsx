@@ -10,7 +10,8 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 import { Button } from '../components/ui/button';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { formsQueryKey } from '../components/forms/FormForm';
 
 type FormDetail = Form & { editingVersion: FormVersion | null };
@@ -36,8 +37,8 @@ function SubmissionDialog({
     onOpenChange: (open: boolean) => void;
 }) {
     return (
-        <Dialog open={!!submission} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+        <ResponsiveDialog open={!!submission} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Respuesta</DialogTitle>
                 </DialogHeader>
@@ -54,8 +55,8 @@ function SubmissionDialog({
                             </div>
                         ))}
                 </div>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 

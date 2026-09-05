@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Driver } from '@repo/shared';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { useTransportationCompanies } from '../api/hooks';
 import { DriverForm } from './DriverForm';
 
@@ -23,8 +23,8 @@ export function CreateDriverButton({ onCreated }: { onCreated: (driver: Driver) 
                 <Plus />
                 <span className="sr-only">Crear conductor</span>
             </Button>
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="sm:max-w-lg">
+            <ResponsiveDialog open={open} onOpenChange={setOpen}>
+                <ResponsiveDialogContent className="sm:max-w-lg">
                     <DriverForm
                         companies={companies}
                         onDone={(driver) => {
@@ -32,8 +32,8 @@ export function CreateDriverButton({ onCreated }: { onCreated: (driver: Driver) 
                             if (driver) onCreated(driver);
                         }}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </>
     );
 }

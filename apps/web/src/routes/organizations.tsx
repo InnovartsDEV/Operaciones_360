@@ -15,8 +15,9 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 
 export const Route = createFileRoute('/organizations')({
     beforeLoad: async ({ context }) => {
@@ -51,11 +52,11 @@ function OrganizationsPage() {
                 )}
             </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent>
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent>
                     <OrganizationForm onDone={() => setShowForm(false)} />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <Card>
                 <CardHeader>
@@ -85,7 +86,39 @@ function OrganizationsPage() {
                     )}
 
                     {!!organizations?.length && (
-                        <div className="rounded-lg border border-border">
+                        <RecordCardList>
+                            {organizations.map((org) => {
+                                const isActive = org.id === activeOrganization?.id;
+                                return (
+                                    <RecordCard
+                                        key={org.id}
+                                        title={org.name}
+                                        subtitle={<span className="font-mono text-xs">{org.slug}</span>}
+                                        badge={
+                                            <Badge variant={isActive ? 'default' : 'outline'}>
+                                                {isActive ? 'Activa' : 'Inactiva'}
+                                            </Badge>
+                                        }
+                                        actions={
+                                            !isActive ? (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={setActive.isPending}
+                                                    onClick={() => setActive.mutate(org.id)}
+                                                >
+                                                    Activar
+                                                </Button>
+                                            ) : undefined
+                                        }
+                                    />
+                                );
+                            })}
+                        </RecordCardList>
+                    )}
+
+                    {!!organizations?.length && (
+                        <DesktopOnly className="rounded-lg border border-border">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -126,7 +159,7 @@ function OrganizationsPage() {
                                     })}
                                 </MotionTableBody>
                             </Table>
-                        </div>
+                        </DesktopOnly>
                     )}
                 </CardContent>
             </Card>

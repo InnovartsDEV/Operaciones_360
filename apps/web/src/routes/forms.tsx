@@ -15,8 +15,9 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -82,9 +83,70 @@ function FormsPage() {
         },
     });
 
+    const renderFormStatus = (form: Form) =>
+        can('form', 'toggleActive') ? (
+            <Badge variant={form.active ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() => toggleActive.mutate({ id: form.id, active: !form.active })}
+                >
+                    {form.active ? 'Activo' : 'Inactivo'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={form.active ? 'default' : 'outline'}>{form.active ? 'Activo' : 'Inactivo'}</Badge>
+        );
+
+    const renderFormActions = (form: Form) => (
+        <>
+            {can('formSubmission', 'create') && form.active && (
+                <Button variant="ghost" size="icon-sm" asChild>
+                    <Link to="/forms/$formId/fill" params={{ formId: form.id }}>
+                        <SquarePen />
+                        <span className="sr-only">Responder</span>
+                    </Link>
+                </Button>
+            )}
+            {can('form', 'manageFields') && (
+                <Button variant="ghost" size="icon-sm" asChild>
+                    <Link to="/forms/$formId/builder" params={{ formId: form.id }}>
+                        <LayoutList />
+                        <span className="sr-only">Diseñar</span>
+                    </Link>
+                </Button>
+            )}
+            {can('formSubmission', 'read') && (
+                <Button variant="ghost" size="icon-sm" asChild>
+                    <Link to="/forms/$formId/submissions" params={{ formId: form.id }}>
+                        <ListChecks />
+                        <span className="sr-only">Respuestas</span>
+                    </Link>
+                </Button>
+            )}
+            {can('form', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(form)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('form', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(form)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Formularios' }]}>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Formularios</h1>
                 {can('form', 'create') && (
                     <Button onClick={startCreate}>
@@ -94,11 +156,11 @@ function FormsPage() {
                 )}
             </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className="sm:max-w-lg">
                     <FormForm form={editingForm ?? undefined} onDone={() => setShowForm(false)} />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {listError && (
                 <Alert variant="destructive">
@@ -122,7 +184,22 @@ function FormsPage() {
             )}
 
             {!!forms?.length && (
-                <div className="rounded-lg border border-border">
+                <RecordCardList>
+                    {forms.map((form) => (
+                        <RecordCard
+                            key={form.id}
+                            title={form.name}
+                            subtitle={<span className="font-mono text-xs">{form.code}</span>}
+                            badge={renderFormStatus(form)}
+                            fields={[{ label: 'Descripción', value: form.description ?? '—' }]}
+                            actions={renderFormActions(form)}
+                        />
+                    ))}
+                </RecordCardList>
+            )}
+
+            {!!forms?.length && (
+                <DesktopOnly className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -141,73 +218,13 @@ function FormsPage() {
                                     <TableCell className="text-muted-foreground">
                                         {form.description ?? '—'}
                                     </TableCell>
-                                    <TableCell>
-                                        {can('form', 'toggleActive') ? (
-                                            <Badge variant={form.active ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({ id: form.id, active: !form.active })
-                                                    }
-                                                >
-                                                    {form.active ? 'Activo' : 'Inactivo'}
-                                                </button>
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant={form.active ? 'default' : 'outline'}>
-                                                {form.active ? 'Activo' : 'Inactivo'}
-                                            </Badge>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('formSubmission', 'create') && form.active && (
-                                            <Button variant="ghost" size="icon-sm" asChild>
-                                                <Link to="/forms/$formId/fill" params={{ formId: form.id }}>
-                                                    <SquarePen />
-                                                    <span className="sr-only">Responder</span>
-                                                </Link>
-                                            </Button>
-                                        )}
-                                        {can('form', 'manageFields') && (
-                                            <Button variant="ghost" size="icon-sm" asChild>
-                                                <Link to="/forms/$formId/builder" params={{ formId: form.id }}>
-                                                    <LayoutList />
-                                                    <span className="sr-only">Diseñar</span>
-                                                </Link>
-                                            </Button>
-                                        )}
-                                        {can('formSubmission', 'read') && (
-                                            <Button variant="ghost" size="icon-sm" asChild>
-                                                <Link to="/forms/$formId/submissions" params={{ formId: form.id }}>
-                                                    <ListChecks />
-                                                    <span className="sr-only">Respuestas</span>
-                                                </Link>
-                                            </Button>
-                                        )}
-                                        {can('form', 'update') && (
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(form)}>
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                        )}
-                                        {can('form', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(form)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
+                                    <TableCell>{renderFormStatus(form)}</TableCell>
+                                    <TableCell className="text-right">{renderFormActions(form)}</TableCell>
                                 </MotionTableRow>
                             ))}
                         </MotionTableBody>
                     </Table>
-                </div>
+                </DesktopOnly>
             )}
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

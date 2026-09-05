@@ -156,7 +156,7 @@ export function PortalDetailMobile({
             </div>
 
             {awaitingResponse && (
-                <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background px-4 pt-3 pb-4">
+                <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     {!rejecting && (
                         <div className="flex gap-2">
                             <Button
@@ -191,7 +191,7 @@ export function PortalDetailMobile({
                                 placeholder="Cuéntanos por qué no aceptas la cotización"
                                 className="bg-background"
                             />
-                            <div className="flex justify-end gap-2">
+                            <div className="flex flex-wrap justify-end gap-2">
                                 <Button
                                     variant="ghost"
                                     onClick={() => {

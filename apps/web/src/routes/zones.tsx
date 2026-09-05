@@ -18,8 +18,9 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -95,6 +96,43 @@ function ZonesPage() {
         },
     });
 
+    const renderZoneStatus = (zone: Zone) =>
+        can('zone', 'toggleActive') ? (
+            <Badge variant={zone.active ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() => toggleActive.mutate({ id: zone.id, active: !zone.active })}
+                >
+                    {zone.active ? 'Activa' : 'Inactiva'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={zone.active ? 'default' : 'outline'}>{zone.active ? 'Activa' : 'Inactiva'}</Badge>
+        );
+
+    const renderZoneActions = (zone: Zone) => (
+        <>
+            {can('zone', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(zone)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('zone', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(zone)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Zonas' }]}>
             <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'hierarchy')} className="contents">
@@ -116,11 +154,11 @@ function ZonesPage() {
 
                 {stats && <StatStrip stats={stats} />}
 
-                <Dialog open={showForm} onOpenChange={setShowForm}>
-                    <DialogContent className="sm:max-w-lg">
+                <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                    <ResponsiveDialogContent className="sm:max-w-lg">
                         <ZoneForm zone={editingZone ?? undefined} zones={zones} onDone={() => setShowForm(false)} />
-                    </DialogContent>
-                </Dialog>
+                    </ResponsiveDialogContent>
+                </ResponsiveDialog>
 
                 {error && (
                     <Alert variant="destructive">
@@ -150,7 +188,19 @@ function ZonesPage() {
                         </TabsContent>
 
                         <TabsContent value="table">
-                            <div className="rounded-lg border border-border">
+                            <RecordCardList>
+                                {zones.map((zone) => (
+                                    <RecordCard
+                                        key={zone.id}
+                                        title={zone.name}
+                                        subtitle={<span className="font-mono text-xs">{zone.code}</span>}
+                                        badge={renderZoneStatus(zone)}
+                                        fields={[{ label: 'Descripción', value: zone.description ?? '—' }]}
+                                        actions={renderZoneActions(zone)}
+                                    />
+                                ))}
+                            </RecordCardList>
+                            <DesktopOnly className="rounded-lg border border-border">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -169,49 +219,13 @@ function ZonesPage() {
                                                 <TableCell className="text-muted-foreground">
                                                     {zone.description ?? '—'}
                                                 </TableCell>
-                                                <TableCell>
-                                                    {can('zone', 'toggleActive') ? (
-                                                        <Badge variant={zone.active ? 'default' : 'outline'} asChild>
-                                                            <button
-                                                                type="button"
-                                                                disabled={toggleActive.isPending}
-                                                                onClick={() =>
-                                                                    toggleActive.mutate({ id: zone.id, active: !zone.active })
-                                                                }
-                                                            >
-                                                                {zone.active ? 'Activa' : 'Inactiva'}
-                                                            </button>
-                                                        </Badge>
-                                                    ) : (
-                                                        <Badge variant={zone.active ? 'default' : 'outline'}>
-                                                            {zone.active ? 'Activa' : 'Inactiva'}
-                                                        </Badge>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    {can('zone', 'update') && (
-                                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(zone)}>
-                                                            <Pencil />
-                                                            <span className="sr-only">Editar</span>
-                                                        </Button>
-                                                    )}
-                                                    {can('zone', 'delete') && (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            className="text-destructive hover:text-destructive"
-                                                            onClick={() => setDeleteTarget(zone)}
-                                                        >
-                                                            <Trash2 />
-                                                            <span className="sr-only">Eliminar</span>
-                                                        </Button>
-                                                    )}
-                                                </TableCell>
+                                                <TableCell>{renderZoneStatus(zone)}</TableCell>
+                                                <TableCell className="text-right">{renderZoneActions(zone)}</TableCell>
                                             </MotionTableRow>
                                         ))}
                                     </MotionTableBody>
                                 </Table>
-                            </div>
+                            </DesktopOnly>
                         </TabsContent>
                     </>
                 )}

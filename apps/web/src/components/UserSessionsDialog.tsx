@@ -8,6 +8,7 @@ import { Skeleton } from './ui/skeleton';
 import { Alert, AlertDescription } from './ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from './ui/table';
+import { DesktopOnly, RecordCard, RecordCardList } from './record-card';
 
 type AdminSession = {
     token: string;
@@ -84,7 +85,34 @@ export function UserSessionsDialog({ user }: { user: User }) {
             )}
 
             {!!sessions?.length && (
-                <div className="rounded-lg border border-border">
+                <RecordCardList>
+                    {sessions.map((session) => (
+                        <RecordCard
+                            key={session.token}
+                            title={<span className="text-xs break-all">{session.userAgent ?? '—'}</span>}
+                            fields={[
+                                { label: 'IP', value: session.ipAddress ?? '—' },
+                                { label: 'Última actividad', value: new Date(session.updatedAt).toLocaleString() },
+                            ]}
+                            actions={
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    disabled={revoke.isPending}
+                                    onClick={() => revoke.mutate(session.token)}
+                                >
+                                    <Trash2 />
+                                    Revocar sesión
+                                </Button>
+                            }
+                        />
+                    ))}
+                </RecordCardList>
+            )}
+
+            {!!sessions?.length && (
+                <DesktopOnly className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -122,7 +150,7 @@ export function UserSessionsDialog({ user }: { user: User }) {
                             ))}
                         </TableBody>
                     </Table>
-                </div>
+                </DesktopOnly>
             )}
 
             {!!sessions?.length && (

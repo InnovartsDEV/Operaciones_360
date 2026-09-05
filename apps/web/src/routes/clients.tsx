@@ -17,7 +17,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Sheet, SheetContent } from '../components/ui/sheet';
 import {
     AlertDialog,
@@ -137,6 +137,7 @@ function ClientsPage() {
             {
                 accessorKey: 'code',
                 header: 'Código',
+                meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
                     <span className="font-mono text-xs">{row.original.code}</span>
                 ),
@@ -156,6 +157,7 @@ function ClientsPage() {
             {
                 accessorKey: 'name',
                 header: 'Nombre',
+                meta: { mobile: 'title' },
                 cell: ({ row }) => (
                     <span className="block max-w-55 truncate" title={row.original.name}>
                         {row.original.name}
@@ -268,9 +270,9 @@ function ClientsPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Clientes</h1>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {can('siesa', 'sync') && (
                         <Button
                             variant="outline"
@@ -300,15 +302,15 @@ function ClientsPage() {
                 />
             </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
                     <ClientForm
                         client={editingClient ?? undefined}
                         members={members}
                         onDone={() => setShowForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {error && (
                 <Alert variant="destructive">

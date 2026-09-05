@@ -10,7 +10,7 @@ import { disposalSitesQueryKey } from './DisposalSiteForm';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Alert, AlertDescription } from '../ui/alert';
-import { Dialog, DialogContent } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     DialogDescription,
     DialogFooter,
@@ -76,8 +76,8 @@ export function SiteWasteTypesDialog({
     });
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-2xl">
+        <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
+            <ResponsiveDialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Tipos de residuo</DialogTitle>
                     <DialogDescription>
@@ -159,7 +159,7 @@ export function SiteWasteTypesDialog({
                         Cerrar
                     </Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

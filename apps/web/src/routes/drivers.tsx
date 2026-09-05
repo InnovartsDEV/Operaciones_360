@@ -16,9 +16,10 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -132,6 +133,72 @@ function DriversPage() {
         },
     });
 
+    const renderDriverStatus = (driver: Driver) =>
+        can('driver', 'toggleActive') ? (
+            <Badge variant={driver.isActive ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() =>
+                        toggleActive.mutate({
+                            id: driver.id,
+                            isActive: !driver.isActive,
+                        })
+                    }
+                >
+                    {driver.isActive ? 'Activo' : 'Inactivo'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={driver.isActive ? 'default' : 'outline'}>
+                {driver.isActive ? 'Activo' : 'Inactivo'}
+            </Badge>
+        );
+
+    const renderDriverActions = (driver: Driver) => (
+        <>
+            {can('driver', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(driver)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('driver', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(driver)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
+    const renderCrewMemberActions = (member: DriverCrewMember) => (
+        <>
+            {can('driver', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEditCrewMember(member)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('driver', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteCrewMemberTarget(member)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Conductores' }]}>
             <Tabs defaultValue="conductores">
@@ -141,7 +208,7 @@ function DriversPage() {
                 </TabsList>
 
                 <TabsContent value="conductores" className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
                         <h1 className="text-2xl font-semibold text-foreground">Conductores</h1>
                         {can('driver', 'create') && (
                             <Button onClick={startCreate}>
@@ -153,15 +220,15 @@ function DriversPage() {
 
                     {stats && <StatStrip stats={stats} />}
 
-                    <Dialog open={showForm} onOpenChange={setShowForm}>
-                        <DialogContent className="sm:max-w-lg">
+                    <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                        <ResponsiveDialogContent className="sm:max-w-lg">
                             <DriverForm
                                 driver={editingDriver ?? undefined}
                                 companies={companies}
                                 onDone={() => setShowForm(false)}
                             />
-                        </DialogContent>
-                    </Dialog>
+                        </ResponsiveDialogContent>
+                    </ResponsiveDialog>
 
                     {error && (
                         <Alert variant="destructive">
@@ -185,7 +252,35 @@ function DriversPage() {
                     )}
 
                     {!!drivers?.length && (
-                        <div className="rounded-lg border border-border">
+                        <RecordCardList>
+                            {drivers.map((driver) => (
+                                <RecordCard
+                                    key={driver.id}
+                                    title={driver.name}
+                                    subtitle={
+                                        <span className="font-mono text-xs">
+                                            {driver.typeDocument} {driver.numberDocument}
+                                        </span>
+                                    }
+                                    badge={renderDriverStatus(driver)}
+                                    fields={[
+                                        { label: 'Correo', value: driver.email },
+                                        { label: 'Teléfono', value: driver.phone || '—' },
+                                        {
+                                            label: 'Empresa',
+                                            value: driver.companyId
+                                                ? (companyNameById.get(driver.companyId) ?? '—')
+                                                : '—',
+                                        },
+                                    ]}
+                                    actions={renderDriverActions(driver)}
+                                />
+                            ))}
+                        </RecordCardList>
+                    )}
+
+                    {!!drivers?.length && (
+                        <DesktopOnly className="rounded-lg border border-border">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -213,56 +308,13 @@ function DriversPage() {
                                                     ? (companyNameById.get(driver.companyId) ?? '—')
                                                     : '—'}
                                             </TableCell>
-                                            <TableCell>
-                                                {can('driver', 'toggleActive') ? (
-                                                    <Badge variant={driver.isActive ? 'default' : 'outline'} asChild>
-                                                        <button
-                                                            type="button"
-                                                            disabled={toggleActive.isPending}
-                                                            onClick={() =>
-                                                                toggleActive.mutate({
-                                                                    id: driver.id,
-                                                                    isActive: !driver.isActive,
-                                                                })
-                                                            }
-                                                        >
-                                                            {driver.isActive ? 'Activo' : 'Inactivo'}
-                                                        </button>
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant={driver.isActive ? 'default' : 'outline'}>
-                                                        {driver.isActive ? 'Activo' : 'Inactivo'}
-                                                    </Badge>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {can('driver', 'update') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => startEdit(driver)}
-                                                    >
-                                                        <Pencil />
-                                                        <span className="sr-only">Editar</span>
-                                                    </Button>
-                                                )}
-                                                {can('driver', 'delete') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="text-destructive hover:text-destructive"
-                                                        onClick={() => setDeleteTarget(driver)}
-                                                    >
-                                                        <Trash2 />
-                                                        <span className="sr-only">Eliminar</span>
-                                                    </Button>
-                                                )}
-                                            </TableCell>
+                                            <TableCell>{renderDriverStatus(driver)}</TableCell>
+                                            <TableCell className="text-right">{renderDriverActions(driver)}</TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>
                             </Table>
-                        </div>
+                        </DesktopOnly>
                     )}
 
                     <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
@@ -285,7 +337,7 @@ function DriversPage() {
                 </TabsContent>
 
                 <TabsContent value="tripulacion" className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
                         <div>
                             <h1 className="text-2xl font-semibold text-foreground">Tripulación</h1>
                             <p className="mt-1 text-sm text-muted-foreground">
@@ -300,15 +352,15 @@ function DriversPage() {
                         )}
                     </div>
 
-                    <Dialog open={showCrewMemberForm} onOpenChange={setShowCrewMemberForm}>
-                        <DialogContent className="sm:max-w-lg">
+                    <ResponsiveDialog open={showCrewMemberForm} onOpenChange={setShowCrewMemberForm}>
+                        <ResponsiveDialogContent className="sm:max-w-lg">
                             <DriverCrewMemberForm
                                 member={editingCrewMember ?? undefined}
                                 drivers={drivers}
                                 onDone={() => setShowCrewMemberForm(false)}
                             />
-                        </DialogContent>
-                    </Dialog>
+                        </ResponsiveDialogContent>
+                    </ResponsiveDialog>
 
                     {crewMembersError && (
                         <Alert variant="destructive">
@@ -335,7 +387,29 @@ function DriversPage() {
                     )}
 
                     {!!crewMembers?.length && (
-                        <div className="rounded-lg border border-border">
+                        <RecordCardList>
+                            {crewMembers.map((member) => (
+                                <RecordCard
+                                    key={member.id}
+                                    title={member.name}
+                                    subtitle={<span className="font-mono text-xs">{member.documentNumber}</span>}
+                                    fields={[
+                                        { label: 'Rol', value: member.role ?? '—' },
+                                        {
+                                            label: 'Conductor',
+                                            value: member.driverId
+                                                ? (driverNameById.get(member.driverId) ?? '—')
+                                                : 'Sin asignar',
+                                        },
+                                    ]}
+                                    actions={renderCrewMemberActions(member)}
+                                />
+                            ))}
+                        </RecordCardList>
+                    )}
+
+                    {!!crewMembers?.length && (
+                        <DesktopOnly className="rounded-lg border border-border">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -362,33 +436,13 @@ function DriversPage() {
                                                     : 'Sin asignar'}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                {can('driver', 'update') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => startEditCrewMember(member)}
-                                                    >
-                                                        <Pencil />
-                                                        <span className="sr-only">Editar</span>
-                                                    </Button>
-                                                )}
-                                                {can('driver', 'delete') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="text-destructive hover:text-destructive"
-                                                        onClick={() => setDeleteCrewMemberTarget(member)}
-                                                    >
-                                                        <Trash2 />
-                                                        <span className="sr-only">Eliminar</span>
-                                                    </Button>
-                                                )}
+                                                {renderCrewMemberActions(member)}
                                             </TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>
                             </Table>
-                        </div>
+                        </DesktopOnly>
                     )}
 
                     <AlertDialog

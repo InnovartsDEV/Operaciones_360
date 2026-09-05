@@ -429,7 +429,7 @@ export function TransportationCompanyForm({
                         {showError('emails') && <p className="text-xs text-destructive">{fieldErrors.emails}</p>}
                     </div>
                 </div>
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>

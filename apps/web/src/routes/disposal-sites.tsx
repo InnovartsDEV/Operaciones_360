@@ -21,6 +21,7 @@ import { Table, TableHeader, TableRow, TableHead, TableCell } from '../component
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
 import {
     AlertDialog,
@@ -120,13 +121,78 @@ function DisposalSitesPage() {
         },
     });
 
+    const renderSiteStatus = (site: DisposalSite) =>
+        can('disposalSite', 'toggleActive') ? (
+            <Badge variant={site.active ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() => toggleActive.mutate({ id: site.id, active: !site.active })}
+                >
+                    {site.active ? 'Activo' : 'Inactivo'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={site.active ? 'default' : 'outline'}>{site.active ? 'Activo' : 'Inactivo'}</Badge>
+        );
+
+    const renderSiteWasteTypes = (site: DisposalSite) =>
+        site.wasteTypes && site.wasteTypes.length > 0 ? (
+            <div className="flex max-w-56 flex-wrap gap-1">
+                {site.wasteTypes.map((link) => (
+                    <Badge key={link.id} variant="secondary" className="max-w-40 font-normal" title={link.wasteType.name}>
+                        <span className="min-w-0 truncate">{link.wasteType.name}</span>
+                    </Badge>
+                ))}
+            </div>
+        ) : (
+            <span className="text-muted-foreground">—</span>
+        );
+
+    const renderSiteActions = (site: DisposalSite) => (
+        <>
+            {can('disposalSite', 'assignWasteType') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => setWasteTypesTarget(site)}>
+                    <Settings2 />
+                    <span className="sr-only">Tipos de residuo</span>
+                </Button>
+            )}
+            {can('disposalSite', 'update') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() =>
+                        navigate({
+                            to: '/disposal-sites/$disposalSiteId/edit',
+                            params: { disposalSiteId: site.id },
+                        })
+                    }
+                >
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('disposalSite', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(site)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Celdas de disposición' }]}>
             <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'cards')} className="contents">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground">Celdas de disposición final</h1>
-                    <div className="flex items-center gap-2">
-                        <TabsList variant="line">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <TabsList variant="line" className="hidden md:inline-flex">
                             <TabsTrigger value="table">Tabla</TabsTrigger>
                             <TabsTrigger value="cards">Tarjetas</TabsTrigger>
                         </TabsList>
@@ -172,7 +238,24 @@ function DisposalSitesPage() {
             {!!sites?.length && (
                 <>
                 <TabsContent value="table">
-                <div className="rounded-lg border border-border">
+                <RecordCardList>
+                    {sites.map((site) => (
+                        <RecordCard
+                            key={site.id}
+                            title={site.name}
+                            subtitle={<span className="font-mono text-xs">{site.code}</span>}
+                            badge={renderSiteStatus(site)}
+                            fields={[
+                                { label: 'Dirección', value: site.address ?? '—' },
+                                { label: 'Horario', value: site.schedule ?? '—' },
+                                { label: 'Capacidad', value: site.capacity ?? '—' },
+                                { label: 'Tipos de residuo', value: renderSiteWasteTypes(site) },
+                            ]}
+                            actions={renderSiteActions(site)}
+                        />
+                    ))}
+                </RecordCardList>
+                <DesktopOnly className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -196,88 +279,14 @@ function DisposalSitesPage() {
                                     <TableCell className="text-muted-foreground">
                                         {site.capacity ?? '—'}
                                     </TableCell>
-                                    <TableCell>
-                                        {site.wasteTypes && site.wasteTypes.length > 0 ? (
-                                            <div className="flex max-w-56 flex-wrap gap-1">
-                                                {site.wasteTypes.map((link) => (
-                                                    <Badge
-                                                        key={link.id}
-                                                        variant="secondary"
-                                                        className="max-w-40 font-normal"
-                                                        title={link.wasteType.name}
-                                                    >
-                                                        <span className="min-w-0 truncate">
-                                                            {link.wasteType.name}
-                                                        </span>
-                                                    </Badge>
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <span className="text-muted-foreground">—</span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        {can('disposalSite', 'toggleActive') ? (
-                                            <Badge variant={site.active ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({ id: site.id, active: !site.active })
-                                                    }
-                                                >
-                                                    {site.active ? 'Activo' : 'Inactivo'}
-                                                </button>
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant={site.active ? 'default' : 'outline'}>
-                                                {site.active ? 'Activo' : 'Inactivo'}
-                                            </Badge>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('disposalSite', 'assignWasteType') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                onClick={() => setWasteTypesTarget(site)}
-                                            >
-                                                <Settings2 />
-                                                <span className="sr-only">Tipos de residuo</span>
-                                            </Button>
-                                        )}
-                                        {can('disposalSite', 'update') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                onClick={() =>
-                                                    navigate({
-                                                        to: '/disposal-sites/$disposalSiteId/edit',
-                                                        params: { disposalSiteId: site.id },
-                                                    })
-                                                }
-                                            >
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                        )}
-                                        {can('disposalSite', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(site)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
+                                    <TableCell>{renderSiteWasteTypes(site)}</TableCell>
+                                    <TableCell>{renderSiteStatus(site)}</TableCell>
+                                    <TableCell className="text-right">{renderSiteActions(site)}</TableCell>
                                 </MotionTableRow>
                             ))}
                         </MotionTableBody>
                     </Table>
-                </div>
+                </DesktopOnly>
                 </TabsContent>
 
                 <TabsContent value="cards" className="flex flex-wrap gap-3">
@@ -285,7 +294,7 @@ function DisposalSitesPage() {
                         const siteScales = scalesBySite.get(site.id) ?? [];
                         const siteRoutes = routesBySite.get(site.id) ?? [];
                         return (
-                            <Card key={site.id} size="sm" className="w-72">
+                            <Card key={site.id} size="sm" className="w-full sm:w-72">
                                 <CardHeader className="space-y-0">
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="min-w-0">

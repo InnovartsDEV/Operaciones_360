@@ -18,7 +18,7 @@ function BrandingPage() {
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Apariencia' }]}>
             <div className="mx-auto w-full max-w-2xl">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground py-2">Apariencia</h1>
                 </div>
 

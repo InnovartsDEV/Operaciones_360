@@ -24,8 +24,9 @@ import { Table, TableHeader, TableRow, TableHead, TableCell } from '../component
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -141,13 +142,65 @@ function VehiclesPage() {
         },
     });
 
+    const renderVehicleStatus = (vehicle: Vehicle) =>
+        can('vehicle', 'toggleActive') ? (
+            <Badge variant={vehicle.isActive ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() =>
+                        toggleActive.mutate({
+                            id: vehicle.id,
+                            isActive: !vehicle.isActive,
+                        })
+                    }
+                >
+                    {vehicle.isActive ? 'Activo' : 'Inactivo'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
+                {vehicle.isActive ? 'Activo' : 'Inactivo'}
+            </Badge>
+        );
+
+    const renderVehicleActions = (vehicle: Vehicle) => (
+        <>
+            <Button variant="ghost" size="icon-sm" onClick={() => setCheckingAvailability(vehicle)}>
+                <Gauge />
+                <span className="sr-only">Disponibilidad</span>
+            </Button>
+            <Button variant="ghost" size="icon-sm" onClick={() => setAssigningVehicle(vehicle)}>
+                <IdCard />
+                <span className="sr-only">Conductores asignados</span>
+            </Button>
+            {can('vehicle', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(vehicle)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('vehicle', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(vehicle)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Vehículos' }]}>
             <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'cards')} className="contents">
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground">Vehículos</h1>
-                    <div className="flex items-center gap-2">
-                        <TabsList variant="line">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <TabsList variant="line" className="hidden md:inline-flex">
                             <TabsTrigger value="table">Tabla</TabsTrigger>
                             <TabsTrigger value="cards">Tarjetas</TabsTrigger>
                         </TabsList>
@@ -162,11 +215,11 @@ function VehiclesPage() {
 
                 {stats && <StatStrip stats={stats} />}
 
-                <Dialog open={showForm} onOpenChange={setShowForm}>
-                    <DialogContent className="sm:max-w-lg">
+                <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                    <ResponsiveDialogContent className="sm:max-w-lg">
                         <VehicleForm vehicle={editingVehicle ?? undefined} onDone={() => setShowForm(false)} />
-                    </DialogContent>
-                </Dialog>
+                    </ResponsiveDialogContent>
+                </ResponsiveDialog>
 
                 {listError && (
                     <Alert variant="destructive">
@@ -192,7 +245,19 @@ function VehiclesPage() {
                 {!!vehicles?.length && (
                     <>
                         <TabsContent value="table">
-                            <div className="rounded-lg border border-border">
+                            <RecordCardList>
+                                {vehicles.map((vehicle) => (
+                                    <RecordCard
+                                        key={vehicle.id}
+                                        title={<span className="font-mono">{vehicle.plate}</span>}
+                                        subtitle={vehicle.name ?? undefined}
+                                        badge={renderVehicleStatus(vehicle)}
+                                        fields={[{ label: 'Tipo', value: vehicleTypeName(vehicle.vehicleTypeId) }]}
+                                        actions={renderVehicleActions(vehicle)}
+                                    />
+                                ))}
+                            </RecordCardList>
+                            <DesktopOnly className="rounded-lg border border-border">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -209,68 +274,13 @@ function VehiclesPage() {
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
                                                 <TableCell>{vehicle.name ?? '—'}</TableCell>
                                                 <TableCell>{vehicleTypeName(vehicle.vehicleTypeId)}</TableCell>
-                                                <TableCell>
-                                                    {can('vehicle', 'toggleActive') ? (
-                                                        <Badge variant={vehicle.isActive ? 'default' : 'outline'} asChild>
-                                                            <button
-                                                                type="button"
-                                                                disabled={toggleActive.isPending}
-                                                                onClick={() =>
-                                                                    toggleActive.mutate({
-                                                                        id: vehicle.id,
-                                                                        isActive: !vehicle.isActive,
-                                                                    })
-                                                                }
-                                                            >
-                                                                {vehicle.isActive ? 'Activo' : 'Inactivo'}
-                                                            </button>
-                                                        </Badge>
-                                                    ) : (
-                                                        <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
-                                                            {vehicle.isActive ? 'Activo' : 'Inactivo'}
-                                                        </Badge>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => setCheckingAvailability(vehicle)}
-                                                    >
-                                                        <Gauge />
-                                                        <span className="sr-only">Disponibilidad</span>
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => setAssigningVehicle(vehicle)}
-                                                    >
-                                                        <IdCard />
-                                                        <span className="sr-only">Conductores asignados</span>
-                                                    </Button>
-                                                    {can('vehicle', 'update') && (
-                                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(vehicle)}>
-                                                            <Pencil />
-                                                            <span className="sr-only">Editar</span>
-                                                        </Button>
-                                                    )}
-                                                    {can('vehicle', 'delete') && (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            className="text-destructive hover:text-destructive"
-                                                            onClick={() => setDeleteTarget(vehicle)}
-                                                        >
-                                                            <Trash2 />
-                                                            <span className="sr-only">Eliminar</span>
-                                                        </Button>
-                                                    )}
-                                                </TableCell>
+                                                <TableCell>{renderVehicleStatus(vehicle)}</TableCell>
+                                                <TableCell className="text-right">{renderVehicleActions(vehicle)}</TableCell>
                                             </MotionTableRow>
                                         ))}
                                     </MotionTableBody>
                                 </Table>
-                            </div>
+                            </DesktopOnly>
                         </TabsContent>
 
                         <TabsContent value="cards" className="flex flex-wrap gap-3">
@@ -278,7 +288,7 @@ function VehiclesPage() {
                                 const routes = routesByVehicle.get(vehicle.id) ?? [];
                                 const assignedCount = assignmentsByVehicle.get(vehicle.id)?.length ?? 0;
                                 return (
-                                    <Card key={vehicle.id} size="sm" className="w-72">
+                                    <Card key={vehicle.id} size="sm" className="w-full sm:w-72">
                                         <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
                                             <div className="min-w-0">
                                                 <CardTitle className="font-mono">{vehicle.plate}</CardTitle>

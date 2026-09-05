@@ -16,8 +16,9 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -93,6 +94,50 @@ function TransportationCompaniesPage() {
         },
     });
 
+    const renderCompanyStatus = (company: TransportationCompany) =>
+        can('transportationCompany', 'toggleActive') ? (
+            <Badge variant={company.isActive ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() =>
+                        toggleActive.mutate({
+                            id: company.id,
+                            isActive: !company.isActive,
+                        })
+                    }
+                >
+                    {company.isActive ? 'Activa' : 'Inactiva'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={company.isActive ? 'default' : 'outline'}>
+                {company.isActive ? 'Activa' : 'Inactiva'}
+            </Badge>
+        );
+
+    const renderCompanyActions = (company: TransportationCompany) => (
+        <>
+            {can('transportationCompany', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(company)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('transportationCompany', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(company)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout
             breadcrumbs={[
@@ -100,7 +145,7 @@ function TransportationCompaniesPage() {
                 { label: 'Empresas de transporte' },
             ]}
         >
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Empresas de transporte</h1>
                 {can('transportationCompany', 'create') && (
                     <Button onClick={startCreate}>
@@ -112,14 +157,14 @@ function TransportationCompaniesPage() {
 
             {stats && <StatStrip stats={stats} />}
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
                     <TransportationCompanyForm
                         company={editingCompany ?? undefined}
                         onDone={() => setShowForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {error && (
                 <Alert variant="destructive">
@@ -145,7 +190,30 @@ function TransportationCompaniesPage() {
             )}
 
             {!!companies?.length && (
-                <div className="rounded-lg border border-border">
+                <RecordCardList>
+                    {companies.map((company) => (
+                        <RecordCard
+                            key={company.id}
+                            title={company.name}
+                            subtitle={
+                                <span className="font-mono text-xs">
+                                    {company.typeDocument} {company.numberDocument}
+                                </span>
+                            }
+                            badge={renderCompanyStatus(company)}
+                            fields={[
+                                { label: 'Ciudad', value: company.city },
+                                { label: 'Correo', value: company.emails[0]?.email ?? '—' },
+                                { label: 'Teléfono', value: company.phones[0]?.phone ?? '—' },
+                            ]}
+                            actions={renderCompanyActions(company)}
+                        />
+                    ))}
+                </RecordCardList>
+            )}
+
+            {!!companies?.length && (
+                <DesktopOnly className="rounded-lg border border-border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -169,52 +237,13 @@ function TransportationCompaniesPage() {
                                         {company.emails[0]?.email ?? '—'}
                                         {company.phones[0]?.phone ? ` · ${company.phones[0].phone}` : ''}
                                     </TableCell>
-                                    <TableCell>
-                                        {can('transportationCompany', 'toggleActive') ? (
-                                            <Badge variant={company.isActive ? 'default' : 'outline'} asChild>
-                                                <button
-                                                    type="button"
-                                                    disabled={toggleActive.isPending}
-                                                    onClick={() =>
-                                                        toggleActive.mutate({
-                                                            id: company.id,
-                                                            isActive: !company.isActive,
-                                                        })
-                                                    }
-                                                >
-                                                    {company.isActive ? 'Activa' : 'Inactiva'}
-                                                </button>
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant={company.isActive ? 'default' : 'outline'}>
-                                                {company.isActive ? 'Activa' : 'Inactiva'}
-                                            </Badge>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {can('transportationCompany', 'update') && (
-                                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(company)}>
-                                                <Pencil />
-                                                <span className="sr-only">Editar</span>
-                                            </Button>
-                                        )}
-                                        {can('transportationCompany', 'delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                className="text-destructive hover:text-destructive"
-                                                onClick={() => setDeleteTarget(company)}
-                                            >
-                                                <Trash2 />
-                                                <span className="sr-only">Eliminar</span>
-                                            </Button>
-                                        )}
-                                    </TableCell>
+                                    <TableCell>{renderCompanyStatus(company)}</TableCell>
+                                    <TableCell className="text-right">{renderCompanyActions(company)}</TableCell>
                                 </MotionTableRow>
                             ))}
                         </MotionTableBody>
                     </Table>
-                </div>
+                </DesktopOnly>
             )}
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

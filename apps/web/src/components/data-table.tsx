@@ -1,8 +1,11 @@
 import * as React from 'react';
 import {
+    type Cell,
+    type Column,
     type ColumnDef,
     type ColumnFiltersState,
     type OnChangeFn,
+    type Row,
     type RowSelectionState,
     flexRender,
     getCoreRowModel,
@@ -10,13 +13,35 @@ import {
     getPaginationRowModel,
     getSortedRowModel,
     type SortingState,
+    type Table as TanstackTable,
     useReactTable,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    SlidersHorizontal,
+} from 'lucide-react';
+import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import {
     Select,
     SelectContent,
@@ -37,6 +62,8 @@ export type DataTableMeta = {
     filterPlaceholder?: string;
     filterType?: 'text' | 'select';
     filterOptions?: DataTableFilterOption[];
+    mobile?: 'title' | 'subtitle' | 'hidden';
+    mobileLabel?: string;
 };
 
 const CLEAR_FILTER_VALUE = '__all__';
@@ -54,6 +81,7 @@ type DataTableProps<TData, TV> = {
     rowSelection?: RowSelectionState;
     onRowSelectionChange?: OnChangeFn<RowSelectionState>;
     getRowId?: (row: TData) => string;
+    renderMobileCard?: (row: Row<TData>) => React.ReactNode;
 };
 
 function pageItems(pageIndex: number, pageCount: number): (number | 'ellipsis')[] {
@@ -74,6 +102,136 @@ function pageItems(pageIndex: number, pageCount: number): (number | 'ellipsis')[
     return items;
 }
 
+function columnMeta<TData>(column: Column<TData, unknown>): DataTableMeta | undefined {
+    return column.columnDef.meta as DataTableMeta | undefined;
+}
+
+function isFilterableColumn<TData>(column: Column<TData, unknown>, enabled: boolean) {
+    return enabled && column.getCanFilter() && column.id !== 'actions' && column.id !== 'select';
+}
+
+function ColumnFilter<TData>({
+    column,
+    className,
+}: {
+    column: Column<TData, unknown>;
+    className?: string;
+}) {
+    const meta = columnMeta(column);
+    if (meta?.filterType === 'select') {
+        return (
+            <Select
+                value={(column.getFilterValue() as string | undefined) ?? CLEAR_FILTER_VALUE}
+                onValueChange={(value) =>
+                    column.setFilterValue(value === CLEAR_FILTER_VALUE ? undefined : value)
+                }
+            >
+                <SelectTrigger
+                    className={cn('w-full text-xs', className)}
+                    aria-label={`Filtrar por ${column.id}`}
+                >
+                    <SelectValue placeholder={meta.filterPlaceholder ?? 'Todos'} />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={CLEAR_FILTER_VALUE}>Todos</SelectItem>
+                    {meta.filterOptions?.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        );
+    }
+    return (
+        <Input
+            value={(column.getFilterValue() as string) ?? ''}
+            onChange={(event) => column.setFilterValue(event.target.value || undefined)}
+            placeholder={meta?.filterPlaceholder ?? 'Filtrar…'}
+            className={cn('text-xs', className)}
+            aria-label={`Filtrar por ${column.id}`}
+        />
+    );
+}
+
+function headerLabel<TData>(table: TanstackTable<TData>, column: Column<TData, unknown>) {
+    const meta = columnMeta(column);
+    if (meta?.mobileLabel) return meta.mobileLabel;
+    const header = column.columnDef.header;
+    if (typeof header === 'string') return header;
+    const flatHeader = table.getFlatHeaders().find((h) => h.column.id === column.id);
+    return flatHeader ? flexRender(header, flatHeader.getContext()) : column.id;
+}
+
+function DefaultMobileCard<TData>({
+    row,
+    table,
+}: {
+    row: Row<TData>;
+    table: TanstackTable<TData>;
+}) {
+    const cells = row.getVisibleCells();
+    const byRole = (role: DataTableMeta['mobile']) =>
+        cells.find((cell) => columnMeta(cell.column)?.mobile === role);
+    const selectCell = cells.find((cell) => cell.column.id === 'select');
+    const actionsCell = cells.find((cell) => cell.column.id === 'actions');
+    const titleCell =
+        byRole('title') ??
+        cells.find((cell) => cell.column.id !== 'select' && cell.column.id !== 'actions');
+    const subtitleCell = byRole('subtitle');
+    const fieldCells = cells.filter(
+        (cell: Cell<TData, unknown>) =>
+            cell !== selectCell &&
+            cell !== actionsCell &&
+            cell !== titleCell &&
+            cell !== subtitleCell &&
+            columnMeta(cell.column)?.mobile !== 'hidden',
+    );
+
+    return (
+        <Card size="sm" className={cn(row.getIsSelected() && 'ring-primary')}>
+            <CardHeader>
+                {titleCell && (
+                    <CardTitle className="min-w-0 break-words">
+                        {flexRender(titleCell.column.columnDef.cell, titleCell.getContext())}
+                    </CardTitle>
+                )}
+                {subtitleCell && (
+                    <CardDescription className="min-w-0 break-words">
+                        {flexRender(subtitleCell.column.columnDef.cell, subtitleCell.getContext())}
+                    </CardDescription>
+                )}
+                {selectCell && (
+                    <CardAction>
+                        {flexRender(selectCell.column.columnDef.cell, selectCell.getContext())}
+                    </CardAction>
+                )}
+            </CardHeader>
+            {fieldCells.length > 0 && (
+                <CardContent>
+                    <dl className="flex w-full flex-col gap-1.5">
+                        {fieldCells.map((cell) => (
+                            <div key={cell.id} className="flex w-full items-start gap-3">
+                                <dt className="w-28 shrink-0 text-xs text-muted-foreground">
+                                    {headerLabel(table, cell.column)}
+                                </dt>
+                                <dd className="min-w-0 flex-1 break-words">
+                                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </CardContent>
+            )}
+            {actionsCell && (
+                <CardFooter className="justify-end gap-1 py-2">
+                    {flexRender(actionsCell.column.columnDef.cell, actionsCell.getContext())}
+                </CardFooter>
+            )}
+        </Card>
+    );
+}
+
 export function DataTable<TData, TV = unknown>({
     columns,
     data,
@@ -87,9 +245,12 @@ export function DataTable<TData, TV = unknown>({
     rowSelection,
     onRowSelectionChange,
     getRowId,
+    renderMobileCard,
 }: DataTableProps<TData, TV>) {
+    const isMobile = useIsMobile();
     const [sorting, setSorting] = React.useState<SortingState>([]);
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
+    const [mobileFiltersOpen, setMobileFiltersOpen] = React.useState(false);
     const [pagination, setPagination] = React.useState({
         pageIndex: 0,
         pageSize: defaultPageSize,
@@ -148,12 +309,45 @@ export function DataTable<TData, TV = unknown>({
     const to = Math.min((pageIndex + 1) * pageSize, rowCount);
 
     const filterCount = columnFilters.length;
+    const filterableColumns = table
+        .getAllLeafColumns()
+        .filter((column) => isFilterableColumn(column, enableColumnFilters));
+
+    const selectAllCheckbox =
+        enableRowSelection && isMobile ? (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Checkbox
+                    checked={
+                        table.getIsAllPageRowsSelected() ||
+                        (table.getIsSomePageRowsSelected() && 'indeterminate')
+                    }
+                    onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+                    aria-label="Seleccionar todas"
+                />
+                Seleccionar página
+            </label>
+        ) : null;
 
     return (
         <div className={cn('flex flex-col gap-4', className)}>
-            {(toolbar || filterCount > 0) && (
+            {(toolbar || filterCount > 0 || (isMobile && filterableColumns.length > 0)) && (
                 <div className="flex flex-wrap items-center gap-2">
                     {toolbar}
+                    {isMobile && filterableColumns.length > 0 && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setMobileFiltersOpen((open) => !open)}
+                            aria-expanded={mobileFiltersOpen}
+                        >
+                            <SlidersHorizontal />
+                            Filtros{filterCount > 0 ? ` (${filterCount})` : ''}
+                            <ChevronDown
+                                className={cn('transition-transform', mobileFiltersOpen && 'rotate-180')}
+                            />
+                        </Button>
+                    )}
                     {filterCount > 0 && (
                         <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
                             <span>
@@ -174,161 +368,127 @@ export function DataTable<TData, TV = unknown>({
                 </div>
             )}
 
-            <div className="rounded-lg border border-border">
-                <Table>
-                    <TableHeader>
-                        {table.getHeaderGroups().map((headerGroup) => {
-                            const filterableHeaders = headerGroup.headers.filter(
-                                (header) =>
-                                    enableColumnFilters &&
-                                    header.column.getCanFilter() &&
-                                    header.column.id !== 'actions',
-                            );
-                            return (
-                                <React.Fragment key={headerGroup.id}>
-                                    <TableRow>
-                                        {headerGroup.headers.map((header) => (
-                                            <TableHead key={header.id} colSpan={header.colSpan}>
-                                                {header.isPlaceholder ? null : (
-                                                    <button
-                                                        type="button"
-                                                        className={cn(
-                                                            'flex items-center gap-1',
-                                                            header.column.getCanSort() &&
-                                                                'cursor-pointer select-none',
-                                                        )}
-                                                        onClick={
-                                                            header.column.getToggleSortingHandler()
-                                                        }
-                                                    >
-                                                        {flexRender(
-                                                            header.column.columnDef.header,
-                                                            header.getContext(),
-                                                        )}
-                                                        {header.column.getCanSort() &&
-                                                            (header.column.getIsSorted() ===
-                                                            'asc' ? (
-                                                                <ArrowUp className="size-3.5" />
-                                                            ) : header.column.getIsSorted() ===
-                                                              'desc' ? (
-                                                                <ArrowDown className="size-3.5" />
-                                                            ) : (
-                                                                <ArrowUpDown className="size-3.5 opacity-50" />
-                                                            ))}
-                                                    </button>
-                                                )}
-                                            </TableHead>
-                                        ))}
-                                    </TableRow>
-                                    {filterableHeaders.length > 0 && (
-                                        <TableRow className="border-border bg-muted/40 hover:bg-muted/40">
-                                            {headerGroup.headers.map((header) => {
-                                                const isFilterable =
-                                                    enableColumnFilters &&
-                                                    header.column.getCanFilter() &&
-                                                    header.column.id !== 'actions';
-                                                const meta = header.column.columnDef.meta as
-                                                    | DataTableMeta
-                                                    | undefined;
-                                                return (
+            {isMobile ? (
+                <>
+                    {filterableColumns.length > 0 && (
+                        <Collapsible open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+                            <CollapsibleTrigger className="sr-only">Filtros</CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                                    {filterableColumns.map((column) => (
+                                        <div key={column.id} className="grid gap-1.5">
+                                            <Label className="text-xs">{headerLabel(table, column)}</Label>
+                                            <ColumnFilter column={column} />
+                                        </div>
+                                    ))}
+                                </div>
+                            </CollapsibleContent>
+                        </Collapsible>
+                    )}
+                    {selectAllCheckbox}
+                    {rows.length > 0 ? (
+                        <motion.div
+                            className="flex flex-col gap-3"
+                            variants={rowStagger}
+                            initial="hidden"
+                            animate="visible"
+                        >
+                            {rows.map((row) => (
+                                <motion.div key={row.id} variants={rowFade}>
+                                    {renderMobileCard ? (
+                                        renderMobileCard(row)
+                                    ) : (
+                                        <DefaultMobileCard row={row} table={table} />
+                                    )}
+                                </motion.div>
+                            ))}
+                        </motion.div>
+                    ) : (
+                        <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+                    )}
+                </>
+            ) : (
+                <div className="rounded-lg border border-border">
+                    <Table>
+                        <TableHeader>
+                            {table.getHeaderGroups().map((headerGroup) => {
+                                const hasFilterRow = headerGroup.headers.some((header) =>
+                                    isFilterableColumn(header.column, enableColumnFilters),
+                                );
+                                return (
+                                    <React.Fragment key={headerGroup.id}>
+                                        <TableRow>
+                                            {headerGroup.headers.map((header) => (
+                                                <TableHead key={header.id} colSpan={header.colSpan}>
+                                                    {header.isPlaceholder ? null : (
+                                                        <button
+                                                            type="button"
+                                                            className={cn(
+                                                                'flex items-center gap-1',
+                                                                header.column.getCanSort() &&
+                                                                    'cursor-pointer select-none',
+                                                            )}
+                                                            onClick={header.column.getToggleSortingHandler()}
+                                                        >
+                                                            {flexRender(
+                                                                header.column.columnDef.header,
+                                                                header.getContext(),
+                                                            )}
+                                                            {header.column.getCanSort() &&
+                                                                (header.column.getIsSorted() === 'asc' ? (
+                                                                    <ArrowUp className="size-3.5" />
+                                                                ) : header.column.getIsSorted() ===
+                                                                  'desc' ? (
+                                                                    <ArrowDown className="size-3.5" />
+                                                                ) : (
+                                                                    <ArrowUpDown className="size-3.5 opacity-50" />
+                                                                ))}
+                                                        </button>
+                                                    )}
+                                                </TableHead>
+                                            ))}
+                                        </TableRow>
+                                        {hasFilterRow && (
+                                            <TableRow className="border-border bg-muted/40 hover:bg-muted/40">
+                                                {headerGroup.headers.map((header) => (
                                                     <TableHead
                                                         key={`${header.id}-filter`}
                                                         className="h-auto py-1.5 font-normal"
                                                     >
-                                                        {isFilterable &&
-                                                            (meta?.filterType === 'select' ? (
-                                                                <Select
-                                                                    value={
-                                                                        (header.column.getFilterValue() as
-                                                                            | string
-                                                                            | undefined) ??
-                                                                        CLEAR_FILTER_VALUE
-                                                                    }
-                                                                    onValueChange={(value) =>
-                                                                        header.column.setFilterValue(
-                                                                            value ===
-                                                                                CLEAR_FILTER_VALUE
-                                                                                ? undefined
-                                                                                : value,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <SelectTrigger
-                                                                        className="h-7 w-full text-xs"
-                                                                        aria-label={`Filtrar por ${header.column.id}`}
-                                                                    >
-                                                                        <SelectValue
-                                                                            placeholder={
-                                                                                meta.filterPlaceholder ??
-                                                                                'Todos'
-                                                                            }
-                                                                        />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        <SelectItem
-                                                                            value={CLEAR_FILTER_VALUE}
-                                                                        >
-                                                                            Todos
-                                                                        </SelectItem>
-                                                                        {meta.filterOptions?.map(
-                                                                            (option) => (
-                                                                                <SelectItem
-                                                                                    key={option.value}
-                                                                                    value={option.value}
-                                                                                >
-                                                                                    {option.label}
-                                                                                </SelectItem>
-                                                                            ),
-                                                                        )}
-                                                                    </SelectContent>
-                                                                </Select>
-                                                            ) : (
-                                                                <Input
-                                                                    value={
-                                                                        (header.column.getFilterValue() as
-                                                                            string) ?? ''
-                                                                    }
-                                                                    onChange={(event) =>
-                                                                        header.column.setFilterValue(
-                                                                            event.target.value ||
-                                                                                undefined,
-                                                                        )
-                                                                    }
-                                                                    placeholder={
-                                                                        meta?.filterPlaceholder ??
-                                                                        'Filtrar…'
-                                                                    }
-                                                                    className="h-7 text-xs"
-                                                                    aria-label={`Filtrar por ${header.column.id}`}
-                                                                />
-                                                            ))}
+                                                        {isFilterableColumn(
+                                                            header.column,
+                                                            enableColumnFilters,
+                                                        ) && (
+                                                            <ColumnFilter
+                                                                column={header.column}
+                                                                className="h-7"
+                                                            />
+                                                        )}
                                                     </TableHead>
-                                                );
-                                            })}
-                                        </TableRow>
-                                    )}
-                                </React.Fragment>
-                            );
-                        })}
-                    </TableHeader>
-                    <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                        {rows.map((row) => (
-                            <MotionTableRow variants={rowFade} key={row.id}>
-                                {row.getVisibleCells().map((cell) => (
-                                    <TableCell key={cell.id}>
-                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                    </TableCell>
-                                ))}
-                            </MotionTableRow>
-                        ))}
-                    </MotionTableBody>
-                </Table>
-                {rows.length === 0 && (
-                    <p className="py-8 text-center text-sm text-muted-foreground">
-                        {emptyMessage}
-                    </p>
-                )}
-            </div>
+                                                ))}
+                                            </TableRow>
+                                        )}
+                                    </React.Fragment>
+                                );
+                            })}
+                        </TableHeader>
+                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                            {rows.map((row) => (
+                                <MotionTableRow variants={rowFade} key={row.id}>
+                                    {row.getVisibleCells().map((cell) => (
+                                        <TableCell key={cell.id}>
+                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                        </TableCell>
+                                    ))}
+                                </MotionTableRow>
+                            ))}
+                        </MotionTableBody>
+                    </Table>
+                    {rows.length === 0 && (
+                        <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+                    )}
+                </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                 <div className="flex items-center gap-2">

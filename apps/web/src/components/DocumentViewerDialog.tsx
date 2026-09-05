@@ -130,7 +130,10 @@ const DocxRenderer: DocRenderer = ({ mainState: { currentDocument } }: DocRender
                 <div className="flex items-center justify-center p-10 text-sm text-muted-foreground">Cargando documento…</div>
             )}
             <div ref={styleContainerRef} />
-            <div ref={bodyContainerRef} className={status === 'success' ? 'mx-auto max-w-4xl px-4 py-6' : 'hidden'} />
+            <div
+                ref={bodyContainerRef}
+                className={status === 'success' ? 'mx-auto w-max max-w-none px-4 py-6 md:w-auto md:max-w-4xl' : 'hidden'}
+            />
         </div>
     );
 };
@@ -185,7 +188,7 @@ export function DocumentViewerDialog({
                 <DialogHeader className="p-4 pb-0">
                     <DialogTitle>{documents[0]?.fileName ?? 'Documento'}</DialogTitle>
                 </DialogHeader>
-                <div className="min-h-0 flex-1 overflow-y-auto rounded-b-xl">
+                <div className="min-h-0 flex-1 overflow-auto rounded-b-xl">
                     {open && (
                         <DocViewer
                             documents={documents}

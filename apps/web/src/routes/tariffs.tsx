@@ -18,7 +18,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -114,6 +114,7 @@ function TariffsPage() {
             {
                 accessorKey: 'name',
                 header: 'Nombre',
+                meta: { mobile: 'title' },
                 cell: ({ row }) => (
                     <span className="block max-w-55 truncate font-medium" title={row.original.name}>
                         {row.original.name}
@@ -215,7 +216,7 @@ function TariffsPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tarifas' }]}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Tarifas</h1>
                 {can('tariff', 'create') && (
                     <Button onClick={startCreate}>
@@ -225,11 +226,11 @@ function TariffsPage() {
                 )}
             </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className="sm:max-w-lg">
                     <TariffForm tariff={editingTariff ?? undefined} onDone={() => setShowForm(false)} />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {error && (
                 <Alert variant="destructive">

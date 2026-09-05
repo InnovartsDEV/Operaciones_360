@@ -18,7 +18,7 @@ import {
     DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from './ui/sidebar';
-import { Dialog, DialogContent } from './ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { OrganizationForm } from './forms/OrganizationForm';
 
 export function OrgSwitcher() {
@@ -151,11 +151,11 @@ export function OrgSwitcher() {
                 </SidebarMenuItem>
             </SidebarMenu>
 
-            <Dialog open={showCreate} onOpenChange={setShowCreate}>
-                <DialogContent>
+            <ResponsiveDialog open={showCreate} onOpenChange={setShowCreate}>
+                <ResponsiveDialogContent>
                     <OrganizationForm onDone={() => setShowCreate(false)} />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </>
     );
 }

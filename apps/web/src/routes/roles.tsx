@@ -16,9 +16,11 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
 
@@ -115,6 +117,64 @@ function RolesPage() {
     const [detailTarget, setDetailTarget] = useState<Role | null>(null);
     const permissionMatrix = useMemo(() => buildPermissionMatrix(roles), [roles]);
     const matrixRoles = roles ?? [];
+    const [mobileMatrixRole, setMobileMatrixRole] = useState('');
+    const activeMatrixRole = matrixRoles.find((role) => role.name === mobileMatrixRole) ?? matrixRoles[0];
+
+    const renderRoleStatus = (role: Role) =>
+        role.isCustom && can('role', 'toggleActive') ? (
+            <Badge variant={role.active ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() =>
+                        toggleActive.mutate({
+                            id: role.id!,
+                            active: !role.active,
+                        })
+                    }
+                >
+                    {role.active ? 'Activo' : 'Inactivo'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={role.active ? 'default' : 'outline'}>{role.active ? 'Activo' : 'Inactivo'}</Badge>
+        );
+
+    const renderRolePermissionsButton = (role: Role) => (
+        <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2.5 text-xs"
+            onClick={() => setDetailTarget(role)}
+        >
+            <ShieldCheck className="size-3.5 text-muted-foreground" />
+            {countPermissions(role.permission)} permisos
+        </Button>
+    );
+
+    const renderRoleActions = (role: Role) =>
+        can('ac', 'update') &&
+        (canEditRole(role) ? (
+            <Button variant="ghost" size="icon" className="size-7" onClick={() => setEditTarget(role)}>
+                <Pencil className="size-3.5" />
+            </Button>
+        ) : (
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 cursor-not-allowed text-muted-foreground"
+                    >
+                        <Info className="size-3.5" />
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                    Solo un superadministrador puede editar los permisos del rol Administrador.
+                </TooltipContent>
+            </Tooltip>
+        ));
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Roles' }]}>
@@ -133,17 +193,17 @@ function RolesPage() {
                 )}
             </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                     <RoleForm onDone={() => setShowForm(false)} />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+            <ResponsiveDialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                     {editTarget && <RoleForm role={editTarget} onDone={() => setEditTarget(null)} />}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <Sheet open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
                 <SheetContent className="w-full overflow-y-auto sm:max-w-md">
@@ -196,94 +256,58 @@ function RolesPage() {
                         {!roles || roles.length === 0 ? (
                             <p className="py-8 text-center text-sm text-muted-foreground">No hay roles.</p>
                         ) : (
-                            <div className="max-h-[60vh] overflow-y-auto rounded-lg border border-border">
-                                <Table>
-                                    <TableHeader className="sticky top-0 z-10 bg-card">
-                                        <TableRow>
-                                            <TableHead>Nombre</TableHead>
-                                            <TableHead>Tipo</TableHead>
-                                            <TableHead>Estado</TableHead>
-                                            <TableHead>Permisos</TableHead>
-                                            <TableHead className="text-center">Acciones</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                                        {roles.map((role) => (
-                                            <MotionTableRow variants={rowFade} key={role.id ?? role.name}>
-                                                <TableCell className="whitespace-nowrap">{role.name}</TableCell>
-                                                <TableCell className="whitespace-nowrap">
-                                                    <Badge variant={role.isCustom ? 'secondary' : 'default'}>
-                                                        {role.isCustom ? 'Custom' : 'Built-in'}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell className="whitespace-nowrap">
-                                                    {role.isCustom && can('role', 'toggleActive') ? (
-                                                        <Badge variant={role.active ? 'default' : 'outline'} asChild>
-                                                            <button
-                                                                type="button"
-                                                                disabled={toggleActive.isPending}
-                                                                onClick={() =>
-                                                                    toggleActive.mutate({
-                                                                        id: role.id!,
-                                                                        active: !role.active,
-                                                                    })
-                                                                }
-                                                            >
-                                                                {role.active ? 'Activo' : 'Inactivo'}
-                                                            </button>
+                            <>
+                                <RecordCardList>
+                                    {roles.map((role) => (
+                                        <RecordCard
+                                            key={role.id ?? role.name}
+                                            title={role.name}
+                                            badge={
+                                                <Badge variant={role.isCustom ? 'secondary' : 'default'}>
+                                                    {role.isCustom ? 'Custom' : 'Built-in'}
+                                                </Badge>
+                                            }
+                                            fields={[
+                                                { label: 'Estado', value: renderRoleStatus(role) },
+                                                { label: 'Permisos', value: renderRolePermissionsButton(role) },
+                                            ]}
+                                            actions={renderRoleActions(role) || undefined}
+                                        />
+                                    ))}
+                                </RecordCardList>
+                                <DesktopOnly className="max-h-[60vh] overflow-y-auto rounded-lg border border-border">
+                                    <Table>
+                                        <TableHeader className="sticky top-0 z-10 bg-card">
+                                            <TableRow>
+                                                <TableHead>Nombre</TableHead>
+                                                <TableHead>Tipo</TableHead>
+                                                <TableHead>Estado</TableHead>
+                                                <TableHead>Permisos</TableHead>
+                                                <TableHead className="text-center">Acciones</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                            {roles.map((role) => (
+                                                <MotionTableRow variants={rowFade} key={role.id ?? role.name}>
+                                                    <TableCell className="whitespace-nowrap">{role.name}</TableCell>
+                                                    <TableCell className="whitespace-nowrap">
+                                                        <Badge variant={role.isCustom ? 'secondary' : 'default'}>
+                                                            {role.isCustom ? 'Custom' : 'Built-in'}
                                                         </Badge>
-                                                    ) : (
-                                                        <Badge variant={role.active ? 'default' : 'outline'}>
-                                                            {role.active ? 'Activo' : 'Inactivo'}
-                                                        </Badge>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="whitespace-nowrap">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="h-7 gap-1.5 px-2.5 text-xs"
-                                                        onClick={() => setDetailTarget(role)}
-                                                    >
-                                                        <ShieldCheck className="size-3.5 text-muted-foreground" />
-                                                        {countPermissions(role.permission)} permisos
-                                                    </Button>
-                                                </TableCell>
-                                                <TableCell className="whitespace-nowrap text-center">
-                                                    {can('ac', 'update') &&
-                                                        (canEditRole(role) ? (
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                className="size-7"
-                                                                onClick={() => setEditTarget(role)}
-                                                            >
-                                                                <Pencil className="size-3.5" />
-                                                            </Button>
-                                                        ) : (
-                                                            <Tooltip>
-                                                                <TooltipTrigger asChild>
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        className="size-7 cursor-not-allowed text-muted-foreground"
-                                                                    >
-                                                                        <Info className="size-3.5" />
-                                                                    </Button>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>
-                                                                    Solo un superadministrador puede editar los
-                                                                    permisos del rol Administrador.
-                                                                </TooltipContent>
-                                                            </Tooltip>
-                                                        ))}
-                                                </TableCell>
-                                            </MotionTableRow>
-                                        ))}
-                                    </MotionTableBody>
-                                </Table>
-                            </div>
+                                                    </TableCell>
+                                                    <TableCell className="whitespace-nowrap">{renderRoleStatus(role)}</TableCell>
+                                                    <TableCell className="whitespace-nowrap">
+                                                        {renderRolePermissionsButton(role)}
+                                                    </TableCell>
+                                                    <TableCell className="whitespace-nowrap text-center">
+                                                        {renderRoleActions(role)}
+                                                    </TableCell>
+                                                </MotionTableRow>
+                                            ))}
+                                        </MotionTableBody>
+                                    </Table>
+                                </DesktopOnly>
+                            </>
                         )}
                     </TabsContent>
 
@@ -293,7 +317,23 @@ function RolesPage() {
                                 Ningún rol tiene permisos asignados todavía.
                             </p>
                         ) : (
-                            <div className="max-h-[60vh] overflow-auto rounded-lg border border-border">
+                            <>
+                            <div className="flex flex-col gap-3 md:hidden">
+                                <Select value={activeMatrixRole?.name ?? ''} onValueChange={setMobileMatrixRole}>
+                                    <SelectTrigger className="w-full" aria-label="Rol">
+                                        <SelectValue placeholder="Selecciona un rol" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {matrixRoles.map((role) => (
+                                            <SelectItem key={role.id ?? role.name} value={role.name}>
+                                                {role.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {activeMatrixRole && <RolePermissionsList permission={activeMatrixRole.permission} />}
+                            </div>
+                            <DesktopOnly className="max-h-[60vh] overflow-auto rounded-lg border border-border">
                                 <Table>
                                     <TableHeader className="sticky top-0 z-20 bg-card">
                                         <TableRow>
@@ -333,7 +373,8 @@ function RolesPage() {
                                         ))}
                                     </MotionTableBody>
                                 </Table>
-                            </div>
+                            </DesktopOnly>
+                            </>
                         )}
                     </TabsContent>
                 </Tabs>

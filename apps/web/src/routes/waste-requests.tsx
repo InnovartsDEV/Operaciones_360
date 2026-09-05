@@ -69,7 +69,8 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
 import { fadeUp, staggerContainer } from '../lib/motion';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import {
     Select,
@@ -304,7 +305,7 @@ function WasteRequestsPage() {
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Solicitudes de recolección' }]}>
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Solicitudes de recolección</h1>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {tab === 'tablero' && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -634,19 +635,19 @@ function WasteRequestsPage() {
                 </TabsContent>
             </Tabs>
 
-            <Dialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <DialogContent className="max-h-[88vh] w-full overflow-y-auto sm:max-w-2xl">
+            <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+                <ResponsiveDialogContent className="max-h-[88vh] w-full overflow-y-auto sm:max-w-2xl">
                     {detailTarget && (
                         <WasteRequestDetail
                             wasteRequestId={detailTarget.id}
                             onDeleted={() => setDetailTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!assignTarget} onOpenChange={(open) => !open && setAssignTarget(null)}>
-                <DialogContent>
+            <ResponsiveDialog open={!!assignTarget} onOpenChange={(open) => !open && setAssignTarget(null)}>
+                <ResponsiveDialogContent>
                     {assignTarget && (
                         <WasteRequestAssigneeForm
                             wasteRequest={assignTarget}
@@ -654,36 +655,36 @@ function WasteRequestsPage() {
                             onDone={() => setAssignTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!statusTarget} onOpenChange={(open) => !open && setStatusTarget(null)}>
-                <DialogContent>
+            <ResponsiveDialog open={!!statusTarget} onOpenChange={(open) => !open && setStatusTarget(null)}>
+                <ResponsiveDialogContent>
                     {statusTarget && (
                         <WasteRequestStatusForm
                             wasteRequest={statusTarget}
                             onDone={() => setStatusTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!scheduleTarget} onOpenChange={(open) => !open && setScheduleTarget(null)}>
-                <DialogContent>
+            <ResponsiveDialog open={!!scheduleTarget} onOpenChange={(open) => !open && setScheduleTarget(null)}>
+                <ResponsiveDialogContent>
                     {scheduleTarget && (
                         <WasteRequestScheduleForm
                             wasteRequest={scheduleTarget}
                             onDone={() => setScheduleTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog
+            <ResponsiveDialog
                 open={!!bulkAssignTarget}
                 onOpenChange={(open) => !open && setBulkAssignTarget(null)}
             >
-                <DialogContent>
+                <ResponsiveDialogContent>
                     {bulkAssignTarget && (
                         <WasteRequestBulkAssigneeForm
                             wasteRequestIds={bulkAssignTarget}
@@ -691,8 +692,8 @@ function WasteRequestsPage() {
                             onDone={() => setBulkAssignTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </AppLayout>
     );
 }
@@ -940,6 +941,7 @@ function WasteRequestsTable({
             {
                 accessorKey: 'folio',
                 header: 'ID Solicitud',
+                meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
                     <span className="font-mono text-xs">{row.original.folio}</span>
                 ),
@@ -964,6 +966,7 @@ function WasteRequestsTable({
             {
                 accessorKey: 'requesterName',
                 header: 'Solicitante / Razón social',
+                meta: { mobile: 'title' },
                 cell: ({ row }) => (
                     <span className="block max-w-55 truncate font-medium" title={row.original.requesterName}>
                         {row.original.requesterName}
@@ -1037,7 +1040,7 @@ function WasteRequestsTable({
     return (
         <div className="flex flex-col gap-3">
             {canBulkAssign && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <Button
                         type="button"
                         variant={selectionMode ? 'secondary' : 'outline'}
@@ -1304,8 +1307,8 @@ function WasteRequestDetail({
         <>
             <DialogHeader>
                 <DialogTitle>{wasteRequest.folio}</DialogTitle>
-                <div className="flex items-start justify-between gap-2 pt-1">
-                    <div className="flex flex-col items-start gap-1">
+                <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
+                    <div className="flex min-w-0 flex-col items-start gap-1">
                         <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
                             {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
                         </Badge>
@@ -1314,7 +1317,7 @@ function WasteRequestDetail({
                             className="flex flex-col items-start gap-1"
                         />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {canEditWasteRequest && (
                             <Button
                                 size="sm"
@@ -1417,35 +1420,35 @@ function WasteRequestDetail({
                 </AlertDialogContent>
             </AlertDialog>
 
-            <Dialog open={showStatusForm} onOpenChange={setShowStatusForm}>
-                <DialogContent>
+            <ResponsiveDialog open={showStatusForm} onOpenChange={setShowStatusForm}>
+                <ResponsiveDialogContent>
                     <WasteRequestStatusForm
                         wasteRequest={wasteRequest}
                         onDone={() => setShowStatusForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={showQuoteForm} onOpenChange={setShowQuoteForm}>
-                <DialogContent>
+            <ResponsiveDialog open={showQuoteForm} onOpenChange={setShowQuoteForm}>
+                <ResponsiveDialogContent>
                     <WasteRequestQuoteForm
                         wasteRequest={wasteRequest}
                         onDone={() => setShowQuoteForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={showScheduleForm} onOpenChange={setShowScheduleForm}>
-                <DialogContent>
+            <ResponsiveDialog open={showScheduleForm} onOpenChange={setShowScheduleForm}>
+                <ResponsiveDialogContent>
                     <WasteRequestScheduleForm
                         wasteRequest={wasteRequest}
                         onDone={() => setShowScheduleForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={!!carteraDecision} onOpenChange={(open) => !open && setCarteraDecision(null)}>
-                <DialogContent>
+            <ResponsiveDialog open={!!carteraDecision} onOpenChange={(open) => !open && setCarteraDecision(null)}>
+                <ResponsiveDialogContent>
                     {carteraDecision && (
                         <WasteRequestCarteraDecisionForm
                             wasteRequest={wasteRequest}
@@ -1453,18 +1456,18 @@ function WasteRequestDetail({
                             onDone={() => setCarteraDecision(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
-            <Dialog open={showAssigneeForm} onOpenChange={setShowAssigneeForm}>
-                <DialogContent>
+            <ResponsiveDialog open={showAssigneeForm} onOpenChange={setShowAssigneeForm}>
+                <ResponsiveDialogContent>
                     <WasteRequestAssigneeForm
                         wasteRequest={wasteRequest}
                         members={members ?? []}
                         onDone={() => setShowAssigneeForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <DocumentViewerDialog
                 open={viewingDocument !== null}
@@ -1674,7 +1677,7 @@ function WasteRequestDetail({
                                             documents?.filter((d) => d.documentKind === 'COTIZACION').length ?? 0;
                                         const reachedMax = quoteCount >= quoteMaxFiles;
                                         return (
-                                            <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border p-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-3">
                                                 <div className="flex items-center gap-2">
                                                     {quoteCount > 0 ? (
                                                         <CheckCircle2 className="size-4 text-primary" />

@@ -17,7 +17,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -89,6 +89,7 @@ function TreatmentsPage() {
             {
                 accessorKey: 'code',
                 header: 'Código',
+                meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
                     <span className="block max-w-40 truncate font-mono text-xs" title={row.original.code}>
                         {row.original.code}
@@ -98,6 +99,7 @@ function TreatmentsPage() {
             {
                 accessorKey: 'name',
                 header: 'Nombre',
+                meta: { mobile: 'title' },
                 cell: ({ row }) => (
                     <span className="block max-w-55 truncate font-medium" title={row.original.name}>
                         {row.original.name}
@@ -186,7 +188,7 @@ function TreatmentsPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tratamientos' }]}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Tratamientos</h1>
                 {can('treatment', 'create') && (
                     <Button onClick={startCreate}>
@@ -196,14 +198,14 @@ function TreatmentsPage() {
                 )}
             </div>
 
-            <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="sm:max-w-lg">
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className="sm:max-w-lg">
                     <TreatmentForm
                         treatment={editingTreatment ?? undefined}
                         onDone={() => setShowForm(false)}
                     />
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {error && (
                 <Alert variant="destructive">

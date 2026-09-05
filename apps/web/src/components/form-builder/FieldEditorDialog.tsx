@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { CreateFormField, FormField, FormFieldType } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
+import { DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -109,7 +110,7 @@ function FieldEditorForm({
                         </Label>
                     </div>
                 )}
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={onCancel}>
                         Cancelar
                     </Button>
@@ -140,8 +141,8 @@ export function FieldEditorDialog({
     onSave: (dto: CreateFormField) => void;
 }) {
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent className="sm:max-w-lg">
                 {open && (
                     <FieldEditorForm
                         key={field?.id ?? 'new'}
@@ -153,7 +154,7 @@ export function FieldEditorDialog({
                         onCancel={() => onOpenChange(false)}
                     />
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

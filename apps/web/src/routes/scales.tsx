@@ -19,8 +19,9 @@ import { Table, TableHeader, TableRow, TableHead, TableCell } from '../component
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -115,13 +116,50 @@ function ScalesPage() {
         },
     });
 
+    const renderScaleStatus = (scale: Scale) =>
+        can('scale', 'toggleActive') ? (
+            <Badge variant={scale.active ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() => toggleActive.mutate({ id: scale.id, active: !scale.active })}
+                >
+                    {scale.active ? 'Activa' : 'Inactiva'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={scale.active ? 'default' : 'outline'}>{scale.active ? 'Activa' : 'Inactiva'}</Badge>
+        );
+
+    const renderScaleActions = (scale: Scale) => (
+        <>
+            {can('scale', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(scale)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('scale', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(scale)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Básculas' }]}>
             <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'cards')} className="contents">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground">Básculas</h1>
-                    <div className="flex items-center gap-2">
-                        <TabsList variant="line">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <TabsList variant="line" className="hidden md:inline-flex">
                             <TabsTrigger value="table">Tabla</TabsTrigger>
                             <TabsTrigger value="cards">Tarjetas</TabsTrigger>
                         </TabsList>
@@ -136,15 +174,15 @@ function ScalesPage() {
 
                 {stats && <StatStrip stats={stats} />}
 
-                <Dialog open={showForm} onOpenChange={setShowForm}>
-                    <DialogContent className="sm:max-w-lg">
+                <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                    <ResponsiveDialogContent className="sm:max-w-lg">
                         <ScaleForm
                             scale={editingScale ?? undefined}
                             disposalSites={disposalSites}
                             onDone={() => setShowForm(false)}
                         />
-                    </DialogContent>
-                </Dialog>
+                    </ResponsiveDialogContent>
+                </ResponsiveDialog>
 
                 {error && (
                     <Alert variant="destructive">
@@ -170,7 +208,22 @@ function ScalesPage() {
                 {!!scales?.length && (
                     <>
                         <TabsContent value="table">
-                            <div className="rounded-lg border border-border">
+                            <RecordCardList>
+                                {scales.map((scale) => (
+                                    <RecordCard
+                                        key={scale.id}
+                                        title={scale.name}
+                                        subtitle={<span className="font-mono text-xs">{scale.code}</span>}
+                                        badge={renderScaleStatus(scale)}
+                                        fields={[
+                                            { label: 'Sitio', value: siteNameById.get(scale.disposalSiteId) ?? '—' },
+                                            { label: 'Capacidad máx.', value: scale.maxCapacity ?? '—' },
+                                        ]}
+                                        actions={renderScaleActions(scale)}
+                                    />
+                                ))}
+                            </RecordCardList>
+                            <DesktopOnly className="rounded-lg border border-border">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -193,49 +246,13 @@ function ScalesPage() {
                                                 <TableCell className="text-muted-foreground">
                                                     {scale.maxCapacity ?? '—'}
                                                 </TableCell>
-                                                <TableCell>
-                                                    {can('scale', 'toggleActive') ? (
-                                                        <Badge variant={scale.active ? 'default' : 'outline'} asChild>
-                                                            <button
-                                                                type="button"
-                                                                disabled={toggleActive.isPending}
-                                                                onClick={() =>
-                                                                    toggleActive.mutate({ id: scale.id, active: !scale.active })
-                                                                }
-                                                            >
-                                                                {scale.active ? 'Activa' : 'Inactiva'}
-                                                            </button>
-                                                        </Badge>
-                                                    ) : (
-                                                        <Badge variant={scale.active ? 'default' : 'outline'}>
-                                                            {scale.active ? 'Activa' : 'Inactiva'}
-                                                        </Badge>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    {can('scale', 'update') && (
-                                                        <Button variant="ghost" size="icon-sm" onClick={() => startEdit(scale)}>
-                                                            <Pencil />
-                                                            <span className="sr-only">Editar</span>
-                                                        </Button>
-                                                    )}
-                                                    {can('scale', 'delete') && (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            className="text-destructive hover:text-destructive"
-                                                            onClick={() => setDeleteTarget(scale)}
-                                                        >
-                                                            <Trash2 />
-                                                            <span className="sr-only">Eliminar</span>
-                                                        </Button>
-                                                    )}
-                                                </TableCell>
+                                                <TableCell>{renderScaleStatus(scale)}</TableCell>
+                                                <TableCell className="text-right">{renderScaleActions(scale)}</TableCell>
                                             </MotionTableRow>
                                         ))}
                                     </MotionTableBody>
                                 </Table>
-                            </div>
+                            </DesktopOnly>
                         </TabsContent>
 
                         <TabsContent value="cards" className="flex flex-col gap-3">

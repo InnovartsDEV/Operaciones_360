@@ -18,10 +18,11 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -134,6 +135,72 @@ function ParametersPage() {
     const selectedFilterType = filterTypeId ? types?.find((type) => type.id === filterTypeId) : undefined;
     const dynamicAttrs = sortedAttributes(selectedFilterType);
 
+    const renderParameterStatus = (parameter: Parameter) =>
+        can('parameter', 'toggleActive') ? (
+            <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() =>
+                        toggleActive.mutate({
+                            id: parameter.id,
+                            active: !parameter.active,
+                        })
+                    }
+                >
+                    {parameter.active ? 'Activo' : 'Inactivo'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={parameter.active ? 'default' : 'outline'}>
+                {parameter.active ? 'Activo' : 'Inactivo'}
+            </Badge>
+        );
+
+    const renderParameterActions = (parameter: Parameter) => (
+        <>
+            {can('parameter', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startParameterEdit(parameter)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('parameter', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteParameterTarget(parameter)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
+    const renderTypeActions = (type: ParameterType) => (
+        <>
+            {!type.isSystem && can('parameterType', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startTypeEdit(type)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {!type.isSystem && can('parameterType', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTypeTarget(type)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Parámetros' }]}>
             <div>
@@ -178,16 +245,16 @@ function ParametersPage() {
                         )}
                     </div>
 
-                    <Dialog open={showParameterForm} onOpenChange={setShowParameterForm}>
-                        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                    <ResponsiveDialog open={showParameterForm} onOpenChange={setShowParameterForm}>
+                        <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                             <ParameterForm
                                 parameter={editingParameter ?? undefined}
                                 parameterTypes={types}
                                 defaultParameterTypeId={filterTypeId}
                                 onDone={() => setShowParameterForm(false)}
                             />
-                        </DialogContent>
-                    </Dialog>
+                        </ResponsiveDialogContent>
+                    </ResponsiveDialog>
 
                     {parametersError && (
                         <Alert variant="destructive">
@@ -211,7 +278,28 @@ function ParametersPage() {
                     )}
 
                     {!!parameters?.length && (
-                        <div className="rounded-lg border border-border">
+                        <RecordCardList>
+                            {parameters.map((parameter) => (
+                                <RecordCard
+                                    key={parameter.id}
+                                    title={parameter.name}
+                                    subtitle={<span className="font-mono text-xs">{parameter.code}</span>}
+                                    badge={renderParameterStatus(parameter)}
+                                    fields={[
+                                        { label: 'Tipo', value: typeName(parameter.parameterTypeId) },
+                                        ...dynamicAttrs.map((attr) => ({
+                                            label: attr.label,
+                                            value: formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id),
+                                        })),
+                                    ]}
+                                    actions={renderParameterActions(parameter)}
+                                />
+                            ))}
+                        </RecordCardList>
+                    )}
+
+                    {!!parameters?.length && (
+                        <DesktopOnly className="rounded-lg border border-border">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -238,56 +326,15 @@ function ParametersPage() {
                                                     {formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id)}
                                                 </TableCell>
                                             ))}
-                                            <TableCell>
-                                                {can('parameter', 'toggleActive') ? (
-                                                    <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
-                                                        <button
-                                                            type="button"
-                                                            disabled={toggleActive.isPending}
-                                                            onClick={() =>
-                                                                toggleActive.mutate({
-                                                                    id: parameter.id,
-                                                                    active: !parameter.active,
-                                                                })
-                                                            }
-                                                        >
-                                                            {parameter.active ? 'Activo' : 'Inactivo'}
-                                                        </button>
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant={parameter.active ? 'default' : 'outline'}>
-                                                        {parameter.active ? 'Activo' : 'Inactivo'}
-                                                    </Badge>
-                                                )}
-                                            </TableCell>
+                                            <TableCell>{renderParameterStatus(parameter)}</TableCell>
                                             <TableCell className="text-right">
-                                                {can('parameter', 'update') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => startParameterEdit(parameter)}
-                                                    >
-                                                        <Pencil />
-                                                        <span className="sr-only">Editar</span>
-                                                    </Button>
-                                                )}
-                                                {can('parameter', 'delete') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="text-destructive hover:text-destructive"
-                                                        onClick={() => setDeleteParameterTarget(parameter)}
-                                                    >
-                                                        <Trash2 />
-                                                        <span className="sr-only">Eliminar</span>
-                                                    </Button>
-                                                )}
+                                                {renderParameterActions(parameter)}
                                             </TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>
                             </Table>
-                        </div>
+                        </DesktopOnly>
                     )}
 
                     <AlertDialog
@@ -313,7 +360,7 @@ function ParametersPage() {
                 </TabsContent>
 
                 <TabsContent value="parameter-types" className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
                         <p className="text-sm text-muted-foreground">
                             Los tipos definen la estructura de los parámetros que los usan.
                         </p>
@@ -325,11 +372,11 @@ function ParametersPage() {
                         )}
                     </div>
 
-                    <Dialog open={showTypeForm} onOpenChange={setShowTypeForm}>
-                        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+                    <ResponsiveDialog open={showTypeForm} onOpenChange={setShowTypeForm}>
+                        <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
                             <ParameterTypeForm parameterType={editingType ?? undefined} onDone={() => setShowTypeForm(false)} />
-                        </DialogContent>
-                    </Dialog>
+                        </ResponsiveDialogContent>
+                    </ResponsiveDialog>
 
                     {typesError && (
                         <Alert variant="destructive">
@@ -355,7 +402,26 @@ function ParametersPage() {
                     )}
 
                     {!!types?.length && (
-                        <div className="rounded-lg border border-border">
+                        <RecordCardList>
+                            {types.map((type) => (
+                                <RecordCard
+                                    key={type.id}
+                                    title={type.name}
+                                    subtitle={<span className="font-mono text-xs">{type.code}</span>}
+                                    badge={type.isSystem ? <Badge variant="secondary">Sistema</Badge> : undefined}
+                                    fields={[{ label: 'Atributos', value: type.attributeDefinitions.length }]}
+                                    actions={
+                                        !type.isSystem && (can('parameterType', 'update') || can('parameterType', 'delete'))
+                                            ? renderTypeActions(type)
+                                            : undefined
+                                    }
+                                />
+                            ))}
+                        </RecordCardList>
+                    )}
+
+                    {!!types?.length && (
+                        <DesktopOnly className="rounded-lg border border-border">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -377,34 +443,12 @@ function ParametersPage() {
                                             <TableCell>
                                                 {type.isSystem ? <Badge variant="secondary">Sistema</Badge> : '—'}
                                             </TableCell>
-                                            <TableCell className="text-right">
-                                                {!type.isSystem && can('parameterType', 'update') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => startTypeEdit(type)}
-                                                    >
-                                                        <Pencil />
-                                                        <span className="sr-only">Editar</span>
-                                                    </Button>
-                                                )}
-                                                {!type.isSystem && can('parameterType', 'delete') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="text-destructive hover:text-destructive"
-                                                        onClick={() => setDeleteTypeTarget(type)}
-                                                    >
-                                                        <Trash2 />
-                                                        <span className="sr-only">Eliminar</span>
-                                                    </Button>
-                                                )}
-                                            </TableCell>
+                                            <TableCell className="text-right">{renderTypeActions(type)}</TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>
                             </Table>
-                        </div>
+                        </DesktopOnly>
                     )}
 
                     <AlertDialog open={!!deleteTypeTarget} onOpenChange={(open) => !open && setDeleteTypeTarget(null)}>

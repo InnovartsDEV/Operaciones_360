@@ -3,9 +3,11 @@ import { motion } from 'motion/react';
 import { ParticleBackground } from './ParticleBackground';
 import { staggerContainer } from '../lib/motion';
 import { useApplyAuthBranding, useAuthBranding } from '../lib/auth-branding';
+import { useIsMobile } from '../hooks/use-mobile';
 
 export function AuthLayout({ children }: { children: ReactNode }) {
     const branding = useAuthBranding();
+    const isMobile = useIsMobile();
     useApplyAuthBranding(branding);
 
     return (
@@ -35,13 +37,18 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             </div>
 
             <div className="relative flex items-center justify-center overflow-hidden bg-background p-6 max-lg:w-full sm:p-12 lg:w-1/2">
-                <ParticleBackground color={branding.particleColor} />
+                {!isMobile && <ParticleBackground color={branding.particleColor} />}
                 <motion.div
                     className="auth-form relative z-10 flex w-full max-w-sm flex-col gap-6"
                     variants={staggerContainer}
                     initial="hidden"
                     animate="visible"
                 >
+                    <img
+                        src="/Logo-bioger.png"
+                        alt="BIOGER"
+                        className="mx-auto h-14 w-auto max-w-full object-contain lg:hidden"
+                    />
                     {children}
                 </motion.div>
             </div>

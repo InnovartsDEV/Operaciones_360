@@ -94,7 +94,7 @@ function FormFillPage() {
                 {submitted ? (
                     <Alert>
                         <CheckCircle2 />
-                        <AlertDescription className="flex items-center justify-between gap-4">
+                        <AlertDescription className="flex flex-wrap items-center justify-between gap-4">
                             <span>Tu respuesta fue enviada.</span>
                             <Button size="sm" variant="outline" onClick={() => setSubmitted(false)}>
                                 Enviar otra respuesta

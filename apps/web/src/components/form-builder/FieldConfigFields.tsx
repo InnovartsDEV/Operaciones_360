@@ -80,7 +80,7 @@ export function FieldConfigFields({
 
     if (type === 'NUMBER') {
         return (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid gap-2 sm:grid-cols-3">
                 <div className="grid gap-2">
                     <Label htmlFor="field-min">Mínimo</Label>
                     <Input

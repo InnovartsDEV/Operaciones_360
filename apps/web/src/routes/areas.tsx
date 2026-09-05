@@ -19,8 +19,9 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -109,6 +110,43 @@ function AreasPage() {
         },
     });
 
+    const renderAreaStatus = (area: Area) =>
+        can('area', 'toggleActive') ? (
+            <Badge variant={area.active ? 'default' : 'outline'} asChild>
+                <button
+                    type="button"
+                    disabled={toggleActive.isPending}
+                    onClick={() => toggleActive.mutate({ id: area.id, active: !area.active })}
+                >
+                    {area.active ? 'Activa' : 'Inactiva'}
+                </button>
+            </Badge>
+        ) : (
+            <Badge variant={area.active ? 'default' : 'outline'}>{area.active ? 'Activa' : 'Inactiva'}</Badge>
+        );
+
+    const renderAreaActions = (area: Area) => (
+        <>
+            {can('area', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(area)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {can('area', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteTarget(area)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Áreas' }]}>
             <Tabs
@@ -134,15 +172,15 @@ function AreasPage() {
 
                 {stats && <StatStrip stats={stats} />}
 
-                <Dialog open={showForm} onOpenChange={setShowForm}>
-                    <DialogContent className="sm:max-w-lg">
+                <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                    <ResponsiveDialogContent className="sm:max-w-lg">
                         <AreaForm
                             area={editingArea ?? undefined}
                             areas={areas}
                             onDone={() => setShowForm(false)}
                         />
-                    </DialogContent>
-                </Dialog>
+                    </ResponsiveDialogContent>
+                </ResponsiveDialog>
 
                 <TabsContent value="chart">
                     {membersError && (
@@ -184,7 +222,22 @@ function AreasPage() {
                     )}
 
                     {!!areas?.length && (
-                        <div className="rounded-lg border border-border">
+                        <RecordCardList>
+                            {areas.map((area) => (
+                                <RecordCard
+                                    key={area.id}
+                                    title={area.name}
+                                    subtitle={<span className="font-mono text-xs">{area.code}</span>}
+                                    badge={renderAreaStatus(area)}
+                                    fields={[{ label: 'Descripción', value: area.description ?? '—' }]}
+                                    actions={renderAreaActions(area)}
+                                />
+                            ))}
+                        </RecordCardList>
+                    )}
+
+                    {!!areas?.length && (
+                        <DesktopOnly className="rounded-lg border border-border">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -203,49 +256,13 @@ function AreasPage() {
                                             <TableCell className="text-muted-foreground">
                                                 {area.description ?? '—'}
                                             </TableCell>
-                                            <TableCell>
-                                                {can('area', 'toggleActive') ? (
-                                                    <Badge variant={area.active ? 'default' : 'outline'} asChild>
-                                                        <button
-                                                            type="button"
-                                                            disabled={toggleActive.isPending}
-                                                            onClick={() =>
-                                                                toggleActive.mutate({ id: area.id, active: !area.active })
-                                                            }
-                                                        >
-                                                            {area.active ? 'Activa' : 'Inactiva'}
-                                                        </button>
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant={area.active ? 'default' : 'outline'}>
-                                                        {area.active ? 'Activa' : 'Inactiva'}
-                                                    </Badge>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {can('area', 'update') && (
-                                                    <Button variant="ghost" size="icon-sm" onClick={() => startEdit(area)}>
-                                                        <Pencil />
-                                                        <span className="sr-only">Editar</span>
-                                                    </Button>
-                                                )}
-                                                {can('area', 'delete') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="text-destructive hover:text-destructive"
-                                                        onClick={() => setDeleteTarget(area)}
-                                                    >
-                                                        <Trash2 />
-                                                        <span className="sr-only">Eliminar</span>
-                                                    </Button>
-                                                )}
-                                            </TableCell>
+                                            <TableCell>{renderAreaStatus(area)}</TableCell>
+                                            <TableCell className="text-right">{renderAreaActions(area)}</TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>
                             </Table>
-                        </div>
+                        </DesktopOnly>
                     )}
                 </TabsContent>
             </Tabs>

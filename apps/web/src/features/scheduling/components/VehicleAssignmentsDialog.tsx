@@ -8,7 +8,8 @@ import { usePermissions } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
 
@@ -69,8 +70,8 @@ export function VehicleAssignmentsDialog({
     });
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-lg">
+        <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
+            <ResponsiveDialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Conductores asignados</DialogTitle>
                     <DialogDescription>
@@ -173,7 +174,7 @@ export function VehicleAssignmentsDialog({
                         Cerrar
                     </Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
