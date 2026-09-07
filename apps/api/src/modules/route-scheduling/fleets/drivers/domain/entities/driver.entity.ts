@@ -4,6 +4,7 @@ export interface DriverCrewMember {
   name: string;
   documentNumber: string;
   role: string | null;
+  email: string | null;
 }
 
 export interface Driver {

@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Client, CreateScheduledService, CrewMemberDraft, ScheduledService } from '@repo/shared';
 import { AlertCircle, AlertTriangle } from 'lucide-react';
-import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +16,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
 import { useActiveVehicles, useDrivers } from '../api/hooks';
+import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
 import { CreateDriverButton } from './CreateDriverButton';
 
@@ -95,10 +95,10 @@ export function ScheduledServiceForm({
                 priority,
                 crew,
             };
-            return apiClient.post<ScheduledService>('/api/scheduled-services', body);
+            return apiClient.postWithMeta<ScheduledService>('/api/scheduled-services', body);
         },
-        onSuccess: async () => {
-            toast.success('Servicio puntual registrado.');
+        onSuccess: async ({ meta }) => {
+            assignmentToast('Servicio puntual registrado.', meta?.notification);
             await queryClient.invalidateQueries({
                 queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
             });

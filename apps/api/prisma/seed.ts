@@ -200,6 +200,7 @@ const noopMailer: MailPort = {
   async sendQuotationReadyEmail() {},
   async sendWasteRequestClientRejectionAlert() {},
   async sendUrgentServiceCrewAlert() {},
+  async sendAssignmentNotice() {},
 };
 
 const config = {

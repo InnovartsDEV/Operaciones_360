@@ -50,6 +50,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
             name: member.name,
             documentNumber: member.documentNumber,
             role: member.role ?? null,
+            email: member.email ?? null,
           })),
         },
       },
@@ -192,6 +193,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
           name: member.name,
           documentNumber: member.documentNumber,
           role: member.role ?? null,
+          email: member.email ?? null,
         })),
       }),
     ]);

@@ -1,3 +1,4 @@
+import type { AssignmentNotificationSummary } from '@repo/shared';
 import { translateApiMessage, translateIssueList } from './i18n-errors';
 
 type ApiEnvelope<T> = {
@@ -6,7 +7,7 @@ type ApiEnvelope<T> = {
     message?: string;
     data?: T;
     error?: string | string[];
-    meta?: { warning?: string };
+    meta?: { warning?: string; notification?: AssignmentNotificationSummary };
 };
 
 export class ApiError extends Error {
@@ -100,6 +101,14 @@ export const apiClient = {
     delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
     patchWithMeta: async <T>(path: string, data?: unknown) => {
         const body = await requestEnvelope<T>(path, { method: 'PATCH', body: JSON.stringify(data) });
+        return { data: body.data as T, meta: body.meta };
+    },
+    postWithMeta: async <T>(path: string, data?: unknown) => {
+        const body = await requestEnvelope<T>(path, { method: 'POST', body: JSON.stringify(data) });
+        return { data: body.data as T, meta: body.meta };
+    },
+    deleteWithMeta: async <T>(path: string) => {
+        const body = await requestEnvelope<T>(path, { method: 'DELETE' });
         return { data: body.data as T, meta: body.meta };
     },
 };

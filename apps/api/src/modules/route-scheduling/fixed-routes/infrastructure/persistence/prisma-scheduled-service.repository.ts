@@ -60,11 +60,13 @@ function toCrewCreate(member: {
   name: string;
   documentNumber: string;
   role?: string | null;
+  email?: string | null;
 }) {
   return {
     name: member.name,
     documentNumber: member.documentNumber,
     role: member.role ?? null,
+    email: member.email ?? null,
   };
 }
 

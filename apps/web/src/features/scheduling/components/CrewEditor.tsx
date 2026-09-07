@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import type { CrewMemberDraft } from '@repo/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CreateDriverCrewMember, CrewMemberDraft, DriverCrewMember } from '@repo/shared';
 import { Plus, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { schedulingKeys } from '../api/query-keys';
 import { useDriverCrewMembers, useDrivers } from '../api/hooks';
 import { mergeCrew } from '../lib/crew';
 
@@ -17,9 +21,10 @@ export function CrewEditor({
     crew: CrewMemberDraft[];
     onChange: (crew: CrewMemberDraft[]) => void;
 }) {
-    const [manual, setManual] = useState({ name: '', documentNumber: '', role: '' });
+    const [manual, setManual] = useState({ name: '', documentNumber: '', role: '', email: '' });
     const [catalogSearch, setCatalogSearch] = useState('');
 
+    const queryClient = useQueryClient();
     const { data: catalog } = useDriverCrewMembers();
     const { data: drivers } = useDrivers();
     const driverNameById = new Map((drivers ?? []).map((d) => [d.id, d.name]));
@@ -30,25 +35,45 @@ export function CrewEditor({
         return member.name.toLowerCase().includes(term) || member.documentNumber.includes(term);
     });
 
+    const createCatalogMember = useMutation({
+        mutationFn: (member: CreateDriverCrewMember) =>
+            apiClient.post<DriverCrewMember>('/api/driver-crew-members', member),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.driverCrewMembers() });
+        },
+        onError: (error) => {
+            toast.warning(
+                (error as ApiError).message ?? 'No se pudo registrar el tripulante en el catálogo de conductores.',
+            );
+        },
+    });
+
     function removeMember(index: number) {
         onChange(crew.filter((_, i) => i !== index));
     }
 
-    function addManual() {
+    async function addManual() {
         if (!manual.name.trim() || !manual.documentNumber.trim()) return;
-        onChange(
-            mergeCrew(crew, [
-                {
-                    name: manual.name.trim(),
-                    documentNumber: manual.documentNumber.trim(),
-                    role: manual.role.trim() || null,
-                },
-            ]),
-        );
-        setManual({ name: '', documentNumber: '', role: '' });
+        const name = manual.name.trim();
+        const documentNumber = manual.documentNumber.trim();
+        const role = manual.role.trim() || null;
+        const email = manual.email.trim() || null;
+
+        onChange(mergeCrew(crew, [{ name, documentNumber, role, email }]));
+        setManual({ name: '', documentNumber: '', role: '', email: '' });
+
+        const alreadyInCatalog = (catalog ?? []).some((m) => m.documentNumber === documentNumber);
+        if (!alreadyInCatalog) {
+            await createCatalogMember.mutateAsync({ name, documentNumber, role, email, driverId: null }).catch(() => {});
+        }
     }
 
-    function toggleCatalogMember(member: { name: string; documentNumber: string; role: string | null }) {
+    function toggleCatalogMember(member: {
+        name: string;
+        documentNumber: string;
+        role: string | null;
+        email?: string | null;
+    }) {
         const alreadyIn = crew.some((m) => m.documentNumber === member.documentNumber);
         if (alreadyIn) {
             onChange(crew.filter((m) => m.documentNumber !== member.documentNumber));
@@ -67,13 +92,14 @@ export function CrewEditor({
                             <TableHead>Nombre</TableHead>
                             <TableHead>Cédula</TableHead>
                             <TableHead>Rol</TableHead>
+                            <TableHead>Correo</TableHead>
                             <TableHead className="text-right">Acciones</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {crew.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={4} className="text-center text-sm text-muted-foreground">
+                                <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
                                     No hay tripulación registrada.
                                 </TableCell>
                             </TableRow>
@@ -83,6 +109,11 @@ export function CrewEditor({
                                     <TableCell>{member.name}</TableCell>
                                     <TableCell>{member.documentNumber}</TableCell>
                                     <TableCell>{member.role ?? '—'}</TableCell>
+                                    <TableCell>
+                                        {member.email ?? (
+                                            <span className="text-muted-foreground">Sin correo</span>
+                                        )}
+                                    </TableCell>
                                     <TableCell className="text-right">
                                         <Button
                                             type="button"
@@ -102,7 +133,7 @@ export function CrewEditor({
                 </Table>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end">
                 <div className="grid gap-1.5">
                     <Label htmlFor="crew-manual-name">Nombre</Label>
                     <Input
@@ -128,16 +159,29 @@ export function CrewEditor({
                         onChange={(e) => setManual({ ...manual, role: e.target.value })}
                     />
                 </div>
+                <div className="grid gap-1.5">
+                    <Label htmlFor="crew-manual-email">Correo (opcional)</Label>
+                    <Input
+                        id="crew-manual-email"
+                        type="email"
+                        placeholder="correo@ejemplo.com"
+                        value={manual.email}
+                        onChange={(e) => setManual({ ...manual, email: e.target.value })}
+                    />
+                </div>
                 <Button
                     type="button"
                     variant="outline"
-                    disabled={!manual.name.trim() || !manual.documentNumber.trim()}
+                    disabled={!manual.name.trim() || !manual.documentNumber.trim() || createCatalogMember.isPending}
                     onClick={addManual}
                 >
                     <Plus />
                     Agregar
                 </Button>
             </div>
+            <p className="text-muted-foreground text-xs">
+                Sin correo no se le podrá notificar a ese tripulante cuando se le asigne un servicio o ruta fija.
+            </p>
 
             {!!catalog?.length && (
                 <div className="grid gap-2">

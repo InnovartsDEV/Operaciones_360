@@ -7,11 +7,19 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import type { AssignmentNotificationSummary } from '@repo/shared';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
+import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
 import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
+import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity';
 import { addMinutesToTime } from '../../domain/time-window';
+import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
+import {
+  crewRecipients,
+  driverRecipient,
+} from '../../notifications/domain/recipients';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
@@ -75,23 +83,35 @@ export class ScheduledServicesService {
     private readonly scheduledServiceResultRepository: ScheduledServiceResultRepositoryPort,
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectoryPort: ClientDirectoryPort,
+    private readonly assignmentNotifications: AssignmentNotificationsService,
     @Optional()
     @Inject(SCHEDULING_NOTIFICATION_PORT)
     private readonly notificationPort?: SchedulingNotificationPort,
   ) {}
 
-  async scheduleAdHoc(input: ScheduleAdHocInput): Promise<ScheduledService> {
+  async scheduleAdHoc(input: ScheduleAdHocInput): Promise<{
+    service: ScheduledService;
+    notification: AssignmentNotificationSummary;
+  }> {
+    let vehicle: Vehicle;
     try {
-      await this.vehiclesService.findOne(input.vehicleId, input.organizationId);
+      vehicle = await this.vehiclesService.findOne(
+        input.vehicleId,
+        input.organizationId,
+      );
     } catch {
       throw new BadRequestException(
         'Vehículo no válido para esta organización.',
       );
     }
 
+    let driver: Driver | null = null;
     if (input.driverId) {
       try {
-        await this.driversService.findOne(input.driverId, input.organizationId);
+        driver = await this.driversService.findOne(
+          input.driverId,
+          input.organizationId,
+        );
       } catch {
         throw new BadRequestException(
           'Conductor no válido para esta organización.',
@@ -134,7 +154,63 @@ export class ScheduledServicesService {
       await this.notifyCrew(service);
     }
 
-    return service;
+    const notification = await this.notifyAssignment(service, vehicle, driver);
+
+    return { service, notification };
+  }
+
+  private async notifyAssignment(
+    service: ScheduledService,
+    vehicle: Vehicle,
+    explicitDriver: Driver | null,
+  ): Promise<AssignmentNotificationSummary> {
+    const drivers: Driver[] = [];
+    if (explicitDriver) {
+      drivers.push(explicitDriver);
+    } else {
+      const assignments =
+        await this.vehicleAssignmentsService.findActiveByVehicleId(
+          service.organizationId,
+          service.vehicleId,
+        );
+      for (const assignment of assignments) {
+        try {
+          drivers.push(
+            await this.driversService.findOne(
+              assignment.driverId,
+              service.organizationId,
+            ),
+          );
+        } catch {
+          // conductor eliminado desde la asignación; se omite del envío
+        }
+      }
+    }
+
+    const clientName = service.clientId
+      ? await this.clientDirectoryPort.findClientName(service.clientId)
+      : null;
+
+    const { recipients: crewRecips, skipped } = crewRecipients(service.crew);
+
+    return this.assignmentNotifications.notify(
+      [...drivers.map(driverRecipient), ...crewRecips],
+      skipped,
+      {
+        kind: 'SERVICIO',
+        change: 'ASIGNACION',
+        reference: service.serviceNumber,
+        vehiclePlate: vehicle.plate,
+        previousVehiclePlate: null,
+        driverName: drivers[0]?.name ?? service.driverName ?? null,
+        serviceDate: service.serviceDate,
+        pickupTime: service.pickupTime,
+        clientName,
+        weekdays: null,
+        crew: service.crew.map((c) => ({ name: c.name, role: c.role })),
+        reason: null,
+      },
+    );
   }
 
   private async notifyCrew(service: ScheduledService): Promise<void> {

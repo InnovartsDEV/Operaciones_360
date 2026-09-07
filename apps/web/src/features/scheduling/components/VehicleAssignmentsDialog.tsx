@@ -12,6 +12,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
+import { assignmentToast } from '../lib/assignment-toast';
 
 export function VehicleAssignmentsDialog({
     vehicle,
@@ -38,8 +39,12 @@ export function VehicleAssignmentsDialog({
 
     const assign = useMutation({
         mutationFn: (driverId: string) =>
-            apiClient.post<VehicleAssignment>('/api/vehicle-assignments', { driverId, vehicleId: vehicle.id }),
-        onSuccess: async () => {
+            apiClient.postWithMeta<VehicleAssignment>('/api/vehicle-assignments', {
+                driverId,
+                vehicleId: vehicle.id,
+            }),
+        onSuccess: async ({ meta }) => {
+            assignmentToast('Conductor asignado.', meta?.notification);
             setSelectedDriverId('');
             await invalidate();
         },
@@ -49,8 +54,9 @@ export function VehicleAssignmentsDialog({
     });
 
     const unassign = useMutation({
-        mutationFn: (id: string) => apiClient.delete<VehicleAssignment>(`/api/vehicle-assignments/${id}`),
-        onSuccess: async () => {
+        mutationFn: (id: string) => apiClient.deleteWithMeta<VehicleAssignment>(`/api/vehicle-assignments/${id}`),
+        onSuccess: async ({ meta }) => {
+            assignmentToast('Conductor removido.', meta?.notification);
             await invalidate();
         },
         onError: (error) => {
@@ -60,8 +66,9 @@ export function VehicleAssignmentsDialog({
 
     const toggleActive = useMutation({
         mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
-            apiClient.patch<VehicleAssignment>(`/api/vehicle-assignments/${id}/active`, { isActive }),
-        onSuccess: async () => {
+            apiClient.patchWithMeta<VehicleAssignment>(`/api/vehicle-assignments/${id}/active`, { isActive }),
+        onSuccess: async ({ data, meta }) => {
+            assignmentToast(data.isActive ? 'Asignación activada.' : 'Asignación desactivada.', meta?.notification);
             await invalidate();
         },
         onError: (error) => {

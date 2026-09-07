@@ -64,6 +64,8 @@ function DriversPage() {
     const companyNameById = new Map((companies ?? []).map((c) => [c.id, c.name]));
     const driverNameById = new Map((drivers ?? []).map((d) => [d.id, d.name]));
 
+    const [tab, setTab] = useState<'conductores' | 'tripulacion'>('conductores');
+
     const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
@@ -201,23 +203,32 @@ function DriversPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Conductores' }]}>
-            <Tabs defaultValue="conductores">
-                <TabsList variant="line">
-                    <TabsTrigger value="conductores">Conductores</TabsTrigger>
-                    <TabsTrigger value="tripulacion">Tripulación</TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="conductores" className="flex flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h1 className="text-2xl font-semibold text-foreground">Conductores</h1>
-                        {can('driver', 'create') && (
-                            <Button onClick={startCreate}>
-                                <Plus />
-                                Crear conductor
-                            </Button>
-                        )}
+            <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)} className="contents">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <h1 className="text-2xl font-semibold text-foreground">
+                        {tab === 'conductores' ? 'Conductores' : 'Tripulación'}
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <TabsList variant="line" className="hidden md:inline-flex">
+                            <TabsTrigger value="conductores">Conductores</TabsTrigger>
+                            <TabsTrigger value="tripulacion">Tripulación</TabsTrigger>
+                        </TabsList>
+                        {tab === 'conductores'
+                            ? can('driver', 'create') && (
+                                  <Button onClick={startCreate}>
+                                      <Plus />
+                                      Crear conductor
+                                  </Button>
+                              )
+                            : can('driver', 'create') && (
+                                  <Button onClick={startCreateCrewMember}>
+                                      <Plus />
+                                      Crear miembro
+                                  </Button>
+                              )}
                     </div>
-
+                </div>
+                <TabsContent value="conductores" className="flex flex-col gap-4">
                     {stats && <StatStrip stats={stats} />}
 
                     <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
@@ -337,21 +348,6 @@ function DriversPage() {
                 </TabsContent>
 
                 <TabsContent value="tripulacion" className="flex flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h1 className="text-2xl font-semibold text-foreground">Tripulación</h1>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Miembros de tripulación de la organización, asignables a un conductor.
-                            </p>
-                        </div>
-                        {can('driver', 'create') && (
-                            <Button onClick={startCreateCrewMember}>
-                                <Plus />
-                                Crear miembro
-                            </Button>
-                        )}
-                    </div>
-
                     <ResponsiveDialog open={showCrewMemberForm} onOpenChange={setShowCrewMemberForm}>
                         <ResponsiveDialogContent className="sm:max-w-lg">
                             <DriverCrewMemberForm
@@ -416,6 +412,7 @@ function DriversPage() {
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Cédula</TableHead>
                                         <TableHead>Rol</TableHead>
+                                        <TableHead>Email</TableHead>
                                         <TableHead>Conductor asignado</TableHead>
                                         <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
@@ -429,6 +426,9 @@ function DriversPage() {
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {member.role ?? '—'}
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                                {member.email ?? '—'}
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {member.driverId

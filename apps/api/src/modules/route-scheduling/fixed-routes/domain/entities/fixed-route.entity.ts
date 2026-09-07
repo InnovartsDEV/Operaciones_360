@@ -14,6 +14,7 @@ export interface FixedRouteCrewMember {
   name: string;
   documentNumber: string;
   role: string | null;
+  email: string | null;
 }
 
 export interface FixedRoute {

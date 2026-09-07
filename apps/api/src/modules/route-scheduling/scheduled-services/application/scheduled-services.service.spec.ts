@@ -15,6 +15,7 @@ import type {
 } from '../../fixed-routes/domain/ports/scheduled-service-result.repository.port';
 import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
 import type { SchedulingNotificationPort } from '../../domain/ports/scheduling-notification.port';
+import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
 
 function makeService(overrides: {
   findOne?: jest.Mock;
@@ -29,6 +30,7 @@ function makeService(overrides: {
   notificationPort?: SchedulingNotificationPort | undefined;
   updatePriority?: jest.Mock;
   recordResultUpsert?: jest.Mock;
+  notify?: jest.Mock;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -111,7 +113,18 @@ function makeService(overrides: {
           notifyUrgentServiceToCrew:
             overrides.notifyUrgentServiceToCrew ??
             jest.fn().mockResolvedValue(undefined),
+          notifyAssignment: jest.fn().mockResolvedValue(undefined),
         } as unknown as SchedulingNotificationPort);
+  const assignmentNotifications = {
+    notify:
+      overrides.notify ??
+      jest.fn().mockResolvedValue({
+        notified: 0,
+        failed: 0,
+        skipped: [],
+        recipients: [],
+      }),
+  } as unknown as AssignmentNotificationsService;
 
   return new ScheduledServicesService(
     vehiclesService,
@@ -121,6 +134,7 @@ function makeService(overrides: {
     scheduledServiceRepository,
     scheduledServiceResultRepository,
     clientDirectoryPort,
+    assignmentNotifications,
     notificationPort,
   );
 }
@@ -170,6 +184,7 @@ describe('ScheduledServicesService', () => {
       id: 'ss-1',
       sourceType: 'AD_HOC',
       externalRequestId: 'wr-1',
+      crew: [],
     });
     const service = makeService({ upsertAdHoc });
 
@@ -191,7 +206,7 @@ describe('ScheduledServicesService', () => {
       priority: 'MEDIA',
       crew: [],
     });
-    expect(result.id).toBe('ss-1');
+    expect(result.service.id).toBe('ss-1');
   });
 
   describe('crew notification on priority', () => {
@@ -256,7 +271,7 @@ describe('ScheduledServicesService', () => {
         priority: 'ALTA',
       });
 
-      expect(result.id).toBe('ss-new');
+      expect(result.service.id).toBe('ss-new');
     });
 
     it('does nothing when no crew is assigned to the vehicle', async () => {

@@ -17,6 +17,7 @@ import {
     ServiceChip,
     ScheduledServiceForm,
     ScheduledServiceResultForm,
+    assignmentToast,
 } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { Button } from '../components/ui/button';
@@ -110,14 +111,14 @@ function RouteSchedulePage() {
 
     const reassignVehicle = useMutation({
         mutationFn: () =>
-            apiClient.post('/api/route-schedule/reassign-vehicle', {
+            apiClient.postWithMeta('/api/route-schedule/reassign-vehicle', {
                 date: reassignDate,
                 fromVehicleId: reassignFrom,
                 toVehicleId: reassignTo,
                 reason: reassignReason,
             }),
-        onSuccess: async () => {
-            toast.success('Servicios trasladados al vehículo alterno.');
+        onSuccess: async ({ meta }) => {
+            assignmentToast('Servicios trasladados al vehículo alterno.', meta?.notification);
             setReassignDate(null);
             setReassignFrom('');
             setReassignTo('');

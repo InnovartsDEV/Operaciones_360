@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  AssignmentNotificationSummary,
   CreateVehicleAssignment,
   UpdateVehicleAssignment,
 } from '@repo/shared';
@@ -7,14 +8,21 @@ import {
   DRIVER_REPOSITORY,
   type DriverRepositoryPort,
 } from '../../drivers/domain/ports/driver.repository.port';
+import type { Driver } from '../../drivers/domain/entities/driver.entity';
 import {
   VEHICLE_REPOSITORY,
   type VehicleRepositoryPort,
 } from '../../../vehicles/domain/ports/vehicle.repository.port';
+import type { Vehicle } from '../../../vehicles/domain/entities/vehicle.entity';
 import {
   VEHICLE_ASSIGNMENT_REPOSITORY,
   type VehicleAssignmentRepositoryPort,
 } from '../domain/ports/vehicle-assignment.repository.port';
+import { AssignmentNotificationsService } from '../../../notifications/application/assignment-notifications.service';
+import {
+  crewRecipients,
+  driverRecipient,
+} from '../../../notifications/domain/recipients';
 
 @Injectable()
 export class VehicleAssignmentsService {
@@ -25,26 +33,71 @@ export class VehicleAssignmentsService {
     private readonly driverRepository: DriverRepositoryPort,
     @Inject(VEHICLE_REPOSITORY)
     private readonly vehicleRepository: VehicleRepositoryPort,
+    private readonly assignmentNotifications: AssignmentNotificationsService,
   ) {}
 
-  private async assertDriverOwned(driverId: string, organizationId: string) {
+  private async assertDriverOwned(
+    driverId: string,
+    organizationId: string,
+  ): Promise<Driver> {
     const driver = await this.driverRepository.findById(driverId);
     if (!driver || driver.organizationId !== organizationId) {
       throw new NotFoundException('Driver not found');
     }
+    return driver;
   }
 
-  private async assertVehicleOwned(vehicleId: string, organizationId: string) {
+  private async assertVehicleOwned(
+    vehicleId: string,
+    organizationId: string,
+  ): Promise<Vehicle> {
     const vehicle = await this.vehicleRepository.findById(vehicleId);
     if (!vehicle || vehicle.organizationId !== organizationId) {
       throw new NotFoundException('Vehicle not found');
     }
+    return vehicle;
+  }
+
+  private async notifyDriver(
+    driver: Driver,
+    vehicle: Vehicle,
+    change: 'ASIGNACION' | 'DESASIGNACION',
+  ): Promise<AssignmentNotificationSummary> {
+    const { recipients: crewRecips, skipped } = crewRecipients(
+      driver.crewMembers,
+    );
+    return this.assignmentNotifications.notify(
+      [driverRecipient(driver), ...crewRecips],
+      skipped,
+      {
+        kind: 'VEHICULO',
+        change,
+        reference: null,
+        vehiclePlate: vehicle.plate,
+        previousVehiclePlate: null,
+        driverName: driver.name,
+        serviceDate: null,
+        pickupTime: null,
+        clientName: null,
+        weekdays: null,
+        crew: driver.crewMembers.map((c) => ({ name: c.name, role: c.role })),
+        reason: null,
+      },
+    );
   }
 
   async create(organizationId: string, dto: CreateVehicleAssignment) {
-    await this.assertDriverOwned(dto.driverId, organizationId);
-    await this.assertVehicleOwned(dto.vehicleId, organizationId);
-    return this.assignmentRepository.create(organizationId, dto);
+    const driver = await this.assertDriverOwned(dto.driverId, organizationId);
+    const vehicle = await this.assertVehicleOwned(
+      dto.vehicleId,
+      organizationId,
+    );
+    const assignment = await this.assignmentRepository.create(
+      organizationId,
+      dto,
+    );
+    const notification = await this.notifyDriver(driver, vehicle, 'ASIGNACION');
+    return { assignment, notification };
   }
 
   findAll(organizationId: string) {
@@ -88,12 +141,34 @@ export class VehicleAssignmentsService {
   }
 
   async remove(id: string, organizationId: string) {
-    await this.findOwned(id, organizationId);
-    return this.assignmentRepository.remove(id);
+    const assignment = await this.findOwned(id, organizationId);
+    const [driver, vehicle] = await Promise.all([
+      this.driverRepository.findById(assignment.driverId),
+      this.vehicleRepository.findById(assignment.vehicleId),
+    ]);
+    const removed = await this.assignmentRepository.remove(id);
+    const notification =
+      driver && vehicle
+        ? await this.notifyDriver(driver, vehicle, 'DESASIGNACION')
+        : { notified: 0, failed: 0, skipped: [], recipients: [] };
+    return { assignment: removed, notification };
   }
 
   async setActive(id: string, organizationId: string, isActive: boolean) {
-    await this.findOwned(id, organizationId);
-    return this.assignmentRepository.setActive(id, isActive);
+    const assignment = await this.findOwned(id, organizationId);
+    const [driver, vehicle] = await Promise.all([
+      this.driverRepository.findById(assignment.driverId),
+      this.vehicleRepository.findById(assignment.vehicleId),
+    ]);
+    const updated = await this.assignmentRepository.setActive(id, isActive);
+    const notification =
+      driver && vehicle
+        ? await this.notifyDriver(
+            driver,
+            vehicle,
+            isActive ? 'ASIGNACION' : 'DESASIGNACION',
+          )
+        : { notified: 0, failed: 0, skipped: [], recipients: [] };
+    return { assignment: updated, notification };
   }
 }

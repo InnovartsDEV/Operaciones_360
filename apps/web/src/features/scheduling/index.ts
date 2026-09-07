@@ -30,3 +30,4 @@ export { FixedRoutesMap } from './components/FixedRoutesMap';
 export { FixedRouteCard } from './components/FixedRouteCard';
 export { ServiceChip } from './components/ScheduleChips';
 export { routeColor, routeStrokeClass } from './lib/route-colors';
+export { assignmentToast } from './lib/assignment-toast';

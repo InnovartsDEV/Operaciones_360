@@ -863,22 +863,24 @@ export class WasteRequestsService {
       wasteRequest,
     );
     const driverName = dto.driverName.trim();
-    const scheduledService = await this.scheduledServicesService.scheduleAdHoc({
-      organizationId,
-      externalRequestId: id,
-      vehicleId: dto.vehicleId,
-      clientId: wasteRequest.clientId,
-      serviceDate: dto.pickupDate,
-      pickupTime: dto.pickupTime,
-      durationMinutes: dto.durationMinutes,
-      driverName,
-      label: wasteRequest.folio,
-      estimatedLoad,
-      notificationEmail: dto.notificationEmail ?? null,
-      priority: 'MEDIA',
-    });
+    const { service: scheduledService, notification } =
+      await this.scheduledServicesService.scheduleAdHoc({
+        organizationId,
+        externalRequestId: id,
+        vehicleId: dto.vehicleId,
+        clientId: wasteRequest.clientId,
+        serviceDate: dto.pickupDate,
+        pickupTime: dto.pickupTime,
+        durationMinutes: dto.durationMinutes,
+        driverId: dto.driverId ?? null,
+        driverName,
+        label: wasteRequest.folio,
+        estimatedLoad,
+        notificationEmail: dto.notificationEmail ?? null,
+        priority: 'MEDIA',
+      });
 
-    return this.wasteRequestRepository.updateStatus(id, {
+    const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: wasteRequest.status,
       statusReason: wasteRequest.statusReason,
       pendienteDeProgramacion: false,
@@ -891,6 +893,8 @@ export class WasteRequestsService {
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
+
+    return { wasteRequest: updated, notification };
   }
 
   async checkVehicleAvailability(

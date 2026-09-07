@@ -108,7 +108,10 @@ export class WasteRequestCatalogsService {
     }
   }
 
-  documentMaxFiles(catalogs: WasteRequestCatalogs, documentKind: string): number {
+  documentMaxFiles(
+    catalogs: WasteRequestCatalogs,
+    documentKind: string,
+  ): number {
     const attributes = catalogs.requiredDocument.find(
       (p) => p.code === documentKind,
     )?.attributes as { maxFiles?: unknown } | undefined;

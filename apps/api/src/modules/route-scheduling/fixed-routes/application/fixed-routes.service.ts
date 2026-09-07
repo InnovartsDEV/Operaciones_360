@@ -5,7 +5,11 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type { CreateFixedRoute, UpdateFixedRoute } from '@repo/shared';
+import type {
+  AssignmentNotificationSummary,
+  CreateFixedRoute,
+  UpdateFixedRoute,
+} from '@repo/shared';
 import {
   RECURRING_DEMAND_PORT,
   type ClientRecurringReference,
@@ -20,10 +24,12 @@ import {
   type FixedRouteFilters,
   type FixedRouteRepositoryPort,
 } from '../domain/ports/fixed-route.repository.port';
+import type { FixedRoute } from '../domain/entities/fixed-route.entity';
 import {
   VEHICLE_REPOSITORY,
   type VehicleRepositoryPort,
 } from '../../vehicles/domain/ports/vehicle.repository.port';
+import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
@@ -32,6 +38,15 @@ import {
   DRIVER_REPOSITORY,
   type DriverRepositoryPort,
 } from '../../fleets/drivers/domain/ports/driver.repository.port';
+import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity';
+import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
+import {
+  crewRecipients,
+  driverRecipient,
+  emptyNotificationSummary,
+  mergeNotificationSummaries,
+  type AssignmentRecipient,
+} from '../../notifications/domain/recipients';
 
 @Injectable()
 export class FixedRoutesService {
@@ -44,6 +59,7 @@ export class FixedRoutesService {
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
     @Inject(DRIVER_REPOSITORY)
     private readonly driverRepository: DriverRepositoryPort,
+    private readonly assignmentNotifications: AssignmentNotificationsService,
     @Optional()
     @Inject(RECURRING_DEMAND_PORT)
     private readonly recurringDemand?: RecurringDemandPort,
@@ -74,13 +90,47 @@ export class FixedRoutesService {
     );
   }
 
-  async create(organizationId: string, dto: CreateFixedRoute) {
-    await this.assertVehicleOwned(organizationId, dto.vehicleId);
-    await this.assertDriverOwned(organizationId, dto.driverId);
+  async create(
+    organizationId: string,
+    dto: CreateFixedRoute,
+  ): Promise<{
+    fixedRoute: FixedRoute;
+    notification: AssignmentNotificationSummary;
+  }> {
+    const vehicle = await this.assertVehicleOwned(
+      organizationId,
+      dto.vehicleId,
+    );
+    const driver = await this.assertDriverOwned(organizationId, dto.driverId);
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
     }
-    return this.fixedRouteRepository.create(organizationId, dto);
+    const fixedRoute = await this.fixedRouteRepository.create(
+      organizationId,
+      dto,
+    );
+
+    const { recipients: crewRecips, skipped } = crewRecipients(fixedRoute.crew);
+    const notification = await this.assignmentNotifications.notify(
+      [driverRecipient(driver), ...crewRecips],
+      skipped,
+      {
+        kind: 'RUTA_FIJA',
+        change: 'ASIGNACION',
+        reference: fixedRoute.name,
+        vehiclePlate: vehicle.plate,
+        previousVehiclePlate: null,
+        driverName: driver.name,
+        serviceDate: null,
+        pickupTime: null,
+        clientName: null,
+        weekdays: fixedRoute.weekdays,
+        crew: fixedRoute.crew.map((c) => ({ name: c.name, role: c.role })),
+        reason: null,
+      },
+    );
+
+    return { fixedRoute, notification };
   }
 
   findAll(organizationId: string, filters: FixedRouteFilters) {
@@ -101,14 +151,23 @@ export class FixedRoutesService {
     return this.findOwned(id, organizationId);
   }
 
-  async update(id: string, organizationId: string, dto: UpdateFixedRoute) {
-    await this.findOwned(id, organizationId);
+  async update(
+    id: string,
+    organizationId: string,
+    dto: UpdateFixedRoute,
+  ): Promise<{
+    fixedRoute: FixedRoute;
+    notification: AssignmentNotificationSummary;
+  }> {
+    const before = await this.findOwned(id, organizationId);
 
+    let newVehicle: Vehicle | null = null;
+    let newDriver: Driver | null = null;
     if (dto.vehicleId) {
-      await this.assertVehicleOwned(organizationId, dto.vehicleId);
+      newVehicle = await this.assertVehicleOwned(organizationId, dto.vehicleId);
     }
     if (dto.driverId) {
-      await this.assertDriverOwned(organizationId, dto.driverId);
+      newDriver = await this.assertDriverOwned(organizationId, dto.driverId);
     }
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
@@ -130,7 +189,160 @@ export class FixedRoutesService {
       fixedRoute = await this.fixedRouteRepository.replaceCrew(id, dto.crew);
     }
 
-    return fixedRoute;
+    const notification = await this.notifyUpdate(
+      before,
+      fixedRoute,
+      newVehicle,
+      newDriver,
+      Boolean(dto.crew),
+    );
+
+    return { fixedRoute, notification };
+  }
+
+  private async notifyUpdate(
+    before: FixedRoute,
+    after: FixedRoute,
+    newVehicle: Vehicle | null,
+    newDriver: Driver | null,
+    crewReplaced: boolean,
+  ): Promise<AssignmentNotificationSummary> {
+    const vehicleChanged = after.vehicleId !== before.vehicleId;
+    const driverChanged = after.driverId !== before.driverId;
+
+    const beforeCrewByDoc = new Map(
+      before.crew.map((member) => [member.documentNumber, member]),
+    );
+    const afterCrewByDoc = new Map(
+      after.crew.map((member) => [member.documentNumber, member]),
+    );
+    const addedCrew = crewReplaced
+      ? after.crew.filter(
+          (member) => !beforeCrewByDoc.has(member.documentNumber),
+        )
+      : [];
+    const removedCrew = crewReplaced
+      ? before.crew.filter(
+          (member) => !afterCrewByDoc.has(member.documentNumber),
+        )
+      : [];
+
+    if (
+      !vehicleChanged &&
+      !driverChanged &&
+      addedCrew.length === 0 &&
+      removedCrew.length === 0
+    ) {
+      return emptyNotificationSummary();
+    }
+
+    const vehicle =
+      newVehicle ?? (await this.vehicleRepository.findById(after.vehicleId));
+    const previousVehicle = vehicleChanged
+      ? await this.vehicleRepository.findById(before.vehicleId)
+      : null;
+    const currentDriver =
+      newDriver ??
+      (driverChanged
+        ? null
+        : await this.driverRepository.findById(after.driverId));
+
+    const summaries: AssignmentNotificationSummary[] = [];
+
+    if (driverChanged && newDriver) {
+      const { recipients: addedRecipients, skipped } =
+        crewRecipients(addedCrew);
+      summaries.push(
+        await this.assignmentNotifications.notify(
+          [driverRecipient(newDriver), ...addedRecipients],
+          skipped,
+          {
+            kind: 'RUTA_FIJA',
+            change: 'ASIGNACION',
+            reference: after.name,
+            vehiclePlate: vehicle?.plate ?? null,
+            previousVehiclePlate: null,
+            driverName: newDriver.name,
+            serviceDate: null,
+            pickupTime: null,
+            clientName: null,
+            weekdays: after.weekdays,
+            crew: after.crew.map((c) => ({ name: c.name, role: c.role })),
+            reason: null,
+          },
+        ),
+      );
+    } else if (addedCrew.length > 0) {
+      const { recipients: addedRecipients, skipped } =
+        crewRecipients(addedCrew);
+      summaries.push(
+        await this.assignmentNotifications.notify(addedRecipients, skipped, {
+          kind: 'RUTA_FIJA',
+          change: 'ASIGNACION',
+          reference: after.name,
+          vehiclePlate: vehicle?.plate ?? null,
+          previousVehiclePlate: null,
+          driverName: currentDriver?.name ?? null,
+          serviceDate: null,
+          pickupTime: null,
+          clientName: null,
+          weekdays: after.weekdays,
+          crew: after.crew.map((c) => ({ name: c.name, role: c.role })),
+          reason: null,
+        }),
+      );
+    }
+
+    if (!driverChanged && vehicleChanged && currentDriver) {
+      summaries.push(
+        await this.assignmentNotifications.notify(
+          [driverRecipient(currentDriver)],
+          [],
+          {
+            kind: 'RUTA_FIJA',
+            change: 'REASIGNACION',
+            reference: after.name,
+            vehiclePlate: vehicle?.plate ?? null,
+            previousVehiclePlate: previousVehicle?.plate ?? null,
+            driverName: currentDriver.name,
+            serviceDate: null,
+            pickupTime: null,
+            clientName: null,
+            weekdays: after.weekdays,
+            crew: after.crew.map((c) => ({ name: c.name, role: c.role })),
+            reason: null,
+          },
+        ),
+      );
+    }
+
+    const removed: AssignmentRecipient[] = [];
+    if (driverChanged) {
+      const oldDriver = await this.driverRepository.findById(before.driverId);
+      if (oldDriver) removed.push(driverRecipient(oldDriver));
+    }
+    removed.push(...crewRecipients(removedCrew).recipients);
+
+    if (removed.length > 0) {
+      summaries.push(
+        await this.assignmentNotifications.notify(removed, [], {
+          kind: 'RUTA_FIJA',
+          change: 'DESASIGNACION',
+          reference: before.name,
+          vehiclePlate: (previousVehicle ?? vehicle)?.plate ?? null,
+          previousVehiclePlate: null,
+          driverName: null,
+          serviceDate: null,
+          pickupTime: null,
+          clientName: null,
+          weekdays: before.weekdays,
+          crew: [],
+          reason: null,
+        }),
+      );
+    }
+
+    return mergeNotificationSummaries(summaries);
   }
 
   async remove(id: string, organizationId: string) {
@@ -143,12 +355,16 @@ export class FixedRoutesService {
     return this.fixedRouteRepository.setActive(id, isActive);
   }
 
-  private async assertVehicleOwned(organizationId: string, vehicleId: string) {
+  private async assertVehicleOwned(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<Vehicle> {
     const vehicle = await this.vehicleRepository.findById(vehicleId);
 
     if (!vehicle || vehicle.organizationId !== organizationId) {
       throw new BadRequestException('Vehicle not found');
     }
+    return vehicle;
   }
 
   private async assertDisposalSiteOwned(
@@ -162,11 +378,15 @@ export class FixedRoutesService {
     }
   }
 
-  private async assertDriverOwned(organizationId: string, driverId: string) {
+  private async assertDriverOwned(
+    organizationId: string,
+    driverId: string,
+  ): Promise<Driver> {
     const driver = await this.driverRepository.findById(driverId);
 
     if (!driver || driver.organizationId !== organizationId) {
       throw new BadRequestException('Driver not found');
     }
+    return driver;
   }
 }

@@ -22,6 +22,7 @@ export class PrismaDriverCrewMemberRepository implements DriverCrewMemberReposit
         name: dto.name,
         documentNumber: dto.documentNumber,
         role: dto.role ?? null,
+        email: dto.email ?? null,
       },
     });
   }
@@ -45,6 +46,7 @@ export class PrismaDriverCrewMemberRepository implements DriverCrewMemberReposit
         name: dto.name,
         documentNumber: dto.documentNumber,
         role: dto.role,
+        email: dto.email,
       },
     });
   }

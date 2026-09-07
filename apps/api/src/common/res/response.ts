@@ -1,10 +1,12 @@
 import { HttpStatus } from '@nestjs/common';
+import type { AssignmentNotificationSummary } from '@repo/shared';
 
 export type ApiMeta = {
   page?: number;
   pageSize?: number;
   total?: number;
   warning?: string;
+  notification?: AssignmentNotificationSummary;
 };
 
 export class ApiResponseDto<T = unknown> {

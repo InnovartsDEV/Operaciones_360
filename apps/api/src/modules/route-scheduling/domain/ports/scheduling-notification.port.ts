@@ -18,6 +18,29 @@ export interface UrgentServiceCrewNotification {
   priority: 'ALTA' | 'URGENTE';
 }
 
+export type AssignmentNotificationKind = 'SERVICIO' | 'RUTA_FIJA' | 'VEHICULO';
+export type AssignmentNotificationChange =
+  | 'ASIGNACION'
+  | 'REASIGNACION'
+  | 'DESASIGNACION';
+
+export interface AssignmentNotification {
+  kind: AssignmentNotificationKind;
+  change: AssignmentNotificationChange;
+  recipientName: string;
+  recipientRole: string | null;
+  reference: string | null;
+  vehiclePlate: string | null;
+  previousVehiclePlate: string | null;
+  driverName: string | null;
+  serviceDate: Date | null;
+  pickupTime: string | null;
+  clientName: string | null;
+  weekdays: string[] | null;
+  crew: { name: string; role: string | null }[];
+  reason: string | null;
+}
+
 export interface SchedulingNotificationPort {
   notifyUpcomingService(
     to: string,
@@ -27,4 +50,5 @@ export interface SchedulingNotificationPort {
     to: string,
     details: UrgentServiceCrewNotification,
   ): Promise<void>;
+  notifyAssignment(to: string, details: AssignmentNotification): Promise<void>;
 }

@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { schedulingKeys } from '../api/query-keys';
 import { useDrivers, useVehicles } from '../api/hooks';
 import { useClientReference } from '../integration/client-reference';
+import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
 import { CreateDriverButton } from './CreateDriverButton';
 
@@ -179,12 +180,12 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 crew: form.crew,
             };
             if (fixedRoute) {
-                return apiClient.patch<FixedRoute>(`/api/fixed-routes/${fixedRoute.id}`, dto);
+                return apiClient.patchWithMeta<FixedRoute>(`/api/fixed-routes/${fixedRoute.id}`, dto);
             }
-            return apiClient.post<FixedRoute>('/api/fixed-routes', dto);
+            return apiClient.postWithMeta<FixedRoute>('/api/fixed-routes', dto);
         },
-        onSuccess: async () => {
-            toast.success(fixedRoute ? 'Ruta fija actualizada.' : 'Ruta fija creada.');
+        onSuccess: async ({ meta }) => {
+            assignmentToast(fixedRoute ? 'Ruta fija actualizada.' : 'Ruta fija creada.', meta?.notification);
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
             onDone();
         },

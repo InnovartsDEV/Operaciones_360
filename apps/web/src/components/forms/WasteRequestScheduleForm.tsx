@@ -10,7 +10,7 @@ import type {
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useActiveVehicles, useDrivers, useVehicleAssignments } from '../../features/scheduling';
+import { useActiveVehicles, useDrivers, useVehicleAssignments, assignmentToast } from '../../features/scheduling';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
@@ -44,6 +44,7 @@ export function WasteRequestScheduleForm({
     const queryClient = useQueryClient();
     const [vehicleId, setVehicleId] = useState('');
     const [driverName, setDriverName] = useState('');
+    const [driverId, setDriverId] = useState('');
     const [pickupDate, setPickupDate] = useState('');
     const [pickupTime, setPickupTime] = useState('');
     const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
@@ -64,6 +65,7 @@ export function WasteRequestScheduleForm({
         setVehicleId(newVehicleId);
         const drivers = assignedDriversFor(newVehicleId);
         setDriverName(drivers.length === 1 ? drivers[0].name : '');
+        setDriverId(drivers.length === 1 ? drivers[0].id : '');
     }
 
     const availabilityQuery = useQuery({
@@ -113,19 +115,20 @@ export function WasteRequestScheduleForm({
         mutationFn: () => {
             const body: ScheduleWasteRequest = {
                 vehicleId,
+                driverId: driverId || undefined,
                 driverName: driverName.trim(),
                 pickupDate,
                 pickupTime,
                 durationMinutes,
                 notificationEmail: notificationEmail.trim() || undefined,
             };
-            return apiClient.patch<WasteRequest>(
+            return apiClient.patchWithMeta<WasteRequest>(
                 `/api/waste-requests/${wasteRequest.id}/confirm-scheduling`,
                 body,
             );
         },
-        onSuccess: async () => {
-            toast.success('Programación confirmada.');
+        onSuccess: async ({ meta }) => {
+            assignmentToast('Programación confirmada.', meta?.notification);
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
             await queryClient.invalidateQueries({
                 queryKey: ['waste-request', wasteRequest.id],
@@ -185,13 +188,19 @@ export function WasteRequestScheduleForm({
                 <div className="grid gap-2">
                     <Label htmlFor="wr-schedule-driver">Conductor</Label>
                     {assignedDrivers.length > 1 ? (
-                        <Select value={driverName || undefined} onValueChange={setDriverName}>
+                        <Select
+                            value={driverId || undefined}
+                            onValueChange={(id) => {
+                                setDriverId(id);
+                                setDriverName(assignedDrivers.find((d) => d.id === id)?.name ?? '');
+                            }}
+                        >
                             <SelectTrigger id="wr-schedule-driver" className="w-full">
                                 <SelectValue placeholder="Selecciona un conductor" />
                             </SelectTrigger>
                             <SelectContent>
                                 {assignedDrivers.map((d) => (
-                                    <SelectItem key={d.id} value={d.name}>
+                                    <SelectItem key={d.id} value={d.id}>
                                         {d.name}
                                     </SelectItem>
                                 ))}
@@ -201,7 +210,10 @@ export function WasteRequestScheduleForm({
                         <Input
                             id="wr-schedule-driver"
                             value={driverName}
-                            onChange={(e) => setDriverName(e.target.value)}
+                            onChange={(e) => {
+                                setDriverName(e.target.value);
+                                setDriverId('');
+                            }}
                             placeholder={
                                 vehicleId && assignedDrivers.length === 0
                                     ? 'Este vehículo no tiene conductor asignado'

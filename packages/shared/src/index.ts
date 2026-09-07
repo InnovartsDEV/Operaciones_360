@@ -22,6 +22,7 @@ export * from './entities/vehicle-assignment';
 export * from './entities/fixed-route';
 export * from './entities/planned-route';
 export * from './entities/scheduling';
+export * from './entities/assignment-notification';
 export * from './entities/form';
 export * from './const/waste-request-catalogs';
 export * from './const/colombia-divipola';

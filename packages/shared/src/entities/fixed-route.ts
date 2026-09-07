@@ -13,6 +13,7 @@ export type FixedRouteCrewMember = {
     name: string;
     documentNumber: string;
     role: string | null;
+    email: string | null;
 };
 
 export type FixedRoute = {
@@ -77,6 +78,7 @@ export type ScheduledServiceCrewMember = {
     name: string;
     documentNumber: string;
     role: string | null;
+    email: string | null;
 };
 
 export type ScheduledService = {

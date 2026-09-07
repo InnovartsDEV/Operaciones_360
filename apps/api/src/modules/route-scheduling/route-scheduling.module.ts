@@ -4,6 +4,7 @@ import { FixedRoutesModule } from './fixed-routes/fixed-routes.module';
 import { FleetsModule } from './fleets/fleets.module';
 import { AvailabilityModule } from './availability/availability.module';
 import { ScheduledServicesModule } from './scheduled-services/scheduled-services.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { ScheduledServicesModule } from './scheduled-services/scheduled-services
     FleetsModule,
     AvailabilityModule,
     ScheduledServicesModule,
+    NotificationsModule,
   ],
   exports: [
     VehiclesModule,
@@ -19,6 +21,7 @@ import { ScheduledServicesModule } from './scheduled-services/scheduled-services
     FleetsModule,
     AvailabilityModule,
     ScheduledServicesModule,
+    NotificationsModule,
   ],
 })
 export class RouteSchedulingModule {}

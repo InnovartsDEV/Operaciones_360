@@ -13,6 +13,7 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { ApiResponseDto } from '../../../../../common/res/response';
 import { RouteScheduleService } from '../../application/route-schedule.service';
 import { PlannedRouteService } from '../../application/planned-route.service';
 import { ExcludeServiceDto } from './dto/exclude-service.dto';
@@ -73,14 +74,16 @@ export class RouteScheduleController {
 
   @MemberHasPermission({ permissions: { fixedRoute: ['reassignVehicle'] } })
   @Post('reassign-vehicle')
-  reassignVehicle(
+  async reassignVehicle(
     @Session() session: UserSession,
     @Body() dto: ReassignVehicleDto,
   ) {
-    return this.routeScheduleService.reassignVehicle(
-      session.session.activeOrganizationId!,
-      dto,
-      session.user.id,
-    );
+    const { services, notification } =
+      await this.routeScheduleService.reassignVehicle(
+        session.session.activeOrganizationId!,
+        dto,
+        session.user.id,
+      );
+    return ApiResponseDto.ok(services, 'OK', { notification });
   }
 }

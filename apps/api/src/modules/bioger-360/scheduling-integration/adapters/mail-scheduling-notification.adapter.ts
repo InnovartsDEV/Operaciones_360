@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { MAIL_PORT, type MailPort } from '../../../mail/domain/ports/mail.port';
 import type {
+  AssignmentNotification,
   SchedulingNotificationPort,
   UpcomingServiceNotification,
   UrgentServiceCrewNotification,
@@ -33,6 +34,30 @@ export class MailSchedulingNotificationAdapter implements SchedulingNotification
       label: details.label,
       clientName: details.clientName,
       priority: details.priority,
+    });
+  }
+
+  async notifyAssignment(
+    to: string,
+    details: AssignmentNotification,
+  ): Promise<void> {
+    await this.mailPort.sendAssignmentNotice(to, {
+      kind: details.kind,
+      change: details.change,
+      recipientName: details.recipientName,
+      recipientRole: details.recipientRole,
+      reference: details.reference,
+      vehiclePlate: details.vehiclePlate,
+      previousVehiclePlate: details.previousVehiclePlate,
+      driverName: details.driverName,
+      serviceDate: details.serviceDate
+        ? details.serviceDate.toISOString().slice(0, 10)
+        : null,
+      pickupTime: details.pickupTime,
+      clientName: details.clientName,
+      weekdays: details.weekdays,
+      crew: details.crew,
+      reason: details.reason,
     });
   }
 }

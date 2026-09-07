@@ -7,6 +7,7 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { ApiResponseDto } from '../../../../../common/res/response';
 import { ScheduledServicesService } from '../../application/scheduled-services.service';
 import { CreateScheduledServiceDto } from './dto/create-scheduled-service.dto';
 import { UpdateScheduledServiceStatusDto } from './dto/update-scheduled-service-status.dto';
@@ -24,26 +25,28 @@ export class ScheduledServicesController {
   @Audited('ScheduledService')
   @MemberHasPermission({ permissions: { scheduledService: ['create'] } })
   @Post()
-  create(
+  async create(
     @Session() session: UserSession,
     @Body() dto: CreateScheduledServiceDto,
   ) {
-    return this.scheduledServicesService.scheduleAdHoc({
-      organizationId: session.session.activeOrganizationId!,
-      externalRequestId: `${NATIVE_EXTERNAL_ID_PREFIX}${randomUUID()}`,
-      vehicleId: dto.vehicleId,
-      clientId: dto.clientId ?? null,
-      serviceDate: dto.serviceDate,
-      pickupTime: dto.pickupTime,
-      durationMinutes: dto.durationMinutes,
-      driverId: dto.driverId ?? null,
-      driverName: dto.driverName ?? null,
-      label: dto.label ?? null,
-      estimatedLoad: dto.estimatedLoad,
-      notificationEmail: dto.notificationEmail ?? null,
-      priority: dto.priority,
-      crew: dto.crew,
-    });
+    const { service, notification } =
+      await this.scheduledServicesService.scheduleAdHoc({
+        organizationId: session.session.activeOrganizationId!,
+        externalRequestId: `${NATIVE_EXTERNAL_ID_PREFIX}${randomUUID()}`,
+        vehicleId: dto.vehicleId,
+        clientId: dto.clientId ?? null,
+        serviceDate: dto.serviceDate,
+        pickupTime: dto.pickupTime,
+        durationMinutes: dto.durationMinutes,
+        driverId: dto.driverId ?? null,
+        driverName: dto.driverName ?? null,
+        label: dto.label ?? null,
+        estimatedLoad: dto.estimatedLoad,
+        notificationEmail: dto.notificationEmail ?? null,
+        priority: dto.priority,
+        crew: dto.crew,
+      });
+    return ApiResponseDto.ok(service, 'OK', { notification });
   }
 
   @Audited('ScheduledService')

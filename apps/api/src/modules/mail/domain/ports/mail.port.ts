@@ -56,6 +56,29 @@ export type UrgentServiceCrewAlertDetails = {
   priority: 'ALTA' | 'URGENTE';
 };
 
+export type AssignmentNoticeKind = 'SERVICIO' | 'RUTA_FIJA' | 'VEHICULO';
+export type AssignmentNoticeChange =
+  | 'ASIGNACION'
+  | 'REASIGNACION'
+  | 'DESASIGNACION';
+
+export type AssignmentNoticeDetails = {
+  kind: AssignmentNoticeKind;
+  change: AssignmentNoticeChange;
+  recipientName: string;
+  recipientRole: string | null;
+  reference: string | null;
+  vehiclePlate: string | null;
+  previousVehiclePlate: string | null;
+  driverName: string | null;
+  serviceDate: string | null;
+  pickupTime: string | null;
+  clientName: string | null;
+  weekdays: string[] | null;
+  crew: { name: string; role: string | null }[];
+  reason: string | null;
+};
+
 export interface MailPort {
   sendVerificationEmail(to: string, url: string): Promise<void>;
   sendResetPassword(to: string, url: string): Promise<void>;
@@ -88,5 +111,9 @@ export interface MailPort {
   sendUrgentServiceCrewAlert(
     to: string,
     details: UrgentServiceCrewAlertDetails,
+  ): Promise<void>;
+  sendAssignmentNotice(
+    to: string,
+    details: AssignmentNoticeDetails,
   ): Promise<void>;
 }

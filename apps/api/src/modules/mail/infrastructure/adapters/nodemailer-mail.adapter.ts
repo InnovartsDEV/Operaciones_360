@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import {
+  AssignmentNoticeDetails,
   MailPort,
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
@@ -11,7 +12,11 @@ import {
   WasteRequestClientValidationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
 } from '../../domain/ports/mail.port';
-import { renderEmailLayout, renderEmailText } from '../templates/email-layout';
+import {
+  escapeHtml,
+  renderEmailLayout,
+  renderEmailText,
+} from '../templates/email-layout';
 
 @Injectable()
 export class NodemailerMailAdapter implements MailPort, OnModuleInit {
@@ -388,6 +393,92 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           `El cliente ${details.requesterName} rechazó la cotización de la solicitud ${details.folio} en ${details.organizationName}.`,
           `Motivo: ${details.reason}`,
           'Actualiza la solicitud y reenvía una nueva propuesta desde el tablero de solicitudes si aplica.',
+        ],
+      }),
+    );
+  }
+
+  async sendAssignmentNotice(to: string, details: AssignmentNoticeDetails) {
+    const kindLabel: Record<AssignmentNoticeDetails['kind'], string> = {
+      SERVICIO: 'servicio',
+      RUTA_FIJA: 'ruta fija',
+      VEHICULO: 'vehículo',
+    };
+    const changeLabel: Record<AssignmentNoticeDetails['change'], string> = {
+      ASIGNACION: 'Nueva asignación',
+      REASIGNACION: 'Reasignación',
+      DESASIGNACION: 'Desasignación',
+    };
+    const accent: Record<
+      AssignmentNoticeDetails['change'],
+      'orange' | 'amber' | 'red'
+    > = {
+      ASIGNACION: 'orange',
+      REASIGNACION: 'amber',
+      DESASIGNACION: 'red',
+    };
+    const title = `${changeLabel[details.change]} — ${kindLabel[details.kind]}`;
+
+    const vehicleLine = details.vehiclePlate
+      ? details.previousVehiclePlate
+        ? `${escapeHtml(details.vehiclePlate)} (antes: ${escapeHtml(details.previousVehiclePlate)})`
+        : escapeHtml(details.vehiclePlate)
+      : null;
+    const crewLine = details.crew.length
+      ? details.crew
+          .map((member) =>
+            member.role
+              ? `${escapeHtml(member.name)} (${escapeHtml(member.role)})`
+              : escapeHtml(member.name),
+          )
+          .join(', ')
+      : null;
+
+    const rows: [string, string | null][] = [
+      ['Referencia', details.reference ? escapeHtml(details.reference) : null],
+      ['Vehículo', vehicleLine],
+      ['Fecha', details.serviceDate ? escapeHtml(details.serviceDate) : null],
+      ['Hora', details.pickupTime ? escapeHtml(details.pickupTime) : null],
+      ['Cliente', details.clientName ? escapeHtml(details.clientName) : null],
+      [
+        'Días',
+        details.weekdays?.length
+          ? details.weekdays.map(escapeHtml).join(', ')
+          : null,
+      ],
+      ['Conductor', details.driverName ? escapeHtml(details.driverName) : null],
+      ['Tripulación', crewLine],
+      ['Motivo', details.reason ? escapeHtml(details.reason) : null],
+    ];
+    const rowsHtml = rows
+      .filter(([, value]) => value !== null)
+      .map(([label, value]) => `<li><strong>${label}:</strong> ${value}</li>`)
+      .join('');
+
+    const greeting = details.recipientRole
+      ? `Hola ${escapeHtml(details.recipientName)} (${escapeHtml(details.recipientRole)})`
+      : `Hola ${escapeHtml(details.recipientName)}`;
+    const bodyHtml = `<p>${greeting}, se registró ${changeLabel[details.change].toLowerCase()} de ${kindLabel[details.kind]} que te involucra.</p>
+       <ul>${rowsHtml}</ul>`;
+
+    const textLines = rows
+      .filter(([, value]) => value !== null)
+      .map(([label, value]) => `${label}: ${value}`);
+
+    await this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: accent[details.change],
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `${greeting}, se registró ${changeLabel[details.change].toLowerCase()} de ${kindLabel[details.kind]} que te involucra.`,
+          ...textLines,
         ],
       }),
     );

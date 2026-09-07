@@ -16,6 +16,7 @@ const emptyForm: CreateDriverCrewMember = {
     name: '',
     documentNumber: '',
     role: '',
+    email: '',
     driverId: null,
 };
 
@@ -35,6 +36,7 @@ export function DriverCrewMemberForm({
                   name: member.name,
                   documentNumber: member.documentNumber,
                   role: member.role ?? '',
+                  email: member.email ?? '',
                   driverId: member.driverId,
               }
             : emptyForm,
@@ -42,10 +44,11 @@ export function DriverCrewMemberForm({
 
     const save = useMutation({
         mutationFn: async () => {
+            const payload = { ...form, email: form.email?.trim() || undefined };
             if (member) {
-                return apiClient.patch<DriverCrewMember>(`/api/driver-crew-members/${member.id}`, form);
+                return apiClient.patch<DriverCrewMember>(`/api/driver-crew-members/${member.id}`, payload);
             }
-            return apiClient.post<DriverCrewMember>('/api/driver-crew-members', form);
+            return apiClient.post<DriverCrewMember>('/api/driver-crew-members', payload);
         },
         onSuccess: async () => {
             toast.success(member ? 'Miembro actualizado.' : 'Miembro creado.');
@@ -109,6 +112,19 @@ export function DriverCrewMemberForm({
                                 value={form.role ?? ''}
                                 onChange={(e) => setForm({ ...form, role: e.target.value })}
                             />
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="crew-member-email">Correo (opcional)</Label>
+                            <Input
+                                id="crew-member-email"
+                                type="email"
+                                placeholder="correo@ejemplo.com"
+                                value={form.email ?? ''}
+                                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                            />
+                            <p className="text-muted-foreground text-xs">
+                                Sin correo no se le podrá notificar cuando se le asigne un servicio o ruta fija.
+                            </p>
                         </div>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="crew-member-driver">Conductor</Label>

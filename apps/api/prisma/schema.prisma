@@ -878,6 +878,7 @@ model FixedRouteCrewMember {
   name           String
   documentNumber String     @map("document_number")
   role           String?
+  email          String?
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -993,6 +994,7 @@ model ScheduledServiceCrewMember {
   name               String
   documentNumber     String           @map("document_number")
   role               String?
+  email              String?
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -1074,6 +1076,7 @@ model DriverCrewMember {
   name           String
   documentNumber String   @map("document_number")
   role           String?
+  email          String?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

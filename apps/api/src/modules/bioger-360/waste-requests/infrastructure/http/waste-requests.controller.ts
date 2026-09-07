@@ -21,6 +21,7 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { WasteRequestStatus } from '@prisma/client';
 import type { Response } from 'express';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
+import { ApiResponseDto } from '../../../../../common/res/response';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDraftsService } from '../../application/waste-request-drafts.service';
@@ -282,17 +283,19 @@ export class WasteRequestsController {
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/confirm-scheduling')
-  confirmScheduling(
+  async confirmScheduling(
     @Session() session: UserSession,
     @Param('id') id: string,
     @Body() dto: ScheduleWasteRequestDto,
   ) {
-    return this.wasteRequestsService.confirmScheduling(
-      id,
-      session.session.activeOrganizationId!,
-      dto,
-      session.user.id,
-    );
+    const { wasteRequest, notification } =
+      await this.wasteRequestsService.confirmScheduling(
+        id,
+        session.session.activeOrganizationId!,
+        dto,
+        session.user.id,
+      );
+    return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
   }
 
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })

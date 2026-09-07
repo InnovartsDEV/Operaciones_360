@@ -81,11 +81,12 @@ export type GenerateQuote = z.infer<typeof generateQuoteSchema>;
 
 export const scheduleWasteRequestSchema = z.object({
     vehicleId: z.string().min(1),
+    driverId: z.string().min(1).optional(),
     driverName: z.string().trim().min(1),
     pickupDate: z.string().min(1),
     pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (HH:mm).'),
     durationMinutes: z.number().int().min(15).max(480),
-    notificationEmail: z.string().email().optional(),
+    notificationEmail: z.email().optional(),
 });
 export type ScheduleWasteRequest = z.infer<typeof scheduleWasteRequestSchema>;
 
@@ -125,7 +126,7 @@ const wasteRequestFieldsSchema = z.object({
     requesterDocumentNumber: z.string().min(1),
     requesterRut: z.string().max(20).nullable().optional(),
     requesterName: z.string().min(1),
-    requesterEmail: z.string().email(),
+    requesterEmail: z.email(),
     requesterPhone: z.string().min(1),
     isPublicUtility: z.boolean().default(false),
     nuapCode: z.string().min(1).nullable().optional(),

@@ -8,7 +8,7 @@ const ACCENT_COLORS: Record<EmailAccent, { from: string; to: string }> = {
   red: { from: '#dc2626', to: '#ef4444' },
 };
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
