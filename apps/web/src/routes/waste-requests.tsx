@@ -72,6 +72,7 @@ import { fadeUp, staggerContainer } from '../lib/motion';
 import { DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
+import { PagedTabsList } from '../components/PagedTabsList';
 import {
     Select,
     SelectContent,
@@ -1800,14 +1801,7 @@ function WasteRequestDetail({
 
                     return (
                         <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab}>
-                            <TabsList>
-                                {detailTabs.map((t) => (
-                                    <TabsTrigger key={t.id} value={t.id}>
-                                        <t.icon className="size-3.5" />
-                                        {t.label}
-                                    </TabsTrigger>
-                                ))}
-                            </TabsList>
+                            <PagedTabsList tabs={detailTabs} value={activeDetailTab} />
                             {detailTabs.map((t) => (
                                 <TabsContent key={t.id} value={t.id} className="pt-3">
                                     <motion.div
