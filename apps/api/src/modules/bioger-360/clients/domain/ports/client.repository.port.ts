@@ -18,6 +18,7 @@ export interface ClientRepositoryPort {
   create(organizationId: string, dto: CreateClient): Promise<Client>;
   findAll(organizationId: string, query: ClientListQuery): Promise<ClientPage>;
   findById(id: string): Promise<Client | null>;
+  findNamesByIds(ids: string[]): Promise<Record<string, string>>;
   findByCode(organizationId: string, code: string): Promise<Client | null>;
   findByDocument(
     organizationId: string,

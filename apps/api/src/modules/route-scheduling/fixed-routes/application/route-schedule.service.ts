@@ -25,6 +25,10 @@ import {
   type RouteExclusionRepositoryPort,
 } from '../domain/ports/route-exclusion.repository.port';
 import { parseServiceDate } from '../domain/parse-service-date';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+} from '../../domain/ports/client-directory.port';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
@@ -56,6 +60,8 @@ export class RouteScheduleService {
     private readonly vehicleAssignmentsService: VehicleAssignmentsService,
     private readonly driversService: DriversService,
     private readonly assignmentNotifications: AssignmentNotificationsService,
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectory: ClientDirectoryPort,
   ) {}
 
   async getSchedule(
@@ -68,7 +74,9 @@ export class RouteScheduleService {
       organizationId,
       date,
     );
-    return { date: date.toISOString().slice(0, 10), services };
+    const day = { date: date.toISOString().slice(0, 10), services };
+    await this.attachClientNames([day]);
+    return day;
   }
 
   async getWeek(
@@ -76,23 +84,44 @@ export class RouteScheduleService {
     weekStartParam: string,
   ): Promise<DaySchedule[]> {
     const start = parseServiceDate(weekStartParam);
-    const days: DaySchedule[] = [];
-
-    for (let i = 0; i < 7; i++) {
+    const dates = Array.from({ length: 7 }, (_, i) => {
       const date = new Date(start);
       date.setUTCDate(date.getUTCDate() + i);
-      await this.materializeForDate(organizationId, date);
-      const services = await this.scheduledServiceRepository.findByDate(
-        organizationId,
-        date,
-      );
-      days.push({
-        date: date.toISOString().slice(0, 10),
-        services,
-      });
-    }
+      return date;
+    });
 
+    const days: DaySchedule[] = await Promise.all(
+      dates.map(async (date) => {
+        await this.materializeForDate(organizationId, date);
+        const services = await this.scheduledServiceRepository.findByDate(
+          organizationId,
+          date,
+        );
+        return { date: date.toISOString().slice(0, 10), services };
+      }),
+    );
+
+    await this.attachClientNames(days);
     return days;
+  }
+
+  private async attachClientNames(days: DaySchedule[]) {
+    const clientIds = [
+      ...new Set(
+        days
+          .flatMap((day) => day.services)
+          .map((service) => service.clientId)
+          .filter((id): id is string => !!id),
+      ),
+    ];
+    if (clientIds.length === 0) return;
+    const names = await this.clientDirectory.findClientNames(clientIds);
+    for (const day of days) {
+      for (const service of day.services) {
+        const name = service.clientId ? names[service.clientId] : undefined;
+        if (name) service.clientName = name;
+      }
+    }
   }
 
   async materializeForDate(organizationId: string, date: Date) {

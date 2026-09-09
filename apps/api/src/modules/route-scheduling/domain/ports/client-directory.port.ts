@@ -6,4 +6,6 @@ export const CLIENT_DIRECTORY_PORT = Symbol('CLIENT_DIRECTORY_PORT');
  */
 export interface ClientDirectoryPort {
   findClientName(clientId: string): Promise<string | null>;
+  /** Carga por lotes, para evitar N+1 al etiquetar servicios. */
+  findClientNames(clientIds: string[]): Promise<Record<string, string>>;
 }
