@@ -11,6 +11,7 @@ import { usePermissions } from '../lib/permissions';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
+import { TruncatedText } from '../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
 import { ClientAccountStatement } from '../components/ClientAccountStatement';
@@ -156,19 +157,22 @@ function ClientsPage() {
                 header: 'Código',
                 meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
-                    <span className="font-mono text-xs">{row.original.code}</span>
+                    <TruncatedText
+                        value={row.original.code}
+                        width="max-w-40"
+                        className="font-mono text-xs"
+                    />
                 ),
             },
             {
                 accessorKey: 'document',
                 header: 'Documento',
                 cell: ({ row }) => (
-                    <span
-                        className="block max-w-40 truncate font-mono text-xs"
-                        title={row.original.document}
-                    >
-                        {row.original.document}
-                    </span>
+                    <TruncatedText
+                        value={row.original.document}
+                        width="max-w-40"
+                        className="font-mono text-xs"
+                    />
                 ),
             },
             {
@@ -176,9 +180,7 @@ function ClientsPage() {
                 header: 'Nombre',
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
-                    <span className="block max-w-55 truncate" title={row.original.name}>
-                        {row.original.name}
-                    </span>
+                    <TruncatedText value={row.original.name} width="max-w-55" />
                 ),
             },
             {
@@ -189,12 +191,11 @@ function ClientsPage() {
                         ? (memberNameById.get(row.original.idAssignedMember) ?? '—')
                         : '—';
                     return (
-                        <span
-                            className="block max-w-45 truncate text-muted-foreground"
-                            title={name}
-                        >
-                            {name}
-                        </span>
+                        <TruncatedText
+                            value={name}
+                            width="max-w-45"
+                            className="text-muted-foreground"
+                        />
                     );
                 },
             },

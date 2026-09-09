@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
+import { TruncatedText } from '../components/truncated-text';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
@@ -306,18 +307,33 @@ function DriversPage() {
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                     {drivers.map((driver) => (
                                         <MotionTableRow variants={rowFade} key={driver.id}>
-                                            <TableCell>{driver.name}</TableCell>
-                                            <TableCell className="font-mono text-xs text-muted-foreground">
-                                                {driver.typeDocument} {driver.numberDocument}
+                                            <TableCell>
+                                                <TruncatedText value={driver.name} width="max-w-48" />
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {driver.email}
-                                                {driver.phone ? ` · ${driver.phone}` : ''}
+                                            <TableCell>
+                                                <TruncatedText
+                                                    value={`${driver.typeDocument} ${driver.numberDocument}`}
+                                                    width="max-w-40"
+                                                    className="font-mono text-xs text-muted-foreground"
+                                                />
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {driver.companyId
-                                                    ? (companyNameById.get(driver.companyId) ?? '—')
-                                                    : '—'}
+                                            <TableCell>
+                                                <TruncatedText
+                                                    value={`${driver.email}${driver.phone ? ` · ${driver.phone}` : ''}`}
+                                                    width="max-w-56"
+                                                    className="text-muted-foreground"
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <TruncatedText
+                                                    value={
+                                                        driver.companyId
+                                                            ? companyNameById.get(driver.companyId)
+                                                            : null
+                                                    }
+                                                    width="max-w-45"
+                                                    className="text-muted-foreground"
+                                                />
                                             </TableCell>
                                             <TableCell>{renderDriverStatus(driver)}</TableCell>
                                             <TableCell className="text-right">{renderDriverActions(driver)}</TableCell>
@@ -420,20 +436,40 @@ function DriversPage() {
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                     {crewMembers.map((member) => (
                                         <MotionTableRow variants={rowFade} key={member.id}>
-                                            <TableCell>{member.name}</TableCell>
-                                            <TableCell className="font-mono text-xs text-muted-foreground">
-                                                {member.documentNumber}
+                                            <TableCell>
+                                                <TruncatedText value={member.name} width="max-w-48" />
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {member.role ?? '—'}
+                                            <TableCell>
+                                                <TruncatedText
+                                                    value={member.documentNumber}
+                                                    width="max-w-40"
+                                                    className="font-mono text-xs text-muted-foreground"
+                                                />
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {member.email ?? '—'}
+                                            <TableCell>
+                                                <TruncatedText
+                                                    value={member.role}
+                                                    width="max-w-32"
+                                                    className="text-muted-foreground"
+                                                />
                                             </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {member.driverId
-                                                    ? (driverNameById.get(member.driverId) ?? '—')
-                                                    : 'Sin asignar'}
+                                            <TableCell>
+                                                <TruncatedText
+                                                    value={member.email}
+                                                    width="max-w-56"
+                                                    className="text-muted-foreground"
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <TruncatedText
+                                                    value={
+                                                        member.driverId
+                                                            ? (driverNameById.get(member.driverId) ?? '—')
+                                                            : 'Sin asignar'
+                                                    }
+                                                    width="max-w-45"
+                                                    className="text-muted-foreground"
+                                                />
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 {renderCrewMemberActions(member)}

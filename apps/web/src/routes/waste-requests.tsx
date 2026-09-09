@@ -51,6 +51,7 @@ import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-
 import { useVehicles } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
+import { TruncatedText } from '../components/truncated-text';
 const PickupRequestsMap = lazy(() =>
     import('../components/PickupRequestsMap').then((m) => ({ default: m.PickupRequestsMap })),
 );
@@ -948,7 +949,11 @@ function WasteRequestsTable({
                 header: 'ID Solicitud',
                 meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
-                    <span className="font-mono text-xs">{row.original.folio}</span>
+                    <TruncatedText
+                        value={row.original.folio}
+                        width="max-w-40"
+                        className="font-mono text-xs"
+                    />
                 ),
             },
             {
@@ -973,50 +978,66 @@ function WasteRequestsTable({
                 header: 'Solicitante / Razón social',
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
-                    <span className="block max-w-55 truncate font-medium" title={row.original.requesterName}>
-                        {row.original.requesterName}
-                    </span>
+                    <TruncatedText
+                        value={row.original.requesterName}
+                        width="max-w-55"
+                        className="font-medium"
+                    />
                 ),
             },
             {
                 id: 'document',
                 header: 'Documento',
                 cell: ({ row }) => (
-                    <span className="font-mono text-xs text-muted-foreground">
-                        {documentValue(row.original)}
-                    </span>
+                    <TruncatedText
+                        value={documentValue(row.original)}
+                        width="max-w-40"
+                        className="font-mono text-xs text-muted-foreground"
+                    />
                 ),
             },
             {
                 id: 'wasteTypes',
                 header: 'Tipo de residuo',
                 cell: ({ row }) => (
-                    <span className="text-muted-foreground">{wasteTypesName(row.original)}</span>
+                    <TruncatedText
+                        value={wasteTypesName(row.original)}
+                        width="max-w-45"
+                        className="text-muted-foreground"
+                    />
                 ),
             },
             {
                 id: 'quantities',
                 header: 'Cantidad',
                 cell: ({ row }) => (
-                    <span className="text-muted-foreground">{quantitiesText(row.original)}</span>
+                    <TruncatedText
+                        value={quantitiesText(row.original)}
+                        width="max-w-32"
+                        className="text-muted-foreground"
+                    />
                 ),
             },
             {
                 id: 'pickupFrequency',
                 header: 'Frecuencia',
                 cell: ({ row }) => (
-                    <span className="text-muted-foreground">
-                        {pickupFrequencyName(row.original.pickupFrequencyId)}
-                    </span>
+                    <TruncatedText
+                        value={pickupFrequencyName(row.original.pickupFrequencyId)}
+                        width="max-w-45"
+                        className="text-muted-foreground"
+                    />
                 ),
             },
             {
                 id: 'assignedMember',
                 header: 'Comercial',
                 cell: ({ row }) => (
-                    <span className="text-muted-foreground">
-                        {row.original.assignedMember?.user.name ?? '—'}
-                    </span>
+                    <TruncatedText
+                        value={row.original.assignedMember?.user.name}
+                        width="max-w-45"
+                        className="text-muted-foreground"
+                    />
                 ),
             },
             {

@@ -24,7 +24,7 @@ export default defineConfig(() => ({
       generatedRouteTree: './src/routeTree.gen.ts',
     }),
     react(),
-    babel({ presets: [reactCompilerPreset()] }),
+    { ...babel({ presets: [reactCompilerPreset()] }), apply: 'build' },
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
@@ -117,7 +117,7 @@ export default defineConfig(() => ({
         ],
       },
       devOptions: {
-        enabled: true,
+        enabled: process.env.VITE_PWA_DEV === 'true',
         type: 'module',
         navigateFallbackAllowlist: [/^\/$/],
       },
