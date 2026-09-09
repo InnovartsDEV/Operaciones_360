@@ -1,11 +1,13 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate, redirect } from '@tanstack/react-router';
 import { Factory } from 'lucide-react';
 import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { DisposalSiteForm } from '../components/forms/DisposalSiteForm';
+import { isBrowserOffline } from '../lib/offline';
 
 export const Route = createFileRoute('/disposal-sites_/new')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/disposal-sites' });
         await requirePermission(context.queryClient, 'disposalSite', 'create');
     },
     component: NewDisposalSitePage,

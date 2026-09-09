@@ -17,6 +17,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const scalesQueryKey = ['scales'] as const;
 
@@ -37,6 +38,7 @@ export function ScaleForm({
     disposalSites?: DisposalSite[];
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateScale>(
         scale
@@ -155,7 +157,7 @@ export function ScaleForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !form.disposalSiteId}>
+                    <Button type="submit" disabled={save.isPending || !form.disposalSiteId || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

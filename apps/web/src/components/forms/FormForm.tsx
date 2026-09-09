@@ -9,12 +9,14 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const formsQueryKey = ['forms'] as const;
 
 const emptyForm: CreateForm = { code: '', name: '', description: '' };
 
 export function FormForm({ form: existingForm, onDone }: { form?: Form; onDone: () => void }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateForm>(
         existingForm
@@ -96,7 +98,7 @@ export function FormForm({ form: existingForm, onDone }: { form?: Form; onDone: 
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

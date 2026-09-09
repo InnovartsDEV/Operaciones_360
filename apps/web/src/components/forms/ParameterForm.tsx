@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 const ALLOWED_FORMAT_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx';
 const NO_DEFAULT_UNIT = '__none__';
@@ -69,6 +70,7 @@ export function ParameterForm({
     defaultParameterTypeId?: string;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<ParameterFormValues>(
         parameter
@@ -419,7 +421,7 @@ export function ParameterForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || uploadFile.isPending}>
+                    <Button type="submit" disabled={save.isPending || uploadFile.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

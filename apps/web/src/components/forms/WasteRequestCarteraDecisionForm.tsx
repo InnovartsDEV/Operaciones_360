@@ -10,6 +10,7 @@ import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function WasteRequestCarteraDecisionForm({
     wasteRequest,
@@ -20,6 +21,7 @@ export function WasteRequestCarteraDecisionForm({
     decision: CarteraDecision['decision'];
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [reason, setReason] = useState('');
 
@@ -91,7 +93,7 @@ export function WasteRequestCarteraDecisionForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !reason.trim()}>
+                    <Button type="submit" disabled={save.isPending || !reason.trim() || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Confirmar'}
                     </Button>
                 </DialogFooter>

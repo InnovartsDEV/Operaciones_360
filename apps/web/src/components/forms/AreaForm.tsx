@@ -17,6 +17,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const areasQueryKey = ['areas'] as const;
 
@@ -31,6 +32,7 @@ export function AreaForm({
     areas?: Area[];
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateArea>(
         area
@@ -147,7 +149,7 @@ export function AreaForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

@@ -11,6 +11,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const clientsQueryKey = ['clients'] as const;
 
@@ -83,6 +84,7 @@ export function ClientForm({
     members?: Member[];
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateClient>(client ? toForm(client) : emptyForm);
 
@@ -368,7 +370,7 @@ export function ClientForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

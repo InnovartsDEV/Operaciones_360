@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../components/ui/table';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 
 export const Route = createFileRoute('/reports')({
     beforeLoad: async ({ context }) => {
@@ -77,11 +78,13 @@ function ReportsPage() {
             )}
 
             {isPending && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                        <Skeleton key={i} className="h-24 w-full" />
-                    ))}
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {Array.from({ length: 4 }).map((_, i) => (
+                            <Skeleton key={i} className="h-24 w-full" />
+                        ))}
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {data && (

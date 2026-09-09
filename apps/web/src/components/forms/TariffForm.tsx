@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { treatmentsQueryKey } from './TreatmentForm';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const tariffsQueryKey = ['tariffs'] as const;
 
@@ -43,6 +44,7 @@ function toForm(tariff: Tariff): CreateTariff {
 }
 
 export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => void }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateTariff>(tariff ? toForm(tariff) : emptyForm);
 
@@ -232,7 +234,7 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

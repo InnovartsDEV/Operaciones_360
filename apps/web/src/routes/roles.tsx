@@ -23,6 +23,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/roles')({
     beforeLoad: async ({ context }) => {
@@ -87,6 +89,7 @@ function buildPermissionMatrix(roles: Role[] | undefined): PermissionMatrixRow[]
 function RolesPage() {
     const queryClient = useQueryClient();
     const { can, isSuperAdmin } = usePermissions();
+    const isOnline = useOnlineStatus();
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const organizationId = activeOrganization?.id;
     const {
@@ -186,7 +189,7 @@ function RolesPage() {
                     </p>
                 </div>
                 {can('ac', 'create') && (
-                    <Button onClick={() => setShowForm(true)}>
+                    <Button disabled={!isOnline} onClick={() => setShowForm(true)}>
                         <Plus />
                         Crear rol
                     </Button>
@@ -238,11 +241,13 @@ function RolesPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && !error && (

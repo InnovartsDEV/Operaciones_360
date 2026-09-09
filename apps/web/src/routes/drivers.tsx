@@ -31,6 +31,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/drivers')({
     beforeLoad: async ({ context }) => {
@@ -42,6 +44,7 @@ export const Route = createFileRoute('/drivers')({
 function DriversPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const {
         data: drivers,
         isPending,
@@ -216,13 +219,13 @@ function DriversPage() {
                         </TabsList>
                         {tab === 'conductores'
                             ? can('driver', 'create') && (
-                                  <Button onClick={startCreate}>
+                                  <Button disabled={!isOnline} onClick={startCreate}>
                                       <Plus />
                                       Crear conductor
                                   </Button>
                               )
                             : can('driver', 'create') && (
-                                  <Button onClick={startCreateCrewMember}>
+                                  <Button disabled={!isOnline} onClick={startCreateCrewMember}>
                                       <Plus />
                                       Crear miembro
                                   </Button>
@@ -252,11 +255,13 @@ function DriversPage() {
                     )}
 
                     {isPending && (
-                        <div className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
+                        <OfflineOrSkeleton>
+                            <div className="flex flex-col gap-2">
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                        </OfflineOrSkeleton>
                     )}
 
                     {!isPending && (!drivers || drivers.length === 0) && (

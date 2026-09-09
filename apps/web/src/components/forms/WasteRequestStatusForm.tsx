@@ -23,6 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function WasteRequestStatusForm({
     wasteRequest,
@@ -31,6 +32,7 @@ export function WasteRequestStatusForm({
     wasteRequest: WasteRequest;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [status, setStatus] = useState<WasteRequestStatus | ''>('');
     const [reason, setReason] = useState('');
@@ -129,6 +131,7 @@ export function WasteRequestStatusForm({
                         disabled={
                             !status ||
                             save.isPending ||
+                            !isOnline ||
                             (reasonRequired && !reason.trim())
                         }
                     >

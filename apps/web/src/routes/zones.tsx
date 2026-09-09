@@ -31,6 +31,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/zones')({
     beforeLoad: async ({ context }) => {
@@ -42,6 +44,7 @@ export const Route = createFileRoute('/zones')({
 function ZonesPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const {
         data: zones,
         isPending,
@@ -144,7 +147,7 @@ function ZonesPage() {
                             <TabsTrigger value="hierarchy">Jerarquía</TabsTrigger>
                         </TabsList>
                         {can('zone', 'create') && (
-                            <Button onClick={startCreate}>
+                            <Button disabled={!isOnline} onClick={startCreate}>
                                 <Plus />
                                 Crear zona
                             </Button>
@@ -170,11 +173,13 @@ function ZonesPage() {
                 )}
 
                 {isPending && (
-                    <div className="flex flex-col gap-2">
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-10 w-full" />
-                    </div>
+                    <OfflineOrSkeleton>
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    </OfflineOrSkeleton>
                 )}
 
                 {!isPending && (!zones || zones.length === 0) && (

@@ -1,6 +1,8 @@
 import { CloudOff, RefreshCw } from 'lucide-react';
+import { useRouterState } from '@tanstack/react-router';
 import { useOnlineStatus } from '../../hooks/use-online-status';
-import { usePendingMutationCount } from '../../hooks/use-pending-mutations';
+import { usePendingMutationCount, usePendingMutationSync } from '../../hooks/use-pending-mutations';
+import { isOfflineCapablePath } from '../../lib/offline';
 import { cn } from '../../lib/utils';
 
 function plural(count: number, singular: string, pluralForm: string) {
@@ -10,7 +12,12 @@ function plural(count: number, singular: string, pluralForm: string) {
 export function OfflineBanner() {
     const online = useOnlineStatus();
     const pending = usePendingMutationCount();
+    const pathname = useRouterState({ select: (state) => state.location.pathname });
+    usePendingMutationSync();
+
     if (online && pending === 0) return null;
+
+    const offlineCapable = isOfflineCapablePath(pathname);
 
     return (
         <div
@@ -23,12 +30,14 @@ export function OfflineBanner() {
             {online ? (
                 <RefreshCw className="size-4 animate-spin text-primary" />
             ) : (
-                <CloudOff className="size-4 text-amber-600" />
+                <CloudOff className="size-4 shrink-0 text-amber-600" />
             )}
             <span className="flex-1">
                 {online
                     ? `Sincronizando ${pending} ${plural(pending, 'cambio pendiente', 'cambios pendientes')}…`
-                    : 'Sin conexión. Mostrando datos guardados.'}
+                    : offlineCapable
+                      ? 'Sin conexión. Mostrando los datos guardados.'
+                      : 'Sin conexión. Esta página necesita internet; los cambios no se guardarán.'}
                 {!online && pending > 0 && (
                     <span className="font-medium">
                         {' '}

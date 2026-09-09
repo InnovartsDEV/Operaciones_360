@@ -11,6 +11,7 @@ import { CurrencyInput } from '../CurrencyInput';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function WasteRequestQuoteForm({
     wasteRequest,
@@ -19,6 +20,7 @@ export function WasteRequestQuoteForm({
     wasteRequest: WasteRequest;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [value, setValue] = useState<number | null>(wasteRequest.tariffValue);
     const [observations, setObservations] = useState('');
@@ -99,7 +101,7 @@ export function WasteRequestQuoteForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isValueValid}>
+                    <Button type="submit" disabled={save.isPending || !isValueValid || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Confirmar'}
                     </Button>
                 </DialogFooter>

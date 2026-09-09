@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { UpdateWasteRequestNotificationSettings } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
@@ -12,9 +12,12 @@ import {
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { isBrowserOffline } from '../lib/offline';
 
 export const Route = createFileRoute('/waste-requests_/settings')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/waste-requests' });
         await requirePermission(context.queryClient, 'wasteRequest', 'manageNotificationSettings');
     },
     component: WasteRequestNotificationSettingsPage,
@@ -61,10 +64,12 @@ function WasteRequestNotificationSettingsPage() {
                         )}
 
                         {isPending && (
-                            <div className="flex flex-col gap-2">
-                                <Skeleton className="h-20 w-full" />
-                                <Skeleton className="h-20 w-full" />
-                            </div>
+                            <OfflineOrSkeleton>
+                                <div className="flex flex-col gap-2">
+                                    <Skeleton className="h-20 w-full" />
+                                    <Skeleton className="h-20 w-full" />
+                                </div>
+                            </OfflineOrSkeleton>
                         )}
 
                         {settings && <WasteRequestNotificationSettingsForm settings={settings} />}

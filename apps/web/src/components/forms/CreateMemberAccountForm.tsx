@@ -10,6 +10,7 @@ import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function CreateMemberAccountForm({
     roles,
@@ -18,6 +19,7 @@ export function CreateMemberAccountForm({
     roles: Role[] | undefined;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [name, setName] = useState('');
     const [username, setUsername] = useState('');
@@ -118,7 +120,7 @@ export function CreateMemberAccountForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={createAccount.isPending}>
+                    <Button type="submit" disabled={createAccount.isPending || !isOnline}>
                         {createAccount.isPending ? 'Creando…' : 'Crear cuenta'}
                     </Button>
                 </div>

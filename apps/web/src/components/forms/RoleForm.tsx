@@ -12,6 +12,7 @@ import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const RESOURCE_LABELS: Record<string, string> = {
     member: 'Miembros',
@@ -71,6 +72,7 @@ function emptyPermissions(): Record<string, string[]> {
 }
 
 export function RoleForm({ onDone, role }: { onDone: () => void; role?: Role | null }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const isEdit = !!role;
     const isBuiltIn = isEdit && !role.isCustom;
@@ -188,7 +190,7 @@ export function RoleForm({ onDone, role }: { onDone: () => void; role?: Role | n
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={saveRole.isPending || !roleName.trim()}>
+                    <Button type="submit" disabled={saveRole.isPending || !roleName.trim() || !isOnline}>
                         {saveRole.isPending ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Crear rol'}
                     </Button>
                 </div>

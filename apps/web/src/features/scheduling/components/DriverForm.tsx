@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
+import { useOnlineStatus } from '../../../hooks/use-online-status';
 
 const documentTypeOptions = [
     { value: 'CC', label: 'Cédula de ciudadanía' },
@@ -37,6 +38,7 @@ export function DriverForm({
     companies?: TransportationCompany[];
     onDone: (driver?: Driver) => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateDriver>(
         driver
@@ -170,7 +172,7 @@ export function DriverForm({
                     <Button type="button" variant="ghost" onClick={() => onDone()}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

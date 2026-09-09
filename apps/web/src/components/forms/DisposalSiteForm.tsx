@@ -10,6 +10,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const disposalSitesQueryKey = ['disposal-sites'] as const;
 
@@ -25,6 +26,7 @@ const emptyForm: CreateDisposalSite = {
 };
 
 export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone: () => void }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateDisposalSite>(
         site
@@ -139,7 +141,7 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancelar
                 </Button>
-                <Button type="submit" disabled={save.isPending}>
+                <Button type="submit" disabled={save.isPending || !isOnline}>
                     {save.isPending ? 'Guardando…' : 'Guardar'}
                 </Button>
             </div>

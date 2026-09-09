@@ -6,7 +6,7 @@ import { addDays, format, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AlertCircle, ArrowRightLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../lib/api-client';
+import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
@@ -34,8 +34,8 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { cn } from '../lib/utils';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useOnlineStatus } from '../hooks/use-online-status';
-import { OfflineBanner } from '../components/pwa/OfflineBanner';
 import { InstallBanner } from '../components/pwa/InstallBanner';
+import { OfflineEmptyState } from '../components/pwa/OfflineEmptyState';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
@@ -91,7 +91,8 @@ function RouteSchedulePage() {
         [vehicles],
     );
 
-    const { data: week, isPending, error } = useRouteScheduleWeek(weekStartIso);
+    const { data: week, isPending, error, refetch: refetchWeek } = useRouteScheduleWeek(weekStartIso);
+    const showOfflineEmptyState = !isOnline && isPending && !week;
 
     useEffect(() => {
         // solo tras cargar la semana visible, para no competir con ella
@@ -263,7 +264,6 @@ function RouteSchedulePage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Programación' }]}>
-            <OfflineBanner />
             <InstallBanner />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -302,13 +302,20 @@ function RouteSchedulePage() {
                 </div>
             </div>
 
-            {error && (
+            {error && !isOfflineError(error) && (
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
                         {(error as ApiError).message ?? 'No se pudo cargar la programación.'}
                     </AlertDescription>
                 </Alert>
+            )}
+
+            {showOfflineEmptyState && (
+                <OfflineEmptyState
+                    message="No hay programación guardada para esta semana. Conéctate a internet para cargarla."
+                    onRetry={() => void refetchWeek()}
+                />
             )}
 
             {!isPending && vehicleSummaries.length > 0 && (
@@ -354,7 +361,7 @@ function RouteSchedulePage() {
                 </div>
             )}
 
-            {isPending && (
+            {isPending && !showOfflineEmptyState && (
                 <div className="grid grid-cols-1 gap-2 lg:grid-cols-7">
                     {Array.from({ length: isCompactWeek ? 1 : 7 }).map((_, i) => (
                         <Skeleton key={i} className="h-96 w-full" />

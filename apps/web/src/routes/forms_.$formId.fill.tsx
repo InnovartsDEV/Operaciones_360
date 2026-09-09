@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Form, FormVersion } from '@repo/shared';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -11,11 +11,14 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Button } from '../components/ui/button';
 import { FormRenderer } from '../components/form-renderer/FormRenderer';
 import { formsQueryKey } from '../components/forms/FormForm';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { isBrowserOffline } from '../lib/offline';
 
 type FormDetail = Form & { publishedVersion: FormVersion | null };
 
 export const Route = createFileRoute('/forms_/$formId/fill')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/forms' });
         await requirePermission(context.queryClient, 'formSubmission', 'create');
     },
     component: FormFillPage,
@@ -46,10 +49,12 @@ function FormFillPage() {
         >
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
                 {isPending && (
-                    <div className="flex flex-col gap-2">
-                        <Skeleton className="h-10 w-full" />
-                        <Skeleton className="h-32 w-full" />
-                    </div>
+                    <OfflineOrSkeleton>
+                        <div className="flex flex-col gap-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-32 w-full" />
+                        </div>
+                    </OfflineOrSkeleton>
                 )}
 
                 {!!error && (

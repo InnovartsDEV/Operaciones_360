@@ -13,6 +13,7 @@ import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '.
 import { DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { formsQueryKey } from '../components/forms/FormForm';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 
 type FormDetail = Form & { editingVersion: FormVersion | null };
 
@@ -101,10 +102,12 @@ function FormSubmissionsPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!submissions || submissions.length === 0) && (

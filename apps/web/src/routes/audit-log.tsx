@@ -24,6 +24,7 @@ import {
     auditDisplayName,
     entityLabel,
 } from '../lib/audit-log';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 
 export const Route = createFileRoute('/audit-log')({
     beforeLoad: async ({ context }) => {
@@ -109,11 +110,13 @@ function AuditLogPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!data || data.items.length === 0) && (

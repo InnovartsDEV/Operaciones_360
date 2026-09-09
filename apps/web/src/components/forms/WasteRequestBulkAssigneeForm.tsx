@@ -18,6 +18,7 @@ import {
     CommandItem,
     CommandList,
 } from '../ui/command';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function WasteRequestBulkAssigneeForm({
     wasteRequestIds,
@@ -28,6 +29,7 @@ export function WasteRequestBulkAssigneeForm({
     members: Member[];
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [memberId, setMemberId] = useState<string>('');
     const [open, setOpen] = useState(false);
@@ -141,7 +143,7 @@ export function WasteRequestBulkAssigneeForm({
                         <Button type="button" variant="ghost" onClick={onDone}>
                             Cancelar
                         </Button>
-                        <Button type="submit" disabled={save.isPending || !memberId}>
+                        <Button type="submit" disabled={save.isPending || !memberId || !isOnline}>
                             {save.isPending ? 'Guardando…' : 'Asignar'}
                         </Button>
                     </div>

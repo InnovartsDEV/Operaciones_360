@@ -29,6 +29,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/tariffs')({
     beforeLoad: async ({ context }) => {
@@ -60,6 +62,7 @@ const currencyFormatter = new Intl.NumberFormat('es-CO', {
 function TariffsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
 
     const { data, isPending, error } = useQuery({
         queryKey: tariffsQueryKey,
@@ -219,7 +222,7 @@ function TariffsPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Tarifas</h1>
                 {can('tariff', 'create') && (
-                    <Button onClick={startCreate}>
+                    <Button disabled={!isOnline} onClick={startCreate}>
                         <Plus />
                         Crear tarifa
                     </Button>
@@ -242,11 +245,13 @@ function TariffsPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!tariffs || tariffs.length === 0) && (

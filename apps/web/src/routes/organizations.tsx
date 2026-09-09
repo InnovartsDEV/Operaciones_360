@@ -5,6 +5,7 @@ import { AlertCircle, Plus } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { switchOrganization } from '../lib/organization';
 import { usePermissions } from '../lib/permissions';
+import { useOnlineStatus } from '../hooks/use-online-status';
 import { requireStaffSession } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { OrganizationForm } from '../components/forms/OrganizationForm';
@@ -30,6 +31,7 @@ function OrganizationsPage() {
     const queryClient = useQueryClient();
     const router = useRouter();
     const { isSuperAdmin } = usePermissions();
+    const isOnline = useOnlineStatus();
     const { data: organizations, isPending: organizationsLoading } = authClient.useListOrganizations();
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const [showForm, setShowForm] = useState(false);
@@ -45,7 +47,7 @@ function OrganizationsPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Organizaciones</h1>
                 {isSuperAdmin && (
-                    <Button onClick={() => setShowForm(true)}>
+                    <Button disabled={!isOnline} onClick={() => setShowForm(true)}>
                         <Plus />
                         Crear organización
                     </Button>

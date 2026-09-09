@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { DisposalSite } from '@repo/shared';
 import { AlertCircle, Factory } from 'lucide-react';
@@ -8,9 +8,12 @@ import { AppLayout } from '../components/AppLayout';
 import { DisposalSiteForm, disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { isBrowserOffline } from '../lib/offline';
 
 export const Route = createFileRoute('/disposal-sites_/$disposalSiteId/edit')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/disposal-sites' });
         await requirePermission(context.queryClient, 'disposalSite', 'update');
     },
     component: EditDisposalSitePage,
@@ -52,11 +55,13 @@ function EditDisposalSitePage() {
 
                 <div className="mt-6">
                     {isPending && (
-                        <div className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-32 w-full" />
-                        </div>
+                        <OfflineOrSkeleton>
+                            <div className="flex flex-col gap-2">
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-32 w-full" />
+                            </div>
+                        </OfflineOrSkeleton>
                     )}
                     {!!error && (
                         <Alert variant="destructive">

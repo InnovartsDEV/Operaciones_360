@@ -9,6 +9,7 @@ import { SystemSettingsForm, systemSettingsQueryKey } from '../components/forms/
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 
 export const Route = createFileRoute('/system-settings')({
     beforeLoad: async ({ context }) => {
@@ -48,10 +49,12 @@ function SystemSettingsPage() {
                         )}
 
                         {isPending && (
-                            <div className="flex flex-col gap-2">
-                                <Skeleton className="h-10 w-full" />
-                                <Skeleton className="h-10 w-full" />
-                            </div>
+                            <OfflineOrSkeleton>
+                                <div className="flex flex-col gap-2">
+                                    <Skeleton className="h-10 w-full" />
+                                    <Skeleton className="h-10 w-full" />
+                                </div>
+                            </OfflineOrSkeleton>
                         )}
 
                         {settings && <SystemSettingsForm settings={settings} />}

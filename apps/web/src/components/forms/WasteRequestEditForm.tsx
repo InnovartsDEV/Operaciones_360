@@ -24,6 +24,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { Skeleton } from '../ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { getWasteRequestStepErrors } from '../waste-request-wizard/waste-request-validation';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 type EditStepId = 'requester' | 'documents' | 'wasteDetail' | 'authorizations';
 
@@ -114,6 +115,7 @@ export function WasteRequestEditForm({
     onDone: () => void;
     chrome?: 'standalone' | 'dialog';
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [stepIndex, setStepIndex] = useState(0);
     const [form, setForm] = useState<CreateWasteRequest>(() =>
@@ -324,7 +326,7 @@ export function WasteRequestEditForm({
                 </Button>
             )}
             {isLastStep ? (
-                <Button onClick={handleSubmit} disabled={update.isPending}>
+                <Button onClick={handleSubmit} disabled={update.isPending || !isOnline}>
                     {update.isPending ? 'Guardando…' : 'Guardar cambios'}
                 </Button>
             ) : (

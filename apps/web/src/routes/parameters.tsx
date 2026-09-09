@@ -33,6 +33,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/parameters')({
     beforeLoad: async ({ context }) => {
@@ -50,6 +51,7 @@ function parametersQueryKey(parameterTypeId: string) {
 function ParametersPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const [filterTypeId, setFilterTypeId] = useState('');
 
     const {
@@ -238,7 +240,7 @@ function ParametersPage() {
                             </Select>
                         </div>
                         {can('parameter', 'create') && (
-                            <Button onClick={startParameterCreate}>
+                            <Button disabled={!isOnline} onClick={startParameterCreate}>
                                 <Plus />
                                 Crear parámetro
                             </Button>
@@ -365,7 +367,7 @@ function ParametersPage() {
                             Los tipos definen la estructura de los parámetros que los usan.
                         </p>
                         {can('parameterType', 'create') && (
-                            <Button onClick={startTypeCreate}>
+                            <Button disabled={!isOnline} onClick={startTypeCreate}>
                                 <Plus />
                                 Crear tipo
                             </Button>

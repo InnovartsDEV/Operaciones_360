@@ -47,6 +47,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { useOnlineStatus } from '../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import { useVehicles } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
@@ -201,6 +202,7 @@ function buildExportPath(search: string, statusFilter: StatusFilterValue) {
 
 function WasteRequestsPage() {
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const [tab, setTab] = useState<'tablero' | 'listado' | 'mapa'>('listado');
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState<StatusFilterValue>(STATUS_FILTER_ALL);
@@ -339,33 +341,50 @@ function WasteRequestsPage() {
                             </DropdownMenuContent>
                         </DropdownMenu>
                     )}
-                    {can('wasteRequest', 'export') && (
-                        <Button variant="outline" size="sm" asChild>
-                            <a
-                                href={buildExportPath(search, statusFilter)}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
+                    {can('wasteRequest', 'export') &&
+                        (isOnline ? (
+                            <Button variant="outline" size="sm" asChild>
+                                <a
+                                    href={buildExportPath(search, statusFilter)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    <Download />
+                                    Exportar CSV
+                                </a>
+                            </Button>
+                        ) : (
+                            <Button variant="outline" size="sm" disabled>
                                 <Download />
                                 Exportar CSV
-                            </a>
-                        </Button>
-                    )}
-                    {can('wasteRequest', 'manageNotificationSettings') && (
-                        <Button variant="outline" size="icon" asChild>
-                            <Link to="/waste-requests/settings" aria-label="Configuración de notificaciones">
+                            </Button>
+                        ))}
+                    {can('wasteRequest', 'manageNotificationSettings') &&
+                        (isOnline ? (
+                            <Button variant="outline" size="icon" asChild>
+                                <Link to="/waste-requests/settings" aria-label="Configuración de notificaciones">
+                                    <Settings />
+                                </Link>
+                            </Button>
+                        ) : (
+                            <Button variant="outline" size="icon" disabled aria-label="Configuración de notificaciones">
                                 <Settings />
-                            </Link>
-                        </Button>
-                    )}
-                    {can('wasteRequest', 'create') && (
-                        <Button asChild>
-                            <Link to="/waste-requests/new">
+                            </Button>
+                        ))}
+                    {can('wasteRequest', 'create') &&
+                        (isOnline ? (
+                            <Button asChild>
+                                <Link to="/waste-requests/new">
+                                    <Plus />
+                                    Nueva solicitud
+                                </Link>
+                            </Button>
+                        ) : (
+                            <Button disabled>
                                 <Plus />
                                 Nueva solicitud
-                            </Link>
-                        </Button>
-                    )}
+                            </Button>
+                        ))}
                 </div>
             </div>
 

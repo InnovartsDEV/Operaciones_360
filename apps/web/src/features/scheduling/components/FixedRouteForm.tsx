@@ -28,6 +28,7 @@ import { useClientReference } from '../integration/client-reference';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
 import { CreateDriverButton } from './CreateDriverButton';
+import { useOnlineStatus } from '../../../hooks/use-online-status';
 
 type ClientsResponse = { items: Client[]; total: number };
 type StopDraft = { clientId: string; lat: number | null; lng: number | null };
@@ -91,6 +92,7 @@ function StopLocationEditor({
 }
 
 export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute; onDone: () => void }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<{
         vehicleId: string;
@@ -513,6 +515,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     type="submit"
                     disabled={
                         save.isPending ||
+                        !isOnline ||
                         !form.vehicleId ||
                         !form.driverId ||
                         form.weekdays.length === 0 ||

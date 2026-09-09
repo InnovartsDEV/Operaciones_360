@@ -33,6 +33,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/members')({
     beforeLoad: async ({ context }) => {
@@ -59,6 +61,7 @@ function MembersPage() {
     const { data: activeOrganization } = authClient.useActiveOrganization();
     const { data: session } = authClient.useSession();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const organizationId = activeOrganization?.id;
 
     const {
@@ -218,13 +221,13 @@ function MembersPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {can('member', 'create') && (
-                        <Button variant="outline" onClick={() => setShowAdd(true)}>
+                        <Button disabled={!isOnline} variant="outline" onClick={() => setShowAdd(true)}>
                             <UserPlus />
                             Agregar miembro
                         </Button>
                     )}
                     {can('invitation', 'create') && (
-                        <Button onClick={() => setShowInvite(true)}>
+                        <Button disabled={!isOnline} onClick={() => setShowInvite(true)}>
                             <Mail />
                             Invitar miembro
                         </Button>
@@ -315,11 +318,13 @@ function MembersPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!members || members.length === 0) && (

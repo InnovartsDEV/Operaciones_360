@@ -9,8 +9,10 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function MemberPasswordForm({ member, onDone }: { member: Member; onDone: () => void }) {
+    const isOnline = useOnlineStatus();
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
     const [localError, setLocalError] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function MemberPasswordForm({ member, onDone }: { member: Member; onDone:
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={setMemberPassword.isPending || !password}>
+                    <Button type="submit" disabled={setMemberPassword.isPending || !password || !isOnline}>
                         {setMemberPassword.isPending ? 'Guardando…' : 'Restablecer'}
                     </Button>
                 </div>

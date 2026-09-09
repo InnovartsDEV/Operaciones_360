@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const wasteRequestNotificationSettingsQueryKey = [
     'waste-request-notification-settings',
@@ -25,6 +26,7 @@ export function WasteRequestNotificationSettingsForm({
 }: {
     settings: UpdateWasteRequestNotificationSettings;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [commercialText, setCommercialText] = useState(settings.commercialEmails.join('\n'));
     const [accountingText, setAccountingText] = useState(settings.accountingEmails.join('\n'));
@@ -84,7 +86,7 @@ export function WasteRequestNotificationSettingsForm({
                 <p className="text-xs text-muted-foreground">Uno por línea o separados por coma.</p>
             </div>
             <div className="flex justify-end">
-                <Button type="submit" disabled={save.isPending}>
+                <Button type="submit" disabled={save.isPending || !isOnline}>
                     {save.isPending ? 'Guardando…' : 'Guardar'}
                 </Button>
             </div>

@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { Skeleton } from '../ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 const LOGO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp'];
 const LOGO_MAX_BYTES = 500_000;
@@ -55,6 +56,7 @@ export function OrganizationBrandingForm() {
 }
 
 function BrandEditor({ branding }: { branding: OrganizationBranding }) {
+    const isOnline = useOnlineStatus();
     const invalidateBranding = useInvalidateBranding();
     const [form, setForm] = useState<BrandingForm>(() => toForm(branding));
     const [logoError, setLogoError] = useState<string | null>(null);
@@ -265,7 +267,7 @@ function BrandEditor({ branding }: { branding: OrganizationBranding }) {
                     </p>
 
                     <div className="flex flex-wrap justify-end gap-2">
-                        <Button type="submit" disabled={save.isPending}>
+                        <Button type="submit" disabled={save.isPending || !isOnline}>
                             {save.isPending ? 'Guardando…' : 'Guardar cambios'}
                         </Button>
                     </div>

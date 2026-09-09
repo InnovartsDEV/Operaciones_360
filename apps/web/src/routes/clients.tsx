@@ -33,6 +33,8 @@ import {
 } from '../components/ui/alert-dialog';
 import { Label } from '../components/ui/label';
 import { Input } from '../components/ui/input';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/clients')({
     beforeLoad: async ({ context }) => {
@@ -56,6 +58,7 @@ function buildClientsPath(search: string, limit: number, offset: number) {
 function ClientsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search);
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: CLIENTS_PAGE_SIZE });
@@ -302,7 +305,7 @@ function ClientsPage() {
                         </Button>
                     )}
                     {can('client', 'create') && (
-                        <Button onClick={startCreate}>
+                        <Button disabled={!isOnline} onClick={startCreate}>
                             <Plus />
                             Crear cliente
                         </Button>
@@ -340,11 +343,13 @@ function ClientsPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!clients || clients.length === 0) && (

@@ -9,6 +9,7 @@ import { authClient } from '../lib/auth-client';
 import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
 import { SidebarTree } from './SidebarTree';
+import { OfflineBanner } from './pwa/OfflineBanner';
 import {
     SidebarProvider,
     Sidebar,
@@ -118,6 +119,9 @@ export function AppLayout({
                         </BreadcrumbList>
                     </Breadcrumb>
                 </header>
+                <div className="px-4 pt-4 empty:hidden md:px-6">
+                    <OfflineBanner />
+                </div>
                 <motion.main
                     key={pathname}
                     {...pageFade}

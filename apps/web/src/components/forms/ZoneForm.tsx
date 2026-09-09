@@ -17,6 +17,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const zonesQueryKey = ['zones'] as const;
 
@@ -31,6 +32,7 @@ export function ZoneForm({
     zones?: Zone[];
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateZone>(
         zone
@@ -156,7 +158,7 @@ export function ZoneForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

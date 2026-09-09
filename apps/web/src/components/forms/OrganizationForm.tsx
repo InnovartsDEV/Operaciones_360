@@ -10,6 +10,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 function slugify(value: string) {
     return value
@@ -20,6 +21,7 @@ function slugify(value: string) {
 }
 
 export function OrganizationForm({ onDone }: { onDone: () => void }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const router = useRouter();
     const [name, setName] = useState('');
@@ -70,7 +72,7 @@ export function OrganizationForm({ onDone }: { onDone: () => void }) {
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={createOrganization.isPending || !name.trim()}>
+                    <Button type="submit" disabled={createOrganization.isPending || !name.trim() || !isOnline}>
                         {createOrganization.isPending ? 'Creando…' : 'Crear'}
                     </Button>
                 </div>

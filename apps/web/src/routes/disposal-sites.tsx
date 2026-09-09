@@ -33,6 +33,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/disposal-sites')({
     beforeLoad: async ({ context }) => {
@@ -45,6 +47,7 @@ function DisposalSitesPage() {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const {
         data: sites,
         isPending,
@@ -197,7 +200,7 @@ function DisposalSitesPage() {
                             <TabsTrigger value="cards">Tarjetas</TabsTrigger>
                         </TabsList>
                         {can('disposalSite', 'create') && (
-                            <Button onClick={() => navigate({ to: '/disposal-sites/new' })}>
+                            <Button disabled={!isOnline} onClick={() => navigate({ to: '/disposal-sites/new' })}>
                                 <Plus />
                                 Crear sitio
                             </Button>
@@ -224,11 +227,13 @@ function DisposalSitesPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!sites || sites.length === 0) && (

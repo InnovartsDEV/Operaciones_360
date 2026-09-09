@@ -30,6 +30,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/transportation-companies')({
     beforeLoad: async ({ context }) => {
@@ -41,6 +43,7 @@ export const Route = createFileRoute('/transportation-companies')({
 function TransportationCompaniesPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const {
         data: companies,
         isPending,
@@ -149,7 +152,7 @@ function TransportationCompaniesPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Empresas de transporte</h1>
                 {can('transportationCompany', 'create') && (
-                    <Button onClick={startCreate}>
+                    <Button disabled={!isOnline} onClick={startCreate}>
                         <Plus />
                         Crear empresa
                     </Button>
@@ -177,11 +180,13 @@ function TransportationCompaniesPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!companies || companies.length === 0) && (

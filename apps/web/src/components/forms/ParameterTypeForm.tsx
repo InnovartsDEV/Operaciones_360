@@ -12,6 +12,7 @@ import { Separator } from '../ui/separator';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const parameterTypesQueryKey = ['parameter-types'] as const;
 
@@ -60,6 +61,7 @@ export function ParameterTypeForm({
     parameterType?: ParameterType;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<TypeFormValues>(
         parameterType
@@ -287,7 +289,7 @@ export function ParameterTypeForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

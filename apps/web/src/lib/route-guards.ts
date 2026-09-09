@@ -10,7 +10,10 @@ function isNetworkFailure(error: unknown) {
     return isOfflineError(error) || error instanceof TypeError || isBrowserOffline();
 }
 
-async function loadOrOffline<T>(load: () => Promise<T>): Promise<T> {
+async function loadOrOffline<T>(load: () => Promise<T>, hasCache?: () => boolean): Promise<T> {
+    if (isBrowserOffline() && hasCache && !hasCache()) {
+        throw redirect({ to: '/offline' });
+    }
     try {
         return await load();
     } catch (error) {
@@ -20,7 +23,11 @@ async function loadOrOffline<T>(load: () => Promise<T>): Promise<T> {
 }
 
 export async function requireSession(queryClient: QueryClient) {
-    const session = await loadOrOffline(() => queryClient.ensureQueryData(sessionQueryOptions()));
+    const sessionOptions = sessionQueryOptions();
+    const session = await loadOrOffline(
+        () => queryClient.ensureQueryData(sessionOptions),
+        () => queryClient.getQueryData(sessionOptions.queryKey) !== undefined,
+    );
     if (!session) {
         throw redirect({ to: '/login' });
     }
@@ -66,11 +73,17 @@ export async function requirePermission(
 ) {
     const session = await requireActiveOrganization(queryClient);
     const organizationId = session.session.activeOrganizationId ?? undefined;
-    const [roles, activeMember] = await loadOrOffline(() =>
-        Promise.all([
-            queryClient.ensureQueryData(rolesQueryOptions(organizationId)),
-            queryClient.ensureQueryData(activeMemberQueryOptions(organizationId)),
-        ]),
+    const rolesOptions = rolesQueryOptions(organizationId);
+    const activeMemberOptions = activeMemberQueryOptions(organizationId);
+    const [roles, activeMember] = await loadOrOffline(
+        () =>
+            Promise.all([
+                queryClient.ensureQueryData(rolesOptions),
+                queryClient.ensureQueryData(activeMemberOptions),
+            ]),
+        () =>
+            queryClient.getQueryData(rolesOptions.queryKey) !== undefined &&
+            queryClient.getQueryData(activeMemberOptions.queryKey) !== undefined,
     );
     const granted = resolvePermissions(roles, activeMember?.role);
     const resources = Array.isArray(resource) ? resource : [resource];

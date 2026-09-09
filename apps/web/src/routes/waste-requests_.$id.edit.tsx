@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, ShieldAlert } from 'lucide-react';
 import type { WasteRequest } from '@repo/shared';
@@ -8,9 +8,11 @@ import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
 import { Skeleton } from '../components/ui/skeleton';
+import { isBrowserOffline } from '../lib/offline';
 
 export const Route = createFileRoute('/waste-requests_/$id/edit')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/waste-requests' });
         await requirePermission(context.queryClient, 'wasteRequest', 'update');
     },
     component: EditWasteRequestPage,

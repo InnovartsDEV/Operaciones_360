@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const systemSettingsQueryKey = ['system-settings'] as const;
 
@@ -16,6 +17,7 @@ const DEFAULT_AUTH_GRADIENT_TO = '#fb923c';
 const DEFAULT_PARTICLE_COLOR = '#f97316';
 
 export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<UpdateSystemSettings>({
         maxLoginAttempts: settings.maxLoginAttempts,
@@ -148,7 +150,7 @@ export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
             </div>
 
             <div className="flex justify-end">
-                <Button type="submit" disabled={save.isPending}>
+                <Button type="submit" disabled={save.isPending || !isOnline}>
                     {save.isPending ? 'Guardando…' : 'Guardar'}
                 </Button>
             </div>

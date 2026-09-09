@@ -10,6 +10,7 @@ import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function InviteMemberForm({
     roles,
@@ -20,6 +21,7 @@ export function InviteMemberForm({
     organizationId: string | undefined;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [email, setEmail] = useState('');
     const [role, setRole] = useState('member');
@@ -91,7 +93,7 @@ export function InviteMemberForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={invite.isPending}>
+                    <Button type="submit" disabled={invite.isPending || !isOnline}>
                         {invite.isPending ? 'Enviando…' : 'Enviar invitación'}
                     </Button>
                 </div>

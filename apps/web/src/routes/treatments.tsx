@@ -28,6 +28,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/treatments')({
     beforeLoad: async ({ context }) => {
@@ -39,6 +41,7 @@ export const Route = createFileRoute('/treatments')({
 function TreatmentsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
 
     const { data: treatments, isPending, error } = useQuery({
         queryKey: treatmentsQueryKey,
@@ -191,7 +194,7 @@ function TreatmentsPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Tratamientos</h1>
                 {can('treatment', 'create') && (
-                    <Button onClick={startCreate}>
+                    <Button disabled={!isOnline} onClick={startCreate}>
                         <Plus />
                         Crear tratamiento
                     </Button>
@@ -217,11 +220,13 @@ function TreatmentsPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!isPending && (!treatments || treatments.length === 0) && (

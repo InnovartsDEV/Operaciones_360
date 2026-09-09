@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 type UserSearchResult = {
     id: string;
@@ -28,6 +29,7 @@ export function AddMemberForm({
     roles: Role[] | undefined;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState<UserSearchResult | null>(null);
@@ -167,7 +169,7 @@ export function AddMemberForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={!selected || addMember.isPending}>
+                    <Button type="submit" disabled={!selected || addMember.isPending || !isOnline}>
                         {addMember.isPending ? 'Agregando…' : 'Agregar miembro'}
                     </Button>
                 </div>

@@ -7,12 +7,12 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Plus, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiClient, ApiError } from '../lib/api-client';
+import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useOnlineStatus } from '../hooks/use-online-status';
-import { OfflineBanner } from '../components/pwa/OfflineBanner';
 import { InstallBanner } from '../components/pwa/InstallBanner';
+import { OfflineEmptyState } from '../components/pwa/OfflineEmptyState';
 import { AppLayout } from '../components/AppLayout';
 const FixedRoutesMap = lazy(() =>
     import('../features/scheduling/components/FixedRoutesMap').then((m) => ({ default: m.FixedRoutesMap })),
@@ -100,10 +100,12 @@ function FixedRoutesPage() {
         data: fixedRoutes,
         isPending,
         error: listError,
+        refetch: refetchFixedRoutes,
     } = useQuery({
         queryKey: [...schedulingKeys.fixedRoutes(), vehicleFilter, weekdayFilter, driverFilter],
         queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter, driverFilter)),
     });
+    const showOfflineEmptyState = !isOnline && isPending && !fixedRoutes;
 
     const selectedRoute = fixedRoutes?.find((r) => r.id === selectedRouteId);
     const effectiveShowClientDestinations = showClientDestinations && !!selectedRoute;
@@ -193,7 +195,6 @@ function FixedRoutesPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Rutas fijas' }]}>
-            <OfflineBanner />
             <InstallBanner />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
@@ -252,7 +253,7 @@ function FixedRoutesPage() {
                 </Select>
             </div>
 
-            {listError && (
+            {listError && !isOfflineError(listError) && (
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
@@ -261,7 +262,14 @@ function FixedRoutesPage() {
                 </Alert>
             )}
 
-            {isPending && (
+            {showOfflineEmptyState && (
+                <OfflineEmptyState
+                    message="No hay rutas fijas guardadas. Conéctate a internet para cargarlas."
+                    onRetry={() => void refetchFixedRoutes()}
+                />
+            )}
+
+            {isPending && !showOfflineEmptyState && (
                 <div className="flex flex-col gap-2">
                     <Skeleton className="h-10 w-full" />
                     <Skeleton className="h-10 w-full" />
@@ -428,7 +436,7 @@ function FixedRoutesPage() {
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
                         <AlertDialogAction
-                            disabled={remove.isPending}
+                            disabled={remove.isPending || !isOnline}
                             onClick={() => deleteTarget && remove.mutate(deleteTarget.id)}
                         >
                             {remove.isPending ? 'Eliminando…' : 'Eliminar'}

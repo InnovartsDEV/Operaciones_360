@@ -9,8 +9,10 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export function MemberUserForm({ member, onDone }: { member: Member; onDone: () => void }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [name, setName] = useState(member.user.name);
     const [email, setEmail] = useState(member.user.email);
@@ -86,7 +88,7 @@ export function MemberUserForm({ member, onDone }: { member: Member; onDone: () 
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={update.isPending}>
+                    <Button type="submit" disabled={update.isPending || !isOnline}>
                         {update.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

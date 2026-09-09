@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateFormField, Form, FormField, FormVersion } from '@repo/shared';
 import { AlertCircle, FileText, Lock, Plus } from 'lucide-react';
@@ -17,6 +17,8 @@ import { FieldList } from '../components/form-builder/FieldList';
 import { FieldEditorDialog } from '../components/form-builder/FieldEditorDialog';
 import { FormRenderer } from '../components/form-renderer/FormRenderer';
 import { formsQueryKey } from '../components/forms/FormForm';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { isBrowserOffline } from '../lib/offline';
 
 type FormDetail = Form & {
     editingVersion: FormVersion | null;
@@ -26,6 +28,7 @@ type FormDetail = Form & {
 
 export const Route = createFileRoute('/forms_/$formId/builder')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/forms' });
         await requirePermission(context.queryClient, 'form', 'manageFields');
     },
     component: FormBuilderPage,
@@ -131,10 +134,12 @@ function FormBuilderPage() {
             ]}
         >
             {isPending && (
-                <div className="flex flex-col gap-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-32 w-full" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-32 w-full" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!!error && (

@@ -1,10 +1,22 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { QUERY_CACHE_MAX_AGE } from './offline';
 import { STALE } from './query-config';
+
+onlineManager.setEventListener((setOnline) => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+        window.removeEventListener('online', update);
+        window.removeEventListener('offline', update);
+    };
+});
 
 export const queryClient = new QueryClient({
     defaultOptions: {
         queries: { retry: false, staleTime: STALE.transactional, gcTime: QUERY_CACHE_MAX_AGE },
+        mutations: { networkMode: 'always' },
     },
 });
 

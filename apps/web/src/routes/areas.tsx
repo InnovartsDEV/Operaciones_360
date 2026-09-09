@@ -32,6 +32,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/areas')({
     beforeLoad: async ({ context }) => {
@@ -43,6 +45,7 @@ export const Route = createFileRoute('/areas')({
 function AreasPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const membersQueryKey = ['members'] as const;
     const {
         data: areas,
@@ -162,7 +165,7 @@ function AreasPage() {
                             <TabsTrigger value="chart">Organigrama</TabsTrigger>
                         </TabsList>
                         {can('area', 'create') && (
-                            <Button onClick={startCreate}>
+                            <Button disabled={!isOnline} onClick={startCreate}>
                                 <Plus />
                                 Crear área
                             </Button>
@@ -210,11 +213,13 @@ function AreasPage() {
                     )}
 
                     {isPending && (
-                        <div className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
+                        <OfflineOrSkeleton>
+                            <div className="flex flex-col gap-2">
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                        </OfflineOrSkeleton>
                     )}
 
                     {!isPending && (!areas || areas.length === 0) && (

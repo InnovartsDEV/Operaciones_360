@@ -25,6 +25,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '../ui/select';
+import { useOnlineStatus } from '../../hooks/use-online-status';
 
 const DEFAULT_DURATION_MINUTES = 60;
 
@@ -41,6 +42,7 @@ export function WasteRequestScheduleForm({
     wasteRequest: WasteRequest;
     onDone: () => void;
 }) {
+    const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [vehicleId, setVehicleId] = useState('');
     const [driverName, setDriverName] = useState('');
@@ -322,7 +324,7 @@ export function WasteRequestScheduleForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isValid}>
+                    <Button type="submit" disabled={save.isPending || !isValid || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Confirmar'}
                     </Button>
                 </DialogFooter>

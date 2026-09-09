@@ -15,6 +15,7 @@ import { PortalRequestBrowser } from '../components/portal/PortalRequestBrowser'
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
+import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 
 export const Route = createFileRoute('/portal')({
     beforeLoad: async ({ context }) => {
@@ -58,11 +59,13 @@ function PortalListPage() {
             )}
 
             {isPending && (
-                <div className="flex flex-col gap-3">
-                    <Skeleton className="h-20 w-full rounded-lg" />
-                    <Skeleton className="h-20 w-full rounded-lg" />
-                    <Skeleton className="h-20 w-full rounded-lg" />
-                </div>
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-3">
+                        <Skeleton className="h-20 w-full rounded-lg" />
+                        <Skeleton className="h-20 w-full rounded-lg" />
+                        <Skeleton className="h-20 w-full rounded-lg" />
+                    </div>
+                </OfflineOrSkeleton>
             )}
 
             {!!awaiting.length && (

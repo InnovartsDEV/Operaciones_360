@@ -71,6 +71,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
 
     queryClient.setMutationDefaults(schedulingMutationKeys.excludeService, {
         retry: 3,
+        networkMode: 'online',
         mutationFn: (variables: ExcludeServiceVariables) =>
             apiClient.post('/api/route-schedule/exclude', {
                 fixedRouteStopId: variables.fixedRouteStopId,
@@ -91,6 +92,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
 
     queryClient.setMutationDefaults(schedulingMutationKeys.cancelService, {
         retry: 3,
+        networkMode: 'online',
         mutationFn: (variables: CancelServiceVariables) =>
             apiClient.delete(`/api/scheduled-services/${variables.serviceId}`),
         onMutate: async (variables: CancelServiceVariables) => {
@@ -107,6 +109,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
 
     queryClient.setMutationDefaults(schedulingMutationKeys.reassignVehicle, {
         retry: 3,
+        networkMode: 'online',
         mutationFn: (variables: ReassignVehicleVariables) =>
             apiClient.postWithMeta<ScheduledService[]>('/api/route-schedule/reassign-vehicle', {
                 date: variables.date,
@@ -136,6 +139,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
 
     queryClient.setMutationDefaults(schedulingMutationKeys.updatePriority, {
         retry: 3,
+        networkMode: 'online',
         mutationFn: (variables: UpdatePriorityVariables) =>
             apiClient.patch(`/api/scheduled-services/${variables.serviceId}/priority`, {
                 priority: variables.priority,
@@ -156,6 +160,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
 
     queryClient.setMutationDefaults(schedulingMutationKeys.toggleFixedRouteActive, {
         retry: 3,
+        networkMode: 'online',
         mutationFn: (variables: ToggleFixedRouteActiveVariables) =>
             apiClient.patch<FixedRoute>(`/api/fixed-routes/${variables.id}/active`, {
                 isActive: variables.isActive,
