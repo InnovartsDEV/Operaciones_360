@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import type { Client, ScheduledService, Vehicle } from '@repo/shared';
+import type { ScheduledService, Vehicle } from '@repo/shared';
 import { AlertTriangle, Ban, CheckCircle2 } from 'lucide-react';
-import { apiClient } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -34,14 +32,6 @@ const PRIORITY_LABEL: Record<ScheduledService['priority'], string> = {
     URGENTE: 'Urgente',
 };
 
-function ClientName({ clientId }: { clientId: string }) {
-    const { data } = useQuery({
-        queryKey: ['client', clientId] as const,
-        queryFn: () => apiClient.get<Client>(`/api/clients/${clientId}`),
-    });
-    return <>{data?.name ?? clientId}</>;
-}
-
 export function ServiceChip({
     service,
     vehicle,
@@ -69,11 +59,9 @@ export function ServiceChip({
     const isExecuted = service.status === 'EJECUTADO';
     const isPriority = service.priority === 'ALTA' || service.priority === 'URGENTE';
     const [pendingPriority, setPendingPriority] = useState<ScheduledService['priority']>(service.priority);
-    const title = service.clientId ? (
-        <ClientName clientId={service.clientId} />
-    ) : (
-        (service.label ?? service.id)
-    );
+    const title = service.clientId
+        ? (service.clientName ?? service.label ?? service.clientId)
+        : (service.label ?? service.id);
 
     return (
         <Popover onOpenChange={(open) => open && setPendingPriority(service.priority)}>

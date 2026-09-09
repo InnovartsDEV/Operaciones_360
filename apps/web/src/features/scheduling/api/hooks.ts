@@ -11,12 +11,14 @@ import type {
     VehicleAvailability,
 } from '@repo/shared';
 import { apiClient } from '@/lib/api-client';
+import { STALE } from '@/lib/query-config';
 import { schedulingKeys } from './query-keys';
 
 export function useVehicles() {
     return useQuery({
         queryKey: schedulingKeys.vehicles(),
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
+        staleTime: STALE.operational,
     });
 }
 
@@ -29,6 +31,7 @@ export function useDrivers() {
     return useQuery({
         queryKey: schedulingKeys.drivers(),
         queryFn: () => apiClient.get<Driver[]>('/api/drivers'),
+        staleTime: STALE.operational,
     });
 }
 
@@ -36,6 +39,7 @@ export function useDriverCrewMembers() {
     return useQuery({
         queryKey: schedulingKeys.driverCrewMembers(),
         queryFn: () => apiClient.get<DriverCrewMember[]>('/api/driver-crew-members'),
+        staleTime: STALE.operational,
     });
 }
 
@@ -43,6 +47,7 @@ export function useTransportationCompanies() {
     return useQuery({
         queryKey: schedulingKeys.transportationCompanies(),
         queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
+        staleTime: STALE.operational,
     });
 }
 
@@ -50,6 +55,7 @@ export function useVehicleAssignments() {
     return useQuery({
         queryKey: schedulingKeys.vehicleAssignments(),
         queryFn: () => apiClient.get<VehicleAssignment[]>('/api/vehicle-assignments'),
+        staleTime: STALE.operational,
     });
 }
 

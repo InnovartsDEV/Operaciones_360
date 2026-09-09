@@ -16,4 +16,8 @@ export class ClientDirectoryAdapter implements ClientDirectoryPort {
     const client = await this.clientRepository.findById(clientId);
     return client?.name ?? null;
   }
+
+  findClientNames(clientIds: string[]): Promise<Record<string, string>> {
+    return this.clientRepository.findNamesByIds(clientIds);
+  }
 }

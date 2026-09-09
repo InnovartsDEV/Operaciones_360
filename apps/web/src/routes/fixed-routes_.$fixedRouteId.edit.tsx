@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { isBrowserOffline } from '../lib/offline';
 import { useQuery } from '@tanstack/react-query';
 import type { FixedRoute } from '@repo/shared';
 import { AlertCircle, Route as RouteIcon } from 'lucide-react';
@@ -11,6 +12,7 @@ import { Skeleton } from '../components/ui/skeleton';
 
 export const Route = createFileRoute('/fixed-routes_/$fixedRouteId/edit')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/fixed-routes' });
         await requirePermission(context.queryClient, 'fixedRoute', 'update');
     },
     component: EditFixedRoutePage,

@@ -5,7 +5,7 @@ import type { StepProps } from '../types';
 import { cn } from '../../../lib/utils';
 import { formatDownloadUrl } from '../../../lib/parameter-attributes';
 import { WizardSection } from '../WizardSection';
-import { DocumentViewerDialog } from '../../DocumentViewerDialog';
+import { DocumentViewerDialog } from '../../DocumentViewerDialogLazy';
 
 const PAYMENT_TERMS = [
     {

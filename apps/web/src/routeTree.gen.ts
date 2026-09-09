@@ -23,6 +23,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FormsRouteImport } from './routes/forms'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
+import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ParametersRouteImport } from './routes/parameters'
 import { Route as PortalRouteImport } from './routes/portal'
@@ -124,6 +125,11 @@ const LoginRoute = LoginRouteImport.update({
 const MembersRoute = MembersRouteImport.update({
   id: '/members',
   path: '/members',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OfflineRoute = OfflineRouteImport.update({
+  id: '/offline',
+  path: '/offline',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganizationsRoute = OrganizationsRouteImport.update({
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRoute
@@ -352,6 +359,7 @@ export interface FileRoutesByTo {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRoute
@@ -401,6 +409,7 @@ export interface FileRoutesById {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRoute
@@ -451,6 +460,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
+    | '/offline'
     | '/organizations'
     | '/parameters'
     | '/portal'
@@ -499,6 +509,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
+    | '/offline'
     | '/organizations'
     | '/parameters'
     | '/portal'
@@ -547,6 +558,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
+    | '/offline'
     | '/organizations'
     | '/parameters'
     | '/portal'
@@ -596,6 +608,7 @@ export interface RootRouteChildren {
   FormsRoute: typeof FormsRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
+  OfflineRoute: typeof OfflineRoute
   OrganizationsRoute: typeof OrganizationsRoute
   ParametersRoute: typeof ParametersRoute
   PortalRoute: typeof PortalRoute
@@ -728,6 +741,13 @@ declare module '@tanstack/react-router' {
       path: '/members'
       fullPath: '/members'
       preLoaderRoute: typeof MembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/offline': {
+      id: '/offline'
+      path: '/offline'
+      fullPath: '/offline'
+      preLoaderRoute: typeof OfflineRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organizations': {
@@ -972,6 +992,7 @@ const rootRouteChildren: RootRouteChildren = {
   FormsRoute: FormsRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
+  OfflineRoute: OfflineRoute,
   OrganizationsRoute: OrganizationsRoute,
   ParametersRoute: ParametersRoute,
   PortalRoute: PortalRoute,

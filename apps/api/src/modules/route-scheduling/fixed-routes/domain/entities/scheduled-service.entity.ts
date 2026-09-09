@@ -23,6 +23,7 @@ export interface ScheduledService {
   fixedRouteStopId: string | null;
   vehicleId: string;
   clientId: string | null;
+  clientName?: string | null;
   driverId: string | null;
   serviceDate: Date;
   pickupTime: string | null;

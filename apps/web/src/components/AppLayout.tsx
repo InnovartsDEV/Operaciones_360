@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { pageFade } from '../lib/motion';
@@ -47,7 +47,7 @@ export function AppLayout({
     const roles = (role ?? '').split(',').map((r) => r.trim());
     const isOrgAdmin = isSuperAdmin || roles.includes('admin');
 
-    const visibleGroups = NAV_GROUPS.map((group) => ({
+    const visibleGroups = useMemo(() => NAV_GROUPS.map((group) => ({
         ...group,
         items: group.items.filter((link) => {
             if (link.superadminOnly) return isSuperAdmin;
@@ -58,7 +58,7 @@ export function AppLayout({
             }
             return true;
         }),
-    })).filter((group) => group.items.length > 0);
+    })).filter((group) => group.items.length > 0), [canAny, isSuperAdmin, isOrgAdmin]);
 
     return (
         <SidebarProvider>

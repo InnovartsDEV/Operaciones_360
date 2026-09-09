@@ -12,7 +12,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
 import { Button } from '../ui/button';
 import { WizardSection } from '../waste-request-wizard/WizardSection';
-import { DocumentViewerDialog } from '../DocumentViewerDialog';
+import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
 
 const ACCEPTED = '.pdf,.jpg,.jpeg,.png';
 const MAX_BYTES = 10 * 1024 * 1024;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ScheduledService } from '@repo/shared';
@@ -12,6 +12,12 @@ import { usePermissions } from '../lib/permissions';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import {
     schedulingKeys,
+    schedulingMutationKeys,
+    type ExcludeServiceVariables,
+    type CancelServiceVariables,
+    type ReassignVehicleVariables,
+    type UpdatePriorityVariables,
+    type ScheduleWeekDay,
     useRouteScheduleWeek,
     useVehicles,
     ServiceChip,
@@ -27,6 +33,9 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { cn } from '../lib/utils';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useOnlineStatus } from '../hooks/use-online-status';
+import { OfflineBanner } from '../components/pwa/OfflineBanner';
+import { InstallBanner } from '../components/pwa/InstallBanner';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
@@ -67,94 +76,144 @@ function RouteSchedulePage() {
     const [reassignReason, setReassignReason] = useState('');
     const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
     const isCompactWeek = useMediaQuery('(max-width: 1023px)');
+    const isOnline = useOnlineStatus();
 
     const weekStartIso = isoDate(weekStart);
+    const nextWeekIso = isoDate(addDays(weekStart, 7));
+    const hasCachedWeek = (iso: string) =>
+        queryClient.getQueryData(schedulingKeys.routeScheduleWeek(iso)) !== undefined;
+    const queuedToast = (message: string) =>
+        isOnline ? toast.success(message) : toast.info(`${message} Se enviará al reconectar.`);
 
     const { data: vehicles } = useVehicles();
-    const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
+    const vehicleById = useMemo(
+        () => new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle])),
+        [vehicles],
+    );
 
     const { data: week, isPending, error } = useRouteScheduleWeek(weekStartIso);
 
-    const exclude = useMutation({
-        mutationFn: (service: ScheduledService) =>
-            apiClient.post('/api/route-schedule/exclude', {
-                fixedRouteStopId: service.fixedRouteStopId,
-                date: service.serviceDate,
-                reason: reason || undefined,
-            }),
-        onSuccess: async () => {
-            toast.success('Servicio excluido para esta fecha.');
-            setExcludeTarget(null);
-            setReason('');
-            await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
-            });
-        },
-        onError: (err) => {
-            toast.error((err as ApiError).message ?? 'No se pudo excluir el servicio.');
-        },
-    });
+    useEffect(() => {
+        // solo tras cargar la semana visible, para no competir con ella
+        if (!isOnline || !week) return;
+        void queryClient.prefetchQuery({
+            queryKey: schedulingKeys.routeScheduleWeek(nextWeekIso),
+            queryFn: () => apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${nextWeekIso}`),
+        });
+    }, [isOnline, week, nextWeekIso, queryClient]);
 
-    const cancel = useMutation({
-        mutationFn: (service: ScheduledService) => apiClient.delete(`/api/scheduled-services/${service.id}`),
-        onSuccess: async () => {
-            toast.success('Servicio puntual cancelado.');
-            setCancelTarget(null);
-            await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
-            });
-        },
-        onError: (err) => {
-            toast.error((err as ApiError).message ?? 'No se pudo cancelar el servicio.');
-        },
-    });
-
-    const reassignVehicle = useMutation({
-        mutationFn: () =>
-            apiClient.postWithMeta('/api/route-schedule/reassign-vehicle', {
-                date: reassignDate,
-                fromVehicleId: reassignFrom,
-                toVehicleId: reassignTo,
-                reason: reassignReason,
-            }),
-        onSuccess: async ({ meta }) => {
-            assignmentToast('Servicios trasladados al vehículo alterno.', meta?.notification);
-            setReassignDate(null);
-            setReassignFrom('');
-            setReassignTo('');
-            setReassignReason('');
-            await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
-            });
-        },
-        onError: (err) => {
-            toast.error((err as ApiError).message ?? 'No se pudo trasladar los servicios.');
-        },
-    });
-
-    const updatePriority = useMutation({
-        mutationFn: ({ id, priority }: { id: string; priority: ScheduledService['priority'] }) =>
-            apiClient.patch(`/api/scheduled-services/${id}/priority`, { priority }),
-        onSuccess: async () => {
-            toast.success('Prioridad actualizada.');
-            await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
-            });
-        },
-        onError: (err) => {
-            toast.error((err as ApiError).message ?? 'No se pudo actualizar la prioridad.');
-        },
-    });
-
-    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const vehicleCapacity = (vehicleTypeId: string | null) => {
-        if (!vehicleTypeId) return null;
-        const raw = vehicleTypeParams.data?.find((p) => p.id === vehicleTypeId)?.attributes?.capacidad_maxima;
-        return typeof raw === 'number' ? raw : null;
+    const resetExclude = () => {
+        setExcludeTarget(null);
+        setReason('');
+    };
+    const resetReassign = () => {
+        setReassignDate(null);
+        setReassignFrom('');
+        setReassignTo('');
+        setReassignReason('');
     };
 
-    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-    const weekIsos = days.map(isoDate);
+    const exclude = useMutation<unknown, ApiError, ExcludeServiceVariables>({
+        mutationKey: schedulingMutationKeys.excludeService,
+        onSuccess: () => {
+            queuedToast('Servicio excluido para esta fecha.');
+            resetExclude();
+        },
+        onError: (err) => {
+            toast.error(err.message ?? 'No se pudo excluir el servicio.');
+        },
+    });
+    const excludeService = (service: ScheduledService) => {
+        const variables: ExcludeServiceVariables = {
+            weekStartIso,
+            serviceId: service.id,
+            fixedRouteStopId: service.fixedRouteStopId,
+            date: service.serviceDate,
+            reason: reason || undefined,
+        };
+        exclude.mutate(variables);
+        if (!isOnline) {
+            queuedToast('Servicio excluido para esta fecha.');
+            resetExclude();
+        }
+    };
+
+    const cancel = useMutation<unknown, ApiError, CancelServiceVariables>({
+        mutationKey: schedulingMutationKeys.cancelService,
+        onSuccess: () => {
+            queuedToast('Servicio puntual cancelado.');
+            setCancelTarget(null);
+        },
+        onError: (err) => {
+            toast.error(err.message ?? 'No se pudo cancelar el servicio.');
+        },
+    });
+    const cancelService = (service: ScheduledService) => {
+        const variables: CancelServiceVariables = { weekStartIso, serviceId: service.id };
+        cancel.mutate(variables);
+        if (!isOnline) {
+            queuedToast('Servicio puntual cancelado.');
+            setCancelTarget(null);
+        }
+    };
+
+    const reassignVehicle = useMutation<
+        { meta?: { notification?: Parameters<typeof assignmentToast>[1] } },
+        ApiError,
+        ReassignVehicleVariables
+    >({
+        mutationKey: schedulingMutationKeys.reassignVehicle,
+        onSuccess: (result) => {
+            assignmentToast('Servicios trasladados al vehículo alterno.', result?.meta?.notification);
+            resetReassign();
+        },
+        onError: (err) => {
+            toast.error(err.message ?? 'No se pudo trasladar los servicios.');
+        },
+    });
+    const reassign = () => {
+        if (!reassignDate) return;
+        const variables: ReassignVehicleVariables = {
+            weekStartIso,
+            date: reassignDate,
+            fromVehicleId: reassignFrom,
+            toVehicleId: reassignTo,
+            reason: reassignReason,
+        };
+        reassignVehicle.mutate(variables);
+        if (!isOnline) {
+            queuedToast('Servicios trasladados al vehículo alterno.');
+            resetReassign();
+        }
+    };
+
+    const updatePriority = useMutation<unknown, ApiError, UpdatePriorityVariables>({
+        mutationKey: schedulingMutationKeys.updatePriority,
+        onSuccess: () => {
+            queuedToast('Prioridad actualizada.');
+        },
+        onError: (err) => {
+            toast.error(err.message ?? 'No se pudo actualizar la prioridad.');
+        },
+    });
+    const changePriority = (service: ScheduledService, priority: ScheduledService['priority']) => {
+        const variables: UpdatePriorityVariables = { weekStartIso, serviceId: service.id, priority };
+        updatePriority.mutate(variables);
+        if (!isOnline) queuedToast('Prioridad actualizada.');
+    };
+
+    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const capacityByTypeId = useMemo(() => {
+        const map = new Map<string, number>();
+        for (const parameter of vehicleTypeParams.data ?? []) {
+            const raw = parameter.attributes?.capacidad_maxima;
+            if (typeof raw === 'number') map.set(parameter.id, raw);
+        }
+        return map;
+    }, [vehicleTypeParams.data]);
+
+    const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+    const weekIsos = useMemo(() => days.map(isoDate), [days]);
     const todayIso = isoDate(new Date());
     const activeDayIso =
         selectedDayIso && weekIsos.includes(selectedDayIso)
@@ -171,31 +230,53 @@ function RouteSchedulePage() {
     const canRecordResult = can('scheduledService', 'recordResult');
     const canUpdatePriority = can('scheduledService', 'updatePriority');
 
-    const vehicleSummaries = (vehicles ?? [])
-        .filter((v) => v.isActive)
-        .map((vehicle) => {
-            const capacity = vehicleCapacity(vehicle.vehicleTypeId);
-            const dayLoads = days.map((date) => {
-                const iso = isoDate(date);
-                const services = (week ?? []).find((d) => d.date === iso)?.services ?? [];
-                const vehicleServices = services.filter((s) => s.vehicleId === vehicle.id);
-                const load = vehicleServices.reduce((sum, s) => sum + (s.estimatedLoad ?? 0), 0);
-                return { iso, count: vehicleServices.length, load };
-            });
-            const totalCount = dayLoads.reduce((sum, d) => sum + d.count, 0);
-            return { vehicle, capacity, dayLoads, totalCount };
-        })
-        .filter((s) => s.totalCount > 0);
+    const servicesByDay = useMemo(
+        () => new Map((week ?? []).map((day) => [day.date, day.services])),
+        [week],
+    );
+
+    const vehicleSummaries = useMemo(
+        () =>
+            (vehicles ?? [])
+                .filter((v) => v.isActive)
+                .map((vehicle) => {
+                    const capacity = vehicle.vehicleTypeId
+                        ? (capacityByTypeId.get(vehicle.vehicleTypeId) ?? null)
+                        : null;
+                    const dayLoads = weekIsos.map((iso) => {
+                        const services = servicesByDay.get(iso) ?? [];
+                        let count = 0;
+                        let load = 0;
+                        for (const service of services) {
+                            if (service.vehicleId !== vehicle.id) continue;
+                            count++;
+                            load += service.estimatedLoad ?? 0;
+                        }
+                        return { iso, count, load };
+                    });
+                    const totalCount = dayLoads.reduce((sum, d) => sum + d.count, 0);
+                    return { vehicle, capacity, dayLoads, totalCount };
+                })
+                .filter((s) => s.totalCount > 0),
+        [vehicles, weekIsos, servicesByDay, capacityByTypeId],
+    );
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Programación' }]}>
+            <OfflineBanner />
+            <InstallBanner />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-semibold text-foreground">Programación semanal</h1>
                     <p className="text-sm capitalize text-muted-foreground">{weekRangeLabel(weekStart, weekEnd)}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" size="icon-sm" onClick={() => setWeekStart(addDays(weekStart, -7))}>
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        disabled={!isOnline && !hasCachedWeek(isoDate(addDays(weekStart, -7)))}
+                        onClick={() => setWeekStart(addDays(weekStart, -7))}
+                    >
                         <ChevronLeft />
                     </Button>
                     <Button
@@ -205,11 +286,16 @@ function RouteSchedulePage() {
                     >
                         Hoy
                     </Button>
-                    <Button variant="outline" size="icon-sm" onClick={() => setWeekStart(addDays(weekStart, 7))}>
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        disabled={!isOnline && !hasCachedWeek(nextWeekIso)}
+                        onClick={() => setWeekStart(addDays(weekStart, 7))}
+                    >
                         <ChevronRight />
                     </Button>
                     {canCreateScheduledService && (
-                        <Button size="sm" onClick={() => setShowCreateForm(true)}>
+                        <Button size="sm" disabled={!isOnline} onClick={() => setShowCreateForm(true)}>
                             + Servicio puntual
                         </Button>
                     )}
@@ -354,9 +440,7 @@ function RouteSchedulePage() {
                                             canCancel={canCancelScheduledService}
                                             onOpenResultForm={setResultTarget}
                                             canRecordResult={canRecordResult}
-                                            onUpdatePriority={(s, priority) =>
-                                                updatePriority.mutate({ id: s.id, priority })
-                                            }
+                                            onUpdatePriority={changePriority}
                                             canUpdatePriority={canUpdatePriority}
                                         />
                                     ))}
@@ -445,14 +529,14 @@ function RouteSchedulePage() {
                         </Button>
                         <Button
                             disabled={
-                                reassignVehicle.isPending ||
+                                (reassignVehicle.isPending && isOnline) ||
                                 !reassignFrom ||
                                 !reassignTo ||
                                 !reassignReason.trim()
                             }
-                            onClick={() => reassignVehicle.mutate()}
+                            onClick={reassign}
                         >
-                            {reassignVehicle.isPending ? 'Trasladando…' : 'Trasladar servicios'}
+                            {reassignVehicle.isPending && isOnline ? 'Trasladando…' : 'Trasladar servicios'}
                         </Button>
                     </DialogFooter>
                 </ResponsiveDialogContent>
@@ -485,10 +569,10 @@ function RouteSchedulePage() {
                         </Button>
                         <Button
                             variant="destructive"
-                            disabled={exclude.isPending}
-                            onClick={() => excludeTarget && exclude.mutate(excludeTarget)}
+                            disabled={exclude.isPending && isOnline}
+                            onClick={() => excludeTarget && excludeService(excludeTarget)}
                         >
-                            {exclude.isPending ? 'Excluyendo…' : 'Excluir'}
+                            {exclude.isPending && isOnline ? 'Excluyendo…' : 'Excluir'}
                         </Button>
                     </DialogFooter>
                 </ResponsiveDialogContent>
@@ -509,10 +593,10 @@ function RouteSchedulePage() {
                         </Button>
                         <Button
                             variant="destructive"
-                            disabled={cancel.isPending}
-                            onClick={() => cancelTarget && cancel.mutate(cancelTarget)}
+                            disabled={cancel.isPending && isOnline}
+                            onClick={() => cancelTarget && cancelService(cancelTarget)}
                         >
-                            {cancel.isPending ? 'Cancelando…' : 'Cancelar servicio'}
+                            {cancel.isPending && isOnline ? 'Cancelando…' : 'Cancelar servicio'}
                         </Button>
                     </DialogFooter>
                 </ResponsiveDialogContent>

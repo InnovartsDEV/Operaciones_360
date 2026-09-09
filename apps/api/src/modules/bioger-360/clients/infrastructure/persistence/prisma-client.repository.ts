@@ -114,6 +114,15 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     return row ? toClient(row) : null;
   }
 
+  async findNamesByIds(ids: string[]): Promise<Record<string, string>> {
+    if (ids.length === 0) return {};
+    const rows = await this.prisma.client.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true, name: true },
+    });
+    return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+  }
+
   async findByCode(
     organizationId: string,
     code: string,

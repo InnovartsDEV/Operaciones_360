@@ -14,6 +14,7 @@ import {
   clientRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
+import { MAX_SESSION_MINUTES } from '@repo/shared';
 import {
   getEffectiveRoles,
   isBuiltInRoleName,
@@ -80,6 +81,10 @@ export function createAuth(
   config: ConfigService,
 ) {
   const webUrl = config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+  const policyExpiresAt = async () => {
+    const { sessionExpirationMinutes } = await getSystemSettings(prisma);
+    return new Date(Date.now() + sessionExpirationMinutes * 60 * 1000);
+  };
 
   const auth = betterAuth({
     secret: config.get<string>('BETTER_AUTH_SECRET'),
@@ -94,8 +99,10 @@ export function createAuth(
     }),
 
     session: {
-      expiresIn: 30 * 60,
-      updateAge: 5 * 60,
+      expiresIn: MAX_SESSION_MINUTES * 60,
+      updateAge: 60 * 60,
+      // evita un viaje a la base de datos en cada getSession
+      cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
 
     user: {
@@ -197,17 +204,14 @@ export function createAuth(
     databaseHooks: {
       session: {
         create: {
+          before: async (session) => ({
+            data: { ...session, expiresAt: await policyExpiresAt() },
+          }),
+        },
+        update: {
           before: async (session) => {
-            const { sessionExpirationMinutes } =
-              await getSystemSettings(prisma);
-            return {
-              data: {
-                ...session,
-                expiresAt: new Date(
-                  Date.now() + sessionExpirationMinutes * 60 * 1000,
-                ),
-              },
-            };
+            if (!('expiresAt' in session)) return { data: session };
+            return { data: { ...session, expiresAt: await policyExpiresAt() } };
           },
         },
       },

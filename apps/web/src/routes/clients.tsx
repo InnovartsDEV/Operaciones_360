@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
 import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send } from 'lucide-react';
@@ -8,8 +8,10 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
+import { TruncatedText } from '../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
 import { ClientAccountStatement } from '../components/ClientAccountStatement';
@@ -41,23 +43,39 @@ export const Route = createFileRoute('/clients')({
 
 type ClientsResponse = { items: Client[]; total: number };
 
-function buildClientsPath(search: string) {
-    const qs = search ? `?search=${encodeURIComponent(search)}` : '';
-    return `/api/clients${qs}`;
+const CLIENTS_PAGE_SIZE = 20;
+
+function buildClientsPath(search: string, limit: number, offset: number) {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    params.set('limit', String(limit));
+    params.set('offset', String(offset));
+    return `/api/clients?${params.toString()}`;
 }
 
 function ClientsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search);
+    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: CLIENTS_PAGE_SIZE });
+
+    function changeSearch(value: string) {
+        setSearch(value);
+        setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
+    }
 
     const {
         data,
         isPending,
         error,
     } = useQuery({
-        queryKey: [...clientsQueryKey, search],
-        queryFn: () => apiClient.get<ClientsResponse>(buildClientsPath(search)),
+        queryKey: [...clientsQueryKey, debouncedSearch, pagination.pageIndex, pagination.pageSize],
+        queryFn: () =>
+            apiClient.get<ClientsResponse>(
+                buildClientsPath(debouncedSearch, pagination.pageSize, pagination.pageIndex * pagination.pageSize),
+            ),
+        placeholderData: keepPreviousData,
     });
 
     const clients = data?.items;
@@ -139,19 +157,22 @@ function ClientsPage() {
                 header: 'Código',
                 meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
-                    <span className="font-mono text-xs">{row.original.code}</span>
+                    <TruncatedText
+                        value={row.original.code}
+                        width="max-w-40"
+                        className="font-mono text-xs"
+                    />
                 ),
             },
             {
                 accessorKey: 'document',
                 header: 'Documento',
                 cell: ({ row }) => (
-                    <span
-                        className="block max-w-40 truncate font-mono text-xs"
-                        title={row.original.document}
-                    >
-                        {row.original.document}
-                    </span>
+                    <TruncatedText
+                        value={row.original.document}
+                        width="max-w-40"
+                        className="font-mono text-xs"
+                    />
                 ),
             },
             {
@@ -159,9 +180,7 @@ function ClientsPage() {
                 header: 'Nombre',
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
-                    <span className="block max-w-55 truncate" title={row.original.name}>
-                        {row.original.name}
-                    </span>
+                    <TruncatedText value={row.original.name} width="max-w-55" />
                 ),
             },
             {
@@ -172,12 +191,11 @@ function ClientsPage() {
                         ? (memberNameById.get(row.original.idAssignedMember) ?? '—')
                         : '—';
                     return (
-                        <span
-                            className="block max-w-45 truncate text-muted-foreground"
-                            title={name}
-                        >
-                            {name}
-                        </span>
+                        <TruncatedText
+                            value={name}
+                            width="max-w-45"
+                            className="text-muted-foreground"
+                        />
                     );
                 },
             },
@@ -297,7 +315,7 @@ function ClientsPage() {
                 <Input
                     id="filter-search-clients"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => changeSearch(e.target.value)}
                     placeholder="Ej. Daniela Cárdenas"
                 />
             </div>
@@ -340,6 +358,11 @@ function ClientsPage() {
                     columns={columns}
                     data={clients}
                     enableColumnFilters={false}
+                    manualPagination
+                    rowCount={total}
+                    pagination={pagination}
+                    onPaginationChange={setPagination}
+                    defaultPageSize={CLIENTS_PAGE_SIZE}
                     emptyMessage={`No hay clientes para mostrar (${total} en total).`}
                 />
             )}

@@ -28,14 +28,16 @@ export const Stepper = memo(function Stepper({ steps }: { steps: StepperStep[] }
                             className={cn('flex flex-1 flex-col items-center', isDisabled && 'opacity-50')}
                         >
                             <div className="flex w-full items-center">
-                                {index > 0 && (
-                                    <div
-                                        className={cn(
-                                            'h-0.5 flex-1 transition-colors',
-                                            prevFilled ? 'bg-primary' : 'bg-border',
-                                        )}
-                                    />
-                                )}
+                                <div
+                                    className={cn(
+                                        'h-0.5 flex-1 transition-colors',
+                                        index === 0
+                                            ? 'bg-transparent'
+                                            : prevFilled
+                                              ? 'bg-primary'
+                                              : 'bg-border',
+                                    )}
+                                />
                                 <button
                                     type="button"
                                     disabled={!clickable}
@@ -55,14 +57,16 @@ export const Stepper = memo(function Stepper({ steps }: { steps: StepperStep[] }
                                         index + 1
                                     )}
                                 </button>
-                                {index < steps.length - 1 && (
-                                    <div
-                                        className={cn(
-                                            'h-0.5 flex-1 transition-colors',
-                                            step.state === 'completed' ? 'bg-primary' : 'bg-border',
-                                        )}
-                                    />
-                                )}
+                                <div
+                                    className={cn(
+                                        'h-0.5 flex-1 transition-colors',
+                                        index === steps.length - 1
+                                            ? 'bg-transparent'
+                                            : step.state === 'completed'
+                                              ? 'bg-primary'
+                                              : 'bg-border',
+                                    )}
+                                />
                             </div>
                             <span
                                 className={cn(

@@ -31,10 +31,23 @@ function makeService(overrides: {
     create: jest.fn(),
   } as unknown as RouteExclusionRepositoryPort;
 
+  const clientDirectory = {
+    findClientName: jest.fn().mockResolvedValue(null),
+    findClientNames: jest.fn().mockResolvedValue({}),
+  };
+
+  const notUsed = undefined as never;
+
   return new RouteScheduleService(
     fixedRouteRepository,
     scheduledServiceRepository,
     routeExclusionRepository,
+    notUsed,
+    notUsed,
+    notUsed,
+    notUsed,
+    notUsed,
+    clientDirectory,
   );
 }
 

@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
+import { TruncatedText } from '../components/truncated-text';
 import { rowFade, rowStagger } from '../lib/motion';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
@@ -228,14 +229,31 @@ function TransportationCompaniesPage() {
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                             {companies.map((company) => (
                                 <MotionTableRow variants={rowFade} key={company.id}>
-                                    <TableCell>{company.name}</TableCell>
-                                    <TableCell className="font-mono text-xs text-muted-foreground">
-                                        {company.typeDocument} {company.numberDocument}
+                                    <TableCell>
+                                        <TruncatedText value={company.name} width="max-w-48" />
                                     </TableCell>
-                                    <TableCell className="text-muted-foreground">{company.city}</TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {company.emails[0]?.email ?? '—'}
-                                        {company.phones[0]?.phone ? ` · ${company.phones[0].phone}` : ''}
+                                    <TableCell>
+                                        <TruncatedText
+                                            value={`${company.typeDocument} ${company.numberDocument}`}
+                                            width="max-w-40"
+                                            className="font-mono text-xs text-muted-foreground"
+                                        />
+                                    </TableCell>
+                                    <TableCell>
+                                        <TruncatedText
+                                            value={company.city}
+                                            width="max-w-32"
+                                            className="text-muted-foreground"
+                                        />
+                                    </TableCell>
+                                    <TableCell>
+                                        <TruncatedText
+                                            value={`${company.emails[0]?.email ?? '—'}${
+                                                company.phones[0]?.phone ? ` · ${company.phones[0].phone}` : ''
+                                            }`}
+                                            width="max-w-56"
+                                            className="text-muted-foreground"
+                                        />
                                     </TableCell>
                                     <TableCell>{renderCompanyStatus(company)}</TableCell>
                                     <TableCell className="text-right">{renderCompanyActions(company)}</TableCell>

@@ -3,6 +3,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
 import { resolveGrantedPermissions } from '@repo/shared';
 import { apiClient } from './api-client';
+import { STALE } from './query-config';
 import { authClient } from './auth-client';
 import { isSuperAdmin } from './roles';
 
@@ -18,6 +19,7 @@ export function rolesQueryOptions(organizationId: string | undefined) {
     return queryOptions({
         queryKey: rolesQueryKey(organizationId),
         queryFn: () => apiClient.get<Role[]>('/api/roles'),
+        staleTime: STALE.session,
     });
 }
 
@@ -29,6 +31,7 @@ export function activeMemberQueryOptions(organizationId: string | undefined) {
             if (error) throw error;
             return data;
         },
+        staleTime: STALE.session,
     });
 }
 

@@ -1,5 +1,6 @@
 import type { AssignmentNotificationSummary } from '@repo/shared';
 import { translateApiMessage, translateIssueList } from './i18n-errors';
+import { clearPersistedQueries } from './query-persister';
 
 type ApiEnvelope<T> = {
     success: boolean;
@@ -12,18 +13,40 @@ type ApiEnvelope<T> = {
 
 export class ApiError extends Error {
     readonly statusCode: number;
+    readonly offline: boolean;
 
-    constructor(message: string, statusCode: number) {
+    constructor(message: string, statusCode: number, offline = false) {
         super(message);
         this.name = 'ApiError';
         this.statusCode = statusCode;
+        this.offline = offline;
+    }
+}
+
+export const OFFLINE_MESSAGE = 'Sin conexión a internet.';
+
+export function isOfflineError(error: unknown): boolean {
+    return error instanceof ApiError && error.offline;
+}
+
+async function fetchOrOffline(input: string, init: RequestInit): Promise<Response> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new ApiError(OFFLINE_MESSAGE, 0, true);
+    }
+    try {
+        return await fetch(input, init);
+    } catch (error) {
+        if (error instanceof TypeError) throw new ApiError(OFFLINE_MESSAGE, 0, true);
+        throw error;
     }
 }
 
 function redirectToLoginOnSessionExpired(statusCode: number) {
     if (statusCode !== 401) return;
     if (window.location.pathname.startsWith('/login')) return;
-    window.location.href = '/login';
+    void clearPersistedQueries().finally(() => {
+        window.location.href = '/login';
+    });
 }
 
 function resolveErrorMessage(envelope: ApiEnvelope<unknown>, fallbackStatus: number): string {
@@ -39,7 +62,7 @@ function resolveErrorMessage(envelope: ApiEnvelope<unknown>, fallbackStatus: num
 }
 
 async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
-    const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+    const response = await fetchOrOffline(`${import.meta.env.VITE_API_URL}${path}`, {
         ...init,
         credentials: 'include',
         headers: {
@@ -70,7 +93,7 @@ async function requestForm<T>(
     formData: FormData,
     headers?: Record<string, string>,
 ): Promise<T> {
-    const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+    const response = await fetchOrOffline(`${import.meta.env.VITE_API_URL}${path}`, {
         method: 'POST',
         credentials: 'include',
         headers,

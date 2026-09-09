@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, FixedRoute, Vehicle } from '@repo/shared';
@@ -10,13 +10,20 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { useOnlineStatus } from '../hooks/use-online-status';
+import { OfflineBanner } from '../components/pwa/OfflineBanner';
+import { InstallBanner } from '../components/pwa/InstallBanner';
 import { AppLayout } from '../components/AppLayout';
+const FixedRoutesMap = lazy(() =>
+    import('../features/scheduling/components/FixedRoutesMap').then((m) => ({ default: m.FixedRoutesMap })),
+);
 import {
-    FixedRoutesMap,
     FixedRouteCard,
     routeColor,
     routeStrokeClass,
     schedulingKeys,
+    schedulingMutationKeys,
+    type ToggleFixedRouteActiveVariables,
     usePlannedRoute,
     useDrivers,
 } from '../features/scheduling';
@@ -61,6 +68,7 @@ function FixedRoutesPage() {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const [vehicleFilter, setVehicleFilter] = useState('');
     const [weekdayFilter, setWeekdayFilter] = useState('');
     const [driverFilter, setDriverFilter] = useState('');
@@ -176,23 +184,21 @@ function FixedRoutesPage() {
         },
     });
 
-    const toggleActive = useMutation({
-        mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
-            apiClient.patch<FixedRoute>(`/api/fixed-routes/${id}/active`, { isActive }),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
-        },
+    const toggleActive = useMutation<FixedRoute, ApiError, ToggleFixedRouteActiveVariables>({
+        mutationKey: schedulingMutationKeys.toggleFixedRouteActive,
         onError: (error) => {
-            toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
+            toast.error(error.message ?? 'No se pudo cambiar el estado.');
         },
     });
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Rutas fijas' }]}>
+            <OfflineBanner />
+            <InstallBanner />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
                 {can('fixedRoute', 'create') && (
-                    <Button onClick={() => navigate({ to: '/fixed-routes/new' })}>
+                    <Button disabled={!isOnline} onClick={() => navigate({ to: '/fixed-routes/new' })}>
                         <Plus />
                         Crear ruta fija
                     </Button>
@@ -284,11 +290,11 @@ function FixedRoutesPage() {
                                 onToggleActive={() =>
                                     toggleActive.mutate({ id: route.id, isActive: !route.isActive })
                                 }
-                                canUpdate={can('fixedRoute', 'update')}
+                                canUpdate={isOnline && can('fixedRoute', 'update')}
                                 onEdit={() =>
                                     navigate({ to: '/fixed-routes/$fixedRouteId/edit', params: { fixedRouteId: route.id } })
                                 }
-                                canDelete={can('fixedRoute', 'delete')}
+                                canDelete={isOnline && can('fixedRoute', 'delete')}
                                 onDelete={() => setDeleteTarget(route)}
                             />
                         ))}
@@ -392,6 +398,7 @@ function FixedRoutesPage() {
                             )}
                         </div>
                         <div className="min-h-96 flex-1">
+                            <Suspense fallback={<Skeleton className="size-full min-h-96" />}>
                             <FixedRoutesMap
                                 routes={fixedRoutes}
                                 colorByRouteId={colorByRouteId}
@@ -403,6 +410,7 @@ function FixedRoutesPage() {
                                 showPlannedRoute={effectiveShowPlannedRoute}
                                 plannedRoute={effectiveShowPlannedRoute ? plannedRoute : undefined}
                             />
+                            </Suspense>
                         </div>
                     </div>
                 </div>

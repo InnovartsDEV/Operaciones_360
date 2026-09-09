@@ -71,6 +71,7 @@ import React, {
     lazy,
     useContext,
     useEffect,
+    useMemo,
     useRef,
     useState,
     type ComponentType,
@@ -567,17 +568,25 @@ function MapMarker({
         ref?: Ref<Marker>
     }) {
     const { L } = useLeaflet()
-    if (!L) return null
+    const html = useMemo(() => renderToString(icon), [icon])
+    const divIcon = useMemo(
+        () =>
+            L
+                ? L.divIcon({
+                      html,
+                      iconAnchor,
+                      ...(bgPos ? { bgPos } : {}),
+                      ...(popupAnchor ? { popupAnchor } : {}),
+                      ...(tooltipAnchor ? { tooltipAnchor } : {}),
+                  })
+                : null,
+        [L, html, iconAnchor, bgPos, popupAnchor, tooltipAnchor],
+    )
+    if (!L || !divIcon) return null
 
     return (
         <LeafletMarker
-            icon={L.divIcon({
-                html: renderToString(icon),
-                iconAnchor,
-                ...(bgPos ? { bgPos } : {}),
-                ...(popupAnchor ? { popupAnchor } : {}),
-                ...(tooltipAnchor ? { tooltipAnchor } : {}),
-            })}
+            icon={divIcon}
             riseOnHover
             {...props}
         />

@@ -26,8 +26,16 @@ export { VehicleAvailabilityDialog } from './components/VehicleAvailabilityDialo
 export { FixedRouteForm } from './components/FixedRouteForm';
 export { ScheduledServiceForm } from './components/ScheduledServiceForm';
 export { ScheduledServiceResultForm } from './components/ScheduledServiceResultForm';
-export { FixedRoutesMap } from './components/FixedRoutesMap';
 export { FixedRouteCard } from './components/FixedRouteCard';
 export { ServiceChip } from './components/ScheduleChips';
 export { routeColor, routeStrokeClass } from './lib/route-colors';
 export { assignmentToast } from './lib/assignment-toast';
+export {
+    schedulingMutationKeys,
+    registerSchedulingMutationDefaults,
+    type ExcludeServiceVariables,
+    type CancelServiceVariables,
+    type ReassignVehicleVariables,
+    type UpdatePriorityVariables,
+    type ToggleFixedRouteActiveVariables,
+} from './api/mutations';

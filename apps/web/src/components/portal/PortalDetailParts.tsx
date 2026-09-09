@@ -4,7 +4,7 @@ import { Download } from 'lucide-react';
 import { statusToneClasses, type StatusPresentation } from '../../lib/portal-status';
 import { cn } from '../../lib/utils';
 import { Card, CardContent } from '../ui/card';
-import { DocumentViewerDialog } from '../DocumentViewerDialog';
+import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
 
 export function StatusIcon({ presentation }: { presentation: StatusPresentation }) {
     const Icon = presentation.icon;

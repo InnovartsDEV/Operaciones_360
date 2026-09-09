@@ -128,12 +128,14 @@ function RouteLayer({
         queryFn: () => fetchRoadRoute(points),
         enabled: points.length >= 2,
         retry: false,
+        networkMode: 'offlineFirst',
     });
 
     if (located.length === 0) return null;
 
     const straightLine: [number, number][] = points.map((p) => [p.lat, p.lng]);
-    const path = points.length >= 2 ? (roadRoute.data ?? straightLine) : straightLine;
+    const hasRoadRoute = points.length >= 2 && !!roadRoute.data;
+    const path = hasRoadRoute ? roadRoute.data! : straightLine;
 
     return (
         <>
@@ -142,7 +144,12 @@ function RouteLayer({
                     positions={path}
                     fill={false}
                     className={`fill-none ${strokeClass}`}
-                    pathOptions={{ color, weight: 4, opacity: dimmed ? 0.3 : 0.9 }}
+                    pathOptions={{
+                        color,
+                        weight: 4,
+                        opacity: dimmed ? 0.3 : hasRoadRoute ? 0.9 : 0.55,
+                        dashArray: hasRoadRoute ? undefined : '6 8',
+                    }}
                 />
             )}
             {located.map((stop, index) => (

@@ -12,7 +12,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { DocumentViewerDialog } from '../DocumentViewerDialog';
+import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
 
 const ALLOWED_FORMAT_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx';
 const NO_DEFAULT_UNIT = '__none__';
