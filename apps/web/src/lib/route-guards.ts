@@ -1,11 +1,26 @@
 import { redirect } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryOptions } from './session';
+import { isOfflineError } from './api-client';
+import { isBrowserOffline } from './offline';
 import { isClient, isSuperAdmin } from './roles';
 import { activeMemberQueryOptions, resolvePermissions, rolesQueryOptions } from './permissions';
 
+function isNetworkFailure(error: unknown) {
+    return isOfflineError(error) || error instanceof TypeError || isBrowserOffline();
+}
+
+async function loadOrOffline<T>(load: () => Promise<T>): Promise<T> {
+    try {
+        return await load();
+    } catch (error) {
+        if (isNetworkFailure(error)) throw redirect({ to: '/offline' });
+        throw error;
+    }
+}
+
 export async function requireSession(queryClient: QueryClient) {
-    const session = await queryClient.ensureQueryData(sessionQueryOptions());
+    const session = await loadOrOffline(() => queryClient.ensureQueryData(sessionQueryOptions()));
     if (!session) {
         throw redirect({ to: '/login' });
     }
@@ -51,10 +66,12 @@ export async function requirePermission(
 ) {
     const session = await requireActiveOrganization(queryClient);
     const organizationId = session.session.activeOrganizationId ?? undefined;
-    const [roles, activeMember] = await Promise.all([
-        queryClient.ensureQueryData(rolesQueryOptions(organizationId)),
-        queryClient.ensureQueryData(activeMemberQueryOptions(organizationId)),
-    ]);
+    const [roles, activeMember] = await loadOrOffline(() =>
+        Promise.all([
+            queryClient.ensureQueryData(rolesQueryOptions(organizationId)),
+            queryClient.ensureQueryData(activeMemberQueryOptions(organizationId)),
+        ]),
+    );
     const granted = resolvePermissions(roles, activeMember?.role);
     const resources = Array.isArray(resource) ? resource : [resource];
     const hasAccess = resources.some((r) =>

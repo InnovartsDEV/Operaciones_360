@@ -46,7 +46,7 @@ export function PortalLayout({
                     )}
                 >
                     <div className="flex items-center gap-2.5">
-                        <img src="/Logo.png" alt="OPERATIONS 360" className="h-7 w-auto object-contain" />
+                        <img src="/Logo.webp" width={320} height={213} alt="OPERATIONS 360" className="h-7 w-auto object-contain" />
                         <span className="h-5 w-px bg-border" aria-hidden="true" />
                         <span className="text-sm font-medium text-foreground">{title}</span>
                     </div>

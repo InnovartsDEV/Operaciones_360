@@ -1,6 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ChevronsUpDown, Lock, LogOut } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
+import { queryClient } from '../lib/query-client';
+import { clearPersistedQueries } from '../lib/query-persister';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import {
     DropdownMenu,
@@ -27,6 +29,8 @@ export function NavUser() {
 
     async function handleSignOut() {
         await authClient.signOut();
+        queryClient.clear();
+        await clearPersistedQueries();
         await navigate({ to: '/login' });
     }
 

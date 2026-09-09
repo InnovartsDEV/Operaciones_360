@@ -81,7 +81,7 @@ function PublicWasteRequestPage() {
         <div className="flex min-h-svh flex-col items-center bg-background px-4 py-8 sm:py-12">
             <div className="flex w-full max-w-xl flex-col gap-6">
                 <div className="flex flex-col items-center gap-2 text-center">
-                    <img src="/Logo.png" alt="OPERATIONS 360" className="h-16 w-auto object-contain" />
+                    <img src="/Logo.webp" width={320} height={213} alt="OPERATIONS 360" className="h-16 w-auto object-contain" />
                     {organization.data && (
                         <p className="text-sm text-muted-foreground">{organization.data.name}</p>
                     )}

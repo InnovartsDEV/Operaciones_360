@@ -55,10 +55,12 @@ export function PlannedRouteLayer({ plannedRoute }: { plannedRoute: PlannedRoute
         queryFn: () => fetchRoadRoute(points),
         enabled: points.length >= 2,
         retry: false,
+        networkMode: 'offlineFirst',
     });
 
     const straightLine: [number, number][] = points.map((p) => [p.lat, p.lng]);
-    const path = points.length >= 2 ? (roadRoute.data ?? straightLine) : straightLine;
+    const hasRoadRoute = points.length >= 2 && !!roadRoute.data;
+    const path = hasRoadRoute ? roadRoute.data! : straightLine;
 
     return (
         <>

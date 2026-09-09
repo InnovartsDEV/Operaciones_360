@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { isBrowserOffline } from '../lib/offline';
 import { Route as RouteIcon } from 'lucide-react';
 import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
@@ -6,6 +7,7 @@ import { FixedRouteForm } from '../features/scheduling';
 
 export const Route = createFileRoute('/fixed-routes_/new')({
     beforeLoad: async ({ context }) => {
+        if (isBrowserOffline()) throw redirect({ to: '/fixed-routes' });
         await requirePermission(context.queryClient, 'fixedRoute', 'create');
     },
     component: NewFixedRoutePage,

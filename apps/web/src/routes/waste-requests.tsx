@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
@@ -51,8 +51,10 @@ import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-
 import { useVehicles } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
-import { PickupRequestsMap } from '../components/PickupRequestsMap';
-import { DocumentViewerDialog } from '../components/DocumentViewerDialog';
+const PickupRequestsMap = lazy(() =>
+    import('../components/PickupRequestsMap').then((m) => ({ default: m.PickupRequestsMap })),
+);
+import { DocumentViewerDialog } from '../components/DocumentViewerDialogLazy';
 import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
@@ -631,7 +633,9 @@ function WasteRequestsPage() {
                     )}
 
                     {mapPins.length > 0 && (
-                        <PickupRequestsMap requests={mapPins} frequencyName={pickupFrequencyName} />
+                        <Suspense fallback={<Skeleton className="size-full min-h-96" />}>
+                            <PickupRequestsMap requests={mapPins} frequencyName={pickupFrequencyName} />
+                        </Suspense>
                     )}
                 </TabsContent>
             </Tabs>

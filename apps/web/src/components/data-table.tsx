@@ -82,6 +82,12 @@ type DataTableProps<TData, TV> = {
     onRowSelectionChange?: OnChangeFn<RowSelectionState>;
     getRowId?: (row: TData) => string;
     renderMobileCard?: (row: Row<TData>) => React.ReactNode;
+    /** Paginación en servidor: la tabla deja de trocear `data` y avisa de los cambios de página. */
+    manualPagination?: boolean;
+    /** Total de filas en servidor. Obligatorio con manualPagination. */
+    rowCount?: number;
+    pagination?: { pageIndex: number; pageSize: number };
+    onPaginationChange?: OnChangeFn<{ pageIndex: number; pageSize: number }>;
 };
 
 function pageItems(pageIndex: number, pageCount: number): (number | 'ellipsis')[] {
@@ -246,15 +252,21 @@ export function DataTable<TData, TV = unknown>({
     onRowSelectionChange,
     getRowId,
     renderMobileCard,
+    manualPagination = false,
+    rowCount: serverRowCount,
+    pagination: controlledPagination,
+    onPaginationChange: onControlledPaginationChange,
 }: DataTableProps<TData, TV>) {
     const isMobile = useIsMobile();
     const [sorting, setSorting] = React.useState<SortingState>([]);
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
     const [mobileFiltersOpen, setMobileFiltersOpen] = React.useState(false);
-    const [pagination, setPagination] = React.useState({
+    const [internalPagination, setInternalPagination] = React.useState({
         pageIndex: 0,
         pageSize: defaultPageSize,
     });
+    const pagination = controlledPagination ?? internalPagination;
+    const setPagination = onControlledPaginationChange ?? setInternalPagination;
 
     const tableColumns = React.useMemo<ColumnDef<TData, TV>[]>(() => {
         if (!enableRowSelection) return columns;
@@ -297,14 +309,16 @@ export function DataTable<TData, TV = unknown>({
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        autoResetPageIndex: true,
+        ...(manualPagination
+            ? { manualPagination: true as const, rowCount: serverRowCount ?? 0 }
+            : { getPaginationRowModel: getPaginationRowModel() }),
+        autoResetPageIndex: !manualPagination,
     });
 
     const { pageIndex, pageSize } = table.getState().pagination;
     const pageCount = table.getPageCount();
     const rows = table.getRowModel().rows;
-    const rowCount = table.getFilteredRowModel().rows.length;
+    const rowCount = manualPagination ? (serverRowCount ?? 0) : table.getFilteredRowModel().rows.length;
     const from = rowCount === 0 ? 0 : pageIndex * pageSize + 1;
     const to = Math.min((pageIndex + 1) * pageSize, rowCount);
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Organization } from '@repo/shared';
@@ -36,8 +36,10 @@ export function OrgSwitcher() {
     });
     const [showCreate, setShowCreate] = useState(false);
 
-    const memberOrgIds = new Set((organizations ?? []).map((org) => org.id));
-    const supportOnlyOrganizations = (supportOrganizations ?? []).filter((org) => !memberOrgIds.has(org.id));
+    const supportOnlyOrganizations = useMemo(() => {
+        const memberOrgIds = new Set((organizations ?? []).map((org) => org.id));
+        return (supportOrganizations ?? []).filter((org) => !memberOrgIds.has(org.id));
+    }, [organizations, supportOrganizations]);
 
     const switchMutation = useMutation({
         mutationFn: (variables: { organizationId: string; support?: boolean }) =>
@@ -63,7 +65,10 @@ export function OrgSwitcher() {
                                         />
                                     ) : (
                                         <img
-                                            src="/logo-icon.png"
+                                            src="/logo-icon-128.webp"
+                                width={128}
+                                height={128}
+                                loading="lazy"
                                             alt=""
                                             className="size-full object-contain"
                                         />

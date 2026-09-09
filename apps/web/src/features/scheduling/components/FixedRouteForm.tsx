@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
     Client,
@@ -13,7 +13,9 @@ import { WEEKDAY_CODES } from '@repo/shared';
 import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { LocationPinMap } from '@/components/LocationPinMap';
+const LocationPinMap = lazy(() =>
+    import('@/components/LocationPinMap').then((m) => ({ default: m.LocationPinMap })),
+);
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -78,7 +80,9 @@ function StopLocationEditor({
                     )}
                 </div>
             )}
-            <LocationPinMap lat={stop.lat} lng={stop.lng} onChange={onChange} />
+            <Suspense fallback={<div className="h-64 w-full animate-pulse rounded-md bg-muted" />}>
+                <LocationPinMap lat={stop.lat} lng={stop.lng} onChange={onChange} />
+            </Suspense>
             <p className="text-xs text-muted-foreground">
                 Haz clic en el mapa para ubicar la parada, o arrastra el pin para ajustarla.
             </p>

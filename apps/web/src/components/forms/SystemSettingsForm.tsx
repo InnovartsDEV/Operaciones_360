@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { SystemSettings, UpdateSystemSettings } from '@repo/shared';
+import { MAX_SESSION_MINUTES, type SystemSettings, type UpdateSystemSettings } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
@@ -79,6 +79,7 @@ export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
                         id="session-expiration"
                         type="number"
                         min={1}
+                        max={MAX_SESSION_MINUTES}
                         required
                         value={form.sessionExpirationMinutes ?? ''}
                         onChange={(e) => setForm({ ...form, sessionExpirationMinutes: Number(e.target.value) })}
