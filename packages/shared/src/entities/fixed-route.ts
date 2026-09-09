@@ -91,6 +91,7 @@ export type ScheduledService = {
     fixedRouteStopId: string | null;
     vehicleId: string;
     clientId: string | null;
+    clientName?: string | null;
     driverId: string | null;
     serviceDate: string;
     pickupTime: string | null;
