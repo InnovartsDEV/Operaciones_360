@@ -26,6 +26,11 @@ export class UsersController {
     return this.usersService.unban(id);
   }
 
+  @Get('organizations')
+  listOrganizations() {
+    return this.usersService.listOrganizationsByUser();
+  }
+
   @Get(':id/sessions')
   listSessions(@Param('id') id: string) {
     return this.usersService.listSessions(id);

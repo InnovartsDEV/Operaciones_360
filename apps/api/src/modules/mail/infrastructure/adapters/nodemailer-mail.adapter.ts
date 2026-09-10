@@ -28,7 +28,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
   constructor(private readonly config: ConfigService) {
     this.from =
       this.config.get<string>('MAIL_FROM') ?? 'no-reply@operations360.local';
-    this.logoUrl = `${this.config.get<string>('WEB_URL') ?? 'http://localhost:5173'}/Logo.png`;
+    this.logoUrl = `${this.config.get<string>('WEB_URL') ?? 'http://localhost:5173'}/Logo.webp`;
     const smtpSecure = this.config.get<string>('SMTP_SECURE');
     this.transporter = createTransport({
       host: this.config.get<string>('SMTP_HOST'),
@@ -40,6 +40,12 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         user: this.config.get<string>('SMTP_USER'),
         pass: this.config.get<string>('SMTP_PASS'),
       },
+      pool: true,
+      maxConnections: 5,
+      maxMessages: 100,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 10_000,
     });
   }
 

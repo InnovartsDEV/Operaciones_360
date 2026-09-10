@@ -116,4 +116,8 @@ Every authenticated route renders inside `AppLayout` (`apps/web/src/components/A
 
 ### Env vars
 
-`apps/api/.env` (not committed): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `WEB_URL`, `TRUSTED_ORIGINS`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `PORT`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `AI_MODEL`, `AI_MAX_TOOL_ROUNDS` (AI chat assistant, see Cross-module patterns). `apps/web/.env`: `VITE_API_URL` (points at the Nest API, default `http://localhost:3000`).
+`apps/api/.env` (not committed): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `WEB_URL`, `TRUSTED_ORIGINS`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `PORT`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `AI_MODEL`, `AI_MAX_TOOL_ROUNDS` (AI chat assistant, see Cross-module patterns), `REDIS_URL` (backs the mail queue, see Mail below). `apps/web/.env`: `VITE_API_URL` (points at the Nest API, default `http://localhost:3000`).
+
+### Mail
+
+All `MailPort` methods (`apps/api/src/modules/mail/domain/ports/mail.port.ts`) are queued, not sent inline: `MAIL_PORT` resolves to `MailQueueAdapter`, which pushes a typed `MailJob` (`apps/api/src/modules/mail/domain/mail-job.ts`) onto a BullMQ `mail` queue (Redis, `REDIS_URL`) and returns immediately — this is what keeps HTTP responses fast regardless of SMTP latency. `MailProcessor` (`infrastructure/processors/mail.processor.ts`, concurrency 5, 3 retries with exponential backoff) consumes the queue and calls the matching method on `NodemailerMailAdapter`, which does the actual SMTP send (pooled transporter, `pool: true`/`maxConnections: 5`, explicit 10s connect/greeting/socket timeouts). Callers (`Auth.ts`, `waste-request-notifications.service.ts`, the scheduling mail adapter) are unaffected by this — they still just call `mailer.sendX(...)` against the unchanged `MailPort` interface.

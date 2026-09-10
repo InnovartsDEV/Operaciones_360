@@ -24,6 +24,17 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   api:
     build:
       context: .
@@ -43,6 +54,7 @@ services:
       SMTP_PASS: ${SMTP_PASS:?set SMTP_PASS}
       MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
       SMTP_SECURE: ${SMTP_SECURE:-}
+      REDIS_URL: redis://redis:6379
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL}
       AI_MODEL: ${AI_MODEL}
@@ -59,6 +71,8 @@ services:
       - '3000:3000'
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     volumes:
       - uploads_data:/app/uploads
@@ -91,4 +105,5 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
   uploads_data:

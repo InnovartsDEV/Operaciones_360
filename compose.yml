@@ -23,6 +23,13 @@ services:
       timeout: 5s
       retries: 10
 
+  # Backs the mail queue (BullMQ) — see apps/api/src/modules/mail.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+
   # SMTP catcher for local email testing (verification/reset emails) — web UI
   # at http://localhost:1080. Matches apps/api/.env's SMTP_HOST comment.
   maildev:
@@ -63,10 +70,13 @@ services:
       DATABASE_URL: postgresql://authmodule:authmodule@postgres:5432/authmodule
       SMTP_HOST: maildev
       SMTP_PORT: 1025
+      REDIS_URL: redis://redis:6379
       PORT: 3000
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
       shared:
         condition: service_started
     volumes: *workspace-volumes

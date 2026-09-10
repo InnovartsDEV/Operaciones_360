@@ -49,6 +49,22 @@ export class UsersService {
     });
   }
 
+  async listOrganizationsByUser(): Promise<
+    Record<string, { id: string; name: string }[]>
+  > {
+    const members = await this.prisma.member.findMany({
+      select: {
+        userId: true,
+        organization: { select: { id: true, name: true } },
+      },
+    });
+    const byUser: Record<string, { id: string; name: string }[]> = {};
+    for (const member of members) {
+      (byUser[member.userId] ??= []).push(member.organization);
+    }
+    return byUser;
+  }
+
   listSessions(userId: string) {
     return this.prisma.session.findMany({
       where: { userId },

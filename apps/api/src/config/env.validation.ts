@@ -12,6 +12,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().min(1, 'MAIL_FROM is required'),
+  REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
 });
 
 export function validateEnv(config: Record<string, unknown>) {

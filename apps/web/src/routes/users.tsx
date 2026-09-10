@@ -43,6 +43,17 @@ function UsersPage() {
         },
     });
 
+    const { data: organizationsByUser } = useQuery({
+        queryKey: ['admin-users-organizations'],
+        queryFn: () =>
+            apiClient.get<Record<string, { id: string; name: string }[]>>(
+                '/api/admin/users/organizations',
+            ),
+    });
+
+    const orgNamesFor = (userId: string) =>
+        organizationsByUser?.[userId]?.map((org) => org.name).join(', ') || '—';
+
     const [banTarget, setBanTarget] = useState<User | null>(null);
     const [sessionsTarget, setSessionsTarget] = useState<User | null>(null);
 
@@ -155,7 +166,10 @@ function UsersPage() {
                             key={user.id}
                             title={user.name}
                             subtitle={user.email}
-                            fields={[{ label: 'Estado', value: renderUserStatus(user) }]}
+                            fields={[
+                                { label: 'Organización', value: orgNamesFor(user.id) },
+                                { label: 'Estado', value: renderUserStatus(user) },
+                            ]}
                             actions={renderUserActions(user)}
                         />
                     ))}
@@ -169,6 +183,7 @@ function UsersPage() {
                             <TableRow>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Correo</TableHead>
+                                <TableHead>Organización</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
@@ -178,6 +193,7 @@ function UsersPage() {
                                 <MotionTableRow variants={rowFade} key={user.id}>
                                     <TableCell>{user.name}</TableCell>
                                     <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                                    <TableCell className="text-muted-foreground">{orgNamesFor(user.id)}</TableCell>
                                     <TableCell>{renderUserStatus(user)}</TableCell>
                                     <TableCell className="text-right">{renderUserActions(user)}</TableCell>
                                 </MotionTableRow>

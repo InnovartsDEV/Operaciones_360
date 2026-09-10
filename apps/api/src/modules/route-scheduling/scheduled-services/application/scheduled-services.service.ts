@@ -228,20 +228,22 @@ export class ScheduledServicesService {
         ? await this.clientDirectoryPort.findClientName(service.clientId)
         : null;
 
-      for (const assignment of assignments) {
-        const driver = await this.driversService.findOne(
-          assignment.driverId,
-          service.organizationId,
-        );
-        await this.notificationPort.notifyUrgentServiceToCrew(driver.email, {
-          serviceNumber: service.serviceNumber,
-          serviceDate: service.serviceDate,
-          pickupTime: service.pickupTime,
-          label: service.label,
-          clientName,
-          priority: service.priority as 'ALTA' | 'URGENTE',
-        });
-      }
+      await Promise.allSettled(
+        assignments.map(async (assignment) => {
+          const driver = await this.driversService.findOne(
+            assignment.driverId,
+            service.organizationId,
+          );
+          await this.notificationPort!.notifyUrgentServiceToCrew(driver.email, {
+            serviceNumber: service.serviceNumber,
+            serviceDate: service.serviceDate,
+            pickupTime: service.pickupTime,
+            label: service.label,
+            clientName,
+            priority: service.priority as 'ALTA' | 'URGENTE',
+          });
+        }),
+      );
     } catch (error) {
       this.logger.error(
         `Failed to notify crew for scheduled service ${service.id}`,

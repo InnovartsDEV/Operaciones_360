@@ -58,6 +58,23 @@ async function autoAcceptInvitations(
 
 const SIGN_IN_PATHS = ['/sign-in/email', '/sign-in/username'];
 
+async function findTargetMemberGlobalRole(
+  prisma: PrismaClient,
+  memberIdOrEmail: string,
+) {
+  const byId = await prisma.member.findUnique({
+    where: { id: memberIdOrEmail },
+    include: { user: { select: { role: true } } },
+  });
+  if (byId) return byId.user.role;
+
+  const byEmail = await prisma.member.findFirst({
+    where: { user: { email: memberIdOrEmail } },
+    include: { user: { select: { role: true } } },
+  });
+  return byEmail?.user.role ?? null;
+}
+
 async function resolveSignInUser(
   prisma: PrismaClient,
   ctx: { path: string; body?: Record<string, unknown> },
@@ -146,6 +163,28 @@ export function createAuth(
 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (
+          ctx.path === '/organization/update-member-role' ||
+          ctx.path === '/organization/remove-member'
+        ) {
+          const target =
+            ctx.path === '/organization/update-member-role'
+              ? (ctx.body as { memberId?: string })?.memberId
+              : (ctx.body as { memberIdOrEmail?: string })?.memberIdOrEmail;
+          if (target) {
+            const role = await findTargetMemberGlobalRole(prisma, target);
+            if (role?.split(',').includes('superadmin')) {
+              throw new APIError('FORBIDDEN', {
+                message:
+                  ctx.path === '/organization/update-member-role'
+                    ? 'No puedes modificar el rol de un superadministrador.'
+                    : 'No puedes eliminar a un superadministrador de la organización.',
+              });
+            }
+          }
+          return;
+        }
+
         if (SIGN_IN_PATHS.includes(ctx.path)) {
           const user = await resolveSignInUser(prisma, ctx);
           if (user?.lockedUntil && user.lockedUntil > new Date()) {
