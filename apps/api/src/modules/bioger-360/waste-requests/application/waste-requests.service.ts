@@ -10,6 +10,7 @@ import {
 import type { WasteRequestStatus } from '@prisma/client';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
+  documentNumberError,
   isRutRequired,
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
@@ -221,6 +222,7 @@ export class WasteRequestsService {
       this.resolveAutoAssignMemberId(organizationId, actorUserId),
     ]);
     this.assertRutRule(catalogs, dto);
+    this.assertDocumentNumberRule(catalogs, dto);
     if (!cartera.found) {
       throw new BadRequestException(
         'Cliente nuevo: use el flujo de borrador con documentos obligatorios.',
@@ -262,6 +264,7 @@ export class WasteRequestsService {
       this.resolveAutoAssignMemberId(organizationId, actorUserId),
     ]);
     this.assertRutRule(catalogs, dto);
+    this.assertDocumentNumberRule(catalogs, dto);
 
     const required = new Set<string>(
       this.resolveRequiredDocumentCodes(catalogs, cartera),
@@ -318,6 +321,7 @@ export class WasteRequestsService {
   ): Promise<WasteRequest> {
     const catalogs = await this.catalogsService.forOrganization(organizationId);
     this.assertRutRule(catalogs, dto);
+    this.assertDocumentNumberRule(catalogs, dto);
 
     const existing = await this.assertCanManage(
       id,
@@ -331,15 +335,16 @@ export class WasteRequestsService {
       dto.items,
     );
 
-    const tariffValue = items.reduce(
-      (sum, item) => sum + (item.tariffValue ?? 0),
-      0,
+    const { tariffValue, tripsCount } = await this.resolveAggregateTrips(
+      dto,
+      items,
     );
 
     return this.wasteRequestRepository.update(id, {
       ...dto,
       items,
-      tariffValue: tariffValue > 0 ? tariffValue : null,
+      tariffValue,
+      tripsCount,
     });
   }
 
@@ -362,9 +367,9 @@ export class WasteRequestsService {
       dto.items,
     );
 
-    const tariffValue = items.reduce(
-      (sum, item) => sum + (item.tariffValue ?? 0),
-      0,
+    const { tariffValue, tripsCount } = await this.resolveAggregateTrips(
+      dto,
+      items,
     );
 
     const created = await this.wasteRequestRepository.create(organizationId, {
@@ -373,7 +378,8 @@ export class WasteRequestsService {
       status,
       statusReason: this.resolveCreationStatusReason(cartera),
       clientId: cartera.clientId,
-      tariffValue: tariffValue > 0 ? tariffValue : null,
+      tariffValue,
+      tripsCount,
       items,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckedAt: new Date(),
@@ -419,13 +425,11 @@ export class WasteRequestsService {
       items.map(async (item) => {
         const [tariffValue, disposalSiteId, treatmentId, measurementUnitId] =
           await Promise.all([
-            this.resolveTariffValue(
+            this.resolveTariffRate(
               organizationId,
               clientId,
               item.tariffId,
               item.treatmentId,
-              item.approximateQuantity,
-              item.manualTrips ?? null,
             ),
             this.resolveDisposalSiteId(
               organizationId,
@@ -449,10 +453,42 @@ export class WasteRequestsService {
           disposalSiteId,
           measurementUnitId,
           tariffValue,
-          manualTrips: item.manualTrips ?? null,
         };
       }),
     );
+  }
+
+  private async resolveAggregateTrips(
+    dto: CreateWasteRequest,
+    items: WasteRequestItemToCreate[],
+  ): Promise<{ tariffValue: number | null; tripsCount: number | null }> {
+    let tripsCount: number | null = dto.manualTrips ?? null;
+    if (tripsCount === null && dto.requiresTransport && dto.vehicleTypeId) {
+      const totalQuantity = dto.items.reduce(
+        (sum, item) => sum + item.approximateQuantity,
+        0,
+      );
+      const capacity = await this.resolveVehicleTypeCapacity(
+        dto.vehicleTypeId,
+      );
+      if (!capacity || capacity <= 0) {
+        throw new BadRequestException(
+          'El tipo de vehículo seleccionado no tiene capacidad máxima configurada en Parámetros.',
+        );
+      }
+      tripsCount = Math.ceil(totalQuantity / capacity);
+    }
+
+    const ratesSum = items.reduce(
+      (sum, item) => sum + (item.tariffValue ?? 0),
+      0,
+    );
+    const tariffValue =
+      tripsCount !== null && ratesSum > 0
+        ? Math.round(tripsCount * ratesSum * 100) / 100
+        : null;
+
+    return { tariffValue, tripsCount };
   }
 
   private assertRutRule(
@@ -468,13 +504,25 @@ export class WasteRequestsService {
     }
   }
 
-  private async resolveTariffValue(
+  private assertDocumentNumberRule(
+    catalogs: WasteRequestCatalogs,
+    dto: CreateWasteRequest,
+  ) {
+    const code = this.catalogsService.documentTypeCode(
+      catalogs,
+      dto.requesterDocumentTypeId,
+    );
+    const error = documentNumberError(code, dto.requesterDocumentNumber);
+    if (error) {
+      throw new BadRequestException(error);
+    }
+  }
+
+  private async resolveTariffRate(
     organizationId: string,
     clientId: string | null,
     tariffId: string | null | undefined,
     treatmentId: string | null | undefined,
-    quantity: number,
-    manualTrips: number | null,
   ): Promise<number | null> {
     if (!tariffId) return null;
     const selectable = treatmentId
@@ -488,26 +536,7 @@ export class WasteRequestsService {
     if (!tariff) {
       throw new BadRequestException('Tarifa no válida para este tratamiento.');
     }
-    let trips: number;
-    if (manualTrips) {
-      trips = manualTrips;
-    } else {
-      if (!tariff.vehicleTypeId) {
-        throw new BadRequestException(
-          `La tarifa "${tariff.name}" no tiene un tipo de vehículo asignado; no se puede calcular el número de viajes.`,
-        );
-      }
-      const capacity = await this.resolveVehicleTypeCapacity(
-        tariff.vehicleTypeId,
-      );
-      if (!capacity || capacity <= 0) {
-        throw new BadRequestException(
-          `El tipo de vehículo de la tarifa "${tariff.name}" no tiene capacidad máxima configurada en Parámetros.`,
-        );
-      }
-      trips = Math.ceil(quantity / capacity);
-    }
-    return Math.round(tariff.value * trips * 100) / 100;
+    return Math.round(tariff.value * 100) / 100;
   }
 
   private async resolveVehicleTypeCapacity(

@@ -37,6 +37,15 @@ export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepos
     });
   }
 
+  findByDriverAndVehicle(
+    driverId: string,
+    vehicleId: string,
+  ): Promise<VehicleAssignment | null> {
+    return this.prisma.vehicleAssigned.findFirst({
+      where: { driverId, vehicleId, deletedAt: null },
+    });
+  }
+
   findActiveByVehicleId(
     organizationId: string,
     vehicleId: string,

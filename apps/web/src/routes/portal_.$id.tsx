@@ -151,6 +151,7 @@ function PortalDetailPage() {
     const quoteRows = keepFilled([
         { label: 'Forma de pago', value: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms] },
         { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
+        { label: 'Viajes', value: wasteRequest.tripsCount !== null ? String(wasteRequest.tripsCount) : null },
         {
             label: 'Valor tarifa',
             value:

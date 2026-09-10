@@ -4,7 +4,8 @@
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -412,7 +413,7 @@ model Client {
   clientPortalAccounts ClientPortalAccount[]
   tariffs              ClientTariff[]
 
-  @@unique([organizationId, documentNumber])
+  @@unique([organizationId, documentNumber], where: { deletedAt: null })
   @@index([organizationId])
   @@index([idAssignedMember])
   @@map("clients")
@@ -545,6 +546,8 @@ model WasteRequest {
 
   requiresTransport Boolean   @default(false) @map("requires_transport")
   vehicleTypeId     String?   @map("vehicle_type_id")
+  manualTrips       Int?      @map("manual_trips")
+  tripsCount        Int?      @map("trips_count")
   pickupAddress     String?   @map("pickup_address")
   pickupDepartment  String?   @map("pickup_department")
   pickupCity        String?   @map("pickup_city")
@@ -743,7 +746,7 @@ model Tariff {
   clients       ClientTariff[]
   wasteRequests WasteRequestItem[]
 
-  @@unique([organizationId, name])
+  @@unique([organizationId, name], where: { deletedAt: null })
   @@index([organizationId])
   @@index([wasteTypeId])
   @@index([tratamientoId])
@@ -788,7 +791,7 @@ model Tratamiento {
   wasteRequests WasteRequestItem[]
   tariffs       Tariff[]
 
-  @@unique([organizationId, code])
+  @@unique([organizationId, code], where: { deletedAt: null })
   @@index([organizationId])
   @@map("tratamientos")
 }
@@ -1146,7 +1149,7 @@ model VehicleAssigned {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
-  @@unique([driverId, vehicleId])
+  @@unique([driverId, vehicleId], where: { deletedAt: null })
   @@index([organizationId])
   @@index([driverId])
   @@index([vehicleId])
@@ -1186,7 +1189,7 @@ model Form {
 
   versions FormVersion[]
 
-  @@unique([organizationId, code])
+  @@unique([organizationId, code], where: { deletedAt: null })
   @@index([organizationId])
   @@map("forms")
 }

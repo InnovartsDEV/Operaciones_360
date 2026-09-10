@@ -119,36 +119,37 @@ export function WasteRequestWizard({
             for (const id of pendingCatalogIds) next[id] = catalogsByWasteType[id];
             return next;
         });
-        setForm((prev) => {
-            let changed = false;
-            const items = prev.items.map((item) => {
-                const catalog = catalogsByWasteType[item.wasteTypeId];
-                if (!catalog) return item;
-                const next = { ...item };
-                const preferredTreatmentId =
-                    next.treatmentId ??
-                    (catalog.treatments.length > 0 ? catalog.treatments[0].id : null);
-                if (!next.treatmentId && preferredTreatmentId) {
-                    next.treatmentId = preferredTreatmentId;
-                    changed = true;
-                }
-                if (!next.tariffId && preferredTreatmentId) {
-                    const forTreatment = catalog.tariffs.filter(
-                        (t) => t.tratamientoId === preferredTreatmentId,
-                    );
-                    if (forTreatment.length > 0) {
-                        next.tariffId = forTreatment[0].id;
-                        changed = true;
-                    }
-                }
-                if (!next.disposalSiteId && catalog.disposalSite?.id) {
-                    next.disposalSiteId = catalog.disposalSite.id;
-                    changed = true;
-                }
-                return next;
-            });
-            return changed ? { ...prev, items } : prev;
-        });
+    }
+
+    let itemsChanged = false;
+    const itemsWithDefaults = form.items.map((item) => {
+        const catalog = catalogsByWasteType[item.wasteTypeId];
+        if (!catalog) return item;
+        const next = { ...item };
+        const preferredTreatmentId =
+            next.treatmentId ??
+            (catalog.treatments.length > 0 ? catalog.treatments[0].id : null);
+        if (!next.treatmentId && preferredTreatmentId) {
+            next.treatmentId = preferredTreatmentId;
+            itemsChanged = true;
+        }
+        if (!next.tariffId && preferredTreatmentId) {
+            const forTreatment = catalog.tariffs.filter(
+                (t) => t.tratamientoId === preferredTreatmentId,
+            );
+            if (forTreatment.length > 0) {
+                next.tariffId = forTreatment[0].id;
+                itemsChanged = true;
+            }
+        }
+        if (!next.disposalSiteId && catalog.disposalSite?.id) {
+            next.disposalSiteId = catalog.disposalSite.id;
+            itemsChanged = true;
+        }
+        return next;
+    });
+    if (itemsChanged) {
+        setForm((prev) => ({ ...prev, items: itemsWithDefaults }));
     }
 
     const draftEnabled = stepId === 'documents';

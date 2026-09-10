@@ -80,6 +80,12 @@ export class PrismaFormRepository implements FormRepositoryPort {
     return this.prisma.form.findUnique({ where: { id, deletedAt: null } });
   }
 
+  findByCode(organizationId: string, code: string): Promise<Form | null> {
+    return this.prisma.form.findFirst({
+      where: { organizationId, code, deletedAt: null },
+    });
+  }
+
   update(id: string, dto: UpdateForm): Promise<Form> {
     return this.prisma.form.update({
       where: { id },

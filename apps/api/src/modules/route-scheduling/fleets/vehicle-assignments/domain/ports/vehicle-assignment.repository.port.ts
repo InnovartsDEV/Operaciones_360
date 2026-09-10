@@ -15,6 +15,10 @@ export interface VehicleAssignmentRepositoryPort {
   ): Promise<VehicleAssignment>;
   findAll(organizationId: string): Promise<VehicleAssignment[]>;
   findById(id: string): Promise<VehicleAssignment | null>;
+  findByDriverAndVehicle(
+    driverId: string,
+    vehicleId: string,
+  ): Promise<VehicleAssignment | null>;
   findActiveByVehicleId(
     organizationId: string,
     vehicleId: string,

@@ -3,6 +3,7 @@ import { isRutRequired } from '@repo/shared';
 import type { WasteRequestPrecheckResult } from '@repo/shared';
 import { AlertTriangle, Info, Loader2, ShieldCheck } from 'lucide-react';
 import { Input } from '../../ui/input';
+import { DocumentNumberInput } from '../../DocumentNumberInput';
 import { Label } from '../../ui/label';
 import { Checkbox } from '../../ui/checkbox';
 import { Alert, AlertDescription } from '../../ui/alert';
@@ -86,14 +87,15 @@ export const RequesterStep = memo(function RequesterStep({
                     <div className="grid gap-2">
                         <Label htmlFor="wrw-document-number">Número de documento</Label>
                         <div className="relative">
-                            <Input
+                            <DocumentNumberInput
                                 id="wrw-document-number"
                                 required
                                 autoComplete="off"
-                                placeholder="Ej. 900123456"
+                                placeholder={showRut ? 'Ej. 900.123.456-8' : 'Ej. 1001015098'}
+                                documentTypeCode={docType?.code}
                                 value={form.requesterDocumentNumber}
-                                onChange={(e) =>
-                                    setForm({ ...form, requesterDocumentNumber: e.target.value })
+                                onValueChange={(value) =>
+                                    setForm({ ...form, requesterDocumentNumber: value })
                                 }
                                 className="pr-9"
                             />

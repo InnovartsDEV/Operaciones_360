@@ -26,7 +26,6 @@ export type WasteRequestItem = {
     tariffValue: number | null;
     treatmentId: string | null;
     disposalSiteId: string | null;
-    manualTrips: number | null;
 };
 
 export type WasteRequest = {
@@ -48,6 +47,8 @@ export type WasteRequest = {
     wasteGeneratorName: string | null;
     requiresTransport: boolean;
     vehicleTypeId: string | null;
+    manualTrips: number | null;
+    tripsCount: number | null;
     pickupAddress: string | null;
     pickupDepartment: string | null;
     pickupCity: string | null;

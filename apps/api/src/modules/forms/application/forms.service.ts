@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -24,7 +25,16 @@ export class FormsService {
     private readonly formRepository: FormRepositoryPort,
   ) {}
 
-  create(organizationId: string, dto: CreateForm) {
+  async create(organizationId: string, dto: CreateForm) {
+    const existing = await this.formRepository.findByCode(
+      organizationId,
+      dto.code,
+    );
+    if (existing) {
+      throw new ConflictException(
+        `Ya existe un formulario con el código "${dto.code}".`,
+      );
+    }
     return this.formRepository.create(organizationId, dto);
   }
 

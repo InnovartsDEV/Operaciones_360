@@ -31,7 +31,6 @@ export type WasteRequestItemToCreate = {
   tariffValue: number | null;
   treatmentId: string | null;
   disposalSiteId: string | null;
-  manualTrips: number | null;
 };
 
 export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
@@ -40,6 +39,7 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   statusReason: string | null;
   clientId: string | null;
   tariffValue: number | null;
+  tripsCount: number | null;
   items: WasteRequestItemToCreate[];
   carteraHasOverdue: boolean | null;
   carteraCheckedAt: Date | null;
@@ -71,6 +71,7 @@ export type WasteRequestStatusUpdate = {
 export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {
   items: WasteRequestItemToCreate[];
   tariffValue: number | null;
+  tripsCount: number | null;
 };
 
 export type ClientPortalOwnership = {

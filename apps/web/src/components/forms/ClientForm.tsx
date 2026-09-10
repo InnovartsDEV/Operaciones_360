@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Client, CreateClient, Member } from '@repo/shared';
+import {
+    CLIENT_DOCUMENT_INVALID_MESSAGE,
+    isValidClientDocument,
+    type Client,
+    type CreateClient,
+    type Member,
+} from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
@@ -87,6 +93,7 @@ export function ClientForm({
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateClient>(client ? toForm(client) : emptyForm);
+    const [submitted, setSubmitted] = useState(false);
 
     const save = useMutation({
         mutationFn: async () => {
@@ -102,8 +109,15 @@ export function ClientForm({
         },
     });
 
+    const documentInvalid = submitted && !isValidClientDocument(form.document);
+
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
+        setSubmitted(true);
+        if (!isValidClientDocument(form.document)) {
+            toast.error(CLIENT_DOCUMENT_INVALID_MESSAGE);
+            return;
+        }
         save.mutate();
     }
 
@@ -142,9 +156,16 @@ export function ClientForm({
                             <Input
                                 id="client-document"
                                 required
+                                aria-invalid={documentInvalid}
+                                placeholder="900.123.456-8 o 1001015098"
                                 value={form.document}
                                 onChange={(e) => setForm({ ...form, document: e.target.value })}
                             />
+                            {documentInvalid && (
+                                <p className="text-xs text-destructive">
+                                    {CLIENT_DOCUMENT_INVALID_MESSAGE}
+                                </p>
+                            )}
                         </div>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="client-name">Nombre</Label>

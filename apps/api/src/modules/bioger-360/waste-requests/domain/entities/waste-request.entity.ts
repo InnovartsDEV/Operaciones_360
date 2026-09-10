@@ -14,7 +14,6 @@ export interface WasteRequestItem {
   tariffValue: number | null;
   treatmentId: string | null;
   disposalSiteId: string | null;
-  manualTrips: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +37,8 @@ export interface WasteRequest {
   wasteGeneratorName: string | null;
   requiresTransport: boolean;
   vehicleTypeId: string | null;
+  manualTrips: number | null;
+  tripsCount: number | null;
   pickupAddress: string | null;
   pickupDepartment: string | null;
   pickupCity: string | null;

@@ -4,6 +4,7 @@ import type {
   WasteRequest as PrismaWasteRequest,
   WasteRequestItem as PrismaWasteRequestItem,
 } from '@prisma/client';
+import { normalizeDocumentNumber } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { FolioService } from '../../application/folio.service';
 import { WasteRequest } from '../../domain/entities/waste-request.entity';
@@ -44,15 +45,19 @@ function toItem(item: PrismaWasteRequestItem) {
 
 function toWasteRequest(row: PrismaWasteRequestWithItems): WasteRequest {
   const items = (row.items ?? []).map(toItem);
-  const tariffValue = items.reduce(
+  const ratesSum = items.reduce(
     (sum, item) => sum + (item.tariffValue ?? 0),
     0,
   );
+  const tariffValue =
+    row.tripsCount !== null && ratesSum > 0
+      ? Math.round(row.tripsCount * ratesSum * 100) / 100
+      : null;
   return {
     ...row,
     items,
     assignedMember: row.assignedMember ?? null,
-    tariffValue: tariffValue > 0 ? tariffValue : null,
+    tariffValue,
     quotedValue: row.quotedValue === null ? null : row.quotedValue.toNumber(),
   };
 }
@@ -90,7 +95,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               status: data.status,
               statusReason: data.statusReason,
               requesterDocumentTypeId: data.requesterDocumentTypeId,
-              requesterDocumentNumber: data.requesterDocumentNumber,
+              requesterDocumentNumber: normalizeDocumentNumber(
+                data.requesterDocumentNumber,
+              ),
               requesterRut: data.requesterRut ?? null,
               requesterName: data.requesterName,
               requesterEmail: data.requesterEmail,
@@ -102,6 +109,8 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               wasteGeneratorName: data.wasteGeneratorName,
               requiresTransport: data.requiresTransport,
               vehicleTypeId: data.vehicleTypeId,
+              manualTrips: data.manualTrips,
+              tripsCount: data.tripsCount,
               pickupAddress: data.pickupAddress,
               pickupDepartment: data.pickupDepartment,
               pickupCity: data.pickupCity,
@@ -129,7 +138,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                   tariffValue: item.tariffValue,
                   treatmentId: item.treatmentId,
                   disposalSiteId: item.disposalSiteId,
-                  manualTrips: item.manualTrips,
                 })),
               },
             },
@@ -183,6 +191,15 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                   mode: 'insensitive',
                 },
               },
+              ...(normalizeDocumentNumber(query.search)
+                ? [
+                    {
+                      requesterDocumentNumber: {
+                        contains: normalizeDocumentNumber(query.search),
+                      },
+                    },
+                  ]
+                : []),
             ],
           }
         : {}),
@@ -232,7 +249,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         include: wasteRequestInclude,
         data: {
           requesterDocumentTypeId: data.requesterDocumentTypeId,
-          requesterDocumentNumber: data.requesterDocumentNumber,
+          requesterDocumentNumber: normalizeDocumentNumber(
+                data.requesterDocumentNumber,
+              ),
           requesterRut: data.requesterRut ?? null,
           requesterName: data.requesterName,
           requesterEmail: data.requesterEmail,
@@ -244,6 +263,8 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           wasteGeneratorName: data.wasteGeneratorName,
           requiresTransport: data.requiresTransport,
           vehicleTypeId: data.vehicleTypeId,
+          manualTrips: data.manualTrips,
+          tripsCount: data.tripsCount,
           pickupAddress: data.pickupAddress,
           pickupDepartment: data.pickupDepartment,
           pickupCity: data.pickupCity,
@@ -267,7 +288,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               tariffValue: item.tariffValue,
               treatmentId: item.treatmentId,
               disposalSiteId: item.disposalSiteId,
-              manualTrips: item.manualTrips,
             })),
           },
         },

@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   AssignmentNotificationSummary,
   CreateVehicleAssignment,
@@ -86,12 +91,29 @@ export class VehicleAssignmentsService {
     );
   }
 
+  private async assertPairAvailable(
+    driverId: string,
+    vehicleId: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.assignmentRepository.findByDriverAndVehicle(
+      driverId,
+      vehicleId,
+    );
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(
+        'Ese conductor ya tiene asignado ese vehículo.',
+      );
+    }
+  }
+
   async create(organizationId: string, dto: CreateVehicleAssignment) {
     const driver = await this.assertDriverOwned(dto.driverId, organizationId);
     const vehicle = await this.assertVehicleOwned(
       dto.vehicleId,
       organizationId,
     );
+    await this.assertPairAvailable(dto.driverId, dto.vehicleId);
     const assignment = await this.assignmentRepository.create(
       organizationId,
       dto,
@@ -130,12 +152,19 @@ export class VehicleAssignmentsService {
     organizationId: string,
     dto: UpdateVehicleAssignment,
   ) {
-    await this.findOwned(id, organizationId);
+    const current = await this.findOwned(id, organizationId);
     if (dto.driverId) {
       await this.assertDriverOwned(dto.driverId, organizationId);
     }
     if (dto.vehicleId) {
       await this.assertVehicleOwned(dto.vehicleId, organizationId);
+    }
+    if (dto.driverId || dto.vehicleId) {
+      await this.assertPairAvailable(
+        dto.driverId ?? current.driverId,
+        dto.vehicleId ?? current.vehicleId,
+        id,
+      );
     }
     return this.assignmentRepository.update(id, dto);
   }

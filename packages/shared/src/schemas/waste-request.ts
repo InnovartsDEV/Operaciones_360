@@ -117,7 +117,6 @@ export const wasteRequestItemSchema = z.object({
     tariffId: z.string().nullable().optional(),
     treatmentId: z.string().nullable().optional(),
     disposalSiteId: z.string().nullable().optional(),
-    manualTrips: z.number().int().positive().nullable().optional(),
 });
 export type WasteRequestItemInput = z.infer<typeof wasteRequestItemSchema>;
 
@@ -133,6 +132,7 @@ const wasteRequestFieldsSchema = z.object({
     items: z.array(wasteRequestItemSchema).min(1, 'Debe agregar al menos un residuo.'),
     requiresTransport: z.boolean().default(false),
     vehicleTypeId: z.string().nullable().optional(),
+    manualTrips: z.number().int().positive().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),
     pickupDepartment: z.string().min(1).nullable().optional(),
     pickupCity: z.string().min(1).nullable().optional(),
@@ -164,6 +164,13 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
             });
         }
         if (data.requiresTransport) {
+            if (!data.vehicleTypeId) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['vehicleTypeId'],
+                    message: 'El tipo de vehículo es obligatorio cuando se requiere transporte.',
+                });
+            }
             if (!data.pickupAddress) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,

@@ -57,6 +57,7 @@ export const emptyWasteRequestForm: CreateWasteRequest = {
     ],
     requiresTransport: false,
     vehicleTypeId: null,
+    manualTrips: null,
     pickupAddress: null,
     pickupDepartment: null,
     pickupCity: null,

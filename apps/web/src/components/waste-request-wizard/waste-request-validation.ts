@@ -1,4 +1,5 @@
 import {
+    documentNumberError,
     isRutRequired,
     type CreateWasteRequest,
     type WasteRequestPrecheckResult,
@@ -36,6 +37,12 @@ export function getWasteRequestStepErrors(
             if (!form.requesterDocumentTypeId) errors.push('Selecciona el tipo de documento.');
             if (!form.requesterDocumentNumber.trim()) {
                 errors.push('Ingresa el número de documento.');
+            } else {
+                const documentError = documentNumberError(
+                    docType?.code,
+                    form.requesterDocumentNumber,
+                );
+                if (documentError) errors.push(documentError);
             }
             if (isRutRequired(docType?.code) && !form.requesterRut?.trim()) {
                 errors.push('Ingresa el RUT porque el tipo de documento es NIT.');
@@ -88,6 +95,7 @@ export function getWasteRequestStepErrors(
             });
 
             if (form.requiresTransport) {
+                if (!form.vehicleTypeId) errors.push('Selecciona el tipo de vehículo.');
                 if (!form.pickupDepartment) errors.push('Selecciona el departamento de recolección.');
                 if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');
                 if (!form.pickupAddress?.trim()) errors.push('Ingresa la dirección de recolección.');

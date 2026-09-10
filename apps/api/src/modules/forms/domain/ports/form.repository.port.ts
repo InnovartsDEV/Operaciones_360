@@ -12,6 +12,7 @@ export interface FormRepositoryPort {
   create(organizationId: string, dto: CreateForm): Promise<Form>;
   findAll(organizationId: string): Promise<Form[]>;
   findById(id: string): Promise<Form | null>;
+  findByCode(organizationId: string, code: string): Promise<Form | null>;
   update(id: string, dto: UpdateForm): Promise<Form>;
   remove(id: string): Promise<Form>;
   setActive(id: string, active: boolean): Promise<Form>;

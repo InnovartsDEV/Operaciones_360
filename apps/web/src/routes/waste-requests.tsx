@@ -661,7 +661,7 @@ function WasteRequestsPage() {
             </Tabs>
 
             <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <ResponsiveDialogContent className="max-h-[88vh] w-full overflow-y-auto sm:max-w-2xl">
+                <ResponsiveDialogContent className="max-h-[88vh] w-full overflow-y-auto sm:max-w-3xl">
                     {detailTarget && (
                         <WasteRequestDetail
                             wasteRequestId={detailTarget.id}
@@ -1531,7 +1531,7 @@ function WasteRequestDetail({
             />
 
             {editMode && canEditWasteRequest ? (
-                <div>
+                <div className="min-w-0">
                     <WasteRequestEditForm
                         key={String(wasteRequest.updatedAt)}
                         chrome="dialog"
@@ -1627,8 +1627,11 @@ function WasteRequestDetail({
                                         )}
                                     </DetailSection>
 
-                                    {(wasteRequest.tariffValue !== null || wasteRequest.quotedValue !== null) && (
+                                    {(wasteRequest.tariffValue !== null || wasteRequest.quotedValue !== null || wasteRequest.tripsCount !== null) && (
                                         <DetailSection title="Servicio" icon={Wallet}>
+                                            {wasteRequest.tripsCount !== null && (
+                                                <DetailRow label="Viajes" value={String(wasteRequest.tripsCount)} />
+                                            )}
                                             {wasteRequest.tariffValue !== null && (
                                                 <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
                                             )}
