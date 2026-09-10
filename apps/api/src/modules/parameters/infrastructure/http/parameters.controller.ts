@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -53,11 +54,24 @@ export class ParametersController {
   findAll(
     @Session() session: UserSession,
     @Query('parameterTypeId') parameterTypeId?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ) {
-    return this.parametersService.findAll(
-      session.session.activeOrganizationId!,
-      parameterTypeId,
-    );
+    const organizationId = session.session.activeOrganizationId!;
+    if (limit !== undefined || offset !== undefined) {
+      if (!parameterTypeId) {
+        throw new BadRequestException(
+          'parameterTypeId is required when paginating.',
+        );
+      }
+      return this.parametersService.findAllPaginated(
+        organizationId,
+        parameterTypeId,
+        limit ? Number(limit) : undefined,
+        offset ? Number(offset) : undefined,
+      );
+    }
+    return this.parametersService.findAll(organizationId, parameterTypeId);
   }
 
   @Get(':id')

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Parameter, ParameterType } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,8 +20,8 @@ import { Table, TableHeader, TableRow, TableHead, TableCell } from '../component
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
@@ -42,17 +42,16 @@ export const Route = createFileRoute('/parameters')({
     component: ParametersPage,
 });
 
-const ALL_TYPES = 'all';
+const PARAMETERS_PAGE_SIZE = 20;
 
-function parametersQueryKey(parameterTypeId: string) {
-    return ['parameters', parameterTypeId] as const;
-}
+type ParametersResponse = { items: Parameter[]; total: number };
 
 function ParametersPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
-    const [filterTypeId, setFilterTypeId] = useState('');
+    const [activeTypeId, setActiveTypeId] = useState<string | undefined>(undefined);
+    const [offset, setOffset] = useState(0);
 
     const {
         data: types,
@@ -63,15 +62,29 @@ function ParametersPage() {
         queryFn: () => apiClient.get<ParameterType[]>('/api/parameter-types'),
     });
 
+    useEffect(() => {
+        if (!activeTypeId && types && types.length > 0) {
+            setActiveTypeId(types[0].id);
+        }
+    }, [types, activeTypeId]);
+
     const {
-        data: parameters,
+        data: parametersPage,
         isPending: isParametersPending,
         error: parametersError,
     } = useQuery({
-        queryKey: parametersQueryKey(filterTypeId),
+        queryKey: ['parameters', activeTypeId, offset],
         queryFn: () =>
-            apiClient.get<Parameter[]>(`/api/parameters${filterTypeId ? `?parameterTypeId=${filterTypeId}` : ''}`),
+            apiClient.get<ParametersResponse>(
+                `/api/parameters?parameterTypeId=${activeTypeId}&limit=${PARAMETERS_PAGE_SIZE}&offset=${offset}`,
+            ),
+        enabled: !!activeTypeId,
+        placeholderData: keepPreviousData,
     });
+    const parameters = parametersPage?.items;
+    const total = parametersPage?.total ?? 0;
+    const from = total === 0 ? 0 : offset + 1;
+    const to = Math.min(offset + PARAMETERS_PAGE_SIZE, total);
 
     const [editingParameter, setEditingParameter] = useState<Parameter | null>(null);
     const [showParameterForm, setShowParameterForm] = useState(false);
@@ -134,7 +147,7 @@ function ParametersPage() {
         return types?.find((type) => type.id === parameterTypeId)?.name ?? parameterTypeId;
     }
 
-    const selectedFilterType = filterTypeId ? types?.find((type) => type.id === filterTypeId) : undefined;
+    const selectedFilterType = types?.find((type) => type.id === activeTypeId);
     const dynamicAttrs = sortedAttributes(selectedFilterType);
 
     const renderParameterStatus = (parameter: Parameter) =>
@@ -221,23 +234,29 @@ function ParametersPage() {
                 <TabsContent value="parameters" className="flex flex-col gap-4">
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <div className="grid max-w-xs gap-2">
-                            <Label htmlFor="filter-type">Filtrar por tipo</Label>
-                            <Select
-                                value={filterTypeId || ALL_TYPES}
-                                onValueChange={(value) => setFilterTypeId(value === ALL_TYPES ? '' : value)}
-                            >
-                                <SelectTrigger id="filter-type" className="w-full">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL_TYPES}>Todos los tipos</SelectItem>
-                                    {types?.map((type) => (
-                                        <SelectItem key={type.id} value={type.id}>
-                                            {type.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <Label htmlFor="filter-type">Tipo de parámetro</Label>
+                            {isTypesPending ? (
+                                <Skeleton className="h-9 w-full" />
+                            ) : (
+                                <Select
+                                    value={activeTypeId}
+                                    onValueChange={(value) => {
+                                        setActiveTypeId(value);
+                                        setOffset(0);
+                                    }}
+                                >
+                                    <SelectTrigger id="filter-type" className="w-full">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {types?.map((type) => (
+                                            <SelectItem key={type.id} value={type.id}>
+                                                {type.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
                         </div>
                         {can('parameter', 'create') && (
                             <Button disabled={!isOnline} onClick={startParameterCreate}>
@@ -252,7 +271,7 @@ function ParametersPage() {
                             <ParameterForm
                                 parameter={editingParameter ?? undefined}
                                 parameterTypes={types}
-                                defaultParameterTypeId={filterTypeId}
+                                defaultParameterTypeId={activeTypeId}
                                 onDone={() => setShowParameterForm(false)}
                             />
                         </ResponsiveDialogContent>
@@ -315,7 +334,12 @@ function ParametersPage() {
                                         <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
+                                <MotionTableBody
+                                    variants={rowStagger}
+                                    initial="hidden"
+                                    animate="visible"
+                                    key={`${activeTypeId}-${offset}`}
+                                >
                                     {parameters.map((parameter) => (
                                         <MotionTableRow variants={rowFade} key={parameter.id}>
                                             <TableCell className="font-mono text-xs">{parameter.code}</TableCell>
@@ -337,6 +361,32 @@ function ParametersPage() {
                                 </MotionTableBody>
                             </Table>
                         </DesktopOnly>
+                    )}
+
+                    {!!parameters?.length && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                            <span>
+                                {from}–{to} de {total}
+                            </span>
+                            <div className="flex gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={offset === 0}
+                                    onClick={() => setOffset(Math.max(0, offset - PARAMETERS_PAGE_SIZE))}
+                                >
+                                    Anterior
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={offset + PARAMETERS_PAGE_SIZE >= total}
+                                    onClick={() => setOffset(offset + PARAMETERS_PAGE_SIZE)}
+                                >
+                                    Siguiente
+                                </Button>
+                            </div>
+                        </div>
                     )}
 
                     <AlertDialog

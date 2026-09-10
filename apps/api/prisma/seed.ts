@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 import type { ConfigService } from '@nestjs/config';
 import type { MailPort } from '../src/modules/mail/domain/ports/mail.port';
 import { createAuth } from '../src/lib/Auth';
+import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
 
 const SUPERADMIN_EMAIL = 'superadmin@bioger.com';
 const SUPERADMIN_PASSWORD = 'Bioger#2026';
@@ -25,7 +26,26 @@ type SystemParameterTypeSeed = {
 };
 
 const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
-  { code: 'TIPO_RESIDUO', name: 'Tipo de Residuo', attributeDefinitions: [] },
+  {
+    code: 'TIPO_RESIDUO',
+    name: 'Tipo de Residuo',
+    attributeDefinitions: [
+      {
+        name: 'codigo_respel',
+        label: 'Código RESPEL',
+        type: 'STRING',
+        required: false,
+        displayOrder: 0,
+      },
+      {
+        name: 'tipo_residuo',
+        label: 'Tipo de residuo',
+        type: 'STRING',
+        required: false,
+        displayOrder: 1,
+      },
+    ],
+  },
   {
     code: 'UNIDAD_MEDIDA',
     name: 'Unidad de Medida',
@@ -325,6 +345,7 @@ async function main() {
     TIPO_DOCUMENTO_DEFAULTS,
     'Tipo de documento',
   );
+  await seedOrgParameters('TIPO_RESIDUO', TIPO_RESIDUO_DEFAULTS, 'Tipo de residuo');
 
   await prisma.$disconnect();
 }

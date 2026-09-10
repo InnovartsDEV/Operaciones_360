@@ -3,7 +3,11 @@ import type { Prisma } from '@prisma/client';
 import type { CreateParameter, UpdateParameter } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { Parameter } from '../../domain/entities/parameter.entity';
-import { ParameterRepositoryPort } from '../../domain/ports/parameter.repository.port';
+import {
+  ParameterListQuery,
+  ParameterPage,
+  ParameterRepositoryPort,
+} from '../../domain/ports/parameter.repository.port';
 
 @Injectable()
 export class PrismaParameterRepository implements ParameterRepositoryPort {
@@ -35,6 +39,27 @@ export class PrismaParameterRepository implements ParameterRepositoryPort {
       },
       orderBy: { createdAt: 'asc' },
     }) as unknown as Promise<Parameter[]>;
+  }
+
+  async findAllPage(
+    organizationId: string,
+    query: ParameterListQuery,
+  ): Promise<ParameterPage> {
+    const where: Prisma.ParameterWhereInput = {
+      organizationId,
+      deletedAt: null,
+      parameterTypeId: query.parameterTypeId,
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.parameter.findMany({
+        where,
+        orderBy: { createdAt: 'asc' },
+        take: query.limit,
+        skip: query.offset ?? 0,
+      }),
+      this.prisma.parameter.count({ where }),
+    ]);
+    return { items: items as unknown as Parameter[], total };
   }
 
   findAllByTypeIds(

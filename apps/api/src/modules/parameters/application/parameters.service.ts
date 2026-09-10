@@ -10,6 +10,9 @@ import {
   type ParameterRepositoryPort,
 } from '../domain/ports/parameter.repository.port';
 
+const MAX_LIMIT = 100;
+const DEFAULT_LIMIT = 20;
+
 @Injectable()
 export class ParametersService {
   constructor(
@@ -42,6 +45,19 @@ export class ParametersService {
 
   findAll(organizationId: string, parameterTypeId?: string) {
     return this.parameterRepository.findAll(organizationId, parameterTypeId);
+  }
+
+  findAllPaginated(
+    organizationId: string,
+    parameterTypeId: string,
+    limit?: number,
+    offset?: number,
+  ) {
+    return this.parameterRepository.findAllPage(organizationId, {
+      parameterTypeId,
+      limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
+      offset: offset ?? 0,
+    });
   }
 
   findAllByTypeIds(organizationId: string, parameterTypeIds: string[]) {
