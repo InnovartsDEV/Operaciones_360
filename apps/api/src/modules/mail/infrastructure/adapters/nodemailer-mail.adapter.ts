@@ -28,8 +28,8 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
 
   constructor(private readonly config: ConfigService) {
     this.from =
-      this.config.get<string>('MAIL_FROM') ?? 'no-reply@operations360.local';
-    this.logoUrl = `${this.config.get<string>('WEB_URL') ?? 'http://localhost:5173'}/Logo.webp`;
+      this.config.get<string>('MAIL_FROM') ?? 'no-reply@bioger360.local';
+    this.logoUrl = `${this.config.get<string>('WEB_URL') ?? 'http://localhost:5173'}/Logo-bioger.webp`;
     const smtpSecure = this.config.get<string>('SMTP_SECURE');
     this.transporter = createTransport({
       host: this.config.get<string>('SMTP_HOST'),
@@ -94,7 +94,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         bodyHtml:
           '<p>Confirma tu correo haciendo click en el siguiente botón:</p>',
         cta,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -116,7 +116,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         bodyHtml:
           '<p>Restablece tu contraseña haciendo click en el siguiente botón:</p>',
         cta,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -138,7 +138,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         bodyHtml:
           '<p>Te invitaron a unirte a una organización. Acepta la invitación haciendo click en el siguiente botón:</p>',
         cta,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -268,7 +268,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       renderEmailLayout({
         title,
         bodyHtml,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -293,7 +293,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         bodyHtml:
           '<p>Ya está lista la cotización de tu solicitud. Crea tu contraseña para verla y responder desde tu portal de cliente:</p>',
         cta,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -324,7 +324,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         title,
         bodyHtml,
         cta,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -419,7 +419,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       renderEmailLayout({
         title,
         bodyHtml,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -445,9 +445,9 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     };
     const accent: Record<
       AssignmentNoticeDetails['change'],
-      'orange' | 'amber' | 'red'
+      'green' | 'amber' | 'red'
     > = {
-      ASIGNACION: 'orange',
+      ASIGNACION: 'green',
       REASIGNACION: 'amber',
       DESASIGNACION: 'red',
     };

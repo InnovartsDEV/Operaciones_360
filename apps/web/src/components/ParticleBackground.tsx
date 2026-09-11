@@ -61,7 +61,7 @@ function ParticleCanvas({ id, color }: { id: string; color: string }) {
 
 export const ParticleBackground = memo(function ParticleBackground({
     id = 'tsparticles',
-    color = '#f97316',
+    color = '#055114',
 }: {
     id?: string;
     color?: string;

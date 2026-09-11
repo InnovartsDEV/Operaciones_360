@@ -6,9 +6,9 @@ import { apiClient } from './api-client';
 export const authBrandingQueryKey = ['auth-branding'] as const;
 
 export const DEFAULT_AUTH_BRANDING: AuthBranding = {
-    authGradientFrom: '#f97316',
-    authGradientTo: '#fb923c',
-    particleColor: '#f97316',
+    authGradientFrom: '#055114',
+    authGradientTo: '#0e8c2a',
+    particleColor: '#055114',
     passwordMinLength: 8,
 };
 

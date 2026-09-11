@@ -425,9 +425,9 @@ model SystemSettings {
   lockoutWindowMinutes     Int    @default(15) @map("lockout_window_minutes")
   sessionExpirationMinutes Int    @default(30) @map("session_expiration_minutes")
   passwordMinLength        Int    @default(8) @map("password_min_length")
-  authGradientFrom         String @default("#f97316") @map("auth_gradient_from")
-  authGradientTo           String @default("#fb923c") @map("auth_gradient_to")
-  particleColor            String @default("#f97316") @map("particle_color")
+  authGradientFrom         String @default("#055114") @map("auth_gradient_from")
+  authGradientTo           String @default("#0e8c2a") @map("auth_gradient_to")
+  particleColor            String @default("#055114") @map("particle_color")
 
   siesaLastSyncSuccessAt DateTime? @map("siesa_last_sync_success_at")
   siesaLastSyncErrorAt   DateTime? @map("siesa_last_sync_error_at")
