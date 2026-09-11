@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TruncatedText } from '@/components/truncated-text';
 import { schedulingKeys } from '../api/query-keys';
 import { useDriverCrewMembers, useDrivers } from '../api/hooks';
 import { mergeCrew } from '../lib/crew';
@@ -107,7 +108,13 @@ export function CrewEditor({
                             crew.map((member, index) => (
                                 <TableRow key={index}>
                                     <TableCell>{member.name}</TableCell>
-                                    <TableCell>{member.documentNumber}</TableCell>
+                                    <TableCell>
+                                        <TruncatedText
+                                            value={member.documentNumber}
+                                            width="max-w-32"
+                                            className="font-mono text-xs"
+                                        />
+                                    </TableCell>
                                     <TableCell>{member.role ?? '—'}</TableCell>
                                     <TableCell>
                                         {member.email ?? (

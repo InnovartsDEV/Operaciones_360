@@ -7,13 +7,14 @@ const DIGITS_ONLY_CODES = ['CC', 'CE', 'TI'];
 function maskValue(raw: string, documentTypeCode: string | null | undefined): string {
     if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE) {
         const digits = raw.replace(/\D/g, '').slice(0, 10);
-        return digits.length < 4 ? digits : formatNit(digits);
+        
+        if (digits.length < 10) return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return formatNit(digits);
     }
     if (documentTypeCode && DIGITS_ONLY_CODES.includes(documentTypeCode)) {
         return raw.replace(/\D/g, '');
     }
-    // Passports are alphanumeric, and org-defined types have no known shape —
-    // validation stays permissive for them, so the mask does too.
+    
     return raw;
 }
 
