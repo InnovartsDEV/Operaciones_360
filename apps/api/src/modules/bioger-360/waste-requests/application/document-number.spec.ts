@@ -76,6 +76,22 @@ describe('documentNumberError', () => {
     expect(documentNumberError('CC', '1001015098')).toBeNull();
   });
 
+  it('requires exactly 7 digits for cedula de extranjeria', () => {
+    expect(documentNumberError('CE', '1234567')).toBeNull();
+    expect(documentNumberError('CE', '123456')).toBeTruthy();
+    expect(documentNumberError('CE', '12345678')).toBeTruthy();
+    expect(documentNumberError('CE', 'AB12345')).toBeTruthy();
+  });
+
+  it('requires the AA0000000 format for a passport', () => {
+    expect(documentNumberError('PP', 'AB1234567')).toBeNull();
+    expect(documentNumberError('PP', 'ab1234567')).toBeNull();
+    expect(documentNumberError('PP', 'A1234567')).toBeTruthy();
+    expect(documentNumberError('PP', 'ABC1234567')).toBeTruthy();
+    expect(documentNumberError('PP', 'AB123456')).toBeTruthy();
+    expect(documentNumberError('PP', '123456789')).toBeTruthy();
+  });
+
   it('stays permissive for unknown org-defined document types', () => {
     expect(documentNumberError('CUSTOM', 'whatever')).toBeNull();
   });
