@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from '
 import { formatNit, NIT_DOCUMENT_TYPE_CODE } from '@repo/shared';
 import { Input } from './ui/input';
 
-const DIGITS_ONLY_CODES = ['CC', 'TI'];
+// Caps match the max length allowed by DOCUMENT_NUMBER_RULES in @repo/shared,
+// so the field can't be typed past what documentNumberError would reject anyway.
+const DIGITS_ONLY_MAX_LENGTH: Record<string, number> = { CC: 10, TI: 11 };
 const PASSPORT_DOCUMENT_TYPE_CODE = 'PP';
 
 function maskValue(raw: string, documentTypeCode: string | null | undefined): string {
@@ -23,8 +25,8 @@ function maskValue(raw: string, documentTypeCode: string | null | undefined): st
         const digits = cleaned.replace(/\D/g, '').slice(0, 7);
         return letters + digits;
     }
-    if (documentTypeCode && DIGITS_ONLY_CODES.includes(documentTypeCode)) {
-        return raw.replace(/\D/g, '');
+    if (documentTypeCode && documentTypeCode in DIGITS_ONLY_MAX_LENGTH) {
+        return raw.replace(/\D/g, '').slice(0, DIGITS_ONLY_MAX_LENGTH[documentTypeCode]);
     }
     return raw;
 }
@@ -35,7 +37,7 @@ function maskValue(raw: string, documentTypeCode: string | null | undefined): st
 // Anything else passes through unmasked, so every character is real content too.
 function isMaskedChar(documentTypeCode: string | null | undefined, ch: string): boolean {
     if (documentTypeCode === PASSPORT_DOCUMENT_TYPE_CODE) return /[A-Za-z0-9]/.test(ch);
-    if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE || documentTypeCode === 'CE' || (documentTypeCode && DIGITS_ONLY_CODES.includes(documentTypeCode))) {
+    if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE || documentTypeCode === 'CE' || (documentTypeCode && documentTypeCode in DIGITS_ONLY_MAX_LENGTH)) {
         return /\d/.test(ch);
     }
     return true;

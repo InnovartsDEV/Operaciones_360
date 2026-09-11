@@ -26,6 +26,15 @@ const documentTypeOptions: { value: DriverDocumentType; label: string }[] = [
     { value: 'PASAPORTE', label: 'Pasaporte' },
 ];
 
+// Matches the max length each pattern in driverDocumentNumberPatterns (driver.ts) allows,
+// so the field can't be typed past what the format actually accepts.
+const documentNumberMaxLength: Record<DriverDocumentType, number> = {
+    CC: 10,
+    CE: 7,
+    TI: 11,
+    PASAPORTE: 9,
+};
+
 type DriverFormState = {
     name: string;
     email: string;
@@ -188,6 +197,7 @@ export function DriverForm({
                                 id="driver-number-document"
                                 required
                                 aria-invalid={!!showError('numberDocument')}
+                                maxLength={form.typeDocument ? documentNumberMaxLength[form.typeDocument] : undefined}
                                 value={form.numberDocument}
                                 onChange={(e) => setForm({ ...form, numberDocument: e.target.value })}
                             />

@@ -153,6 +153,7 @@ export function CrewEditor({
                     <Label htmlFor="crew-manual-document">Cédula</Label>
                     <Input
                         id="crew-manual-document"
+                        maxLength={11}
                         value={manual.documentNumber}
                         onChange={(e) => setManual({ ...manual, documentNumber: e.target.value })}
                     />

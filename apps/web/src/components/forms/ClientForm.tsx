@@ -158,6 +158,7 @@ export function ClientForm({
                                 required
                                 aria-invalid={documentInvalid}
                                 placeholder="900.123.456-8 o 1001015098"
+                                maxLength={13}
                                 value={form.document}
                                 onChange={(e) => setForm({ ...form, document: e.target.value })}
                             />

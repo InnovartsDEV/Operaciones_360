@@ -29,6 +29,15 @@ const documentTypeLabels: Record<TransportationCompanyDocumentType, string> = {
     PASAPORTE: 'Pasaporte',
 };
 
+// Matches the max length each pattern in documentNumberPatterns (transportation-company.ts)
+// allows, so the field can't be typed past what the format actually accepts.
+const documentNumberMaxLength: Record<TransportationCompanyDocumentType, number> = {
+    NIT: 12,
+    CC: 10,
+    CE: 7,
+    PASAPORTE: 9,
+};
+
 const phoneTypeLabels: Record<TransportationCompanyPhoneType, string> = {
     FIJO: 'Fijo',
     CELULAR: 'Celular',
@@ -258,6 +267,7 @@ export function TransportationCompanyForm({
                                 id="company-number-document"
                                 required
                                 aria-invalid={!!showError('numberDocument')}
+                                maxLength={form.typeDocument ? documentNumberMaxLength[form.typeDocument] : undefined}
                                 value={form.numberDocument}
                                 onChange={(e) => setForm({ ...form, numberDocument: e.target.value })}
                             />
