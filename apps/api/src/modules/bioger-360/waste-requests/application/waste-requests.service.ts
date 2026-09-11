@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -468,9 +469,7 @@ export class WasteRequestsService {
         (sum, item) => sum + item.approximateQuantity,
         0,
       );
-      const capacity = await this.resolveVehicleTypeCapacity(
-        dto.vehicleTypeId,
-      );
+      const capacity = await this.resolveVehicleTypeCapacity(dto.vehicleTypeId);
       if (!capacity || capacity <= 0) {
         throw new BadRequestException(
           'El tipo de vehículo seleccionado no tiene capacidad máxima configurada en Parámetros.',
@@ -1022,6 +1021,13 @@ export class WasteRequestsService {
       );
     }
 
+    const quoteToken = randomBytes(32).toString('base64url');
+    const { quoteTokenTtlDays } =
+      await this.notificationsService.getSettings(organizationId);
+    const quoteTokenExpiresAt = new Date(
+      Date.now() + quoteTokenTtlDays * 24 * 60 * 60 * 1000,
+    );
+
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: 'COTIZADA',
       statusReason: null,
@@ -1029,6 +1035,9 @@ export class WasteRequestsService {
       statusChangedBy: actorUserId,
       quotedValue: dto.value,
       quoteObservations: dto.observations?.trim() || null,
+      quoteToken,
+      quoteTokenExpiresAt,
+      quoteRespondedAt: null,
     });
 
     if (updated.clientId) {
@@ -1056,6 +1065,7 @@ export class WasteRequestsService {
       await this.notificationsService.notifyQuotationReady(
         organizationId,
         updated,
+        quoteToken,
         approvalDocuments,
       );
     } catch {
@@ -1145,6 +1155,25 @@ export class WasteRequestsService {
     actorUserId: string,
   ) {
     const wasteRequest = await this.findOneForClientPortal(id, accounts);
+    return this.applyClientDecision(
+      wasteRequest,
+      decision,
+      reason,
+      actorUserId,
+    );
+  }
+
+  /**
+   * Transición COTIZADA -> PROGRAMADA/RECHAZADA compartida por el portal
+   * autenticado (respondAsClient) y el enlace público de cotización
+   * (PublicQuotesService), que no tiene un actorUserId real.
+   */
+  async applyClientDecision(
+    wasteRequest: WasteRequest,
+    decision: ClientRespondWasteRequest['decision'],
+    reason: string | null,
+    actorUserId: string | null,
+  ) {
     if (wasteRequest.status !== 'COTIZADA') {
       throw new BadRequestException(
         'Solo se puede responder a una solicitud cotizada.',
@@ -1154,20 +1183,38 @@ export class WasteRequestsService {
       throw new BadRequestException('Debe indicar un motivo de rechazo.');
     }
     if (decision === 'ACEPTADA_CLIENTE') {
-      return this.wasteRequestRepository.updateStatus(id, {
-        status: 'PROGRAMADA',
-        pendienteDeProgramacion: true,
-        statusReason: null,
+      const accepted = await this.wasteRequestRepository.updateStatus(
+        wasteRequest.id,
+        {
+          status: 'PROGRAMADA',
+          pendienteDeProgramacion: true,
+          statusReason: null,
+          statusChangedAt: new Date(),
+          statusChangedBy: actorUserId,
+          quoteRespondedAt: new Date(),
+        },
+      );
+      try {
+        await this.notificationsService.notifyClientQuoteAccepted(
+          wasteRequest.organizationId,
+          accepted,
+        );
+      } catch {
+        void 0;
+      }
+      return accepted;
+    }
+
+    const rejected = await this.wasteRequestRepository.updateStatus(
+      wasteRequest.id,
+      {
+        status: 'RECHAZADA',
+        statusReason: reason?.trim() || null,
         statusChangedAt: new Date(),
         statusChangedBy: actorUserId,
-      });
-    }
-    const rejected = await this.wasteRequestRepository.updateStatus(id, {
-      status: 'RECHAZADA',
-      statusReason: reason?.trim() || null,
-      statusChangedAt: new Date(),
-      statusChangedBy: actorUserId,
-    });
+        quoteRespondedAt: new Date(),
+      },
+    );
 
     try {
       await this.notificationsService.notifyClientRejection(

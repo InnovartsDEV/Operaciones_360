@@ -60,6 +60,9 @@ export type WasteRequestStatusUpdate = {
   pendienteDeProgramacion?: boolean;
   quotedValue?: number | null;
   quoteObservations?: string | null;
+  quoteToken?: string | null;
+  quoteTokenExpiresAt?: Date | null;
+  quoteRespondedAt?: Date | null;
   scheduledVehicleId?: string | null;
   scheduledDriverName?: string | null;
   scheduledPickupDate?: Date | null;

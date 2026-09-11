@@ -1,4 +1,5 @@
 import type { FormFieldType, SelectOption } from '@repo/shared';
+import { LONG_TEXT_MAX_LENGTH, SAFE_TEXT_MESSAGE, SHORT_TEXT_MAX_LENGTH } from '@repo/shared';
 import { Plus, Trash2 } from 'lucide-react';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -113,17 +114,24 @@ export function FieldConfigFields({
     }
 
     if (type === 'SHORT_TEXT' || type === 'LONG_TEXT') {
+        const cap = type === 'SHORT_TEXT' ? SHORT_TEXT_MAX_LENGTH : LONG_TEXT_MAX_LENGTH;
         return (
             <div className="grid gap-2">
                 <Label htmlFor="field-max-length">Longitud máxima</Label>
                 <Input
                     id="field-max-length"
                     type="number"
+                    min={1}
+                    max={cap}
+                    placeholder={String(cap)}
                     value={(config.maxLength as number | undefined) ?? ''}
                     onChange={(e) =>
                         onChange({ ...config, maxLength: e.target.value === '' ? undefined : Number(e.target.value) })
                     }
                 />
+                <p className="text-xs text-muted-foreground">
+                    Sin valor se aplica el máximo de {cap} caracteres. {SAFE_TEXT_MESSAGE}.
+                </p>
             </div>
         );
     }

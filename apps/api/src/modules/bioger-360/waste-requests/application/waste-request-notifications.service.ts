@@ -27,6 +27,7 @@ export class WasteRequestNotificationsService {
     return {
       commercialEmails: settings?.commercialEmails ?? [],
       accountingEmails: settings?.accountingEmails ?? [],
+      quoteTokenTtlDays: settings?.quoteTokenTtlDays ?? 15,
     };
   }
 
@@ -39,16 +40,19 @@ export class WasteRequestNotificationsService {
       update: {
         commercialEmails: dto.commercialEmails,
         accountingEmails: dto.accountingEmails,
+        quoteTokenTtlDays: dto.quoteTokenTtlDays,
       },
       create: {
         organizationId,
         commercialEmails: dto.commercialEmails,
         accountingEmails: dto.accountingEmails,
+        quoteTokenTtlDays: dto.quoteTokenTtlDays,
       },
     });
     return {
       commercialEmails: settings.commercialEmails,
       accountingEmails: settings.accountingEmails,
+      quoteTokenTtlDays: settings.quoteTokenTtlDays,
     };
   }
 
@@ -115,6 +119,7 @@ export class WasteRequestNotificationsService {
   async notifyQuotationReady(
     organizationId: string,
     wasteRequest: WasteRequest,
+    quoteToken: string,
     documents: QuotationReadyDocumentLink[],
   ): Promise<void> {
     const organization = await this.organizationName(organizationId);
@@ -123,8 +128,25 @@ export class WasteRequestNotificationsService {
     await this.mailer.sendQuotationReadyEmail(wasteRequest.requesterEmail, {
       folio: wasteRequest.folio,
       organizationName: organization,
-      portalUrl: `${webUrl}/portal/${wasteRequest.id}`,
+      portalUrl: `${webUrl}/cotizacion/${quoteToken}`,
       documents,
+    });
+  }
+
+  async notifyClientQuoteAccepted(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ): Promise<void> {
+    const recipients = await this.quoteDecisionRecipients(
+      organizationId,
+      wasteRequest,
+    );
+    if (recipients.length === 0) return;
+    const organization = await this.organizationName(organizationId);
+    await this.mailer.sendWasteRequestClientAcceptanceAlert(recipients, {
+      folio: wasteRequest.folio,
+      requesterName: wasteRequest.requesterName,
+      organizationName: organization,
     });
   }
 
@@ -133,22 +155,33 @@ export class WasteRequestNotificationsService {
     wasteRequest: WasteRequest,
     reason: string,
   ): Promise<void> {
-    if (!wasteRequest.assignedMemberId) return;
-    const member = await this.prisma.member.findUnique({
-      where: { id: wasteRequest.assignedMemberId },
-      include: { user: { select: { email: true } } },
-    });
-    if (!member) return;
-    const organization = await this.organizationName(organizationId);
-    await this.mailer.sendWasteRequestClientRejectionAlert(
-      [member.user.email],
-      {
-        folio: wasteRequest.folio,
-        requesterName: wasteRequest.requesterName,
-        organizationName: organization,
-        reason,
-      },
+    const recipients = await this.quoteDecisionRecipients(
+      organizationId,
+      wasteRequest,
     );
+    if (recipients.length === 0) return;
+    const organization = await this.organizationName(organizationId);
+    await this.mailer.sendWasteRequestClientRejectionAlert(recipients, {
+      folio: wasteRequest.folio,
+      requesterName: wasteRequest.requesterName,
+      organizationName: organization,
+      reason,
+    });
+  }
+
+  private async quoteDecisionRecipients(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ): Promise<string[]> {
+    const recipients = new Set(await this.recipientsFor(organizationId));
+    if (wasteRequest.assignedMemberId) {
+      const member = await this.prisma.member.findUnique({
+        where: { id: wasteRequest.assignedMemberId },
+        include: { user: { select: { email: true } } },
+      });
+      if (member) recipients.add(member.user.email);
+    }
+    return [...recipients];
   }
 
   private async recipientsFor(organizationId: string): Promise<string[]> {

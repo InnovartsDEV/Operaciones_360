@@ -250,8 +250,8 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         data: {
           requesterDocumentTypeId: data.requesterDocumentTypeId,
           requesterDocumentNumber: normalizeDocumentNumber(
-                data.requesterDocumentNumber,
-              ),
+            data.requesterDocumentNumber,
+          ),
           requesterRut: data.requesterRut ?? null,
           requesterName: data.requesterName,
           requesterEmail: data.requesterEmail,
@@ -329,6 +329,15 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
         ...(data.quoteObservations !== undefined
           ? { quoteObservations: data.quoteObservations }
+          : {}),
+        ...(data.quoteToken !== undefined
+          ? { quoteToken: data.quoteToken }
+          : {}),
+        ...(data.quoteTokenExpiresAt !== undefined
+          ? { quoteTokenExpiresAt: data.quoteTokenExpiresAt }
+          : {}),
+        ...(data.quoteRespondedAt !== undefined
+          ? { quoteRespondedAt: data.quoteRespondedAt }
           : {}),
         ...(data.scheduledVehicleId !== undefined
           ? { scheduledVehicleId: data.scheduledVehicleId }

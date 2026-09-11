@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { safeFileName } from '../../../../common/http/content-disposition';
 import {
   ALLOWED_DOCUMENT_MIME_TYPES,
   ALLOWED_QUOTE_DOCUMENT_MIME_TYPES,
@@ -98,7 +99,7 @@ export class WasteRequestDocumentsService {
     return this.documentRepository.create({
       wasteRequestId,
       documentKind,
-      originalName: file.originalname,
+      originalName: safeFileName(file.originalname),
       storagePath: file.filename,
       mimeType: file.mimetype,
       sizeBytes: file.size,
@@ -176,7 +177,7 @@ export class WasteRequestDocumentsService {
     return this.documentRepository.create({
       draftId,
       documentKind,
-      originalName: file.originalname,
+      originalName: safeFileName(file.originalname),
       storagePath: file.filename,
       mimeType: file.mimetype,
       sizeBytes: file.size,

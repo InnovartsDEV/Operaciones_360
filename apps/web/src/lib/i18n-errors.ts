@@ -123,6 +123,22 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
         es: 'Debes cargar el archivo del RUT para continuar.',
     },
     {
+        test: /^Este enlace ha expirado\.?$/i,
+        es: 'Este enlace ha expirado. Solicita uno nuevo a la empresa.',
+    },
+    {
+        test: /^Ya se registró una respuesta para esta cotización\.?$/i,
+        es: 'Ya se registró una respuesta para esta cotización.',
+    },
+    {
+        test: /^El correo no coincide con el registrado en la solicitud\.?$/i,
+        es: 'El correo no coincide con el que registraste en la solicitud.',
+    },
+    {
+        test: /^Solo se puede responder a una solicitud cotizada\.?$/i,
+        es: 'Esta cotización ya no está disponible para responder.',
+    },
+    {
         test: /^Cliente nuevo:/i,
         es: 'Cliente no registrado. Usa el flujo de borrador y adjunta los documentos obligatorios.',
     },
@@ -149,6 +165,14 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
     { test: /^Este borrador ya fue utilizado\.?$/i, es: 'Este borrador ya fue utilizado.' },
     { test: /^El borrador ha expirado\.?$/i, es: 'El borrador expiró. Inicia una nueva solicitud.' },
     { test: /^documentKind es obligatorio\.?$/i, es: 'Selecciona el tipo de documento.' },
+    {
+        test: /^No se permiten los caracteres/i,
+        es: 'El texto contiene caracteres no permitidos. Quita los símbolos especiales e inténtalo de nuevo.',
+    },
+    {
+        test: /^Máximo \d+ caracteres\.?$/i,
+        es: 'El texto supera el máximo de caracteres permitido.',
+    },
     { test: /^Debe adjuntar un archivo\.?$/i, es: 'Adjunta un archivo para continuar.' },
     { test: /^An area cannot be its own parent$/i, es: 'Un área no puede ser su propio padre.' },
     { test: /^A zone cannot be its own parent$/i, es: 'Una zona no puede ser su propio padre.' },

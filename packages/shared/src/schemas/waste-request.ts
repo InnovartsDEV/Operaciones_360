@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { WasteRequestStatus } from '../entities/waste-request';
 import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 import { getCitiesByDepartment } from '../const/colombia-divipola';
+import { safeText } from '../lib/safe-text';
 
 export const wasteRequestChannelSchema = z.enum(['PUBLIC', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
@@ -275,6 +276,7 @@ export type CreateWasteRequestDraft = z.infer<typeof createWasteRequestDraftSche
 export const updateWasteRequestNotificationSettingsSchema = z.object({
     commercialEmails: z.array(z.string().email()).max(10),
     accountingEmails: z.array(z.string().email()).max(10),
+    quoteTokenTtlDays: z.number().int().min(1).max(90),
 });
 export type UpdateWasteRequestNotificationSettings = z.infer<
     typeof updateWasteRequestNotificationSettingsSchema
@@ -290,3 +292,16 @@ export const clientRespondWasteRequestSchema = z
         path: ['reason'],
     });
 export type ClientRespondWasteRequest = z.infer<typeof clientRespondWasteRequestSchema>;
+
+export const publicQuoteRespondSchema = z
+    .object({
+        decision: z.enum(['ACEPTADA_CLIENTE', 'RECHAZADA_CLIENTE']),
+        reason: safeText(500).optional(),
+        declaredName: safeText(150).min(1, 'Ingresa tu nombre.'),
+        confirmedEmail: z.string().trim().toLowerCase().email(),
+    })
+    .refine((data) => data.decision !== 'RECHAZADA_CLIENTE' || !!data.reason?.trim(), {
+        message: 'Debe indicar un motivo de rechazo.',
+        path: ['reason'],
+    });
+export type PublicQuoteRespond = z.infer<typeof publicQuoteRespondSchema>;

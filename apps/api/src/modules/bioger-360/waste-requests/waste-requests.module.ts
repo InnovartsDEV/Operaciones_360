@@ -10,6 +10,7 @@ import { OrganizationsModule } from '../../organizations/organizations.module';
 import { ParametersModule } from '../../parameters/parameters.module';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { MailModule } from '../../mail/mail.module';
+import { AuditModule } from '../../audit/audit.module';
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import {
   FileStorageService,
@@ -18,6 +19,7 @@ import {
 import { WasteRequestsController } from './infrastructure/http/waste-requests.controller';
 import { WasteRequestDocumentsController } from './infrastructure/http/waste-request-documents.controller';
 import { PublicWasteRequestsController } from './infrastructure/http/public-waste-requests.controller';
+import { PublicQuotesController } from './infrastructure/http/public-quotes.controller';
 import { WasteRequestNotificationSettingsController } from './infrastructure/http/waste-request-notification-settings.controller';
 import { PrismaWasteRequestRepository } from './infrastructure/persistence/prisma-waste-request.repository';
 import { PrismaWasteRequestDocumentRepository } from './infrastructure/persistence/prisma-waste-request-document.repository';
@@ -27,6 +29,7 @@ import { WasteRequestDocumentsService } from './application/waste-request-docume
 import { WasteRequestCatalogsService } from './application/waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './application/waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './application/waste-request-notifications.service';
+import { PublicQuotesService } from './application/public-quotes.service';
 import { FolioService } from './application/folio.service';
 import { WASTE_REQUEST_REPOSITORY } from './domain/ports/waste-request.repository.port';
 import { WASTE_REQUEST_DOCUMENT_REPOSITORY } from './domain/ports/waste-request-document.repository.port';
@@ -55,12 +58,14 @@ import { ClientPortalProvisioningModule } from '../client-portal/client-portal-p
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),
     ClientPortalProvisioningModule,
     RouteSchedulingModule,
+    AuditModule,
   ],
   controllers: [
     WasteRequestNotificationSettingsController,
     WasteRequestsController,
     WasteRequestDocumentsController,
     PublicWasteRequestsController,
+    PublicQuotesController,
   ],
   providers: [
     WasteRequestsService,
@@ -68,6 +73,7 @@ import { ClientPortalProvisioningModule } from '../client-portal/client-portal-p
     WasteRequestCatalogsService,
     WasteRequestDraftsService,
     WasteRequestNotificationsService,
+    PublicQuotesService,
     FolioService,
     {
       provide: WASTE_REQUEST_REPOSITORY,

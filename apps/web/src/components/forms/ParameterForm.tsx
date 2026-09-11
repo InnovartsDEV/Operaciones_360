@@ -4,7 +4,7 @@ import { WASTE_REQUEST_CATALOG_CODES, type CreateParameter, type Parameter, type
 import { AlertCircle, Eye, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { sortedAttributes, formatDownloadUrl } from '../../lib/parameter-attributes';
+import { sortedAttributes, formatDownloadUrl, resolveFileType } from '../../lib/parameter-attributes';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -435,7 +435,7 @@ export function ParameterForm({
                             ? [
                                   {
                                       uri: formatDownloadUrl(parameter.id),
-                                      fileType: viewingStoragePath.split('.').pop()?.toLowerCase() || 'bin',
+                                      fileType: resolveFileType({ url: viewingStoragePath }) ?? 'bin',
                                       fileName: parameter.name,
                                   },
                               ]

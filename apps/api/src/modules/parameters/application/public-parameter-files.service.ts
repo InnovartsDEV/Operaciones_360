@@ -1,15 +1,7 @@
 import { extname } from 'path';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { FileStorageService } from '../../../common/storage/file-storage.service';
-
-const MIME_TYPES_BY_EXTENSION: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.doc': 'application/msword',
-  '.docx':
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.xls': 'application/vnd.ms-excel',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-};
+import { mimeTypeForPath } from '../../../common/storage/mime-types';
 import {
   PARAMETER_REPOSITORY,
   type ParameterRepositoryPort,
@@ -54,8 +46,7 @@ export class PublicParameterFilesService {
     return {
       absolutePath: this.fileStorage.resolvePath(storagePath),
       filename: `${parameter.name}${extension}`,
-      mimeType:
-        MIME_TYPES_BY_EXTENSION[extension] ?? 'application/octet-stream',
+      mimeType: mimeTypeForPath(storagePath),
     };
   }
 }

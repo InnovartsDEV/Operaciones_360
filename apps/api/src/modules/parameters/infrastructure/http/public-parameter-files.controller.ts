@@ -3,6 +3,7 @@ import { Controller, Get, Param, Res, StreamableFile } from '@nestjs/common';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { SkipApiResponse } from '../../../../common/decorators/skip-api-response.decorator';
+import { contentDisposition } from '../../../../common/http/content-disposition';
 import { PublicParameterFilesService } from '../../application/public-parameter-files.service';
 
 @AllowAnonymous()
@@ -22,7 +23,7 @@ export class PublicParameterFilesController {
       await this.publicParameterFilesService.resolveDownload(parameterId);
     res.set({
       'Content-Type': mimeType,
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Disposition': contentDisposition('inline', filename),
     });
     return new StreamableFile(createReadStream(absolutePath));
   }

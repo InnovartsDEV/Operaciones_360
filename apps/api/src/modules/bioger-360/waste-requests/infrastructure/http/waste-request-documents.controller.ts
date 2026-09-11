@@ -21,6 +21,7 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
+import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
 
 @RequireActiveOrg()
@@ -94,7 +95,10 @@ export class WasteRequestDocumentsController {
       );
     res.set({
       'Content-Type': document.mimeType,
-      'Content-Disposition': `attachment; filename="${document.originalName}"`,
+      'Content-Disposition': contentDisposition(
+        'attachment',
+        document.originalName,
+      ),
     });
     return new StreamableFile(createReadStream(absolutePath));
   }

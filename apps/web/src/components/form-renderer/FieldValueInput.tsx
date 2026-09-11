@@ -1,4 +1,5 @@
 import type { FormField, SelectOption } from '@repo/shared';
+import { LONG_TEXT_MAX_LENGTH, SHORT_TEXT_MAX_LENGTH } from '@repo/shared';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
@@ -21,6 +22,7 @@ export function FieldValueInput({
     onChange: (value: unknown) => void;
 }) {
     const id = `field-${field.key}`;
+    const configuredMax = field.config.maxLength as number | undefined;
 
     switch (field.type) {
         case 'SHORT_TEXT':
@@ -28,19 +30,27 @@ export function FieldValueInput({
                 <Input
                     id={id}
                     value={(value as string) ?? ''}
-                    maxLength={field.config.maxLength as number | undefined}
+                    maxLength={configuredMax ?? SHORT_TEXT_MAX_LENGTH}
                     onChange={(e) => onChange(e.target.value)}
                 />
             );
-        case 'LONG_TEXT':
+        case 'LONG_TEXT': {
+            const max = configuredMax ?? LONG_TEXT_MAX_LENGTH;
+            const length = ((value as string) ?? '').length;
             return (
-                <Textarea
-                    id={id}
-                    value={(value as string) ?? ''}
-                    maxLength={field.config.maxLength as number | undefined}
-                    onChange={(e) => onChange(e.target.value)}
-                />
+                <div className="grid gap-1">
+                    <Textarea
+                        id={id}
+                        value={(value as string) ?? ''}
+                        maxLength={max}
+                        onChange={(e) => onChange(e.target.value)}
+                    />
+                    <span className="text-right text-xs text-muted-foreground">
+                        {length}/{max}
+                    </span>
+                </div>
             );
+        }
         case 'EMAIL':
             return (
                 <Input

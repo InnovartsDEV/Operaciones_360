@@ -17,6 +17,7 @@ const noopMailer: MailPort = {
   async sendUpcomingServiceReminder() {},
   async sendQuotationReadyEmail() {},
   async sendWasteRequestClientRejectionAlert() {},
+  async sendWasteRequestClientAcceptanceAlert() {},
   async sendUrgentServiceCrewAlert() {},
   async sendAssignmentNotice() {},
 };

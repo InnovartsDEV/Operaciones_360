@@ -4,6 +4,7 @@ import type {
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
+  WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
@@ -43,6 +44,11 @@ export type MailJob =
       type: 'sendWasteRequestClientRejectionAlert';
       to: string[];
       details: WasteRequestClientRejectionAlertDetails;
+    }
+  | {
+      type: 'sendWasteRequestClientAcceptanceAlert';
+      to: string[];
+      details: WasteRequestClientAcceptanceAlertDetails;
     }
   | {
       type: 'sendUrgentServiceCrewAlert';

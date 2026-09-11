@@ -47,6 +47,12 @@ export type WasteRequestClientRejectionAlertDetails = {
   reason: string;
 };
 
+export type WasteRequestClientAcceptanceAlertDetails = {
+  folio: string;
+  requesterName: string;
+  organizationName: string;
+};
+
 export type UrgentServiceCrewAlertDetails = {
   serviceNumber: string | null;
   serviceDate: string;
@@ -107,6 +113,10 @@ export interface MailPort {
   sendWasteRequestClientRejectionAlert(
     to: string[],
     details: WasteRequestClientRejectionAlertDetails,
+  ): Promise<void>;
+  sendWasteRequestClientAcceptanceAlert(
+    to: string[],
+    details: WasteRequestClientAcceptanceAlertDetails,
   ): Promise<void>;
   sendUrgentServiceCrewAlert(
     to: string,

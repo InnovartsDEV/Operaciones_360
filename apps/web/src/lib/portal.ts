@@ -1,4 +1,4 @@
-import type { WasteRequest, WasteRequestStatus } from '@repo/shared';
+import type { OrganizationBranding, WasteRequest, WasteRequestStatus } from '@repo/shared';
 
 export const portalCurrency = new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -17,6 +17,7 @@ export type ClientPortalOrganization = {
     organizationName: string;
     organizationSlug: string;
     clientId: string | null;
+    branding?: OrganizationBranding | null;
 };
 
 export function wasteSummary(wasteRequest: WasteRequest, names?: WasteTypeNames): string {

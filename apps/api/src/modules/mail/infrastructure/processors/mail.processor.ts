@@ -47,6 +47,11 @@ export class MailProcessor extends WorkerHost {
           data.to,
           data.details,
         );
+      case 'sendWasteRequestClientAcceptanceAlert':
+        return this.mailer.sendWasteRequestClientAcceptanceAlert(
+          data.to,
+          data.details,
+        );
       case 'sendUrgentServiceCrewAlert':
         return this.mailer.sendUrgentServiceCrewAlert(data.to, data.details);
       case 'sendAssignmentNotice':

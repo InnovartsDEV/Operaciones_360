@@ -6,6 +6,7 @@ import { authClient } from '../../lib/auth-client';
 import { apiClient } from '../../lib/api-client';
 import { cn } from '../../lib/utils';
 import { type ClientPortalOrganization } from '../../lib/portal';
+import { useApplyBrandingValue } from '../../lib/org-branding';
 import { Button } from '../ui/button';
 import {
     DropdownMenu,
@@ -31,6 +32,9 @@ export function PortalLayout({
         queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
     });
 
+    const branding = organizations?.length === 1 ? organizations[0].branding : null;
+    useApplyBrandingValue(branding);
+
     async function handleSignOut() {
         await authClient.signOut();
         await navigate({ to: '/login' });
@@ -46,7 +50,15 @@ export function PortalLayout({
                     )}
                 >
                     <div className="flex items-center gap-2.5">
-                        <img src="/Logo.webp" width={320} height={213} alt="OPERATIONS 360" className="h-7 w-auto object-contain" />
+                        <img
+                            src={branding?.logoUrl || '/Logo.webp'}
+                            alt={
+                                organizations?.length === 1
+                                    ? organizations[0].organizationName
+                                    : 'OPERATIONS 360'
+                            }
+                            className="h-7 w-auto object-contain"
+                        />
                         <span className="h-5 w-px bg-border" aria-hidden="true" />
                         <span className="text-sm font-medium text-foreground">{title}</span>
                     </div>

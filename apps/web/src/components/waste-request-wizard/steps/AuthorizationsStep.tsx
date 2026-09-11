@@ -3,7 +3,7 @@ import { Banknote, CreditCard, Eye } from 'lucide-react';
 import { Checkbox } from '../../ui/checkbox';
 import type { StepProps } from '../types';
 import { cn } from '../../../lib/utils';
-import { formatDownloadUrl } from '../../../lib/parameter-attributes';
+import { formatDownloadUrl, resolveFileType } from '../../../lib/parameter-attributes';
 import { WizardSection } from '../WizardSection';
 import { DocumentViewerDialog } from '../../DocumentViewerDialogLazy';
 
@@ -156,7 +156,7 @@ export const AuthorizationsStep = memo(function AuthorizationsStep({
                         ? [
                               {
                                   uri: formatDownloadUrl(viewingDocument.id),
-                                  fileType: String(viewingDocument.attributes?.url ?? '').split('.').pop(),
+                                  fileType: resolveFileType(viewingDocument.attributes),
                                   fileName: viewingDocument.name,
                               },
                           ]

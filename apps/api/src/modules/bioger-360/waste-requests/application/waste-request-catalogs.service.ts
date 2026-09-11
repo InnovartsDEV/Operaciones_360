@@ -5,6 +5,7 @@ import type { Parameter } from '../../../parameters/domain/entities/parameter.en
 import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import { mimeTypeForPath } from '../../../../common/storage/mime-types';
 
 export type WasteRequestCatalogs = Record<
   keyof typeof WASTE_REQUEST_CATALOG_CODES,
@@ -33,6 +34,7 @@ export class WasteRequestCatalogsService {
     for (const attr of fileAttributes) {
       const storagePath = attributes[attr.name];
       if (typeof storagePath === 'string' && storagePath) {
+        attributes[`${attr.name}MimeType`] = mimeTypeForPath(storagePath);
         attributes[attr.name] =
           `${apiBase}/api/public/form-templates/${parameter.id}/download`;
       }

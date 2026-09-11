@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { selectOptionSchema } from './common';
+import { LONG_TEXT_MAX_LENGTH, SHORT_TEXT_MAX_LENGTH, safeText } from '../lib/safe-text';
 
 export const formFieldTypeSchema = z.enum([
     'SHORT_TEXT',
@@ -22,8 +23,12 @@ const choiceConfigSchema = z.object({
 });
 
 export const fieldConfigSchemas = {
-    SHORT_TEXT: z.object({ maxLength: z.number().int().positive().optional() }),
-    LONG_TEXT: z.object({ maxLength: z.number().int().positive().optional() }),
+    SHORT_TEXT: z.object({
+        maxLength: z.number().int().positive().max(SHORT_TEXT_MAX_LENGTH).optional(),
+    }),
+    LONG_TEXT: z.object({
+        maxLength: z.number().int().positive().max(LONG_TEXT_MAX_LENGTH).optional(),
+    }),
     NUMBER: z.object({
         min: z.number().optional(),
         max: z.number().optional(),
@@ -44,8 +49,8 @@ export const fieldConfigSchemas = {
         maxSizeMb: z.number().positive().default(10),
         accept: z.array(z.string()).optional(),
     }),
-    SECTION: z.object({ description: z.string().optional() }),
-    STATIC_TEXT: z.object({ content: z.string().min(1) }),
+    SECTION: z.object({ description: safeText(500).optional() }),
+    STATIC_TEXT: z.object({ content: safeText(LONG_TEXT_MAX_LENGTH, 1) }),
 } as const satisfies Record<FormFieldType, z.ZodTypeAny>;
 
 // Fields that don't collect an answer — excluded from submission/answer schemas.
@@ -73,8 +78,8 @@ export const createFormFieldSchema = withConfigValidation(
     z.object({
         key: fieldKeySchema,
         type: formFieldTypeSchema,
-        label: z.string().min(1),
-        helpText: z.string().nullish(),
+        label: safeText(150, 1),
+        helpText: safeText(300).nullish(),
         required: z.boolean().default(false),
         config: z.record(z.string(), z.unknown()).default({}),
     }),
@@ -85,8 +90,8 @@ export const updateFormFieldSchema = withConfigValidation(
     z.object({
         key: fieldKeySchema,
         type: formFieldTypeSchema,
-        label: z.string().min(1),
-        helpText: z.string().nullish(),
+        label: safeText(150, 1),
+        helpText: safeText(300).nullish(),
         required: z.boolean().default(false),
         config: z.record(z.string(), z.unknown()).default({}),
     }),

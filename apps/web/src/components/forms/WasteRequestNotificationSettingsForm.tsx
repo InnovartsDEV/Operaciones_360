@@ -5,6 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
@@ -30,6 +31,7 @@ export function WasteRequestNotificationSettingsForm({
     const queryClient = useQueryClient();
     const [commercialText, setCommercialText] = useState(settings.commercialEmails.join('\n'));
     const [accountingText, setAccountingText] = useState(settings.accountingEmails.join('\n'));
+    const [quoteTokenTtlDays, setQuoteTokenTtlDays] = useState(settings.quoteTokenTtlDays);
 
     const save = useMutation({
         mutationFn: () =>
@@ -38,6 +40,7 @@ export function WasteRequestNotificationSettingsForm({
                 {
                     commercialEmails: parseEmails(commercialText),
                     accountingEmails: parseEmails(accountingText),
+                    quoteTokenTtlDays,
                 } satisfies UpdateWasteRequestNotificationSettings,
             ),
         onSuccess: async () => {
@@ -84,6 +87,21 @@ export function WasteRequestNotificationSettingsForm({
                     onChange={(e) => setAccountingText(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">Uno por línea o separados por coma.</p>
+            </div>
+            <div className="grid gap-2">
+                <Label htmlFor="quote-token-ttl-days">Vigencia del enlace de cotización (días)</Label>
+                <Input
+                    id="quote-token-ttl-days"
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={quoteTokenTtlDays}
+                    onChange={(e) => setQuoteTokenTtlDays(Number(e.target.value) || 1)}
+                    className="max-w-32"
+                />
+                <p className="text-xs text-muted-foreground">
+                    Días que el cliente tiene para ver y responder una cotización desde el enlace público, sin iniciar sesión.
+                </p>
             </div>
             <div className="flex justify-end">
                 <Button type="submit" disabled={save.isPending || !isOnline}>

@@ -1,18 +1,35 @@
 import { useState, type FormEvent } from 'react';
 import type { FormField } from '@repo/shared';
-import { buildAnswerSchema } from '@repo/shared';
+import { buildAnswerSchema, buildFieldAnswerSchema } from '@repo/shared';
 import { FieldValueInput } from './FieldValueInput';
 import { Label } from '../ui/label';
 import { Button } from '../ui/button';
 import { Separator } from '../ui/separator';
 
-function translateAnswerIssue(issue: { code: string; format?: string; message: string }): string {
+function translateAnswerIssue(issue: {
+    code: string;
+    format?: string;
+    message: string;
+    maximum?: unknown;
+}): string {
     if (issue.code === 'invalid_type' || issue.code === 'too_small') return 'Este campo es obligatorio.';
     if (issue.code === 'invalid_format' && issue.format === 'email') {
         return 'Ingresa un correo electrónico válido.';
     }
+    if (issue.code === 'too_big' && typeof issue.maximum === 'number') {
+        return `Máximo ${issue.maximum} caracteres.`;
+    }
     return issue.message;
 }
+
+function validateField(field: FormField, value: unknown): string | undefined {
+    if (value === '' || value === undefined || value === null) return undefined;
+    const result = buildFieldAnswerSchema(field).safeParse(value);
+    if (result.success) return undefined;
+    return translateAnswerIssue(result.error.issues[0]);
+}
+
+const LIVE_VALIDATED_TYPES = ['SHORT_TEXT', 'LONG_TEXT', 'EMAIL'];
 
 export function FormRenderer({
     fields,
@@ -77,7 +94,18 @@ export function FormRenderer({
                         <FieldValueInput
                             field={field}
                             value={answers[field.key]}
-                            onChange={(value) => setAnswers((prev) => ({ ...prev, [field.key]: value }))}
+                            onChange={(value) => {
+                                setAnswers((prev) => ({ ...prev, [field.key]: value }));
+                                if (!LIVE_VALIDATED_TYPES.includes(field.type)) return;
+                                const message = validateField(field, value);
+                                setErrors((prev) => {
+                                    if (prev[field.key] === message) return prev;
+                                    const next = { ...prev };
+                                    if (message) next[field.key] = message;
+                                    else delete next[field.key];
+                                    return next;
+                                });
+                            }}
                         />
                         {errors[field.key] && <p className="text-xs text-destructive">{errors[field.key]}</p>}
                     </div>

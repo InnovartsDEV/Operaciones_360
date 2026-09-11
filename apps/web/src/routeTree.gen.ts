@@ -43,6 +43,7 @@ import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
 import { Route as ZonesRouteImport } from './routes/zones'
+import { Route as CotizacionTokenRouteImport } from './routes/cotizacion.$token'
 import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.new'
 import { Route as FixedRoutesNewRouteImport } from './routes/fixed-routes_.new'
 import { Route as PortalIdRouteImport } from './routes/portal_.$id'
@@ -227,6 +228,11 @@ const ZonesRoute = ZonesRouteImport.update({
   path: '/zones',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CotizacionTokenRoute = CotizacionTokenRouteImport.update({
+  id: '/cotizacion/$token',
+  path: '/cotizacion/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DisposalSitesNewRoute = DisposalSitesNewRouteImport.update({
   id: '/disposal-sites_/new',
   path: '/disposal-sites/new',
@@ -330,6 +336,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
@@ -379,6 +386,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
@@ -429,6 +437,7 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites_/new': typeof DisposalSitesNewRoute
   '/fixed-routes_/new': typeof FixedRoutesNewRoute
   '/portal_/$id': typeof PortalIdRoute
@@ -480,6 +489,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/cotizacion/$token'
     | '/disposal-sites/new'
     | '/fixed-routes/new'
     | '/portal/$id'
@@ -529,6 +539,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/cotizacion/$token'
     | '/disposal-sites/new'
     | '/fixed-routes/new'
     | '/portal/$id'
@@ -578,6 +589,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/cotizacion/$token'
     | '/disposal-sites_/new'
     | '/fixed-routes_/new'
     | '/portal_/$id'
@@ -628,6 +640,7 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   WasteRequestsRoute: typeof WasteRequestsRoute
   ZonesRoute: typeof ZonesRoute
+  CotizacionTokenRoute: typeof CotizacionTokenRoute
   DisposalSitesNewRoute: typeof DisposalSitesNewRoute
   FixedRoutesNewRoute: typeof FixedRoutesNewRoute
   PortalIdRoute: typeof PortalIdRoute
@@ -883,6 +896,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZonesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cotizacion/$token': {
+      id: '/cotizacion/$token'
+      path: '/cotizacion/$token'
+      fullPath: '/cotizacion/$token'
+      preLoaderRoute: typeof CotizacionTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/disposal-sites_/new': {
       id: '/disposal-sites_/new'
       path: '/disposal-sites/new'
@@ -1012,6 +1032,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   WasteRequestsRoute: WasteRequestsRoute,
   ZonesRoute: ZonesRoute,
+  CotizacionTokenRoute: CotizacionTokenRoute,
   DisposalSitesNewRoute: DisposalSitesNewRoute,
   FixedRoutesNewRoute: FixedRoutesNewRoute,
   PortalIdRoute: PortalIdRoute,

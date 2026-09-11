@@ -8,6 +8,7 @@ import {
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
+  WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
@@ -399,6 +400,33 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           `El cliente ${details.requesterName} rechazó la cotización de la solicitud ${details.folio} en ${details.organizationName}.`,
           `Motivo: ${details.reason}`,
           'Actualiza la solicitud y reenvía una nueva propuesta desde el tablero de solicitudes si aplica.',
+        ],
+      }),
+    );
+  }
+
+  async sendWasteRequestClientAcceptanceAlert(
+    to: string[],
+    details: WasteRequestClientAcceptanceAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = `Cliente aceptó la cotización — ${details.folio}`;
+    const bodyHtml = `<p>El cliente <strong>${escapeHtml(details.requesterName)}</strong> aceptó la cotización de la solicitud <strong>${escapeHtml(details.folio)}</strong> en <strong>${escapeHtml(details.organizationName)}</strong>.</p>
+       <p>La solicitud quedó pendiente de programación.</p>`;
+    await this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'orange',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `El cliente ${details.requesterName} aceptó la cotización de la solicitud ${details.folio} en ${details.organizationName}.`,
+          'La solicitud quedó pendiente de programación.',
         ],
       }),
     );

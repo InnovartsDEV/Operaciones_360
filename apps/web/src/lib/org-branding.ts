@@ -51,11 +51,16 @@ export function applyBranding(branding: OrganizationBranding | null | undefined)
     style.textContent = `:root { ${rules.join(' ')} }\n.dark { ${rules.join(' ')} }`;
 }
 
-export function useApplyBranding() {
-    const { data: branding } = useOrganizationBranding();
+export function useApplyBrandingValue(branding: OrganizationBranding | null | undefined) {
     useEffect(() => {
         applyBranding(branding ?? null);
+        return () => applyBranding(null);
     }, [branding]);
+}
+
+export function useApplyBranding() {
+    const { data: branding } = useOrganizationBranding();
+    useApplyBrandingValue(branding);
 }
 
 export function useInvalidateBranding() {

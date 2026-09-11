@@ -577,6 +577,10 @@ model WasteRequest {
   quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
   quoteObservations String?  @map("quote_observations") @db.Text
 
+  quoteToken          String?   @unique @map("quote_token")
+  quoteTokenExpiresAt DateTime? @map("quote_token_expires_at")
+  quoteRespondedAt    DateTime? @map("quote_responded_at")
+
   scheduledVehicleId       String?           @map("scheduled_vehicle_id")
   scheduledVehicle         Vehicle?          @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
   scheduledDriverName      String?           @map("scheduled_driver_name")
@@ -678,12 +682,13 @@ model WasteRequestDocument {
 }
 
 model WasteRequestNotificationSettings {
-  id               String   @id @default(ulid())
-  organizationId   String   @unique @map("organization_id")
-  commercialEmails String[] @default([]) @map("commercial_emails")
-  accountingEmails String[] @default([]) @map("accounting_emails")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  id                String   @id @default(ulid())
+  organizationId    String   @unique @map("organization_id")
+  commercialEmails  String[] @default([]) @map("commercial_emails")
+  accountingEmails  String[] @default([]) @map("accounting_emails")
+  quoteTokenTtlDays Int      @default(15) @map("quote_token_ttl_days")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   @@map("waste_request_notification_settings")
 }

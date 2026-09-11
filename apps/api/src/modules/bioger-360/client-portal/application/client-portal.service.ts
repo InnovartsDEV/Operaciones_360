@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ClientRespondWasteRequest } from '@repo/shared';
+import { parseBranding, type ClientRespondWasteRequest } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
@@ -32,17 +32,27 @@ export class ClientPortalService {
     const organizationIds = [...new Set(accounts.map((a) => a.organizationId))];
     const organizations = await this.prisma.organization.findMany({
       where: { id: { in: organizationIds } },
-      select: { id: true, name: true, slug: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        logo: true,
+        metadata: true,
+      },
     });
     const clientIdByOrg = new Map(
       accounts.map((a) => [a.organizationId, a.clientId]),
     );
-    return organizations.map((org) => ({
-      organizationId: org.id,
-      organizationName: org.name,
-      organizationSlug: org.slug,
-      clientId: clientIdByOrg.get(org.id) ?? null,
-    }));
+    return organizations.map((org) => {
+      const branding = parseBranding(org.metadata);
+      return {
+        organizationId: org.id,
+        organizationName: org.name,
+        organizationSlug: org.slug,
+        clientId: clientIdByOrg.get(org.id) ?? null,
+        branding: { ...branding, logoUrl: org.logo ?? branding.logoUrl },
+      };
+    });
   }
 
   async myWasteTypeNames(userId: string) {

@@ -69,7 +69,13 @@ function DatePicker({
                         onChange(toDateValue(date));
                         setOpen(false);
                     }}
-                    locale={{ code: 'es' }}
+                    locale={es}
+                    formatters={{
+                        formatCaption: (date) => {
+                            const label = format(date, 'LLLL yyyy', { locale: es });
+                            return label.charAt(0).toUpperCase() + label.slice(1);
+                        },
+                    }}
                 />
             </PopoverContent>
         </Popover>

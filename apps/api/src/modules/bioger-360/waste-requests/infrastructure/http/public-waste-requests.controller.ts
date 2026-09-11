@@ -14,6 +14,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+import { parseBranding } from '@repo/shared';
 import { OrganizationsService } from '../../../../organizations/application/organizations.service';
 import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
@@ -41,7 +42,15 @@ export class PublicWasteRequestsController {
   @Get()
   async organization(@Param('orgSlug') orgSlug: string) {
     const organization = await this.organizationsService.findBySlug(orgSlug);
-    return { name: organization.name, slug: organization.slug };
+    const branding = parseBranding(organization.metadata);
+    return {
+      name: organization.name,
+      slug: organization.slug,
+      branding: {
+        ...branding,
+        logoUrl: organization.logo ?? branding.logoUrl,
+      },
+    };
   }
 
   @Get('catalogs')
