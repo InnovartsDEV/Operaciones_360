@@ -12,8 +12,8 @@ export type TransportationCompanyEmailType = (typeof transportationCompanyEmailT
 const documentNumberPatterns: Record<TransportationCompanyDocumentType, RegExp> = {
     NIT: /^\d{9,10}(-\d)?$/,
     CC: /^\d{6,10}$/,
-    CE: /^\d{6,10}$/,
-    PASAPORTE: /^[A-Za-z0-9]{6,12}$/,
+    CE: /^\d{7}$/,
+    PASAPORTE: /^[A-Za-z]{2}\d{7}$/,
 };
 
 export function isValidTransportationCompanyDocumentNumber(

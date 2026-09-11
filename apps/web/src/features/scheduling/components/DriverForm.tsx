@@ -1,6 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDriver, Driver, TransportationCompany } from '@repo/shared';
+import {
+    createDriverSchema,
+    type CreateDriver,
+    type Driver,
+    type DriverDocumentType,
+    type TransportationCompany,
+} from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -13,14 +19,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { schedulingKeys } from '../api/query-keys';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 
-const documentTypeOptions = [
+const documentTypeOptions: { value: DriverDocumentType; label: string }[] = [
     { value: 'CC', label: 'Cédula de ciudadanía' },
     { value: 'CE', label: 'Cédula de extranjería' },
     { value: 'TI', label: 'Tarjeta de identidad' },
     { value: 'PASAPORTE', label: 'Pasaporte' },
 ];
 
-const emptyForm: CreateDriver = {
+type DriverFormState = {
+    name: string;
+    email: string;
+    phone: string;
+    typeDocument: DriverDocumentType | '';
+    numberDocument: string;
+    companyId: string | null;
+};
+
+const emptyForm: DriverFormState = {
     name: '',
     email: '',
     phone: '',
@@ -40,25 +55,40 @@ export function DriverForm({
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const [form, setForm] = useState<CreateDriver>(
+    const [form, setForm] = useState<DriverFormState>(
         driver
             ? {
                   name: driver.name,
                   email: driver.email,
                   phone: driver.phone ?? '',
-                  typeDocument: driver.typeDocument,
+                  typeDocument: driver.typeDocument as DriverDocumentType,
                   numberDocument: driver.numberDocument,
                   companyId: driver.companyId,
               }
             : emptyForm,
     );
+    const [submitted, setSubmitted] = useState(false);
+
+    const parseResult = useMemo(() => createDriverSchema.safeParse(form), [form]);
+
+    const fieldErrors = useMemo(() => {
+        if (parseResult.success) return {};
+        const errors: Record<string, string> = {};
+        for (const issue of parseResult.error.issues) {
+            const key = String(issue.path[0] ?? '');
+            if (key && !errors[key]) errors[key] = issue.message;
+        }
+        return errors;
+    }, [parseResult]);
+
+    const showError = (field: string) => submitted && fieldErrors[field];
 
     const save = useMutation({
-        mutationFn: async () => {
+        mutationFn: async (payload: CreateDriver) => {
             if (driver) {
-                return apiClient.patch<Driver>(`/api/drivers/${driver.id}`, form);
+                return apiClient.patch<Driver>(`/api/drivers/${driver.id}`, payload);
             }
-            return apiClient.post<Driver>('/api/drivers', form);
+            return apiClient.post<Driver>('/api/drivers', payload);
         },
         onSuccess: async (savedDriver) => {
             toast.success(driver ? 'Conductor actualizado.' : 'Conductor creado.');
@@ -69,7 +99,14 @@ export function DriverForm({
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        save.mutate();
+        setSubmitted(true);
+
+        if (!parseResult.success) {
+            toast.error('Existen campos requeridos sin diligenciar o inválidos.');
+            return;
+        }
+
+        save.mutate(parseResult.data);
     }
 
     return (
@@ -122,9 +159,15 @@ export function DriverForm({
                             <Label htmlFor="driver-type-document">Tipo de documento</Label>
                             <Select
                                 value={form.typeDocument || undefined}
-                                onValueChange={(value) => setForm({ ...form, typeDocument: value })}
+                                onValueChange={(value) =>
+                                    setForm({ ...form, typeDocument: value as DriverDocumentType })
+                                }
                             >
-                                <SelectTrigger id="driver-type-document" className="w-full">
+                                <SelectTrigger
+                                    id="driver-type-document"
+                                    className="w-full"
+                                    aria-invalid={!!showError('typeDocument')}
+                                >
                                     <SelectValue placeholder="Selecciona un tipo" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -135,15 +178,22 @@ export function DriverForm({
                                     ))}
                                 </SelectContent>
                             </Select>
+                            {showError('typeDocument') && (
+                                <p className="text-xs text-destructive">{fieldErrors.typeDocument}</p>
+                            )}
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="driver-number-document">Número de documento</Label>
                             <Input
                                 id="driver-number-document"
                                 required
+                                aria-invalid={!!showError('numberDocument')}
                                 value={form.numberDocument}
                                 onChange={(e) => setForm({ ...form, numberDocument: e.target.value })}
                             />
+                            {showError('numberDocument') && (
+                                <p className="text-xs text-destructive">{fieldErrors.numberDocument}</p>
+                            )}
                         </div>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="driver-company">Empresa de transporte</Label>

@@ -2,33 +2,60 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from '
 import { formatNit, NIT_DOCUMENT_TYPE_CODE } from '@repo/shared';
 import { Input } from './ui/input';
 
-const DIGITS_ONLY_CODES = ['CC', 'CE', 'TI'];
+const DIGITS_ONLY_CODES = ['CC', 'TI'];
+const PASSPORT_DOCUMENT_TYPE_CODE = 'PP';
 
 function maskValue(raw: string, documentTypeCode: string | null | undefined): string {
     if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE) {
         const digits = raw.replace(/\D/g, '').slice(0, 10);
-        
+        // Only 10 digits give an explicit check digit (the one the user typed).
+        // Formatting earlier would make formatNit invent one from 8-9 bare digits,
+        // which then changes on every keystroke and looks like phantom digits.
         if (digits.length < 10) return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
         return formatNit(digits);
+    }
+    if (documentTypeCode === 'CE') {
+        return raw.replace(/\D/g, '').slice(0, 7);
+    }
+    if (documentTypeCode === PASSPORT_DOCUMENT_TYPE_CODE) {
+        const cleaned = raw.toUpperCase();
+        const letters = cleaned.replace(/[^A-Z]/g, '').slice(0, 2);
+        const digits = cleaned.replace(/\D/g, '').slice(0, 7);
+        return letters + digits;
     }
     if (documentTypeCode && DIGITS_ONLY_CODES.includes(documentTypeCode)) {
         return raw.replace(/\D/g, '');
     }
-    
     return raw;
 }
 
-function countDigits(value: string, upTo: number): number {
-    return value.slice(0, upTo).replace(/\D/g, '').length;
+// The predicate for what counts as a "real" character for caret tracking: NIT/CE/CC/TI
+// output only digits (any dots/dash are separators the mask inserts, not typed content),
+// while passport output has no separators, so every letter/digit typed is real content.
+// Anything else passes through unmasked, so every character is real content too.
+function isMaskedChar(documentTypeCode: string | null | undefined, ch: string): boolean {
+    if (documentTypeCode === PASSPORT_DOCUMENT_TYPE_CODE) return /[A-Za-z0-9]/.test(ch);
+    if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE || documentTypeCode === 'CE' || (documentTypeCode && DIGITS_ONLY_CODES.includes(documentTypeCode))) {
+        return /\d/.test(ch);
+    }
+    return true;
 }
 
-function caretAfterDigits(value: string, digits: number): number {
-    if (digits <= 0) return 0;
+function countMaskedChars(value: string, upTo: number, documentTypeCode: string | null | undefined): number {
+    let count = 0;
+    for (let i = 0; i < Math.min(upTo, value.length); i += 1) {
+        if (isMaskedChar(documentTypeCode, value[i] as string)) count += 1;
+    }
+    return count;
+}
+
+function caretAfterMaskedChars(value: string, count: number, documentTypeCode: string | null | undefined): number {
+    if (count <= 0) return 0;
     let seen = 0;
     for (let i = 0; i < value.length; i += 1) {
-        if (/\d/.test(value[i] as string)) {
+        if (isMaskedChar(documentTypeCode, value[i] as string)) {
             seen += 1;
-            if (seen === digits) return i + 1;
+            if (seen === count) return i + 1;
         }
     }
     return value.length;
@@ -45,7 +72,7 @@ export function DocumentNumberInput({
     documentTypeCode: string | null | undefined;
 } & Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type'>) {
     const inputRef = useRef<HTMLInputElement>(null);
-    const caretDigits = useRef<number | null>(null);
+    const caretChars = useRef<number | null>(null);
     const [text, setText] = useState(() => maskValue(value, documentTypeCode));
 
     useEffect(() => {
@@ -61,16 +88,16 @@ export function DocumentNumberInput({
     }, [value]);
 
     useLayoutEffect(() => {
-        if (caretDigits.current === null) return;
-        const position = caretAfterDigits(text, caretDigits.current);
-        caretDigits.current = null;
+        if (caretChars.current === null) return;
+        const position = caretAfterMaskedChars(text, caretChars.current, documentTypeCode);
+        caretChars.current = null;
         inputRef.current?.setSelectionRange(position, position);
-    }, [text]);
+    }, [text, documentTypeCode]);
 
     function handleChange(e: ChangeEvent<HTMLInputElement>) {
         const raw = e.target.value;
         const masked = maskValue(raw, documentTypeCode);
-        caretDigits.current = countDigits(raw, e.target.selectionStart ?? raw.length);
+        caretChars.current = countMaskedChars(raw, e.target.selectionStart ?? raw.length, documentTypeCode);
         setText(masked);
         onValueChange(masked);
     }
@@ -79,7 +106,7 @@ export function DocumentNumberInput({
         <Input
             ref={inputRef}
             type="text"
-            inputMode={documentTypeCode === 'PP' ? 'text' : 'numeric'}
+            inputMode={documentTypeCode === PASSPORT_DOCUMENT_TYPE_CODE ? 'text' : 'numeric'}
             value={text}
             onChange={handleChange}
             {...props}

@@ -65,16 +65,16 @@ export const DOCUMENT_NUMBER_RULES: Record<string, DocumentNumberRule> = {
         message: 'La cédula de ciudadanía debe tener entre 6 y 10 dígitos.',
     },
     CE: {
-        test: (value) => /^\d{6,10}$/.test(value.trim()),
-        message: 'La cédula de extranjería debe tener entre 6 y 10 dígitos.',
+        test: (value) => /^\d{7}$/.test(value.trim()),
+        message: 'La cédula de extranjería debe tener 7 dígitos.',
     },
     TI: {
         test: (value) => /^\d{6,11}$/.test(value.trim()),
         message: 'La tarjeta de identidad debe tener entre 6 y 11 dígitos.',
     },
     PP: {
-        test: (value) => /^[A-Za-z0-9]{6,12}$/.test(value.trim()),
-        message: 'El pasaporte debe tener entre 6 y 12 caracteres alfanuméricos.',
+        test: (value) => /^[A-Za-z]{2}\d{7}$/.test(value.trim()),
+        message: 'El pasaporte debe tener el formato AA0000000 (2 letras seguidas de 7 números).',
     },
 };
 
