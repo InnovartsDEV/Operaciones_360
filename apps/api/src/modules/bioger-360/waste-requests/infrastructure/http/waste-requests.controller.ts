@@ -19,6 +19,7 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { WasteRequestStatus } from '@prisma/client';
+import type { WasteRequestDisplayStatus } from '@repo/shared';
 import type { Response } from 'express';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { ApiResponseDto } from '../../../../../common/res/response';
@@ -159,7 +160,7 @@ export class WasteRequestsController {
   @Get()
   findAll(
     @Session() session: UserSession,
-    @Query('status') status?: WasteRequestStatus,
+    @Query('status') status?: WasteRequestDisplayStatus,
     @Query('search') search?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
@@ -211,7 +212,7 @@ export class WasteRequestsController {
   async exportCsv(
     @Session() session: UserSession,
     @Res({ passthrough: true }) res: Response,
-    @Query('status') status?: WasteRequestStatus,
+    @Query('status') status?: WasteRequestDisplayStatus,
     @Query('search') search?: string,
   ) {
     const csv = await this.wasteRequestsService.exportCsv(

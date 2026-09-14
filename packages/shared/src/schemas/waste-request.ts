@@ -63,6 +63,56 @@ export const WASTE_REQUEST_STATUS_VARIANT: Record<WasteRequestStatus, WasteReque
     RECHAZADA: 'destructive',
 };
 
+export type WasteRequestDisplayStatus = WasteRequestStatus | 'PENDIENTE_PROGRAMACION';
+
+export const WASTE_REQUEST_DISPLAY_STATUSES: WasteRequestDisplayStatus[] = [
+    'PENDIENTE',
+    'BLOQUEADA',
+    'PENDIENTE_COTIZACION',
+    'COTIZADA',
+    'PENDIENTE_PROGRAMACION',
+    'PROGRAMADA',
+    'CERRADA',
+    'RECHAZADA',
+];
+
+export function resolveWasteRequestDisplayStatus(wasteRequest: {
+    status: WasteRequestStatus;
+    pendienteDeProgramacion?: boolean | null;
+}): WasteRequestDisplayStatus {
+    if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
+        return 'PENDIENTE_PROGRAMACION';
+    }
+    return wasteRequest.status;
+}
+
+export const WASTE_REQUEST_DISPLAY_STATUS_LABEL: Record<WasteRequestDisplayStatus, string> = {
+    ...WASTE_REQUEST_STATUS_LABEL,
+    PROGRAMADA: 'Programada',
+    PENDIENTE_PROGRAMACION: 'Pendiente de programación',
+};
+
+export type WasteRequestStatusTone =
+    | 'red'
+    | 'rose'
+    | 'yellow'
+    | 'amber'
+    | 'orange'
+    | 'sky'
+    | 'emerald'
+    | 'zinc';
+
+export const WASTE_REQUEST_STATUS_TONE: Record<WasteRequestDisplayStatus, WasteRequestStatusTone> = {
+    BLOQUEADA: 'red',
+    RECHAZADA: 'rose',
+    PENDIENTE: 'yellow',
+    PENDIENTE_COTIZACION: 'amber',
+    COTIZADA: 'sky',
+    PENDIENTE_PROGRAMACION: 'orange',
+    PROGRAMADA: 'emerald',
+    CERRADA: 'zinc',
+};
+
 export const updateWasteRequestStatusSchema = z
     .object({
         status: wasteRequestStatusSchema,

@@ -173,7 +173,13 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     const where: Prisma.WasteRequestWhereInput = {
       organizationId,
       deletedAt: null,
-      ...(query.status ? { status: query.status } : {}),
+      ...(query.status === 'PENDIENTE_PROGRAMACION'
+        ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: true }
+        : query.status === 'PROGRAMADA'
+          ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: false }
+          : query.status
+            ? { status: query.status }
+            : {}),
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.search
         ? {

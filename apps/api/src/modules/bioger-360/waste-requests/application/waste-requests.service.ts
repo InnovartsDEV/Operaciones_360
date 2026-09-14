@@ -24,6 +24,7 @@ import {
   type ScheduleWasteRequest,
   type UpdateWasteRequest,
   type UpdateWasteRequestStatus,
+  type WasteRequestDisplayStatus,
   type VehicleAvailability,
   type WasteRequestPrecheckResult,
   type WasteRequestReportsSummary,
@@ -641,7 +642,7 @@ export class WasteRequestsService {
 
   async findAll(
     organizationId: string,
-    status?: WasteRequestStatus,
+    status?: WasteRequestDisplayStatus,
     search?: string,
     limit?: number,
     offset?: number,
@@ -735,7 +736,7 @@ export class WasteRequestsService {
 
   async exportCsv(
     organizationId: string,
-    status?: WasteRequestStatus,
+    status?: WasteRequestDisplayStatus,
     search?: string,
   ): Promise<string> {
     const { items } = await this.wasteRequestRepository.findAll(

@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { WASTE_REQUEST_STATUS_LABEL, WASTE_REQUEST_STATUS_VARIANT, type WasteRequest } from '@repo/shared';
+import { type WasteRequest } from '@repo/shared';
+import { WasteRequestStatusBadge } from '../waste-request-status-badge';
 import { ChevronRight } from 'lucide-react';
 import { portalCurrency, portalShortDate, wasteSummary, type WasteTypeNames } from '../../lib/portal';
 import { cn } from '../../lib/utils';
-import { Badge } from '../ui/badge';
 import { Card } from '../ui/card';
 
 export function PortalRequestList({
@@ -41,9 +41,10 @@ export function PortalRequestList({
                                 {wasteSummary(wasteRequest, wasteTypeNames)}
                             </span>
                             <div className="flex items-center gap-2">
-                                <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
-                                    {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
-                                </Badge>
+                                <WasteRequestStatusBadge
+                                    status={wasteRequest.status}
+                                    pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                                />
                                 {wasteRequest.quotedValue !== null && (
                                     <span className="text-xs text-muted-foreground">
                                         {portalCurrency.format(wasteRequest.quotedValue)}

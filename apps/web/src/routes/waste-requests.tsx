@@ -5,15 +5,16 @@ import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { motion } from 'motion/react';
 import {
     NIT_DOCUMENT_TYPE_CODE,
-    WASTE_REQUEST_STATUS_LABEL,
-    WASTE_REQUEST_STATUS_VARIANT,
+    WASTE_REQUEST_DISPLAY_STATUSES,
+    WASTE_REQUEST_DISPLAY_STATUS_LABEL,
+    resolveWasteRequestDisplayStatus,
+    type WasteRequestDisplayStatus,
     canChangeWasteRequestStatus,
     type CarteraDecision,
     type Member,
     type TreatmentWithWasteTypeIds,
     type WasteRequest,
     type WasteRequestDocument,
-    type WasteRequestStatus,
 } from '@repo/shared';
 import {
     Plus,
@@ -103,6 +104,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
+
 
 export const Route = createFileRoute('/waste-requests')({
     beforeLoad: async ({ context }) => {
@@ -111,25 +114,17 @@ export const Route = createFileRoute('/waste-requests')({
     component: WasteRequestsPage,
 });
 
-const STATUS_COLUMNS: WasteRequestStatus[] = [
-    'PENDIENTE',
-    'BLOQUEADA',
-    'PENDIENTE_COTIZACION',
-    'COTIZADA',
-    'PROGRAMADA',
-    'CERRADA',
-    'RECHAZADA',
-];
+const STATUS_COLUMNS: WasteRequestDisplayStatus[] = WASTE_REQUEST_DISPLAY_STATUSES;
 
-const DEFAULT_HIDDEN_STATUSES: WasteRequestStatus[] = ['BLOQUEADA', 'CERRADA', 'RECHAZADA'];
+const DEFAULT_HIDDEN_STATUSES: WasteRequestDisplayStatus[] = ['BLOQUEADA', 'CERRADA', 'RECHAZADA'];
 
 const HIDDEN_COLUMNS_STORAGE_KEY = 'waste-requests-kanban-hidden-columns';
 
-function loadHiddenColumns(): Set<WasteRequestStatus> {
+function loadHiddenColumns(): Set<WasteRequestDisplayStatus> {
     try {
         const raw = localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
         if (!raw) return new Set(DEFAULT_HIDDEN_STATUSES);
-        const parsed = JSON.parse(raw) as WasteRequestStatus[];
+        const parsed = JSON.parse(raw) as WasteRequestDisplayStatus[];
         return new Set(parsed.filter((s) => STATUS_COLUMNS.includes(s)));
     } catch {
         return new Set(DEFAULT_HIDDEN_STATUSES);
@@ -140,12 +135,12 @@ const BOARD_LIMIT = 200;
 
 const STATUS_FILTER_ALL = '__ALL__';
 
-type StatusFilterValue = WasteRequestStatus | typeof STATUS_FILTER_ALL;
+type StatusFilterValue = WasteRequestDisplayStatus | typeof STATUS_FILTER_ALL;
 
 const STATUS_FILTER_OPTIONS: { label: string; value: StatusFilterValue }[] = [
     { label: 'Todos los estados', value: STATUS_FILTER_ALL },
     ...STATUS_COLUMNS.map((status) => ({
-        label: WASTE_REQUEST_STATUS_LABEL[status],
+        label: WASTE_REQUEST_DISPLAY_STATUS_LABEL[status],
         value: status as StatusFilterValue,
     })),
 ];
@@ -210,7 +205,7 @@ function WasteRequestsPage() {
     const [wasteTypeFilter, setWasteTypeFilter] = useState<string>(FILTER_ALL);
     const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
     const [assignedMemberFilter, setAssignedMemberFilter] = useState<string>(FILTER_ALL);
-    const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestStatus>>(loadHiddenColumns);
+    const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestDisplayStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
     const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
     const [statusTarget, setStatusTarget] = useState<WasteRequest | null>(null);
@@ -221,7 +216,7 @@ function WasteRequestsPage() {
         localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify([...hiddenStatuses]));
     }, [hiddenStatuses]);
 
-    function toggleStatus(status: WasteRequestStatus) {
+    function toggleStatus(status: WasteRequestDisplayStatus) {
         setHiddenStatuses((prev) => {
             const next = new Set(prev);
             if (next.has(status)) next.delete(status);
@@ -299,7 +294,9 @@ function WasteRequestsPage() {
     );
 
     const hiddenWithRequests = STATUS_COLUMNS.filter(
-        (status) => hiddenStatuses.has(status) && boardRequests?.some((wr) => wr.status === status),
+        (status) =>
+            hiddenStatuses.has(status) &&
+            boardRequests?.some((wr) => resolveWasteRequestDisplayStatus(wr) === status),
     );
     const visibleColumns = STATUS_COLUMNS.filter((status) => !hiddenStatuses.has(status));
     const carteraPendingRequests =
@@ -335,7 +332,7 @@ function WasteRequestsPage() {
                                         onSelect={(e) => e.preventDefault()}
                                         onCheckedChange={() => toggleStatus(status)}
                                     >
-                                        {WASTE_REQUEST_STATUS_LABEL[status]}
+                                        {WASTE_REQUEST_DISPLAY_STATUS_LABEL[status]}
                                     </DropdownMenuCheckboxItem>
                                 ))}
                             </DropdownMenuContent>
@@ -535,7 +532,7 @@ function WasteRequestsPage() {
                             <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                                 <span>
                                     {hiddenWithRequests.length === 1
-                                        ? `Hay solicitudes en "${WASTE_REQUEST_STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
+                                        ? `Hay solicitudes en "${WASTE_REQUEST_DISPLAY_STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
                                         : `Hay solicitudes en ${hiddenWithRequests.length} estados ocultos.`}
                                 </span>
                                 <Button
@@ -558,12 +555,14 @@ function WasteRequestsPage() {
                     {!!boardRequests?.length && (
                         <div className="flex flex-1 gap-4 overflow-x-auto pb-2">
                             {visibleColumns.map((status) => {
-                                const columnRequests = boardRequests.filter((wr) => wr.status === status);
+                                const columnRequests = boardRequests.filter(
+                                    (wr) => resolveWasteRequestDisplayStatus(wr) === status,
+                                );
                                 return (
                                     <div key={status} className="flex w-72 shrink-0 flex-col gap-3">
                                         <div className="flex items-center justify-between px-1">
                                             <div className="flex items-center gap-2">
-                                                <Badge variant={WASTE_REQUEST_STATUS_VARIANT[status]}>{WASTE_REQUEST_STATUS_LABEL[status]}</Badge>
+                                                <WasteRequestStatusBadge status={status} />
                                             </div>
                                             <span className="text-xs text-muted-foreground">{columnRequests.length}</span>
                                         </div>
@@ -979,9 +978,10 @@ function WasteRequestsTable({
                 accessorKey: 'status',
                 header: 'Estado',
                 cell: ({ row }) => (
-                    <Badge variant={WASTE_REQUEST_STATUS_VARIANT[row.original.status]}>
-                        {WASTE_REQUEST_STATUS_LABEL[row.original.status]}
-                    </Badge>
+                    <WasteRequestStatusBadge
+                        status={row.original.status}
+                        pendienteDeProgramacion={row.original.pendienteDeProgramacion}
+                    />
                 ),
             },
             {
@@ -1174,9 +1174,6 @@ function WasteRequestFlags({
                 </Badge>
             )}
             {wr.docsPendientes && <Badge variant="destructive">Docs pendientes</Badge>}
-            {wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && (
-                <Badge variant="secondary">Pendiente de programación</Badge>
-            )}
         </div>
     );
 }
@@ -1354,9 +1351,10 @@ function WasteRequestDetail({
                 <DialogTitle>{wasteRequest.folio}</DialogTitle>
                 <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
                     <div className="flex min-w-0 flex-col items-start gap-1">
-                        <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
-                            {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
-                        </Badge>
+                        <WasteRequestStatusBadge
+                            status={wasteRequest.status}
+                            pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                        />
                         <WasteRequestFlags
                             wasteRequest={wasteRequest}
                             className="flex flex-col items-start gap-1"
