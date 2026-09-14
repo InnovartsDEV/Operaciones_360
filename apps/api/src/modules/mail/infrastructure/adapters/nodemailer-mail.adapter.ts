@@ -19,6 +19,12 @@ import {
   renderEmailText,
 } from '../templates/email-layout';
 
+const currencyCOP = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0,
+});
+
 @Injectable()
 export class NodemailerMailAdapter implements MailPort, OnModuleInit {
   private readonly logger = new Logger('App - Mail');
@@ -314,8 +320,20 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           .map((doc) => `<li><a href="${doc.url}">${doc.label}</a></li>`)
           .join('')}</ul>`
       : '';
+    const creditStudy = details.creditStudy ?? null;
+    const creditStudyHtml = !creditStudy
+      ? ''
+      : creditStudy.status === 'APROBADO'
+        ? `<p><strong>Estudio de crédito aprobado.</strong>${
+            creditStudy.creditLimit != null
+              ? ` Tu cupo aprobado es de ${currencyCOP.format(creditStudy.creditLimit)}.`
+              : ''
+          }</p>`
+        : `<p><strong>Estudio de crédito rechazado.</strong> El servicio queda a pago anticipado.</p>
+           ${creditStudy.reason ? `<p>Motivo: ${escapeHtml(creditStudy.reason)}</p>` : ''}`;
     const bodyHtml = `<p>La cotización de tu solicitud <strong>${details.folio}</strong> con <strong>${details.organizationName}</strong> ya está lista.</p>
        <p>En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.</p>
+       ${creditStudyHtml}
        ${documentsListHtml ? `<p>Documentos de la organización:</p>${documentsListHtml}` : ''}`;
     await this.send(
       to,
@@ -332,6 +350,22 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         lines: [
           `La cotización de tu solicitud ${details.folio} con ${details.organizationName} ya está lista.`,
           'En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.',
+          ...(creditStudy
+            ? creditStudy.status === 'APROBADO'
+              ? [
+                  `Estudio de crédito aprobado.${
+                    creditStudy.creditLimit != null
+                      ? ` Tu cupo aprobado es de ${currencyCOP.format(creditStudy.creditLimit)}.`
+                      : ''
+                  }`,
+                ]
+              : [
+                  'Estudio de crédito rechazado. El servicio queda a pago anticipado.',
+                  ...(creditStudy.reason
+                    ? [`Motivo: ${creditStudy.reason}`]
+                    : []),
+                ]
+            : []),
           ...details.documents.map((doc) => `${doc.label}: ${doc.url}`),
         ],
         cta,

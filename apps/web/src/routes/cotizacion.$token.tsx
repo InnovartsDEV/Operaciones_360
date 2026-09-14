@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicQuote } from '@repo/shared';
-import { WASTE_REQUEST_STATUS_LABEL, WASTE_REQUEST_STATUS_VARIANT } from '@repo/shared';
+import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
 import { AlertCircle, CheckCircle2, Eye } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api-client';
 import { portalCurrency, portalDate } from '../lib/portal';
 import { useApplyBrandingValue } from '../lib/org-branding';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
-import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Separator } from '../components/ui/separator';
@@ -80,9 +79,10 @@ function PublicQuotePage() {
                                     Enlace válido hasta el {portalDate.format(new Date(quote.data.expiresAt))}
                                 </p>
                             </div>
-                            <Badge variant={WASTE_REQUEST_STATUS_VARIANT[quote.data.status]}>
-                                {WASTE_REQUEST_STATUS_LABEL[quote.data.status]}
-                            </Badge>
+                            <WasteRequestStatusBadge
+                                status={quote.data.status}
+                                pendienteDeProgramacion={quote.data.pendienteDeProgramacion}
+                            />
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">
                             {quote.data.quotedValue !== null && (

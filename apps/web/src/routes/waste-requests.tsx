@@ -5,15 +5,18 @@ import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { motion } from 'motion/react';
 import {
     NIT_DOCUMENT_TYPE_CODE,
-    WASTE_REQUEST_STATUS_LABEL,
-    WASTE_REQUEST_STATUS_VARIANT,
+    CLIENT_CREDIT_STUDY_STATUS_LABEL,
+    type Client,
+    WASTE_REQUEST_DISPLAY_STATUSES,
+    WASTE_REQUEST_DISPLAY_STATUS_LABEL,
+    resolveWasteRequestDisplayStatus,
+    type WasteRequestDisplayStatus,
     canChangeWasteRequestStatus,
     type CarteraDecision,
     type Member,
     type TreatmentWithWasteTypeIds,
     type WasteRequest,
     type WasteRequestDocument,
-    type WasteRequestStatus,
 } from '@repo/shared';
 import {
     Plus,
@@ -21,7 +24,6 @@ import {
     Download,
     Truck,
     Settings,
-    FileUp,
     CheckCircle2,
     Columns3,
     Trash2,
@@ -42,6 +44,8 @@ import {
     RefreshCw,
     Settings2,
     MoreHorizontal,
+    ShieldCheck,
+    XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -57,6 +61,7 @@ const PickupRequestsMap = lazy(() =>
     import('../components/PickupRequestsMap').then((m) => ({ default: m.PickupRequestsMap })),
 );
 import { DocumentViewerDialog } from '../components/DocumentViewerDialogLazy';
+import { WasteRequestDocumentsPanel } from '../components/WasteRequestDocumentsPanel';
 import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
@@ -103,6 +108,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
+
 
 export const Route = createFileRoute('/waste-requests')({
     beforeLoad: async ({ context }) => {
@@ -111,25 +118,17 @@ export const Route = createFileRoute('/waste-requests')({
     component: WasteRequestsPage,
 });
 
-const STATUS_COLUMNS: WasteRequestStatus[] = [
-    'PENDIENTE',
-    'BLOQUEADA',
-    'PENDIENTE_COTIZACION',
-    'COTIZADA',
-    'PROGRAMADA',
-    'CERRADA',
-    'RECHAZADA',
-];
+const STATUS_COLUMNS: WasteRequestDisplayStatus[] = WASTE_REQUEST_DISPLAY_STATUSES;
 
-const DEFAULT_HIDDEN_STATUSES: WasteRequestStatus[] = ['BLOQUEADA', 'CERRADA', 'RECHAZADA'];
+const DEFAULT_HIDDEN_STATUSES: WasteRequestDisplayStatus[] = ['BLOQUEADA', 'CERRADA', 'RECHAZADA'];
 
 const HIDDEN_COLUMNS_STORAGE_KEY = 'waste-requests-kanban-hidden-columns';
 
-function loadHiddenColumns(): Set<WasteRequestStatus> {
+function loadHiddenColumns(): Set<WasteRequestDisplayStatus> {
     try {
         const raw = localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY);
         if (!raw) return new Set(DEFAULT_HIDDEN_STATUSES);
-        const parsed = JSON.parse(raw) as WasteRequestStatus[];
+        const parsed = JSON.parse(raw) as WasteRequestDisplayStatus[];
         return new Set(parsed.filter((s) => STATUS_COLUMNS.includes(s)));
     } catch {
         return new Set(DEFAULT_HIDDEN_STATUSES);
@@ -140,12 +139,12 @@ const BOARD_LIMIT = 200;
 
 const STATUS_FILTER_ALL = '__ALL__';
 
-type StatusFilterValue = WasteRequestStatus | typeof STATUS_FILTER_ALL;
+type StatusFilterValue = WasteRequestDisplayStatus | typeof STATUS_FILTER_ALL;
 
 const STATUS_FILTER_OPTIONS: { label: string; value: StatusFilterValue }[] = [
     { label: 'Todos los estados', value: STATUS_FILTER_ALL },
     ...STATUS_COLUMNS.map((status) => ({
-        label: WASTE_REQUEST_STATUS_LABEL[status],
+        label: WASTE_REQUEST_DISPLAY_STATUS_LABEL[status],
         value: status as StatusFilterValue,
     })),
 ];
@@ -210,7 +209,7 @@ function WasteRequestsPage() {
     const [wasteTypeFilter, setWasteTypeFilter] = useState<string>(FILTER_ALL);
     const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
     const [assignedMemberFilter, setAssignedMemberFilter] = useState<string>(FILTER_ALL);
-    const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestStatus>>(loadHiddenColumns);
+    const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestDisplayStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
     const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
     const [statusTarget, setStatusTarget] = useState<WasteRequest | null>(null);
@@ -221,7 +220,7 @@ function WasteRequestsPage() {
         localStorage.setItem(HIDDEN_COLUMNS_STORAGE_KEY, JSON.stringify([...hiddenStatuses]));
     }, [hiddenStatuses]);
 
-    function toggleStatus(status: WasteRequestStatus) {
+    function toggleStatus(status: WasteRequestDisplayStatus) {
         setHiddenStatuses((prev) => {
             const next = new Set(prev);
             if (next.has(status)) next.delete(status);
@@ -299,7 +298,9 @@ function WasteRequestsPage() {
     );
 
     const hiddenWithRequests = STATUS_COLUMNS.filter(
-        (status) => hiddenStatuses.has(status) && boardRequests?.some((wr) => wr.status === status),
+        (status) =>
+            hiddenStatuses.has(status) &&
+            boardRequests?.some((wr) => resolveWasteRequestDisplayStatus(wr) === status),
     );
     const visibleColumns = STATUS_COLUMNS.filter((status) => !hiddenStatuses.has(status));
     const carteraPendingRequests =
@@ -335,7 +336,7 @@ function WasteRequestsPage() {
                                         onSelect={(e) => e.preventDefault()}
                                         onCheckedChange={() => toggleStatus(status)}
                                     >
-                                        {WASTE_REQUEST_STATUS_LABEL[status]}
+                                        {WASTE_REQUEST_DISPLAY_STATUS_LABEL[status]}
                                     </DropdownMenuCheckboxItem>
                                 ))}
                             </DropdownMenuContent>
@@ -535,7 +536,7 @@ function WasteRequestsPage() {
                             <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                                 <span>
                                     {hiddenWithRequests.length === 1
-                                        ? `Hay solicitudes en "${WASTE_REQUEST_STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
+                                        ? `Hay solicitudes en "${WASTE_REQUEST_DISPLAY_STATUS_LABEL[hiddenWithRequests[0]]}", que está oculta.`
                                         : `Hay solicitudes en ${hiddenWithRequests.length} estados ocultos.`}
                                 </span>
                                 <Button
@@ -558,12 +559,14 @@ function WasteRequestsPage() {
                     {!!boardRequests?.length && (
                         <div className="flex flex-1 gap-4 overflow-x-auto pb-2">
                             {visibleColumns.map((status) => {
-                                const columnRequests = boardRequests.filter((wr) => wr.status === status);
+                                const columnRequests = boardRequests.filter(
+                                    (wr) => resolveWasteRequestDisplayStatus(wr) === status,
+                                );
                                 return (
                                     <div key={status} className="flex w-72 shrink-0 flex-col gap-3">
                                         <div className="flex items-center justify-between px-1">
                                             <div className="flex items-center gap-2">
-                                                <Badge variant={WASTE_REQUEST_STATUS_VARIANT[status]}>{WASTE_REQUEST_STATUS_LABEL[status]}</Badge>
+                                                <WasteRequestStatusBadge status={status} />
                                             </div>
                                             <span className="text-xs text-muted-foreground">{columnRequests.length}</span>
                                         </div>
@@ -979,9 +982,10 @@ function WasteRequestsTable({
                 accessorKey: 'status',
                 header: 'Estado',
                 cell: ({ row }) => (
-                    <Badge variant={WASTE_REQUEST_STATUS_VARIANT[row.original.status]}>
-                        {WASTE_REQUEST_STATUS_LABEL[row.original.status]}
-                    </Badge>
+                    <WasteRequestStatusBadge
+                        status={row.original.status}
+                        pendienteDeProgramacion={row.original.pendienteDeProgramacion}
+                    />
                 ),
             },
             {
@@ -1174,9 +1178,6 @@ function WasteRequestFlags({
                 </Badge>
             )}
             {wr.docsPendientes && <Badge variant="destructive">Docs pendientes</Badge>}
-            {wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && (
-                <Badge variant="secondary">Pendiente de programación</Badge>
-            )}
         </div>
     );
 }
@@ -1242,56 +1243,24 @@ function WasteRequestDetail({
             toast.error((error as ApiError).message ?? 'No se pudo eliminar la solicitud.'),
     });
 
-    const uploadQuote = useMutation({
-        mutationFn: (file: File) => {
-            const formData = new FormData();
-            formData.append('documentKind', 'COTIZACION');
-            formData.append('file', file);
-            return apiClient.postForm<WasteRequestDocument>(
-                `/api/waste-requests/${wasteRequestId}/documents`,
-                formData,
-            );
-        },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
-            toast.success('Documento de cotización cargado.');
-        },
-        onError: (error) =>
-            toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
-    });
-
-    const removeDocument = useMutation({
-        mutationFn: (documentId: string) =>
-            apiClient.delete(`/api/waste-requests/${wasteRequestId}/documents/${documentId}`),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
-            toast.success('Documento eliminado.');
-        },
-        onError: (error) =>
-            toast.error((error as ApiError).message ?? 'No se pudo eliminar el documento.'),
-    });
-
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
     const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
-    const requiredDocuments = useParametersForType(WASTE_REQUEST_CATALOG_CODES.requiredDocument);
 
     const nameById = (list: typeof documentTypes.data, id: string | null) =>
         id ? (list?.find((p) => p.id === id)?.name ?? id) : '—';
-    const nameByCode = (code: string) => requiredDocuments.data?.find((p) => p.code === code)?.name ?? code;
-    const quoteMaxFilesRaw = requiredDocuments.data?.find((p) => p.code === 'COTIZACION')?.attributes
-        .maxFiles;
-    const quoteMaxFiles =
-        Number.isInteger(quoteMaxFilesRaw) && (quoteMaxFilesRaw as number) > 0
-            ? (quoteMaxFilesRaw as number)
-            : 1;
-
     const { data: documents } = useQuery({
         queryKey: documentsQueryKey,
         queryFn: () =>
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
+    });
+
+    const { data: creditClient } = useQuery({
+        queryKey: ['client', wasteRequest?.clientId],
+        queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest!.clientId}`),
+        enabled: !!wasteRequest?.clientId && wasteRequest?.paymentTerms === 'CREDITO',
     });
 
     const { data: vehicles } = useVehicles();
@@ -1354,9 +1323,10 @@ function WasteRequestDetail({
                 <DialogTitle>{wasteRequest.folio}</DialogTitle>
                 <div className="flex flex-wrap items-start justify-between gap-2 pt-1">
                     <div className="flex min-w-0 flex-col items-start gap-1">
-                        <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
-                            {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
-                        </Badge>
+                        <WasteRequestStatusBadge
+                            status={wasteRequest.status}
+                            pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                        />
                         <WasteRequestFlags
                             wasteRequest={wasteRequest}
                             className="flex flex-col items-start gap-1"
@@ -1719,80 +1689,89 @@ function WasteRequestDetail({
                             label: 'Documentos',
                             icon: FileText,
                             content: (
-                                <DetailSection title="Documentos" icon={FileText}>
-                                    {canUploadQuote && (() => {
-                                        const quoteCount =
-                                            documents?.filter((d) => d.documentKind === 'COTIZACION').length ?? 0;
-                                        const reachedMax = quoteCount >= quoteMaxFiles;
-                                        return (
-                                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-3">
-                                                <div className="flex items-center gap-2">
-                                                    {quoteCount > 0 ? (
-                                                        <CheckCircle2 className="size-4 text-primary" />
-                                                    ) : (
-                                                        <FileUp className="size-4 text-muted-foreground" />
-                                                    )}
-                                                    <span className="text-sm">
-                                                        Documento de cotización ({quoteCount} de {quoteMaxFiles})
-                                                    </span>
-                                                </div>
-                                                {reachedMax ? (
-                                                    <span className="text-sm text-muted-foreground">Máximo alcanzado</span>
-                                                ) : (
-                                                    <label className={uploadQuote.isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}>
-                                                        <span className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-                                                            {uploadQuote.isPending ? 'Cargando…' : 'Cargar archivo'}
-                                                        </span>
-                                                        <input
-                                                            type="file"
-                                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                                                            className="hidden"
-                                                            disabled={uploadQuote.isPending}
-                                                            onChange={(e) => {
-                                                                const file = e.target.files?.[0];
-                                                                e.target.value = '';
-                                                                if (file) uploadQuote.mutate(file);
-                                                            }}
-                                                        />
-                                                    </label>
-                                                )}
+                                <WasteRequestDocumentsPanel
+                                    wasteRequestId={wasteRequest.id}
+                                    clientId={wasteRequest.clientId}
+                                    canManage={can('wasteRequest', 'manageDocuments')}
+                                    canUploadQuote={canUploadQuote}
+                                    onView={setViewingDocument}
+                                />
+                            ),
+                        },
+                        {
+                            id: 'autorizaciones',
+                            label: 'Autorizaciones',
+                            icon: ShieldCheck,
+                            content: (
+                                <DetailSection title="Autorizaciones" icon={ShieldCheck}>
+                                    <DetailRow
+                                        label="Condición de pago"
+                                        value={
+                                            wasteRequest.paymentTerms === 'CREDITO'
+                                                ? 'Crédito'
+                                                : 'Anticipado'
+                                        }
+                                    />
+                                    <ConsentRow
+                                        label="Estudio de crédito"
+                                        granted={wasteRequest.creditStudyAuthorized}
+                                        grantedText="Autorizado por el solicitante"
+                                        deniedText="Sin autorización del solicitante"
+                                    />
+                                    <ConsentRow
+                                        label="Tratamiento de datos personales"
+                                        granted={wasteRequest.dataProcessingAccepted}
+                                        grantedText="Política aceptada"
+                                        deniedText="Política no aceptada"
+                                    />
+                                    {wasteRequest.paymentTerms === 'CREDITO' && (
+                                        <>
+                                            <div className="mt-1 border-t border-border pt-3">
+                                                <DetailRow
+                                                    label="Estudio de crédito del cliente"
+                                                    value={
+                                                        !wasteRequest.clientId
+                                                            ? 'Cliente sin validar en SIESA'
+                                                            : creditClient?.creditStudyStatus
+                                                              ? CLIENT_CREDIT_STUDY_STATUS_LABEL[
+                                                                    creditClient.creditStudyStatus
+                                                                ]
+                                                              : 'Sin estudio registrado'
+                                                    }
+                                                />
                                             </div>
-                                        );
-                                    })()}
-                                    {!documents?.length && <p className="text-sm text-muted-foreground">Sin documentos cargados.</p>}
-                                    {documents?.map((doc) => (
-                                        <div
-                                            key={doc.id}
-                                            className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm"
-                                        >
-                                            <button
-                                                type="button"
-                                                onClick={() => setViewingDocument(doc)}
-                                                className="flex flex-1 items-center gap-2 text-left hover:underline"
-                                            >
-                                                <span>{nameByCode(doc.documentKind)}</span>
-                                            </button>
-                                            <div className="flex items-center gap-1">
-                                                <a
-                                                    href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequest.id}/documents/${doc.id}`}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                >
-                                                    <Download className="size-4 text-muted-foreground" />
-                                                </a>
-                                                {can('wasteRequest', 'manageDocuments') && (
-                                                    <button
-                                                        type="button"
-                                                        disabled={removeDocument.isPending}
-                                                        onClick={() => removeDocument.mutate(doc.id)}
-                                                        className="disabled:cursor-not-allowed disabled:opacity-50"
-                                                    >
-                                                        <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
-                                                    </button>
+                                            {creditClient?.creditStudyStatus === 'APROBADO' && (
+                                                <DetailRow
+                                                    label="Cupo aprobado"
+                                                    value={
+                                                        creditClient.creditLimit != null
+                                                            ? currencyFormatter.format(
+                                                                  creditClient.creditLimit,
+                                                              )
+                                                            : '—'
+                                                    }
+                                                />
+                                            )}
+                                            {creditClient?.creditStudyStatus === 'RECHAZADO' &&
+                                                creditClient.creditStudyReason && (
+                                                    <DetailRow
+                                                        label="Motivo del rechazo"
+                                                        value={creditClient.creditStudyReason}
+                                                    />
                                                 )}
-                                            </div>
-                                        </div>
-                                    ))}
+                                        </>
+                                    )}
+                                    {wasteRequest.paymentTerms === 'CREDITO' &&
+                                        !wasteRequest.creditStudyAuthorized && (
+                                            <Alert variant="destructive">
+                                                <AlertTriangle />
+                                                <AlertDescription>
+                                                    La solicitud es a crédito pero el solicitante no
+                                                    autorizó el estudio. No consultes centrales de
+                                                    riesgo sin esa autorización.
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
                                 </DetailSection>
                             ),
                         },
@@ -1891,6 +1870,38 @@ function DetailSection({
             </div>
             <div className="flex flex-col gap-1.5">{children}</div>
         </section>
+    );
+}
+
+function ConsentRow({
+    label,
+    granted,
+    grantedText,
+    deniedText,
+}: {
+    label: string;
+    granted: boolean;
+    grantedText: string;
+    deniedText: string;
+}) {
+    return (
+        <div className="flex items-start justify-between gap-4 text-sm">
+            <span className="text-muted-foreground">{label}</span>
+            <span
+                className={
+                    granted
+                        ? 'flex items-center gap-1.5 text-right font-medium text-emerald-600 dark:text-emerald-400'
+                        : 'flex items-center gap-1.5 text-right font-medium text-muted-foreground'
+                }
+            >
+                {granted ? (
+                    <CheckCircle2 className="size-3.5 shrink-0" />
+                ) : (
+                    <XCircle className="size-3.5 shrink-0" />
+                )}
+                {granted ? grantedText : deniedText}
+            </span>
+        </div>
     );
 }
 

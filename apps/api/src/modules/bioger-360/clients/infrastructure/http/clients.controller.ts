@@ -19,6 +19,7 @@ import { ClientsService } from '../../application/clients.service';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { SetClientActiveDto } from './dto/set-client-active.dto';
+import { RecordCreditStudyDto } from './dto/record-credit-study.dto';
 
 @RequireActiveOrg()
 @Controller('clients')
@@ -105,6 +106,22 @@ export class ClientsController {
     return this.clientsService.invitePortalAccess(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('Client')
+  @MemberHasPermission({ permissions: { client: ['creditStudy'] } })
+  @Patch(':id/credit-study')
+  recordCreditStudy(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: RecordCreditStudyDto,
+  ) {
+    return this.clientsService.recordCreditStudy(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
     );
   }
 }

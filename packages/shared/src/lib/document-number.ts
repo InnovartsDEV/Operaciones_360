@@ -45,6 +45,15 @@ export function isValidNit(raw: string): boolean {
     return Number(parts.dv) === nitVerificationDigit(parts.base);
 }
 
+export function formatStoredNit(raw: string): string {
+    const cleaned = raw.trim().replace(/[.\s]/g, '');
+    if (/-\d$/.test(cleaned)) return formatNit(cleaned);
+    const digits = cleaned.replace(/\D/g, '');
+    if (!/^\d{8,10}$/.test(digits) || digits !== cleaned) return raw;
+    const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${grouped}-${nitVerificationDigit(digits)}`;
+}
+
 export function isValidCedula(raw: string): boolean {
     return /^\d{6,10}$/.test(raw.trim());
 }

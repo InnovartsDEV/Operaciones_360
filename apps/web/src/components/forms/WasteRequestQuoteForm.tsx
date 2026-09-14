@@ -1,7 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { GenerateQuote, WasteRequest } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import type {
+    ClientCreditStudyStatus,
+    CreditStudyDecision,
+    GenerateQuote,
+    WasteRequest,
+} from '@repo/shared';
+import { AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
@@ -12,6 +17,7 @@ import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { usePermissions } from '../../lib/permissions';
 
 export function WasteRequestQuoteForm({
     wasteRequest,
@@ -22,13 +28,34 @@ export function WasteRequestQuoteForm({
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
+    const { can } = usePermissions();
     const [value, setValue] = useState<number | null>(wasteRequest.tariffValue);
     const [observations, setObservations] = useState('');
+    const [studyStatus, setStudyStatus] = useState<ClientCreditStudyStatus | ''>('');
+    const [creditLimit, setCreditLimit] = useState<number | null>(null);
+    const [rejectionReason, setRejectionReason] = useState('');
+
+    const isCredit = wasteRequest.paymentTerms === 'CREDITO';
+    const canRecordStudy = isCredit && !!wasteRequest.clientId && can('client', 'creditStudy');
+    const studyIncomplete =
+        !!studyStatus &&
+        ((studyStatus === 'APROBADO' && !(creditLimit != null && creditLimit > 0)) ||
+            (studyStatus === 'RECHAZADO' && !rejectionReason.trim()));
 
     const isValueValid = value != null && Number.isFinite(value) && value > 0;
 
     const save = useMutation({
-        mutationFn: () => {
+        mutationFn: async () => {
+            if (canRecordStudy && studyStatus) {
+                const decision: CreditStudyDecision =
+                    studyStatus === 'APROBADO'
+                        ? { status: 'APROBADO', creditLimit: creditLimit as number }
+                        : { status: 'RECHAZADO', reason: rejectionReason.trim() };
+                await apiClient.patch(
+                    `/api/clients/${wasteRequest.clientId}/credit-study`,
+                    decision,
+                );
+            }
             const body: GenerateQuote = {
                 value: value as number,
                 ...(observations.trim() ? { observations: observations.trim() } : {}),
@@ -50,7 +77,7 @@ export function WasteRequestQuoteForm({
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        if (!isValueValid) return;
+        if (!isValueValid || studyIncomplete) return;
         save.mutate();
     }
 
@@ -87,6 +114,88 @@ export function WasteRequestQuoteForm({
                         </p>
                     )}
                 </div>
+                {isCredit && (
+                    <div className="grid gap-3 rounded-lg border border-border p-3">
+                        <div className="grid gap-1">
+                            <Label>Estado de estudio de crédito</Label>
+                            <p className="text-xs text-muted-foreground">
+                                La solicitud es a crédito. El resultado queda guardado en el
+                                cliente y se le informa en el correo de la cotización.
+                            </p>
+                        </div>
+                        {!wasteRequest.clientId ? (
+                            <Alert>
+                                <AlertCircle />
+                                <AlertDescription>
+                                    El solicitante aún no está validado en SIESA, así que no hay
+                                    cliente al cual asociar el estudio. Valida el cliente primero.
+                                </AlertDescription>
+                            </Alert>
+                        ) : !canRecordStudy ? (
+                            <p className="text-sm text-muted-foreground">
+                                No tienes permiso para registrar el estudio de crédito.
+                            </p>
+                        ) : (
+                            <>
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                    <Button
+                                        type="button"
+                                        variant={studyStatus === 'APROBADO' ? 'default' : 'outline'}
+                                        onClick={() =>
+                                            setStudyStatus(
+                                                studyStatus === 'APROBADO' ? '' : 'APROBADO',
+                                            )
+                                        }
+                                    >
+                                        <CheckCircle2 />
+                                        Aprobar
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant={
+                                            studyStatus === 'RECHAZADO' ? 'destructive' : 'outline'
+                                        }
+                                        onClick={() =>
+                                            setStudyStatus(
+                                                studyStatus === 'RECHAZADO' ? '' : 'RECHAZADO',
+                                            )
+                                        }
+                                    >
+                                        <XCircle />
+                                        Rechazar
+                                    </Button>
+                                </div>
+                                {studyStatus === 'APROBADO' && (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="wr-quote-credit-limit">
+                                            Cupo de crédito aprobado
+                                        </Label>
+                                        <CurrencyInput
+                                            id="wr-quote-credit-limit"
+                                            value={creditLimit}
+                                            onValueChange={setCreditLimit}
+                                        />
+                                    </div>
+                                )}
+                                {studyStatus === 'RECHAZADO' && (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="wr-quote-rejection-reason">
+                                            Motivo del rechazo
+                                        </Label>
+                                        <Textarea
+                                            id="wr-quote-rejection-reason"
+                                            value={rejectionReason}
+                                            onChange={(e) => setRejectionReason(e.target.value)}
+                                            maxLength={500}
+                                            rows={3}
+                                            placeholder="Se le envía al cliente tal cual lo escribas."
+                                        />
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                )}
                 <div className="grid gap-2">
                     <Label htmlFor="wr-quote-observations">Observaciones (opcional)</Label>
                     <Textarea
@@ -101,7 +210,7 @@ export function WasteRequestQuoteForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isValueValid || !isOnline}>
+                    <Button type="submit" disabled={save.isPending || !isValueValid || studyIncomplete || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Confirmar'}
                     </Button>
                 </DialogFooter>

@@ -1,3 +1,5 @@
+import type { ClientCreditStudyStatus } from '@repo/shared';
+
 export interface Client {
   id: string;
   organizationId: string;
@@ -28,6 +30,11 @@ export interface Client {
   validationType: number;
   isHospital: boolean;
   creditStatus: string;
+  creditStudyStatus: ClientCreditStudyStatus | null;
+  creditLimit: number | null;
+  creditStudyReason: string | null;
+  creditStudyAt: Date | null;
+  creditStudyBy: string | null;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

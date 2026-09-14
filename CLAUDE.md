@@ -121,3 +121,5 @@ Every authenticated route renders inside `AppLayout` (`apps/web/src/components/A
 ### Mail
 
 All `MailPort` methods (`apps/api/src/modules/mail/domain/ports/mail.port.ts`) are queued, not sent inline: `MAIL_PORT` resolves to `MailQueueAdapter`, which pushes a typed `MailJob` (`apps/api/src/modules/mail/domain/mail-job.ts`) onto a BullMQ `mail` queue (Redis, `REDIS_URL`) and returns immediately — this is what keeps HTTP responses fast regardless of SMTP latency. `MailProcessor` (`infrastructure/processors/mail.processor.ts`, concurrency 5, 3 retries with exponential backoff) consumes the queue and calls the matching method on `NodemailerMailAdapter`, which does the actual SMTP send (pooled transporter, `pool: true`/`maxConnections: 5`, explicit 10s connect/greeting/socket timeouts). Callers (`Auth.ts`, `waste-request-notifications.service.ts`, the scheduling mail adapter) are unaffected by this — they still just call `mailer.sendX(...)` against the unchanged `MailPort` interface.
+
+don't write comments where you are coding

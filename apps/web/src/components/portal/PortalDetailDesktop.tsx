@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { WASTE_REQUEST_STATUS_LABEL, WASTE_REQUEST_STATUS_VARIANT } from '@repo/shared';
+import { WasteRequestStatusBadge } from '../waste-request-status-badge';
 import { ChevronDown } from 'lucide-react';
 import { portalCurrency, portalDate, requestsSummaryLine, showsRail } from '../../lib/portal';
 import { cn } from '../../lib/utils';
-import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
@@ -64,9 +63,10 @@ export function PortalDetailDesktop({
                                     </p>
                                 </div>
                             </div>
-                            <Badge variant={WASTE_REQUEST_STATUS_VARIANT[wasteRequest.status]}>
-                                {WASTE_REQUEST_STATUS_LABEL[wasteRequest.status]}
-                            </Badge>
+                            <WasteRequestStatusBadge
+                                status={wasteRequest.status}
+                                pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                            />
                         </CardContent>
                     </Card>
 

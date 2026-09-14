@@ -1,5 +1,9 @@
 import type { WasteRequestChannel, WasteRequestStatus } from '@prisma/client';
-import type { CreateWasteRequest, UpdateWasteRequest } from '@repo/shared';
+import type {
+  CreateWasteRequest,
+  UpdateWasteRequest,
+  WasteRequestDisplayStatus,
+} from '@repo/shared';
 import type { WasteRequest } from '../entities/waste-request.entity';
 
 export const WASTE_REQUEST_REPOSITORY = Symbol('WASTE_REQUEST_REPOSITORY');
@@ -7,7 +11,7 @@ export const WASTE_REQUEST_REPOSITORY = Symbol('WASTE_REQUEST_REPOSITORY');
 export type WasteRequestClientStatus = 'NEW' | 'EXISTING';
 
 export type WasteRequestListQuery = {
-  status?: WasteRequestStatus;
+  status?: WasteRequestDisplayStatus;
   search?: string;
   clientId?: string;
   treatmentId?: string;
