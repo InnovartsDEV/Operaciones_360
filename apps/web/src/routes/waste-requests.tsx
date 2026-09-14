@@ -22,7 +22,6 @@ import {
     Download,
     Truck,
     Settings,
-    FileUp,
     CheckCircle2,
     Columns3,
     Trash2,
@@ -58,6 +57,7 @@ const PickupRequestsMap = lazy(() =>
     import('../components/PickupRequestsMap').then((m) => ({ default: m.PickupRequestsMap })),
 );
 import { DocumentViewerDialog } from '../components/DocumentViewerDialogLazy';
+import { WasteRequestDocumentsPanel } from '../components/WasteRequestDocumentsPanel';
 import { wasteRequestsQueryKey } from '../components/forms/WasteRequestForm';
 import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusForm';
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
@@ -1239,52 +1239,14 @@ function WasteRequestDetail({
             toast.error((error as ApiError).message ?? 'No se pudo eliminar la solicitud.'),
     });
 
-    const uploadQuote = useMutation({
-        mutationFn: (file: File) => {
-            const formData = new FormData();
-            formData.append('documentKind', 'COTIZACION');
-            formData.append('file', file);
-            return apiClient.postForm<WasteRequestDocument>(
-                `/api/waste-requests/${wasteRequestId}/documents`,
-                formData,
-            );
-        },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
-            toast.success('Documento de cotización cargado.');
-        },
-        onError: (error) =>
-            toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
-    });
-
-    const removeDocument = useMutation({
-        mutationFn: (documentId: string) =>
-            apiClient.delete(`/api/waste-requests/${wasteRequestId}/documents/${documentId}`),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
-            toast.success('Documento eliminado.');
-        },
-        onError: (error) =>
-            toast.error((error as ApiError).message ?? 'No se pudo eliminar el documento.'),
-    });
-
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
     const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
-    const requiredDocuments = useParametersForType(WASTE_REQUEST_CATALOG_CODES.requiredDocument);
 
     const nameById = (list: typeof documentTypes.data, id: string | null) =>
         id ? (list?.find((p) => p.id === id)?.name ?? id) : '—';
-    const nameByCode = (code: string) => requiredDocuments.data?.find((p) => p.code === code)?.name ?? code;
-    const quoteMaxFilesRaw = requiredDocuments.data?.find((p) => p.code === 'COTIZACION')?.attributes
-        .maxFiles;
-    const quoteMaxFiles =
-        Number.isInteger(quoteMaxFilesRaw) && (quoteMaxFilesRaw as number) > 0
-            ? (quoteMaxFilesRaw as number)
-            : 1;
-
     const { data: documents } = useQuery({
         queryKey: documentsQueryKey,
         queryFn: () =>
@@ -1717,81 +1679,13 @@ function WasteRequestDetail({
                             label: 'Documentos',
                             icon: FileText,
                             content: (
-                                <DetailSection title="Documentos" icon={FileText}>
-                                    {canUploadQuote && (() => {
-                                        const quoteCount =
-                                            documents?.filter((d) => d.documentKind === 'COTIZACION').length ?? 0;
-                                        const reachedMax = quoteCount >= quoteMaxFiles;
-                                        return (
-                                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-3">
-                                                <div className="flex items-center gap-2">
-                                                    {quoteCount > 0 ? (
-                                                        <CheckCircle2 className="size-4 text-primary" />
-                                                    ) : (
-                                                        <FileUp className="size-4 text-muted-foreground" />
-                                                    )}
-                                                    <span className="text-sm">
-                                                        Documento de cotización ({quoteCount} de {quoteMaxFiles})
-                                                    </span>
-                                                </div>
-                                                {reachedMax ? (
-                                                    <span className="text-sm text-muted-foreground">Máximo alcanzado</span>
-                                                ) : (
-                                                    <label className={uploadQuote.isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}>
-                                                        <span className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-                                                            {uploadQuote.isPending ? 'Cargando…' : 'Cargar archivo'}
-                                                        </span>
-                                                        <input
-                                                            type="file"
-                                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                                                            className="hidden"
-                                                            disabled={uploadQuote.isPending}
-                                                            onChange={(e) => {
-                                                                const file = e.target.files?.[0];
-                                                                e.target.value = '';
-                                                                if (file) uploadQuote.mutate(file);
-                                                            }}
-                                                        />
-                                                    </label>
-                                                )}
-                                            </div>
-                                        );
-                                    })()}
-                                    {!documents?.length && <p className="text-sm text-muted-foreground">Sin documentos cargados.</p>}
-                                    {documents?.map((doc) => (
-                                        <div
-                                            key={doc.id}
-                                            className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm"
-                                        >
-                                            <button
-                                                type="button"
-                                                onClick={() => setViewingDocument(doc)}
-                                                className="flex flex-1 items-center gap-2 text-left hover:underline"
-                                            >
-                                                <span>{nameByCode(doc.documentKind)}</span>
-                                            </button>
-                                            <div className="flex items-center gap-1">
-                                                <a
-                                                    href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequest.id}/documents/${doc.id}`}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                >
-                                                    <Download className="size-4 text-muted-foreground" />
-                                                </a>
-                                                {can('wasteRequest', 'manageDocuments') && (
-                                                    <button
-                                                        type="button"
-                                                        disabled={removeDocument.isPending}
-                                                        onClick={() => removeDocument.mutate(doc.id)}
-                                                        className="disabled:cursor-not-allowed disabled:opacity-50"
-                                                    >
-                                                        <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </DetailSection>
+                                <WasteRequestDocumentsPanel
+                                    wasteRequestId={wasteRequest.id}
+                                    clientId={wasteRequest.clientId}
+                                    canManage={can('wasteRequest', 'manageDocuments')}
+                                    canUploadQuote={canUploadQuote}
+                                    onView={setViewingDocument}
+                                />
                             ),
                         },
                         ...(showHistorial

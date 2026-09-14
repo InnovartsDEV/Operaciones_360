@@ -33,10 +33,6 @@ const TONE_DOT_CLASS: Record<WasteRequestStatusTone, string> = {
 
 
 
-export function wasteRequestStatusBadgeClass(status: WasteRequestDisplayStatus) {
-    return TONE_BADGE_CLASS[WASTE_REQUEST_STATUS_TONE[status]];
-}
-
 export function WasteRequestStatusBadge({
     status,
     pendienteDeProgramacion,

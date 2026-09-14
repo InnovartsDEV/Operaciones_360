@@ -1,0 +1,418 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    WASTE_REQUEST_CATALOG_CODES as CATALOG_CODES,
+    isSupportDocument,
+    type Parameter,
+    type WasteRequestDocument,
+} from '@repo/shared';
+import {
+    AlertTriangle,
+    Download,
+    FileText,
+    FileUp,
+    Paperclip,
+    Receipt,
+    Trash2,
+    UserRound,
+    type LucideIcon,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../lib/api-client';
+import { useParametersForType } from '../lib/waste-request-catalogs';
+import { Badge } from './ui/badge';
+import { cn } from '@/lib/utils';
+
+const QUOTE_DOCUMENT_CODE = 'COTIZACION';
+const INTAKE_ACCEPT = '.pdf,.jpg,.jpeg,.png';
+const QUOTE_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx';
+
+function isIntakeDocument(parameter: Parameter) {
+    return (
+        parameter.code !== QUOTE_DOCUMENT_CODE &&
+        !isSupportDocument(parameter.attributes) &&
+        (parameter.attributes as { requiredAtIntake?: boolean }).requiredAtIntake !== false
+    );
+}
+
+const documentDate = new Intl.DateTimeFormat('es-CO', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+});
+const documentTime = new Intl.DateTimeFormat('es-CO', {
+    hour: '2-digit',
+    minute: '2-digit',
+});
+
+function DocumentGroup({
+    title,
+    description,
+    icon: Icon,
+    tone,
+    count,
+    action,
+    children,
+}: {
+    title: string;
+    description: string;
+    icon: LucideIcon;
+    tone: 'client' | 'quote' | 'support' | 'pending';
+    count: number;
+    action?: React.ReactNode;
+    children: React.ReactNode;
+}) {
+    const toneClass = {
+        client: 'border-sky-500/25 bg-sky-500/8',
+        quote: 'border-violet-500/25 bg-violet-500/8',
+        support: 'border-zinc-400/25 bg-muted/40',
+        pending: 'border-amber-500/30 bg-amber-500/8',
+    }[tone];
+    const iconClass = {
+        client: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+        quote: 'bg-violet-500/15 text-violet-600 dark:text-violet-400',
+        support: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
+        pending: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+    }[tone];
+
+    return (
+        <section className="overflow-hidden rounded-xl border border-border">
+            <header className={cn('flex flex-wrap items-center gap-3 border-b px-4 py-3', toneClass)}>
+                <div className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', iconClass)}>
+                    <Icon className="size-4.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                    <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+                    <p className="text-xs text-muted-foreground">{description}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                    {action}
+                    <Badge variant="secondary">
+                        {count} {count === 1 ? 'documento' : 'documentos'}
+                    </Badge>
+                </div>
+            </header>
+            <div className="flex flex-col divide-y divide-border">{children}</div>
+        </section>
+    );
+}
+
+function UploadedRow({
+    document,
+    label,
+    wasteRequestId,
+    canManage,
+    isRemoving,
+    onView,
+    onRemove,
+}: {
+    document: WasteRequestDocument;
+    label: string;
+    wasteRequestId: string;
+    canManage: boolean;
+    isRemoving: boolean;
+    onView: () => void;
+    onRemove: () => void;
+}) {
+    const uploadedAt = new Date(document.uploadedAt);
+
+    return (
+        <div className="flex items-center gap-3 px-4 py-2.5">
+            <FileText className="size-4 shrink-0 text-muted-foreground" />
+            <button
+                type="button"
+                onClick={onView}
+                className="min-w-0 flex-1 truncate text-left text-sm text-foreground hover:underline"
+                title={document.originalName}
+            >
+                {label}
+            </button>
+            <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                {documentDate.format(uploadedAt)} · {documentTime.format(uploadedAt)}
+            </span>
+            <a
+                href={`${import.meta.env.VITE_API_URL}/api/waste-requests/${wasteRequestId}/documents/${document.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                title="Descargar"
+            >
+                <Download className="size-4" />
+            </a>
+            {canManage && (
+                <button
+                    type="button"
+                    disabled={isRemoving}
+                    onClick={onRemove}
+                    className="shrink-0 text-muted-foreground hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Eliminar"
+                >
+                    <Trash2 className="size-4" />
+                </button>
+            )}
+        </div>
+    );
+}
+
+function PendingRow({
+    label,
+    canManage,
+    isPending,
+    onSelectFile,
+}: {
+    label: string;
+    canManage: boolean;
+    isPending: boolean;
+    onSelectFile: (file: File) => void;
+}) {
+    return (
+        <div className="flex items-center gap-3 px-4 py-2.5">
+            <FileUp className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{label}</span>
+            {canManage ? (
+                <label
+                    className={cn(
+                        'shrink-0 text-sm font-medium text-primary underline-offset-2 hover:underline',
+                        isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                    )}
+                >
+                    {isPending ? 'Cargando…' : 'Cargar'}
+                    <input
+                        type="file"
+                        accept={INTAKE_ACCEPT}
+                        className="hidden"
+                        disabled={isPending}
+                        onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file) onSelectFile(file);
+                        }}
+                    />
+                </label>
+            ) : (
+                <span className="shrink-0 text-xs text-muted-foreground">Pendiente</span>
+            )}
+        </div>
+    );
+}
+
+export function WasteRequestDocumentsPanel({
+    wasteRequestId,
+    clientId,
+    canManage,
+    canUploadQuote,
+    onView,
+}: {
+    wasteRequestId: string;
+    clientId: string | null;
+    canManage: boolean;
+    canUploadQuote: boolean;
+    onView: (document: WasteRequestDocument) => void;
+}) {
+    const queryClient = useQueryClient();
+    const documentsQueryKey = ['waste-request-documents', wasteRequestId];
+    const [pendingKind, setPendingKind] = useState<string | null>(null);
+    const [removingId, setRemovingId] = useState<string | null>(null);
+
+    const { data: documents } = useQuery({
+        queryKey: documentsQueryKey,
+        queryFn: () =>
+            apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
+    });
+
+    const catalog = useParametersForType(CATALOG_CODES.requiredDocument);
+    const catalogItems = catalog.data ?? [];
+    const nameByCode = (code: string) => catalogItems.find((p) => p.code === code)?.name ?? code;
+
+    const quoteMaxFilesRaw = catalogItems.find((p) => p.code === QUOTE_DOCUMENT_CODE)?.attributes
+        .maxFiles;
+    const quoteMaxFiles =
+        Number.isInteger(quoteMaxFilesRaw) && (quoteMaxFilesRaw as number) > 0
+            ? (quoteMaxFilesRaw as number)
+            : 1;
+
+    const upload = useMutation({
+        mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) => {
+            const formData = new FormData();
+            formData.append('documentKind', documentKind);
+            formData.append('file', file);
+            return apiClient.postForm<WasteRequestDocument>(
+                `/api/waste-requests/${wasteRequestId}/documents`,
+                formData,
+            );
+        },
+        onMutate: ({ documentKind }) => setPendingKind(documentKind),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
+            toast.success('Documento cargado.');
+        },
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
+        onSettled: () => setPendingKind(null),
+    });
+
+    const removeDocument = useMutation({
+        mutationFn: (documentId: string) =>
+            apiClient.delete(`/api/waste-requests/${wasteRequestId}/documents/${documentId}`),
+        onMutate: (documentId) => setRemovingId(documentId),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: documentsQueryKey });
+            toast.success('Documento eliminado.');
+        },
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo eliminar el documento.'),
+        onSettled: () => setRemovingId(null),
+    });
+
+    const intakeItems = catalogItems.filter(isIntakeDocument);
+    const intakeCodes = new Set(intakeItems.map((p) => p.code));
+    const supportCodes = new Set(
+        catalogItems.filter((p) => isSupportDocument(p.attributes)).map((p) => p.code),
+    );
+    const catalogCodes = new Set(catalogItems.map((p) => p.code));
+
+    const all = documents ?? [];
+    const clientDocuments = all.filter((d) => intakeCodes.has(d.documentKind));
+    const quoteDocuments = all.filter((d) => d.documentKind === QUOTE_DOCUMENT_CODE);
+    const supportDocuments = all.filter((d) => supportCodes.has(d.documentKind));
+    const otherDocuments = all.filter((d) => !catalogCodes.has(d.documentKind));
+
+    const uploadedCodes = new Set(all.map((d) => d.documentKind));
+    const requiredItems =
+        clientId === null
+            ? intakeItems
+            : intakeItems.filter((p) => p.code === 'RUT');
+    const pendingItems = requiredItems.filter((p) => !uploadedCodes.has(p.code));
+
+    const renderUploaded = (items: WasteRequestDocument[]) =>
+        items.map((document) => (
+            <UploadedRow
+                key={document.id}
+                document={document}
+                label={nameByCode(document.documentKind)}
+                wasteRequestId={wasteRequestId}
+                canManage={canManage}
+                isRemoving={removingId === document.id}
+                onView={() => onView(document)}
+                onRemove={() => removeDocument.mutate(document.id)}
+            />
+        ));
+
+    const quoteReachedMax = quoteDocuments.length >= quoteMaxFiles;
+
+    return (
+        <div className="flex flex-col gap-3">
+            {pendingItems.length > 0 && (
+                <DocumentGroup
+                    title="Pendientes por cargar"
+                    description="Requeridos para continuar con la solicitud."
+                    icon={AlertTriangle}
+                    tone="pending"
+                    count={pendingItems.length}
+                >
+                    {pendingItems.map((item) => (
+                        <PendingRow
+                            key={item.id}
+                            label={item.name}
+                            canManage={canManage}
+                            isPending={pendingKind === item.code}
+                            onSelectFile={(file) => upload.mutate({ documentKind: item.code, file })}
+                        />
+                    ))}
+                </DocumentGroup>
+            )}
+
+            <DocumentGroup
+                title="Documentos del cliente"
+                description="Archivos cargados por el cliente al crear la solicitud."
+                icon={UserRound}
+                tone="client"
+                count={clientDocuments.length}
+            >
+                {clientDocuments.length > 0 ? (
+                    renderUploaded(clientDocuments)
+                ) : (
+                    <p className="px-4 py-3 text-sm text-muted-foreground">
+                        El cliente no ha aportado documentos.
+                    </p>
+                )}
+            </DocumentGroup>
+
+            {(quoteDocuments.length > 0 || canUploadQuote) && (
+                <DocumentGroup
+                    title="Documentos de cotización"
+                    description="Archivos adjuntos por el proveedor en el proceso de cotización."
+                    icon={Receipt}
+                    tone="quote"
+                    count={quoteDocuments.length}
+                    action={
+                        canUploadQuote &&
+                        (quoteReachedMax ? (
+                            <span className="text-xs text-muted-foreground">
+                                Máximo {quoteMaxFiles}
+                            </span>
+                        ) : (
+                            <label
+                                className={cn(
+                                    'text-sm font-medium text-primary underline-offset-2 hover:underline',
+                                    pendingKind === QUOTE_DOCUMENT_CODE
+                                        ? 'cursor-not-allowed opacity-50'
+                                        : 'cursor-pointer',
+                                )}
+                            >
+                                {pendingKind === QUOTE_DOCUMENT_CODE ? 'Cargando…' : 'Cargar archivo'}
+                                <input
+                                    type="file"
+                                    accept={QUOTE_ACCEPT}
+                                    className="hidden"
+                                    disabled={pendingKind === QUOTE_DOCUMENT_CODE}
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (file)
+                                            upload.mutate({
+                                                documentKind: QUOTE_DOCUMENT_CODE,
+                                                file,
+                                            });
+                                    }}
+                                />
+                            </label>
+                        ))
+                    }
+                >
+                    {quoteDocuments.length > 0 ? (
+                        renderUploaded(quoteDocuments)
+                    ) : (
+                        <p className="px-4 py-3 text-sm text-muted-foreground">
+                            Aún no se ha cargado la cotización.
+                        </p>
+                    )}
+                </DocumentGroup>
+            )}
+
+            {supportDocuments.length > 0 && (
+                <DocumentGroup
+                    title="Documentos de soporte"
+                    description="Anexos registrados por el equipo durante la gestión."
+                    icon={Paperclip}
+                    tone="support"
+                    count={supportDocuments.length}
+                >
+                    {renderUploaded(supportDocuments)}
+                </DocumentGroup>
+            )}
+
+            {otherDocuments.length > 0 && (
+                <DocumentGroup
+                    title="Otros documentos"
+                    description="Archivos sin tipo configurado en el catálogo."
+                    icon={FileText}
+                    tone="support"
+                    count={otherDocuments.length}
+                >
+                    {renderUploaded(otherDocuments)}
+                </DocumentGroup>
+            )}
+        </div>
+    );
+}
