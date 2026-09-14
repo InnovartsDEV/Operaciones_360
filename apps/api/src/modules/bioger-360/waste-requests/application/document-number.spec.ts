@@ -1,12 +1,44 @@
 import {
   documentNumberError,
   formatNit,
+  formatStoredNit,
   isValidCedula,
   isValidClientDocument,
   isValidNit,
   nitVerificationDigit,
   normalizeDocumentNumber,
 } from '@repo/shared';
+
+describe('formatStoredNit', () => {
+  it('restores the check digit dropped when the NIT was persisted', () => {
+    expect(formatStoredNit('890903938')).toBe('890.903.938-8');
+    expect(formatStoredNit('900555777')).toBe('900.555.777-0');
+  });
+
+  it('keeps a 10-digit base whole instead of reading its last digit as the DV', () => {
+    expect(formatStoredNit('1000296258')).toBe(
+      `1.000.296.258-${nitVerificationDigit('1000296258')}`,
+    );
+  });
+
+  it('leaves a value that already carries its check digit untouched', () => {
+    expect(formatStoredNit('890.903.938-8')).toBe('890.903.938-8');
+    expect(formatStoredNit('890903938-8')).toBe('890.903.938-8');
+  });
+
+  it('passes through anything that is not a storable NIT base', () => {
+    expect(formatStoredNit('TESTPORTAL001')).toBe('TESTPORTAL001');
+    expect(formatStoredNit('803')).toBe('803');
+  });
+
+  it('survives the persist round trip that used to break the form', () => {
+    const typed = '900.555.777-0';
+    expect(documentNumberError('NIT', typed)).toBeNull();
+    const stored = normalizeDocumentNumber(typed);
+    expect(documentNumberError('NIT', stored)).toBeTruthy();
+    expect(documentNumberError('NIT', formatStoredNit(stored))).toBeNull();
+  });
+});
 
 describe('nitVerificationDigit', () => {
   it('matches the check digit of real Colombian NITs', () => {

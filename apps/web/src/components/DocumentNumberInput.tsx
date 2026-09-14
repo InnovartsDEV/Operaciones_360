@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
-import { formatNit, NIT_DOCUMENT_TYPE_CODE } from '@repo/shared';
+import { formatNit, formatStoredNit, NIT_DOCUMENT_TYPE_CODE } from '@repo/shared';
 import { Input } from './ui/input';
 
 // Caps match the max length allowed by DOCUMENT_NUMBER_RULES in @repo/shared,
@@ -7,13 +7,24 @@ import { Input } from './ui/input';
 const DIGITS_ONLY_MAX_LENGTH: Record<string, number> = { CC: 10, TI: 11 };
 const PASSPORT_DOCUMENT_TYPE_CODE = 'PP';
 
+function hydrateValue(raw: string, documentTypeCode: string | null | undefined): string {
+    if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE && raw.trim()) {
+        return maskValue(formatStoredNit(raw), documentTypeCode);
+    }
+    return maskValue(raw, documentTypeCode);
+}
+
 function maskValue(raw: string, documentTypeCode: string | null | undefined): string {
     if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE) {
-        const digits = raw.replace(/\D/g, '').slice(0, 10);
+        const digits = raw.replace(/\D/g, '').slice(0, 11);
         // Only 10 digits give an explicit check digit (the one the user typed).
         // Formatting earlier would make formatNit invent one from 8-9 bare digits,
         // which then changes on every keystroke and looks like phantom digits.
         if (digits.length < 10) return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        if (digits.length === 11) {
+            const grouped = digits.slice(0, 10).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return `${grouped}-${digits.slice(10)}`;
+        }
         return formatNit(digits);
     }
     if (documentTypeCode === 'CE') {
@@ -75,17 +86,20 @@ export function DocumentNumberInput({
 } & Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type'>) {
     const inputRef = useRef<HTMLInputElement>(null);
     const caretChars = useRef<number | null>(null);
-    const [text, setText] = useState(() => maskValue(value, documentTypeCode));
+    const [text, setText] = useState(() => hydrateValue(value, documentTypeCode));
 
     useEffect(() => {
-        const masked = maskValue(value, documentTypeCode);
+        const masked = hydrateValue(value, documentTypeCode);
         setText((current) => (current === masked ? current : masked));
         if (masked !== value) onValueChange(masked);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [documentTypeCode]);
 
     useEffect(() => {
-        if (value !== text) setText(maskValue(value, documentTypeCode));
+        if (value === text) return;
+        const hydrated = hydrateValue(value, documentTypeCode);
+        setText(hydrated);
+        if (hydrated !== value) onValueChange(hydrated);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value]);
 

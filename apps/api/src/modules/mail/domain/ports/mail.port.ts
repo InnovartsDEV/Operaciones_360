@@ -33,11 +33,18 @@ export type QuotationReadyDocumentLink = {
   url: string;
 };
 
+export type QuotationReadyCreditStudy = {
+  status: 'APROBADO' | 'RECHAZADO';
+  creditLimit: number | null;
+  reason: string | null;
+};
+
 export type QuotationReadyDetails = {
   folio: string;
   organizationName: string;
   portalUrl: string;
   documents: QuotationReadyDocumentLink[];
+  creditStudy?: QuotationReadyCreditStudy | null;
 };
 
 export type WasteRequestClientRejectionAlertDetails = {

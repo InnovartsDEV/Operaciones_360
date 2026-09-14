@@ -1,4 +1,8 @@
-import type { CreateClient, UpdateClient } from '@repo/shared';
+import type {
+  ClientCreditStudyStatus,
+  CreateClient,
+  UpdateClient,
+} from '@repo/shared';
 import type { Client } from '../entities/client.entity';
 
 export const CLIENT_REPOSITORY = Symbol('CLIENT_REPOSITORY');
@@ -12,6 +16,14 @@ export type ClientListQuery = {
 export type ClientPage = {
   items: Client[];
   total: number;
+};
+
+export type RecordCreditStudyData = {
+  creditStudyStatus: ClientCreditStudyStatus;
+  creditLimit: number | null;
+  creditStudyReason: string | null;
+  creditStudyAt: Date;
+  creditStudyBy: string | null;
 };
 
 export interface ClientRepositoryPort {
@@ -29,5 +41,6 @@ export interface ClientRepositoryPort {
     documentNumber: string,
   ): Promise<Client | null>;
   update(id: string, dto: UpdateClient): Promise<Client>;
+  recordCreditStudy(id: string, data: RecordCreditStudyData): Promise<Client>;
   remove(id: string): Promise<Client>;
 }

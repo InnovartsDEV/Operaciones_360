@@ -20,7 +20,6 @@ import {
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { useParametersForType } from '../lib/waste-request-catalogs';
-import { Badge } from './ui/badge';
 import { cn } from '@/lib/utils';
 
 const QUOTE_DOCUMENT_CODE = 'COTIZACION';
@@ -51,6 +50,7 @@ function DocumentGroup({
     icon: Icon,
     tone,
     count,
+    countNoun = 'documento',
     action,
     children,
 }: {
@@ -59,6 +59,7 @@ function DocumentGroup({
     icon: LucideIcon;
     tone: 'client' | 'quote' | 'support' | 'pending';
     count: number;
+    countNoun?: string;
     action?: React.ReactNode;
     children: React.ReactNode;
 }) {
@@ -87,9 +88,9 @@ function DocumentGroup({
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                     {action}
-                    <Badge variant="secondary">
-                        {count} {count === 1 ? 'documento' : 'documentos'}
-                    </Badge>
+                    <span className="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {count} {count === 1 ? countNoun : `${countNoun}s`}
+                    </span>
                 </div>
             </header>
             <div className="flex flex-col divide-y divide-border">{children}</div>
@@ -309,6 +310,7 @@ export function WasteRequestDocumentsPanel({
                     icon={AlertTriangle}
                     tone="pending"
                     count={pendingItems.length}
+                    countNoun="pendiente"
                 >
                     {pendingItems.map((item) => (
                         <PendingRow

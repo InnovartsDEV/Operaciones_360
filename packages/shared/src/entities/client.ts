@@ -1,3 +1,5 @@
+import type { ClientCreditStudyStatus } from '../schemas/waste-request';
+
 export type Client = {
     id: string;
     organizationId: string;
@@ -28,6 +30,11 @@ export type Client = {
     validationType: number;
     isHospital: boolean;
     creditStatus: string;
+    creditStudyStatus: ClientCreditStudyStatus | null;
+    creditLimit: number | null;
+    creditStudyReason: string | null;
+    creditStudyAt: string | null;
+    creditStudyBy: string | null;
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;

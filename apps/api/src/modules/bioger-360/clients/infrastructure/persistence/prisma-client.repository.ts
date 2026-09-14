@@ -11,12 +11,14 @@ import {
   ClientListQuery,
   ClientPage,
   ClientRepositoryPort,
+  RecordCreditStudyData,
 } from '../../domain/ports/client.repository.port';
 
 function toClient(row: PrismaClient): Client {
   return {
     ...row,
     tolerance: row.tolerance === null ? null : row.tolerance.toNumber(),
+    creditLimit: row.creditLimit === null ? null : row.creditLimit.toNumber(),
   };
 }
 
@@ -189,6 +191,23 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         validationType: dto.validationType,
         isHospital: dto.isHospital,
         creditStatus: dto.creditStatus,
+      },
+    });
+    return toClient(row);
+  }
+
+  async recordCreditStudy(
+    id: string,
+    data: RecordCreditStudyData,
+  ): Promise<Client> {
+    const row = await this.prisma.client.update({
+      where: { id },
+      data: {
+        creditStudyStatus: data.creditStudyStatus,
+        creditLimit: data.creditLimit,
+        creditStudyReason: data.creditStudyReason,
+        creditStudyAt: data.creditStudyAt,
+        creditStudyBy: data.creditStudyBy,
       },
     });
     return toClient(row);

@@ -79,7 +79,10 @@ function PublicQuotePage() {
                                     Enlace válido hasta el {portalDate.format(new Date(quote.data.expiresAt))}
                                 </p>
                             </div>
-                            <WasteRequestStatusBadge status={quote.data.status} />
+                            <WasteRequestStatusBadge
+                                status={quote.data.status}
+                                pendienteDeProgramacion={quote.data.pendienteDeProgramacion}
+                            />
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">
                             {quote.data.quotedValue !== null && (

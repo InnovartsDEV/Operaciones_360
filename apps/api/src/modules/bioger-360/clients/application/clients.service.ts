@@ -5,7 +5,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { CreateClient, UpdateClient } from '@repo/shared';
+import type {
+  CreateClient,
+  CreditStudyDecision,
+  UpdateClient,
+} from '@repo/shared';
 import {
   MEMBER_REPOSITORY,
   type MemberRepositoryPort,
@@ -130,6 +134,23 @@ export class ClientsService {
   async setActive(id: string, organizationId: string, isActive: boolean) {
     await this.findOwned(id, organizationId);
     return this.clientRepository.update(id, { isActive });
+  }
+
+  async recordCreditStudy(
+    id: string,
+    organizationId: string,
+    dto: CreditStudyDecision,
+    actorUserId: string | null,
+  ) {
+    await this.findOwned(id, organizationId);
+    return this.clientRepository.recordCreditStudy(id, {
+      creditStudyStatus: dto.status,
+      creditLimit: dto.status === 'APROBADO' ? (dto.creditLimit ?? null) : null,
+      creditStudyReason:
+        dto.status === 'RECHAZADO' ? (dto.reason?.trim() ?? null) : null,
+      creditStudyAt: new Date(),
+      creditStudyBy: actorUserId,
+    });
   }
 
   async invitePortalAccess(id: string, organizationId: string) {

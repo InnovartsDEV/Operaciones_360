@@ -124,9 +124,34 @@ export const updateWasteRequestStatusSchema = z
     });
 export type UpdateWasteRequestStatus = z.infer<typeof updateWasteRequestStatusSchema>;
 
+export const clientCreditStudyStatusSchema = z.enum(['APROBADO', 'RECHAZADO']);
+export type ClientCreditStudyStatus = z.infer<typeof clientCreditStudyStatusSchema>;
+
+export const CLIENT_CREDIT_STUDY_STATUS_LABEL: Record<ClientCreditStudyStatus, string> = {
+    APROBADO: 'Aprobado',
+    RECHAZADO: 'Rechazado',
+};
+
+export const creditStudyDecisionSchema = z
+    .object({
+        status: clientCreditStudyStatusSchema,
+        creditLimit: z.number().positive().optional(),
+        reason: z.string().trim().min(1).max(500).optional(),
+    })
+    .refine((data) => data.status !== 'APROBADO' || data.creditLimit != null, {
+        message: 'Indica el cupo de crédito aprobado.',
+        path: ['creditLimit'],
+    })
+    .refine((data) => data.status !== 'RECHAZADO' || !!data.reason?.trim(), {
+        message: 'Indica el motivo del rechazo, se le informa al cliente.',
+        path: ['reason'],
+    });
+export type CreditStudyDecision = z.infer<typeof creditStudyDecisionSchema>;
+
 export const generateQuoteSchema = z.object({
     value: z.number().positive(),
     observations: z.string().trim().max(1000).optional(),
+    creditStudy: creditStudyDecisionSchema.optional(),
 });
 export type GenerateQuote = z.infer<typeof generateQuoteSchema>;
 

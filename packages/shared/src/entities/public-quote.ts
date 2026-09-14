@@ -12,6 +12,7 @@ export type PublicQuote = {
     organizationName: string;
     branding: OrganizationBranding;
     status: WasteRequestStatus;
+    pendienteDeProgramacion: boolean;
     quotedValue: number | null;
     quoteObservations: string | null;
     expiresAt: string;

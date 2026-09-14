@@ -105,6 +105,7 @@ export class PublicQuotesService {
       organizationName,
       branding,
       status: wasteRequest.status,
+      pendienteDeProgramacion: wasteRequest.pendienteDeProgramacion,
       quotedValue: wasteRequest.quotedValue
         ? wasteRequest.quotedValue.toNumber()
         : null,

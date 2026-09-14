@@ -5,6 +5,8 @@ import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { motion } from 'motion/react';
 import {
     NIT_DOCUMENT_TYPE_CODE,
+    CLIENT_CREDIT_STUDY_STATUS_LABEL,
+    type Client,
     WASTE_REQUEST_DISPLAY_STATUSES,
     WASTE_REQUEST_DISPLAY_STATUS_LABEL,
     resolveWasteRequestDisplayStatus,
@@ -42,6 +44,8 @@ import {
     RefreshCw,
     Settings2,
     MoreHorizontal,
+    ShieldCheck,
+    XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -1253,6 +1257,12 @@ function WasteRequestDetail({
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
 
+    const { data: creditClient } = useQuery({
+        queryKey: ['client', wasteRequest?.clientId],
+        queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest!.clientId}`),
+        enabled: !!wasteRequest?.clientId && wasteRequest?.paymentTerms === 'CREDITO',
+    });
+
     const { data: vehicles } = useVehicles();
     const vehicleLabel = (id: string | null) => {
         if (!id) return '—';
@@ -1688,6 +1698,83 @@ function WasteRequestDetail({
                                 />
                             ),
                         },
+                        {
+                            id: 'autorizaciones',
+                            label: 'Autorizaciones',
+                            icon: ShieldCheck,
+                            content: (
+                                <DetailSection title="Autorizaciones" icon={ShieldCheck}>
+                                    <DetailRow
+                                        label="Condición de pago"
+                                        value={
+                                            wasteRequest.paymentTerms === 'CREDITO'
+                                                ? 'Crédito'
+                                                : 'Anticipado'
+                                        }
+                                    />
+                                    <ConsentRow
+                                        label="Estudio de crédito"
+                                        granted={wasteRequest.creditStudyAuthorized}
+                                        grantedText="Autorizado por el solicitante"
+                                        deniedText="Sin autorización del solicitante"
+                                    />
+                                    <ConsentRow
+                                        label="Tratamiento de datos personales"
+                                        granted={wasteRequest.dataProcessingAccepted}
+                                        grantedText="Política aceptada"
+                                        deniedText="Política no aceptada"
+                                    />
+                                    {wasteRequest.paymentTerms === 'CREDITO' && (
+                                        <>
+                                            <div className="mt-1 border-t border-border pt-3">
+                                                <DetailRow
+                                                    label="Estudio de crédito del cliente"
+                                                    value={
+                                                        !wasteRequest.clientId
+                                                            ? 'Cliente sin validar en SIESA'
+                                                            : creditClient?.creditStudyStatus
+                                                              ? CLIENT_CREDIT_STUDY_STATUS_LABEL[
+                                                                    creditClient.creditStudyStatus
+                                                                ]
+                                                              : 'Sin estudio registrado'
+                                                    }
+                                                />
+                                            </div>
+                                            {creditClient?.creditStudyStatus === 'APROBADO' && (
+                                                <DetailRow
+                                                    label="Cupo aprobado"
+                                                    value={
+                                                        creditClient.creditLimit != null
+                                                            ? currencyFormatter.format(
+                                                                  creditClient.creditLimit,
+                                                              )
+                                                            : '—'
+                                                    }
+                                                />
+                                            )}
+                                            {creditClient?.creditStudyStatus === 'RECHAZADO' &&
+                                                creditClient.creditStudyReason && (
+                                                    <DetailRow
+                                                        label="Motivo del rechazo"
+                                                        value={creditClient.creditStudyReason}
+                                                    />
+                                                )}
+                                        </>
+                                    )}
+                                    {wasteRequest.paymentTerms === 'CREDITO' &&
+                                        !wasteRequest.creditStudyAuthorized && (
+                                            <Alert variant="destructive">
+                                                <AlertTriangle />
+                                                <AlertDescription>
+                                                    La solicitud es a crédito pero el solicitante no
+                                                    autorizó el estudio. No consultes centrales de
+                                                    riesgo sin esa autorización.
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
+                                </DetailSection>
+                            ),
+                        },
                         ...(showHistorial
                             ? [
                                   {
@@ -1783,6 +1870,38 @@ function DetailSection({
             </div>
             <div className="flex flex-col gap-1.5">{children}</div>
         </section>
+    );
+}
+
+function ConsentRow({
+    label,
+    granted,
+    grantedText,
+    deniedText,
+}: {
+    label: string;
+    granted: boolean;
+    grantedText: string;
+    deniedText: string;
+}) {
+    return (
+        <div className="flex items-start justify-between gap-4 text-sm">
+            <span className="text-muted-foreground">{label}</span>
+            <span
+                className={
+                    granted
+                        ? 'flex items-center gap-1.5 text-right font-medium text-emerald-600 dark:text-emerald-400'
+                        : 'flex items-center gap-1.5 text-right font-medium text-muted-foreground'
+                }
+            >
+                {granted ? (
+                    <CheckCircle2 className="size-3.5 shrink-0" />
+                ) : (
+                    <XCircle className="size-3.5 shrink-0" />
+                )}
+                {granted ? grantedText : deniedText}
+            </span>
+        </div>
     );
 }
 

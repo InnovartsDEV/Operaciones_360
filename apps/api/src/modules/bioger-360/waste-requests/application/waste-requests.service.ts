@@ -1063,11 +1063,23 @@ export class WasteRequestsService {
           url: typeof p.attributes?.url === 'string' ? p.attributes.url : null,
         }))
         .filter((d): d is { label: string; url: string } => !!d.url);
+      const client = updated.clientId
+        ? await this.clientRepository.findById(updated.clientId)
+        : null;
+      const creditStudy =
+        updated.paymentTerms === 'CREDITO' && client?.creditStudyStatus
+          ? {
+              status: client.creditStudyStatus,
+              creditLimit: client.creditLimit,
+              reason: client.creditStudyReason,
+            }
+          : null;
       await this.notificationsService.notifyQuotationReady(
         organizationId,
         updated,
         quoteToken,
         approvalDocuments,
+        creditStudy,
       );
     } catch {
       void 0;

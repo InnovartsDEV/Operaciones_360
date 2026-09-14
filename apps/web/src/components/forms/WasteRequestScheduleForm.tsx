@@ -29,6 +29,15 @@ import { useOnlineStatus } from '../../hooks/use-online-status';
 
 const DEFAULT_DURATION_MINUTES = 60;
 
+function toISODate(value: string): string {
+    return value.slice(0, 10);
+}
+
+function todayISODate(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 function addMinutesToTime(hhmm: string, minutes: number): string {
     const [h, m] = hhmm.split(':').map(Number);
     const total = (h * 60 + m + minutes) % (24 * 60);
@@ -47,7 +56,12 @@ export function WasteRequestScheduleForm({
     const [vehicleId, setVehicleId] = useState('');
     const [driverName, setDriverName] = useState('');
     const [driverId, setDriverId] = useState('');
-    const [pickupDate, setPickupDate] = useState('');
+    const requestedDate = wasteRequest.pickupStartDate
+        ? toISODate(wasteRequest.pickupStartDate)
+        : '';
+    const today = todayISODate();
+    const requestedDateIsPast = !!requestedDate && requestedDate < today;
+    const [pickupDate, setPickupDate] = useState(requestedDate);
     const [pickupTime, setPickupTime] = useState('');
     const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
     const [notificationEmail, setNotificationEmail] = useState('');
@@ -231,6 +245,7 @@ export function WasteRequestScheduleForm({
                         <Input
                             id="wr-schedule-date"
                             type="date"
+                            min={today}
                             value={pickupDate}
                             onChange={(e) => setPickupDate(e.target.value)}
                             required
@@ -260,6 +275,16 @@ export function WasteRequestScheduleForm({
                         />
                     </div>
                 </div>
+                {requestedDateIsPast && (
+                    <Alert>
+                        <AlertTriangle />
+                        <AlertDescription>
+                            El cliente pidió la recolección para el{' '}
+                            {new Date(`${requestedDate}T00:00:00`).toLocaleDateString('es-CO')}, una
+                            fecha que ya pasó. Acuerda una nueva antes de confirmar.
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <div className="grid gap-2">
                     <Label htmlFor="wr-schedule-notification-email">
                         Correo de seguimiento (opcional)
