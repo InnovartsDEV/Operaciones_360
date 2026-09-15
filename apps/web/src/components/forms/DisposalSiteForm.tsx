@@ -120,10 +120,10 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                     <AddressLocationMap
                         inputId="site-address"
                         address={form.address ?? ''}
-                        onAddressChange={(address) => setForm({ ...form, address })}
+                        onAddressChange={(address) => setForm((prev) => ({ ...prev, address }))}
                         lat={form.lat ?? null}
                         lng={form.lng ?? null}
-                        onLocationChange={(lat, lng) => setForm({ ...form, lat, lng })}
+                        onLocationChange={(lat, lng) => setForm((prev) => ({ ...prev, lat, lng }))}
                     />
                 </div>
                 <div className="flex items-center gap-2">
