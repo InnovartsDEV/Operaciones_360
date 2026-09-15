@@ -102,6 +102,7 @@ export const AddressLocationMap = memo(function AddressLocationMap({
     const [searchError, setSearchError] = useState<string | null>(null);
     const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
     const skipNextReverseGeocode = useRef(false);
+    const skipNextSearch = useRef(false);
 
     useEffect(() => {
         if (lat === null || lng === null) return;
@@ -139,6 +140,10 @@ export const AddressLocationMap = memo(function AddressLocationMap({
     }, [lat, lng]);
 
     useEffect(() => {
+        if (skipNextSearch.current) {
+            skipNextSearch.current = false;
+            return;
+        }
         if (address.trim().length < MIN_QUERY_LENGTH) {
             setResults([]);
             return;
@@ -179,6 +184,7 @@ export const AddressLocationMap = memo(function AddressLocationMap({
 
     function selectResult(result: NominatimResult) {
         skipNextReverseGeocode.current = true;
+        skipNextSearch.current = true;
         onLocationChange(Number(result.lat), Number(result.lon));
         onAddressChange(formatStreetAddress(result.address, result.display_name));
         setResults([]);
