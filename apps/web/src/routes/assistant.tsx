@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { Copy, Check, Loader2, Plus, Send, Sparkles, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { streamChat, type ChatMessage, type ChatStreamEvent } from '../lib/chat';
-import { requireActiveOrganization } from '../lib/route-guards';
+import { requireSuperAdmin } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { MarkdownMessage } from '../components/chat/MarkdownMessage';
 import { Button } from '../components/ui/button';
@@ -11,7 +11,7 @@ import { Textarea } from '../components/ui/textarea';
 
 export const Route = createFileRoute('/assistant')({
     beforeLoad: async ({ context }) => {
-        await requireActiveOrganization(context.queryClient);
+        await requireSuperAdmin(context.queryClient);
     },
     component: AssistantPage,
 });

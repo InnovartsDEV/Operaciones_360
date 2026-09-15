@@ -42,7 +42,7 @@ services:
     ports:
       - '3000:3000'
     volumes:
-      - uploads_data:/app/uploads
+      - /mnt/nas/uploads:/app/uploads
     healthcheck:
       test:
         [
@@ -70,5 +70,3 @@ services:
     ports:
       - '8080:80'
 
-volumes:
-  uploads_data:

@@ -1,5 +1,5 @@
 import { Body, Controller, Req, RequestMethod, Sse } from '@nestjs/common';
-import { RequireActiveOrg, Session } from '@thallesp/nestjs-better-auth';
+import { RequireActiveOrg, Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { from, map, Observable } from 'rxjs';
 import type { Request } from 'express';
@@ -7,6 +7,7 @@ import { SkipApiResponse } from '../../../../common/decorators/skip-api-response
 import { AiService } from '../../application/ai.service';
 import { ChatDto } from './dto/chat.dto';
 
+@Roles(['superadmin'])
 @RequireActiveOrg()
 @Controller('ai')
 export class AiController {
