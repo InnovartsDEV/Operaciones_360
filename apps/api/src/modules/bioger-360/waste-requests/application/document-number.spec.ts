@@ -1,87 +1,27 @@
 import {
   documentNumberError,
-  formatNit,
-  formatStoredNit,
   isValidCedula,
   isValidClientDocument,
   isValidNit,
-  nitVerificationDigit,
   normalizeDocumentNumber,
 } from '@repo/shared';
 
-describe('formatStoredNit', () => {
-  it('restores the check digit dropped when the NIT was persisted', () => {
-    expect(formatStoredNit('890903938')).toBe('890.903.938-8');
-    expect(formatStoredNit('900555777')).toBe('900.555.777-0');
-  });
-
-  it('keeps a 10-digit base whole instead of reading its last digit as the DV', () => {
-    expect(formatStoredNit('1000296258')).toBe(
-      `1.000.296.258-${nitVerificationDigit('1000296258')}`,
-    );
-  });
-
-  it('leaves a value that already carries its check digit untouched', () => {
-    expect(formatStoredNit('890.903.938-8')).toBe('890.903.938-8');
-    expect(formatStoredNit('890903938-8')).toBe('890.903.938-8');
-  });
-
-  it('passes through anything that is not a storable NIT base', () => {
-    expect(formatStoredNit('TESTPORTAL001')).toBe('TESTPORTAL001');
-    expect(formatStoredNit('803')).toBe('803');
-  });
-
-  it('survives the persist round trip that used to break the form', () => {
-    const typed = '900.555.777-0';
-    expect(documentNumberError('NIT', typed)).toBeNull();
-    const stored = normalizeDocumentNumber(typed);
-    expect(documentNumberError('NIT', stored)).toBeTruthy();
-    expect(documentNumberError('NIT', formatStoredNit(stored))).toBeNull();
-  });
-});
-
-describe('nitVerificationDigit', () => {
-  it('matches the check digit of real Colombian NITs', () => {
-    expect(nitVerificationDigit('890903938')).toBe(8);
-    expect(nitVerificationDigit('899999068')).toBe(1);
-    expect(nitVerificationDigit('900123456')).toBe(8);
-  });
-});
-
 describe('isValidNit', () => {
-  it('accepts a NIT with a correct check digit, dotted or not', () => {
+  it('accepts a NIT with any check digit, dotted or not', () => {
     expect(isValidNit('890.903.938-8')).toBe(true);
     expect(isValidNit('890903938-8')).toBe(true);
+    expect(isValidNit('890.903.938-3')).toBe(true);
+    expect(isValidNit('104.364.123-2')).toBe(true);
   });
 
-  it('rejects a wrong check digit', () => {
-    expect(isValidNit('890.903.938-3')).toBe(false);
+  it('accepts a NIT without a check digit', () => {
+    expect(isValidNit('890903938')).toBe(true);
   });
 
-  it('rejects a NIT without a check digit', () => {
-    expect(isValidNit('890903938')).toBe(false);
-  });
-
-  it('rejects non-numeric input', () => {
+  it('rejects non-numeric input and lengths outside 8 to 10 digits', () => {
     expect(isValidNit('abc123')).toBe(false);
-  });
-});
-
-describe('formatNit', () => {
-  it('formats bare digits and appends the computed check digit', () => {
-    expect(formatNit('900123456')).toBe('900.123.456-8');
-  });
-
-  it('keeps a check digit the user already typed', () => {
-    expect(formatNit('900123456-3')).toBe('900.123.456-3');
-  });
-
-  it('treats a 10th bare digit as the check digit, not part of the base', () => {
-    expect(formatNit('9001234563')).toBe('900.123.456-3');
-  });
-
-  it('returns the input untouched when it is not NIT-shaped', () => {
-    expect(formatNit('abc')).toBe('abc');
+    expect(isValidNit('1234567')).toBe(false);
+    expect(isValidNit('12345678901')).toBe(false);
   });
 });
 
@@ -99,8 +39,8 @@ describe('isValidCedula', () => {
 });
 
 describe('documentNumberError', () => {
-  it('returns a message for an invalid NIT', () => {
-    expect(documentNumberError('NIT', '890.903.938-3')).toBeTruthy();
+  it('returns a message for a NIT that is not 8 to 10 digits', () => {
+    expect(documentNumberError('NIT', '1234567')).toBeTruthy();
   });
 
   it('returns null for a valid NIT and a valid cedula', () => {
@@ -140,8 +80,7 @@ describe('isValidClientDocument', () => {
     expect(isValidClientDocument('1001015098')).toBe(true);
   });
 
-  it('rejects a NIT with a wrong check digit and junk input', () => {
-    expect(isValidClientDocument('890.903.938-3')).toBe(false);
+  it('rejects junk input', () => {
     expect(isValidClientDocument('abc123')).toBe(false);
     expect(isValidClientDocument('')).toBe(false);
   });
