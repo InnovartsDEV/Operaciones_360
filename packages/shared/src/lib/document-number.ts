@@ -4,20 +4,6 @@ export function normalizeDocumentNumber(raw: string): string {
     return withoutDv.replace(/\D/g, '');
 }
 
-const NIT_DV_WEIGHTS = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
-
-export function nitVerificationDigit(baseDigits: string): number {
-    const digits = baseDigits.replace(/\D/g, '');
-    let sum = 0;
-    for (let i = 0; i < digits.length; i += 1) {
-        const weight = NIT_DV_WEIGHTS[i];
-        if (weight === undefined) break;
-        sum += Number(digits[digits.length - 1 - i]) * weight;
-    }
-    const remainder = sum % 11;
-    return remainder < 2 ? remainder : 11 - remainder;
-}
-
 function splitNit(raw: string): { base: string; dv: string | null } | null {
     const cleaned = raw.trim().replace(/[.\s]/g, '');
     const match = /^(\d{8,10})(?:-(\d))?$/.exec(cleaned);
@@ -25,33 +11,8 @@ function splitNit(raw: string): { base: string; dv: string | null } | null {
     return { base: match[1], dv: match[2] ?? null };
 }
 
-export function formatNit(raw: string): string {
-    const parts = splitNit(raw);
-    if (!parts) return raw;
-    let { base, dv } = parts;
-    // Bare digits are ambiguous: a 10th digit could belong to the base or be the
-    // check digit. Companies use a 9-digit base, so treat the extra one as the DV.
-    if (dv === null && base.length > 9) {
-        dv = base.slice(9);
-        base = base.slice(0, 9);
-    }
-    const grouped = base.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return `${grouped}-${dv ?? nitVerificationDigit(base)}`;
-}
-
 export function isValidNit(raw: string): boolean {
-    const parts = splitNit(raw);
-    if (!parts || parts.dv === null) return false;
-    return Number(parts.dv) === nitVerificationDigit(parts.base);
-}
-
-export function formatStoredNit(raw: string): string {
-    const cleaned = raw.trim().replace(/[.\s]/g, '');
-    if (/-\d$/.test(cleaned)) return formatNit(cleaned);
-    const digits = cleaned.replace(/\D/g, '');
-    if (!/^\d{8,10}$/.test(digits) || digits !== cleaned) return raw;
-    const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return `${grouped}-${nitVerificationDigit(digits)}`;
+    return splitNit(raw) !== null;
 }
 
 export function isValidCedula(raw: string): boolean {
@@ -67,7 +28,7 @@ export const DOCUMENT_NUMBER_RULES: Record<string, DocumentNumberRule> = {
     NIT: {
         test: isValidNit,
         message:
-            'El NIT debe tener el formato 900.123.456-8 y un dígito de verificación válido.',
+            'El NIT debe tener entre 8 y 10 dígitos, con dígito de verificación opcional (900.123.456-8).',
     },
     CC: {
         test: isValidCedula,

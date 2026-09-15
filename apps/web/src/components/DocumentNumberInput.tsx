@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
-import { formatNit, formatStoredNit, NIT_DOCUMENT_TYPE_CODE } from '@repo/shared';
+import { NIT_DOCUMENT_TYPE_CODE } from '@repo/shared';
 import { Input } from './ui/input';
 
 // Caps match the max length allowed by DOCUMENT_NUMBER_RULES in @repo/shared,
@@ -8,24 +8,12 @@ const DIGITS_ONLY_MAX_LENGTH: Record<string, number> = { CC: 10, TI: 11 };
 const PASSPORT_DOCUMENT_TYPE_CODE = 'PP';
 
 function hydrateValue(raw: string, documentTypeCode: string | null | undefined): string {
-    if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE && raw.trim()) {
-        return maskValue(formatStoredNit(raw), documentTypeCode);
-    }
     return maskValue(raw, documentTypeCode);
 }
 
 function maskValue(raw: string, documentTypeCode: string | null | undefined): string {
     if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE) {
-        const digits = raw.replace(/\D/g, '').slice(0, 11);
-        // Only 10 digits give an explicit check digit (the one the user typed).
-        // Formatting earlier would make formatNit invent one from 8-9 bare digits,
-        // which then changes on every keystroke and looks like phantom digits.
-        if (digits.length < 10) return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        if (digits.length === 11) {
-            const grouped = digits.slice(0, 10).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            return `${grouped}-${digits.slice(10)}`;
-        }
-        return formatNit(digits);
+        return raw.replace(/[^\d.-]/g, '').slice(0, 14);
     }
     if (documentTypeCode === 'CE') {
         return raw.replace(/\D/g, '').slice(0, 7);
@@ -42,13 +30,13 @@ function maskValue(raw: string, documentTypeCode: string | null | undefined): st
     return raw;
 }
 
-// The predicate for what counts as a "real" character for caret tracking: NIT/CE/CC/TI
+// The predicate for what counts as a "real" character for caret tracking: CE/CC/TI
 // output only digits (any dots/dash are separators the mask inserts, not typed content),
 // while passport output has no separators, so every letter/digit typed is real content.
 // Anything else passes through unmasked, so every character is real content too.
 function isMaskedChar(documentTypeCode: string | null | undefined, ch: string): boolean {
     if (documentTypeCode === PASSPORT_DOCUMENT_TYPE_CODE) return /[A-Za-z0-9]/.test(ch);
-    if (documentTypeCode === NIT_DOCUMENT_TYPE_CODE || documentTypeCode === 'CE' || (documentTypeCode && documentTypeCode in DIGITS_ONLY_MAX_LENGTH)) {
+    if (documentTypeCode === 'CE' || (documentTypeCode && documentTypeCode in DIGITS_ONLY_MAX_LENGTH)) {
         return /\d/.test(ch);
     }
     return true;
