@@ -50,7 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: LayoutGrid,
         defaultOpen: true,
         items: [
-            { to: '/assistant', label: 'Asistente IA', icon: Sparkles },
+            { to: '/assistant', label: 'Asistente IA', icon: Sparkles, superadminOnly: true },
             { to: '/areas', label: 'Áreas', icon: LandPlot, resource: 'area' },
             { to: '/zones', label: 'Zonas', icon: Map, resource: 'zone' },
             { to: '/disposal-sites', label: 'Celdas de disposición', icon: Warehouse, resource: 'disposalSite' },
