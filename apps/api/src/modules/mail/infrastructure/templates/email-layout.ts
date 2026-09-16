@@ -1,11 +1,11 @@
-export type EmailAccent = 'orange' | 'amber' | 'red';
+export type EmailAccent = 'green' | 'amber' | 'red';
 
 export type EmailCta = { label: string; url: string };
 
-const ACCENT_COLORS: Record<EmailAccent, { from: string; to: string }> = {
-  orange: { from: '#f97316', to: '#fb923c' },
-  amber: { from: '#f59e0b', to: '#fbbf24' },
-  red: { from: '#dc2626', to: '#ef4444' },
+const ACCENT_COLORS: Record<EmailAccent, { from: string; to: string; text: string }> = {
+  green: { from: '#055114', to: '#0e8c2a', text: '#ffffff' },
+  amber: { from: '#f59e0b', to: '#fbbf24', text: '#18181b' },
+  red: { from: '#dc2626', to: '#ef4444', text: '#ffffff' },
 };
 
 export function escapeHtml(value: string): string {
@@ -18,16 +18,16 @@ export function escapeHtml(value: string): string {
 }
 
 function renderButton(cta: EmailCta, accent: EmailAccent): string {
-  const { from } = ACCENT_COLORS[accent];
+  const { from, text } = ACCENT_COLORS[accent];
   return `
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:24px;">
       <tr>
         <td style="border-radius:10px;background-color:${from};">
-          <a href="${escapeHtml(cta.url)}" style="display:inline-block;padding:10px 20px;font-size:14px;font-weight:600;color:#18181b;text-decoration:none;border-radius:10px;">${escapeHtml(cta.label)}</a>
+          <a href="${escapeHtml(cta.url)}" style="display:inline-block;padding:10px 20px;font-size:14px;font-weight:600;color:${text};text-decoration:none;border-radius:10px;">${escapeHtml(cta.label)}</a>
         </td>
       </tr>
     </table>
-    <p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#71717a;">Si el botón no funciona, copia y pega este enlace en tu navegador:<br><a href="${escapeHtml(cta.url)}" style="color:#f97316;word-break:break-all;">${escapeHtml(cta.url)}</a></p>
+    <p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#71717a;">Si el botón no funciona, copia y pega este enlace en tu navegador:<br><a href="${escapeHtml(cta.url)}" style="color:${from};word-break:break-all;">${escapeHtml(cta.url)}</a></p>
   `;
 }
 
@@ -38,7 +38,7 @@ export function renderEmailLayout(opts: {
   accent?: EmailAccent;
   logoUrl: string;
 }): string {
-  const accent = opts.accent ?? 'orange';
+  const accent = opts.accent ?? 'green';
   const { from, to } = ACCENT_COLORS[accent];
   const ctaHtml = opts.cta ? renderButton(opts.cta, accent) : '';
 
@@ -56,7 +56,7 @@ export function renderEmailLayout(opts: {
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;">
           <tr>
             <td style="background:linear-gradient(135deg,${from} 0%,${to} 100%);border-radius:14px 14px 0 0;padding:28px 32px;text-align:center;">
-              <img src="${escapeHtml(opts.logoUrl)}" alt="OPERATIONS 360" width="160" style="display:inline-block;max-width:160px;height:auto;border:0;">
+              <img src="${escapeHtml(opts.logoUrl)}" alt="BIOGER 360" width="160" style="display:inline-block;max-width:160px;height:auto;border:0;">
             </td>
           </tr>
           <tr>
@@ -68,7 +68,7 @@ export function renderEmailLayout(opts: {
           </tr>
           <tr>
             <td style="background-color:#ffffff;border:1px solid #e4e4e7;border-top:1px solid #e4e4e7;border-radius:0 0 14px 14px;padding:20px 32px;text-align:center;">
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">© 2026 OPERATIONS 360 · Este es un correo automático, no respondas a esta dirección.</p>
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">© 2026 BIOGER 360 · Este es un correo automático, no respondas a esta dirección.</p>
             </td>
           </tr>
         </table>
@@ -88,6 +88,6 @@ export function renderEmailText(opts: {
   if (opts.cta) {
     parts.push('', `${opts.cta.label}: ${opts.cta.url}`);
   }
-  parts.push('', '© 2026 OPERATIONS 360');
+  parts.push('', '© 2026 BIOGER 360');
   return parts.join('\n');
 }

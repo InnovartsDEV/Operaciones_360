@@ -30,8 +30,8 @@ export default defineConfig(() => ({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'Operations 360',
-        short_name: 'Ops360',
+        name: 'Bioger 360',
+        short_name: 'Bioger360',
         description: 'Programación y rutas fijas de recolección',
         lang: 'es',
         start_url: '/route-schedule',
@@ -39,7 +39,7 @@ export default defineConfig(() => ({
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#fafafa',
-        theme_color: '#f97316',
+        theme_color: '#055114',
         categories: ['business', 'productivity'],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },

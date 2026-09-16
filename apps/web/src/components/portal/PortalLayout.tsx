@@ -51,11 +51,11 @@ export function PortalLayout({
                 >
                     <div className="flex items-center gap-2.5">
                         <img
-                            src={branding?.logoUrl || '/Logo.webp'}
+                            src={branding?.logoUrl || '/Logo-bioger.webp'}
                             alt={
                                 organizations?.length === 1
                                     ? organizations[0].organizationName
-                                    : 'OPERATIONS 360'
+                                    : 'BIOGER 360'
                             }
                             className="h-7 w-auto object-contain"
                         />

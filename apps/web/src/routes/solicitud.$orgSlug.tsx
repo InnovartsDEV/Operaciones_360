@@ -90,8 +90,8 @@ function PublicWasteRequestPage() {
             <div className="flex w-full max-w-xl flex-col gap-6 md:max-w-3xl lg:max-w-4xl">
                 <div className="flex flex-col items-center gap-2 text-center">
                     <img
-                        src={organization.data?.branding?.logoUrl || '/Logo.webp'}
-                        alt={organization.data?.name ?? 'OPERATIONS 360'}
+                        src={organization.data?.branding?.logoUrl || '/Logo-bioger.webp'}
+                        alt={organization.data?.name ?? 'BIOGER 360'}
                         className="h-16 w-auto object-contain"
                     />
                     {organization.data && (

@@ -1,6 +1,6 @@
 ---
-name: AuthModule — Blaze
-description: Operate-mode admin panel for operations360, zinc neutrals with a single orange accent
+name: Bioger 360 — Canopy
+description: Operate-mode admin panel for Bioger 360, zinc neutrals with a single green accent
 colors:
   charcoal: "oklch(0.21 0.006 285.885)"
   bg-light: "oklch(0.985 0 0)"
@@ -8,11 +8,11 @@ colors:
   border: "oklch(0.92 0.004 286.32)"
   muted-surface: "oklch(0.967 0.001 286.375)"
   muted-text: "oklch(0.442 0.017 285.786)"
-  blaze-orange: "oklch(0.705 0.213 47.604)"
-  blaze-orange-dark: "oklch(0.75 0.183 55.934)"
-  blaze-amber: "oklch(0.769 0.188 70.08)"
-  blaze-amber-dark: "oklch(0.828 0.189 84.429)"
-  blaze-cream: "oklch(0.98 0.016 73.684)"
+  canopy-green: "oklch(0.379 0.115 145.14)"
+  canopy-green-dark: "oklch(0.66 0.199 145.833)"
+  canopy-moss: "oklch(0.505 0.156 144.808)"
+  canopy-moss-dark: "oklch(0.723 0.192 149.579)"
+  canopy-cream: "oklch(0.98 0.016 145.14)"
   destructive: "oklch(0.577 0.245 27.325)"
   bg-dark: "oklch(0.141 0.005 285.823)"
   card-dark: "oklch(0.21 0.006 285.885)"
@@ -44,38 +44,38 @@ rounded:
   xl: "0.875rem"
 components:
   button-primary:
-    backgroundColor: "{colors.blaze-orange}"
-    textColor: "{colors.charcoal}"
+    backgroundColor: "{colors.canopy-green}"
+    textColor: "#ffffff"
     rounded: "{rounded.lg}"
     padding: "0.375rem 0.625rem"
   button-primary-hover:
-    backgroundColor: "{colors.blaze-orange}"
+    backgroundColor: "{colors.canopy-green}"
   badge-active:
-    backgroundColor: "{colors.blaze-orange}"
-    textColor: "{colors.charcoal}"
+    backgroundColor: "{colors.canopy-green}"
+    textColor: "#ffffff"
     rounded: "9999px"
 ---
 
-# Design System: AuthModule — Blaze
+# Design System: Bioger 360 — Canopy
 
 ## Overview
 
 **Creative North Star: "The Foreman's Clipboard"**
 
-AuthModule is a back-office panel, not a marketing surface — an admin
+Bioger 360 is a back-office panel, not a marketing surface — an admin
 configuring an organization's parameters and reviewing its members trusts it
 the way a foreman trusts a clipboard: unglamorous, always legible, never in
 the way of the task. The system commits to Operate-mode restraint: a single
-neutral (zinc) family carries every surface, and exactly one accent — Blaze
-orange — is spent on primary actions and active-state indicators. Amber is
-held in reserve for a warning/pending semantic, never used decoratively.
-Rejected explicitly: gradient text, glassmorphism, card-of-icon-heading-text
-page scaffolds, and any second "brand" color competing with orange for
-attention.
+neutral (zinc) family carries every surface, and exactly one accent — Canopy
+green, drawn from the Bioger tree mark — is spent on primary actions and
+active-state indicators. Amber is held in reserve for a warning/pending
+semantic, never used decoratively. Rejected explicitly: gradient text,
+glassmorphism, card-of-icon-heading-text page scaffolds, and any second
+"brand" color competing with green for attention.
 
 **Key Characteristics:**
 - One neutral family (zinc) for every background, border, and body-text role.
-- One accent (orange) spent only on primary actions, current selection, and
+- One accent (green) spent only on primary actions, current selection, and
   active-state badges.
 - Sidebar + breadcrumb navigation, the standard Operate-mode shell — not
   reinvented.
@@ -87,20 +87,20 @@ Restrained strategy: neutrals dominate every screen; the accent is rare
 enough that its rarity is the point.
 
 ### Primary
-- **Blaze Orange** (`oklch(0.705 0.213 47.604)`, light / `oklch(0.75 0.183 55.934)`, dark): primary buttons, the active nav item, active-state badges (2FA enabled, active org, active area/parameter). Never used for large fills or backgrounds — only controls and small indicators.
+- **Canopy Green** (`oklch(0.379 0.115 145.14)` / `#055114`, light / `oklch(0.66 0.199 145.833)`, dark): primary buttons, the active nav item, active-state badges (2FA enabled, active org, active area/parameter). Never used for large fills or backgrounds — only controls and small indicators.
 
 ### Secondary
-- **Blaze Amber** (`oklch(0.769 0.188 70.08)`, light / `oklch(0.828 0.189 84.429)`, dark): reserved for a warning/pending semantic role. Not used decoratively or interchangeably with orange.
+- **Canopy Moss** (`oklch(0.505 0.156 144.808)`, light / `oklch(0.723 0.192 149.579)`, dark): reserved for a warning/pending semantic role. Not used decoratively or interchangeably with the primary green.
 
 ### Neutral
-- **Charcoal** (`oklch(0.21 0.006 285.885)`, `#18181b`): body text, dark-mode surfaces, and — critically — the foreground color on every orange/amber surface (see Named Rule below).
+- **Charcoal** (`oklch(0.21 0.006 285.885)`, `#18181b`): body text, dark-mode surfaces, and the foreground color on the dark-mode accent surfaces (see Named Rule below).
 - **Bg Light** (`oklch(0.985 0 0)`, `#fafafa`): page background, light mode.
 - **Card White** (`oklch(1 0 0)`): card/popover surfaces, light mode — one step brighter than the page background so panels read as raised without a shadow.
 - **Border** (`oklch(0.92 0.004 286.32)`, `#e4e4e7`): all borders, inputs, table dividers.
 - **Muted Surface / Muted Text** (`oklch(0.967 0.001 286.375)` / `oklch(0.442 0.017 285.786)`): secondary panels (sidebar, code blocks) and de-emphasized text (timestamps, descriptions, empty states). Muted text is charcoal itself desaturated and lightened, not an unrelated gray.
 
 ### Named Rules
-**The Charcoal-on-Blaze Rule.** Every `*-foreground` token paired with the orange or amber accent is charcoal, never white. Measured, not assumed: white on Blaze Orange is 2.80:1 and on Blaze Amber is 2.15:1 — both fail WCAG AA (4.5:1 minimum for body text). Charcoal on the same surfaces is 7.49:1 and 9.78:1. This holds in dark mode too, since the dark-mode accents are a lighter step of the same hue and only gain contrast headroom.
+**The Mode-Aware Foreground Rule.** Canopy Green is dark in light mode (`#055114`, WCAG luminance close to charcoal) and brightened in dark mode (`#10b03a`-ish) for visibility against a near-black background — but because the *light-mode* accent is itself dark, the foreground flips per mode instead of staying constant. Measured, not assumed: charcoal on light-mode green is 1.85:1 (fails); white on light-mode green is 9.57:1 (passes). White on dark-mode green is 2.88:1 (fails); charcoal on dark-mode green is 6.15:1 (passes). So: **white text on the light-mode accent, charcoal text on the dark-mode accent** — the opposite pairing per theme, not a single fixed foreground. The secondary/moss surfaces follow the same flip (charcoal passes on dark-mode moss at 7.78:1; light-mode moss uses white at 5.50:1).
 
 ## Typography
 
@@ -116,7 +116,7 @@ enough that its rarity is the point.
 
 ## Layout
 
-Sidebar (collapsible to icon rail) + header with breadcrumb — the standard Operate-mode shell (`AppLayout`). Every authenticated page after login lives inside it; only the four pre-session auth screens (login, register, verify-email, verify-2fa) use a different shell (`AuthLayout`): a split screen — left half a Blaze-orange gradient panel with the product logo and version footer (desktop only), right half the form on `bg-background` over a subtle particle field (see Particles below). Main content area uses a `p-4 md:p-6` padding rhythm and a single-column flow; tables don't attempt a dashboard grid — this product's density comes from table rows, not from packing multiple panels per screen.
+Sidebar (collapsible to icon rail) + header with breadcrumb — the standard Operate-mode shell (`AppLayout`). Every authenticated page after login lives inside it; only the four pre-session auth screens (login, register, verify-email, verify-2fa) use a different shell (`AuthLayout`): a split screen — left half a Canopy-green gradient panel with the product logo and version footer (desktop only, footer text in white — the gradient is dark, see Named Rule above), right half the form on `bg-background` over a subtle particle field (see Particles below). Main content area uses a `p-4 md:p-6` padding rhythm and a single-column flow; tables don't attempt a dashboard grid — this product's density comes from table rows, not from packing multiple panels per screen.
 
 ## Elevation & Depth
 
@@ -133,8 +133,8 @@ Rounded corners throughout, no sharp rectangles and no fully-pill shapes except 
 
 ### Buttons
 - **Shape:** `rounded-lg` (10px, the default radius).
-- **Primary:** Blaze Orange background, charcoal text (see Named Rule), `h-8` default height, `px-2.5` padding.
-- **Hover / Focus:** primary hovers to `orange/80` opacity; focus shows a 3px ring at `ring/50` plus a border-color shift. All transitions ~150ms.
+- **Primary:** Canopy Green background, white text in light mode / charcoal text in dark mode (see Named Rule), `h-8` default height, `px-2.5` padding.
+- **Hover / Focus:** primary hovers to `primary/80` opacity; focus shows a 3px ring at `ring/50` plus a border-color shift. All transitions ~150ms.
 - **Secondary / Outline / Ghost / Destructive:** outline uses the border token with a muted hover fill; ghost is transparent until hover; destructive uses a low-opacity red fill with red text, not a solid red button — reserved for actions behind an `AlertDialog` confirm.
 
 ### Cards / Containers
@@ -155,7 +155,7 @@ Rounded corners throughout, no sharp rectangles and no fully-pill shapes except 
 - Every authenticated page carries one in the header, generated per-page as a small manual array (`Inicio → <section>`, with a third segment for an open create/edit form). Plain text links, `text-sm`, muted except the current (final) segment which is full-opacity and non-interactive.
 
 ### Badges
-- Pill-shaped (`rounded-full`). `default` variant (Blaze Orange + charcoal text) marks the positive/active state (2FA on, active org, active record). `outline` marks the neutral/off state. `secondary` (amber) is reserved for the "Sistema"/built-in distinction on parameter types and roles — a genuinely different semantic from active/inactive, not a color swap for variety.
+- Pill-shaped (`rounded-full`). `default` variant (Canopy Green, foreground per the Mode-Aware Rule) marks the positive/active state (2FA on, active org, active record). `outline` marks the neutral/off state. `secondary` (moss) is reserved for the "Sistema"/built-in distinction on parameter types and roles — a genuinely different semantic from active/inactive, not a color swap for variety.
 
 ### Dialogs (create/edit modals)
 - Create/edit forms for every CRUD resource (areas, parameters, parameter-types, roles, organizations) live in a shadcn `Dialog`, not inline on the page. The form component keeps its own state and mutation (see `components/forms/`) and renders `DialogHeader`/`DialogTitle`/`DialogDescription` plus a ghost-cancel/primary-submit footer; the route owns `<Dialog open>` and `<DialogContent>` with a width suited to the form (`sm:max-w-lg` simple, `sm:max-w-2xl/3xl` + `max-h-[85vh] overflow-y-auto` for attribute/permission grids).
@@ -168,20 +168,20 @@ Rounded corners throughout, no sharp rectangles and no fully-pill shapes except 
 - Animations are mount-only and never retrigger on form keystrokes or query refetches (audit-log re-staggers only on page/filter change, keyed tbody).
 
 ### Particles
-- `ParticleBackground` (`@tsparticles/react` + slim bundle) renders the linked-dot field only behind the auth shell's form panel, Blaze orange `#f97316`, non-interactive, `pointer-events-none`. Never on authenticated pages — Operate mode stays calm.
+- `ParticleBackground` (`@tsparticles/react` + slim bundle) renders the linked-dot field only behind the auth shell's form panel, Canopy green `#055114`, non-interactive, `pointer-events-none`. Never on authenticated pages — Operate mode stays calm.
 - Honors `prefers-reduced-motion` by not rendering at all.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** put charcoal text on any orange or amber surface — it's the only combination in this palette that clears WCAG AA.
+- **Do** use white text on the light-mode green/moss surfaces and charcoal text on the dark-mode green/moss surfaces — see the Mode-Aware Foreground Rule; don't hardcode one foreground for both themes.
 - **Do** confirm destructive actions (delete area/parameter/parameter-type) through an `AlertDialog`, never an inline unconfirmed button.
 - **Do** give every authenticated page a breadcrumb rooted at "Inicio" (`/organizations`), even single-segment ones.
 - **Do** run create/edit forms inside a `Dialog` modal (see Dialogs below) so the table stays visible and undisturbed behind the overlay; keep deletes behind an `AlertDialog`.
 
 ### Don't:
-- **Don't** introduce a second accent color. Amber is a semantic (warning/pending/system), not a decorative alternate to orange.
-- **Don't** use white text on orange or amber at any weight or size — verified failing contrast, not a style preference.
+- **Don't** introduce a second accent color. Moss is a semantic (warning/pending/system), not a decorative alternate to the primary green.
+- **Don't** swap the light/dark foreground pairing — charcoal on light-mode green, or white on dark-mode green, both fail WCAG AA. See the Mode-Aware Foreground Rule.
 - **Don't** add drop shadows to cards, dropdowns, or popovers. Depth is tonal + border only.
 - **Don't** reach for a colored `border-left` accent bar or a same-size icon+heading+text card grid as page scaffolding — neither fits this product's task-first, table-and-form density.
 - **Don't** stack modals (a `Dialog` on top of another `Dialog`) or open a modal from inside a modal — one overlay layer at a time.

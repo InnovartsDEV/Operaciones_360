@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Turborepo/pnpm monorepo implementing an auth module (`AuthModule` / operations360). Started from `create-turbo`; the original `docs` app and `@repo/ui` package have been stripped out. Three real packages remain:
 
 - `apps/api` — NestJS backend, better-auth + Prisma/Postgres.
-- `apps/web` — React 19 + Vite frontend, Tailwind v4 + shadcn/ui ("Blaze" palette — orange accent on a zinc neutral base, see `DESIGN.md`). Auth screens (login, register, email verification, 2FA, forgot/reset password, accept-invitation, security settings) plus an admin panel for organizations, areas, zones, disposal sites, scales, parameters, parameter types, members, roles, and an audit log, superadmin-only user management and system settings, and an AI chat assistant.
+- `apps/web` — React 19 + Vite frontend, Tailwind v4 + shadcn/ui ("Canopy" palette — green accent on a zinc neutral base, see `DESIGN.md`). Auth screens (login, register, email verification, 2FA, forgot/reset password, accept-invitation, security settings) plus an admin panel for organizations, areas, zones, disposal sites, scales, parameters, parameter types, members, roles, and an audit log, superadmin-only user management and system settings, and an AI chat assistant.
 - `packages/shared` — `@repo/shared`, Zod entities shared between api and web (built to `dist/` via `tsc`, consumed as `workspace:*`).
 
 `PRODUCT.md` and `DESIGN.md` at the repo root document product intent and the visual design system respectively — read them before product or visual-design work.
