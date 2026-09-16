@@ -14,6 +14,10 @@ export class MailProcessor extends WorkerHost {
 
   async process(job: Job<MailJob>): Promise<void> {
     const data = job.data;
+    const to = Array.isArray(data.to) ? data.to.join(', ') : data.to;
+    this.logger.log(
+      `Processing job ${job.id} (${data.type}) attempt ${job.attemptsMade + 1}/${job.opts.attempts} to ${to || '(sin destinatarios)'}`,
+    );
     switch (data.type) {
       case 'sendVerificationEmail':
         return this.mailer.sendVerificationEmail(data.to, data.url);
@@ -59,10 +63,28 @@ export class MailProcessor extends WorkerHost {
     }
   }
 
+  @OnWorkerEvent('active')
+  onActive(job: Job<MailJob>) {
+    this.logger.log(`Job ${job.id} (${job.name}) started`);
+  }
+
+  @OnWorkerEvent('completed')
+  onCompleted(job: Job<MailJob>) {
+    this.logger.log(`Job ${job.id} (${job.name}) sent OK`);
+  }
+
   @OnWorkerEvent('failed')
   onFailed(job: Job<MailJob>, error: Error) {
     this.logger.warn(
       `Job ${job.id} (${job.name}) failed attempt ${job.attemptsMade}/${job.opts.attempts}: ${error.message}`,
+    );
+  }
+
+  @OnWorkerEvent('error')
+  onError(error: Error) {
+    this.logger.error(
+      `Worker error (probable falla de conexión a Redis): ${error.message}`,
+      error,
     );
   }
 }

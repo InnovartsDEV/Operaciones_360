@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { MAIL_QUEUE, type MailJob } from '../../domain/mail-job';
 import type {
@@ -17,11 +17,14 @@ import type {
 
 @Injectable()
 export class MailQueueAdapter implements MailPort {
+  private readonly logger = new Logger('App - MailQueue');
+
   constructor(
     @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue<MailJob>,
   ) {}
 
   private enqueue(job: MailJob): Promise<void> {
+    const to = Array.isArray(job.to) ? job.to.join(', ') : job.to;
     return this.mailQueue
       .add(job.type, job, {
         attempts: 3,
@@ -29,7 +32,18 @@ export class MailQueueAdapter implements MailPort {
         removeOnComplete: true,
         removeOnFail: 100,
       })
-      .then(() => undefined);
+      .then((added) => {
+        this.logger.log(
+          `Queued job ${added.id} (${job.type}) to ${to || '(sin destinatarios)'}`,
+        );
+      })
+      .catch((error) => {
+        this.logger.error(
+          `Failed to queue job ${job.type} to ${to || '(sin destinatarios)'}: ${error.message}`,
+          error,
+        );
+        throw error;
+      });
   }
 
   sendVerificationEmail(to: string, url: string) {
