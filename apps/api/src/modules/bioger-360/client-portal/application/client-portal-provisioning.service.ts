@@ -49,7 +49,7 @@ export class ClientPortalProvisioningService implements ClientPortalProvisioning
       }
     } else {
       const tempPassword = randomBytes(18).toString('base64url');
-      const { user: created } = await this.authService.api.signUpEmail({
+      const { user: created } = await this.authService.api.createUser({
         body: { name, email: normalizedEmail, password: tempPassword },
       });
       user = await this.prisma.user.update({

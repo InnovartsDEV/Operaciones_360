@@ -61,12 +61,12 @@ export class MembersService {
 
     let createdUser: { id: string } | undefined;
     try {
-      const { user } = await this.authService.api.signUpEmail({
+      const { user } = await this.authService.api.createUser({
         body: {
           name: dto.name,
           email: dto.email,
-          username: dto.username,
           password: tempPassword,
+          data: { username: dto.username, displayUsername: dto.username },
         },
       });
       createdUser = user;
