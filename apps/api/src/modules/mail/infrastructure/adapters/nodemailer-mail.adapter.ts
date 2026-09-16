@@ -74,16 +74,19 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     html: string,
     text: string,
   ) {
+    const recipients = Array.isArray(to) ? to.join(', ') : to;
     try {
-      await this.transporter.sendMail({
+      const info = await this.transporter.sendMail({
         from: this.from,
         to,
         subject,
         html,
         text,
       });
+      this.logger.log(
+        `Sent "${subject}" to ${recipients} (messageId: ${info.messageId}, response: ${info.response})`,
+      );
     } catch (error) {
-      const recipients = Array.isArray(to) ? to.join(', ') : to;
       this.logger.error(`Failed to send email to ${recipients}:`, error);
       throw error;
     }
