@@ -18,6 +18,7 @@ import {
   renderEmailLayout,
   renderEmailText,
 } from '../templates/email-layout';
+import { EMAIL_LOGO_DATA_URI } from '../templates/email-logo';
 
 const currencyCOP = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -34,8 +35,8 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
 
   constructor(private readonly config: ConfigService) {
     this.from =
-      this.config.get<string>('MAIL_FROM') ?? 'no-reply@bioger360.local';
-    this.logoUrl = `${this.config.get<string>('WEB_URL') ?? 'http://localhost:5173'}/Logo-bioger.webp`;
+      this.config.get<string>('MAIL_FROM') ?? 'no-reply@operations360.local';
+    this.logoUrl = EMAIL_LOGO_DATA_URI;
     const smtpSecure = this.config.get<string>('SMTP_SECURE');
     this.transporter = createTransport({
       host: this.config.get<string>('SMTP_HOST'),
