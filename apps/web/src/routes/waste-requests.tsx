@@ -994,10 +994,10 @@ function WasteRequestsTable({
             {
                 accessorKey: 'tariffValue',
                 header: 'Tarifa',
-                cell: ({ row }) =>
-                    row.original.tariffValue !== null
-                        ? currencyFormatter.format(row.original.tariffValue)
-                        : '—',
+                cell: ({ row }) => {
+                    const value = row.original.tariffValue ?? row.original.quotedValue;
+                    return value !== null ? currencyFormatter.format(value) : '—';
+                },
             },
             {
                 accessorKey: 'requesterName',

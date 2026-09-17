@@ -268,7 +268,9 @@ export function WasteRequestDocumentsPanel({
     const intakeItems = catalogItems.filter(isIntakeDocument);
     const intakeCodes = new Set(intakeItems.map((p) => p.code));
     const supportCodes = new Set(
-        catalogItems.filter((p) => isSupportDocument(p.attributes)).map((p) => p.code),
+        catalogItems
+            .filter((p) => p.code !== QUOTE_DOCUMENT_CODE && isSupportDocument(p.attributes))
+            .map((p) => p.code),
     );
     const catalogCodes = new Set(catalogItems.map((p) => p.code));
 

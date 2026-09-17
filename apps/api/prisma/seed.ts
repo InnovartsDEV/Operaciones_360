@@ -193,11 +193,6 @@ const DOCUMENTO_REQUERIDO_DEFAULTS = [
     name: 'Autorización para consulta en Datacrédito',
     attributes: { requiredAtIntake: false, supportDocument: true },
   },
-  {
-    code: 'DOCUMENTO_ACEPTACION',
-    name: 'Documento de aceptación',
-    attributes: { requiredAtIntake: false, supportDocument: true },
-  },
 ];
 
 const TIPO_DOCUMENTO_DEFAULTS = [
