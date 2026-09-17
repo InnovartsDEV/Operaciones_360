@@ -1,10 +1,9 @@
 import type { WasteRequest } from '@repo/shared';
+import { formatDateOnly } from '../lib/date-only';
 import { Map, MapMarker, MapPopup, MapTileLayer, MapZoomControl } from './ui/map';
 
 const DEFAULT_CENTER: [number, number] = [10.42, -75.51];
 const DEFAULT_ZOOM = 8;
-
-const dateFormatter = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' });
 
 type PickupRequestsMapProps = {
     requests: WasteRequest[];
@@ -31,7 +30,7 @@ export function PickupRequestsMap({ requests, frequencyName }: PickupRequestsMap
                                 <span>Frecuencia: {frequencyName(wr.pickupFrequencyId)}</span>
                                 {wr.pickupStartDate && (
                                     <span>
-                                        Inicio: {dateFormatter.format(new Date(wr.pickupStartDate))}
+                                        Inicio: {formatDateOnly(wr.pickupStartDate)}
                                     </span>
                                 )}
                             </div>

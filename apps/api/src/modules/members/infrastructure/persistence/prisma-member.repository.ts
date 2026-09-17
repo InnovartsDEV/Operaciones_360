@@ -15,15 +15,20 @@ const userSelect = {
 export class PrismaMemberRepository implements MemberRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(organizationId: string) {
-    return this.prisma.member.findMany({
+  async findAll(organizationId: string, role?: string) {
+    const members = await this.prisma.member.findMany({
       where: {
         organizationId,
         user: { is: { NOT: { role: { contains: 'superadmin' } } } },
+        ...(role ? { role: { contains: role } } : {}),
       },
       include: { user: { select: userSelect } },
       orderBy: { createdAt: 'asc' },
     });
+    if (!role) return members;
+    return members.filter((member) =>
+      member.role.split(',').includes(role),
+    );
   }
 
   findById(id: string) {

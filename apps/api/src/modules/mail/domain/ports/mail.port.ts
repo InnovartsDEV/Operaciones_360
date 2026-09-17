@@ -1,5 +1,16 @@
 export const MAIL_PORT = Symbol('MAIL_PORT');
 
+export type MailSendResult = {
+  messageId: string | null;
+  accepted: string[];
+  rejected: string[];
+};
+
+export type MailJobContext = {
+  organizationId?: string | null;
+  clientId?: string | null;
+};
+
 export type WasteRequestClientValidationAlertDetails = {
   folio: string;
   requesterName: string;
@@ -93,44 +104,79 @@ export type AssignmentNoticeDetails = {
 };
 
 export interface MailPort {
-  sendVerificationEmail(to: string, url: string): Promise<void>;
-  sendResetPassword(to: string, url: string): Promise<void>;
-  sendInvitationEmail(to: string, url: string): Promise<void>;
+  sendVerificationEmail(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendResetPassword(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendInvitationEmail(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendWasteRequestClientValidationAlert(
     to: string[],
     details: WasteRequestClientValidationAlertDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendWasteRequestCarteraRetainedAlert(
     to: string[],
     details: WasteRequestCarteraRetainedAlertDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendWasteRequestPendingSiesaValidationAlert(
     to: string[],
     details: WasteRequestPendingSiesaValidationAlertDetails,
-  ): Promise<void>;
-  sendClientPortalInvitation(to: string, url: string): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendClientPortalInvitation(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendClientPortalAccessGranted(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendClientPasswordReset(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendUpcomingServiceReminder(
     to: string,
     details: UpcomingServiceReminderDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendQuotationReadyEmail(
     to: string,
     details: QuotationReadyDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendWasteRequestClientRejectionAlert(
     to: string[],
     details: WasteRequestClientRejectionAlertDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendWasteRequestClientAcceptanceAlert(
     to: string[],
     details: WasteRequestClientAcceptanceAlertDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendUrgentServiceCrewAlert(
     to: string,
     details: UrgentServiceCrewAlertDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendAssignmentNotice(
     to: string,
     details: AssignmentNoticeDetails,
-  ): Promise<void>;
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
 }

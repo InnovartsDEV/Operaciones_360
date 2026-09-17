@@ -38,6 +38,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
     form: 'Formularios',
     formSubmission: 'Respuestas de formularios',
     reports: 'Reportes',
+    notification: 'Notificaciones',
 };
 
 export const ACTION_LABELS: Record<string, string> = {

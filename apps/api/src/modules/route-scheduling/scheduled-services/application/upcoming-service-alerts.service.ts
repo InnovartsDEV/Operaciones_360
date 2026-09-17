@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { getBogotaDateParts } from '../../../../common/date/bogota-date';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
@@ -21,13 +22,12 @@ export class UpcomingServiceAlertsService {
     private readonly notificationPort?: SchedulingNotificationPort,
   ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_7AM)
+  @Cron(CronExpression.EVERY_DAY_AT_7AM, { timeZone: 'America/Bogota' })
   async run(): Promise<void> {
     if (!this.notificationPort) return;
 
-    const tomorrow = new Date();
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    tomorrow.setUTCHours(0, 0, 0, 0);
+    const { year, month, day } = getBogotaDateParts(new Date());
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
 
     const services =
       await this.scheduledServiceRepository.findAllByDateWithNotificationPending(

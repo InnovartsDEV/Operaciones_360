@@ -36,8 +36,8 @@ export class MembersService {
     private readonly config: ConfigService,
   ) {}
 
-  findAll(organizationId: string) {
-    return this.memberRepository.findAll(organizationId);
+  findAll(organizationId: string, role?: string) {
+    return this.memberRepository.findAll(organizationId, role);
   }
 
   searchUsers(q: string, organizationId: string) {

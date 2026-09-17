@@ -10,7 +10,8 @@ import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { requireClientSession } from '../lib/route-guards';
 import { apiClient, ApiError } from '../lib/api-client';
-import { portalCurrency, portalDate, type WasteTypeNames } from '../lib/portal';
+import { portalCurrency, type WasteTypeNames } from '../lib/portal';
+import { formatDateOnly } from '../lib/date-only';
 import { useIsPortalDesktop } from '../hooks/use-media-query';
 import { PortalLayout } from '../components/portal/PortalLayout';
 import { PortalDetailDesktop } from '../components/portal/PortalDetailDesktop';
@@ -141,7 +142,7 @@ function PortalDetailPage() {
             {
                 label: 'Fecha de recolección',
                 value: wasteRequest.scheduledPickupDate
-                    ? portalDate.format(new Date(wasteRequest.scheduledPickupDate))
+                    ? formatDateOnly(wasteRequest.scheduledPickupDate)
                     : null,
             },
             { label: 'Conductor', value: wasteRequest.scheduledDriverName },

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send } from 'lucide-react';
+import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -270,6 +270,14 @@ function ClientsPage() {
                             >
                                 <Send />
                                 <span className="sr-only">Dar acceso al portal</span>
+                            </Button>
+                        )}
+                        {can('notification', 'read') && (
+                            <Button variant="ghost" size="icon-sm" asChild>
+                                <Link to="/notifications" search={{ clientId: row.original.id }}>
+                                    <Mail />
+                                    <span className="sr-only">Historial de notificaciones</span>
+                                </Link>
                             </Button>
                         )}
                         {/* {can('client', 'delete') && (

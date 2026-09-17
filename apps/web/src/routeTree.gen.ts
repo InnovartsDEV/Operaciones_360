@@ -23,6 +23,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FormsRouteImport } from './routes/forms'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ParametersRouteImport } from './routes/parameters'
@@ -126,6 +127,11 @@ const LoginRoute = LoginRouteImport.update({
 const MembersRoute = MembersRouteImport.update({
   id: '/members',
   path: '/members',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OfflineRoute = OfflineRouteImport.update({
@@ -316,6 +322,7 @@ export interface FileRoutesByFullPath {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
@@ -366,6 +373,7 @@ export interface FileRoutesByTo {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
@@ -417,6 +425,7 @@ export interface FileRoutesById {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
@@ -469,6 +478,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
+    | '/notifications'
     | '/offline'
     | '/organizations'
     | '/parameters'
@@ -519,6 +529,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
+    | '/notifications'
     | '/offline'
     | '/organizations'
     | '/parameters'
@@ -569,6 +580,7 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
+    | '/notifications'
     | '/offline'
     | '/organizations'
     | '/parameters'
@@ -620,6 +632,7 @@ export interface RootRouteChildren {
   FormsRoute: typeof FormsRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
+  NotificationsRoute: typeof NotificationsRoute
   OfflineRoute: typeof OfflineRoute
   OrganizationsRoute: typeof OrganizationsRoute
   ParametersRoute: typeof ParametersRoute
@@ -754,6 +767,13 @@ declare module '@tanstack/react-router' {
       path: '/members'
       fullPath: '/members'
       preLoaderRoute: typeof MembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/offline': {
@@ -1012,6 +1032,7 @@ const rootRouteChildren: RootRouteChildren = {
   FormsRoute: FormsRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
+  NotificationsRoute: NotificationsRoute,
   OfflineRoute: OfflineRoute,
   OrganizationsRoute: OrganizationsRoute,
   ParametersRoute: ParametersRoute,

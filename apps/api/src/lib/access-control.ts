@@ -10,6 +10,7 @@ import {
 } from 'better-auth/plugins/admin/access';
 import {
   adminPermissions,
+  comercialPermissions,
   customStatement,
   memberPermissions,
 } from '@repo/shared';
@@ -25,6 +26,10 @@ export const adminRole = ac.newRole({
 export const memberRole = ac.newRole({
   ...memberAc.statements,
   ...memberPermissions,
+});
+export const comercialRole = ac.newRole({
+  ...memberAc.statements,
+  ...comercialPermissions,
 });
 
 export const globalAc = createAccessControl(globalStatements);

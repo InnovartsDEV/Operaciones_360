@@ -5,6 +5,7 @@ import type {
   WasteRequestItem as PrismaWasteRequestItem,
 } from '@prisma/client';
 import { normalizeDocumentNumber } from '@repo/shared';
+import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { FolioService } from '../../application/folio.service';
 import { WasteRequest } from '../../domain/entities/waste-request.entity';
@@ -24,18 +25,26 @@ const wasteRequestInclude = {
   assignedMember: {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
-  items: true,
+  items: {
+    include: {
+      treatment: { select: { id: true, name: true, active: true } },
+    },
+  },
 } as const;
 
+type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
+  treatment: { id: string; name: string; active: boolean } | null;
+};
+
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
-  items?: PrismaWasteRequestItem[];
+  items?: PrismaWasteRequestItemWithTreatment[];
   assignedMember?: {
     id: string;
     user: { id: string; name: string; email: string | null };
   } | null;
 };
 
-function toItem(item: PrismaWasteRequestItem) {
+function toItem(item: PrismaWasteRequestItemWithTreatment) {
   return {
     ...item,
     approximateQuantity: item.approximateQuantity.toNumber(),
@@ -118,7 +127,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               pickupLng: data.pickupLng,
               pickupFrequencyId: data.pickupFrequencyId,
               pickupStartDate: data.pickupStartDate
-                ? new Date(data.pickupStartDate)
+                ? parseDateOnly(data.pickupStartDate)
                 : null,
               pickupWeekdays: data.pickupWeekdays,
               observations: data.observations,
@@ -278,7 +287,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           pickupLng: data.pickupLng,
           pickupFrequencyId: data.pickupFrequencyId,
           pickupStartDate: data.pickupStartDate
-            ? new Date(data.pickupStartDate)
+            ? parseDateOnly(data.pickupStartDate)
             : null,
           pickupWeekdays: data.pickupWeekdays,
           observations: data.observations,

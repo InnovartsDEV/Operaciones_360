@@ -1,5 +1,6 @@
 import type {
   AssignmentNoticeDetails,
+  MailJobContext,
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
@@ -10,7 +11,13 @@ import type {
   WasteRequestPendingSiesaValidationAlertDetails,
 } from './ports/mail.port';
 
-export type MailJob =
+export type { MailJobContext } from './ports/mail.port';
+
+export type MailJobEmailLogContext = MailJobContext & { emailLogId?: string };
+
+export type MailJob = MailJobPayload & { context?: MailJobEmailLogContext };
+
+export type MailJobPayload =
   | { type: 'sendVerificationEmail'; to: string; url: string }
   | { type: 'sendResetPassword'; to: string; url: string }
   | { type: 'sendInvitationEmail'; to: string; url: string }
@@ -30,6 +37,8 @@ export type MailJob =
       details: WasteRequestPendingSiesaValidationAlertDetails;
     }
   | { type: 'sendClientPortalInvitation'; to: string; url: string }
+  | { type: 'sendClientPortalAccessGranted'; to: string; url: string }
+  | { type: 'sendClientPasswordReset'; to: string; url: string }
   | {
       type: 'sendUpcomingServiceReminder';
       to: string;

@@ -78,6 +78,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
 import { fadeUp, staggerContainer } from '../lib/motion';
+import { formatDateOnly } from '../lib/date-only';
 import { DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
@@ -271,8 +272,8 @@ function WasteRequestsPage() {
     });
 
     const membersQuery = useQuery({
-        queryKey: ['members'],
-        queryFn: () => apiClient.get<Member[]>('/api/members'),
+        queryKey: ['members', { role: 'comercial' }],
+        queryFn: () => apiClient.get<Member[]>('/api/members?role=comercial'),
     });
 
     const treatmentsQuery = useQuery({
@@ -902,7 +903,7 @@ function WasteRequestsTable({
 
     const canEditWasteRequest = (wr: WasteRequest) =>
         can('wasteRequest', 'update') &&
-        (role === 'admin' || wr.assignedMember?.id === memberId);
+        ((role?.split(',').includes('admin') ?? false) || wr.assignedMember?.id === memberId);
 
     const canChangeStatus = (wr: WasteRequest) =>
         can('wasteRequest', 'update') &&
@@ -1208,8 +1209,8 @@ function WasteRequestDetail({
     });
 
     const { data: members } = useQuery({
-        queryKey: ['members'],
-        queryFn: () => apiClient.get<Member[]>('/api/members'),
+        queryKey: ['members', { role: 'comercial' }],
+        queryFn: () => apiClient.get<Member[]>('/api/members?role=comercial'),
     });
 
     const documentsQueryKey = ['waste-request-documents', wasteRequestId];
@@ -1307,7 +1308,7 @@ function WasteRequestDetail({
         can('wasteRequest', 'update');
     const canEditWasteRequest =
         can('wasteRequest', 'update') &&
-        (role === 'admin' || wasteRequest.assignedMember?.id === memberId);
+        ((role?.split(',').includes('admin') ?? false) || wasteRequest.assignedMember?.id === memberId);
     const hasAnyAction =
         canConfirmScheduling ||
         canGenerateQuote ||
@@ -1634,9 +1635,7 @@ function WasteRequestDetail({
                                                           label="Inicio de recolección"
                                                           value={
                                                               wasteRequest.pickupStartDate
-                                                                  ? new Intl.DateTimeFormat('es-CO', {
-                                                                          dateStyle: 'medium',
-                                                                      }).format(new Date(wasteRequest.pickupStartDate))
+                                                                  ? formatDateOnly(wasteRequest.pickupStartDate)
                                                                   : '—'
                                                           }
                                                       />
@@ -1659,9 +1658,7 @@ function WasteRequestDetail({
                                                           label="Fecha de recolección"
                                                           value={
                                                               wasteRequest.scheduledPickupDate
-                                                                  ? new Intl.DateTimeFormat('es-CO', {
-                                                                          dateStyle: 'medium',
-                                                                      }).format(new Date(wasteRequest.scheduledPickupDate))
+                                                                  ? formatDateOnly(wasteRequest.scheduledPickupDate)
                                                                   : '—'
                                                           }
                                                       />

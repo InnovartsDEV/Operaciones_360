@@ -263,7 +263,10 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                                                     <Loader2 className="size-3 animate-spin" />
                                                     Cargando…
                                                 </div>
-                                            ) : item.wasteTypeId && catalog && catalog.treatments.length === 0 ? (
+                                            ) : item.wasteTypeId &&
+                                              catalog &&
+                                              catalog.treatments.length === 0 &&
+                                              !item.treatmentId ? (
                                                 <p className="text-xs text-muted-foreground">
                                                     Sin tratamientos — un asesor te contactará.
                                                 </p>
@@ -283,6 +286,17 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         <SelectItem value="__none__">Sin especificar</SelectItem>
+                                                        {item.treatmentId &&
+                                                            catalog &&
+                                                            !catalog.treatments.some(
+                                                                (t) => t.id === item.treatmentId,
+                                                            ) && (
+                                                                <SelectItem value={item.treatmentId}>
+                                                                    {item.treatment?.name
+                                                                        ? `${item.treatment.name} (inactivo)`
+                                                                        : 'Tratamiento anterior (inactivo)'}
+                                                                </SelectItem>
+                                                            )}
                                                         {catalog?.treatments.map((t) => (
                                                             <SelectItem key={t.id} value={t.id}>
                                                                 {t.name}

@@ -18,6 +18,7 @@ import { MembersService } from '../../application/members.service';
 import { AssignMemberAreaDto } from './dto/assign-member-area.dto';
 import { CreateMemberDto } from './dto/create-member.dto';
 import { CreateMemberAccountDto } from './dto/create-member-account.dto';
+import { ListMembersDto } from './dto/list-members.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
 import { SetMemberPasswordDto } from './dto/set-member-password.dto';
 import { UpdateMemberUserDto } from './dto/update-member-user.dto';
@@ -28,8 +29,11 @@ export class MembersController {
   constructor(private readonly membersService: MembersService) {}
 
   @Get()
-  findAll(@Session() session: UserSession) {
-    return this.membersService.findAll(session.session.activeOrganizationId!);
+  findAll(@Session() session: UserSession, @Query() dto: ListMembersDto) {
+    return this.membersService.findAll(
+      session.session.activeOrganizationId!,
+      dto.role,
+    );
   }
 
   @MemberHasPermission({ permissions: { member: ['create'] } })

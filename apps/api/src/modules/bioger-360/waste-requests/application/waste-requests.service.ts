@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { WasteRequestStatus } from '@prisma/client';
+import { parseDateOnly } from '../../../../common/date/parse-date-only';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
   documentNumberError,
@@ -16,6 +17,7 @@ import {
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
+  resolveGrantedPermissions,
   type AssignWasteRequestMember,
   type CarteraDecision,
   type ClientRespondWasteRequest,
@@ -51,6 +53,7 @@ import {
   type ClientPortalProvisioningPort,
 } from '../domain/ports/client-portal-provisioning.port';
 import { toCsv } from '../../../../common/csv/to-csv';
+import { getEffectiveRoles } from '../../../../lib/role-permissions';
 import {
   WasteRequestCatalogsService,
   type WasteRequestCatalogs,
@@ -916,7 +919,7 @@ export class WasteRequestsService {
       scheduledServiceId: scheduledService.id,
       scheduledVehicleId: dto.vehicleId,
       scheduledDriverName: driverName,
-      scheduledPickupDate: new Date(dto.pickupDate),
+      scheduledPickupDate: parseDateOnly(dto.pickupDate),
       scheduledPickupTime: dto.pickupTime,
       scheduledDurationMinutes: dto.durationMinutes,
       statusChangedAt: new Date(),
@@ -1048,6 +1051,7 @@ export class WasteRequestsService {
           updated.clientId,
           updated.requesterEmail,
           updated.requesterName,
+          'QUOTATION',
         );
       } catch {
         void 0;
@@ -1128,6 +1132,24 @@ export class WasteRequestsService {
       if (!member || member.organizationId !== organizationId) {
         throw new BadRequestException(
           'El miembro asignado no pertenece a esta organización.',
+        );
+      }
+
+      const customRoles = await this.prisma.organizationRole.findMany({
+        where: { organizationId },
+      });
+      const effectiveRoles = await getEffectiveRoles(
+        this.prisma,
+        organizationId,
+        customRoles,
+      );
+      const granted = resolveGrantedPermissions(effectiveRoles, member.role);
+      if (
+        !granted.has('wasteRequest:assignMember') &&
+        !granted.has('wasteRequest:read')
+      ) {
+        throw new BadRequestException(
+          'El miembro asignado no tiene permisos para gestionar solicitudes.',
         );
       }
     }

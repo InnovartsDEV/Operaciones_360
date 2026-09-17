@@ -13,10 +13,18 @@ export type Catalogs = Record<keyof typeof WASTE_REQUEST_CATALOG_CODES, Paramete
 
 export type WizardStepId = 'requester' | 'documents' | 'wasteDetail' | 'authorizations';
 
+export type WasteRequestFormItem = CreateWasteRequest['items'][number] & {
+    treatment?: { id: string; name: string; active: boolean } | null;
+};
+
+export type WasteRequestWizardForm = Omit<CreateWasteRequest, 'items'> & {
+    items: WasteRequestFormItem[];
+};
+
 export type StepProps = {
-    form: CreateWasteRequest;
+    form: WasteRequestWizardForm;
     setForm: (
-        next: CreateWasteRequest | ((prev: CreateWasteRequest) => CreateWasteRequest),
+        next: WasteRequestWizardForm | ((prev: WasteRequestWizardForm) => WasteRequestWizardForm),
     ) => void;
     catalogs: Catalogs;
 };
