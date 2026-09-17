@@ -73,7 +73,7 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                 <Alert variant="warning">
                     <AlertTriangle />
                     <AlertDescription>
-                        Tu cuenta presenta cartera pendiente. El área comercial revisará tu solicitud
+                        El área comercial revisará tu solicitud
                         antes de continuar con la programación.
                     </AlertDescription>
                 </Alert>
@@ -82,8 +82,7 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                 <Alert variant="warning">
                     <AlertTriangle />
                     <AlertDescription>
-                        No fue posible validar tu información en este momento. Tu solicitud quedó
-                        pendiente de validación y será revisada por nuestro equipo.
+                        Tu solicitud quedó pendiente de validación y será revisada por nuestro equipo.
                     </AlertDescription>
                 </Alert>
             )}
