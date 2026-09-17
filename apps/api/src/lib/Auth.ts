@@ -140,7 +140,7 @@ export function createAuth(
       sendResetPassword: async ({ user, url }) => {
         const role = (user as { role?: string | null }).role ?? '';
         if (role.split(',').includes('client')) {
-          await mailer.sendClientPortalInvitation(user.email, url);
+          await mailer.sendClientPasswordReset(user.email, url);
         } else {
           await mailer.sendResetPassword(user.email, url);
         }

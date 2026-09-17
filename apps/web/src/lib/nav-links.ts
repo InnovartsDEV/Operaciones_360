@@ -25,6 +25,7 @@ import {
     CalendarDays,
     FileText,
     BarChart3,
+    Mail,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -82,6 +83,7 @@ export const NAV_GROUPS: NavGroup[] = [
             { to: '/roles', label: 'Roles', icon: ShieldCheck, resource: 'ac' },
             { to: '/reports', label: 'Reportes', icon: BarChart3, resource: 'reports' },
             { to: '/audit-log', label: 'Auditoría', icon: History, resource: 'auditLog' },
+            { to: '/notifications', label: 'Notificaciones', icon: Mail, resource: 'notification' },
             { to: '/branding', label: 'Apariencia', icon: Palette, adminOnly: true },
         ],
     },

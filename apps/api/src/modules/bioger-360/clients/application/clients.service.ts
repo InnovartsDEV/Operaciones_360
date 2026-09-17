@@ -163,6 +163,7 @@ export class ClientsService {
       client.id,
       client.email,
       client.name,
+      'PORTAL_ACCESS',
     );
   }
 }

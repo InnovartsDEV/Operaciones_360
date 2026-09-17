@@ -1051,6 +1051,7 @@ export class WasteRequestsService {
           updated.clientId,
           updated.requesterEmail,
           updated.requesterName,
+          'QUOTATION',
         );
       } catch {
         void 0;

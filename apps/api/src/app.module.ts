@@ -40,6 +40,7 @@ import { RouteSchedulingModule } from './modules/route-scheduling/route-scheduli
 import { SchedulingIntegrationModule } from './modules/bioger-360/scheduling-integration/scheduling-integration.module';
 import { UserPreferencesModule } from './modules/user-preferences/user-preferences.module';
 import { FormsModule } from './modules/forms/forms.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 
 @Module({
@@ -86,6 +87,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     AiModule,
     UserPreferencesModule,
     FormsModule,
+    NotificationsModule,
   ],
   controllers: [MeController, HealthController],
   providers: [],

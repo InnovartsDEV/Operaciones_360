@@ -1,0 +1,60 @@
+import type { AssignmentNoticeDetails } from '../../domain/ports/mail.port';
+import type { MailJobPayload } from '../../domain/mail-job';
+
+const ASSIGNMENT_CHANGE_LABELS: Record<
+  AssignmentNoticeDetails['change'],
+  string
+> = {
+  ASIGNACION: 'Nueva asignación',
+  REASIGNACION: 'Reasignación',
+  DESASIGNACION: 'Desasignación',
+};
+
+const ASSIGNMENT_KIND_LABELS: Record<AssignmentNoticeDetails['kind'], string> = {
+  SERVICIO: 'servicio',
+  RUTA_FIJA: 'ruta fija',
+  VEHICULO: 'vehículo',
+};
+
+export function getMailSubject(job: MailJobPayload): string {
+  switch (job.type) {
+    case 'sendVerificationEmail':
+      return 'Verifica tu correo';
+    case 'sendResetPassword':
+      return 'Restablece tu contraseña';
+    case 'sendInvitationEmail':
+      return 'Invitación a organización';
+    case 'sendWasteRequestClientValidationAlert':
+      return `Cliente nuevo pendiente de validación — ${job.details.folio}`;
+    case 'sendWasteRequestCarteraRetainedAlert':
+      return `Solicitud retenida por cartera — ${job.details.folio}`;
+    case 'sendWasteRequestPendingSiesaValidationAlert':
+      return `Solicitud pendiente de validación de cartera — ${job.details.folio}`;
+    case 'sendClientPortalInvitation':
+      return 'Tu solicitud fue cotizada';
+    case 'sendClientPortalAccessGranted':
+      return 'Acceso a tu portal de cliente';
+    case 'sendClientPasswordReset':
+      return 'Restablece tu contraseña del portal';
+    case 'sendUpcomingServiceReminder': {
+      const reference =
+        job.details.serviceNumber ?? job.details.label ?? 'programado';
+      return `Servicio próximo — ${reference}`;
+    }
+    case 'sendQuotationReadyEmail':
+      return `Cotización lista — ${job.details.folio}`;
+    case 'sendWasteRequestClientRejectionAlert':
+      return `Cliente rechazó la cotización — ${job.details.folio}`;
+    case 'sendWasteRequestClientAcceptanceAlert':
+      return `Cliente aceptó la cotización — ${job.details.folio}`;
+    case 'sendUrgentServiceCrewAlert': {
+      const priorityLabel =
+        job.details.priority === 'URGENTE' ? 'Urgente' : 'Alta prioridad';
+      const reference =
+        job.details.serviceNumber ?? job.details.label ?? 'sin folio';
+      return `${priorityLabel} — servicio ${reference}`;
+    }
+    case 'sendAssignmentNotice':
+      return `${ASSIGNMENT_CHANGE_LABELS[job.details.change]} — ${ASSIGNMENT_KIND_LABELS[job.details.kind]}`;
+  }
+}

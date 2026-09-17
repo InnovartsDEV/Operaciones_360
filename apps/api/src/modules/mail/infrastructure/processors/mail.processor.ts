@@ -1,14 +1,19 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { MAIL_QUEUE, type MailJob } from '../../domain/mail-job';
+import type { MailSendResult } from '../../domain/ports/mail.port';
 import { NodemailerMailAdapter } from '../adapters/nodemailer-mail.adapter';
 
 @Processor(MAIL_QUEUE, { concurrency: 5 })
 export class MailProcessor extends WorkerHost {
   private readonly logger = new Logger('App - MailProcessor');
 
-  constructor(private readonly mailer: NodemailerMailAdapter) {
+  constructor(
+    private readonly mailer: NodemailerMailAdapter,
+    private readonly prisma: PrismaService,
+  ) {
     super();
   }
 
@@ -18,48 +23,110 @@ export class MailProcessor extends WorkerHost {
     this.logger.log(
       `Processing job ${job.id} (${data.type}) attempt ${job.attemptsMade + 1}/${job.opts.attempts} to ${to || '(sin destinatarios)'}`,
     );
+
+    let info: MailSendResult | void;
     switch (data.type) {
       case 'sendVerificationEmail':
-        return this.mailer.sendVerificationEmail(data.to, data.url);
+        info = await this.mailer.sendVerificationEmail(data.to, data.url);
+        break;
       case 'sendResetPassword':
-        return this.mailer.sendResetPassword(data.to, data.url);
+        info = await this.mailer.sendResetPassword(data.to, data.url);
+        break;
       case 'sendInvitationEmail':
-        return this.mailer.sendInvitationEmail(data.to, data.url);
+        info = await this.mailer.sendInvitationEmail(data.to, data.url);
+        break;
       case 'sendWasteRequestClientValidationAlert':
-        return this.mailer.sendWasteRequestClientValidationAlert(
+        info = await this.mailer.sendWasteRequestClientValidationAlert(
           data.to,
           data.details,
         );
+        break;
       case 'sendWasteRequestCarteraRetainedAlert':
-        return this.mailer.sendWasteRequestCarteraRetainedAlert(
+        info = await this.mailer.sendWasteRequestCarteraRetainedAlert(
           data.to,
           data.details,
         );
+        break;
       case 'sendWasteRequestPendingSiesaValidationAlert':
-        return this.mailer.sendWasteRequestPendingSiesaValidationAlert(
+        info = await this.mailer.sendWasteRequestPendingSiesaValidationAlert(
           data.to,
           data.details,
         );
+        break;
       case 'sendClientPortalInvitation':
-        return this.mailer.sendClientPortalInvitation(data.to, data.url);
+        info = await this.mailer.sendClientPortalInvitation(
+          data.to,
+          data.url,
+        );
+        break;
+      case 'sendClientPortalAccessGranted':
+        info = await this.mailer.sendClientPortalAccessGranted(
+          data.to,
+          data.url,
+        );
+        break;
+      case 'sendClientPasswordReset':
+        info = await this.mailer.sendClientPasswordReset(data.to, data.url);
+        break;
       case 'sendUpcomingServiceReminder':
-        return this.mailer.sendUpcomingServiceReminder(data.to, data.details);
+        info = await this.mailer.sendUpcomingServiceReminder(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendQuotationReadyEmail':
-        return this.mailer.sendQuotationReadyEmail(data.to, data.details);
+        info = await this.mailer.sendQuotationReadyEmail(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendWasteRequestClientRejectionAlert':
-        return this.mailer.sendWasteRequestClientRejectionAlert(
+        info = await this.mailer.sendWasteRequestClientRejectionAlert(
           data.to,
           data.details,
         );
+        break;
       case 'sendWasteRequestClientAcceptanceAlert':
-        return this.mailer.sendWasteRequestClientAcceptanceAlert(
+        info = await this.mailer.sendWasteRequestClientAcceptanceAlert(
           data.to,
           data.details,
         );
+        break;
       case 'sendUrgentServiceCrewAlert':
-        return this.mailer.sendUrgentServiceCrewAlert(data.to, data.details);
+        info = await this.mailer.sendUrgentServiceCrewAlert(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendAssignmentNotice':
-        return this.mailer.sendAssignmentNotice(data.to, data.details);
+        info = await this.mailer.sendAssignmentNotice(data.to, data.details);
+        break;
+    }
+
+    await this.markSent(data, info);
+  }
+
+  private async markSent(data: MailJob, info: MailSendResult | void) {
+    const emailLogId = data.context?.emailLogId;
+    if (!emailLogId) return;
+    const accepted = info?.accepted ?? [];
+    const rejected = info?.rejected ?? [];
+    try {
+      await this.prisma.emailLog.update({
+        where: { id: emailLogId },
+        data: {
+          status: 'SENT',
+          messageId: info?.messageId ?? null,
+          accepted,
+          rejected,
+          sentAt: new Date(),
+        },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to update EmailLog ${emailLogId} as SENT: ${(error as Error).message}`,
+        error,
+      );
     }
   }
 
@@ -74,10 +141,33 @@ export class MailProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent('failed')
-  onFailed(job: Job<MailJob>, error: Error) {
+  onFailed(job: Job<MailJob> | undefined, error: Error) {
     this.logger.warn(
-      `Job ${job.id} (${job.name}) failed attempt ${job.attemptsMade}/${job.opts.attempts}: ${error.message}`,
+      `Job ${job?.id} (${job?.name}) failed attempt ${job?.attemptsMade}/${job?.opts.attempts}: ${error.message}`,
     );
+    void this.markFailed(job, error);
+  }
+
+  private async markFailed(job: Job<MailJob> | undefined, error: Error) {
+    const emailLogId = job?.data.context?.emailLogId;
+    if (!emailLogId) return;
+    const isLastAttempt = (job?.attemptsMade ?? 0) >= (job?.opts.attempts ?? 1);
+    if (!isLastAttempt) return;
+    try {
+      await this.prisma.emailLog.update({
+        where: { id: emailLogId },
+        data: {
+          status: 'FAILED',
+          error: error.message,
+          attempts: job?.attemptsMade ?? 0,
+        },
+      });
+    } catch (updateError) {
+      this.logger.error(
+        `Failed to update EmailLog ${emailLogId} as FAILED: ${(updateError as Error).message}`,
+        updateError,
+      );
+    }
   }
 
   @OnWorkerEvent('error')
