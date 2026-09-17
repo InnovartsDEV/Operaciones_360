@@ -10,6 +10,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useParametersForType } from '../lib/waste-request-catalogs';
+import { useDisposalSiteByWasteType } from '../lib/disposal-sites';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TariffForm, tariffsQueryKey } from '../components/forms/TariffForm';
@@ -77,6 +78,7 @@ function TariffsPage() {
         queryKey: treatmentsQueryKey,
         queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
     });
+    const { map: disposalSiteByWasteType } = useDisposalSiteByWasteType();
 
     const [editingTariff, setEditingTariff] = useState<Tariff | null>(null);
     const [showForm, setShowForm] = useState(false);
@@ -155,6 +157,15 @@ function TariffsPage() {
                 },
             },
             {
+                accessorKey: 'wasteTypeId',
+                header: 'Celda de disposición',
+                cell: ({ row }) => {
+                    const id = row.original.wasteTypeId;
+                    const name = id ? (disposalSiteByWasteType.get(id)?.name ?? '—') : '—';
+                    return <span className="text-muted-foreground">{name}</span>;
+                },
+            },
+            {
                 accessorKey: 'expiresAt',
                 header: 'Vence',
                 cell: ({ row }) =>
@@ -214,7 +225,7 @@ function TariffsPage() {
                 ),
             },
         ],
-        [can, toggleStatus, vehicleTypes.data, treatments.data],
+        [can, toggleStatus, vehicleTypes.data, treatments.data, disposalSiteByWasteType],
     );
 
     return (

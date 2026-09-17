@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateTariff, Tariff, TreatmentWithWasteTypeIds } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, LandPlot } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { useDisposalSiteByWasteType } from '../../lib/disposal-sites';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { CurrencyInput } from '../CurrencyInput';
@@ -54,6 +55,8 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
         queryKey: treatmentsQueryKey,
         queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
     });
+    const { map: disposalSiteByWasteType } = useDisposalSiteByWasteType();
+    const disposalSite = form.wasteTypeId ? disposalSiteByWasteType.get(form.wasteTypeId) : undefined;
 
     const save = useMutation({
         mutationFn: async () => {
@@ -199,6 +202,19 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
                             Si se define, la tarifa solo aparece en el formulario al seleccionar este
                             tipo de residuo. Sin tipo asociado, aplica a todos.
                         </p>
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label>Celda de disposición</Label>
+                        <div className="flex items-center gap-2 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm">
+                            <LandPlot className="size-4 shrink-0 text-muted-foreground" />
+                            <span className={disposalSite ? 'text-foreground' : 'text-muted-foreground'}>
+                                {!form.wasteTypeId
+                                    ? 'Selecciona un tipo de residuo para ver su celda.'
+                                    : disposalSite
+                                      ? `${disposalSite.name}${disposalSite.active === false ? ' (inactiva)' : ''}`
+                                      : 'Sin celda parametrizada para este tipo de residuo.'}
+                            </span>
+                        </div>
                     </div>
                     <div className="grid gap-2 sm:col-span-2">
                         <Label htmlFor="tariff-treatment">Tratamiento</Label>
