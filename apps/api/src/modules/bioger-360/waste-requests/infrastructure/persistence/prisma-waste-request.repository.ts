@@ -25,18 +25,26 @@ const wasteRequestInclude = {
   assignedMember: {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
-  items: true,
+  items: {
+    include: {
+      treatment: { select: { id: true, name: true, active: true } },
+    },
+  },
 } as const;
 
+type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
+  treatment: { id: string; name: string; active: boolean } | null;
+};
+
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
-  items?: PrismaWasteRequestItem[];
+  items?: PrismaWasteRequestItemWithTreatment[];
   assignedMember?: {
     id: string;
     user: { id: string; name: string; email: string | null };
   } | null;
 };
 
-function toItem(item: PrismaWasteRequestItem) {
+function toItem(item: PrismaWasteRequestItemWithTreatment) {
   return {
     ...item,
     approximateQuantity: item.approximateQuantity.toNumber(),

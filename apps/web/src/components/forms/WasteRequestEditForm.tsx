@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient, useQueries } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
-    type CreateWasteRequest,
     type SelectableTariff,
     type WasteRequest,
     type WasteTypeCatalog,
@@ -16,7 +15,7 @@ import { Stepper, type StepperStep } from '../waste-request-wizard/Stepper';
 import { RequesterStep } from '../waste-request-wizard/steps/RequesterStep';
 import { WasteDetailStep } from '../waste-request-wizard/steps/WasteDetailStep';
 import { AuthorizationsStep } from '../waste-request-wizard/steps/AuthorizationsStep';
-import type { Catalogs } from '../waste-request-wizard/types';
+import type { Catalogs, WasteRequestWizardForm } from '../waste-request-wizard/types';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { WasteRequestEditDocuments } from './WasteRequestEditDocuments';
 import { Button } from '../ui/button';
@@ -24,6 +23,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { Skeleton } from '../ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { getWasteRequestStepErrors } from '../waste-request-wizard/waste-request-validation';
+import { applyCatalogDefaults } from '../waste-request-wizard/apply-catalog-defaults';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
 type EditStepId = 'requester' | 'documents' | 'wasteDetail' | 'authorizations';
@@ -65,7 +65,7 @@ function toISODate(d: string | Date): string {
     return typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10);
 }
 
-function mapWasteRequestToForm(wr: WasteRequest): CreateWasteRequest {
+function mapWasteRequestToForm(wr: WasteRequest): WasteRequestWizardForm {
     return {
         requesterDocumentTypeId: wr.requesterDocumentTypeId,
         requesterDocumentNumber: wr.requesterDocumentNumber,
@@ -84,6 +84,7 @@ function mapWasteRequestToForm(wr: WasteRequest): CreateWasteRequest {
             measurementUnitId: i.measurementUnitId,
             tariffId: i.tariffId,
             treatmentId: i.treatmentId,
+            treatment: i.treatment ?? null,
             disposalSiteId: i.disposalSiteId,
         })),
         requiresTransport: wr.requiresTransport,
@@ -118,7 +119,7 @@ export function WasteRequestEditForm({
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [stepIndex, setStepIndex] = useState(0);
-    const [form, setForm] = useState<CreateWasteRequest>(() =>
+    const [form, setForm] = useState<WasteRequestWizardForm>(() =>
         mapWasteRequestToForm(wasteRequest),
     );
     const [showValidation, setShowValidation] = useState(false);
@@ -217,6 +218,14 @@ export function WasteRequestEditForm({
 
     if (!catalogs) {
         return <Skeleton className="h-96 w-full" />;
+    }
+
+    const { items: itemsWithDefaults, changed: itemsChanged } = applyCatalogDefaults(
+        form.items,
+        catalogsByWasteType,
+    );
+    if (itemsChanged) {
+        setForm((prev) => ({ ...prev, items: itemsWithDefaults }));
     }
 
     const stepIds = EDIT_STEP_IDS;

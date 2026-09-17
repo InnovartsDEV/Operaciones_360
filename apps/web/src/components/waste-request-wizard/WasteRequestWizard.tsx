@@ -25,6 +25,7 @@ import { FormTemplatesPanel } from './FormTemplatesPanel';
 import { useWasteRequestWizard, emptyWasteRequestForm } from './useWasteRequestWizard';
 import { useWasteRequestPrecheck } from './useWasteRequestPrecheck';
 import { useWasteRequestDraft } from './useWasteRequestDraft';
+import { applyCatalogDefaults } from './apply-catalog-defaults';
 import type { Catalogs, WizardStepId, WizardTransport } from './types';
 
 const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
@@ -121,33 +122,10 @@ export function WasteRequestWizard({
         });
     }
 
-    let itemsChanged = false;
-    const itemsWithDefaults = form.items.map((item) => {
-        const catalog = catalogsByWasteType[item.wasteTypeId];
-        if (!catalog) return item;
-        const next = { ...item };
-        const preferredTreatmentId =
-            next.treatmentId ??
-            (catalog.treatments.length > 0 ? catalog.treatments[0].id : null);
-        if (!next.treatmentId && preferredTreatmentId) {
-            next.treatmentId = preferredTreatmentId;
-            itemsChanged = true;
-        }
-        if (!next.tariffId && preferredTreatmentId) {
-            const forTreatment = catalog.tariffs.filter(
-                (t) => t.tratamientoId === preferredTreatmentId,
-            );
-            if (forTreatment.length > 0) {
-                next.tariffId = forTreatment[0].id;
-                itemsChanged = true;
-            }
-        }
-        if (!next.disposalSiteId && catalog.disposalSite?.id) {
-            next.disposalSiteId = catalog.disposalSite.id;
-            itemsChanged = true;
-        }
-        return next;
-    });
+    const { items: itemsWithDefaults, changed: itemsChanged } = applyCatalogDefaults(
+        form.items,
+        catalogsByWasteType,
+    );
     if (itemsChanged) {
         setForm((prev) => ({ ...prev, items: itemsWithDefaults }));
     }
