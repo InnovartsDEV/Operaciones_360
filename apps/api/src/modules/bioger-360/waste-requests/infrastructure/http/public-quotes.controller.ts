@@ -8,8 +8,11 @@ import {
   Req,
   Res,
   StreamableFile,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import type { Request, Response } from 'express';
@@ -59,5 +62,15 @@ export class PublicQuotesController {
     @Req() req: RequestWithAuditContext,
   ) {
     return this.quotesService.respond(token, dto, req.auditContext);
+  }
+
+  @Post('documents')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadDocument(
+    @Param('token') token: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('documentKind') documentKind?: string,
+  ) {
+    return this.quotesService.uploadDocument(token, documentKind, file);
   }
 }

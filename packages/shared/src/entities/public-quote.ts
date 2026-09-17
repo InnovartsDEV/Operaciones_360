@@ -5,6 +5,13 @@ export type PublicQuoteDocument = {
     id: string;
     name: string;
     mimeType: string;
+    documentKind: string;
+};
+
+export type PublicQuoteRequiredDocument = {
+    code: string;
+    name: string;
+    maxFiles: number;
 };
 
 export type PublicQuote = {
@@ -18,4 +25,7 @@ export type PublicQuote = {
     expiresAt: string;
     respondedAt: string | null;
     documents: PublicQuoteDocument[];
+    quoteDocumentCatalog: PublicQuoteRequiredDocument[];
+    uploadedQuoteDocuments: PublicQuoteDocument[];
+    missingQuoteDocumentCodes: string[];
 };

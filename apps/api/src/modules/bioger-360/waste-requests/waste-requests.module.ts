@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ClientsModule } from '../clients/clients.module';
@@ -34,12 +34,13 @@ import { FolioService } from './application/folio.service';
 import { WASTE_REQUEST_REPOSITORY } from './domain/ports/waste-request.repository.port';
 import { WASTE_REQUEST_DOCUMENT_REPOSITORY } from './domain/ports/waste-request-document.repository.port';
 import { CARTERA_CHECK_PORT } from './domain/ports/cartera-check.port';
+import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-revalidation.port';
 import { ClientPortalProvisioningModule } from '../client-portal/client-portal-provisioning.module';
 
 @Module({
   imports: [
     ClientsModule,
-    SiesaModule,
+    forwardRef(() => SiesaModule),
     TariffsModule,
     TreatmentsModule,
     OrganizationsModule,
@@ -84,11 +85,16 @@ import { ClientPortalProvisioningModule } from '../client-portal/client-portal-p
       useClass: PrismaWasteRequestDocumentRepository,
     },
     { provide: CARTERA_CHECK_PORT, useClass: LocalCarteraCheckAdapter },
+    {
+      provide: WASTE_REQUEST_REVALIDATION_PORT,
+      useExisting: WasteRequestsService,
+    },
   ],
   exports: [
     WasteRequestsService,
     WasteRequestDocumentsService,
     WasteRequestCatalogsService,
+    WASTE_REQUEST_REVALIDATION_PORT,
   ],
 })
 export class WasteRequestsModule {}

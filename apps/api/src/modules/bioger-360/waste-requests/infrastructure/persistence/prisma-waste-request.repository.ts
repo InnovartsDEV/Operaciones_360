@@ -136,6 +136,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               creditStudyAuthorized: data.creditStudyAuthorized,
               clientId: data.clientId,
               carteraHasOverdue: data.carteraHasOverdue,
+              carteraCheckFailed: data.carteraCheckFailed,
               carteraCheckedAt: data.carteraCheckedAt,
               assignedMemberId: data.assignedMemberId ?? null,
               items: {
@@ -186,9 +187,23 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: true }
         : query.status === 'PROGRAMADA'
           ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: false }
-          : query.status
-            ? { status: query.status }
-            : {}),
+          : query.status === 'PENDIENTE_VALIDACION_CREACION'
+            ? {
+                status: 'BLOQUEADA' as const,
+                clientId: null,
+                carteraCheckFailed: { not: true },
+              }
+            : query.status === 'BLOQUEADA'
+              ? {
+                  status: 'BLOQUEADA' as const,
+                  OR: [
+                    { clientId: { not: null } },
+                    { carteraCheckFailed: true },
+                  ],
+                }
+              : query.status
+                ? { status: query.status }
+                : {}),
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.search
         ? {
@@ -326,6 +341,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ...(data.clientId !== undefined ? { clientId: data.clientId } : {}),
         ...(data.carteraHasOverdue !== undefined
           ? { carteraHasOverdue: data.carteraHasOverdue }
+          : {}),
+        ...(data.carteraCheckFailed !== undefined
+          ? { carteraCheckFailed: data.carteraCheckFailed }
           : {}),
         ...(data.carteraCheckedAt !== undefined
           ? { carteraCheckedAt: data.carteraCheckedAt }

@@ -152,6 +152,7 @@ export function WasteRequestEditForm({
                       vehicleType: vehicleType.data,
                       pickupFrequency: pickupFrequency.data,
                       requiredDocument: requiredDocument.data,
+                      requiredQuoteDocument: [],
                       formTemplate: formTemplate.data,
                       dataPolicy: dataPolicy.data,
                       approvalDocument: approvalDocument.data,

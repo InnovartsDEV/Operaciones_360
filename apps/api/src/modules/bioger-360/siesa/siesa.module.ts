@@ -1,8 +1,9 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import { ClientsModule } from '../clients/clients.module';
+import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
 import { SiesaController } from './infrastructure/http/siesa.controller';
 import { SiesaConfigService } from './infrastructure/http/siesa-config.service';
 import { SiesaHttpClientAdapter } from './infrastructure/http/siesa-http-client.adapter';
@@ -25,6 +26,7 @@ import { SIESA_ACCOUNT_STATEMENT_GATEWAY } from './domain/ports/siesa-account-st
       httpsAgent: new https.Agent({ keepAlive: true }),
     }),
     ClientsModule,
+    forwardRef(() => WasteRequestsModule),
   ],
   controllers: [SiesaController],
   providers: [

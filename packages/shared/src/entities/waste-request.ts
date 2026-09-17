@@ -66,6 +66,7 @@ export type WasteRequest = {
     items: WasteRequestItem[];
     tariffValue: number | null;
     carteraHasOverdue: boolean | null;
+    carteraCheckFailed: boolean | null;
     carteraCheckedAt: string | null;
     carteraOverdueApproved: boolean;
     assignedMemberId: string | null;

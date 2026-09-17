@@ -986,6 +986,8 @@ function WasteRequestsTable({
                     <WasteRequestStatusBadge
                         status={row.original.status}
                         pendienteDeProgramacion={row.original.pendienteDeProgramacion}
+                        clientId={row.original.clientId}
+                        carteraCheckFailed={row.original.carteraCheckFailed}
                     />
                 ),
             },
@@ -1327,6 +1329,8 @@ function WasteRequestDetail({
                         <WasteRequestStatusBadge
                             status={wasteRequest.status}
                             pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                            clientId={wasteRequest.clientId}
+                            carteraCheckFailed={wasteRequest.carteraCheckFailed}
                         />
                         <WasteRequestFlags
                             wasteRequest={wasteRequest}

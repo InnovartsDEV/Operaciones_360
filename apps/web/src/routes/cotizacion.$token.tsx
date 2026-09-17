@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PublicQuote } from '@repo/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PublicQuote, WasteRequestDocument } from '@repo/shared';
 import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
-import { AlertCircle, CheckCircle2, Eye } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, FileCheck2, FileUp } from 'lucide-react';
+import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { portalCurrency, portalDate } from '../lib/portal';
 import { useApplyBrandingValue } from '../lib/org-branding';
@@ -23,6 +24,112 @@ function documentDownloadUrl(token: string, documentId: string): string {
     return `${import.meta.env.VITE_API_URL}/api/public/quotes/${token}/documents/${documentId}`;
 }
 
+function QuoteDocumentUploader({
+    token,
+    quote,
+    onUploaded,
+}: {
+    token: string;
+    quote: PublicQuote;
+    onUploaded: () => void;
+}) {
+    const [pendingCode, setPendingCode] = useState<string | null>(null);
+
+    const upload = useMutation({
+        mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) => {
+            const formData = new FormData();
+            formData.append('documentKind', documentKind);
+            formData.append('file', file);
+            return apiClient.postForm<WasteRequestDocument>(
+                `/api/public/quotes/${token}/documents`,
+                formData,
+            );
+        },
+        onMutate: ({ documentKind }) => setPendingCode(documentKind),
+        onError: (error) =>
+            toast.error((error as ApiError).message ?? 'No se pudo cargar el documento.'),
+        onSuccess: () => onUploaded(),
+        onSettled: () => setPendingCode(null),
+    });
+
+    if (quote.quoteDocumentCatalog.length === 0) return null;
+
+    const uploadedByCode = new Map(
+        quote.uploadedQuoteDocuments.map((doc) => [doc.documentKind, doc]),
+    );
+
+    return (
+        <>
+            <Separator />
+            <div className="flex flex-col gap-2">
+                <p className="text-xs uppercase text-muted-foreground">
+                    Documentos para autorizar
+                </p>
+                {quote.quoteDocumentCatalog.map((doc) => {
+                    const uploaded = uploadedByCode.get(doc.code);
+                    const inputId = `quote-doc-${doc.code}`;
+                    return (
+                        <div
+                            key={doc.code}
+                            className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
+                                uploaded ? 'border-primary/30 bg-primary/5' : 'border-border'
+                            }`}
+                        >
+                            <div className="flex min-w-0 items-center gap-3">
+                                <div
+                                    className={`flex size-9 shrink-0 items-center justify-center rounded-md ${
+                                        uploaded
+                                            ? 'bg-primary/10 text-primary'
+                                            : 'bg-muted text-muted-foreground'
+                                    }`}
+                                >
+                                    {uploaded ? (
+                                        <FileCheck2 className="size-4" />
+                                    ) : (
+                                        <FileUp className="size-4" />
+                                    )}
+                                </div>
+                                <div className="flex min-w-0 flex-col gap-0.5">
+                                    <span className="truncate text-sm font-medium text-foreground">
+                                        {doc.name}
+                                    </span>
+                                    {uploaded && (
+                                        <span className="truncate text-xs text-muted-foreground">
+                                            {uploaded.name}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                            <label
+                                htmlFor={inputId}
+                                className="cursor-pointer text-sm font-medium text-primary underline-offset-2 hover:underline"
+                            >
+                                {pendingCode === doc.code
+                                    ? 'Cargando…'
+                                    : uploaded
+                                      ? 'Reemplazar'
+                                      : 'Cargar'}
+                                <input
+                                    id={inputId}
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                    className="hidden"
+                                    disabled={upload.isPending}
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = '';
+                                        if (file) upload.mutate({ documentKind: doc.code, file });
+                                    }}
+                                />
+                            </label>
+                        </div>
+                    );
+                })}
+            </div>
+        </>
+    );
+}
+
 function PublicQuotePage() {
     const { token } = Route.useParams();
     const queryClient = useQueryClient();
@@ -40,7 +147,9 @@ function PublicQuotePage() {
     const [decisionDialog, setDecisionDialog] = useState<'ACEPTADA_CLIENTE' | 'RECHAZADA_CLIENTE' | null>(null);
 
     const viewingDocument = quote.data?.documents.find((doc) => doc.id === viewingDocumentId) ?? null;
-    const canDecide = quote.data?.status === 'COTIZADA' && !quote.data.respondedAt;
+    const canRespond = quote.data?.status === 'COTIZADA' && !quote.data.respondedAt;
+    const missingQuoteDocumentCodes = quote.data?.missingQuoteDocumentCodes ?? [];
+    const canAccept = canRespond && missingQuoteDocumentCodes.length === 0;
 
     return (
         <div className="flex min-h-svh flex-col items-center bg-background px-4 py-8 sm:py-12">
@@ -117,11 +226,32 @@ function PublicQuotePage() {
                                 </>
                             )}
 
+                            {canRespond && (
+                                <QuoteDocumentUploader
+                                    token={token}
+                                    quote={quote.data}
+                                    onUploaded={() => void queryClient.invalidateQueries({ queryKey })}
+                                />
+                            )}
+
                             <Separator />
 
-                            {canDecide && (
+                            {canRespond && missingQuoteDocumentCodes.length > 0 && (
+                                <Alert variant="warning">
+                                    <AlertCircle />
+                                    <AlertDescription>
+                                        Carga todos los documentos requeridos para poder autorizar la
+                                        cotización. Aún puedes rechazarla sin cargarlos.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
+                            {canRespond && (
                                 <div className="flex gap-2">
-                                    <Button onClick={() => setDecisionDialog('ACEPTADA_CLIENTE')}>
+                                    <Button
+                                        disabled={!canAccept}
+                                        onClick={() => setDecisionDialog('ACEPTADA_CLIENTE')}
+                                    >
                                         Aceptar cotización
                                     </Button>
                                     <Button
@@ -133,7 +263,7 @@ function PublicQuotePage() {
                                 </div>
                             )}
 
-                            {!canDecide && quote.data.respondedAt && (
+                            {!canRespond && quote.data.respondedAt && (
                                 <Alert>
                                     <CheckCircle2 />
                                     <AlertDescription>
@@ -143,7 +273,7 @@ function PublicQuotePage() {
                                 </Alert>
                             )}
 
-                            {!canDecide && !quote.data.respondedAt && (
+                            {!canRespond && !quote.data.respondedAt && (
                                 <Alert>
                                     <AlertCircle />
                                     <AlertDescription>

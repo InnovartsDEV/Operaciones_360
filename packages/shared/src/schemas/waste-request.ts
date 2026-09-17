@@ -63,11 +63,15 @@ export const WASTE_REQUEST_STATUS_VARIANT: Record<WasteRequestStatus, WasteReque
     RECHAZADA: 'destructive',
 };
 
-export type WasteRequestDisplayStatus = WasteRequestStatus | 'PENDIENTE_PROGRAMACION';
+export type WasteRequestDisplayStatus =
+    | WasteRequestStatus
+    | 'PENDIENTE_PROGRAMACION'
+    | 'PENDIENTE_VALIDACION_CREACION';
 
 export const WASTE_REQUEST_DISPLAY_STATUSES: WasteRequestDisplayStatus[] = [
     'PENDIENTE',
     'BLOQUEADA',
+    'PENDIENTE_VALIDACION_CREACION',
     'PENDIENTE_COTIZACION',
     'COTIZADA',
     'PENDIENTE_PROGRAMACION',
@@ -79,9 +83,18 @@ export const WASTE_REQUEST_DISPLAY_STATUSES: WasteRequestDisplayStatus[] = [
 export function resolveWasteRequestDisplayStatus(wasteRequest: {
     status: WasteRequestStatus;
     pendienteDeProgramacion?: boolean | null;
+    clientId?: string | null;
+    carteraCheckFailed?: boolean | null;
 }): WasteRequestDisplayStatus {
     if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
         return 'PENDIENTE_PROGRAMACION';
+    }
+    if (
+        wasteRequest.status === 'BLOQUEADA' &&
+        wasteRequest.clientId === null &&
+        !wasteRequest.carteraCheckFailed
+    ) {
+        return 'PENDIENTE_VALIDACION_CREACION';
     }
     return wasteRequest.status;
 }
@@ -90,6 +103,7 @@ export const WASTE_REQUEST_DISPLAY_STATUS_LABEL: Record<WasteRequestDisplayStatu
     ...WASTE_REQUEST_STATUS_LABEL,
     PROGRAMADA: 'Programada',
     PENDIENTE_PROGRAMACION: 'Pendiente de programación',
+    PENDIENTE_VALIDACION_CREACION: 'Pendiente de validación y creación',
 };
 
 export type WasteRequestStatusTone =
@@ -106,6 +120,7 @@ export const WASTE_REQUEST_STATUS_TONE: Record<WasteRequestDisplayStatus, WasteR
     BLOQUEADA: 'red',
     RECHAZADA: 'rose',
     PENDIENTE: 'yellow',
+    PENDIENTE_VALIDACION_CREACION: 'amber',
     PENDIENTE_COTIZACION: 'amber',
     COTIZADA: 'sky',
     PENDIENTE_PROGRAMACION: 'orange',

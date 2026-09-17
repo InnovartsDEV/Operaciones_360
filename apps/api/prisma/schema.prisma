@@ -614,6 +614,7 @@ model WasteRequest {
   client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
 
   carteraHasOverdue      Boolean?  @map("cartera_has_overdue")
+  carteraCheckFailed     Boolean?  @map("cartera_check_failed")
   carteraCheckedAt       DateTime? @map("cartera_checked_at")
   carteraOverdueApproved Boolean   @default(false) @map("cartera_overdue_approved")
 

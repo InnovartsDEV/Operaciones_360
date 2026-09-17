@@ -5,6 +5,7 @@ export const WASTE_REQUEST_CATALOG_CODES = {
     vehicleType: 'TIPO_VEHICULO',
     pickupFrequency: 'FRECUENCIA_RECOLECCION',
     requiredDocument: 'DOCUMENTO_REQUERIDO',
+    requiredQuoteDocument: 'DOCUMENTO_REQUERIDO_COTIZACION',
     formTemplate: 'FORMATO_DESCARGABLE',
     dataPolicy: 'POLITICA_DATOS',
     approvalDocument: 'DOCUMENTO_APROBACION',

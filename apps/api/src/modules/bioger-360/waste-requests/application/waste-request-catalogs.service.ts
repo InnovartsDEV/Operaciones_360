@@ -120,4 +120,31 @@ export class WasteRequestCatalogsService {
     const value = Number(attributes?.maxFiles);
     return Number.isInteger(value) && value > 0 ? value : 1;
   }
+
+  requiredQuoteDocumentCodes(catalogs: WasteRequestCatalogs): string[] {
+    return catalogs.requiredQuoteDocument.map((p) => p.code);
+  }
+
+  assertQuoteDocumentKind(
+    catalogs: WasteRequestCatalogs,
+    documentKind: string,
+  ): void {
+    const codes = this.requiredQuoteDocumentCodes(catalogs);
+    if (!codes.includes(documentKind)) {
+      throw new NotFoundException(
+        `Tipo de documento no válido: ${documentKind}`,
+      );
+    }
+  }
+
+  quoteDocumentMaxFiles(
+    catalogs: WasteRequestCatalogs,
+    documentKind: string,
+  ): number {
+    const attributes = catalogs.requiredQuoteDocument.find(
+      (p) => p.code === documentKind,
+    )?.attributes as { maxFiles?: unknown } | undefined;
+    const value = Number(attributes?.maxFiles);
+    return Number.isInteger(value) && value > 0 ? value : 1;
+  }
 }

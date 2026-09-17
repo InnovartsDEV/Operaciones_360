@@ -1,13 +1,22 @@
 import { createHash } from 'crypto';
+import { unlink } from 'fs/promises';
 import {
   BadRequestException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { parseBranding, type PublicQuote, type PublicQuoteRespond } from '@repo/shared';
+import {
+  parseBranding,
+  type PublicQuote,
+  type PublicQuoteRespond,
+} from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { FileStorageService } from '../../../../common/storage/file-storage.service';
+import { safeFileName } from '../../../../common/http/content-disposition';
+import {
+  ALLOWED_QUOTE_DOCUMENT_MIME_TYPES,
+  FileStorageService,
+} from '../../../../common/storage/file-storage.service';
 import type { AuditContext } from '../../../../common/middleware/request-context.types';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 import {
@@ -16,6 +25,7 @@ import {
 } from '../domain/ports/waste-request-document.repository.port';
 import type { WasteRequestDocument } from '../domain/entities/waste-request-document.entity';
 import { WasteRequestsService } from './waste-requests.service';
+import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
 
 const QUOTE_DOCUMENT_KIND = 'COTIZACION';
 
@@ -26,6 +36,7 @@ export class PublicQuotesService {
     private readonly fileStorage: FileStorageService,
     private readonly auditLog: AuditLogService,
     private readonly wasteRequestsService: WasteRequestsService,
+    private readonly catalogsService: WasteRequestCatalogsService,
     @Inject(WASTE_REQUEST_DOCUMENT_REPOSITORY)
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
   ) {}
@@ -54,6 +65,16 @@ export class PublicQuotesService {
     return documents.filter((doc) => doc.documentKind === QUOTE_DOCUMENT_KIND);
   }
 
+  private async uploadedQuoteAuthDocuments(
+    wasteRequestId: string,
+    requiredCodes: string[],
+  ): Promise<WasteRequestDocument[]> {
+    if (requiredCodes.length === 0) return [];
+    const documents =
+      await this.documentRepository.findByWasteRequest(wasteRequestId);
+    return documents.filter((doc) => requiredCodes.includes(doc.documentKind));
+  }
+
   private documentsHash(documents: WasteRequestDocument[]): string {
     const fingerprint = documents
       .map((doc) => `${doc.id}:${doc.storagePath}:${doc.sizeBytes}`)
@@ -78,6 +99,22 @@ export class PublicQuotesService {
   ): Promise<PublicQuote> {
     const wasteRequest = await this.requireUsable(token);
     const documents = await this.quoteDocuments(wasteRequest.id);
+
+    const catalogs = await this.catalogsService.forOrganization(
+      wasteRequest.organizationId,
+    );
+    const requiredQuoteDocumentCodes =
+      this.catalogsService.requiredQuoteDocumentCodes(catalogs);
+    const uploadedQuoteDocuments = await this.uploadedQuoteAuthDocuments(
+      wasteRequest.id,
+      requiredQuoteDocumentCodes,
+    );
+    const uploadedQuoteDocumentKinds = new Set(
+      uploadedQuoteDocuments.map((doc) => doc.documentKind),
+    );
+    const missingQuoteDocumentCodes = requiredQuoteDocumentCodes.filter(
+      (code) => !uploadedQuoteDocumentKinds.has(code),
+    );
 
     await this.auditLog.record({
       action: 'quote.viewed',
@@ -116,24 +153,106 @@ export class PublicQuotesService {
         id: doc.id,
         name: doc.originalName,
         mimeType: doc.mimeType,
+        documentKind: doc.documentKind,
       })),
+      quoteDocumentCatalog: catalogs.requiredQuoteDocument.map((p) => ({
+        code: p.code,
+        name: p.name,
+        maxFiles: this.catalogsService.quoteDocumentMaxFiles(catalogs, p.code),
+      })),
+      uploadedQuoteDocuments: uploadedQuoteDocuments.map((doc) => ({
+        id: doc.id,
+        name: doc.originalName,
+        mimeType: doc.mimeType,
+        documentKind: doc.documentKind,
+      })),
+      missingQuoteDocumentCodes,
     };
   }
 
   async downloadDocument(token: string, documentId: string) {
     const wasteRequest = await this.requireUsable(token);
     const document = await this.documentRepository.findById(documentId);
-    if (
-      !document ||
-      document.wasteRequestId !== wasteRequest.id ||
-      document.documentKind !== QUOTE_DOCUMENT_KIND
-    ) {
+    if (!document || document.wasteRequestId !== wasteRequest.id) {
       throw new NotFoundException('Documento no encontrado.');
+    }
+    if (document.documentKind !== QUOTE_DOCUMENT_KIND) {
+      const catalogs = await this.catalogsService.forOrganization(
+        wasteRequest.organizationId,
+      );
+      const requiredQuoteDocumentCodes =
+        this.catalogsService.requiredQuoteDocumentCodes(catalogs);
+      if (!requiredQuoteDocumentCodes.includes(document.documentKind)) {
+        throw new NotFoundException('Documento no encontrado.');
+      }
     }
     return {
       document,
       absolutePath: this.fileStorage.resolvePath(document.storagePath),
     };
+  }
+
+  async uploadDocument(
+    token: string,
+    documentKind: string | undefined,
+    file: Express.Multer.File | undefined,
+  ): Promise<WasteRequestDocument> {
+    if (!file) {
+      throw new BadRequestException('Debe adjuntar un archivo.');
+    }
+    const wasteRequest = await this.requireUsable(token);
+
+    try {
+      if (wasteRequest.status !== 'COTIZADA') {
+        throw new BadRequestException(
+          'Solo se pueden adjuntar documentos mientras la cotización está pendiente de respuesta.',
+        );
+      }
+      if (wasteRequest.quoteRespondedAt) {
+        throw new BadRequestException(
+          'Ya se registró una respuesta para esta cotización.',
+        );
+      }
+      if (!documentKind?.trim()) {
+        throw new BadRequestException('documentKind es obligatorio.');
+      }
+      const catalogs = await this.catalogsService.forOrganization(
+        wasteRequest.organizationId,
+      );
+      this.catalogsService.assertQuoteDocumentKind(catalogs, documentKind);
+      if (!ALLOWED_QUOTE_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
+        throw new BadRequestException(
+          `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG, PNG, Word o Excel.`,
+        );
+      }
+      const existing = await this.documentRepository.findByWasteRequest(
+        wasteRequest.id,
+      );
+      const existingOfKind = existing.filter(
+        (doc) => doc.documentKind === documentKind,
+      );
+      const maxFiles = this.catalogsService.quoteDocumentMaxFiles(
+        catalogs,
+        documentKind,
+      );
+      if (existingOfKind.length >= maxFiles) {
+        throw new BadRequestException(
+          `Ya alcanzaste el máximo de ${maxFiles} documentos para este tipo. Elimina uno para cargar otro.`,
+        );
+      }
+    } catch (error) {
+      await unlink(file.path).catch(() => undefined);
+      throw error;
+    }
+
+    return this.documentRepository.create({
+      wasteRequestId: wasteRequest.id,
+      documentKind,
+      originalName: safeFileName(file.originalname),
+      storagePath: file.filename,
+      mimeType: file.mimetype,
+      sizeBytes: file.size,
+    });
   }
 
   async respond(
@@ -155,6 +274,29 @@ export class PublicQuotesService {
       throw new BadRequestException(
         'El correo no coincide con el registrado en la solicitud.',
       );
+    }
+
+    if (dto.decision === 'ACEPTADA_CLIENTE') {
+      const catalogs = await this.catalogsService.forOrganization(
+        wasteRequest.organizationId,
+      );
+      const requiredQuoteDocumentCodes =
+        this.catalogsService.requiredQuoteDocumentCodes(catalogs);
+      const uploadedQuoteDocuments = await this.uploadedQuoteAuthDocuments(
+        wasteRequest.id,
+        requiredQuoteDocumentCodes,
+      );
+      const uploadedQuoteDocumentKinds = new Set(
+        uploadedQuoteDocuments.map((doc) => doc.documentKind),
+      );
+      const missingQuoteDocumentCodes = requiredQuoteDocumentCodes.filter(
+        (code) => !uploadedQuoteDocumentKinds.has(code),
+      );
+      if (missingQuoteDocumentCodes.length > 0) {
+        throw new BadRequestException(
+          'Debe adjuntar todos los documentos requeridos antes de autorizar la cotización.',
+        );
+      }
     }
 
     const domainWasteRequest = await this.wasteRequestsService.findOne(

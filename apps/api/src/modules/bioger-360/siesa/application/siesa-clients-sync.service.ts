@@ -5,6 +5,7 @@ import {
   type CreateClient,
   type UpdateClient,
 } from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
@@ -17,6 +18,10 @@ import {
 } from '../domain/ports/siesa-clients-gateway.port';
 import { SiesaConfigService } from '../infrastructure/http/siesa-config.service';
 import { SiesaSyncHealthService } from './siesa-sync-health.service';
+import {
+  WASTE_REQUEST_REVALIDATION_PORT,
+  type WasteRequestRevalidationPort,
+} from '../../waste-requests/domain/ports/waste-request-revalidation.port';
 
 type SiesaClientFields = {
   code: string;
@@ -49,6 +54,9 @@ export class SiesaClientsSyncService {
     private readonly clientRepository: ClientRepositoryPort,
     private readonly siesaConfig: SiesaConfigService,
     private readonly siesaSyncHealth: SiesaSyncHealthService,
+    private readonly prisma: PrismaService,
+    @Inject(WASTE_REQUEST_REVALIDATION_PORT)
+    private readonly wasteRequestRevalidation: WasteRequestRevalidationPort,
   ) {}
 
   async pullClients(organizationId: string): Promise<Client[]> {
@@ -76,7 +84,46 @@ export class SiesaClientsSyncService {
         );
       }
     }
+    await this.revalidateBlockedNewClientRequests(organizationId, clients);
     return clients;
+  }
+
+  private async revalidateBlockedNewClientRequests(
+    organizationId: string,
+    syncedClients: Client[],
+  ): Promise<void> {
+    const documentNumbers = syncedClients
+      .map((client) => client.documentNumber)
+      .filter((documentNumber): documentNumber is string => !!documentNumber);
+    if (documentNumbers.length === 0) return;
+
+    const blockedRequests = await this.prisma.wasteRequest.findMany({
+      where: {
+        organizationId,
+        status: 'BLOQUEADA',
+        clientId: null,
+        deletedAt: null,
+        requesterDocumentNumber: { in: documentNumbers },
+      },
+      select: { id: true },
+    });
+
+    for (const wasteRequest of blockedRequests) {
+      try {
+        await this.wasteRequestRevalidation.revalidateClient(
+          wasteRequest.id,
+          organizationId,
+          null,
+          'siesa-sync',
+        );
+      } catch (error) {
+        this.logger.warn(
+          `No se pudo revalidar la solicitud ${wasteRequest.id} tras sincronizar clientes de Siesa: ${
+            error instanceof Error ? error.message : 'error desconocido'
+          }`,
+        );
+      }
+    }
   }
 
   private async upsertFromSiesa(

@@ -56,6 +56,7 @@ export interface WasteRequest {
   items: WasteRequestItem[];
   tariffValue: number | null;
   carteraHasOverdue: boolean | null;
+  carteraCheckFailed: boolean | null;
   carteraCheckedAt: Date | null;
   carteraOverdueApproved: boolean;
   assignedMemberId: string | null;

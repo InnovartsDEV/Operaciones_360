@@ -387,6 +387,7 @@ export class WasteRequestsService {
       tripsCount,
       items,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
+      carteraCheckFailed: cartera.checkFailed,
       carteraCheckedAt: new Date(),
       draftId,
       assignedMemberId,
@@ -787,6 +788,7 @@ export class WasteRequestsService {
     id: string,
     organizationId: string,
     actorUserId: string | null,
+    source: 'manual' | 'siesa-sync' = 'manual',
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
     if (wasteRequest.status !== 'BLOQUEADA' || wasteRequest.clientId !== null) {
@@ -809,11 +811,12 @@ export class WasteRequestsService {
       status: newStatus,
       clientId: cartera.clientId,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
+      carteraCheckFailed: cartera.checkFailed,
       carteraCheckedAt: new Date(),
       statusReason:
         newStatus === 'BLOQUEADA'
-          ? `${this.resolveCreationStatusReason(cartera)} (revalidación manual)`
-          : 'Cliente validado (revalidación manual).',
+          ? `${this.resolveCreationStatusReason(cartera)} (revalidación ${source === 'siesa-sync' ? 'automática tras sincronización con Siesa' : 'manual'})`
+          : `Cliente validado (revalidación ${source === 'siesa-sync' ? 'automática tras sincronización con Siesa' : 'manual'}).`,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
