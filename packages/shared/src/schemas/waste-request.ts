@@ -10,7 +10,7 @@ export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>
 export const wasteRequestPaymentTermsSchema = z.enum(['CONTADO', 'CREDITO']);
 export type WasteRequestPaymentTermsInput = z.infer<typeof wasteRequestPaymentTermsSchema>;
 
-export const wasteRequestContractTypeSchema = z.enum(['PUBLIC', 'PRIVATE']);
+export const wasteRequestContractTypeSchema = z.enum(['PUBLIC', 'PRIVATE', 'MIXTO']);
 export type WasteRequestContractTypeInput = z.infer<typeof wasteRequestContractTypeSchema>;
 
 export const wasteRequestStatusSchema = z.enum([
@@ -325,7 +325,7 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['contractType'],
-                message: 'Selecciona el tipo de contratación (pública o privada).',
+                message: 'Selecciona el tipo de recurso (público, privado o ambos).',
             });
         }
         if (!data.wasteGeneratorName?.trim()) {

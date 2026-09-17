@@ -3,7 +3,7 @@ import type { Treatment } from './treatment';
 
 export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
 
-export type WasteRequestContractType = 'PUBLIC' | 'PRIVATE';
+export type WasteRequestContractType = 'PUBLIC' | 'PRIVATE' | 'MIXTO';
 
 export type WasteRequestPaymentTerms = 'CONTADO' | 'CREDITO';
 

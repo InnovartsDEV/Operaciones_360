@@ -218,7 +218,7 @@ export const RequesterStep = memo(function RequesterStep({
                 )}
             </WizardSection>
 
-            <WizardSection title="Tipo de contratación" hint="Selecciona el tipo de contratación.">
+            <WizardSection title="Tipo de recursos" hint="Selecciona el tipo de recursos que deseas utilizar.">
                 <div className="flex flex-col gap-2">
                     <label
                         htmlFor="wrw-contract-public"
@@ -230,13 +230,16 @@ export const RequesterStep = memo(function RequesterStep({
                             onCheckedChange={(checked) =>
                                 setForm({
                                     ...form,
-                                    contractType: checked ? 'PUBLIC' : null,
+                                    contractType: checked === true ? 'PUBLIC' : null,
                                 })
                             }
                         />
                         <div className="flex flex-col gap-0.5">
                             <span className="text-sm font-medium text-foreground">
-                                Contratación pública
+                                Recursos públicos
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Aplica si cuentas con un contrato público con la empresa que genera los residuos.
                             </span>
                         </div>
                     </label>
@@ -250,13 +253,39 @@ export const RequesterStep = memo(function RequesterStep({
                             onCheckedChange={(checked) =>
                                 setForm({
                                     ...form,
-                                    contractType: checked ? 'PRIVATE' : null,
+                                    contractType: checked === true ? 'PRIVATE' : null,
                                 })
                             }
                         />
                         <div className="flex flex-col gap-0.5">
                             <span className="text-sm font-medium text-foreground">
-                                Contratación privada
+                                Recursos privados
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Aplica si cuentas con un contrato privado con la empresa que genera los residuos.
+                            </span>
+                        </div>
+                    </label>
+                    <label
+                        htmlFor="wrw-contract-mixed"
+                        className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+                    >
+                        <Checkbox
+                            id="wrw-contract-mixed"
+                            checked={form.contractType === 'MIXTO'}
+                            onCheckedChange={(checked) =>
+                                setForm({
+                                    ...form,
+                                    contractType: checked === true ? 'MIXTO' : null,
+                                })
+                            }
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                                Recursos mixtos
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Aplica si cuentas con contrato público y privado con la empresa que genera los residuos.
                             </span>
                         </div>
                     </label>
