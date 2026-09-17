@@ -10,6 +10,11 @@ export const searchUsersSchema = z.object({
 });
 export type SearchUsers = z.infer<typeof searchUsersSchema>;
 
+export const listMembersSchema = z.object({
+    role: z.string().min(1).max(100).optional(),
+});
+export type ListMembers = z.infer<typeof listMembersSchema>;
+
 export const createMemberSchema = z.object({
     userId: z.string().min(1),
     role: z.string().min(1),

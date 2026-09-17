@@ -82,3 +82,11 @@ export const memberPermissions = {
     formSubmission: ['create', 'read'],
     reports: [],
 } as const;
+
+export const comercialPermissions = {
+    wasteRequest: ['create', 'read', 'update', 'export', 'validateClient', 'decideCartera', 'assignMember', 'manageDocuments'],
+    client: ['create', 'update', 'invitePortal'],
+    treatment: ['read'],
+    formSubmission: ['create', 'read'],
+    reports: ['read'],
+} as const;

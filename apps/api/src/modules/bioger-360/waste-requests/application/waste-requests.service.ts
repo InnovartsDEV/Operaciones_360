@@ -17,6 +17,7 @@ import {
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
+  resolveGrantedPermissions,
   type AssignWasteRequestMember,
   type CarteraDecision,
   type ClientRespondWasteRequest,
@@ -52,6 +53,7 @@ import {
   type ClientPortalProvisioningPort,
 } from '../domain/ports/client-portal-provisioning.port';
 import { toCsv } from '../../../../common/csv/to-csv';
+import { getEffectiveRoles } from '../../../../lib/role-permissions';
 import {
   WasteRequestCatalogsService,
   type WasteRequestCatalogs,
@@ -1129,6 +1131,24 @@ export class WasteRequestsService {
       if (!member || member.organizationId !== organizationId) {
         throw new BadRequestException(
           'El miembro asignado no pertenece a esta organización.',
+        );
+      }
+
+      const customRoles = await this.prisma.organizationRole.findMany({
+        where: { organizationId },
+      });
+      const effectiveRoles = await getEffectiveRoles(
+        this.prisma,
+        organizationId,
+        customRoles,
+      );
+      const granted = resolveGrantedPermissions(effectiveRoles, member.role);
+      if (
+        !granted.has('wasteRequest:assignMember') &&
+        !granted.has('wasteRequest:read')
+      ) {
+        throw new BadRequestException(
+          'El miembro asignado no tiene permisos para gestionar solicitudes.',
         );
       }
     }

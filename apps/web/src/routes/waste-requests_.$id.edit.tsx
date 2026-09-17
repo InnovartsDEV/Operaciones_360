@@ -29,7 +29,8 @@ function EditWasteRequestPage() {
     });
 
     const canEdit =
-        !!wasteRequest && (role === 'admin' || wasteRequest.assignedMember?.id === memberId);
+        !!wasteRequest &&
+        ((role?.split(',').includes('admin') ?? false) || wasteRequest.assignedMember?.id === memberId);
 
     return (
         <AppLayout

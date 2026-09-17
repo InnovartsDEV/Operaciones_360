@@ -8,6 +8,7 @@ import type { MailPort } from '../modules/mail/domain/ports/mail.port';
 import {
   ac,
   adminRole,
+  comercialRole,
   memberRole,
   globalAc,
   superadminRole,
@@ -270,7 +271,7 @@ export function createAuth(
       }),
       organization({
         ac,
-        roles: { admin: adminRole, member: memberRole },
+        roles: { admin: adminRole, member: memberRole, comercial: comercialRole },
         creatorRole: 'admin',
         dynamicAccessControl: { enabled: true },
         requireEmailVerificationOnInvitation: false,
@@ -288,7 +289,7 @@ export function createAuth(
     ],
   });
 
-  // Roles admin/member son de código (adminRole/memberRole), sin fila en
+  // Roles admin/member/comercial son de código, sin fila en
   // organizationRole, así que el merge aditivo nativo de better-auth no
   // puede reflejar overrides de permisos por organización (solo puede
   // sumar, nunca quitar). Si una org tiene overrides, resolvemos el check

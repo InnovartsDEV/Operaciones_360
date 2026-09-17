@@ -272,8 +272,8 @@ function WasteRequestsPage() {
     });
 
     const membersQuery = useQuery({
-        queryKey: ['members'],
-        queryFn: () => apiClient.get<Member[]>('/api/members'),
+        queryKey: ['members', { role: 'comercial' }],
+        queryFn: () => apiClient.get<Member[]>('/api/members?role=comercial'),
     });
 
     const treatmentsQuery = useQuery({
@@ -903,7 +903,7 @@ function WasteRequestsTable({
 
     const canEditWasteRequest = (wr: WasteRequest) =>
         can('wasteRequest', 'update') &&
-        (role === 'admin' || wr.assignedMember?.id === memberId);
+        ((role?.split(',').includes('admin') ?? false) || wr.assignedMember?.id === memberId);
 
     const canChangeStatus = (wr: WasteRequest) =>
         can('wasteRequest', 'update') &&
@@ -1209,8 +1209,8 @@ function WasteRequestDetail({
     });
 
     const { data: members } = useQuery({
-        queryKey: ['members'],
-        queryFn: () => apiClient.get<Member[]>('/api/members'),
+        queryKey: ['members', { role: 'comercial' }],
+        queryFn: () => apiClient.get<Member[]>('/api/members?role=comercial'),
     });
 
     const documentsQueryKey = ['waste-request-documents', wasteRequestId];
@@ -1308,7 +1308,7 @@ function WasteRequestDetail({
         can('wasteRequest', 'update');
     const canEditWasteRequest =
         can('wasteRequest', 'update') &&
-        (role === 'admin' || wasteRequest.assignedMember?.id === memberId);
+        ((role?.split(',').includes('admin') ?? false) || wasteRequest.assignedMember?.id === memberId);
     const hasAnyAction =
         canConfirmScheduling ||
         canGenerateQuote ||
