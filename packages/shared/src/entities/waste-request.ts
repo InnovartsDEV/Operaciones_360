@@ -77,6 +77,7 @@ export type WasteRequest = {
     pendienteDeProgramacion: boolean;
     quotedValue: number | null;
     quoteObservations: string | null;
+    quoteRespondedAt: string | null;
     scheduledVehicleId: string | null;
     scheduledDriverName: string | null;
     scheduledPickupDate: string | null;

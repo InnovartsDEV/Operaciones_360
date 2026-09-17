@@ -191,6 +191,8 @@ function PublicQuotePage() {
                             <WasteRequestStatusBadge
                                 status={quote.data.status}
                                 pendienteDeProgramacion={quote.data.pendienteDeProgramacion}
+                                clientId={quote.data.clientId}
+                                carteraCheckFailed={quote.data.carteraCheckFailed}
                             />
                         </CardHeader>
                         <CardContent className="flex flex-col gap-4">

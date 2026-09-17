@@ -1,9 +1,9 @@
-import type { WasteRequestStatus } from '@repo/shared';
+import type { WasteRequest } from '@repo/shared';
 import { RAIL_STEPS, railStepIndex } from '../../lib/portal';
 import { cn } from '../../lib/utils';
 
-export function PortalStatusRail({ status }: { status: WasteRequestStatus }) {
-    const current = railStepIndex(status);
+export function PortalStatusRail({ wasteRequest }: { wasteRequest: WasteRequest }) {
+    const current = railStepIndex(wasteRequest);
 
     return (
         <div className="flex items-start">

@@ -142,6 +142,8 @@ export class PublicQuotesService {
       organizationName,
       branding,
       status: wasteRequest.status,
+      clientId: wasteRequest.clientId,
+      carteraCheckFailed: wasteRequest.carteraCheckFailed,
       pendienteDeProgramacion: wasteRequest.pendienteDeProgramacion,
       quotedValue: wasteRequest.quotedValue
         ? wasteRequest.quotedValue.toNumber()

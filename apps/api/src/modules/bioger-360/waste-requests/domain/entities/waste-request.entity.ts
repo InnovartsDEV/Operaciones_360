@@ -67,6 +67,7 @@ export interface WasteRequest {
   pendienteDeProgramacion: boolean;
   quotedValue: number | null;
   quoteObservations: string | null;
+  quoteRespondedAt: Date | null;
   scheduledVehicleId: string | null;
   scheduledDriverName: string | null;
   scheduledPickupDate: Date | null;

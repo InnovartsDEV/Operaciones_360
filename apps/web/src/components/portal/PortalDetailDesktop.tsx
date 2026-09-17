@@ -70,10 +70,10 @@ export function PortalDetailDesktop({
                         </CardContent>
                     </Card>
 
-                    {showsRail(wasteRequest.status) && (
+                    {showsRail(wasteRequest) && (
                         <Card className="rounded-lg">
                             <CardContent className="px-6">
-                                <PortalStatusRail status={wasteRequest.status} />
+                                <PortalStatusRail wasteRequest={wasteRequest} />
                             </CardContent>
                         </Card>
                     )}

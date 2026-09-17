@@ -68,8 +68,8 @@ export function PortalDetailMobile({
                                 </p>
                             </div>
                         </div>
-                        {showsRail(wasteRequest.status) && (
-                            <PortalStatusRail status={wasteRequest.status} />
+                        {showsRail(wasteRequest) && (
+                            <PortalStatusRail wasteRequest={wasteRequest} />
                         )}
                     </CardContent>
                 </Card>

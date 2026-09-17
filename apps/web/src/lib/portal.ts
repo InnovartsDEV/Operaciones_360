@@ -52,14 +52,27 @@ export const RAIL_STEPS: { status: WasteRequestStatus; label: string }[] = [
     { status: 'CERRADA', label: 'Completada' },
 ];
 
-export function railStepIndex(status: WasteRequestStatus): number {
-    const normalized = status === 'PENDIENTE' ? 'PENDIENTE_COTIZACION' : status;
+function isNewClientPendingCreation(wasteRequest: WasteRequest): boolean {
+    return (
+        wasteRequest.status === 'BLOQUEADA' &&
+        wasteRequest.clientId === null &&
+        !!wasteRequest.quoteRespondedAt
+    );
+}
+
+export function railStepIndex(wasteRequest: WasteRequest): number {
+    if (isNewClientPendingCreation(wasteRequest)) {
+        return RAIL_STEPS.findIndex((step) => step.status === 'COTIZADA');
+    }
+    const normalized =
+        wasteRequest.status === 'PENDIENTE' ? 'PENDIENTE_COTIZACION' : wasteRequest.status;
     return Math.max(
         0,
         RAIL_STEPS.findIndex((step) => step.status === normalized),
     );
 }
 
-export function showsRail(status: WasteRequestStatus): boolean {
-    return status !== 'BLOQUEADA' && status !== 'RECHAZADA';
+export function showsRail(wasteRequest: WasteRequest): boolean {
+    if (isNewClientPendingCreation(wasteRequest)) return true;
+    return wasteRequest.status !== 'BLOQUEADA' && wasteRequest.status !== 'RECHAZADA';
 }

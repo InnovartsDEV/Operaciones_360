@@ -400,11 +400,6 @@ export class WasteRequestsService {
           organizationId,
           created,
         );
-      } else if (!cartera.found) {
-        notification = this.notificationsService.notifyNewClientBlocked(
-          organizationId,
-          created,
-        );
       } else if (cartera.hasOverdue) {
         notification = this.notificationsService.notifyCarteraRetained(
           organizationId,
@@ -559,7 +554,7 @@ export class WasteRequestsService {
     hasOverdue: boolean,
     checkFailed: boolean,
   ): WasteRequestStatus {
-    if (checkFailed || !found || hasOverdue) return 'BLOQUEADA';
+    if (checkFailed || hasOverdue) return 'BLOQUEADA';
     return 'PENDIENTE';
   }
 
@@ -582,9 +577,6 @@ export class WasteRequestsService {
   ): string | null {
     if (cartera.checkFailed) {
       return 'Pendiente de validación de cartera: no fue posible confirmar el estado del cliente en Siesa en este momento.';
-    }
-    if (!cartera.found) {
-      return 'Cliente nuevo: pendiente de validación y creación en Siesa.';
     }
     if (cartera.hasOverdue) {
       return 'Cliente con cartera pendiente en Siesa.';
@@ -801,6 +793,45 @@ export class WasteRequestsService {
       wasteRequest.requesterDocumentNumber,
       { fresh: true },
     );
+
+    if (
+      wasteRequest.quoteRespondedAt &&
+      cartera.found &&
+      !cartera.hasOverdue &&
+      !cartera.checkFailed
+    ) {
+      const scheduled = await this.wasteRequestRepository.updateStatus(id, {
+        status: 'PROGRAMADA',
+        pendienteDeProgramacion: true,
+        clientId: cartera.clientId,
+        carteraHasOverdue: false,
+        carteraCheckFailed: false,
+        carteraCheckedAt: new Date(),
+        statusReason:
+          source === 'siesa-sync'
+            ? 'Cliente validado y creado en Siesa (sincronización automática).'
+            : 'Cliente validado y creado en Siesa (revalidación manual).',
+        statusChangedAt: new Date(),
+        statusChangedBy: actorUserId,
+      });
+
+      if (scheduled.clientId) {
+        try {
+          await this.clientPortalProvisioning.ensureAccountAndInvite(
+            organizationId,
+            scheduled.clientId,
+            scheduled.requesterEmail,
+            scheduled.requesterName,
+            'QUOTATION',
+          );
+        } catch {
+          void 0;
+        }
+      }
+
+      return scheduled;
+    }
+
     const newStatus = this.resolveStatus(
       cartera.found,
       cartera.hasOverdue,
@@ -1221,6 +1252,38 @@ export class WasteRequestsService {
       throw new BadRequestException('Debe indicar un motivo de rechazo.');
     }
     if (decision === 'ACEPTADA_CLIENTE') {
+      if (wasteRequest.clientId === null) {
+        const blocked = await this.wasteRequestRepository.updateStatus(
+          wasteRequest.id,
+          {
+            status: 'BLOQUEADA',
+            carteraCheckFailed: false,
+            statusReason:
+              'Cliente nuevo: pendiente de validación y creación en Siesa.',
+            statusChangedAt: new Date(),
+            statusChangedBy: actorUserId,
+            quoteRespondedAt: new Date(),
+          },
+        );
+        try {
+          await this.notificationsService.notifyNewClientBlocked(
+            wasteRequest.organizationId,
+            blocked,
+          );
+        } catch {
+          void 0;
+        }
+        try {
+          await this.notificationsService.notifyClientQuoteAccepted(
+            wasteRequest.organizationId,
+            blocked,
+          );
+        } catch {
+          void 0;
+        }
+        return blocked;
+      }
+
       const accepted = await this.wasteRequestRepository.updateStatus(
         wasteRequest.id,
         {

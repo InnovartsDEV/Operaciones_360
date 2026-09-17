@@ -33,6 +33,20 @@ export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
 };
 
 export function statusPresentation(wasteRequest: WasteRequest): StatusPresentation {
+    if (
+        wasteRequest.status === 'BLOQUEADA' &&
+        wasteRequest.clientId === null &&
+        wasteRequest.quoteRespondedAt
+    ) {
+        return {
+            icon: Clock,
+            heading: 'Estamos creando tu cuenta',
+            description:
+                'Recibimos tu autorización. Estamos registrando tus datos para agendar el servicio.',
+            tone: 'neutral',
+        };
+    }
+
     const map: Record<WasteRequestStatus, StatusPresentation> = {
         PENDIENTE: {
             icon: Clock,

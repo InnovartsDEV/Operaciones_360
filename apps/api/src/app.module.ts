@@ -110,6 +110,10 @@ export class AppModule implements NestModule {
           method: RequestMethod.POST,
         },
         {
+          path: 'public/quotes/:token/documents',
+          method: RequestMethod.POST,
+        },
+        {
           path: 'parameters/attribute-files',
           method: RequestMethod.POST,
         },
