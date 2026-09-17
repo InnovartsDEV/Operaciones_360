@@ -566,7 +566,7 @@ model WasteRequest {
   pickupLat         Float?    @map("pickup_lat")
   pickupLng         Float?    @map("pickup_lng")
   pickupFrequencyId String?   @map("pickup_frequency_id")
-  pickupStartDate   DateTime? @map("pickup_start_date")
+  pickupStartDate   DateTime? @map("pickup_start_date") @db.Date
   pickupWeekdays    String[]  @default([]) @map("pickup_weekdays")
 
   observations           String?                  @db.Text
@@ -596,7 +596,7 @@ model WasteRequest {
   scheduledVehicleId       String?           @map("scheduled_vehicle_id")
   scheduledVehicle         Vehicle?          @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
   scheduledDriverName      String?           @map("scheduled_driver_name")
-  scheduledPickupDate      DateTime?         @map("scheduled_pickup_date")
+  scheduledPickupDate      DateTime?         @map("scheduled_pickup_date") @db.Date
   scheduledPickupTime      String?           @map("scheduled_pickup_time")
   scheduledDurationMinutes Int?              @map("scheduled_duration_minutes")
   scheduledServiceId       String?           @map("scheduled_service_id")

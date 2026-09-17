@@ -5,6 +5,7 @@ import type {
   WasteRequestItem as PrismaWasteRequestItem,
 } from '@prisma/client';
 import { normalizeDocumentNumber } from '@repo/shared';
+import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { FolioService } from '../../application/folio.service';
 import { WasteRequest } from '../../domain/entities/waste-request.entity';
@@ -118,7 +119,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               pickupLng: data.pickupLng,
               pickupFrequencyId: data.pickupFrequencyId,
               pickupStartDate: data.pickupStartDate
-                ? new Date(data.pickupStartDate)
+                ? parseDateOnly(data.pickupStartDate)
                 : null,
               pickupWeekdays: data.pickupWeekdays,
               observations: data.observations,
@@ -278,7 +279,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           pickupLng: data.pickupLng,
           pickupFrequencyId: data.pickupFrequencyId,
           pickupStartDate: data.pickupStartDate
-            ? new Date(data.pickupStartDate)
+            ? parseDateOnly(data.pickupStartDate)
             : null,
           pickupWeekdays: data.pickupWeekdays,
           observations: data.observations,

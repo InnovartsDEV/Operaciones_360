@@ -78,6 +78,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
 import { fadeUp, staggerContainer } from '../lib/motion';
+import { formatDateOnly } from '../lib/date-only';
 import { DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
@@ -1634,9 +1635,7 @@ function WasteRequestDetail({
                                                           label="Inicio de recolección"
                                                           value={
                                                               wasteRequest.pickupStartDate
-                                                                  ? new Intl.DateTimeFormat('es-CO', {
-                                                                          dateStyle: 'medium',
-                                                                      }).format(new Date(wasteRequest.pickupStartDate))
+                                                                  ? formatDateOnly(wasteRequest.pickupStartDate)
                                                                   : '—'
                                                           }
                                                       />
@@ -1659,9 +1658,7 @@ function WasteRequestDetail({
                                                           label="Fecha de recolección"
                                                           value={
                                                               wasteRequest.scheduledPickupDate
-                                                                  ? new Intl.DateTimeFormat('es-CO', {
-                                                                          dateStyle: 'medium',
-                                                                      }).format(new Date(wasteRequest.scheduledPickupDate))
+                                                                  ? formatDateOnly(wasteRequest.scheduledPickupDate)
                                                                   : '—'
                                                           }
                                                       />

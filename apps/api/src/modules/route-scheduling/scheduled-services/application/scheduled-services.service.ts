@@ -15,6 +15,7 @@ import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/appl
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
 import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity';
 import { addMinutesToTime } from '../../domain/time-window';
+import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
 import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
 import {
   crewRecipients,
@@ -137,7 +138,7 @@ export class ScheduledServicesService {
       organizationId: input.organizationId,
       vehicleId: input.vehicleId,
       clientId: input.clientId,
-      serviceDate: new Date(input.serviceDate),
+      serviceDate: parseServiceDate(input.serviceDate),
       pickupTime: input.pickupTime,
       durationMinutes: input.durationMinutes,
       driverId: input.driverId ?? null,

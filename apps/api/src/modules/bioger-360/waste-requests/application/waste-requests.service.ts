@@ -9,6 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { WasteRequestStatus } from '@prisma/client';
+import { parseDateOnly } from '../../../../common/date/parse-date-only';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
   documentNumberError,
@@ -916,7 +917,7 @@ export class WasteRequestsService {
       scheduledServiceId: scheduledService.id,
       scheduledVehicleId: dto.vehicleId,
       scheduledDriverName: driverName,
-      scheduledPickupDate: new Date(dto.pickupDate),
+      scheduledPickupDate: parseDateOnly(dto.pickupDate),
       scheduledPickupTime: dto.pickupTime,
       scheduledDurationMinutes: dto.durationMinutes,
       statusChangedAt: new Date(),
