@@ -35,7 +35,7 @@ describe('ParameterVehicleCapacityAdapter', () => {
     expect(findUnique).not.toHaveBeenCalled();
   });
 
-  it('returns the numeric capacidad_maxima attribute', async () => {
+  it('returns the numeric capacidad_maxima attribute with no unit', async () => {
     const findUnique = jest
       .fn()
       .mockResolvedValue({ attributes: { capacidad_maxima: 899 } });
@@ -46,7 +46,34 @@ describe('ParameterVehicleCapacityAdapter', () => {
     );
 
     expect(findUnique).toHaveBeenCalledWith({ where: { id: 'param-1' } });
-    expect(result).toBe(899);
+    expect(result).toEqual({ value: 899, unit: null });
+  });
+
+  it('resolves the unit name when capacidadMaximaUnidadId is set', async () => {
+    const findUnique = jest
+      .fn()
+      .mockImplementation(({ where }: { where: { id: string } }) => {
+        if (where.id === 'param-1') {
+          return Promise.resolve({
+            attributes: {
+              capacidad_maxima: 899,
+              capacidadMaximaUnidadId: 'unit-1',
+            },
+          });
+        }
+        if (where.id === 'unit-1') {
+          return Promise.resolve({ name: 'Toneladas' });
+        }
+        return Promise.resolve(null);
+      });
+    const adapter = makeAdapter(findUnique);
+
+    const result = await adapter.getMaxCapacity(
+      makeVehicle({ vehicleTypeId: 'param-1' }),
+    );
+
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: 'unit-1' } });
+    expect(result).toEqual({ value: 899, unit: 'Toneladas' });
   });
 
   it('returns null when capacidad_maxima is missing or not a number', async () => {

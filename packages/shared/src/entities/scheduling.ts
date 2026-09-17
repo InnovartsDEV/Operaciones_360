@@ -16,6 +16,7 @@ export type VehicleAvailability = {
     vehicleId: string;
     date: string;
     maxCapacity: number | null;
+    maxCapacityUnit: string | null;
     scheduledLoad: number;
     estimatedNewLoad: number;
     remainingCapacity: number | null;

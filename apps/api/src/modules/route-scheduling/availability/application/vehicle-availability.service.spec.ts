@@ -77,13 +77,48 @@ describe('VehicleAvailabilityService', () => {
     });
 
     expect(result.maxCapacity).toBeNull();
+    expect(result.maxCapacityUnit).toBeNull();
     expect(result.remainingCapacity).toBeNull();
     expect(result.hasCapacity).toBe(true);
   });
 
+  it('returns maxCapacityUnit null when the port resolves no unit', async () => {
+    const service = makeService({
+      getMaxCapacity: jest.fn().mockResolvedValue({ value: 1000, unit: null }),
+    });
+
+    const result = await service.checkAvailability({
+      organizationId: 'org-1',
+      vehicleId: 'veh-1',
+      date: '2026-08-27',
+      estimatedNewLoad: 5,
+    });
+
+    expect(result.maxCapacity).toBe(1000);
+    expect(result.maxCapacityUnit).toBeNull();
+  });
+
+  it('surfaces maxCapacityUnit when the port resolves a unit', async () => {
+    const service = makeService({
+      getMaxCapacity: jest
+        .fn()
+        .mockResolvedValue({ value: 1000, unit: 'Toneladas' }),
+    });
+
+    const result = await service.checkAvailability({
+      organizationId: 'org-1',
+      vehicleId: 'veh-1',
+      date: '2026-08-27',
+      estimatedNewLoad: 5,
+    });
+
+    expect(result.maxCapacity).toBe(1000);
+    expect(result.maxCapacityUnit).toBe('Toneladas');
+  });
+
   it('merges AD_HOC and ROUTE entries and computes scheduledLoad', async () => {
     const service = makeService({
-      getMaxCapacity: jest.fn().mockResolvedValue(1000),
+      getMaxCapacity: jest.fn().mockResolvedValue({ value: 1000, unit: null }),
       findByVehicleAndDate: jest.fn().mockResolvedValue([
         {
           id: 'wr-1',
@@ -121,7 +156,7 @@ describe('VehicleAvailabilityService', () => {
 
   it('reports hasCapacity false when the new load exceeds remaining capacity', async () => {
     const service = makeService({
-      getMaxCapacity: jest.fn().mockResolvedValue(100),
+      getMaxCapacity: jest.fn().mockResolvedValue({ value: 100, unit: null }),
       findByVehicleAndDate: jest.fn().mockResolvedValue([
         {
           id: 'wr-1',

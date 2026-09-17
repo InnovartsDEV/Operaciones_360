@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Parameter, ParameterType } from '@repo/shared';
+import type { Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -11,6 +11,7 @@ import { AppLayout } from '../components/AppLayout';
 import { ParameterForm } from '../components/forms/ParameterForm';
 import { ParameterTypeForm, parameterTypesQueryKey } from '../components/forms/ParameterTypeForm';
 import { sortedAttributes, formatAttributeValue } from '../lib/parameter-attributes';
+import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
@@ -149,6 +150,22 @@ function ParametersPage() {
 
     const selectedFilterType = types?.find((type) => type.id === activeTypeId);
     const dynamicAttrs = sortedAttributes(selectedFilterType);
+    const isVehicleTypeFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.vehicleType;
+
+    const { data: measurementUnits } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
+    const measurementUnitNameById = new Map((measurementUnits ?? []).map((unit) => [unit.id, unit.name]));
+
+    function attrDisplayValue(attr: ParameterTypeAttribute, parameter: Parameter) {
+        const formatted = formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id);
+        if (isVehicleTypeFilter && attr.name === 'capacidad_maxima' && formatted !== '—') {
+            const unitId = parameter.attributes.capacidadMaximaUnidadId;
+            const unitName = typeof unitId === 'string' ? measurementUnitNameById.get(unitId) : undefined;
+            if (unitName) {
+                return `${formatted} ${unitName}`;
+            }
+        }
+        return formatted;
+    }
 
     const renderParameterStatus = (parameter: Parameter) =>
         can('parameter', 'toggleActive') ? (
@@ -310,7 +327,7 @@ function ParametersPage() {
                                         { label: 'Tipo', value: typeName(parameter.parameterTypeId) },
                                         ...dynamicAttrs.map((attr) => ({
                                             label: attr.label,
-                                            value: formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id),
+                                            value: attrDisplayValue(attr, parameter),
                                         })),
                                     ]}
                                     actions={renderParameterActions(parameter)}
@@ -349,7 +366,7 @@ function ParametersPage() {
                                             </TableCell>
                                             {dynamicAttrs.map((attr) => (
                                                 <TableCell key={attr.id} className="text-muted-foreground">
-                                                    {formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id)}
+                                                    {attrDisplayValue(attr, parameter)}
                                                 </TableCell>
                                             ))}
                                             <TableCell>{renderParameterStatus(parameter)}</TableCell>

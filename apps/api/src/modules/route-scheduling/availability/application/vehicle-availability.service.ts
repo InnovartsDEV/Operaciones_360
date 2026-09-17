@@ -133,7 +133,9 @@ export class VehicleAvailabilityService {
       );
     }
 
-    const maxCapacity = await this.vehicleCapacity.getMaxCapacity(vehicle);
+    const capacity = await this.vehicleCapacity.getMaxCapacity(vehicle);
+    const maxCapacity = capacity === null ? null : capacity.value;
+    const maxCapacityUnit = capacity === null ? null : capacity.unit;
     const serviceDate = new Date(date);
 
     const services = await this.scheduledServiceRepository.findByVehicleAndDate(
@@ -203,6 +205,7 @@ export class VehicleAvailabilityService {
       vehicleId,
       date,
       maxCapacity,
+      maxCapacityUnit,
       scheduledLoad,
       estimatedNewLoad,
       remainingCapacity,

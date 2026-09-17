@@ -95,8 +95,15 @@ export const WasteDetailStep = memo(function WasteDetailStep({
 
     const vehicleCapacity = (id: string | null | undefined) => {
         if (!id) return null;
-        const raw = catalogs.vehicleType.find((p) => p.id === id)?.attributes?.capacidad_maxima;
-        return typeof raw === 'number' ? raw : null;
+        const vehicleTypeParam = catalogs.vehicleType.find((p) => p.id === id);
+        const raw = vehicleTypeParam?.attributes?.capacidad_maxima;
+        if (typeof raw !== 'number') return null;
+        const unitId = vehicleTypeParam?.attributes?.capacidadMaximaUnidadId;
+        const unit =
+            typeof unitId === 'string' && unitId
+                ? catalogs.measurementUnit.find((u) => u.id === unitId)?.name ?? null
+                : null;
+        return { value: raw, unit };
     };
 
     const isMeasurementUnitLocked = (wasteTypeId: string) =>
@@ -159,7 +166,8 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     };
 
     const totalQuantity = form.items.reduce((sum, item) => sum + (item.approximateQuantity || 0), 0);
-    const capacity = vehicleCapacity(form.vehicleTypeId);
+    const vehicleCapacityInfo = vehicleCapacity(form.vehicleTypeId);
+    const capacity = vehicleCapacityInfo?.value ?? null;
     const autoTrips = form.requiresTransport && capacity ? Math.ceil(totalQuantity / capacity) : null;
     const trips = form.manualTrips ?? autoTrips;
     const ratesSum = form.items.reduce((sum, item) => sum + (resolveItemTariff(item)?.value ?? 0), 0);
@@ -171,10 +179,10 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="min-w-[130px]">Tipo de residuo</TableHead>
-                                <TableHead className="min-w-[160px]">Cantidad</TableHead>
-                                <TableHead className="min-w-[130px]">Tratamiento</TableHead>
-                                {showPricing && <TableHead className="min-w-[150px]">Tarifa</TableHead>}
+                                <TableHead className="min-w-32.5">Tipo de residuo</TableHead>
+                                <TableHead className="min-w-40">Cantidad</TableHead>
+                                <TableHead className="min-w-32.5">Tratamiento</TableHead>
+                                {showPricing && <TableHead className="min-w-37.5">Tarifa</TableHead>}
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -479,7 +487,10 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                                 </SelectContent>
                             </Select>
                             {capacity != null && (
-                                <p className="text-xs text-muted-foreground">Capacidad: {capacity}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Capacidad: {capacity}
+                                    {vehicleCapacityInfo?.unit ? ` ${vehicleCapacityInfo.unit}` : ''}
+                                </p>
                             )}
                         </div>
                         <div className="grid gap-2">

@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { Fragment, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WASTE_REQUEST_CATALOG_CODES, type CreateParameter, type Parameter, type ParameterType } from '@repo/shared';
 import { AlertCircle, Eye, Upload } from 'lucide-react';
@@ -90,6 +90,7 @@ export function ParameterForm({
 
     const selectedType = parameterTypes?.find((type) => type.id === form.parameterTypeId);
     const isWasteType = selectedType?.code === WASTE_REQUEST_CATALOG_CODES.wasteType;
+    const isVehicleType = selectedType?.code === WASTE_REQUEST_CATALOG_CODES.vehicleType;
     const measurementUnitTypeId = parameterTypes?.find(
         (type) => type.code === WASTE_REQUEST_CATALOG_CODES.measurementUnit,
     )?.id;
@@ -97,7 +98,7 @@ export function ParameterForm({
     const { data: measurementUnits } = useQuery({
         queryKey: ['parameters', measurementUnitTypeId],
         queryFn: () => apiClient.get<Parameter[]>(`/api/parameters?parameterTypeId=${measurementUnitTypeId}`),
-        enabled: isWasteType && !!measurementUnitTypeId,
+        enabled: (isWasteType || isVehicleType) && !!measurementUnitTypeId,
     });
 
     function setAttribute(name: string, value: unknown) {
@@ -143,6 +144,13 @@ export function ParameterForm({
                 if (typeof defaultUnit === 'string' && defaultUnit) {
                     attributes.defaultMeasurementUnitId = defaultUnit;
                     attributes.lockMeasurementUnit = Boolean(form.attributes.lockMeasurementUnit);
+                }
+            }
+
+            if (selectedType.code === WASTE_REQUEST_CATALOG_CODES.vehicleType) {
+                const capacityUnit = form.attributes.capacidadMaximaUnidadId;
+                if (typeof capacityUnit === 'string' && capacityUnit) {
+                    attributes.capacidadMaximaUnidadId = capacityUnit;
                 }
             }
 
@@ -381,7 +389,7 @@ export function ParameterForm({
                                     );
                                 }
 
-                                return (
+                                const numberField = (
                                     <div key={attr.id} className="grid gap-2">
                                         <Label htmlFor={fieldId}>
                                             {attr.label}
@@ -402,6 +410,46 @@ export function ParameterForm({
                                         />
                                     </div>
                                 );
+
+                                if (isVehicleType && attr.name === 'capacidad_maxima') {
+                                    return (
+                                        <Fragment key={attr.id}>
+                                            {numberField}
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="param-capacity-unit">
+                                                    Unidad de medida (opcional)
+                                                </Label>
+                                                <Select
+                                                    value={
+                                                        typeof form.attributes.capacidadMaximaUnidadId === 'string'
+                                                            ? form.attributes.capacidadMaximaUnidadId
+                                                            : NO_DEFAULT_UNIT
+                                                    }
+                                                    onValueChange={(v) =>
+                                                        setAttribute(
+                                                            'capacidadMaximaUnidadId',
+                                                            v === NO_DEFAULT_UNIT ? undefined : v,
+                                                        )
+                                                    }
+                                                >
+                                                    <SelectTrigger id="param-capacity-unit" className="w-full">
+                                                        <SelectValue placeholder="Sin unidad" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value={NO_DEFAULT_UNIT}>Sin unidad</SelectItem>
+                                                        {measurementUnits?.map((unit) => (
+                                                            <SelectItem key={unit.id} value={unit.id}>
+                                                                {unit.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        </Fragment>
+                                    );
+                                }
+
+                                return numberField;
                             })}
                         </div>
                     )}

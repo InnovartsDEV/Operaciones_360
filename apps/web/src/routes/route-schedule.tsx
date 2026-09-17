@@ -204,6 +204,14 @@ function RouteSchedulePage() {
     };
 
     const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const measurementUnitParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
+    const measurementUnitNameById = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const unit of measurementUnitParams.data ?? []) {
+            map.set(unit.id, unit.name);
+        }
+        return map;
+    }, [measurementUnitParams.data]);
     const capacityByTypeId = useMemo(() => {
         const map = new Map<string, number>();
         for (const parameter of vehicleTypeParams.data ?? []) {
@@ -212,6 +220,16 @@ function RouteSchedulePage() {
         }
         return map;
     }, [vehicleTypeParams.data]);
+    const capacityUnitByTypeId = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const parameter of vehicleTypeParams.data ?? []) {
+            const unitId = parameter.attributes?.capacidadMaximaUnidadId;
+            if (typeof unitId !== 'string' || !unitId) continue;
+            const unitName = measurementUnitNameById.get(unitId);
+            if (unitName) map.set(parameter.id, unitName);
+        }
+        return map;
+    }, [vehicleTypeParams.data, measurementUnitNameById]);
 
     const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
     const weekIsos = useMemo(() => days.map(isoDate), [days]);
@@ -244,6 +262,9 @@ function RouteSchedulePage() {
                     const capacity = vehicle.vehicleTypeId
                         ? (capacityByTypeId.get(vehicle.vehicleTypeId) ?? null)
                         : null;
+                    const capacityUnit = vehicle.vehicleTypeId
+                        ? (capacityUnitByTypeId.get(vehicle.vehicleTypeId) ?? null)
+                        : null;
                     const dayLoads = weekIsos.map((iso) => {
                         const services = servicesByDay.get(iso) ?? [];
                         let count = 0;
@@ -256,10 +277,10 @@ function RouteSchedulePage() {
                         return { iso, count, load };
                     });
                     const totalCount = dayLoads.reduce((sum, d) => sum + d.count, 0);
-                    return { vehicle, capacity, dayLoads, totalCount };
+                    return { vehicle, capacity, capacityUnit, dayLoads, totalCount };
                 })
                 .filter((s) => s.totalCount > 0),
-        [vehicles, weekIsos, servicesByDay, capacityByTypeId],
+        [vehicles, weekIsos, servicesByDay, capacityByTypeId, capacityUnitByTypeId],
     );
 
     return (
@@ -322,7 +343,7 @@ function RouteSchedulePage() {
                 <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
                     <p className="text-sm font-medium text-foreground">Servicios por vehículo esta semana</p>
                     <div className="flex flex-wrap gap-3">
-                        {vehicleSummaries.map(({ vehicle, capacity, dayLoads, totalCount }) => (
+                        {vehicleSummaries.map(({ vehicle, capacity, capacityUnit, dayLoads, totalCount }) => (
                             <div
                                 key={vehicle.id}
                                 className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5"
@@ -347,7 +368,7 @@ function RouteSchedulePage() {
                                                 key={iso}
                                                 title={
                                                     capacity
-                                                        ? `${iso}: ${load}/${capacity}`
+                                                        ? `${iso}: ${load}/${capacity}${capacityUnit ? ` ${capacityUnit}` : ''}`
                                                         : `${iso}: sin capacidad configurada`
                                                 }
                                                 className={cn('size-2 rounded-full', color)}

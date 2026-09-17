@@ -55,7 +55,7 @@ export function VehicleAvailabilityDialog({ vehicle, onClose }: { vehicle: Vehic
                                 <span className="font-medium">
                                     {availability.maxCapacity === null
                                         ? 'Capacidad no configurada para este vehículo'
-                                        : `${availability.remainingCapacity} / ${availability.maxCapacity}`}
+                                        : `${availability.remainingCapacity} / ${availability.maxCapacity}${availability.maxCapacityUnit ? ` ${availability.maxCapacityUnit}` : ''}`}
                                 </span>
                             </div>
 
