@@ -78,7 +78,7 @@ export class RolesService {
         'Solo un superadministrador puede editar los permisos del rol Administrador.',
       );
     }
-    if (role === 'member' && !requesterIsSuperAdmin) {
+    if (role !== 'admin' && !requesterIsSuperAdmin) {
       const [roles, requesterMember] = await Promise.all([
         this.findAll(organizationId),
         this.prisma.member.findUnique({

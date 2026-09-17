@@ -25,6 +25,7 @@ export type WasteRequestItem = {
     tariffId: string | null;
     tariffValue: number | null;
     treatmentId: string | null;
+    treatment?: { id: string; name: string; active: boolean } | null;
     disposalSiteId: string | null;
 };
 

@@ -9,7 +9,7 @@ export type UserSearchResult = {
 };
 
 export interface MemberRepositoryPort {
-  findAll(organizationId: string): Promise<Member[]>;
+  findAll(organizationId: string, role?: string): Promise<Member[]>;
   findById(id: string): Promise<Member | null>;
   updateArea(id: string, dto: AssignMemberArea): Promise<Member>;
   searchUsers(q: string, organizationId: string): Promise<UserSearchResult[]>;

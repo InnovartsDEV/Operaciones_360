@@ -1,19 +1,27 @@
 import type { PrismaClient } from '@prisma/client';
 import { customStatement } from '@repo/shared';
-import { adminRole, memberRole } from './access-control';
+import { adminRole, comercialRole, memberRole } from './access-control';
 
-export const BUILT_IN_ROLE_NAMES = ['admin', 'member'] as const;
+export const BUILT_IN_ROLE_NAMES = ['admin', 'member', 'comercial'] as const;
 export type BuiltInRoleName = (typeof BUILT_IN_ROLE_NAMES)[number];
 
 export function isBuiltInRoleName(role: string): role is BuiltInRoleName {
   return (BUILT_IN_ROLE_NAMES as readonly string[]).includes(role);
 }
 
+const BUILT_IN_ROLES = {
+  admin: adminRole,
+  member: memberRole,
+  comercial: comercialRole,
+} as const;
+
 export function baseBuiltInPermission(
   role: BuiltInRoleName,
 ): Record<string, string[]> {
-  return (role === 'admin' ? adminRole : memberRole)
-    .statements as unknown as Record<string, string[]>;
+  return BUILT_IN_ROLES[role].statements as unknown as Record<
+    string,
+    string[]
+  >;
 }
 
 export async function getRoleOverrides(

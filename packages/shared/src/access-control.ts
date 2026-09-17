@@ -23,6 +23,7 @@ export const customStatement = {
     form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
     formSubmission: ['create', 'read'],
     reports: ['read'],
+    notification: ['read'],
 } as const;
 
 export const adminPermissions = {
@@ -49,6 +50,7 @@ export const adminPermissions = {
     form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
     formSubmission: ['create', 'read'],
     reports: ['read'],
+    notification: ['read'],
 } as const;
 
 export function resolveGrantedPermissions(
@@ -81,4 +83,13 @@ export const memberPermissions = {
     form: [],
     formSubmission: ['create', 'read'],
     reports: [],
+} as const;
+
+export const comercialPermissions = {
+    wasteRequest: ['create', 'read', 'update', 'export', 'validateClient', 'decideCartera', 'assignMember', 'manageDocuments'],
+    client: ['create', 'update', 'invitePortal'],
+    treatment: ['read'],
+    formSubmission: ['create', 'read'],
+    reports: ['read'],
+    notification: ['read'],
 } as const;

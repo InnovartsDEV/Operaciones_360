@@ -66,7 +66,8 @@ function AreasPage() {
     });
 
     const { data: session } = authClient.useSession();
-    const canAssign = members?.some((m) => m.user.id === session?.user.id && m.role === 'admin') ?? false;
+    const canAssign =
+        members?.some((m) => m.user.id === session?.user.id && m.role.split(',').includes('admin')) ?? false;
 
     const [view, setView] = useState<'table' | 'chart'>('table');
     const [editingArea, setEditingArea] = useState<Area | null>(null);

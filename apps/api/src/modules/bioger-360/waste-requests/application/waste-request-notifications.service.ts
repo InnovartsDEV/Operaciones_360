@@ -69,12 +69,16 @@ export class WasteRequestNotificationsService {
       return;
     }
     const organization = await this.organizationName(organizationId);
-    await this.mailer.sendWasteRequestClientValidationAlert(recipients, {
-      folio: wasteRequest.folio,
-      requesterName: wasteRequest.requesterName,
-      requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
-      organizationName: organization,
-    });
+    await this.mailer.sendWasteRequestClientValidationAlert(
+      recipients,
+      {
+        folio: wasteRequest.folio,
+        requesterName: wasteRequest.requesterName,
+        requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
+        organizationName: organization,
+      },
+      { organizationId, clientId: wasteRequest.clientId },
+    );
   }
 
   async notifyCarteraRetained(
@@ -89,12 +93,16 @@ export class WasteRequestNotificationsService {
       return;
     }
     const organization = await this.organizationName(organizationId);
-    await this.mailer.sendWasteRequestCarteraRetainedAlert(recipients, {
-      folio: wasteRequest.folio,
-      requesterName: wasteRequest.requesterName,
-      requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
-      organizationName: organization,
-    });
+    await this.mailer.sendWasteRequestCarteraRetainedAlert(
+      recipients,
+      {
+        folio: wasteRequest.folio,
+        requesterName: wasteRequest.requesterName,
+        requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
+        organizationName: organization,
+      },
+      { organizationId, clientId: wasteRequest.clientId },
+    );
   }
 
   async notifyPendingSiesaValidation(
@@ -109,12 +117,16 @@ export class WasteRequestNotificationsService {
       return;
     }
     const organization = await this.organizationName(organizationId);
-    await this.mailer.sendWasteRequestPendingSiesaValidationAlert(recipients, {
-      folio: wasteRequest.folio,
-      requesterName: wasteRequest.requesterName,
-      requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
-      organizationName: organization,
-    });
+    await this.mailer.sendWasteRequestPendingSiesaValidationAlert(
+      recipients,
+      {
+        folio: wasteRequest.folio,
+        requesterName: wasteRequest.requesterName,
+        requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
+        organizationName: organization,
+      },
+      { organizationId, clientId: wasteRequest.clientId },
+    );
   }
 
   async notifyQuotationReady(
@@ -127,13 +139,17 @@ export class WasteRequestNotificationsService {
     const organization = await this.organizationName(organizationId);
     const webUrl =
       this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
-    await this.mailer.sendQuotationReadyEmail(wasteRequest.requesterEmail, {
-      folio: wasteRequest.folio,
-      organizationName: organization,
-      portalUrl: `${webUrl}/cotizacion/${quoteToken}`,
-      documents,
-      creditStudy: creditStudy ?? null,
-    });
+    await this.mailer.sendQuotationReadyEmail(
+      wasteRequest.requesterEmail,
+      {
+        folio: wasteRequest.folio,
+        organizationName: organization,
+        portalUrl: `${webUrl}/cotizacion/${quoteToken}`,
+        documents,
+        creditStudy: creditStudy ?? null,
+      },
+      { organizationId, clientId: wasteRequest.clientId },
+    );
   }
 
   async notifyClientQuoteAccepted(
@@ -146,11 +162,15 @@ export class WasteRequestNotificationsService {
     );
     if (recipients.length === 0) return;
     const organization = await this.organizationName(organizationId);
-    await this.mailer.sendWasteRequestClientAcceptanceAlert(recipients, {
-      folio: wasteRequest.folio,
-      requesterName: wasteRequest.requesterName,
-      organizationName: organization,
-    });
+    await this.mailer.sendWasteRequestClientAcceptanceAlert(
+      recipients,
+      {
+        folio: wasteRequest.folio,
+        requesterName: wasteRequest.requesterName,
+        organizationName: organization,
+      },
+      { organizationId, clientId: wasteRequest.clientId },
+    );
   }
 
   async notifyClientRejection(
@@ -164,12 +184,16 @@ export class WasteRequestNotificationsService {
     );
     if (recipients.length === 0) return;
     const organization = await this.organizationName(organizationId);
-    await this.mailer.sendWasteRequestClientRejectionAlert(recipients, {
-      folio: wasteRequest.folio,
-      requesterName: wasteRequest.requesterName,
-      organizationName: organization,
-      reason,
-    });
+    await this.mailer.sendWasteRequestClientRejectionAlert(
+      recipients,
+      {
+        folio: wasteRequest.folio,
+        requesterName: wasteRequest.requesterName,
+        organizationName: organization,
+        reason,
+      },
+      { organizationId, clientId: wasteRequest.clientId },
+    );
   }
 
   private async quoteDecisionRecipients(

@@ -419,6 +419,7 @@ model Client {
   wasteRequests        WasteRequest[]
   clientPortalAccounts ClientPortalAccount[]
   tariffs              ClientTariff[]
+  emailLogs            EmailLog[]
 
   @@unique([organizationId, documentNumber], where: { deletedAt: null })
   @@index([organizationId])
@@ -471,6 +472,41 @@ model AuditLog {
   @@index([actorUserId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+/**
+ * ************************************************
+ * EMAIL LOG
+ * *************************************************
+ */
+
+enum EmailLogStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model EmailLog {
+  id             String         @id @default(ulid())
+  organizationId String?        @map("organization_id")
+  clientId       String?        @map("client_id")
+  client         Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  to             String[]
+  template       String
+  subject        String
+  status         EmailLogStatus @default(QUEUED)
+  messageId      String?        @map("message_id")
+  accepted       String[]
+  rejected       String[]
+  error          String?
+  attempts       Int            @default(0)
+  queuedAt       DateTime       @default(now()) @map("queued_at")
+  sentAt         DateTime?      @map("sent_at")
+  metadata       Json?
+
+  @@index([organizationId, queuedAt])
+  @@index([clientId, queuedAt])
+  @@map("email_logs")
 }
 
 /**
@@ -566,7 +602,7 @@ model WasteRequest {
   pickupLat         Float?    @map("pickup_lat")
   pickupLng         Float?    @map("pickup_lng")
   pickupFrequencyId String?   @map("pickup_frequency_id")
-  pickupStartDate   DateTime? @map("pickup_start_date")
+  pickupStartDate   DateTime? @map("pickup_start_date") @db.Date
   pickupWeekdays    String[]  @default([]) @map("pickup_weekdays")
 
   observations           String?                  @db.Text
@@ -596,7 +632,7 @@ model WasteRequest {
   scheduledVehicleId       String?           @map("scheduled_vehicle_id")
   scheduledVehicle         Vehicle?          @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
   scheduledDriverName      String?           @map("scheduled_driver_name")
-  scheduledPickupDate      DateTime?         @map("scheduled_pickup_date")
+  scheduledPickupDate      DateTime?         @map("scheduled_pickup_date") @db.Date
   scheduledPickupTime      String?           @map("scheduled_pickup_time")
   scheduledDurationMinutes Int?              @map("scheduled_duration_minutes")
   scheduledServiceId       String?           @map("scheduled_service_id")

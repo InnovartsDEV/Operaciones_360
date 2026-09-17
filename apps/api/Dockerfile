@@ -24,6 +24,7 @@ RUN cd /prod/api && node_modules/.bin/prisma generate
 
 FROM base AS runtime
 ENV NODE_ENV=production
+ENV TZ=UTC
 WORKDIR /app
 COPY --from=build /prod/api ./
 COPY --from=build /repo/apps/api/dist ./dist
