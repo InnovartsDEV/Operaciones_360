@@ -21,6 +21,7 @@ import { contentDisposition } from '../../../../../common/http/content-dispositi
 import type { AuditContext } from '../../../../../common/middleware/request-context.types';
 import { PublicQuotesService } from '../../application/public-quotes.service';
 import { PublicQuoteRespondDto } from './dto/public-quote-respond.dto';
+import { PublicQuoteVerifyEmailDto } from './dto/public-quote-verify-email.dto';
 
 type RequestWithAuditContext = Request & { auditContext?: AuditContext };
 
@@ -53,6 +54,14 @@ export class PublicQuotesController {
       ),
     });
     return new StreamableFile(createReadStream(absolutePath));
+  }
+
+  @Post('verify-email')
+  verifyEmail(
+    @Param('token') token: string,
+    @Body() dto: PublicQuoteVerifyEmailDto,
+  ) {
+    return this.quotesService.verifyEmail(token, dto.confirmedEmail);
   }
 
   @Post('respond')

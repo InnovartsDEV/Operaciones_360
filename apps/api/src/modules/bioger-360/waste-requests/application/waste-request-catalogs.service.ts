@@ -125,11 +125,24 @@ export class WasteRequestCatalogsService {
     return catalogs.requiredQuoteDocument.map((p) => p.code);
   }
 
+  optionalQuoteDocumentCodes(catalogs: WasteRequestCatalogs): string[] {
+    return catalogs.requiredDocument
+      .filter(
+        (p) =>
+          (p.attributes as { visibleInQuote?: boolean })?.visibleInQuote ===
+          true,
+      )
+      .map((p) => p.code);
+  }
+
   assertQuoteDocumentKind(
     catalogs: WasteRequestCatalogs,
     documentKind: string,
   ): void {
-    const codes = this.requiredQuoteDocumentCodes(catalogs);
+    const codes = [
+      ...this.requiredQuoteDocumentCodes(catalogs),
+      ...this.optionalQuoteDocumentCodes(catalogs),
+    ];
     if (!codes.includes(documentKind)) {
       throw new NotFoundException(
         `Tipo de documento no válido: ${documentKind}`,
@@ -141,7 +154,35 @@ export class WasteRequestCatalogsService {
     catalogs: WasteRequestCatalogs,
     documentKind: string,
   ): number {
-    const attributes = catalogs.requiredQuoteDocument.find(
+    const attributes = (
+      catalogs.requiredQuoteDocument.find((p) => p.code === documentKind) ??
+      catalogs.requiredDocument.find((p) => p.code === documentKind)
+    )?.attributes as { maxFiles?: unknown } | undefined;
+    const value = Number(attributes?.maxFiles);
+    return Number.isInteger(value) && value > 0 ? value : 1;
+  }
+
+  signableDocumentCodes(catalogs: WasteRequestCatalogs): string[] {
+    return catalogs.signableDocument.map((p) => p.code);
+  }
+
+  assertSignableDocumentKind(
+    catalogs: WasteRequestCatalogs,
+    documentKind: string,
+  ): void {
+    const codes = this.signableDocumentCodes(catalogs);
+    if (!codes.includes(documentKind)) {
+      throw new NotFoundException(
+        `Tipo de documento no válido: ${documentKind}`,
+      );
+    }
+  }
+
+  signableDocumentMaxFiles(
+    catalogs: WasteRequestCatalogs,
+    documentKind: string,
+  ): number {
+    const attributes = catalogs.signableDocument.find(
       (p) => p.code === documentKind,
     )?.attributes as { maxFiles?: unknown } | undefined;
     const value = Number(attributes?.maxFiles);

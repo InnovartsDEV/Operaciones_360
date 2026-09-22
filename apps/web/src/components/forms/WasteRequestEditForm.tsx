@@ -156,6 +156,7 @@ export function WasteRequestEditForm({
                       formTemplate: formTemplate.data,
                       dataPolicy: dataPolicy.data,
                       approvalDocument: approvalDocument.data,
+                      signableDocument: [],
                   }
                 : undefined,
         [

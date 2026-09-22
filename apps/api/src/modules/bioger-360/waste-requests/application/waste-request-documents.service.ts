@@ -55,13 +55,21 @@ export class WasteRequestDocumentsService {
         ),
         this.catalogsService.forOrganization(organizationId),
       ]);
-      this.catalogsService.assertDocumentKind(catalogs, documentKind);
-      const allowedMimeTypes = isQuoteDocument
+      const isSignableDocument = catalogs.signableDocument.some(
+        (p) => p.code === documentKind,
+      );
+      if (isSignableDocument) {
+        this.catalogsService.assertSignableDocumentKind(catalogs, documentKind);
+      } else {
+        this.catalogsService.assertDocumentKind(catalogs, documentKind);
+      }
+      const isMultiFile = isQuoteDocument || isSignableDocument;
+      const allowedMimeTypes = isMultiFile
         ? ALLOWED_QUOTE_DOCUMENT_MIME_TYPES
         : ALLOWED_DOCUMENT_MIME_TYPES;
       if (!allowedMimeTypes.includes(file.mimetype)) {
         throw new BadRequestException(
-          isQuoteDocument
+          isMultiFile
             ? `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG, PNG, Word o Excel.`
             : `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
         );
@@ -73,14 +81,16 @@ export class WasteRequestDocumentsService {
         (doc) => doc.documentKind === documentKind,
       );
 
-      if (isQuoteDocument) {
-        const maxFiles = this.catalogsService.documentMaxFiles(
-          catalogs,
-          documentKind,
-        );
+      if (isMultiFile) {
+        const maxFiles = isSignableDocument
+          ? this.catalogsService.signableDocumentMaxFiles(
+              catalogs,
+              documentKind,
+            )
+          : this.catalogsService.documentMaxFiles(catalogs, documentKind);
         if (existingOfKind.length >= maxFiles) {
           throw new BadRequestException(
-            `Ya alcanzaste el máximo de ${maxFiles} documentos de cotización para esta solicitud. Elimina uno para cargar otro.`,
+            `Ya alcanzaste el máximo de ${maxFiles} documentos para esta solicitud. Elimina uno para cargar otro.`,
           );
         }
       } else {

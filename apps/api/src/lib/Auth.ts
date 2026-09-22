@@ -271,7 +271,11 @@ export function createAuth(
       }),
       organization({
         ac,
-        roles: { admin: adminRole, member: memberRole, comercial: comercialRole },
+        roles: {
+          admin: adminRole,
+          member: memberRole,
+          comercial: comercialRole,
+        },
         creatorRole: 'admin',
         dynamicAccessControl: { enabled: true },
         requireEmailVerificationOnInvitation: false,

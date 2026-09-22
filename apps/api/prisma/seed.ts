@@ -125,6 +125,13 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         required: false,
         displayOrder: 2,
       },
+      {
+        name: 'visibleInQuote',
+        label: 'Disponible para cargar en la cotización',
+        type: 'BOOLEAN',
+        required: false,
+        displayOrder: 3,
+      },
     ],
   },
   {

@@ -9,6 +9,7 @@ import {
 import {
     AlertTriangle,
     Download,
+    FileSignature,
     FileText,
     FileUp,
     Paperclip,
@@ -57,7 +58,7 @@ function DocumentGroup({
     title: string;
     description: string;
     icon: LucideIcon;
-    tone: 'client' | 'quote' | 'support' | 'pending';
+    tone: 'client' | 'quote' | 'support' | 'pending' | 'signable';
     count: number;
     countNoun?: string;
     action?: React.ReactNode;
@@ -68,12 +69,14 @@ function DocumentGroup({
         quote: 'border-violet-500/25 bg-violet-500/8',
         support: 'border-zinc-400/25 bg-muted/40',
         pending: 'border-amber-500/30 bg-amber-500/8',
+        signable: 'border-emerald-500/25 bg-emerald-500/8',
     }[tone];
     const iconClass = {
         client: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
         quote: 'bg-violet-500/15 text-violet-600 dark:text-violet-400',
         support: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400',
         pending: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        signable: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
     }[tone];
 
     return (
@@ -223,7 +226,12 @@ export function WasteRequestDocumentsPanel({
 
     const catalog = useParametersForType(CATALOG_CODES.requiredDocument);
     const catalogItems = catalog.data ?? [];
-    const nameByCode = (code: string) => catalogItems.find((p) => p.code === code)?.name ?? code;
+    const signableCatalog = useParametersForType(CATALOG_CODES.signableDocument);
+    const signableItems = signableCatalog.data ?? [];
+    const nameByCode = (code: string) =>
+        catalogItems.find((p) => p.code === code)?.name ??
+        signableItems.find((p) => p.code === code)?.name ??
+        code;
 
     const quoteMaxFilesRaw = catalogItems.find((p) => p.code === QUOTE_DOCUMENT_CODE)?.attributes
         .maxFiles;
@@ -272,12 +280,17 @@ export function WasteRequestDocumentsPanel({
             .filter((p) => p.code !== QUOTE_DOCUMENT_CODE && isSupportDocument(p.attributes))
             .map((p) => p.code),
     );
-    const catalogCodes = new Set(catalogItems.map((p) => p.code));
+    const signableCodes = new Set(signableItems.map((p) => p.code));
+    const catalogCodes = new Set([
+        ...catalogItems.map((p) => p.code),
+        ...signableItems.map((p) => p.code),
+    ]);
 
     const all = documents ?? [];
     const clientDocuments = all.filter((d) => intakeCodes.has(d.documentKind));
     const quoteDocuments = all.filter((d) => d.documentKind === QUOTE_DOCUMENT_CODE);
     const supportDocuments = all.filter((d) => supportCodes.has(d.documentKind));
+    const signableDocuments = all.filter((d) => signableCodes.has(d.documentKind));
     const otherDocuments = all.filter((d) => !catalogCodes.has(d.documentKind));
 
     const uploadedCodes = new Set(all.map((d) => d.documentKind));
@@ -302,6 +315,11 @@ export function WasteRequestDocumentsPanel({
         ));
 
     const quoteReachedMax = quoteDocuments.length >= quoteMaxFiles;
+
+    const signableMaxFiles = (item: Parameter) => {
+        const raw = item.attributes.maxFiles;
+        return Number.isInteger(raw) && (raw as number) > 0 ? (raw as number) : 1;
+    };
 
     return (
         <div className="flex flex-col gap-3">
@@ -391,6 +409,67 @@ export function WasteRequestDocumentsPanel({
                             Aún no se ha cargado la cotización.
                         </p>
                     )}
+                </DocumentGroup>
+            )}
+
+            {signableItems.length > 0 && (
+                <DocumentGroup
+                    title="Documentos para firmar"
+                    description="Contratos u otros documentos que el cliente debe descargar y firmar."
+                    icon={FileSignature}
+                    tone="signable"
+                    count={signableDocuments.length}
+                >
+                    {signableItems.map((item) => {
+                        const itemDocuments = all.filter((d) => d.documentKind === item.code);
+                        const maxFiles = signableMaxFiles(item);
+                        const reachedMax = itemDocuments.length >= maxFiles;
+                        return (
+                            <div key={item.id} className="flex flex-col">
+                                <div className="flex items-center gap-3 bg-muted/20 px-4 py-2">
+                                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
+                                        {item.name}
+                                    </span>
+                                    {canManage &&
+                                        (reachedMax ? (
+                                            <span className="shrink-0 text-xs text-muted-foreground">
+                                                Máximo {maxFiles}
+                                            </span>
+                                        ) : (
+                                            <label
+                                                className={cn(
+                                                    'shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline',
+                                                    pendingKind === item.code
+                                                        ? 'cursor-not-allowed opacity-50'
+                                                        : 'cursor-pointer',
+                                                )}
+                                            >
+                                                {pendingKind === item.code ? 'Cargando…' : 'Cargar archivo'}
+                                                <input
+                                                    type="file"
+                                                    accept={QUOTE_ACCEPT}
+                                                    className="hidden"
+                                                    disabled={pendingKind === item.code}
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0];
+                                                        e.target.value = '';
+                                                        if (file)
+                                                            upload.mutate({ documentKind: item.code, file });
+                                                    }}
+                                                />
+                                            </label>
+                                        ))}
+                                </div>
+                                {itemDocuments.length > 0 ? (
+                                    renderUploaded(itemDocuments)
+                                ) : (
+                                    <p className="px-4 py-2 text-xs text-muted-foreground">
+                                        Sin documentos cargados.
+                                    </p>
+                                )}
+                            </div>
+                        );
+                    })}
                 </DocumentGroup>
             )}
 

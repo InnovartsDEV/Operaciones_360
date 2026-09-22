@@ -54,10 +54,7 @@ export class MailProcessor extends WorkerHost {
         );
         break;
       case 'sendClientPortalInvitation':
-        info = await this.mailer.sendClientPortalInvitation(
-          data.to,
-          data.url,
-        );
+        info = await this.mailer.sendClientPortalInvitation(data.to, data.url);
         break;
       case 'sendClientPortalAccessGranted':
         info = await this.mailer.sendClientPortalAccessGranted(
@@ -75,10 +72,7 @@ export class MailProcessor extends WorkerHost {
         );
         break;
       case 'sendQuotationReadyEmail':
-        info = await this.mailer.sendQuotationReadyEmail(
-          data.to,
-          data.details,
-        );
+        info = await this.mailer.sendQuotationReadyEmail(data.to, data.details);
         break;
       case 'sendWasteRequestClientRejectionAlert':
         info = await this.mailer.sendWasteRequestClientRejectionAlert(

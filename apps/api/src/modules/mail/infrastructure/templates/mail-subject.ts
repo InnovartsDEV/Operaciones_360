@@ -10,11 +10,12 @@ const ASSIGNMENT_CHANGE_LABELS: Record<
   DESASIGNACION: 'Desasignación',
 };
 
-const ASSIGNMENT_KIND_LABELS: Record<AssignmentNoticeDetails['kind'], string> = {
-  SERVICIO: 'servicio',
-  RUTA_FIJA: 'ruta fija',
-  VEHICULO: 'vehículo',
-};
+const ASSIGNMENT_KIND_LABELS: Record<AssignmentNoticeDetails['kind'], string> =
+  {
+    SERVICIO: 'servicio',
+    RUTA_FIJA: 'ruta fija',
+    VEHICULO: 'vehículo',
+  };
 
 export function getMailSubject(job: MailJobPayload): string {
   switch (job.type) {

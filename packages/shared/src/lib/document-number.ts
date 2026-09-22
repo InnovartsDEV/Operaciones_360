@@ -25,11 +25,6 @@ type DocumentNumberRule = {
 };
 
 export const DOCUMENT_NUMBER_RULES: Record<string, DocumentNumberRule> = {
-    NIT: {
-        test: isValidNit,
-        message:
-            'El NIT debe tener entre 8 y 10 dígitos, con dígito de verificación opcional (900.123.456-8).',
-    },
     CC: {
         test: isValidCedula,
         message: 'La cédula de ciudadanía debe tener entre 6 y 10 dígitos.',

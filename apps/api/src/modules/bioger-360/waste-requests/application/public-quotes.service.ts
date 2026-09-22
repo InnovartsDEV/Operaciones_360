@@ -116,6 +116,20 @@ export class PublicQuotesService {
       (code) => !uploadedQuoteDocumentKinds.has(code),
     );
 
+    const signableDocumentCodes =
+      this.catalogsService.signableDocumentCodes(catalogs);
+    const signableDocuments = await this.uploadedQuoteAuthDocuments(
+      wasteRequest.id,
+      signableDocumentCodes,
+    );
+
+    const optionalQuoteDocumentCodes =
+      this.catalogsService.optionalQuoteDocumentCodes(catalogs);
+    const uploadedOptionalDocuments = await this.uploadedQuoteAuthDocuments(
+      wasteRequest.id,
+      optionalQuoteDocumentCodes,
+    );
+
     await this.auditLog.record({
       action: 'quote.viewed',
       entityType: 'WasteRequest',
@@ -169,6 +183,28 @@ export class PublicQuotesService {
         documentKind: doc.documentKind,
       })),
       missingQuoteDocumentCodes,
+      signableDocuments: signableDocuments.map((doc) => ({
+        id: doc.id,
+        name: doc.originalName,
+        mimeType: doc.mimeType,
+        documentKind: doc.documentKind,
+      })),
+      optionalDocumentCatalog: catalogs.requiredDocument
+        .filter((p) => optionalQuoteDocumentCodes.includes(p.code))
+        .map((p) => ({
+          code: p.code,
+          name: p.name,
+          maxFiles: this.catalogsService.quoteDocumentMaxFiles(
+            catalogs,
+            p.code,
+          ),
+        })),
+      uploadedOptionalDocuments: uploadedOptionalDocuments.map((doc) => ({
+        id: doc.id,
+        name: doc.originalName,
+        mimeType: doc.mimeType,
+        documentKind: doc.documentKind,
+      })),
     };
   }
 
@@ -184,7 +220,12 @@ export class PublicQuotesService {
       );
       const requiredQuoteDocumentCodes =
         this.catalogsService.requiredQuoteDocumentCodes(catalogs);
-      if (!requiredQuoteDocumentCodes.includes(document.documentKind)) {
+      const signableDocumentCodes =
+        this.catalogsService.signableDocumentCodes(catalogs);
+      if (
+        !requiredQuoteDocumentCodes.includes(document.documentKind) &&
+        !signableDocumentCodes.includes(document.documentKind)
+      ) {
         throw new NotFoundException('Documento no encontrado.');
       }
     }
@@ -257,6 +298,29 @@ export class PublicQuotesService {
     });
   }
 
+  async verifyEmail(token: string, confirmedEmail: string) {
+    const wasteRequest = await this.requireUsable(token);
+
+    this.assertEmailMatches(wasteRequest, confirmedEmail);
+    return { ok: true };
+  }
+
+  private assertEmailMatches(
+    wasteRequest: {
+      requesterEmail: string;
+    },
+    confirmedEmail: string,
+  ) {
+    if (
+      confirmedEmail.trim().toLowerCase() !==
+      wasteRequest.requesterEmail.toLowerCase()
+    ) {
+      throw new BadRequestException(
+        'El correo no coincide con el registrado en la solicitud.',
+      );
+    }
+  }
+
   async respond(
     token: string,
     dto: PublicQuoteRespond,
@@ -269,14 +333,7 @@ export class PublicQuotesService {
         'Ya se registró una respuesta para esta cotización.',
       );
     }
-    if (
-      dto.confirmedEmail.trim().toLowerCase() !==
-      wasteRequest.requesterEmail.toLowerCase()
-    ) {
-      throw new BadRequestException(
-        'El correo no coincide con el registrado en la solicitud.',
-      );
-    }
+    this.assertEmailMatches(wasteRequest, dto.confirmedEmail);
 
     if (dto.decision === 'ACEPTADA_CLIENTE') {
       const catalogs = await this.catalogsService.forOrganization(

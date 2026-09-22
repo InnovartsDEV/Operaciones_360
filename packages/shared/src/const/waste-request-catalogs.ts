@@ -9,6 +9,7 @@ export const WASTE_REQUEST_CATALOG_CODES = {
     formTemplate: 'FORMATO_DESCARGABLE',
     dataPolicy: 'POLITICA_DATOS',
     approvalDocument: 'DOCUMENTO_APROBACION',
+    signableDocument: 'DOCUMENTO_PARA_FIRMA',
 } as const;
 
 export const NIT_DOCUMENT_TYPE_CODE = 'NIT';

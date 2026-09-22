@@ -51,6 +51,7 @@ export function PublicQuoteRespondDialog({
         setReason('');
         setAgreed(false);
         respond.reset();
+        verifyEmail.reset();
     }
 
     const respond = useMutation({
@@ -68,8 +69,31 @@ export function PublicQuoteRespondDialog({
         },
     });
 
+    const verifyEmail = useMutation({
+        mutationFn: (confirmedEmail: string) =>
+            apiClient.post<{ ok: boolean }>(`/api/public/quotes/${token}/verify-email`, {
+                confirmedEmail,
+            }),
+        onSuccess: () => setStep('confirm'),
+    });
+
     const canContinue = /\S+@\S+\.\S+/.test(email.trim());
     const canConfirm = declaredName.trim().length > 0 && agreed && (!isReject || reason.trim().length > 0);
+
+    function handleContinue() {
+        if (!canContinue || verifyEmail.isPending) return;
+        verifyEmail.mutate(email.trim());
+    }
+
+    function handleEmailChange(value: string) {
+        setEmail(value);
+        verifyEmail.reset();
+    }
+
+    const emailError =
+        verifyEmail.error
+            ? ((verifyEmail.error as ApiError).message ?? 'El correo no coincide con el registrado en la solicitud.')
+            : null;
 
     return (
         <Dialog
@@ -107,9 +131,13 @@ export function PublicQuoteRespondDialog({
                             type="email"
                             autoFocus
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(e) => handleEmailChange(e.target.value)}
                             placeholder="tu@correo.com"
+                            aria-invalid={!!emailError}
                         />
+                        {emailError && (
+                            <p className="text-sm text-destructive">{emailError}</p>
+                        )}
                     </div>
                 )}
 
@@ -156,8 +184,11 @@ export function PublicQuoteRespondDialog({
                             <Button variant="ghost" onClick={() => onOpenChange(false)}>
                                 Cancelar
                             </Button>
-                            <Button disabled={!canContinue} onClick={() => setStep('confirm')}>
-                                Continuar
+                            <Button
+                                disabled={!canContinue || verifyEmail.isPending}
+                                onClick={handleContinue}
+                            >
+                                {verifyEmail.isPending ? 'Verificando…' : 'Continuar'}
                             </Button>
                         </>
                     )}

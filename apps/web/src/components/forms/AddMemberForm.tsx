@@ -1,26 +1,27 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Role } from '@repo/shared';
-import { AlertCircle, Search, UserRound } from 'lucide-react';
-import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
 import { CreateMemberAccountForm } from './CreateMemberAccountForm';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Badge } from '../ui/badge';
-import { Skeleton } from '../ui/skeleton';
-import { Alert, AlertDescription } from '../ui/alert';
-import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
-import { useOnlineStatus } from '../../hooks/use-online-status';
 
-type UserSearchResult = {
-    id: string;
-    name: string;
-    email: string;
-};
+// import { useMemo, useState, type FormEvent } from 'react';
+// import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+// import { AlertCircle, Search, UserRound } from 'lucide-react';
+// import { toast } from 'sonner';
+// import { apiClient, ApiError } from '../../lib/api-client';
+// import { Button } from '../ui/button';
+// import { Input } from '../ui/input';
+// import { Label } from '../ui/label';
+// import { Badge } from '../ui/badge';
+// import { Skeleton } from '../ui/skeleton';
+// import { Alert, AlertDescription } from '../ui/alert';
+// import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+// import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+// import { useOnlineStatus } from '../../hooks/use-online-status';
+
+// type UserSearchResult = {
+//     id: string;
+//     name: string;
+//     email: string;
+// };
 
 export function AddMemberForm({
     roles,
@@ -29,52 +30,52 @@ export function AddMemberForm({
     roles: Role[] | undefined;
     onDone: () => void;
 }) {
-    const isOnline = useOnlineStatus();
-    const queryClient = useQueryClient();
-    const [query, setQuery] = useState('');
-    const [selected, setSelected] = useState<UserSearchResult | null>(null);
-    const [role, setRole] = useState('member');
+    // const isOnline = useOnlineStatus();
+    // const queryClient = useQueryClient();
+    // const [query, setQuery] = useState('');
+    // const [selected, setSelected] = useState<UserSearchResult | null>(null);
+    // const [role, setRole] = useState('member');
 
-    const search = useQuery({
-        queryKey: ['user-search', query],
-        queryFn: () => apiClient.get<UserSearchResult[]>(`/api/members/search?q=${encodeURIComponent(query)}`),
-        enabled: query.trim().length >= 2,
-    });
+    // const search = useQuery({
+    //     queryKey: ['user-search', query],
+    //     queryFn: () => apiClient.get<UserSearchResult[]>(`/api/members/search?q=${encodeURIComponent(query)}`),
+    //     enabled: query.trim().length >= 2,
+    // });
 
-    const results = useMemo(
-        () => (search.data ?? []).filter((user) => user.id !== selected?.id),
-        [search.data, selected],
-    );
+    // const results = useMemo(
+    //     () => (search.data ?? []).filter((user) => user.id !== selected?.id),
+    //     [search.data, selected],
+    // );
 
-    const addMember = useMutation({
-        mutationFn: async () => {
-            if (!selected) throw new Error('Elige un usuario.');
-            return apiClient.post('/api/members', { userId: selected.id, role });
-        },
-        onSuccess: async () => {
-            toast.success('Miembro agregado.');
-            await queryClient.invalidateQueries({ queryKey: ['members'] });
-            await queryClient.invalidateQueries({ queryKey: ['invitations'] });
-            onDone();
-        },
-        onError: (error) => {
-            toast.error((error as { message?: string }).message ?? 'No se pudo agregar al miembro.');
-        },
-    });
+    // const addMember = useMutation({
+    //     mutationFn: async () => {
+    //         if (!selected) throw new Error('Elige un usuario.');
+    //         return apiClient.post('/api/members', { userId: selected.id, role });
+    //     },
+    //     onSuccess: async () => {
+    //         toast.success('Miembro agregado.');
+    //         await queryClient.invalidateQueries({ queryKey: ['members'] });
+    //         await queryClient.invalidateQueries({ queryKey: ['invitations'] });
+    //         onDone();
+    //     },
+    //     onError: (error) => {
+    //         toast.error((error as { message?: string }).message ?? 'No se pudo agregar al miembro.');
+    //     },
+    // });
 
-    function handleSubmit(e: FormEvent) {
-        e.preventDefault();
-        addMember.mutate();
-    }
+    // function handleSubmit(e: FormEvent) {
+    //     e.preventDefault();
+    //     addMember.mutate();
+    // }
 
     return (
-        <Tabs defaultValue="existing">
+        <Tabs defaultValue="new" className="flex flex-col gap-4">
             <TabsList variant={"line"}>
-                <TabsTrigger value="existing">Usuarios existentes</TabsTrigger>
+                {/* <TabsTrigger value="existing">Usuarios existentes</TabsTrigger> */}
                 <TabsTrigger value="new">Crear cuenta nueva</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="existing" className="flex flex-col gap-4">
+            {/* <TabsContent value="existing" className="flex flex-col gap-4 pt-2">
                 <DialogHeader>
                     <DialogTitle>Agregar usuario registrado</DialogTitle>
                     <DialogDescription>
@@ -174,9 +175,9 @@ export function AddMemberForm({
                     </Button>
                 </div>
                 </form>
-            </TabsContent>
+            </TabsContent> */}
 
-            <TabsContent value="new">
+            <TabsContent value="new" className="pt-2">
                 <CreateMemberAccountForm roles={roles} onDone={onDone} />
             </TabsContent>
         </Tabs>

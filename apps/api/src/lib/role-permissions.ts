@@ -18,10 +18,7 @@ const BUILT_IN_ROLES = {
 export function baseBuiltInPermission(
   role: BuiltInRoleName,
 ): Record<string, string[]> {
-  return BUILT_IN_ROLES[role].statements as unknown as Record<
-    string,
-    string[]
-  >;
+  return BUILT_IN_ROLES[role].statements as unknown as Record<string, string[]>;
 }
 
 export async function getRoleOverrides(

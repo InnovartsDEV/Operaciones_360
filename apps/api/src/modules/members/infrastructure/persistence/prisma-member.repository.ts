@@ -26,9 +26,7 @@ export class PrismaMemberRepository implements MemberRepositoryPort {
       orderBy: { createdAt: 'asc' },
     });
     if (!role) return members;
-    return members.filter((member) =>
-      member.role.split(',').includes(role),
-    );
+    return members.filter((member) => member.role.split(',').includes(role));
   }
 
   findById(id: string) {

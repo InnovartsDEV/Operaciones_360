@@ -559,7 +559,7 @@ export class WasteRequestsService {
   }
 
   private requiresNewClientDocuments(cartera: CarteraCheckResult): boolean {
-    return !cartera.found && !cartera.checkFailed;
+    return !cartera.found;
   }
 
   private resolveRequiredDocumentCodes(

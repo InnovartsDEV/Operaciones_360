@@ -3,6 +3,7 @@ import { useMutation, useQueries } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
     RUT_DOCUMENT_CODE,
+    isSupportDocument,
     type CreateWasteRequest,
     type WasteRequest,
     type WasteTypeCatalog,
@@ -189,7 +190,10 @@ export function WasteRequestWizard({
         [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
     );
     const supportDocs = useMemo(
-        () => catalogs.requiredDocument.filter((p) => !requiredDocumentCodes.has(p.code)),
+        () =>
+            catalogs.requiredDocument.filter(
+                (p) => !requiredDocumentCodes.has(p.code) && isSupportDocument(p.attributes),
+            ),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
     );

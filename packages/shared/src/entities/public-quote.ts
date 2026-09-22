@@ -30,4 +30,7 @@ export type PublicQuote = {
     quoteDocumentCatalog: PublicQuoteRequiredDocument[];
     uploadedQuoteDocuments: PublicQuoteDocument[];
     missingQuoteDocumentCodes: string[];
+    signableDocuments: PublicQuoteDocument[];
+    optionalDocumentCatalog: PublicQuoteRequiredDocument[];
+    uploadedOptionalDocuments: PublicQuoteDocument[];
 };

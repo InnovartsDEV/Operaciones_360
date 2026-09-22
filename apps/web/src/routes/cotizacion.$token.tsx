@@ -3,7 +3,14 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicQuote, WasteRequestDocument } from '@repo/shared';
 import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
-import { AlertCircle, CheckCircle2, Eye, FileCheck2, FileUp } from 'lucide-react';
+import {
+    AlertCircle,
+    CheckCircle2,
+    Eye,
+    FileCheck2,
+    FileSignature,
+    FileUp,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { portalCurrency, portalDate } from '../lib/portal';
@@ -52,80 +59,84 @@ function QuoteDocumentUploader({
         onSettled: () => setPendingCode(null),
     });
 
-    if (quote.quoteDocumentCatalog.length === 0) return null;
+    const hasRequired = quote.quoteDocumentCatalog.length > 0;
+    const hasOptional = quote.optionalDocumentCatalog.length > 0;
+    if (!hasRequired && !hasOptional) return null;
 
     const uploadedByCode = new Map(
-        quote.uploadedQuoteDocuments.map((doc) => [doc.documentKind, doc]),
+        [...quote.uploadedQuoteDocuments, ...quote.uploadedOptionalDocuments].map((doc) => [
+            doc.documentKind,
+            doc,
+        ]),
     );
+
+    const renderDocRow = (doc: { code: string; name: string }) => {
+        const uploaded = uploadedByCode.get(doc.code);
+        const inputId = `quote-doc-${doc.code}`;
+        return (
+            <div
+                key={doc.code}
+                className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
+                    uploaded ? 'border-primary/30 bg-primary/5' : 'border-border'
+                }`}
+            >
+                <div className="flex min-w-0 items-center gap-3">
+                    <div
+                        className={`flex size-9 shrink-0 items-center justify-center rounded-md ${
+                            uploaded ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                        }`}
+                    >
+                        {uploaded ? <FileCheck2 className="size-4" /> : <FileUp className="size-4" />}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate text-sm font-medium text-foreground">{doc.name}</span>
+                        {uploaded && (
+                            <span className="truncate text-xs text-muted-foreground">{uploaded.name}</span>
+                        )}
+                    </div>
+                </div>
+                <label
+                    htmlFor={inputId}
+                    className="cursor-pointer text-sm font-medium text-primary underline-offset-2 hover:underline"
+                >
+                    {pendingCode === doc.code ? 'Cargando…' : uploaded ? 'Reemplazar' : 'Cargar'}
+                    <input
+                        id={inputId}
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                        className="hidden"
+                        disabled={upload.isPending}
+                        onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file) upload.mutate({ documentKind: doc.code, file });
+                        }}
+                    />
+                </label>
+            </div>
+        );
+    };
 
     return (
         <>
-            <Separator />
-            <div className="flex flex-col gap-2">
-                <p className="text-xs uppercase text-muted-foreground">
-                    Documentos para autorizar
-                </p>
-                {quote.quoteDocumentCatalog.map((doc) => {
-                    const uploaded = uploadedByCode.get(doc.code);
-                    const inputId = `quote-doc-${doc.code}`;
-                    return (
-                        <div
-                            key={doc.code}
-                            className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
-                                uploaded ? 'border-primary/30 bg-primary/5' : 'border-border'
-                            }`}
-                        >
-                            <div className="flex min-w-0 items-center gap-3">
-                                <div
-                                    className={`flex size-9 shrink-0 items-center justify-center rounded-md ${
-                                        uploaded
-                                            ? 'bg-primary/10 text-primary'
-                                            : 'bg-muted text-muted-foreground'
-                                    }`}
-                                >
-                                    {uploaded ? (
-                                        <FileCheck2 className="size-4" />
-                                    ) : (
-                                        <FileUp className="size-4" />
-                                    )}
-                                </div>
-                                <div className="flex min-w-0 flex-col gap-0.5">
-                                    <span className="truncate text-sm font-medium text-foreground">
-                                        {doc.name}
-                                    </span>
-                                    {uploaded && (
-                                        <span className="truncate text-xs text-muted-foreground">
-                                            {uploaded.name}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                            <label
-                                htmlFor={inputId}
-                                className="cursor-pointer text-sm font-medium text-primary underline-offset-2 hover:underline"
-                            >
-                                {pendingCode === doc.code
-                                    ? 'Cargando…'
-                                    : uploaded
-                                      ? 'Reemplazar'
-                                      : 'Cargar'}
-                                <input
-                                    id={inputId}
-                                    type="file"
-                                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                                    className="hidden"
-                                    disabled={upload.isPending}
-                                    onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        e.target.value = '';
-                                        if (file) upload.mutate({ documentKind: doc.code, file });
-                                    }}
-                                />
-                            </label>
-                        </div>
-                    );
-                })}
-            </div>
+            {hasRequired && (
+                <>
+                    <Separator />
+                    <div className="flex flex-col gap-2">
+                        <p className="text-xs uppercase text-muted-foreground">
+                            Documentos para autorizar
+                        </p>
+                        {quote.quoteDocumentCatalog.map(renderDocRow)}
+                    </div>
+                    <Separator />
+                    <div className="flex flex-col gap-2">
+                        <p className="text-xs uppercase text-muted-foreground">
+                            Documentos adicionales
+                        </p>
+                        {quote.optionalDocumentCatalog.map(renderDocRow)}
+                    </div>
+                </>
+            )}
         </>
     );
 }
@@ -223,6 +234,29 @@ function PublicQuotePage() {
                                                 <Eye className="size-3.5 shrink-0" />
                                                 {doc.name}
                                             </button>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+
+                            {quote.data.signableDocuments.length > 0 && (
+                                <>
+                                    <Separator />
+                                    <div className="flex flex-col gap-2">
+                                        <p className="text-xs uppercase text-muted-foreground">
+                                            Documentos para firmar
+                                        </p>
+                                        {quote.data.signableDocuments.map((doc) => (
+                                            <a
+                                                key={doc.id}
+                                                href={documentDownloadUrl(token, doc.id)}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1.5 text-left text-sm font-medium text-primary underline-offset-2 hover:underline"
+                                            >
+                                                <FileSignature className="size-3.5 shrink-0" />
+                                                {doc.name}
+                                            </a>
                                         ))}
                                     </div>
                                 </>
