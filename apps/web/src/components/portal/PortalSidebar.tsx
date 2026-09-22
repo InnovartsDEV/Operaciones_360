@@ -58,7 +58,7 @@ export function PortalSidebar() {
         <>
             <SidebarHeader>
                 <div className="flex items-center gap-3 border-b border-sidebar-border px-2 py-3">
-                    <div className="flex aspect-square size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sidebar-accent ring-1 ring-sidebar-border">
+                    <div className="flex aspect-square size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sidebar-border/60 ring-1 ring-sidebar-border">
                         <img src={logoUrl} alt="" className="size-full object-contain" />
                     </div>
                     <div className="flex min-w-0 flex-col gap-0.5">

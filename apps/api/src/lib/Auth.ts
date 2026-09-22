@@ -116,6 +116,12 @@ export function createAuth(
       provider: 'postgresql',
     }),
 
+    advanced: {
+      database: {
+        generateId: false,
+      },
+    },
+
     session: {
       expiresIn: MAX_SESSION_MINUTES * 60,
       updateAge: 60 * 60,
