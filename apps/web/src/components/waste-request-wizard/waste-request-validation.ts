@@ -99,11 +99,7 @@ export function getWasteRequestStepErrors(
                 if (!form.pickupDepartment) errors.push('Selecciona el departamento de recolección.');
                 if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');
                 if (!form.pickupAddress?.trim()) errors.push('Ingresa la dirección de recolección.');
-                if (!form.pickupFrequencyId) errors.push('Selecciona la frecuencia de recolección.');
                 if (!form.pickupStartDate) errors.push('Selecciona la fecha de inicio de recolección.');
-                if (form.pickupWeekdays.length === 0) {
-                    errors.push('Selecciona al menos un día de recolección.');
-                }
             }
             return errors;
         }

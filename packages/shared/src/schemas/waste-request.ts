@@ -292,25 +292,11 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                     message: 'La ciudad de recolección no pertenece al departamento seleccionado.',
                 });
             }
-            if (!data.pickupFrequencyId) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['pickupFrequencyId'],
-                    message: 'La frecuencia de recolección es obligatoria cuando se requiere transporte.',
-                });
-            }
             if (!data.pickupStartDate) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
                     path: ['pickupStartDate'],
                     message: 'La fecha de inicio de recolección es obligatoria cuando se requiere transporte.',
-                });
-            }
-            if (!data.pickupWeekdays || data.pickupWeekdays.length === 0) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['pickupWeekdays'],
-                    message: 'Debe seleccionar al menos un día de la semana para la recolección.',
                 });
             }
         }
