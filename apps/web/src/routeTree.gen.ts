@@ -47,7 +47,10 @@ import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as CotizacionTokenRouteImport } from './routes/cotizacion.$token'
 import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.new'
 import { Route as FixedRoutesNewRouteImport } from './routes/fixed-routes_.new'
-import { Route as PortalIdRouteImport } from './routes/portal_.$id'
+import { Route as PortalIndexRouteImport } from './routes/portal/index'
+import { Route as PortalIdRouteImport } from './routes/portal/$id'
+import { Route as PortalCertificadosRouteImport } from './routes/portal/certificados'
+import { Route as PortalInformesRouteImport } from './routes/portal/informes'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
 import { Route as SolicitudOrgSlugRouteImport } from './routes/solicitud.$orgSlug'
 import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.new'
@@ -249,10 +252,25 @@ const FixedRoutesNewRoute = FixedRoutesNewRouteImport.update({
   path: '/fixed-routes/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalIdRoute = PortalIdRouteImport.update({
-  id: '/portal_/$id',
-  path: '/portal/$id',
-  getParentRoute: () => rootRouteImport,
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalCertificadosRoute = PortalCertificadosRouteImport.update({
+  id: '/certificados',
+  path: '/certificados',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalInformesRoute = PortalInformesRouteImport.update({
+  id: '/informes',
+  path: '/informes',
+  getParentRoute: () => PortalRoute,
 } as any)
 const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   id: '/settings/security',
@@ -326,7 +344,7 @@ export interface FileRoutesByFullPath {
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
-  '/portal': typeof PortalRoute
+  '/portal': typeof PortalRouteWithChildren
   '/register': typeof RegisterRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -347,10 +365,13 @@ export interface FileRoutesByFullPath {
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
+  '/portal/certificados': typeof PortalCertificadosRoute
+  '/portal/informes': typeof PortalInformesRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/portal/': typeof PortalIndexRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
@@ -377,7 +398,6 @@ export interface FileRoutesByTo {
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
-  '/portal': typeof PortalRoute
   '/register': typeof RegisterRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -398,10 +418,13 @@ export interface FileRoutesByTo {
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
+  '/portal/certificados': typeof PortalCertificadosRoute
+  '/portal/informes': typeof PortalInformesRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/portal': typeof PortalIndexRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
@@ -429,7 +452,7 @@ export interface FileRoutesById {
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
-  '/portal': typeof PortalRoute
+  '/portal': typeof PortalRouteWithChildren
   '/register': typeof RegisterRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -449,11 +472,14 @@ export interface FileRoutesById {
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites_/new': typeof DisposalSitesNewRoute
   '/fixed-routes_/new': typeof FixedRoutesNewRoute
-  '/portal_/$id': typeof PortalIdRoute
+  '/portal/$id': typeof PortalIdRoute
+  '/portal/certificados': typeof PortalCertificadosRoute
+  '/portal/informes': typeof PortalInformesRoute
   '/settings/security': typeof SettingsSecurityRoute
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests_/new': typeof WasteRequestsNewRoute
   '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
+  '/portal/': typeof PortalIndexRoute
   '/disposal-sites_/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes_/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
   '/forms_/$formId/builder': typeof FormsFormIdBuilderRoute
@@ -503,10 +529,13 @@ export interface FileRouteTypes {
     | '/disposal-sites/new'
     | '/fixed-routes/new'
     | '/portal/$id'
+    | '/portal/certificados'
+    | '/portal/informes'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/portal/'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
     | '/forms/$formId/builder'
@@ -533,7 +562,6 @@ export interface FileRouteTypes {
     | '/offline'
     | '/organizations'
     | '/parameters'
-    | '/portal'
     | '/register'
     | '/reports'
     | '/reset-password'
@@ -554,10 +582,13 @@ export interface FileRouteTypes {
     | '/disposal-sites/new'
     | '/fixed-routes/new'
     | '/portal/$id'
+    | '/portal/certificados'
+    | '/portal/informes'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/portal'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
     | '/forms/$formId/builder'
@@ -604,11 +635,14 @@ export interface FileRouteTypes {
     | '/cotizacion/$token'
     | '/disposal-sites_/new'
     | '/fixed-routes_/new'
-    | '/portal_/$id'
+    | '/portal/$id'
+    | '/portal/certificados'
+    | '/portal/informes'
     | '/settings/security'
     | '/solicitud/$orgSlug'
     | '/waste-requests_/new'
     | '/waste-requests_/settings'
+    | '/portal/'
     | '/disposal-sites_/$disposalSiteId/edit'
     | '/fixed-routes_/$fixedRouteId/edit'
     | '/forms_/$formId/builder'
@@ -636,7 +670,7 @@ export interface RootRouteChildren {
   OfflineRoute: typeof OfflineRoute
   OrganizationsRoute: typeof OrganizationsRoute
   ParametersRoute: typeof ParametersRoute
-  PortalRoute: typeof PortalRoute
+  PortalRoute: typeof PortalRouteWithChildren
   RegisterRoute: typeof RegisterRoute
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -656,7 +690,6 @@ export interface RootRouteChildren {
   CotizacionTokenRoute: typeof CotizacionTokenRoute
   DisposalSitesNewRoute: typeof DisposalSitesNewRoute
   FixedRoutesNewRoute: typeof FixedRoutesNewRoute
-  PortalIdRoute: typeof PortalIdRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
   SolicitudOrgSlugRoute: typeof SolicitudOrgSlugRoute
   WasteRequestsNewRoute: typeof WasteRequestsNewRoute
@@ -937,12 +970,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FixedRoutesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/portal_/$id': {
-      id: '/portal_/$id'
-      path: '/portal/$id'
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/$id': {
+      id: '/portal/$id'
+      path: '/$id'
       fullPath: '/portal/$id'
       preLoaderRoute: typeof PortalIdRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/certificados': {
+      id: '/portal/certificados'
+      path: '/certificados'
+      fullPath: '/portal/certificados'
+      preLoaderRoute: typeof PortalCertificadosRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/informes': {
+      id: '/portal/informes'
+      path: '/informes'
+      fullPath: '/portal/informes'
+      preLoaderRoute: typeof PortalInformesRouteImport
+      parentRoute: typeof PortalRoute
     }
     '/settings/security': {
       id: '/settings/security'
@@ -1017,6 +1071,23 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface PortalRouteChildren {
+  PortalIdRoute: typeof PortalIdRoute
+  PortalCertificadosRoute: typeof PortalCertificadosRoute
+  PortalInformesRoute: typeof PortalInformesRoute
+  PortalIndexRoute: typeof PortalIndexRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalIdRoute: PortalIdRoute,
+  PortalCertificadosRoute: PortalCertificadosRoute,
+  PortalInformesRoute: PortalInformesRoute,
+  PortalIndexRoute: PortalIndexRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcceptInvitationRoute: AcceptInvitationRoute,
@@ -1036,7 +1107,7 @@ const rootRouteChildren: RootRouteChildren = {
   OfflineRoute: OfflineRoute,
   OrganizationsRoute: OrganizationsRoute,
   ParametersRoute: ParametersRoute,
-  PortalRoute: PortalRoute,
+  PortalRoute: PortalRouteWithChildren,
   RegisterRoute: RegisterRoute,
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -1056,7 +1127,6 @@ const rootRouteChildren: RootRouteChildren = {
   CotizacionTokenRoute: CotizacionTokenRoute,
   DisposalSitesNewRoute: DisposalSitesNewRoute,
   FixedRoutesNewRoute: FixedRoutesNewRoute,
-  PortalIdRoute: PortalIdRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
   SolicitudOrgSlugRoute: SolicitudOrgSlugRoute,
   WasteRequestsNewRoute: WasteRequestsNewRoute,

@@ -8,17 +8,15 @@ import type {
 } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { requireClientSession } from '../lib/route-guards';
-import { apiClient, ApiError } from '../lib/api-client';
-import { portalCurrency, type WasteTypeNames } from '../lib/portal';
-import { formatDateOnly } from '../lib/date-only';
-import { useIsPortalDesktop } from '../hooks/use-media-query';
-import { PortalLayout } from '../components/portal/PortalLayout';
-import { PortalDetailDesktop } from '../components/portal/PortalDetailDesktop';
-import { PortalDetailMobile } from '../components/portal/PortalDetailMobile';
-import type { LabeledRow } from '../lib/portal-status';
-import { Alert, AlertDescription } from '../components/ui/alert';
-import { Skeleton } from '../components/ui/skeleton';
+import { apiClient, ApiError } from '../../lib/api-client';
+import { portalCurrency, type WasteTypeNames } from '../../lib/portal';
+import { formatDateOnly } from '../../lib/date-only';
+import { useIsPortalDesktop } from '../../hooks/use-media-query';
+import { PortalDetailDesktop } from '../../components/portal/PortalDetailDesktop';
+import { PortalDetailMobile } from '../../components/portal/PortalDetailMobile';
+import type { LabeledRow } from '../../lib/portal-status';
+import { Alert, AlertDescription } from '../../components/ui/alert';
+import { Skeleton } from '../../components/ui/skeleton';
 
 type Catalogs = {
     wasteType: Parameter[];
@@ -33,10 +31,7 @@ const PAYMENT_TERMS_LABEL: Record<WasteRequest['paymentTerms'], string> = {
     CREDITO: 'Crédito',
 };
 
-export const Route = createFileRoute('/portal_/$id')({
-    beforeLoad: async ({ context }) => {
-        await requireClientSession(context.queryClient);
-    },
+export const Route = createFileRoute('/portal/$id')({
     component: PortalDetailPage,
 });
 
@@ -90,26 +85,24 @@ function PortalDetailPage() {
 
     if (error) {
         return (
-            <PortalLayout title="Detalle de solicitud" width={isDesktop ? 'wide' : 'narrow'}>
+            <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
                         {(error as ApiError).message ?? 'No se pudo cargar la solicitud.'}
                     </AlertDescription>
                 </Alert>
-            </PortalLayout>
+            </div>
         );
     }
 
     if (!wasteRequest) {
         return (
-            <PortalLayout title="Detalle de solicitud" width={isDesktop ? 'wide' : 'narrow'}>
-                <div className="flex flex-col gap-4">
-                    <Skeleton className="h-24 w-full rounded-lg" />
-                    <Skeleton className="h-16 w-full rounded-lg" />
-                    <Skeleton className="h-40 w-full rounded-lg" />
-                </div>
-            </PortalLayout>
+            <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+                <Skeleton className="h-24 w-full rounded-lg" />
+                <Skeleton className="h-16 w-full rounded-lg" />
+                <Skeleton className="h-40 w-full rounded-lg" />
+            </div>
         );
     }
 

@@ -7,7 +7,6 @@ import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
-import { PortalLayout } from './PortalLayout';
 import { PortalRequestBrowser } from './PortalRequestBrowser';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
@@ -34,7 +33,7 @@ export function PortalDetailDesktop({
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
 
     return (
-        <PortalLayout title="Detalle de solicitud" width="wide">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3.5">
             <div className="grid grid-cols-[340px_minmax(0,1fr)] items-start gap-6">
                 <aside className="flex flex-col gap-3.5">
                     <div className="flex flex-col gap-0.5">
@@ -243,6 +242,6 @@ export function PortalDetailDesktop({
                     )}
                 </div>
             </div>
-        </PortalLayout>
+        </div>
     );
 }

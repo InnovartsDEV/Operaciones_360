@@ -8,7 +8,6 @@ import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
-import { PortalLayout } from './PortalLayout';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
@@ -32,7 +31,7 @@ export function PortalDetailMobile({
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
 
     return (
-        <PortalLayout title="Detalle de solicitud">
+        <div className="mx-auto flex w-full max-w-2xl flex-col">
             <div className={cn('flex flex-col gap-3.5', awaitingResponse && 'pb-28')}>
                 <Link
                     to="/portal"
@@ -213,6 +212,6 @@ export function PortalDetailMobile({
                     )}
                 </div>
             )}
-        </PortalLayout>
+        </div>
     );
 }
