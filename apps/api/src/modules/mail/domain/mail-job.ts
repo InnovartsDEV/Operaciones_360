@@ -39,6 +39,7 @@ export type MailJobPayload =
   | { type: 'sendClientPortalInvitation'; to: string; url: string }
   | { type: 'sendClientPortalAccessGranted'; to: string; url: string }
   | { type: 'sendClientPasswordReset'; to: string; url: string }
+  | { type: 'sendDriverPortalInvitation'; to: string; url: string }
   | {
       type: 'sendUpcomingServiceReminder';
       to: string;

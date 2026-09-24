@@ -13,6 +13,7 @@ import {
 } from '../../domain/entities/scheduled-service.entity';
 import {
   AdHocScheduledServiceToUpsert,
+  DriverServiceScope,
   ScheduledServiceRepositoryPort,
   ScheduledServiceToUpsert,
 } from '../../domain/ports/scheduled-service.repository.port';
@@ -67,6 +68,18 @@ function toCrewCreate(member: {
     documentNumber: member.documentNumber,
     role: member.role ?? null,
     email: member.email ?? null,
+  };
+}
+
+function driverScopeWhere(scope: DriverServiceScope) {
+  return {
+    organizationId: scope.organizationId,
+    OR: [
+      { driverId: scope.driverId },
+      ...(scope.fixedRouteIds.length > 0
+        ? [{ driverId: null, fixedRouteId: { in: scope.fixedRouteIds } }]
+        : []),
+    ],
   };
 }
 
@@ -237,13 +250,71 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
   async updateStatus(
     id: string,
     status: ScheduledServiceStatus,
+    completedAt?: Date | null,
   ): Promise<ScheduledService> {
     const row = await this.prisma.scheduledService.update({
       where: { id },
-      data: { status },
+      data: {
+        status,
+        ...(completedAt === undefined
+          ? {}
+          : {
+              completedAt,
+              ...(completedAt === null ? { completedByDriverId: null } : {}),
+            }),
+      },
       include: FULL_INCLUDE,
     });
     return toScheduledService(row);
+  }
+
+  async findForDriverOnDate(
+    scope: DriverServiceScope,
+    date: Date,
+  ): Promise<ScheduledService[]> {
+    const rows = await this.prisma.scheduledService.findMany({
+      where: {
+        ...driverScopeWhere(scope),
+        serviceDate: date,
+        status: { not: 'CANCELADO' },
+      },
+      orderBy: [{ pickupTime: 'asc' }, { createdAt: 'asc' }],
+      include: FULL_INCLUDE,
+    });
+    return rows.map(toScheduledService);
+  }
+
+  async findDriverHistory(
+    scope: DriverServiceScope,
+    before: Date,
+    skip: number,
+    take: number,
+  ): Promise<{ items: ScheduledService[]; total: number }> {
+    const where = { ...driverScopeWhere(scope), serviceDate: { lt: before } };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.scheduledService.findMany({
+        where,
+        orderBy: [{ serviceDate: 'desc' }, { pickupTime: 'asc' }],
+        skip,
+        take,
+        include: FULL_INCLUDE,
+      }),
+      this.prisma.scheduledService.count({ where }),
+    ]);
+    return { items: rows.map(toScheduledService), total };
+  }
+
+  async markCompletedByDriver(
+    id: string,
+    driverId: string,
+    completedAt: Date,
+  ): Promise<ScheduledService | null> {
+    const { count } = await this.prisma.scheduledService.updateMany({
+      where: { id, status: 'PROGRAMADO' },
+      data: { status: 'EJECUTADO', completedAt, completedByDriverId: driverId },
+    });
+    if (count === 0) return null;
+    return this.findById(id);
   }
 
   async updatePriority(

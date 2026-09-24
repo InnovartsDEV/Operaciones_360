@@ -5,7 +5,7 @@ import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
 import { sessionQueryKey, sessionQueryOptions } from '../lib/session';
-import { isClient } from '../lib/roles';
+import { externalHomePath } from '../lib/roles';
 import { resolvePostLoginPath } from '../lib/organization';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
@@ -45,8 +45,8 @@ function LoginPage() {
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
             const session = await queryClient.ensureQueryData(sessionQueryOptions());
-            const isClientAccount = isClient(session?.user.role);
-            const destination = isClientAccount ? '/portal' : await resolvePostLoginPath(queryClient);
+            const destination =
+                externalHomePath(session?.user.role) ?? (await resolvePostLoginPath(queryClient));
             window.location.assign(redirect ?? destination);
         },
     });

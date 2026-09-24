@@ -391,6 +391,34 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     );
   }
 
+  async sendDriverPortalInvitation(to: string, url: string) {
+    const title = getMailSubject({
+      type: 'sendDriverPortalInvitation',
+      to,
+      url,
+    });
+    const cta = { label: 'Crear contraseña', url };
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml:
+          '<p>Te habilitamos acceso a la app de conductores. Crea tu contraseña para consultar tus servicios y tu desempeño del día:</p>',
+        cta,
+        accent: 'orange',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          'Te habilitamos acceso a la app de conductores. Crea tu contraseña con el siguiente enlace:',
+        ],
+        cta,
+      }),
+    );
+  }
+
   async sendClientPasswordReset(to: string, url: string) {
     const title = getMailSubject({ type: 'sendClientPasswordReset', to, url });
     const cta = { label: 'Restablecer contraseña', url };

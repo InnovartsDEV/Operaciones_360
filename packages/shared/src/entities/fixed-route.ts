@@ -22,6 +22,7 @@ export type FixedRoute = {
     vehicleId: string;
     driverId: string;
     disposalSiteId: string | null;
+    zoneId: string | null;
     name: string | null;
     weekdays: string[];
     startDate: string | null;
@@ -100,6 +101,7 @@ export type ScheduledService = {
     label: string | null;
     estimatedLoad: number | null;
     externalRequestId: string | null;
+    completedAt: string | null;
     createdAt: string;
     result?: ScheduledServiceResult | null;
     crew: ScheduledServiceCrewMember[];

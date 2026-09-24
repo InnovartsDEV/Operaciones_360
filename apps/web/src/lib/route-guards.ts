@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryOptions } from './session';
 import { isOfflineError } from './api-client';
 import { isBrowserOffline } from './offline';
-import { isClient, isSuperAdmin } from './roles';
+import { externalHomePath, isClient, isDriver, isSuperAdmin } from './roles';
 import { activeMemberQueryOptions, resolvePermissions, rolesQueryOptions } from './permissions';
 
 function isNetworkFailure(error: unknown) {
@@ -36,8 +36,9 @@ export async function requireSession(queryClient: QueryClient) {
 
 export async function requireStaffSession(queryClient: QueryClient) {
     const session = await requireSession(queryClient);
-    if (isClient(session.user.role)) {
-        throw redirect({ to: '/portal' });
+    const externalHome = externalHomePath(session.user.role);
+    if (externalHome) {
+        throw redirect({ to: externalHome });
     }
     return session;
 }
@@ -53,7 +54,15 @@ export async function requireSuperAdmin(queryClient: QueryClient) {
 export async function requireClientSession(queryClient: QueryClient) {
     const session = await requireSession(queryClient);
     if (!isClient(session.user.role)) {
-        throw redirect({ to: '/organizations' });
+        throw redirect({ to: externalHomePath(session.user.role) ?? '/organizations' });
+    }
+    return session;
+}
+
+export async function requireDriverSession(queryClient: QueryClient) {
+    const session = await requireSession(queryClient);
+    if (!isDriver(session.user.role)) {
+        throw redirect({ to: externalHomePath(session.user.role) ?? '/organizations' });
     }
     return session;
 }

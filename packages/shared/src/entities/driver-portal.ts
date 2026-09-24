@@ -1,0 +1,120 @@
+import type { ScheduledServiceExecutionResult, ScheduledServiceSource, ScheduledServiceStatus } from './fixed-route';
+import type { OrganizationBranding } from './organization-branding';
+
+export type DriverDailyKpis = {
+    date: string;
+    assigned: number;
+    completed: number;
+    onTime: number;
+    compliancePct: number;
+    kmTraveled: number;
+};
+
+export type DriverProfile = {
+    driver: {
+        id: string;
+        name: string;
+        email: string;
+        phone: string | null;
+        role: string;
+    };
+    organization: {
+        id: string;
+        name: string;
+        logoUrl: string | null;
+        branding: OrganizationBranding;
+    };
+    route: { id: string; name: string | null } | null;
+    zone: { id: string; name: string } | null;
+    kpis: DriverDailyKpis;
+};
+
+export type DriverServiceItem = {
+    id: string;
+    serviceNumber: string | null;
+    serviceDate: string;
+    pickupTime: string | null;
+    status: ScheduledServiceStatus;
+    sourceType: ScheduledServiceSource;
+    clientName: string | null;
+    label: string | null;
+    completedAt: string | null;
+    executionResult: ScheduledServiceExecutionResult | null;
+};
+
+export type DriverHistoryPage = {
+    items: DriverServiceItem[];
+    total: number;
+    page: number;
+    pageSize: number;
+};
+
+export type DriverNotification = {
+    id: string;
+    subject: string;
+    template: string;
+    status: 'QUEUED' | 'SENT' | 'FAILED';
+    date: string;
+};
+
+export type DriverSupportContact = {
+    name: string;
+    email: string;
+};
+
+export type DriverSupportInfo = {
+    organizationName: string;
+    contacts: DriverSupportContact[];
+};
+
+export type DriverRouteSummary = {
+    id: string;
+    name: string | null;
+    weekdays: string[];
+    zone: { id: string; name: string } | null;
+    vehiclePlate: string | null;
+    stopCount: number;
+    runsToday: boolean;
+};
+
+export type DriverRouteStopDetail = {
+    id: string;
+    order: number;
+    clientId: string;
+    clientName: string | null;
+    address: string | null;
+    lat: number | null;
+    lng: number | null;
+    locationSource: 'stop' | 'client_estimate' | null;
+    todayStatus: ScheduledServiceStatus | null;
+    todayScheduledServiceId: string | null;
+    todayCompletedAt: string | null;
+};
+
+export type DriverRouteDetail = {
+    id: string;
+    name: string | null;
+    weekdays: string[];
+    zone: { id: string; name: string } | null;
+    vehiclePlate: string | null;
+    disposalSite: DriverDisposalSite | null;
+    stops: DriverRouteStopDetail[];
+};
+
+export type DriverDisposalSite = {
+    id: string;
+    name: string;
+    address: string | null;
+    schedule: string | null;
+    lat: number | null;
+    lng: number | null;
+};
+
+export type DriverServiceDetail = DriverServiceItem & {
+    disposalSites: DriverDisposalSite[];
+    lat: number | null;
+    lng: number | null;
+    address: string | null;
+    fixedRouteId: string | null;
+    fixedRouteName: string | null;
+};

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { DisposalSitesModule } from '../../parameters/disposal-sites/disposal-sites.module';
+import { ZonesModule } from '../../parameters/zones/zones.module';
 import { DriversModule } from '../fleets/drivers/drivers.module';
 import { VehicleAssignmentsModule } from '../fleets/vehicle-assignments/vehicle-assignments.module';
 import { AuditModule } from '../../audit/audit.module';
@@ -24,6 +25,7 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
   imports: [
     VehiclesModule,
     DisposalSitesModule,
+    ZonesModule,
     DriversModule,
     VehicleAssignmentsModule,
     AuditModule,
@@ -55,6 +57,7 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
     SCHEDULED_SERVICE_RESULT_REPOSITORY,
     FixedRoutesService,
     RouteScheduleService,
+    PlannedRouteService,
   ],
 })
 export class FixedRoutesModule {}

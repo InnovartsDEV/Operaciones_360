@@ -15,14 +15,19 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../../audit/infrastructure/http/audited.decorator';
 import { DriversService } from '../../application/drivers.service';
+import { DriverPortalProvisioningService } from '../../application/driver-portal-provisioning.service';
 import { CreateDriverDto } from './dto/create-driver.dto';
 import { UpdateDriverDto } from './dto/update-driver.dto';
 import { SetDriverActiveDto } from './dto/set-driver-active.dto';
+import { SetDriverPasswordDto } from './dto/set-driver-password.dto';
 
 @RequireActiveOrg()
 @Controller('drivers')
 export class DriversController {
-  constructor(private readonly driversService: DriversService) {}
+  constructor(
+    private readonly driversService: DriversService,
+    private readonly portalProvisioning: DriverPortalProvisioningService,
+  ) {}
 
   @Audited('Driver')
   @MemberHasPermission({ permissions: { driver: ['create'] } })
@@ -69,6 +74,31 @@ export class DriversController {
     return this.driversService.remove(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('Driver')
+  @MemberHasPermission({ permissions: { driver: ['invitePortal'] } })
+  @Post(':id/portal-access')
+  grantPortalAccess(@Session() session: UserSession, @Param('id') id: string) {
+    return this.portalProvisioning.grantAccess(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('Driver')
+  @MemberHasPermission({ permissions: { driver: ['invitePortal'] } })
+  @Post(':id/portal-access/password')
+  setPortalPassword(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: SetDriverPasswordDto,
+  ) {
+    return this.portalProvisioning.setPassword(
+      id,
+      session.session.activeOrganizationId!,
+      dto.password,
     );
   }
 

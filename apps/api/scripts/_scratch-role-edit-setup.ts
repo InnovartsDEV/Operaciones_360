@@ -16,6 +16,7 @@ const noopMailer: MailPort = {
   async sendClientPortalInvitation() {},
   async sendClientPortalAccessGranted() {},
   async sendClientPasswordReset() {},
+  async sendDriverPortalInvitation() {},
   async sendUpcomingServiceReminder() {},
   async sendQuotationReadyEmail() {},
   async sendWasteRequestClientRejectionAlert() {},

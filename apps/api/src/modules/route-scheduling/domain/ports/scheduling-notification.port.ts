@@ -51,4 +51,9 @@ export interface SchedulingNotificationPort {
     details: UrgentServiceCrewNotification,
   ): Promise<void>;
   notifyAssignment(to: string, details: AssignmentNotification): Promise<void>;
+  notifyDriverPortalInvitation(
+    to: string,
+    url: string,
+    organizationId: string,
+  ): Promise<void>;
 }

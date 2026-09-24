@@ -23,6 +23,7 @@ export interface FixedRoute {
   vehicleId: string;
   driverId: string;
   disposalSiteId: string | null;
+  zoneId: string | null;
   name: string | null;
   weekdays: string[];
   startDate: Date | null;

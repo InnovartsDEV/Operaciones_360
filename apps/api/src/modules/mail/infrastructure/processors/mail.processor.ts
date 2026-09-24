@@ -65,6 +65,9 @@ export class MailProcessor extends WorkerHost {
       case 'sendClientPasswordReset':
         info = await this.mailer.sendClientPasswordReset(data.to, data.url);
         break;
+      case 'sendDriverPortalInvitation':
+        info = await this.mailer.sendDriverPortalInvitation(data.to, data.url);
+        break;
       case 'sendUpcomingServiceReminder':
         info = await this.mailer.sendUpcomingServiceReminder(
           data.to,

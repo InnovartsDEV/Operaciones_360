@@ -15,7 +15,14 @@ export interface ScheduledServiceToUpsert {
   fixedRouteStopId: string;
   vehicleId: string;
   clientId: string;
+  driverId: string;
   serviceDate: Date;
+}
+
+export interface DriverServiceScope {
+  organizationId: string;
+  driverId: string;
+  fixedRouteIds: string[];
 }
 
 export interface AdHocScheduledServiceToUpsert {
@@ -56,7 +63,23 @@ export interface ScheduledServiceRepositoryPort {
   updateStatus(
     id: string,
     status: ScheduledServiceStatus,
+    completedAt?: Date | null,
   ): Promise<ScheduledService>;
+  findForDriverOnDate(
+    scope: DriverServiceScope,
+    date: Date,
+  ): Promise<ScheduledService[]>;
+  findDriverHistory(
+    scope: DriverServiceScope,
+    before: Date,
+    skip: number,
+    take: number,
+  ): Promise<{ items: ScheduledService[]; total: number }>;
+  markCompletedByDriver(
+    id: string,
+    driverId: string,
+    completedAt: Date,
+  ): Promise<ScheduledService | null>;
   updatePriority(
     id: string,
     priority: ScheduledServicePriority,

@@ -148,6 +148,7 @@ export class RouteScheduleService {
           fixedRouteStopId: stop.id,
           vehicleId: route.vehicleId,
           clientId: stop.clientId,
+          driverId: route.driverId,
           serviceDate: date,
         });
       }

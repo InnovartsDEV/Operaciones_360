@@ -35,6 +35,10 @@ import {
   type DisposalSiteRepositoryPort,
 } from '../../../parameters/disposal-sites/domain/ports/disposal-site.repository.port';
 import {
+  ZONE_REPOSITORY,
+  type ZoneRepositoryPort,
+} from '../../../parameters/zones/domain/ports/zone.repository.port';
+import {
   DRIVER_REPOSITORY,
   type DriverRepositoryPort,
 } from '../../fleets/drivers/domain/ports/driver.repository.port';
@@ -59,6 +63,8 @@ export class FixedRoutesService {
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
     @Inject(DRIVER_REPOSITORY)
     private readonly driverRepository: DriverRepositoryPort,
+    @Inject(ZONE_REPOSITORY)
+    private readonly zoneRepository: ZoneRepositoryPort,
     private readonly assignmentNotifications: AssignmentNotificationsService,
     @Optional()
     @Inject(RECURRING_DEMAND_PORT)
@@ -104,6 +110,9 @@ export class FixedRoutesService {
     const driver = await this.assertDriverOwned(organizationId, dto.driverId);
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
+    }
+    if (dto.zoneId) {
+      await this.assertZoneOwned(organizationId, dto.zoneId);
     }
     const fixedRoute = await this.fixedRouteRepository.create(
       organizationId,
@@ -172,11 +181,15 @@ export class FixedRoutesService {
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
     }
+    if (dto.zoneId) {
+      await this.assertZoneOwned(organizationId, dto.zoneId);
+    }
 
     let fixedRoute = await this.fixedRouteRepository.update(id, {
       vehicleId: dto.vehicleId,
       driverId: dto.driverId,
       disposalSiteId: dto.disposalSiteId,
+      zoneId: dto.zoneId,
       name: dto.name,
       weekdays: dto.weekdays,
     });
@@ -375,6 +388,14 @@ export class FixedRoutesService {
 
     if (!site || site.organizationId !== organizationId) {
       throw new BadRequestException('Disposal site not found');
+    }
+  }
+
+  private async assertZoneOwned(organizationId: string, zoneId: string) {
+    const zone = await this.zoneRepository.findById(zoneId);
+
+    if (!zone || zone.organizationId !== organizationId || zone.deletedAt) {
+      throw new BadRequestException('Zone not found');
     }
   }
 

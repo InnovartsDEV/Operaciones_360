@@ -17,6 +17,7 @@ export type Driver = {
     numberDocument: string;
     isActive: boolean;
     companyId: string | null;
+    userId: string | null;
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;

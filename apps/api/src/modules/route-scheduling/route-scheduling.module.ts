@@ -5,6 +5,7 @@ import { FleetsModule } from './fleets/fleets.module';
 import { AvailabilityModule } from './availability/availability.module';
 import { ScheduledServicesModule } from './scheduled-services/scheduled-services.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { DriverPortalModule } from './driver-portal/driver-portal.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     AvailabilityModule,
     ScheduledServicesModule,
     NotificationsModule,
+    DriverPortalModule,
   ],
   exports: [
     VehiclesModule,

@@ -35,6 +35,8 @@ export interface ScheduledService {
   notificationEmail: string | null;
   notificationSentAt: Date | null;
   externalRequestId: string | null;
+  completedAt: Date | null;
+  completedByDriverId: string | null;
   createdAt: Date;
   result?: ScheduledServiceResult | null;
   crew: ScheduledServiceCrewMember[];

@@ -37,20 +37,25 @@ import { isNativeExternalRequestId } from '../../domain/external-request-id';
 
 const MAX_CLIENT_ESTIMATE_LOOKUPS = 25;
 
-type ResolvedLocation = {
+export type ResolvedLocation = {
   lat: number;
   lng: number;
   locationSource: PlannedStopLocationSource;
   address: string | null;
 };
 
-type Candidate = {
+export type ServiceLocationCandidate = {
   service: ScheduledService;
   stop: FixedRouteStop | undefined;
   route: FixedRoute | undefined;
   located?: ResolvedLocation;
   provisionalAddress: string | null;
   unplottedReason?: UnplottedStopReason;
+};
+
+export type LocatedServices = {
+  candidates: ServiceLocationCandidate[];
+  routesById: Map<string, FixedRoute>;
 };
 
 function distinct<T>(values: T[]): T[] {
@@ -101,6 +106,186 @@ export class PlannedRouteService {
       date,
     );
 
+    const { candidates, routesById } = await this.locateServices(
+      organizationId,
+      services,
+    );
+
+    const clientIds = distinct(
+      candidates
+        .map((c) => c.service.clientId)
+        .filter((id): id is string => id !== null),
+    );
+    const nameEntries = this.clientDirectory
+      ? await Promise.all(
+          clientIds.map(
+            async (clientId) =>
+              [
+                clientId,
+                await this.clientDirectory!.findClientName(clientId),
+              ] as const,
+          ),
+        )
+      : [];
+    const nameByClientId = new Map(nameEntries);
+
+    const distinctRouteIds = distinct(
+      candidates
+        .filter((c) => c.service.sourceType === 'FIXED_ROUTE')
+        .map((c) => c.service.fixedRouteId as string),
+    ).sort();
+    const routeRankById = new Map(
+      distinctRouteIds.map((id, index) => [id, index]),
+    );
+
+    const located = candidates.filter((c) => c.located);
+    located.sort((a, b) => {
+      const groupA = a.service.sourceType === 'FIXED_ROUTE' ? 0 : 1;
+      const groupB = b.service.sourceType === 'FIXED_ROUTE' ? 0 : 1;
+      if (groupA !== groupB) return groupA - groupB;
+
+      if (groupA === 0) {
+        const rankA = routeRankById.get(a.service.fixedRouteId as string) ?? 0;
+        const rankB = routeRankById.get(b.service.fixedRouteId as string) ?? 0;
+        if (rankA !== rankB) return rankA - rankB;
+        const orderA = a.stop?.order ?? 0;
+        const orderB = b.stop?.order ?? 0;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.service.id.localeCompare(b.service.id);
+      }
+
+      const minutesA = parseMinutes(a.service.pickupTime);
+      const minutesB = parseMinutes(b.service.pickupTime);
+      if (minutesA !== minutesB) return minutesA - minutesB;
+      const createdA = a.service.createdAt.getTime();
+      const createdB = b.service.createdAt.getTime();
+      if (createdA !== createdB) return createdA - createdB;
+      return a.service.id.localeCompare(b.service.id);
+    });
+
+    const plannedStops: PlannedStop[] = located.map((candidate, index) => ({
+      sequence: index + 1,
+      scheduledServiceId: candidate.service.id,
+      sourceType: candidate.service.sourceType,
+      fixedRouteId: candidate.service.fixedRouteId,
+      fixedRouteName: candidate.route?.name ?? null,
+      fixedRouteStopId: candidate.service.fixedRouteStopId,
+      fixedRouteOrder: candidate.stop?.order ?? null,
+      clientId: candidate.service.clientId,
+      clientName: candidate.service.clientId
+        ? (nameByClientId.get(candidate.service.clientId) ?? null)
+        : null,
+      label: candidate.service.label,
+      serviceNumber: candidate.service.serviceNumber,
+      pickupTime: candidate.service.pickupTime,
+      durationMinutes: candidate.service.durationMinutes,
+      estimatedLoad: candidate.service.estimatedLoad,
+      address: candidate.located!.address,
+      lat: candidate.located!.lat,
+      lng: candidate.located!.lng,
+      locationSource: candidate.located!.locationSource,
+    }));
+
+    const unplotted: UnplottedStop[] = candidates
+      .filter((c) => !c.located)
+      .map((candidate) => ({
+        scheduledServiceId: candidate.service.id,
+        sourceType: candidate.service.sourceType,
+        clientId: candidate.service.clientId,
+        clientName: candidate.service.clientId
+          ? (nameByClientId.get(candidate.service.clientId) ?? null)
+          : null,
+        label: candidate.service.label,
+        serviceNumber: candidate.service.serviceNumber,
+        pickupTime: candidate.service.pickupTime,
+        reason: candidate.unplottedReason ?? 'no_coordinates',
+      }));
+
+    return {
+      date: date.toISOString().slice(0, 10),
+      vehicleId,
+      stops: plannedStops,
+      unplotted,
+      routes: distinctRouteIds.map((id) => {
+        const route = routesById.get(id);
+        return {
+          id,
+          name: route?.name ?? null,
+          disposalSiteId: route?.disposalSiteId ?? null,
+        };
+      }),
+    };
+  }
+
+  async locateRouteStops(
+    organizationId: string,
+    route: FixedRoute,
+  ): Promise<{
+    locations: Map<string, ResolvedLocation>;
+    clientNames: Map<string, string>;
+  }> {
+    const locations = new Map<string, ResolvedLocation>();
+    const needEstimate: FixedRouteStop[] = [];
+    for (const stop of route.stops) {
+      if (stop.lat !== null && stop.lng !== null) {
+        locations.set(stop.id, {
+          lat: stop.lat,
+          lng: stop.lng,
+          locationSource: 'stop',
+          address: null,
+        });
+      } else {
+        needEstimate.push(stop);
+      }
+    }
+
+    if (this.recurringDemand && needEstimate.length > 0) {
+      const clientIds = distinct(needEstimate.map((s) => s.clientId)).slice(
+        0,
+        MAX_CLIENT_ESTIMATE_LOOKUPS,
+      );
+      const entries = await Promise.all(
+        clientIds.map(
+          async (clientId) =>
+            [
+              clientId,
+              await this.recurringDemand!.findClientRecurringReference(
+                organizationId,
+                clientId,
+              ),
+            ] as const,
+        ),
+      );
+      const byClientId = new Map(entries);
+      for (const stop of needEstimate) {
+        const ref = byClientId.get(stop.clientId);
+        if (ref && ref.lat !== null && ref.lng !== null) {
+          locations.set(stop.id, {
+            lat: ref.lat,
+            lng: ref.lng,
+            locationSource: 'client_estimate',
+            address: ref.address,
+          });
+        }
+      }
+    }
+
+    const clientNames = new Map<string, string>();
+    const clientIds = distinct(route.stops.map((s) => s.clientId));
+    if (this.clientDirectory && clientIds.length > 0) {
+      const names = await this.clientDirectory.findClientNames(clientIds);
+      for (const [id, name] of Object.entries(names)) {
+        clientNames.set(id, name);
+      }
+    }
+
+    return { locations, clientNames };
+  }
+
+  async locateServices(
+    organizationId: string,
+    services: ScheduledService[],
+  ): Promise<LocatedServices> {
     const stopIds = distinct(
       services
         .map((s) => s.fixedRouteStopId)
@@ -133,7 +318,7 @@ export class PlannedRouteService {
         )
       : {};
 
-    const candidates: Candidate[] = services.map((service) => {
+    const candidates: ServiceLocationCandidate[] = services.map((service) => {
       const stop = service.fixedRouteStopId
         ? stopsById.get(service.fixedRouteStopId)
         : undefined;
@@ -243,109 +428,6 @@ export class PlannedRouteService {
       candidate.unplottedReason = 'no_coordinates';
     }
 
-    const clientIds = distinct(
-      candidates
-        .map((c) => c.service.clientId)
-        .filter((id): id is string => id !== null),
-    );
-    const nameEntries = this.clientDirectory
-      ? await Promise.all(
-          clientIds.map(
-            async (clientId) =>
-              [
-                clientId,
-                await this.clientDirectory!.findClientName(clientId),
-              ] as const,
-          ),
-        )
-      : [];
-    const nameByClientId = new Map(nameEntries);
-
-    const distinctRouteIds = distinct(
-      candidates
-        .filter((c) => c.service.sourceType === 'FIXED_ROUTE')
-        .map((c) => c.service.fixedRouteId as string),
-    ).sort();
-    const routeRankById = new Map(
-      distinctRouteIds.map((id, index) => [id, index]),
-    );
-
-    const located = candidates.filter((c) => c.located);
-    located.sort((a, b) => {
-      const groupA = a.service.sourceType === 'FIXED_ROUTE' ? 0 : 1;
-      const groupB = b.service.sourceType === 'FIXED_ROUTE' ? 0 : 1;
-      if (groupA !== groupB) return groupA - groupB;
-
-      if (groupA === 0) {
-        const rankA = routeRankById.get(a.service.fixedRouteId as string) ?? 0;
-        const rankB = routeRankById.get(b.service.fixedRouteId as string) ?? 0;
-        if (rankA !== rankB) return rankA - rankB;
-        const orderA = a.stop?.order ?? 0;
-        const orderB = b.stop?.order ?? 0;
-        if (orderA !== orderB) return orderA - orderB;
-        return a.service.id.localeCompare(b.service.id);
-      }
-
-      const minutesA = parseMinutes(a.service.pickupTime);
-      const minutesB = parseMinutes(b.service.pickupTime);
-      if (minutesA !== minutesB) return minutesA - minutesB;
-      const createdA = a.service.createdAt.getTime();
-      const createdB = b.service.createdAt.getTime();
-      if (createdA !== createdB) return createdA - createdB;
-      return a.service.id.localeCompare(b.service.id);
-    });
-
-    const plannedStops: PlannedStop[] = located.map((candidate, index) => ({
-      sequence: index + 1,
-      scheduledServiceId: candidate.service.id,
-      sourceType: candidate.service.sourceType,
-      fixedRouteId: candidate.service.fixedRouteId,
-      fixedRouteName: candidate.route?.name ?? null,
-      fixedRouteStopId: candidate.service.fixedRouteStopId,
-      fixedRouteOrder: candidate.stop?.order ?? null,
-      clientId: candidate.service.clientId,
-      clientName: candidate.service.clientId
-        ? (nameByClientId.get(candidate.service.clientId) ?? null)
-        : null,
-      label: candidate.service.label,
-      serviceNumber: candidate.service.serviceNumber,
-      pickupTime: candidate.service.pickupTime,
-      durationMinutes: candidate.service.durationMinutes,
-      estimatedLoad: candidate.service.estimatedLoad,
-      address: candidate.located!.address,
-      lat: candidate.located!.lat,
-      lng: candidate.located!.lng,
-      locationSource: candidate.located!.locationSource,
-    }));
-
-    const unplotted: UnplottedStop[] = candidates
-      .filter((c) => !c.located)
-      .map((candidate) => ({
-        scheduledServiceId: candidate.service.id,
-        sourceType: candidate.service.sourceType,
-        clientId: candidate.service.clientId,
-        clientName: candidate.service.clientId
-          ? (nameByClientId.get(candidate.service.clientId) ?? null)
-          : null,
-        label: candidate.service.label,
-        serviceNumber: candidate.service.serviceNumber,
-        pickupTime: candidate.service.pickupTime,
-        reason: candidate.unplottedReason ?? 'no_coordinates',
-      }));
-
-    return {
-      date: date.toISOString().slice(0, 10),
-      vehicleId,
-      stops: plannedStops,
-      unplotted,
-      routes: distinctRouteIds.map((id) => {
-        const route = routesById.get(id);
-        return {
-          id,
-          name: route?.name ?? null,
-          disposalSiteId: route?.disposalSiteId ?? null,
-        };
-      }),
-    };
+    return { candidates, routesById };
   }
 }

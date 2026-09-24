@@ -37,6 +37,8 @@ export function getMailSubject(job: MailJobPayload): string {
       return 'Acceso a tu portal de cliente';
     case 'sendClientPasswordReset':
       return 'Restablece tu contraseña del portal';
+    case 'sendDriverPortalInvitation':
+      return 'Acceso a la app de conductores';
     case 'sendUpcomingServiceReminder': {
       const reference =
         job.details.serviceNumber ?? job.details.label ?? 'programado';

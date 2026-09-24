@@ -59,6 +59,7 @@ function makeRoute(overrides: Partial<FixedRoute> = {}): FixedRoute {
     vehicleId: 'veh-1',
     driverId: 'drv-1',
     disposalSiteId: null,
+    zoneId: null,
     name: 'Ruta 1',
     weekdays: ['Mié'],
     startDate: null,

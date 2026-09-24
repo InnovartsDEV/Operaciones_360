@@ -7,4 +7,8 @@ export interface ClientFinalDestinationPort {
     organizationId: string,
     clientIds: string[],
   ): Promise<Record<string, string[]>>;
+  findRequestDisposalSiteIds(
+    organizationId: string,
+    requestIds: string[],
+  ): Promise<Record<string, string[]>>;
 }

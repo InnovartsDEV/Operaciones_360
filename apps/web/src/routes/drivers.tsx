@@ -2,13 +2,19 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, DriverCrewMember, TransportationCompany } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, MoreVertical, Mail, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
-import { DriverForm, DriverCrewMemberForm, schedulingKeys, useDriverCrewMembers } from '../features/scheduling';
+import {
+    DriverForm,
+    DriverCrewMemberForm,
+    DriverPortalAccessForm,
+    schedulingKeys,
+    useDriverCrewMembers,
+} from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -21,6 +27,12 @@ import { TruncatedText } from '../components/truncated-text';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -59,11 +71,7 @@ function DriversPage() {
         queryFn: () => apiClient.get<TransportationCompany[]>('/api/transportation-companies'),
     });
 
-    const {
-        data: crewMembers,
-        isPending: crewMembersPending,
-        error: crewMembersError,
-    } = useDriverCrewMembers();
+    const { data: crewMembers, isPending: crewMembersPending, error: crewMembersError } = useDriverCrewMembers();
 
     const companyNameById = new Map((companies ?? []).map((c) => [c.id, c.name]));
     const driverNameById = new Map((drivers ?? []).map((d) => [d.id, d.name]));
@@ -73,6 +81,8 @@ function DriversPage() {
     const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
+    const [inviteTarget, setInviteTarget] = useState<Driver | null>(null);
+    const [accessTarget, setAccessTarget] = useState<Driver | null>(null);
 
     const [editingCrewMember, setEditingCrewMember] = useState<DriverCrewMember | null>(null);
     const [showCrewMemberForm, setShowCrewMemberForm] = useState(false);
@@ -103,6 +113,19 @@ function DriversPage() {
             setDeleteTarget(null);
             toast.success('Conductor eliminado.');
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.drivers() });
+        },
+    });
+
+    const invitePortal = useMutation({
+        mutationFn: (id: string) =>
+            apiClient.post<{ userId: string; resent: boolean }>(`/api/drivers/${id}/portal-access`, {}),
+        onSuccess: async ({ resent }) => {
+            toast.success(resent ? 'Invitación reenviada.' : 'Acceso a la app enviado.');
+            setInviteTarget(null);
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.drivers() });
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo enviar el acceso a la app.');
         },
     });
 
@@ -156,9 +179,7 @@ function DriversPage() {
                 </button>
             </Badge>
         ) : (
-            <Badge variant={driver.isActive ? 'default' : 'outline'}>
-                {driver.isActive ? 'Activo' : 'Inactivo'}
-            </Badge>
+            <Badge variant={driver.isActive ? 'default' : 'outline'}>{driver.isActive ? 'Activo' : 'Inactivo'}</Badge>
         );
 
     const renderDriverActions = (driver: Driver) => (
@@ -168,6 +189,28 @@ function DriversPage() {
                     <Pencil />
                     <span className="sr-only">Editar</span>
                 </Button>
+            )}
+            {can('driver', 'invitePortal') && driver.isActive && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" disabled={!isOnline}>
+                            <MoreVertical />
+                            <span className="sr-only">Acceso a la app</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setInviteTarget(driver)}>
+                            <Mail />
+                            {driver.userId
+                                ? 'Reenviar enlace para restablecer contraseña'
+                                : 'Enviar invitación por correo'}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setAccessTarget(driver)}>
+                            <KeyRound />
+                            {driver.userId ? 'Cambiar contraseña' : 'Crear usuario y contraseña'}
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             )}
             {can('driver', 'delete') && (
                 <Button
@@ -283,6 +326,7 @@ function DriversPage() {
                                     fields={[
                                         { label: 'Correo', value: driver.email },
                                         { label: 'Teléfono', value: driver.phone || '—' },
+                                        { label: 'App', value: driver.userId ? 'Con acceso' : 'Sin acceso' },
                                         {
                                             label: 'Empresa',
                                             value: driver.companyId
@@ -305,6 +349,7 @@ function DriversPage() {
                                         <TableHead>Documento</TableHead>
                                         <TableHead>Contacto</TableHead>
                                         <TableHead>Empresa</TableHead>
+                                        <TableHead>App</TableHead>
                                         <TableHead>Estado</TableHead>
                                         <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
@@ -332,13 +377,16 @@ function DriversPage() {
                                             <TableCell>
                                                 <TruncatedText
                                                     value={
-                                                        driver.companyId
-                                                            ? companyNameById.get(driver.companyId)
-                                                            : null
+                                                        driver.companyId ? companyNameById.get(driver.companyId) : null
                                                     }
                                                     width="max-w-45"
                                                     className="text-muted-foreground"
                                                 />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant={driver.userId ? 'default' : 'outline'}>
+                                                    {driver.userId ? 'Con acceso' : 'Sin acceso'}
+                                                </Badge>
                                             </TableCell>
                                             <TableCell>{renderDriverStatus(driver)}</TableCell>
                                             <TableCell className="text-right">{renderDriverActions(driver)}</TableCell>
@@ -348,6 +396,40 @@ function DriversPage() {
                             </Table>
                         </DesktopOnly>
                     )}
+
+                    <ResponsiveDialog open={!!accessTarget} onOpenChange={(open) => !open && setAccessTarget(null)}>
+                        <ResponsiveDialogContent className="sm:max-w-md">
+                            {accessTarget && (
+                                <DriverPortalAccessForm driver={accessTarget} onDone={() => setAccessTarget(null)} />
+                            )}
+                        </ResponsiveDialogContent>
+                    </ResponsiveDialog>
+
+                    <AlertDialog open={!!inviteTarget} onOpenChange={(open) => !open && setInviteTarget(null)}>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                    {inviteTarget?.userId ? 'Reenviar invitación' : 'Dar acceso a la app'}
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Enviaremos a {inviteTarget?.email} un enlace para crear su contraseña y entrar a la
+                                    app de conductores.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction
+                                    disabled={invitePortal.isPending}
+                                    onClick={(event) => {
+                                        event.preventDefault();
+                                        if (inviteTarget) invitePortal.mutate(inviteTarget.id);
+                                    }}
+                                >
+                                    {invitePortal.isPending ? 'Enviando…' : 'Enviar'}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
 
                     <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                         <AlertDialogContent>
@@ -383,8 +465,7 @@ function DriversPage() {
                         <Alert variant="destructive">
                             <AlertCircle />
                             <AlertDescription>
-                                {(crewMembersError as ApiError).message ??
-                                    'No se pudo cargar la tripulación.'}
+                                {(crewMembersError as ApiError).message ?? 'No se pudo cargar la tripulación.'}
                             </AlertDescription>
                         </Alert>
                     )}

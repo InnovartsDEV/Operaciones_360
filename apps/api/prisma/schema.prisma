@@ -50,6 +50,7 @@ model User {
   invitations Invitation[]
 
   clientPortalAccounts ClientPortalAccount[]
+  drivers              Drivers[]
 
   preference UserPreference?
 
@@ -324,6 +325,8 @@ model Zone {
   parentId String? @map("parent_id") @db.Uuid
   parent   Zone?   @relation("ZoneHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
   children Zone[]  @relation("ZoneHierarchy")
+
+  fixedRoutes FixedRoute[]
 
   @@index([organizationId])
   @@index([parentId])
@@ -909,6 +912,8 @@ model FixedRoute {
   driver         Drivers       @relation(fields: [driverId], references: [id])
   disposalSiteId String?       @map("disposal_site_id") @db.Uuid
   disposalSite   DisposalSite? @relation(fields: [disposalSiteId], references: [id])
+  zoneId         String?       @map("zone_id") @db.Uuid
+  zone           Zone?         @relation(fields: [zoneId], references: [id], onDelete: Restrict)
   name           String?       @map("name")
   weekdays       String[]      @map("weekdays")
   startDate      DateTime?     @map("start_date") @db.Date
@@ -925,6 +930,7 @@ model FixedRoute {
   @@index([vehicleId])
   @@index([driverId])
   @@index([disposalSiteId])
+  @@index([zoneId])
   @@map("fixed_routes")
 }
 
@@ -1031,6 +1037,9 @@ model ScheduledService {
 
   externalRequestId String? @unique @map("external_request_id")
 
+  completedAt         DateTime? @map("completed_at")
+  completedByDriverId String?   @map("completed_by_driver_id") @db.Uuid
+
   createdAt DateTime @default(now()) @map("created_at")
 
   wasteRequests WasteRequest[]
@@ -1039,6 +1048,7 @@ model ScheduledService {
 
   @@unique([fixedRouteStopId, serviceDate])
   @@index([organizationId])
+  @@index([organizationId, serviceDate])
   @@index([serviceDate])
   @@index([driverId])
   @@map("scheduled_services")
@@ -1113,6 +1123,9 @@ model Drivers {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
+  userId String? @map("user_id") @db.Uuid
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
   companyId             String?                @map("company_id") @db.Uuid
   transportationCompany TransportationCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   vehicleAssigneds      VehicleAssigned[]
@@ -1120,8 +1133,10 @@ model Drivers {
   fixedRoutes           FixedRoute[]
   scheduledServices     ScheduledService[]
 
+  @@unique([organizationId, userId])
   @@index([organizationId])
   @@index([companyId])
+  @@index([userId])
   @@map("drivers")
 }
 

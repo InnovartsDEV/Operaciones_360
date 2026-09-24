@@ -30,6 +30,7 @@ const fixedRouteFieldsSchema = z.object({
     vehicleId: z.string().min(1),
     driverId: z.string().min(1),
     disposalSiteId: z.string().nullish(),
+    zoneId: z.string().nullish(),
     name: z.string().nullish(),
     weekdays: z.array(z.enum(WEEKDAY_CODES)).min(1),
     startDate: isoDateSchema.nullish(),

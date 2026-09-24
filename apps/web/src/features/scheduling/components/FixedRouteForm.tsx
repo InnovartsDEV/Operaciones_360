@@ -8,6 +8,7 @@ import type {
     DisposalSite,
     FixedRoute,
     WeekdayCode,
+    Zone,
 } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
 import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
@@ -98,6 +99,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         vehicleId: string;
         driverId: string;
         disposalSiteId: string | null;
+        zoneId: string | null;
         name: string;
         weekdays: WeekdayCode[];
         startDate: string;
@@ -110,6 +112,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 vehicleId: fixedRoute.vehicleId,
                 driverId: fixedRoute.driverId,
                 disposalSiteId: fixedRoute.disposalSiteId,
+                zoneId: fixedRoute.zoneId,
                 name: fixedRoute.name ?? '',
                 weekdays: fixedRoute.weekdays as WeekdayCode[],
                 startDate: fixedRoute.startDate?.slice(0, 10) ?? '',
@@ -129,6 +132,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 vehicleId: '',
                 driverId: '',
                 disposalSiteId: null,
+                zoneId: null,
                 name: '',
                 weekdays: [] as WeekdayCode[],
                 startDate: '',
@@ -165,6 +169,11 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
     });
 
+    const { data: zones } = useQuery({
+        queryKey: ['zones'] as const,
+        queryFn: () => apiClient.get<Zone[]>('/api/zones'),
+    });
+
     const { data: clientsData, isPending: clientsPending } = useQuery({
         queryKey: ['clients-picker', clientSearch] as const,
         queryFn: () =>
@@ -178,6 +187,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 vehicleId: form.vehicleId,
                 driverId: form.driverId,
                 disposalSiteId: form.disposalSiteId,
+                zoneId: form.zoneId,
                 name: form.name,
                 weekdays: form.weekdays,
                 startDate: form.startDate || null,
@@ -308,7 +318,28 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                             onChange={(e) => setForm({ ...form, name: e.target.value })}
                         />
                     </div>
-                    <div className="grid gap-2 sm:col-span-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="route-zone">Zona (opcional)</Label>
+                        <Select
+                            value={form.zoneId ?? 'none'}
+                            onValueChange={(value) => setForm({ ...form, zoneId: value === 'none' ? null : value })}
+                        >
+                            <SelectTrigger id="route-zone" className="w-full">
+                                <SelectValue placeholder="Sin zona asignada" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">Sin zona asignada</SelectItem>
+                                {zones
+                                    ?.filter((zone) => zone.active || zone.id === form.zoneId)
+                                    .map((zone) => (
+                                        <SelectItem key={zone.id} value={zone.id}>
+                                            {zone.name}
+                                        </SelectItem>
+                                    ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
                         <Label htmlFor="route-disposal-site">Destino (opcional)</Label>
                         <Select
                             value={form.disposalSiteId ?? 'none'}

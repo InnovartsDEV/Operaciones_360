@@ -27,3 +27,4 @@ export const globalAc = createAccessControl(globalStatements);
 export const superadminRole = globalAc.newRole(globalAdminAc.statements);
 
 export const clientRole = globalAc.newRole({});
+export const driverRole = globalAc.newRole({});

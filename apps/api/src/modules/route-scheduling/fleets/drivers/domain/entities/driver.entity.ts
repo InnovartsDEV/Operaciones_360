@@ -17,6 +17,7 @@ export interface Driver {
   numberDocument: string;
   isActive: boolean;
   companyId: string | null;
+  userId: string | null;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

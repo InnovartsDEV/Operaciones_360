@@ -13,6 +13,7 @@ import {
   globalAc,
   superadminRole,
   clientRole,
+  driverRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
 import { MAX_SESSION_MINUTES } from '@repo/shared';
@@ -273,7 +274,11 @@ export function createAuth(
         defaultRole: 'user',
         adminRoles: ['superadmin'],
         ac: globalAc,
-        roles: { superadmin: superadminRole, client: clientRole },
+        roles: {
+          superadmin: superadminRole,
+          client: clientRole,
+          driver: driverRole,
+        },
       }),
       organization({
         ac,

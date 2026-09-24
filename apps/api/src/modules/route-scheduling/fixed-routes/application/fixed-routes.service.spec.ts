@@ -3,6 +3,7 @@ import type { FixedRouteRepositoryPort } from '../domain/ports/fixed-route.repos
 import type { VehicleRepositoryPort } from '../../vehicles/domain/ports/vehicle.repository.port';
 import type { DisposalSiteRepositoryPort } from '../../../parameters/disposal-sites/domain/ports/disposal-site.repository.port';
 import type { DriverRepositoryPort } from '../../fleets/drivers/domain/ports/driver.repository.port';
+import type { ZoneRepositoryPort } from '../../../parameters/zones/domain/ports/zone.repository.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
 import type { FixedRoute } from '../domain/entities/fixed-route.entity';
 
@@ -12,6 +13,7 @@ const baseFixedRoute: FixedRoute = {
   vehicleId: 'veh-1',
   driverId: 'drv-1',
   disposalSiteId: null,
+  zoneId: null,
   name: 'Ruta norte',
   weekdays: ['Lun'],
   startDate: null,
@@ -79,6 +81,7 @@ function makeService(overrides: {
     vehicleRepository,
     disposalSiteRepository,
     driverRepository,
+    { findById: jest.fn() } as unknown as ZoneRepositoryPort,
     assignmentNotifications,
   );
 }

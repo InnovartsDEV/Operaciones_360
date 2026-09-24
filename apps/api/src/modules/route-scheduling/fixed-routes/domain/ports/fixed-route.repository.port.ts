@@ -28,6 +28,7 @@ export interface FixedRouteToCreate {
   vehicleId: string;
   driverId: string;
   disposalSiteId?: string | null;
+  zoneId?: string | null;
   name?: string | null;
   weekdays: string[];
   startDate?: string | null;
@@ -40,6 +41,7 @@ export interface FixedRouteToUpdate {
   vehicleId?: string;
   driverId?: string;
   disposalSiteId?: string | null;
+  zoneId?: string | null;
   name?: string | null;
   weekdays?: string[];
   startDate?: string | null;

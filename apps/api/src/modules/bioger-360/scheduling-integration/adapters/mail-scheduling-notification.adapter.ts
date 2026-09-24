@@ -37,6 +37,14 @@ export class MailSchedulingNotificationAdapter implements SchedulingNotification
     });
   }
 
+  async notifyDriverPortalInvitation(
+    to: string,
+    url: string,
+    organizationId: string,
+  ): Promise<void> {
+    await this.mailPort.sendDriverPortalInvitation(to, url, { organizationId });
+  }
+
   async notifyAssignment(
     to: string,
     details: AssignmentNotification,

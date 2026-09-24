@@ -149,6 +149,11 @@ export interface MailPort {
     url: string,
     context?: MailJobContext,
   ): Promise<void | MailSendResult>;
+  sendDriverPortalInvitation(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
   sendUpcomingServiceReminder(
     to: string,
     details: UpcomingServiceReminderDetails,

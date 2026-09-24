@@ -283,7 +283,13 @@ export class ScheduledServicesService {
     if (!service || service.organizationId !== organizationId) {
       throw new NotFoundException('Servicio no encontrado.');
     }
-    return this.scheduledServiceRepository.updateStatus(id, status);
+    const completedAt =
+      status === 'EJECUTADO' ? (service.completedAt ?? new Date()) : null;
+    return this.scheduledServiceRepository.updateStatus(
+      id,
+      status,
+      completedAt,
+    );
   }
 
   async recordResult(

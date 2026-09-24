@@ -151,6 +151,17 @@ export class MailQueueAdapter implements MailPort {
     return this.enqueue({ type: 'sendClientPasswordReset', to, url }, context);
   }
 
+  sendDriverPortalInvitation(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendDriverPortalInvitation', to, url },
+      context,
+    );
+  }
+
   sendUpcomingServiceReminder(
     to: string,
     details: UpcomingServiceReminderDetails,

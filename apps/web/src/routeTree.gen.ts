@@ -16,6 +16,7 @@ import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
 import { Route as BrandingRouteImport } from './routes/branding'
 import { Route as ClientsRouteImport } from './routes/clients'
+import { Route as ConductorRouteImport } from './routes/conductor'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
 import { Route as DriversRouteImport } from './routes/drivers'
 import { Route as FixedRoutesRouteImport } from './routes/fixed-routes'
@@ -44,6 +45,12 @@ import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
 import { Route as ZonesRouteImport } from './routes/zones'
+import { Route as ConductorIndexRouteImport } from './routes/conductor/index'
+import { Route as ConductorHistorialRouteImport } from './routes/conductor/historial'
+import { Route as ConductorHoyRouteImport } from './routes/conductor/hoy'
+import { Route as ConductorNotificacionesRouteImport } from './routes/conductor/notificaciones'
+import { Route as ConductorPerfilRouteImport } from './routes/conductor/perfil'
+import { Route as ConductorSoporteRouteImport } from './routes/conductor/soporte'
 import { Route as CotizacionTokenRouteImport } from './routes/cotizacion.$token'
 import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.new'
 import { Route as FixedRoutesNewRouteImport } from './routes/fixed-routes_.new'
@@ -55,6 +62,9 @@ import { Route as SettingsSecurityRouteImport } from './routes/settings.security
 import { Route as SolicitudOrgSlugRouteImport } from './routes/solicitud.$orgSlug'
 import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.new'
 import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
+import { Route as ConductorRutasIndexRouteImport } from './routes/conductor/rutas/index'
+import { Route as ConductorRutasIdRouteImport } from './routes/conductor/rutas/$id'
+import { Route as ConductorServiciosIdRouteImport } from './routes/conductor/servicios/$id'
 import { Route as DisposalSitesDisposalSiteIdEditRouteImport } from './routes/disposal-sites_.$disposalSiteId.edit'
 import { Route as FixedRoutesFixedRouteIdEditRouteImport } from './routes/fixed-routes_.$fixedRouteId.edit'
 import { Route as FormsFormIdBuilderRouteImport } from './routes/forms_.$formId.builder'
@@ -95,6 +105,11 @@ const BrandingRoute = BrandingRouteImport.update({
 const ClientsRoute = ClientsRouteImport.update({
   id: '/clients',
   path: '/clients',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConductorRoute = ConductorRouteImport.update({
+  id: '/conductor',
+  path: '/conductor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DisposalSitesRoute = DisposalSitesRouteImport.update({
@@ -237,6 +252,36 @@ const ZonesRoute = ZonesRouteImport.update({
   path: '/zones',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConductorIndexRoute = ConductorIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ConductorRoute,
+} as any)
+const ConductorHistorialRoute = ConductorHistorialRouteImport.update({
+  id: '/historial',
+  path: '/historial',
+  getParentRoute: () => ConductorRoute,
+} as any)
+const ConductorHoyRoute = ConductorHoyRouteImport.update({
+  id: '/hoy',
+  path: '/hoy',
+  getParentRoute: () => ConductorRoute,
+} as any)
+const ConductorNotificacionesRoute = ConductorNotificacionesRouteImport.update({
+  id: '/notificaciones',
+  path: '/notificaciones',
+  getParentRoute: () => ConductorRoute,
+} as any)
+const ConductorPerfilRoute = ConductorPerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => ConductorRoute,
+} as any)
+const ConductorSoporteRoute = ConductorSoporteRouteImport.update({
+  id: '/soporte',
+  path: '/soporte',
+  getParentRoute: () => ConductorRoute,
+} as any)
 const CotizacionTokenRoute = CotizacionTokenRouteImport.update({
   id: '/cotizacion/$token',
   path: '/cotizacion/$token',
@@ -292,6 +337,21 @@ const WasteRequestsSettingsRoute = WasteRequestsSettingsRouteImport.update({
   path: '/waste-requests/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConductorRutasIndexRoute = ConductorRutasIndexRouteImport.update({
+  id: '/rutas/',
+  path: '/rutas/',
+  getParentRoute: () => ConductorRoute,
+} as any)
+const ConductorRutasIdRoute = ConductorRutasIdRouteImport.update({
+  id: '/rutas/$id',
+  path: '/rutas/$id',
+  getParentRoute: () => ConductorRoute,
+} as any)
+const ConductorServiciosIdRoute = ConductorServiciosIdRouteImport.update({
+  id: '/servicios/$id',
+  path: '/servicios/$id',
+  getParentRoute: () => ConductorRoute,
+} as any)
 const DisposalSitesDisposalSiteIdEditRoute =
   DisposalSitesDisposalSiteIdEditRouteImport.update({
     id: '/disposal-sites_/$disposalSiteId/edit',
@@ -333,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/audit-log': typeof AuditLogRoute
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
+  '/conductor': typeof ConductorRouteWithChildren
   '/disposal-sites': typeof DisposalSitesRoute
   '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
@@ -361,6 +422,11 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/conductor/historial': typeof ConductorHistorialRoute
+  '/conductor/hoy': typeof ConductorHoyRoute
+  '/conductor/notificaciones': typeof ConductorNotificacionesRoute
+  '/conductor/perfil': typeof ConductorPerfilRoute
+  '/conductor/soporte': typeof ConductorSoporteRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
@@ -371,13 +437,17 @@ export interface FileRoutesByFullPath {
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/conductor/': typeof ConductorIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/conductor/rutas/$id': typeof ConductorRutasIdRoute
+  '/conductor/servicios/$id': typeof ConductorServiciosIdRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
+  '/conductor/rutas/': typeof ConductorRutasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -414,6 +484,11 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/conductor/historial': typeof ConductorHistorialRoute
+  '/conductor/hoy': typeof ConductorHoyRoute
+  '/conductor/notificaciones': typeof ConductorNotificacionesRoute
+  '/conductor/perfil': typeof ConductorPerfilRoute
+  '/conductor/soporte': typeof ConductorSoporteRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
@@ -424,13 +499,17 @@ export interface FileRoutesByTo {
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests/new': typeof WasteRequestsNewRoute
   '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/conductor': typeof ConductorIndexRoute
   '/portal': typeof PortalIndexRoute
+  '/conductor/rutas/$id': typeof ConductorRutasIdRoute
+  '/conductor/servicios/$id': typeof ConductorServiciosIdRoute
   '/disposal-sites/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
+  '/conductor/rutas': typeof ConductorRutasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -441,6 +520,7 @@ export interface FileRoutesById {
   '/audit-log': typeof AuditLogRoute
   '/branding': typeof BrandingRoute
   '/clients': typeof ClientsRoute
+  '/conductor': typeof ConductorRouteWithChildren
   '/disposal-sites': typeof DisposalSitesRoute
   '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
@@ -469,6 +549,11 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
   '/zones': typeof ZonesRoute
+  '/conductor/historial': typeof ConductorHistorialRoute
+  '/conductor/hoy': typeof ConductorHoyRoute
+  '/conductor/notificaciones': typeof ConductorNotificacionesRoute
+  '/conductor/perfil': typeof ConductorPerfilRoute
+  '/conductor/soporte': typeof ConductorSoporteRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites_/new': typeof DisposalSitesNewRoute
   '/fixed-routes_/new': typeof FixedRoutesNewRoute
@@ -479,13 +564,17 @@ export interface FileRoutesById {
   '/solicitud/$orgSlug': typeof SolicitudOrgSlugRoute
   '/waste-requests_/new': typeof WasteRequestsNewRoute
   '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
+  '/conductor/': typeof ConductorIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/conductor/rutas/$id': typeof ConductorRutasIdRoute
+  '/conductor/servicios/$id': typeof ConductorServiciosIdRoute
   '/disposal-sites_/$disposalSiteId/edit': typeof DisposalSitesDisposalSiteIdEditRoute
   '/fixed-routes_/$fixedRouteId/edit': typeof FixedRoutesFixedRouteIdEditRoute
   '/forms_/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms_/$formId/fill': typeof FormsFormIdFillRoute
   '/forms_/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/waste-requests_/$id/edit': typeof WasteRequestsIdEditRoute
+  '/conductor/rutas/': typeof ConductorRutasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -497,6 +586,7 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/branding'
     | '/clients'
+    | '/conductor'
     | '/disposal-sites'
     | '/drivers'
     | '/fixed-routes'
@@ -525,6 +615,11 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/conductor/historial'
+    | '/conductor/hoy'
+    | '/conductor/notificaciones'
+    | '/conductor/perfil'
+    | '/conductor/soporte'
     | '/cotizacion/$token'
     | '/disposal-sites/new'
     | '/fixed-routes/new'
@@ -535,13 +630,17 @@ export interface FileRouteTypes {
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/conductor/'
     | '/portal/'
+    | '/conductor/rutas/$id'
+    | '/conductor/servicios/$id'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
     | '/forms/$formId/builder'
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
     | '/waste-requests/$id/edit'
+    | '/conductor/rutas/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -578,6 +677,11 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/conductor/historial'
+    | '/conductor/hoy'
+    | '/conductor/notificaciones'
+    | '/conductor/perfil'
+    | '/conductor/soporte'
     | '/cotizacion/$token'
     | '/disposal-sites/new'
     | '/fixed-routes/new'
@@ -588,13 +692,17 @@ export interface FileRouteTypes {
     | '/solicitud/$orgSlug'
     | '/waste-requests/new'
     | '/waste-requests/settings'
+    | '/conductor'
     | '/portal'
+    | '/conductor/rutas/$id'
+    | '/conductor/servicios/$id'
     | '/disposal-sites/$disposalSiteId/edit'
     | '/fixed-routes/$fixedRouteId/edit'
     | '/forms/$formId/builder'
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
     | '/waste-requests/$id/edit'
+    | '/conductor/rutas'
   id:
     | '__root__'
     | '/'
@@ -604,6 +712,7 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/branding'
     | '/clients'
+    | '/conductor'
     | '/disposal-sites'
     | '/drivers'
     | '/fixed-routes'
@@ -632,6 +741,11 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/waste-requests'
     | '/zones'
+    | '/conductor/historial'
+    | '/conductor/hoy'
+    | '/conductor/notificaciones'
+    | '/conductor/perfil'
+    | '/conductor/soporte'
     | '/cotizacion/$token'
     | '/disposal-sites_/new'
     | '/fixed-routes_/new'
@@ -642,13 +756,17 @@ export interface FileRouteTypes {
     | '/solicitud/$orgSlug'
     | '/waste-requests_/new'
     | '/waste-requests_/settings'
+    | '/conductor/'
     | '/portal/'
+    | '/conductor/rutas/$id'
+    | '/conductor/servicios/$id'
     | '/disposal-sites_/$disposalSiteId/edit'
     | '/fixed-routes_/$fixedRouteId/edit'
     | '/forms_/$formId/builder'
     | '/forms_/$formId/fill'
     | '/forms_/$formId/submissions'
     | '/waste-requests_/$id/edit'
+    | '/conductor/rutas/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -659,6 +777,7 @@ export interface RootRouteChildren {
   AuditLogRoute: typeof AuditLogRoute
   BrandingRoute: typeof BrandingRoute
   ClientsRoute: typeof ClientsRoute
+  ConductorRoute: typeof ConductorRouteWithChildren
   DisposalSitesRoute: typeof DisposalSitesRoute
   DriversRoute: typeof DriversRoute
   FixedRoutesRoute: typeof FixedRoutesRoute
@@ -751,6 +870,13 @@ declare module '@tanstack/react-router' {
       path: '/clients'
       fullPath: '/clients'
       preLoaderRoute: typeof ClientsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conductor': {
+      id: '/conductor'
+      path: '/conductor'
+      fullPath: '/conductor'
+      preLoaderRoute: typeof ConductorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/disposal-sites': {
@@ -949,6 +1075,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZonesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/conductor/': {
+      id: '/conductor/'
+      path: '/'
+      fullPath: '/conductor/'
+      preLoaderRoute: typeof ConductorIndexRouteImport
+      parentRoute: typeof ConductorRoute
+    }
+    '/conductor/historial': {
+      id: '/conductor/historial'
+      path: '/historial'
+      fullPath: '/conductor/historial'
+      preLoaderRoute: typeof ConductorHistorialRouteImport
+      parentRoute: typeof ConductorRoute
+    }
+    '/conductor/hoy': {
+      id: '/conductor/hoy'
+      path: '/hoy'
+      fullPath: '/conductor/hoy'
+      preLoaderRoute: typeof ConductorHoyRouteImport
+      parentRoute: typeof ConductorRoute
+    }
+    '/conductor/notificaciones': {
+      id: '/conductor/notificaciones'
+      path: '/notificaciones'
+      fullPath: '/conductor/notificaciones'
+      preLoaderRoute: typeof ConductorNotificacionesRouteImport
+      parentRoute: typeof ConductorRoute
+    }
+    '/conductor/perfil': {
+      id: '/conductor/perfil'
+      path: '/perfil'
+      fullPath: '/conductor/perfil'
+      preLoaderRoute: typeof ConductorPerfilRouteImport
+      parentRoute: typeof ConductorRoute
+    }
+    '/conductor/soporte': {
+      id: '/conductor/soporte'
+      path: '/soporte'
+      fullPath: '/conductor/soporte'
+      preLoaderRoute: typeof ConductorSoporteRouteImport
+      parentRoute: typeof ConductorRoute
+    }
     '/cotizacion/$token': {
       id: '/cotizacion/$token'
       path: '/cotizacion/$token'
@@ -1026,6 +1194,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WasteRequestsSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/conductor/rutas/': {
+      id: '/conductor/rutas/'
+      path: '/rutas'
+      fullPath: '/conductor/rutas/'
+      preLoaderRoute: typeof ConductorRutasIndexRouteImport
+      parentRoute: typeof ConductorRoute
+    }
+    '/conductor/rutas/$id': {
+      id: '/conductor/rutas/$id'
+      path: '/rutas/$id'
+      fullPath: '/conductor/rutas/$id'
+      preLoaderRoute: typeof ConductorRutasIdRouteImport
+      parentRoute: typeof ConductorRoute
+    }
+    '/conductor/servicios/$id': {
+      id: '/conductor/servicios/$id'
+      path: '/servicios/$id'
+      fullPath: '/conductor/servicios/$id'
+      preLoaderRoute: typeof ConductorServiciosIdRouteImport
+      parentRoute: typeof ConductorRoute
+    }
     '/disposal-sites_/$disposalSiteId/edit': {
       id: '/disposal-sites_/$disposalSiteId/edit'
       path: '/disposal-sites/$disposalSiteId/edit'
@@ -1071,6 +1260,34 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ConductorRouteChildren {
+  ConductorHistorialRoute: typeof ConductorHistorialRoute
+  ConductorHoyRoute: typeof ConductorHoyRoute
+  ConductorNotificacionesRoute: typeof ConductorNotificacionesRoute
+  ConductorPerfilRoute: typeof ConductorPerfilRoute
+  ConductorSoporteRoute: typeof ConductorSoporteRoute
+  ConductorIndexRoute: typeof ConductorIndexRoute
+  ConductorRutasIdRoute: typeof ConductorRutasIdRoute
+  ConductorServiciosIdRoute: typeof ConductorServiciosIdRoute
+  ConductorRutasIndexRoute: typeof ConductorRutasIndexRoute
+}
+
+const ConductorRouteChildren: ConductorRouteChildren = {
+  ConductorHistorialRoute: ConductorHistorialRoute,
+  ConductorHoyRoute: ConductorHoyRoute,
+  ConductorNotificacionesRoute: ConductorNotificacionesRoute,
+  ConductorPerfilRoute: ConductorPerfilRoute,
+  ConductorSoporteRoute: ConductorSoporteRoute,
+  ConductorIndexRoute: ConductorIndexRoute,
+  ConductorRutasIdRoute: ConductorRutasIdRoute,
+  ConductorServiciosIdRoute: ConductorServiciosIdRoute,
+  ConductorRutasIndexRoute: ConductorRutasIndexRoute,
+}
+
+const ConductorRouteWithChildren = ConductorRoute._addFileChildren(
+  ConductorRouteChildren,
+)
+
 interface PortalRouteChildren {
   PortalIdRoute: typeof PortalIdRoute
   PortalCertificadosRoute: typeof PortalCertificadosRoute
@@ -1096,6 +1313,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditLogRoute: AuditLogRoute,
   BrandingRoute: BrandingRoute,
   ClientsRoute: ClientsRoute,
+  ConductorRoute: ConductorRouteWithChildren,
   DisposalSitesRoute: DisposalSitesRoute,
   DriversRoute: DriversRoute,
   FixedRoutesRoute: FixedRoutesRoute,
