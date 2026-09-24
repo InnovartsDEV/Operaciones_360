@@ -34,6 +34,11 @@ export class DriverPortalController {
     return this.service.getServiceDetail(session.user.id, id);
   }
 
+  @Post('services/:id/start')
+  start(@Session() session: UserSession, @Param('id') id: string) {
+    return this.service.startService(session.user.id, id);
+  }
+
   @Post('services/:id/complete')
   complete(@Session() session: UserSession, @Param('id') id: string) {
     return this.service.completeService(session.user.id, id);

@@ -34,10 +34,15 @@ export type DriverServiceItem = {
     serviceNumber: string | null;
     serviceDate: string;
     pickupTime: string | null;
+    durationMinutes: number | null;
     status: ScheduledServiceStatus;
     sourceType: ScheduledServiceSource;
     clientName: string | null;
     label: string | null;
+    address: string | null;
+    lat: number | null;
+    lng: number | null;
+    startedAt: string | null;
     completedAt: string | null;
     executionResult: ScheduledServiceExecutionResult | null;
 };
@@ -112,9 +117,6 @@ export type DriverDisposalSite = {
 
 export type DriverServiceDetail = DriverServiceItem & {
     disposalSites: DriverDisposalSite[];
-    lat: number | null;
-    lng: number | null;
-    address: string | null;
     fixedRouteId: string | null;
     fixedRouteName: string | null;
 };

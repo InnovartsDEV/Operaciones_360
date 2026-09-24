@@ -988,6 +988,7 @@ enum ScheduledServiceSource {
 
 enum ScheduledServiceStatus {
   PROGRAMADO
+  EN_RUTA
   EJECUTADO
   CANCELADO
 }
@@ -1037,6 +1038,7 @@ model ScheduledService {
 
   externalRequestId String? @unique @map("external_request_id")
 
+  startedAt           DateTime? @map("started_at")
   completedAt         DateTime? @map("completed_at")
   completedByDriverId String?   @map("completed_by_driver_id") @db.Uuid
 

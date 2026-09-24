@@ -15,6 +15,7 @@ const PRIORITY_OPTIONS: { value: ScheduledService['priority']; label: string }[]
 
 const STATUS_LABEL: Record<ScheduledService['status'], string> = {
     PROGRAMADO: 'Programado',
+    EN_RUTA: 'En ruta',
     EJECUTADO: 'Ejecutado',
     CANCELADO: 'Cancelado',
 };

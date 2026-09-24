@@ -1,18 +1,19 @@
 import { Suspense, lazy, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, ChevronLeft, Clock, MapPin, Route as RouteIcon, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, MapPin, Route as RouteIcon, Truck } from 'lucide-react';
 import {
     driverServiceQueryOptions,
     formatServiceDate,
     formatTime,
     useCompleteDriverService,
+    useStartDriverService,
 } from '../../../lib/driver-portal';
 import { ApiError } from '../../../lib/api-client';
 import { CompleteServiceDialog } from '../../../components/driver-portal/CompleteServiceDialog';
 import { DriverDestinationCard } from '../../../components/driver-portal/DriverDestinationCard';
+import { ServiceStatusBadge } from '../../../components/driver-portal/ServiceStatus';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
-import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../components/pwa/OfflineOrSkeleton';
@@ -20,12 +21,6 @@ import { OfflineOrSkeleton } from '../../../components/pwa/OfflineOrSkeleton';
 const DriverServiceMap = lazy(() =>
     import('../../../components/driver-portal/DriverServiceMap').then((m) => ({ default: m.DriverServiceMap })),
 );
-
-const STATUS_LABELS = {
-    PROGRAMADO: 'Programado',
-    EJECUTADO: 'Completado',
-    CANCELADO: 'Cancelado',
-} as const;
 
 export const Route = createFileRoute('/conductor/servicios/$id')({
     component: DriverServiceDetailPage,
@@ -36,11 +31,9 @@ function DriverServiceDetailPage() {
     const [confirming, setConfirming] = useState(false);
     const { data: service, isPending, error } = useQuery(driverServiceQueryOptions(id));
     const complete = useCompleteDriverService(() => setConfirming(false));
+    const start = useStartDriverService();
 
     const disposalSites = service?.disposalSites ?? [];
-
-    const StatusIcon =
-        service?.status === 'EJECUTADO' ? CheckCircle2 : service?.status === 'CANCELADO' ? XCircle : Clock;
 
     return (
         <>
@@ -88,10 +81,7 @@ function DriverServiceDetailPage() {
                                     .join(' · ')}
                             </p>
                         </div>
-                        <Badge variant={service.status === 'EJECUTADO' ? 'default' : 'secondary'}>
-                            <StatusIcon aria-hidden="true" />
-                            {STATUS_LABELS[service.status]}
-                        </Badge>
+                        <ServiceStatusBadge status={service.status} />
                     </div>
 
                     <section
@@ -154,6 +144,16 @@ function DriverServiceDetailPage() {
                     )}
 
                     {service.status === 'PROGRAMADO' && (
+                        <Button
+                            className="h-11 w-full sm:w-fit"
+                            onClick={() => start.mutate(service.id)}
+                            disabled={start.isPending}
+                        >
+                            <Truck />
+                            Iniciar ruta
+                        </Button>
+                    )}
+                    {service.status === 'EN_RUTA' && (
                         <Button
                             className="h-11 w-full sm:w-fit"
                             onClick={() => setConfirming(true)}

@@ -80,6 +80,11 @@ export interface ScheduledServiceRepositoryPort {
     driverId: string,
     completedAt: Date,
   ): Promise<ScheduledService | null>;
+  markStartedByDriver(
+    id: string,
+    driverId: string,
+    startedAt: Date,
+  ): Promise<ScheduledService | null>;
   updatePriority(
     id: string,
     priority: ScheduledServicePriority,

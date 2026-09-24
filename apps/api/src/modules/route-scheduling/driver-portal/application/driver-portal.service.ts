@@ -176,7 +176,21 @@ export class DriverPortalService {
       context,
       bogotaToday(new Date()),
     );
-    return this.toItems(services);
+    const { candidates } = await this.plannedRouteService.locateServices(
+      context.driver.organizationId,
+      services,
+    );
+    const locations = new Map(
+      candidates.map((c) => [
+        c.service.id,
+        {
+          lat: c.located?.lat ?? null,
+          lng: c.located?.lng ?? null,
+          address: c.located?.address ?? c.provisionalAddress ?? null,
+        },
+      ]),
+    );
+    return this.toItems(services, locations);
   }
 
   async getRoutes(userId: string): Promise<DriverRouteSummary[]> {
@@ -315,17 +329,7 @@ export class DriverPortalService {
     serviceId: string,
   ): Promise<DriverServiceDetail> {
     const { driver, scope } = await this.resolveContext(userId);
-    const service = await this.scheduledServiceRepository.findById(serviceId);
-    const inScope =
-      !!service &&
-      service.organizationId === driver.organizationId &&
-      (service.driverId === driver.id ||
-        (service.driverId === null &&
-          !!service.fixedRouteId &&
-          scope.fixedRouteIds.includes(service.fixedRouteId)));
-    if (!service || !inScope) {
-      throw new NotFoundException('Servicio no encontrado.');
-    }
+    const service = await this.findOwnService(driver, scope, serviceId);
 
     const [[item], { candidates }] = await Promise.all([
       this.toItems([service]),
@@ -473,6 +477,66 @@ export class DriverPortalService {
     serviceId: string,
   ): Promise<DriverServiceItem> {
     const { driver, scope } = await this.resolveContext(userId);
+    const service = await this.findOwnService(driver, scope, serviceId);
+    this.assertToday(service, 'completar');
+    if (service.status !== 'PROGRAMADO' && service.status !== 'EN_RUTA') {
+      throw new BadRequestException('El servicio ya no está pendiente.');
+    }
+    const updated = await this.scheduledServiceRepository.markCompletedByDriver(
+      service.id,
+      driver.id,
+      new Date(),
+    );
+    if (!updated) {
+      throw new BadRequestException('El servicio ya no está pendiente.');
+    }
+    const [item] = await this.toItems([updated]);
+    return item;
+  }
+
+  async startService(
+    userId: string,
+    serviceId: string,
+  ): Promise<DriverServiceItem> {
+    const { driver, scope } = await this.resolveContext(userId);
+    const service = await this.findOwnService(driver, scope, serviceId);
+    this.assertToday(service, 'iniciar');
+    if (service.status !== 'PROGRAMADO') {
+      throw new BadRequestException(
+        'Solo puedes iniciar servicios programados.',
+      );
+    }
+    const todayServices =
+      await this.scheduledServiceRepository.findForDriverOnDate(
+        scope,
+        bogotaToday(new Date()),
+      );
+    if (
+      todayServices.some((s) => s.status === 'EN_RUTA' && s.id !== service.id)
+    ) {
+      throw new BadRequestException(
+        'Ya tienes un servicio en ruta. Complétalo antes de iniciar otro.',
+      );
+    }
+    const updated = await this.scheduledServiceRepository.markStartedByDriver(
+      service.id,
+      driver.id,
+      new Date(),
+    );
+    if (!updated) {
+      throw new BadRequestException(
+        'Solo puedes iniciar servicios programados.',
+      );
+    }
+    const [item] = await this.toItems([updated]);
+    return item;
+  }
+
+  private async findOwnService(
+    driver: ActiveDriver,
+    scope: DriverServiceScope,
+    serviceId: string,
+  ): Promise<ScheduledService> {
     const service = await this.scheduledServiceRepository.findById(serviceId);
     const inScope =
       !!service &&
@@ -484,24 +548,15 @@ export class DriverPortalService {
     if (!service || !inScope) {
       throw new NotFoundException('Servicio no encontrado.');
     }
+    return service;
+  }
+
+  private assertToday(service: ScheduledService, action: string): void {
     if (toIsoDate(service.serviceDate) !== toIsoDate(bogotaToday(new Date()))) {
       throw new BadRequestException(
-        'Solo puedes completar servicios programados para hoy.',
+        `Solo puedes ${action} servicios programados para hoy.`,
       );
     }
-    if (service.status !== 'PROGRAMADO') {
-      throw new BadRequestException('El servicio ya no está programado.');
-    }
-    const updated = await this.scheduledServiceRepository.markCompletedByDriver(
-      service.id,
-      driver.id,
-      new Date(),
-    );
-    if (!updated) {
-      throw new BadRequestException('El servicio ya no está programado.');
-    }
-    const [item] = await this.toItems([updated]);
-    return item;
   }
 
   private async resolveContext(userId: string): Promise<DriverContext> {
@@ -572,6 +627,10 @@ export class DriverPortalService {
 
   private async toItems(
     services: ScheduledService[],
+    locations?: Map<
+      string,
+      { lat: number | null; lng: number | null; address: string | null }
+    >,
   ): Promise<DriverServiceItem[]> {
     const clientIds = [
       ...new Set(
@@ -584,17 +643,25 @@ export class DriverPortalService {
       this.clientDirectory && clientIds.length > 0
         ? await this.clientDirectory.findClientNames(clientIds)
         : {};
-    return services.map((s) => ({
-      id: s.id,
-      serviceNumber: s.serviceNumber,
-      serviceDate: toIsoDate(s.serviceDate),
-      pickupTime: s.pickupTime,
-      status: s.status,
-      sourceType: s.sourceType,
-      clientName: s.clientId ? (names[s.clientId] ?? null) : null,
-      label: s.label,
-      completedAt: s.completedAt ? s.completedAt.toISOString() : null,
-      executionResult: s.result?.executionResult ?? null,
-    }));
+    return services.map((s) => {
+      const location = locations?.get(s.id);
+      return {
+        id: s.id,
+        serviceNumber: s.serviceNumber,
+        serviceDate: toIsoDate(s.serviceDate),
+        pickupTime: s.pickupTime,
+        durationMinutes: s.durationMinutes,
+        status: s.status,
+        sourceType: s.sourceType,
+        clientName: s.clientId ? (names[s.clientId] ?? null) : null,
+        label: s.label,
+        address: location?.address ?? null,
+        lat: location?.lat ?? null,
+        lng: location?.lng ?? null,
+        startedAt: s.startedAt ? s.startedAt.toISOString() : null,
+        completedAt: s.completedAt ? s.completedAt.toISOString() : null,
+        executionResult: s.result?.executionResult ?? null,
+      };
+    });
   }
 }

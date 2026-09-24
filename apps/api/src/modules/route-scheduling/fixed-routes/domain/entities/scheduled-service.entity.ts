@@ -1,7 +1,7 @@
 import type { ScheduledServiceResult } from './scheduled-service-result.entity';
 
 export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
-export type ScheduledServiceStatus = 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO';
+export type ScheduledServiceStatus = 'PROGRAMADO' | 'EN_RUTA' | 'EJECUTADO' | 'CANCELADO';
 export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 
 export interface ScheduledServiceCrewMember {
@@ -35,6 +35,7 @@ export interface ScheduledService {
   notificationEmail: string | null;
   notificationSentAt: Date | null;
   externalRequestId: string | null;
+  startedAt: Date| null;
   completedAt: Date | null;
   completedByDriverId: string | null;
   createdAt: Date;

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
@@ -63,6 +64,10 @@ export function completeDriverService(serviceId: string) {
     return apiClient.post<DriverServiceItem>(`/api/driver-portal/services/${serviceId}/complete`);
 }
 
+export function startDriverService(serviceId: string) {
+    return apiClient.post<DriverServiceItem>(`/api/driver-portal/services/${serviceId}/start`);
+}
+
 export const driverRoutesQueryOptions = () =>
     queryOptions({
         queryKey: driverPortalKeys.routes(),
@@ -94,6 +99,71 @@ export function useCompleteDriverService(onSettled?: () => void) {
         },
         onSettled,
     });
+}
+
+export function useStartDriverService() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (serviceId: string) => startDriverService(serviceId),
+        onSuccess: async () => {
+            toast.success('Servicio en ruta.');
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+        onError: (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo iniciar el servicio.');
+        },
+    });
+}
+
+export function splitTodayServices(services: DriverServiceItem[]) {
+    const inRoute = services.find((s) => s.status === 'EN_RUTA');
+    const scheduled = services.filter((s) => s.status === 'PROGRAMADO');
+    const next = inRoute ?? scheduled[0] ?? null;
+    return {
+        next,
+        upcoming: scheduled.filter((s) => s.id !== next?.id),
+        completed: services.filter((s) => s.status === 'EJECUTADO'),
+    };
+}
+
+export type LatLng = { lat: number; lng: number };
+
+export function haversineKm(a: LatLng, b: LatLng) {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+export function distanceTo(position: LatLng | null, service: DriverServiceItem) {
+    if (!position || service.lat === null || service.lng === null) return null;
+    return haversineKm(position, { lat: service.lat, lng: service.lng });
+}
+
+export function useDriverPosition() {
+    const [position, setPosition] = useState<LatLng | null>(null);
+    useEffect(() => {
+        if (!('geolocation' in navigator)) return;
+        const watchId = navigator.geolocation.watchPosition(
+            (p) => setPosition({ lat: p.coords.latitude, lng: p.coords.longitude }),
+            () => setPosition(null),
+            { maximumAge: 60_000, timeout: 20_000 },
+        );
+        return () => navigator.geolocation.clearWatch(watchId);
+    }, []);
+    return position;
+}
+
+export function timeWindow(pickupTime: string | null, durationMinutes: number | null) {
+    if (!pickupTime) return null;
+    if (!durationMinutes) return pickupTime;
+    const [h, m] = pickupTime.split(':').map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) return pickupTime;
+    const end = h * 60 + m + durationMinutes;
+    const hh = String(Math.floor(end / 60) % 24).padStart(2, '0');
+    const mm = String(end % 60).padStart(2, '0');
+    return `${pickupTime} – ${hh}:${mm}`;
 }
 
 const DATE_FORMATTER = new Intl.DateTimeFormat('es-CO', {

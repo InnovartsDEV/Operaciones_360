@@ -310,8 +310,30 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     completedAt: Date,
   ): Promise<ScheduledService | null> {
     const { count } = await this.prisma.scheduledService.updateMany({
-      where: { id, status: 'PROGRAMADO' },
+      where: {
+        id,
+        status: {
+          in: ['PROGRAMADO', 'EN_RUTA'],
+        },
+      },
       data: { status: 'EJECUTADO', completedAt, completedByDriverId: driverId },
+    });
+    if (count === 0) return null;
+    return this.findById(id);
+  }
+
+  async markStartedByDriver(
+    id: string,
+    driverId: string,
+    startedAt: Date,
+  ): Promise<ScheduledService | null> {
+    const { count } = await this.prisma.scheduledService.updateMany({
+      where: {
+        id,
+        status: 'PROGRAMADO',
+        OR: [{ driverId }, { driverId: null }],
+      },
+      data: { status: 'EN_RUTA', startedAt },
     });
     if (count === 0) return null;
     return this.findById(id);

@@ -7,7 +7,7 @@ const EARTH_RADIUS_KM = 6371;
 
 export type KpiService = {
   id: string;
-  status: 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO';
+  status: 'PROGRAMADO' | 'EN_RUTA' | 'EJECUTADO' | 'CANCELADO';
   serviceDate: Date;
   pickupTime: string | null;
   durationMinutes: number | null;

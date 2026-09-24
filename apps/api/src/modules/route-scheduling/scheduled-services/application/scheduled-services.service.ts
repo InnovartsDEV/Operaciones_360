@@ -277,7 +277,7 @@ export class ScheduledServicesService {
   async updateStatus(
     id: string,
     organizationId: string,
-    status: 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO',
+    status: 'PROGRAMADO' | 'EN_RUTA' | 'EJECUTADO' | 'CANCELADO',
   ): Promise<ScheduledService> {
     const service = await this.scheduledServiceRepository.findById(id);
     if (!service || service.organizationId !== organizationId) {

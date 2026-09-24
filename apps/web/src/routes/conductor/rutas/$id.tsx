@@ -1,11 +1,11 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, ChevronLeft, Clock, MapPin } from 'lucide-react';
+import { AlertCircle, ChevronLeft, MapPin } from 'lucide-react';
 import { driverRouteQueryOptions } from '../../../lib/driver-portal';
 import { ApiError } from '../../../lib/api-client';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
-import { Badge } from '../../../components/ui/badge';
+import { ServiceStatusBadge } from '../../../components/driver-portal/ServiceStatus';
 import { DriverDestinationCard } from '../../../components/driver-portal/DriverDestinationCard';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../components/pwa/OfflineOrSkeleton';
@@ -112,17 +112,9 @@ function DriverRouteDetailPage() {
                                                           : 'Ubicación registrada')}
                                             </p>
                                         </div>
-                                        {stop.todayStatus === 'EJECUTADO' ? (
-                                            <Badge className="shrink-0">
-                                                <CheckCircle2 aria-hidden="true" />
-                                                Completado
-                                            </Badge>
-                                        ) : stop.todayStatus === 'PROGRAMADO' ? (
-                                            <Badge variant="secondary" className="shrink-0">
-                                                <Clock aria-hidden="true" />
-                                                Pendiente
-                                            </Badge>
-                                        ) : null}
+                                        {stop.todayStatus && stop.todayStatus !== 'CANCELADO' && (
+                                            <ServiceStatusBadge status={stop.todayStatus} />
+                                        )}
                                     </StopRow>
                                 </li>
                             ))}

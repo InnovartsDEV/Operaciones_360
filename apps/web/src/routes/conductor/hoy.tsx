@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import type { DriverServiceItem } from '@repo/shared';
-import { AlertCircle, CalendarCheck, CheckCircle2 } from 'lucide-react';
-import { useCompleteDriverService, driverTodayQueryOptions } from '../../lib/driver-portal';
+import { AlertCircle, CalendarCheck } from 'lucide-react';
+import {
+    distanceTo,
+    driverTodayQueryOptions,
+    splitTodayServices,
+    useDriverPosition,
+} from '../../lib/driver-portal';
 import { ApiError } from '../../lib/api-client';
 import { DriverServiceCard } from '../../components/driver-portal/DriverServiceCard';
-import { CompleteServiceDialog } from '../../components/driver-portal/CompleteServiceDialog';
 import { Alert, AlertDescription } from '../../components/ui/alert';
-import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../components/pwa/OfflineOrSkeleton';
 
@@ -16,13 +20,28 @@ export const Route = createFileRoute('/conductor/hoy')({
     component: DriverTodayPage,
 });
 
-function DriverTodayPage() {
-    const [confirming, setConfirming] = useState<DriverServiceItem | null>(null);
-    const { data: services, isPending, error } = useQuery(driverTodayQueryOptions());
-    const complete = useCompleteDriverService(() => setConfirming(null));
+function useScheduleReceivedToast(services: DriverServiceItem[] | undefined) {
+    useEffect(() => {
+        if (!services || services.length === 0) return;
+        const key = `driver-schedule-ack:${services[0].serviceDate}`;
+        try {
+            if (localStorage.getItem(key)) return;
+            localStorage.setItem(key, '1');
+        } catch {
+            return;
+        }
+        toast.success('Programación de hoy recibida', {
+            description: `${services.length} ${services.length === 1 ? 'servicio asignado' : 'servicios asignados'}.`,
+        });
+    }, [services]);
+}
 
-    const pending = services?.filter((s) => s.status === 'PROGRAMADO') ?? [];
-    const done = services?.filter((s) => s.status !== 'PROGRAMADO') ?? [];
+function DriverTodayPage() {
+    const { data: services, isPending, error } = useQuery(driverTodayQueryOptions());
+    const position = useDriverPosition();
+    useScheduleReceivedToast(services);
+
+    const { next, upcoming, completed } = splitTodayServices(services ?? []);
 
     return (
         <>
@@ -30,7 +49,7 @@ function DriverTodayPage() {
                 <h1 className="text-2xl font-semibold text-foreground">Servicios de hoy</h1>
                 <p className="text-sm text-muted-foreground">
                     {services
-                        ? `${done.length} de ${services.length} completados`
+                        ? `${completed.length} de ${services.length} completados`
                         : 'Tus recolecciones programadas para hoy.'}
                 </p>
             </div>
@@ -47,7 +66,7 @@ function DriverTodayPage() {
             {isPending && (
                 <OfflineOrSkeleton>
                     <div className="flex flex-col gap-3">
-                        <Skeleton className="h-28 w-full rounded-xl" />
+                        <Skeleton className="h-40 w-full rounded-xl" />
                         <Skeleton className="h-28 w-full rounded-xl" />
                     </div>
                 </OfflineOrSkeleton>
@@ -60,49 +79,44 @@ function DriverTodayPage() {
                 </div>
             )}
 
-            {pending.length > 0 && (
-                <section aria-label="Pendientes" className="grid gap-3 md:grid-cols-2">
-                    {pending.map((service) => (
-                        <DriverServiceCard
-                            key={service.id}
-                            service={service}
-                            action={
-                                <Button
-                                    className="h-11 w-full"
-                                    onClick={(event) => {
-                                        event.preventDefault();
-                                        setConfirming(service);
-                                    }}
-                                    disabled={complete.isPending}
-                                >
-                                    <CheckCircle2 />
-                                    Marcar completado
-                                </Button>
-                            }
-                        />
-                    ))}
+            {next && (
+                <section aria-labelledby="next-title" className="flex flex-col gap-3">
+                    <h2 id="next-title" className="text-sm font-semibold text-muted-foreground">
+                        Próximo servicio
+                    </h2>
+                    <DriverServiceCard service={next} variant="featured" distanceKm={distanceTo(position, next)} />
                 </section>
             )}
 
-            {done.length > 0 && (
-                <section aria-labelledby="done-title" className="flex flex-col gap-3">
-                    <h2 id="done-title" className="text-sm font-semibold text-muted-foreground">
-                        Completados
+            {upcoming.length > 0 && (
+                <section aria-labelledby="upcoming-title" className="flex flex-col gap-3">
+                    <h2 id="upcoming-title" className="text-sm font-semibold text-muted-foreground">
+                        Siguientes
                     </h2>
                     <div className="grid gap-3 md:grid-cols-2">
-                        {done.map((service) => (
-                            <DriverServiceCard key={service.id} service={service} />
+                        {upcoming.map((service) => (
+                            <DriverServiceCard
+                                key={service.id}
+                                service={service}
+                                distanceKm={distanceTo(position, service)}
+                            />
                         ))}
                     </div>
                 </section>
             )}
 
-            <CompleteServiceDialog
-                service={confirming}
-                onOpenChange={(open) => !open && setConfirming(null)}
-                onConfirm={() => confirming && complete.mutate(confirming.id)}
-                isPending={complete.isPending}
-            />
+            {completed.length > 0 && (
+                <section aria-labelledby="done-title" className="flex flex-col gap-3">
+                    <h2 id="done-title" className="text-sm font-semibold text-muted-foreground">
+                        Completados
+                    </h2>
+                    <div className="grid gap-3 md:grid-cols-2">
+                        {completed.map((service) => (
+                            <DriverServiceCard key={service.id} service={service} variant="completed" />
+                        ))}
+                    </div>
+                </section>
+            )}
         </>
     );
 }
