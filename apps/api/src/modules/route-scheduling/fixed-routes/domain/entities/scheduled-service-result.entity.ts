@@ -7,6 +7,7 @@ export interface ScheduledServiceDischarge {
   id: string;
   wasteTypeId: string;
   quantity: number;
+  measurementUnitId: string | null;
 }
 
 export interface ScheduledServiceResult {
@@ -15,6 +16,9 @@ export interface ScheduledServiceResult {
   scheduledServiceId: string;
   executionResult: ScheduledServiceExecutionResult;
   servicesAttendedCount: number;
+  manifestNumber: string | null;
+  photoStoragePath: string | null;
+  photoMimeType: string | null;
   recordedAt: Date;
   recordedByMemberId: string | null;
   createdAt: Date;

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import type {
   ScheduledServiceResult as PrismaScheduledServiceResult,
   ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
@@ -23,8 +24,93 @@ function toResult(row: PrismaResultWithDischarges): ScheduledServiceResult {
       id: discharge.id,
       wasteTypeId: discharge.wasteTypeId,
       quantity: discharge.quantity.toNumber(),
+      measurementUnitId: discharge.measurementUnitId,
     })),
   };
+}
+
+export async function upsertResultInTx(
+  tx: Prisma.TransactionClient,
+  input: RecordScheduledServiceResultInput,
+): Promise<ScheduledServiceResult> {
+  const recordedByMemberId = input.recordedByUserId
+    ? ((
+        await tx.member.findUnique({
+          where: {
+            organizationId_userId: {
+              organizationId: input.organizationId,
+              userId: input.recordedByUserId,
+            },
+          },
+        })
+      )?.id ?? null)
+    : null;
+
+  const evidence = {
+    ...(input.manifestNumber === undefined
+      ? {}
+      : { manifestNumber: input.manifestNumber }),
+    ...(input.photoStoragePath === undefined
+      ? {}
+      : { photoStoragePath: input.photoStoragePath }),
+    ...(input.photoMimeType === undefined
+      ? {}
+      : { photoMimeType: input.photoMimeType }),
+  };
+
+  const result = await tx.scheduledServiceResult.upsert({
+    where: { scheduledServiceId: input.scheduledServiceId },
+    create: {
+      organizationId: input.organizationId,
+      scheduledServiceId: input.scheduledServiceId,
+      executionResult: input.executionResult,
+      servicesAttendedCount: input.servicesAttendedCount,
+      recordedAt: new Date(),
+      recordedByMemberId,
+      ...evidence,
+    },
+    update: {
+      executionResult: input.executionResult,
+      servicesAttendedCount: input.servicesAttendedCount,
+      recordedAt: new Date(),
+      recordedByMemberId,
+      ...evidence,
+    },
+  });
+
+  const previousUnits = new Map(
+    (
+      await tx.scheduledServiceDischarge.findMany({
+        where: {
+          scheduledServiceResultId: result.id,
+          measurementUnitId: { not: null },
+        },
+        select: { wasteTypeId: true, measurementUnitId: true },
+      })
+    ).map((discharge) => [discharge.wasteTypeId, discharge.measurementUnitId]),
+  );
+  await tx.scheduledServiceDischarge.deleteMany({
+    where: { scheduledServiceResultId: result.id },
+  });
+  if (input.discharges.length > 0) {
+    await tx.scheduledServiceDischarge.createMany({
+      data: input.discharges.map((discharge) => ({
+        scheduledServiceResultId: result.id,
+        wasteTypeId: discharge.wasteTypeId,
+        quantity: discharge.quantity,
+        measurementUnitId:
+          discharge.measurementUnitId ??
+          previousUnits.get(discharge.wasteTypeId) ??
+          null,
+      })),
+    });
+  }
+
+  const withDischarges = await tx.scheduledServiceResult.findUniqueOrThrow({
+    where: { id: result.id },
+    include: { discharges: true },
+  });
+  return toResult(withDischarges);
 }
 
 @Injectable()
@@ -44,56 +130,6 @@ export class PrismaScheduledServiceResultRepository implements ScheduledServiceR
   async upsert(
     input: RecordScheduledServiceResultInput,
   ): Promise<ScheduledServiceResult> {
-    return this.prisma.$transaction(async (tx) => {
-      const recordedByMemberId = input.recordedByUserId
-        ? ((
-            await tx.member.findUnique({
-              where: {
-                organizationId_userId: {
-                  organizationId: input.organizationId,
-                  userId: input.recordedByUserId,
-                },
-              },
-            })
-          )?.id ?? null)
-        : null;
-
-      const result = await tx.scheduledServiceResult.upsert({
-        where: { scheduledServiceId: input.scheduledServiceId },
-        create: {
-          organizationId: input.organizationId,
-          scheduledServiceId: input.scheduledServiceId,
-          executionResult: input.executionResult,
-          servicesAttendedCount: input.servicesAttendedCount,
-          recordedAt: new Date(),
-          recordedByMemberId,
-        },
-        update: {
-          executionResult: input.executionResult,
-          servicesAttendedCount: input.servicesAttendedCount,
-          recordedAt: new Date(),
-          recordedByMemberId,
-        },
-      });
-
-      await tx.scheduledServiceDischarge.deleteMany({
-        where: { scheduledServiceResultId: result.id },
-      });
-      if (input.discharges.length > 0) {
-        await tx.scheduledServiceDischarge.createMany({
-          data: input.discharges.map((discharge) => ({
-            scheduledServiceResultId: result.id,
-            wasteTypeId: discharge.wasteTypeId,
-            quantity: discharge.quantity,
-          })),
-        });
-      }
-
-      const withDischarges = await tx.scheduledServiceResult.findUniqueOrThrow({
-        where: { id: result.id },
-        include: { discharges: true },
-      });
-      return toResult(withDischarges);
-    });
+    return this.prisma.$transaction((tx) => upsertResultInTx(tx, input));
   }
 }

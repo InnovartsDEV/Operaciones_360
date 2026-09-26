@@ -1,8 +1,26 @@
-import { Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { createReadStream } from 'fs';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
+import type { Response } from 'express';
+import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
+import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { DriverPortalService } from '../../application/driver-portal.service';
+import { DriverAdvanceServiceDto } from './dto/driver-advance-service.dto';
 import { DriverHistoryQueryDto } from './dto/driver-history-query.dto';
+import { StartRouteDto } from './dto/start-route.dto';
 
 @Roles(['driver'])
 @Controller('driver-portal')
@@ -29,19 +47,108 @@ export class DriverPortalController {
     return this.service.getRouteDetail(session.user.id, id);
   }
 
+  @Post('routes/:id/start')
+  startRoute(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() body: StartRouteDto,
+  ) {
+    return this.service.startRoute(session.user.id, id, body);
+  }
+
+  @Get('vehicle')
+  vehicle(@Session() session: UserSession) {
+    return this.service.getVehicle(session.user.id);
+  }
+
+  @Post('vehicle/documents/:type')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadVehicleDocument(
+    @Session() session: UserSession,
+    @Param('type') type: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() body: { expiresAt?: unknown },
+  ) {
+    return this.service.uploadVehicleDocument(
+      session.user.id,
+      type,
+      file,
+      body?.expiresAt,
+    );
+  }
+
+  @SkipApiResponse()
+  @Get('vehicle/documents/:type/file')
+  async vehicleDocumentFile(
+    @Session() session: UserSession,
+    @Param('type') type: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { absolutePath, mimeType, fileName } =
+      await this.service.getVehicleDocumentFile(session.user.id, type);
+    res.set({
+      'Content-Type': mimeType,
+      'Content-Disposition': contentDisposition('inline', fileName),
+    });
+    return new StreamableFile(createReadStream(absolutePath));
+  }
+
   @Get('services/:id')
   serviceDetail(@Session() session: UserSession, @Param('id') id: string) {
     return this.service.getServiceDetail(session.user.id, id);
   }
 
-  @Post('services/:id/start')
-  start(@Session() session: UserSession, @Param('id') id: string) {
-    return this.service.startService(session.user.id, id);
+  @Post('services/:id/advance')
+  advance(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() body: DriverAdvanceServiceDto,
+  ) {
+    return this.service.advanceService(session.user.id, id, body);
   }
 
-  @Post('services/:id/complete')
-  complete(@Session() session: UserSession, @Param('id') id: string) {
-    return this.service.completeService(session.user.id, id);
+  @Post('services/:id/collection')
+  @UseInterceptors(FileInterceptor('photo'))
+  collection(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @UploadedFile() photo: Express.Multer.File | undefined,
+    @Body() body: { manifestNumber?: unknown; discharges?: unknown },
+  ) {
+    return this.service.recordCollection(
+      session.user.id,
+      id,
+      {
+        manifestNumber: body.manifestNumber,
+        discharges: body.discharges,
+      },
+      photo,
+    );
+  }
+
+  @SkipApiResponse()
+  @Get('services/:id/collection/photo')
+  async collectionPhoto(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { absolutePath, mimeType } = await this.service.getCollectionPhoto(
+      session.user.id,
+      id,
+    );
+    res.set({ 'Content-Type': mimeType });
+    return new StreamableFile(createReadStream(absolutePath));
+  }
+
+  @Get('waste-types')
+  wasteTypes(@Session() session: UserSession) {
+    return this.service.getWasteTypes(session.user.id);
+  }
+
+  @Get('measurement-units')
+  measurementUnits(@Session() session: UserSession) {
+    return this.service.getMeasurementUnits(session.user.id);
   }
 
   @Get('history')

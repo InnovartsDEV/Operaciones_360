@@ -117,6 +117,18 @@ export class AppModule implements NestModule {
           path: 'parameters/attribute-files',
           method: RequestMethod.POST,
         },
+        {
+          path: 'driver-portal/services/:id/collection',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'driver-portal/vehicle/documents/:type',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'vehicles/:id/documents/:type',
+          method: RequestMethod.POST,
+        },
       )
       .forRoutes('*');
   }

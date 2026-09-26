@@ -1,4 +1,4 @@
-import type { DriverDailyKpis } from '@repo/shared';
+import type { DriverDailyKpis, ScheduledServiceStatus } from '@repo/shared';
 import { getBogotaDateParts } from '../../../../common/date/bogota-date';
 
 const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -7,7 +7,7 @@ const EARTH_RADIUS_KM = 6371;
 
 export type KpiService = {
   id: string;
-  status: 'PROGRAMADO' | 'EN_RUTA' | 'EJECUTADO' | 'CANCELADO';
+  status: ScheduledServiceStatus;
   serviceDate: Date;
   pickupTime: string | null;
   durationMinutes: number | null;

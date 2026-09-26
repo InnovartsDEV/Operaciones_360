@@ -19,6 +19,22 @@ export interface ScheduledServiceToUpsert {
   serviceDate: Date;
 }
 
+export interface CompleteWithResultInput {
+  id: string;
+  organizationId: string;
+  driverId: string;
+  userId: string;
+  completedAt: Date;
+  manifestNumber: string;
+  photoStoragePath: string;
+  photoMimeType: string;
+  discharges: {
+    wasteTypeId: string;
+    quantity: number;
+    measurementUnitId: string;
+  }[];
+}
+
 export interface DriverServiceScope {
   organizationId: string;
   driverId: string;
@@ -75,15 +91,15 @@ export interface ScheduledServiceRepositoryPort {
     skip: number,
     take: number,
   ): Promise<{ items: ScheduledService[]; total: number }>;
-  markCompletedByDriver(
+  advanceStatus(
     id: string,
-    driverId: string,
-    completedAt: Date,
+    from: ScheduledServiceStatus,
+    to: ScheduledServiceStatus,
+    at: Date,
+    driverId?: string,
   ): Promise<ScheduledService | null>;
-  markStartedByDriver(
-    id: string,
-    driverId: string,
-    startedAt: Date,
+  completeWithResult(
+    input: CompleteWithResultInput,
   ): Promise<ScheduledService | null>;
   updatePriority(
     id: string,

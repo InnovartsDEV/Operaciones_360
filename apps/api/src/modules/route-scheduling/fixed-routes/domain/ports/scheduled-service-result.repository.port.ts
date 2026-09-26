@@ -12,8 +12,15 @@ export interface RecordScheduledServiceResultInput {
   scheduledServiceId: string;
   executionResult: ScheduledServiceExecutionResult;
   servicesAttendedCount: number;
-  discharges: { wasteTypeId: string; quantity: number }[];
+  discharges: {
+    wasteTypeId: string;
+    quantity: number;
+    measurementUnitId?: string | null;
+  }[];
   recordedByUserId: string | null;
+  manifestNumber?: string | null;
+  photoStoragePath?: string | null;
+  photoMimeType?: string | null;
 }
 
 export interface ScheduledServiceResultRepositoryPort {

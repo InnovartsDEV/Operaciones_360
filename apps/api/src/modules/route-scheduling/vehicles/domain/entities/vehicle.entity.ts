@@ -1,3 +1,5 @@
+import type { StoredVehicleDocuments } from '../vehicle-documents';
+
 export interface Vehicle {
   id: string;
   organizationId: string;
@@ -5,6 +7,7 @@ export interface Vehicle {
   name: string | null;
   vehicleTypeId: string | null;
   isActive: boolean;
+  documents: StoredVehicleDocuments;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

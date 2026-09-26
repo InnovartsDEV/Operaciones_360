@@ -7,7 +7,10 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type { AssignmentNotificationSummary } from '@repo/shared';
+import type {
+  AssignmentNotificationSummary,
+  ScheduledServiceStatus,
+} from '@repo/shared';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
@@ -277,7 +280,7 @@ export class ScheduledServicesService {
   async updateStatus(
     id: string,
     organizationId: string,
-    status: 'PROGRAMADO' | 'EN_RUTA' | 'EJECUTADO' | 'CANCELADO',
+    status: ScheduledServiceStatus,
   ): Promise<ScheduledService> {
     const service = await this.scheduledServiceRepository.findById(id);
     if (!service || service.organizationId !== organizationId) {
@@ -299,7 +302,11 @@ export class ScheduledServicesService {
     input: {
       executionResult: ScheduledServiceExecutionResult;
       servicesAttendedCount: number;
-      discharges: { wasteTypeId: string; quantity: number }[];
+      discharges: {
+        wasteTypeId: string;
+        quantity: number;
+        measurementUnitId?: string;
+      }[];
     },
   ): Promise<ScheduledServiceResult> {
     const service = await this.scheduledServiceRepository.findById(id);

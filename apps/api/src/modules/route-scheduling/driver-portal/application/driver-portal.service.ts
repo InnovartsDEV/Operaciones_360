@@ -1,3 +1,4 @@
+import { unlink } from 'fs/promises';
 import {
   BadRequestException,
   ForbiddenException,
@@ -7,20 +8,34 @@ import {
   Optional,
 } from '@nestjs/common';
 import type {
+  DriverAdvanceService,
   DriverHistoryPage,
   DriverDisposalSite,
   DriverHistoryQuery,
+  DriverMeasurementUnit,
   DriverNotification,
   DriverProfile,
+  DriverRouteDeparture,
   DriverRouteDetail,
   DriverRouteSummary,
+  DriverServiceCollection,
   DriverServiceDetail,
   DriverServiceItem,
   DriverSupportInfo,
+  DriverVehicle,
+  DriverWasteType,
+  ScheduledServiceStatus,
+  StartRoute,
 } from '@repo/shared';
-import { WEEKDAY_CODES, type WeekdayCode } from '@repo/shared';
+import {
+  DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
+  DRIVER_SERVICE_STALE_STATUS_MESSAGE,
+  WASTE_REQUEST_CATALOG_CODES,
+  driverCollectionInputSchema,
+} from '@repo/shared';
 import { parseBranding } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { FileStorageService } from '../../../../common/storage/file-storage.service';
 import {
   FIXED_ROUTE_REPOSITORY,
   type FixedRouteRepositoryPort,
@@ -43,11 +58,27 @@ import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
+import { VehicleDocumentsService } from '../../vehicles/application/vehicle-documents.service';
+import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import {
   bogotaToday,
   computeDriverDailyKpis,
   type Coordinates,
 } from '../domain/driver-kpis';
+import {
+  DRIVER_WITHOUT_VEHICLE_MESSAGE,
+  ROUTE_ALREADY_STARTED_MESSAGE,
+  departureBlockReason,
+  resolveDriverVehicleRoute,
+  routeRunsOnDate,
+  servicesToConfirmOnDeparture,
+} from '../domain/driver-routes';
+import {
+  ROUTE_DEPARTURE_REPOSITORY,
+  RouteDepartureAlreadyExistsError,
+  type RouteDeparture,
+  type RouteDepartureRepositoryPort,
+} from '../domain/ports/route-departure.repository.port';
 
 const DRIVER_NOTIFICATION_TEMPLATES = [
   'sendAssignmentNotice',
@@ -55,6 +86,15 @@ const DRIVER_NOTIFICATION_TEMPLATES = [
   'sendUpcomingServiceReminder',
 ];
 const MAX_NOTIFICATIONS = 50;
+const ALLOWED_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png'];
+const NEXT_STAGE: Partial<
+  Record<ScheduledServiceStatus, ScheduledServiceStatus>
+> = {
+  PROGRAMADO: 'CONFIRMADO',
+  CONFIRMADO: 'EN_RUTA',
+  EN_RUTA: 'RECOLECTANDO',
+};
+const ACTIVE_STATUSES: ScheduledServiceStatus[] = ['EN_RUTA', 'RECOLECTANDO'];
 
 type ActiveDriver = {
   id: string;
@@ -78,24 +118,26 @@ function distinct<T>(values: T[]): T[] {
   return Array.from(new Set(values));
 }
 
-function weekdayCodeOf(date: Date): WeekdayCode {
-  return WEEKDAY_CODES[(date.getUTCDay() + 6) % 7];
+function parseDischarges(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new BadRequestException('Las descargas no tienen un formato válido.');
+  }
 }
 
-function routeRunsOnDate(
-  route: FixedRoute,
-  weekday: WeekdayCode,
-  date: Date,
-): boolean {
-  if (!route.isActive) return false;
-  if (!route.weekdays.includes(weekday)) return false;
-  if (route.startDate && date.getTime() < route.startDate.getTime()) {
-    return false;
-  }
-  if (route.endDate && date.getTime() > route.endDate.getTime()) {
-    return false;
-  }
-  return true;
+function toDriverRouteDeparture(
+  departure: RouteDeparture,
+): DriverRouteDeparture {
+  return {
+    id: departure.id,
+    fixedRouteId: departure.fixedRouteId,
+    serviceDate: toIsoDate(departure.serviceDate),
+    departedAt: departure.departedAt.toISOString(),
+    lat: departure.lat,
+    lng: departure.lng,
+  };
 }
 
 @Injectable()
@@ -108,6 +150,10 @@ export class DriverPortalService {
     private readonly fixedRouteRepository: FixedRouteRepositoryPort,
     @Inject(SCHEDULED_SERVICE_REPOSITORY)
     private readonly scheduledServiceRepository: ScheduledServiceRepositoryPort,
+    private readonly fileStorage: FileStorageService,
+    @Inject(ROUTE_DEPARTURE_REPOSITORY)
+    private readonly routeDepartures: RouteDepartureRepositoryPort,
+    private readonly vehicleDocuments: VehicleDocumentsService,
     @Optional()
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectory?: ClientDirectoryPort,
@@ -197,7 +243,6 @@ export class DriverPortalService {
     const context = await this.resolveContext(userId);
     const activeRoutes = context.routes.filter((r) => r.isActive);
     const today = bogotaToday(new Date());
-    const weekday = weekdayCodeOf(today);
 
     const zoneIds = distinct(
       activeRoutes
@@ -205,7 +250,7 @@ export class DriverPortalService {
         .filter((id): id is string => id !== null),
     );
     const vehicleIds = distinct(activeRoutes.map((r) => r.vehicleId));
-    const [zones, vehicles] = await Promise.all([
+    const [zones, vehicles, departures] = await Promise.all([
       this.prisma.zone.findMany({
         where: { id: { in: zoneIds } },
         select: { id: true, name: true },
@@ -214,9 +259,14 @@ export class DriverPortalService {
         where: { id: { in: vehicleIds } },
         select: { id: true, plate: true },
       }),
+      this.routeDepartures.findForRoutesOnDate(
+        activeRoutes.map((r) => r.id),
+        today,
+      ),
     ]);
     const zoneById = new Map(zones.map((z) => [z.id, z]));
     const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+    const departedRouteIds = new Set(departures.map((d) => d.fixedRouteId));
 
     return activeRoutes
       .map((route) => ({
@@ -226,7 +276,8 @@ export class DriverPortalService {
         zone: route.zoneId ? (zoneById.get(route.zoneId) ?? null) : null,
         vehiclePlate: vehicleById.get(route.vehicleId)?.plate ?? null,
         stopCount: route.stops.length,
-        runsToday: routeRunsOnDate(route, weekday, today),
+        runsToday: routeRunsOnDate(route, today),
+        startedToday: departedRouteIds.has(route.id),
       }))
       .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
   }
@@ -244,7 +295,7 @@ export class DriverPortalService {
       context.driver.organizationId,
       today,
     );
-    const [zone, vehicle, disposalSite, todayServices, located] =
+    const [zone, vehicle, disposalSite, todayServices, located, departures] =
       await Promise.all([
         route.zoneId
           ? this.prisma.zone.findFirst({
@@ -277,6 +328,7 @@ export class DriverPortalService {
           context.driver.organizationId,
           route,
         ),
+        this.routeDepartures.findForRoutesOnDate([route.id], today),
       ]);
 
     const todayByStopId = new Map(
@@ -321,7 +373,124 @@ export class DriverPortalService {
       vehiclePlate: vehicle?.plate ?? null,
       disposalSite,
       stops,
+      crew: route.crew.map((member) => ({
+        id: member.id,
+        name: member.name,
+        role: member.role,
+      })),
+      departure: departures[0] ? toDriverRouteDeparture(departures[0]) : null,
     };
+  }
+
+  async startRoute(
+    userId: string,
+    routeId: string,
+    input: StartRoute,
+  ): Promise<DriverRouteDeparture> {
+    const context = await this.resolveContext(userId);
+    const { driver } = context;
+    const route = context.routes.find((r) => r.id === routeId && r.isActive);
+    if (!route) throw new NotFoundException('Ruta no encontrada.');
+
+    const today = bogotaToday(new Date());
+    const existing = await this.routeDepartures.findForRoutesOnDate(
+      [route.id],
+      today,
+    );
+    const blockReason = departureBlockReason(route, today, existing.length > 0);
+    if (blockReason) throw new BadRequestException(blockReason);
+
+    const services = await this.servicesForDay(context, today);
+    try {
+      const departure = await this.routeDepartures.startRoute({
+        organizationId: driver.organizationId,
+        fixedRouteId: route.id,
+        vehicleId: route.vehicleId,
+        driverId: driver.id,
+        serviceDate: today,
+        departedAt: new Date(),
+        lat: input.lat ?? null,
+        lng: input.lng ?? null,
+        crew: route.crew.map((member) => ({
+          id: member.id,
+          name: member.name,
+          documentNumber: member.documentNumber,
+          role: member.role,
+        })),
+        checklist: { ...input.checklist },
+        serviceIdsToConfirm: servicesToConfirmOnDeparture(
+          services,
+          route.id,
+        ).map((s) => s.id),
+      });
+      return toDriverRouteDeparture(departure);
+    } catch (error) {
+      if (error instanceof RouteDepartureAlreadyExistsError) {
+        throw new BadRequestException(ROUTE_ALREADY_STARTED_MESSAGE);
+      }
+      throw error;
+    }
+  }
+
+  async getVehicle(userId: string): Promise<DriverVehicle> {
+    const context = await this.resolveContext(userId);
+    const vehicle = await this.resolveDriverVehicle(context);
+    return this.vehicleDocuments.toDriverVehicle(vehicle);
+  }
+
+  async uploadVehicleDocument(
+    userId: string,
+    type: string,
+    file: Express.Multer.File | undefined,
+    expiresAt: unknown,
+  ): Promise<DriverVehicle> {
+    let context: DriverContext;
+    let vehicle: Vehicle;
+    try {
+      context = await this.resolveContext(userId);
+      vehicle = await this.resolveDriverVehicle(context);
+    } catch (error) {
+      if (file?.path) await unlink(file.path).catch(() => undefined);
+      throw error;
+    }
+    const updated = await this.vehicleDocuments.upload({
+      vehicleId: vehicle.id,
+      organizationId: context.driver.organizationId,
+      type,
+      file,
+      expiresAt,
+      uploadedBy: 'DRIVER',
+      userId,
+    });
+    return this.vehicleDocuments.toDriverVehicle(updated);
+  }
+
+  async getVehicleDocumentFile(
+    userId: string,
+    type: string,
+  ): Promise<{ absolutePath: string; mimeType: string; fileName: string }> {
+    const context = await this.resolveContext(userId);
+    const vehicle = await this.resolveDriverVehicle(context);
+    return this.vehicleDocuments.fileOf(vehicle, type);
+  }
+
+  private async resolveDriverVehicle(context: DriverContext): Promise<Vehicle> {
+    const route = resolveDriverVehicleRoute(
+      context.routes,
+      bogotaToday(new Date()),
+    );
+    if (!route) throw new NotFoundException(DRIVER_WITHOUT_VEHICLE_MESSAGE);
+    try {
+      return await this.vehicleDocuments.findOwned(
+        route.vehicleId,
+        context.driver.organizationId,
+      );
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw new NotFoundException(DRIVER_WITHOUT_VEHICLE_MESSAGE);
+      }
+      throw error;
+    }
   }
 
   async getServiceDetail(
@@ -345,8 +514,18 @@ export class DriverPortalService {
       route?.disposalSiteId ?? null,
     );
 
+    const parameterNames = await this.parameterNames(
+      driver.organizationId,
+      (service.result?.discharges ?? []).flatMap((d) =>
+        d.measurementUnitId
+          ? [d.wasteTypeId, d.measurementUnitId]
+          : [d.wasteTypeId],
+      ),
+    );
+
     return {
       ...item,
+      collection: this.toCollection(service, parameterNames),
       disposalSites,
       lat: candidate?.located?.lat ?? null,
       lng: candidate?.located?.lng ?? null,
@@ -472,64 +651,244 @@ export class DriverPortalService {
     return { organizationName: organization?.name ?? '', contacts };
   }
 
-  async completeService(
+  async advanceService(
     userId: string,
     serviceId: string,
+    input: DriverAdvanceService,
   ): Promise<DriverServiceItem> {
     const { driver, scope } = await this.resolveContext(userId);
     const service = await this.findOwnService(driver, scope, serviceId);
-    this.assertToday(service, 'completar');
-    if (service.status !== 'PROGRAMADO' && service.status !== 'EN_RUTA') {
-      throw new BadRequestException('El servicio ya no está pendiente.');
+    this.assertToday(service, 'avanzar');
+    if (service.status !== input.from) {
+      throw new BadRequestException(DRIVER_SERVICE_STALE_STATUS_MESSAGE);
     }
-    const updated = await this.scheduledServiceRepository.markCompletedByDriver(
+    if (input.from === 'PROGRAMADO' && service.sourceType === 'FIXED_ROUTE') {
+      await this.assertRouteDeparted(service);
+    }
+    const next = NEXT_STAGE[input.from];
+    if (!next) {
+      throw new BadRequestException(
+        'El servicio no puede avanzar desde su estado actual.',
+      );
+    }
+    if (next === 'EN_RUTA') {
+      const todayServices =
+        await this.scheduledServiceRepository.findForDriverOnDate(
+          scope,
+          bogotaToday(new Date()),
+        );
+      if (
+        todayServices.some(
+          (s) => ACTIVE_STATUSES.includes(s.status) && s.id !== service.id,
+        )
+      ) {
+        throw new BadRequestException(
+          'Ya tienes un servicio en curso. Complétalo antes de iniciar otro.',
+        );
+      }
+    }
+    const updated = await this.scheduledServiceRepository.advanceStatus(
       service.id,
-      driver.id,
+      input.from,
+      next,
       new Date(),
+      driver.id,
     );
     if (!updated) {
-      throw new BadRequestException('El servicio ya no está pendiente.');
+      throw new BadRequestException(
+        'El servicio no puede avanzar desde su estado actual.',
+      );
     }
     const [item] = await this.toItems([updated]);
     return item;
   }
 
-  async startService(
+  async recordCollection(
     userId: string,
     serviceId: string,
-  ): Promise<DriverServiceItem> {
+    input: { manifestNumber: unknown; discharges: unknown },
+    photo: Express.Multer.File | undefined,
+  ): Promise<DriverServiceDetail> {
+    try {
+      const { driver, scope } = await this.resolveContext(userId);
+      const service = await this.findOwnService(driver, scope, serviceId);
+      this.assertToday(service, 'registrar la recolección de');
+      if (service.status !== 'RECOLECTANDO') {
+        throw new BadRequestException(
+          'Solo puedes registrar la recolección de un servicio en recolección.',
+        );
+      }
+      const parsed = driverCollectionInputSchema.safeParse({
+        manifestNumber: input.manifestNumber,
+        discharges: parseDischarges(input.discharges),
+      });
+      if (!parsed.success) {
+        throw new BadRequestException(parsed.error.issues[0].message);
+      }
+      if (!photo) {
+        throw new BadRequestException(
+          'Debes adjuntar la foto de la recolección.',
+        );
+      }
+      if (!ALLOWED_PHOTO_MIME_TYPES.includes(photo.mimetype)) {
+        throw new BadRequestException('La foto debe ser una imagen JPG o PNG.');
+      }
+      await this.assertValidWasteTypes(
+        driver.organizationId,
+        parsed.data.discharges.map((d) => d.wasteTypeId),
+      );
+      await this.assertValidMeasurementUnits(
+        driver.organizationId,
+        parsed.data.discharges.map((d) => d.measurementUnitId),
+      );
+      const updated = await this.scheduledServiceRepository.completeWithResult({
+        id: service.id,
+        organizationId: driver.organizationId,
+        driverId: driver.id,
+        userId,
+        completedAt: new Date(),
+        manifestNumber: parsed.data.manifestNumber,
+        photoStoragePath: photo.filename,
+        photoMimeType: photo.mimetype,
+        discharges: parsed.data.discharges,
+      });
+      if (!updated) {
+        throw new BadRequestException('El servicio ya no está en recolección.');
+      }
+    } catch (error) {
+      if (photo?.path) await unlink(photo.path).catch(() => undefined);
+      throw error;
+    }
+    return this.getServiceDetail(userId, serviceId);
+  }
+
+  async getCollectionPhoto(
+    userId: string,
+    serviceId: string,
+  ): Promise<{ absolutePath: string; mimeType: string }> {
     const { driver, scope } = await this.resolveContext(userId);
     const service = await this.findOwnService(driver, scope, serviceId);
-    this.assertToday(service, 'iniciar');
-    if (service.status !== 'PROGRAMADO') {
-      throw new BadRequestException(
-        'Solo puedes iniciar servicios programados.',
-      );
+    const result = service.result;
+    if (!result?.photoStoragePath) {
+      throw new NotFoundException('Foto no encontrada.');
     }
-    const todayServices =
-      await this.scheduledServiceRepository.findForDriverOnDate(
-        scope,
-        bogotaToday(new Date()),
-      );
-    if (
-      todayServices.some((s) => s.status === 'EN_RUTA' && s.id !== service.id)
-    ) {
-      throw new BadRequestException(
-        'Ya tienes un servicio en ruta. Complétalo antes de iniciar otro.',
-      );
-    }
-    const updated = await this.scheduledServiceRepository.markStartedByDriver(
-      service.id,
-      driver.id,
-      new Date(),
+    return {
+      absolutePath: this.fileStorage.resolvePath(result.photoStoragePath),
+      mimeType: result.photoMimeType ?? 'image/jpeg',
+    };
+  }
+
+  async getWasteTypes(userId: string): Promise<DriverWasteType[]> {
+    const { driver } = await this.resolveContext(userId);
+    return this.findOrganizationWasteTypes(driver.organizationId);
+  }
+
+  async getMeasurementUnits(userId: string): Promise<DriverMeasurementUnit[]> {
+    const { driver } = await this.resolveContext(userId);
+    return this.findCatalogParameters(
+      driver.organizationId,
+      WASTE_REQUEST_CATALOG_CODES.measurementUnit,
     );
-    if (!updated) {
+  }
+
+  private findCatalogParameters(
+    organizationId: string,
+    parameterTypeCode: string,
+  ): Promise<DriverMeasurementUnit[]> {
+    return this.prisma.parameter.findMany({
+      where: {
+        organizationId,
+        active: true,
+        deletedAt: null,
+        parameterType: {
+          code: parameterTypeCode,
+          deletedAt: null,
+        },
+      },
+      select: { id: true, code: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  private async findOrganizationWasteTypes(
+    organizationId: string,
+  ): Promise<DriverWasteType[]> {
+    const rows = await this.findCatalogParameters(
+      organizationId,
+      WASTE_REQUEST_CATALOG_CODES.wasteType,
+    );
+    return rows.map(({ id, name }) => ({ id, name }));
+  }
+
+  private async assertValidMeasurementUnits(
+    organizationId: string,
+    measurementUnitIds: string[],
+  ): Promise<void> {
+    const valid = new Set(
+      (
+        await this.findCatalogParameters(
+          organizationId,
+          WASTE_REQUEST_CATALOG_CODES.measurementUnit,
+        )
+      ).map((unit) => unit.id),
+    );
+    if (measurementUnitIds.some((id) => !valid.has(id))) {
       throw new BadRequestException(
-        'Solo puedes iniciar servicios programados.',
+        'Una o más unidades de medida no son válidas para tu organización.',
       );
     }
-    const [item] = await this.toItems([updated]);
-    return item;
+  }
+
+  private async assertValidWasteTypes(
+    organizationId: string,
+    wasteTypeIds: string[],
+  ): Promise<void> {
+    if (new Set(wasteTypeIds).size !== wasteTypeIds.length) {
+      throw new BadRequestException(
+        'No puedes registrar el mismo tipo de residuo más de una vez.',
+      );
+    }
+    const valid = new Set(
+      (await this.findOrganizationWasteTypes(organizationId)).map((w) => w.id),
+    );
+    if (wasteTypeIds.some((id) => !valid.has(id))) {
+      throw new BadRequestException(
+        'Uno o más tipos de residuo no son válidos para tu organización.',
+      );
+    }
+  }
+
+  private async parameterNames(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.parameter.findMany({
+      where: { organizationId, id: { in: [...new Set(ids)] } },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
+  private toCollection(
+    service: ScheduledService,
+    names: Map<string, string>,
+  ): DriverServiceCollection | null {
+    const result = service.result;
+    if (!result || !result.manifestNumber) return null;
+    return {
+      manifestNumber: result.manifestNumber,
+      hasPhoto: !!result.photoStoragePath,
+      discharges: result.discharges.map((d) => ({
+        wasteTypeId: d.wasteTypeId,
+        wasteTypeName: names.get(d.wasteTypeId) ?? '',
+        quantity: d.quantity,
+        measurementUnitId: d.measurementUnitId,
+        measurementUnitName: d.measurementUnitId
+          ? (names.get(d.measurementUnitId) ?? null)
+          : null,
+      })),
+    };
   }
 
   private async findOwnService(
@@ -549,6 +908,18 @@ export class DriverPortalService {
       throw new NotFoundException('Servicio no encontrado.');
     }
     return service;
+  }
+
+  private async assertRouteDeparted(service: ScheduledService): Promise<void> {
+    const departures = service.fixedRouteId
+      ? await this.routeDepartures.findForRoutesOnDate(
+          [service.fixedRouteId],
+          service.serviceDate,
+        )
+      : [];
+    if (departures.length === 0) {
+      throw new BadRequestException(DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE);
+    }
   }
 
   private assertToday(service: ScheduledService, action: string): void {
@@ -658,7 +1029,9 @@ export class DriverPortalService {
         address: location?.address ?? null,
         lat: location?.lat ?? null,
         lng: location?.lng ?? null,
+        confirmedAt: s.confirmedAt ? s.confirmedAt.toISOString() : null,
         startedAt: s.startedAt ? s.startedAt.toISOString() : null,
+        arrivedAt: s.arrivedAt ? s.arrivedAt.toISOString() : null,
         completedAt: s.completedAt ? s.completedAt.toISOString() : null,
         executionResult: s.result?.executionResult ?? null,
       };

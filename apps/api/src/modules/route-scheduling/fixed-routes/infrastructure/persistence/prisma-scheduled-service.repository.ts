@@ -13,11 +13,21 @@ import {
 } from '../../domain/entities/scheduled-service.entity';
 import {
   AdHocScheduledServiceToUpsert,
+  CompleteWithResultInput,
   DriverServiceScope,
   ScheduledServiceRepositoryPort,
   ScheduledServiceToUpsert,
 } from '../../domain/ports/scheduled-service.repository.port';
+import { upsertResultInTx } from './prisma-scheduled-service-result.repository';
 import { ScheduledServiceNumberService } from '../../application/scheduled-service-number.service';
+
+const STAGE_TIMESTAMP: Partial<
+  Record<ScheduledServiceStatus, 'confirmedAt' | 'startedAt' | 'arrivedAt'>
+> = {
+  CONFIRMADO: 'confirmedAt',
+  EN_RUTA: 'startedAt',
+  RECOLECTANDO: 'arrivedAt',
+};
 
 const CREW_INCLUDE = { crew: { orderBy: { createdAt: 'asc' as const } } };
 const FULL_INCLUDE = {
@@ -46,6 +56,7 @@ function toScheduledService(
         id: discharge.id,
         wasteTypeId: discharge.wasteTypeId,
         quantity: discharge.quantity.toNumber(),
+        measurementUnitId: discharge.measurementUnitId,
       })),
     },
   };
@@ -304,39 +315,56 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return { items: rows.map(toScheduledService), total };
   }
 
-  async markCompletedByDriver(
+  async advanceStatus(
     id: string,
-    driverId: string,
-    completedAt: Date,
+    from: ScheduledServiceStatus,
+    to: ScheduledServiceStatus,
+    at: Date,
+    driverId?: string,
   ): Promise<ScheduledService | null> {
+    const timestamp = STAGE_TIMESTAMP[to];
     const { count } = await this.prisma.scheduledService.updateMany({
       where: {
         id,
-        status: {
-          in: ['PROGRAMADO', 'EN_RUTA'],
-        },
+        status: from,
+        ...(driverId ? { OR: [{ driverId }, { driverId: null }] } : {}),
       },
-      data: { status: 'EJECUTADO', completedAt, completedByDriverId: driverId },
+      data: { status: to, ...(timestamp ? { [timestamp]: at } : {}) },
     });
     if (count === 0) return null;
     return this.findById(id);
   }
 
-  async markStartedByDriver(
-    id: string,
-    driverId: string,
-    startedAt: Date,
+  async completeWithResult(
+    input: CompleteWithResultInput,
   ): Promise<ScheduledService | null> {
-    const { count } = await this.prisma.scheduledService.updateMany({
-      where: {
-        id,
-        status: 'PROGRAMADO',
-        OR: [{ driverId }, { driverId: null }],
-      },
-      data: { status: 'EN_RUTA', startedAt },
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.scheduledService.updateMany({
+        where: { id: input.id, status: 'RECOLECTANDO' },
+        data: {
+          status: 'EJECUTADO',
+          completedAt: input.completedAt,
+          completedByDriverId: input.driverId,
+        },
+      });
+      if (count === 0) return null;
+      await upsertResultInTx(tx, {
+        organizationId: input.organizationId,
+        scheduledServiceId: input.id,
+        executionResult: 'EJECUTADO',
+        servicesAttendedCount: 1,
+        discharges: input.discharges,
+        recordedByUserId: input.userId,
+        manifestNumber: input.manifestNumber,
+        photoStoragePath: input.photoStoragePath,
+        photoMimeType: input.photoMimeType,
+      });
+      const row = await tx.scheduledService.findUniqueOrThrow({
+        where: { id: input.id },
+        include: FULL_INCLUDE,
+      });
+      return toScheduledService(row);
     });
-    if (count === 0) return null;
-    return this.findById(id);
   }
 
   async updatePriority(

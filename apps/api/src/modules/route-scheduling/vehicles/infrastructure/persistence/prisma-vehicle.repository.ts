@@ -1,15 +1,43 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateVehicle, UpdateVehicle } from '@repo/shared';
+import type { Prisma, Vehicle as PrismaVehicle } from '@prisma/client';
+import type {
+  CreateVehicle,
+  UpdateVehicle,
+  VehicleDocumentType,
+} from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { Vehicle } from '../../domain/entities/vehicle.entity';
-import { VehicleRepositoryPort } from '../../domain/ports/vehicle.repository.port';
+import type {
+  VehicleDocumentChange,
+  VehicleRepositoryPort,
+} from '../../domain/ports/vehicle.repository.port';
+import {
+  parseStoredVehicleDocuments,
+  type StoredVehicleDocument,
+  type StoredVehicleDocuments,
+} from '../../domain/vehicle-documents';
+
+function toVehicle(row: PrismaVehicle): Vehicle {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    plate: row.plate,
+    name: row.name,
+    vehicleTypeId: row.vehicleTypeId,
+    isActive: row.isActive,
+    documents: parseStoredVehicleDocuments(row.documents),
+    deletedAt: row.deletedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
 
 @Injectable()
 export class PrismaVehicleRepository implements VehicleRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(organizationId: string, dto: CreateVehicle): Promise<Vehicle> {
-    return this.prisma.vehicle.create({
+  async create(organizationId: string, dto: CreateVehicle): Promise<Vehicle> {
+    const row = await this.prisma.vehicle.create({
       data: {
         organizationId,
         plate: dto.plate,
@@ -17,21 +45,26 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
         vehicleTypeId: dto.vehicleTypeId ?? null,
       },
     });
+    return toVehicle(row);
   }
 
-  findAll(organizationId: string): Promise<Vehicle[]> {
-    return this.prisma.vehicle.findMany({
+  async findAll(organizationId: string): Promise<Vehicle[]> {
+    const rows = await this.prisma.vehicle.findMany({
       where: { organizationId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
     });
+    return rows.map(toVehicle);
   }
 
-  findById(id: string): Promise<Vehicle | null> {
-    return this.prisma.vehicle.findUnique({ where: { id, deletedAt: null } });
+  async findById(id: string): Promise<Vehicle | null> {
+    const row = await this.prisma.vehicle.findUnique({
+      where: { id, deletedAt: null },
+    });
+    return row ? toVehicle(row) : null;
   }
 
-  update(id: string, dto: UpdateVehicle): Promise<Vehicle> {
-    return this.prisma.vehicle.update({
+  async update(id: string, dto: UpdateVehicle): Promise<Vehicle> {
+    const row = await this.prisma.vehicle.update({
       where: { id },
       data: {
         plate: dto.plate,
@@ -39,16 +72,66 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
         vehicleTypeId: dto.vehicleTypeId,
       },
     });
+    return toVehicle(row);
   }
 
-  setActive(id: string, isActive: boolean): Promise<Vehicle> {
-    return this.prisma.vehicle.update({ where: { id }, data: { isActive } });
+  async setActive(id: string, isActive: boolean): Promise<Vehicle> {
+    const row = await this.prisma.vehicle.update({
+      where: { id },
+      data: { isActive },
+    });
+    return toVehicle(row);
   }
 
-  remove(id: string): Promise<Vehicle> {
-    return this.prisma.vehicle.update({
+  async remove(id: string): Promise<Vehicle> {
+    const row = await this.prisma.vehicle.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+    return toVehicle(row);
+  }
+
+  setDocument(
+    id: string,
+    type: VehicleDocumentType,
+    document: StoredVehicleDocument,
+  ): Promise<VehicleDocumentChange | null> {
+    return this.changeDocuments(id, type, (current) => ({
+      ...current,
+      [type]: document,
+    }));
+  }
+
+  removeDocument(
+    id: string,
+    type: VehicleDocumentType,
+  ): Promise<VehicleDocumentChange | null> {
+    return this.changeDocuments(id, type, (current) => {
+      const next = { ...current };
+      delete next[type];
+      return next;
+    });
+  }
+
+  private changeDocuments(
+    id: string,
+    type: VehicleDocumentType,
+    change: (current: StoredVehicleDocuments) => StoredVehicleDocuments,
+  ): Promise<VehicleDocumentChange | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ documents: unknown }[]>`
+        SELECT documents FROM vehicles
+        WHERE id = ${id}::uuid AND deleted_at IS NULL
+        FOR UPDATE`;
+      if (locked.length === 0) return null;
+      const current = parseStoredVehicleDocuments(locked[0].documents);
+      const row = await tx.vehicle.update({
+        where: { id },
+        data: {
+          documents: change(current) as unknown as Prisma.InputJsonValue,
+        },
+      });
+      return { vehicle: toVehicle(row), previous: current[type] ?? null };
     });
   }
 }
