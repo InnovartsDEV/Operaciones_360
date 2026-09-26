@@ -891,6 +891,7 @@ model Vehicle {
   name           String?   @map("name")
   vehicleTypeId  String?   @map("vehicle_type_id")
   isActive       Boolean   @default(true) @map("is_active")
+  documents      Json      @default("{}") @map("documents")
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
@@ -898,6 +899,7 @@ model Vehicle {
   fixedRoutes      FixedRoute[]
   wasteRequests    WasteRequest[]
   vehicleAssigneds VehicleAssigned[]
+  routeDepartures  RouteDeparture[]
 
   @@index([organizationId])
   @@map("vehicles")
@@ -923,8 +925,9 @@ model FixedRoute {
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
-  stops FixedRouteStop[]
-  crew  FixedRouteCrewMember[]
+  stops      FixedRouteStop[]
+  crew       FixedRouteCrewMember[]
+  departures RouteDeparture[]
 
   @@index([organizationId])
   @@index([vehicleId])
@@ -947,6 +950,29 @@ model FixedRouteCrewMember {
 
   @@index([fixedRouteId])
   @@map("fixed_route_crew_members")
+}
+
+model RouteDeparture {
+  id             String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String     @map("organization_id")
+  fixedRouteId   String     @map("fixed_route_id") @db.Uuid
+  fixedRoute     FixedRoute @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vehicleId      String     @map("vehicle_id") @db.Uuid
+  vehicle        Vehicle    @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  driverId       String     @map("driver_id") @db.Uuid
+  driver         Drivers    @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  serviceDate    DateTime   @map("service_date") @db.Date
+  departedAt     DateTime   @map("departed_at")
+  lat            Float?     @map("lat")
+  lng            Float?     @map("lng")
+  crew           Json       @map("crew")
+  checklist      Json       @map("checklist")
+  createdAt      DateTime   @default(now()) @map("created_at")
+
+  @@unique([fixedRouteId, serviceDate])
+  @@index([organizationId])
+  @@index([driverId])
+  @@map("route_departures")
 }
 
 model FixedRouteStop {
@@ -988,7 +1014,9 @@ enum ScheduledServiceSource {
 
 enum ScheduledServiceStatus {
   PROGRAMADO
+  CONFIRMADO
   EN_RUTA
+  RECOLECTANDO
   EJECUTADO
   CANCELADO
 }
@@ -1038,7 +1066,9 @@ model ScheduledService {
 
   externalRequestId String? @unique @map("external_request_id")
 
+  confirmedAt         DateTime? @map("confirmed_at")
   startedAt           DateTime? @map("started_at")
+  arrivedAt           DateTime? @map("arrived_at")
   completedAt         DateTime? @map("completed_at")
   completedByDriverId String?   @map("completed_by_driver_id") @db.Uuid
 
@@ -1085,6 +1115,9 @@ model ScheduledServiceResult {
 
   executionResult       ScheduledServiceExecutionResult @map("execution_result")
   servicesAttendedCount Int                             @default(0) @map("services_attended_count")
+  manifestNumber        String?                         @map("manifest_number")
+  photoStoragePath      String?                         @map("photo_storage_path")
+  photoMimeType         String?                         @map("photo_mime_type")
 
   recordedAt         DateTime @default(now()) @map("recorded_at")
   recordedByMemberId String?  @map("recorded_by_member_id")
@@ -1103,8 +1136,9 @@ model ScheduledServiceDischarge {
   scheduledServiceResultId String                 @map("scheduled_service_result_id") @db.Uuid
   scheduledServiceResult   ScheduledServiceResult @relation(fields: [scheduledServiceResultId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-  wasteTypeId String  @map("waste_type_id")
-  quantity    Decimal @db.Decimal(10, 2)
+  wasteTypeId       String  @map("waste_type_id")
+  quantity          Decimal @db.Decimal(10, 2)
+  measurementUnitId String? @map("measurement_unit_id")
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -1134,6 +1168,7 @@ model Drivers {
   crewMembers           DriverCrewMember[]
   fixedRoutes           FixedRoute[]
   scheduledServices     ScheduledService[]
+  routeDepartures       RouteDeparture[]
 
   @@unique([organizationId, userId])
   @@index([organizationId])
