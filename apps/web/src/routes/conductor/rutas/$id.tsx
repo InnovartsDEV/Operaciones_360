@@ -1,12 +1,15 @@
-import { Suspense, lazy, type ReactNode } from 'react';
+import { Suspense, lazy, useState, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChevronLeft, MapPin } from 'lucide-react';
-import { driverRouteQueryOptions } from '../../../lib/driver-portal';
+import type { DriverRouteDetail } from '@repo/shared';
+import { AlertCircle, ChevronLeft, MapPin, MapPinOff, Play, Truck } from 'lucide-react';
+import { driverRouteQueryOptions, formatTime } from '../../../lib/driver-portal';
 import { ApiError } from '../../../lib/api-client';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { ServiceStatusBadge } from '../../../components/driver-portal/ServiceStatus';
 import { DriverDestinationCard } from '../../../components/driver-portal/DriverDestinationCard';
+import { StartRouteDialog } from '../../../components/driver-portal/StartRouteDialog';
+import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../components/pwa/OfflineOrSkeleton';
 
@@ -33,9 +36,56 @@ function StopRow({ serviceId, children }: { serviceId: string | null; children: 
     );
 }
 
+function canStartToday(route: DriverRouteDetail) {
+    if (route.departure) return false;
+    return route.stops.some((stop) => stop.todayScheduledServiceId && stop.todayStatus !== 'CANCELADO');
+}
+
+function RouteDepartureBanner({ route, onStart }: { route: DriverRouteDetail; onStart: () => void }) {
+    if (route.departure) {
+        const noLocation = route.departure.lat === null || route.departure.lng === null;
+        return (
+            <section
+                aria-label="Salida de la ruta"
+                className="flex flex-col gap-1 rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-900 dark:bg-green-950/50"
+            >
+                <p className="flex items-center gap-2 text-sm font-semibold text-green-800 dark:text-green-300">
+                    <Truck className="size-4" aria-hidden="true" />
+                    Ruta iniciada a las {formatTime(route.departure.departedAt)}
+                </p>
+                {noLocation && (
+                    <p className="flex items-center gap-1.5 text-xs text-green-800/80 dark:text-green-300/80">
+                        <MapPinOff className="size-3.5" aria-hidden="true" />
+                        No se pudo registrar la ubicación exacta de salida.
+                    </p>
+                )}
+            </section>
+        );
+    }
+    if (!canStartToday(route)) return null;
+    return (
+        <section
+            aria-label="Iniciar ruta"
+            className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+            <div className="flex flex-col gap-0.5">
+                <p className="text-sm font-semibold text-foreground">Esta ruta sale hoy</p>
+                <p className="text-xs text-muted-foreground">
+                    Confirma la tripulación y la revisión del vehículo para iniciar.
+                </p>
+            </div>
+            <Button className="h-12 w-full text-base sm:h-10 sm:w-fit sm:text-sm" onClick={onStart}>
+                <Play aria-hidden="true" />
+                Iniciar ruta
+            </Button>
+        </section>
+    );
+}
+
 function DriverRouteDetailPage() {
     const { id } = Route.useParams();
     const { data: route, isPending, error } = useQuery(driverRouteQueryOptions(id));
+    const [starting, setStarting] = useState(false);
 
     return (
         <>
@@ -78,6 +128,8 @@ function DriverRouteDetailPage() {
                             {route.vehiclePlate && <span className="font-mono">{route.vehiclePlate}</span>}
                         </div>
                     </div>
+
+                    <RouteDepartureBanner route={route} onStart={() => setStarting(true)} />
 
                     {route.disposalSite ? (
                         <DriverDestinationCard site={route.disposalSite} title="Destino final de la ruta" />
@@ -122,6 +174,8 @@ function DriverRouteDetailPage() {
                     </div>
                 </div>
             )}
+
+            {route && <StartRouteDialog route={route} open={starting} onOpenChange={setStarting} />}
         </>
     );
 }

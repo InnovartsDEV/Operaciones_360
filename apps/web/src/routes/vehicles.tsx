@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, FixedRoute, Vehicle, VehicleAssignment } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, IdCard, Gauge } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, IdCard, Gauge, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -13,8 +13,10 @@ import {
     VehicleForm,
     VehicleAssignmentsDialog,
     VehicleAvailabilityDialog,
+    VehicleDetailDialog,
     schedulingKeys,
 } from '../features/scheduling';
+import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../lib/vehicle-documents';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -85,6 +87,7 @@ function VehiclesPage() {
     const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
     const [assigningVehicle, setAssigningVehicle] = useState<Vehicle | null>(null);
     const [checkingAvailability, setCheckingAvailability] = useState<Vehicle | null>(null);
+    const [detailVehicle, setDetailVehicle] = useState<Vehicle | null>(null);
 
     const assignmentsByVehicle = useMemo(() => {
         const map = new Map<string, VehicleAssignment[]>();
@@ -167,8 +170,23 @@ function VehiclesPage() {
             </Badge>
         );
 
+    const renderDocumentsSummary = (vehicle: Vehicle) => {
+        const summary = summarizeVehicleDocuments(vehicle.documents);
+        return (
+            <Badge asChild className={VEHICLE_DOCUMENT_STATUS_CLASS[summary.status]}>
+                <button type="button" onClick={() => setDetailVehicle(vehicle)}>
+                    {summary.label}
+                </button>
+            </Badge>
+        );
+    };
+
     const renderVehicleActions = (vehicle: Vehicle) => (
         <>
+            <Button variant="ghost" size="icon-sm" onClick={() => setDetailVehicle(vehicle)}>
+                <FileText />
+                <span className="sr-only">Detalle y documentos</span>
+            </Button>
             <Button variant="ghost" size="icon-sm" onClick={() => setCheckingAvailability(vehicle)}>
                 <Gauge />
                 <span className="sr-only">Disponibilidad</span>
@@ -257,7 +275,10 @@ function VehiclesPage() {
                                         title={<span className="font-mono">{vehicle.plate}</span>}
                                         subtitle={vehicle.name ?? undefined}
                                         badge={renderVehicleStatus(vehicle)}
-                                        fields={[{ label: 'Tipo', value: vehicleTypeName(vehicle.vehicleTypeId) }]}
+                                        fields={[
+                                            { label: 'Tipo', value: vehicleTypeName(vehicle.vehicleTypeId) },
+                                            { label: 'Documentos', value: renderDocumentsSummary(vehicle) },
+                                        ]}
                                         actions={renderVehicleActions(vehicle)}
                                     />
                                 ))}
@@ -269,6 +290,7 @@ function VehiclesPage() {
                                             <TableHead>Placa</TableHead>
                                             <TableHead>Nombre</TableHead>
                                             <TableHead>Tipo</TableHead>
+                                            <TableHead>Documentos</TableHead>
                                             <TableHead>Estado</TableHead>
                                             <TableHead className="text-right">Acciones</TableHead>
                                         </TableRow>
@@ -279,6 +301,7 @@ function VehiclesPage() {
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
                                                 <TableCell>{vehicle.name ?? '—'}</TableCell>
                                                 <TableCell>{vehicleTypeName(vehicle.vehicleTypeId)}</TableCell>
+                                                <TableCell>{renderDocumentsSummary(vehicle)}</TableCell>
                                                 <TableCell>{renderVehicleStatus(vehicle)}</TableCell>
                                                 <TableCell className="text-right">{renderVehicleActions(vehicle)}</TableCell>
                                             </MotionTableRow>
@@ -292,6 +315,7 @@ function VehiclesPage() {
                             {vehicles.map((vehicle) => {
                                 const routes = routesByVehicle.get(vehicle.id) ?? [];
                                 const assignedCount = assignmentsByVehicle.get(vehicle.id)?.length ?? 0;
+                                const docSummary = summarizeVehicleDocuments(vehicle.documents);
                                 return (
                                     <Card key={vehicle.id} size="sm" className="w-full sm:w-72">
                                         <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
@@ -344,6 +368,20 @@ function VehiclesPage() {
                                                     <Gauge />
                                                     Disponibilidad
                                                 </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => setDetailVehicle(vehicle)}
+                                                >
+                                                    <FileText />
+                                                    Documentos
+                                                    <span
+                                                        className={`ml-0.5 inline-flex h-4 items-center rounded-full px-1.5 text-[10px] font-semibold ${VEHICLE_DOCUMENT_STATUS_CLASS[docSummary.status]}`}
+                                                    >
+                                                        {docSummary.label}
+                                                    </span>
+                                                </Button>
                                             </div>
                                         </CardContent>
                                     </Card>
@@ -380,6 +418,15 @@ function VehiclesPage() {
                     assignments={vehicleAssignments ?? []}
                     drivers={drivers}
                     onClose={() => setAssigningVehicle(null)}
+                />
+            )}
+
+            {detailVehicle && (
+                <VehicleDetailDialog
+                    vehicle={detailVehicle}
+                    vehicleTypeName={vehicleTypeName(detailVehicle.vehicleTypeId)}
+                    canManageDocuments={can('vehicle', 'update')}
+                    onClose={() => setDetailVehicle(null)}
                 />
             )}
 

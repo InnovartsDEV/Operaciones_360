@@ -60,7 +60,14 @@ function DriverRoutesPage() {
                                 <h3 className="truncate text-sm font-semibold text-foreground">
                                     {route.name ?? 'Ruta sin nombre'}
                                 </h3>
-                                {route.runsToday && <Badge>Hoy</Badge>}
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                    {route.startedToday && (
+                                        <Badge className="border-transparent bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300">
+                                            Iniciada
+                                        </Badge>
+                                    )}
+                                    {route.runsToday && <Badge>Hoy</Badge>}
+                                </div>
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                 <span>{route.weekdays.join(', ')}</span>

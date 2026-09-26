@@ -1,3 +1,9 @@
+import {
+    DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE,
+    DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
+    DRIVER_SERVICE_STALE_STATUS_MESSAGE,
+} from '@repo/shared';
+
 type ErrorContext = {
     code?: string | null;
     status?: number | null;
@@ -80,11 +86,61 @@ const FIELD_LABELS: Record<string, string> = {
     pickupDate: 'Fecha de recolección',
     documentNumber: 'Número de documento',
     documentKind: 'Tipo de documento',
+    expiresAt: 'Fecha de vencimiento',
+    crewConfirmed: 'Tripulación',
+    checklist: 'Revisión antes de salir',
+    'checklist.documents': 'Documentos al día',
+    'checklist.maintenance': 'Mantenimiento verificado',
+    'checklist.fuel': 'Combustible completo',
+    'checklist.safetyKit': 'Kit de seguridad revisado',
+    lat: 'Ubicación',
+    lng: 'Ubicación',
 };
 
 type PatternRule = { test: RegExp; es: string };
 
 const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
+    { test: /^El servicio ya cambió de estado/i, es: DRIVER_SERVICE_STALE_STATUS_MESSAGE },
+    { test: /^Los servicios de ruta fija se confirman al iniciar la ruta/i, es: DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE },
+    { test: /^Selecciona la unidad de medida de cada residuo/i, es: DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE },
+    {
+        test: /^Una o más unidades de medida no son válidas para tu organización/i,
+        es: 'Una o más unidades de medida no son válidas para tu organización. Recarga la pantalla e inténtalo de nuevo.',
+    },
+    {
+        test: /^Esta ruta ya fue iniciada hoy/i,
+        es: 'Esta ruta ya fue iniciada hoy. No puedes iniciarla dos veces el mismo día.',
+    },
+    {
+        test: /^Esta ruta no está programada para hoy/i,
+        es: 'Esta ruta no está programada para hoy. Solo puedes iniciar rutas del día.',
+    },
+    {
+        test: /^Debes confirmar la tripulación antes de iniciar la ruta\.?$/i,
+        es: 'Debes confirmar la tripulación antes de iniciar la ruta.',
+    },
+    {
+        test: /^Confirma que (los documentos|el mantenimiento|el combustible|el kit de seguridad)/i,
+        es: 'Completa todos los puntos de la revisión antes de iniciar la ruta.',
+    },
+    { test: /^Ruta no encontrada\.?$/i, es: 'No encontramos esta ruta o ya no la tienes asignada.' },
+    {
+        test: /^No tienes un vehículo asignado/i,
+        es: 'No tienes un vehículo asignado. Contacta a tu coordinador.',
+    },
+    { test: /^Vehículo no encontrado\.?$/i, es: 'El vehículo seleccionado no existe.' },
+    { test: /^Debes adjuntar el archivo del documento\.?$/i, es: 'Adjunta el archivo del documento.' },
+    {
+        test: /^El documento debe ser un archivo PDF, JPG o PNG\.?$/i,
+        es: 'El documento debe ser un archivo PDF, JPG o PNG.',
+    },
+    { test: /^File too large$/i, es: 'El archivo supera el tamaño máximo de 10 MB.' },
+    {
+        test: /^La fecha de vencimiento (debe tener el formato|no es una fecha válida|no puede ser anterior)/i,
+        es: 'Ingresa una fecha de vencimiento válida.',
+    },
+    { test: /^Documento no encontrado\.?$/i, es: 'El documento no existe o ya fue eliminado.' },
+    { test: /^Tipo de documento de vehículo no válido\.?$/i, es: 'El tipo de documento del vehículo no es válido.' },
     { test: /^Debe agregar al menos un residuo\.?$/i, es: 'Agrega al menos un residuo.' },
     {
         test: /^Debe aceptar el Tratamiento de Datos Personales\.?$/i,

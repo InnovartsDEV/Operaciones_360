@@ -3,6 +3,11 @@ import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query
 import { toast } from 'sonner';
 import type {
     DriverHistoryPage,
+    DriverMeasurementUnit,
+    DriverRouteDeparture,
+    DriverVehicle,
+    StartRoute,
+    VehicleDocumentType,
     DriverNotification,
     DriverProfile,
     DriverRouteDetail,
@@ -10,8 +15,13 @@ import type {
     DriverServiceDetail,
     DriverServiceItem,
     DriverSupportInfo,
+    DriverWasteType,
 } from '@repo/shared';
+import { DRIVER_SERVICE_STALE_STATUS_MESSAGE } from '@repo/shared';
 import { apiClient, type ApiError } from './api-client';
+import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from './vehicle-documents';
+
+type ServiceStatus = DriverServiceItem['status'];
 
 const KPI_REFRESH_MS = 60_000;
 
@@ -25,6 +35,9 @@ export const driverPortalKeys = {
     routes: () => [...driverPortalKeys.all, 'routes'] as const,
     route: (id: string) => [...driverPortalKeys.all, 'routes', id] as const,
     service: (id: string) => [...driverPortalKeys.all, 'services', id] as const,
+    wasteTypes: () => [...driverPortalKeys.all, 'waste-types'] as const,
+    measurementUnits: () => [...driverPortalKeys.all, 'measurement-units'] as const,
+    vehicle: () => [...driverPortalKeys.all, 'vehicle'] as const,
 };
 
 export const driverProfileQueryOptions = () =>
@@ -60,13 +73,19 @@ export const driverSupportQueryOptions = () =>
         queryFn: () => apiClient.get<DriverSupportInfo>('/api/driver-portal/support'),
     });
 
-export function completeDriverService(serviceId: string) {
-    return apiClient.post<DriverServiceItem>(`/api/driver-portal/services/${serviceId}/complete`);
-}
+export const driverWasteTypesQueryOptions = () =>
+    queryOptions({
+        queryKey: driverPortalKeys.wasteTypes(),
+        queryFn: () => apiClient.get<DriverWasteType[]>('/api/driver-portal/waste-types'),
+        staleTime: 5 * 60_000,
+    });
 
-export function startDriverService(serviceId: string) {
-    return apiClient.post<DriverServiceItem>(`/api/driver-portal/services/${serviceId}/start`);
-}
+export const driverMeasurementUnitsQueryOptions = () =>
+    queryOptions({
+        queryKey: driverPortalKeys.measurementUnits(),
+        queryFn: () => apiClient.get<DriverMeasurementUnit[]>('/api/driver-portal/measurement-units'),
+        staleTime: 5 * 60_000,
+    });
 
 export const driverRoutesQueryOptions = () =>
     queryOptions({
@@ -86,42 +105,150 @@ export const driverServiceQueryOptions = (id: string) =>
         queryFn: () => apiClient.get<DriverServiceDetail>(`/api/driver-portal/services/${id}`),
     });
 
-export function useCompleteDriverService(onSettled?: () => void) {
+export const driverVehicleQueryOptions = () =>
+    queryOptions({
+        queryKey: driverPortalKeys.vehicle(),
+        queryFn: () => apiClient.get<DriverVehicle>('/api/driver-portal/vehicle'),
+        refetchOnWindowFocus: true,
+    });
+
+export function driverVehicleDocumentUrl(type: VehicleDocumentType) {
+    return `${import.meta.env.VITE_API_URL}/api/driver-portal/vehicle/documents/${type}/file`;
+}
+
+export function useUploadDriverVehicleDocument() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (serviceId: string) => completeDriverService(serviceId),
+        mutationFn: ({ type, ...input }: VehicleDocumentUploadInput & { type: VehicleDocumentType }) =>
+            apiClient.postForm<unknown>(
+                `/api/driver-portal/vehicle/documents/${type}`,
+                buildVehicleDocumentForm(input),
+            ),
         onSuccess: async () => {
-            toast.success('Servicio marcado como completado.');
-            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+            toast.success('Documento cargado.');
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.vehicle() });
         },
-        onError: (err) => {
-            toast.error((err as ApiError).message ?? 'No se pudo completar el servicio.');
-        },
-        onSettled,
     });
 }
 
-export function useStartDriverService() {
+export function getCurrentPositionOnce(timeoutMs = 8_000): Promise<LatLng | null> {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return Promise.resolve(null);
+    return new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+            (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+            () => resolve(null),
+            { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
+        );
+    });
+}
+
+export function useStartDriverRoute(routeId: string) {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (serviceId: string) => startDriverService(serviceId),
-        onSuccess: async () => {
-            toast.success('Servicio en ruta.');
+        mutationFn: (input: StartRoute) =>
+            apiClient.post<DriverRouteDeparture>(`/api/driver-portal/routes/${routeId}/start`, input),
+        onSuccess: async (departure) => {
+            if (departure.lat === null || departure.lng === null) {
+                toast.success('Ruta iniciada.', {
+                    description: 'No se pudo registrar la ubicación exacta de salida.',
+                });
+            } else {
+                toast.success('Ruta iniciada.');
+            }
             await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
         },
         onError: (err) => {
-            toast.error((err as ApiError).message ?? 'No se pudo iniciar el servicio.');
+            toast.error((err as ApiError).message ?? 'No se pudo iniciar la ruta.');
         },
     });
+}
+
+export type DriverNextAction = { label: string; action: 'advance' | 'collect' | 'none' | 'start-route' };
+
+export const NEXT_ACTION: Record<ServiceStatus, { label: string; action: 'advance' | 'collect' | 'none' }> = {
+    PROGRAMADO: { label: 'Confirmar tripulación', action: 'advance' },
+    CONFIRMADO: { label: 'Iniciar ruta', action: 'advance' },
+    EN_RUTA: { label: 'Marcar llegada al cliente', action: 'advance' },
+    RECOLECTANDO: { label: 'Iniciar recolección', action: 'collect' },
+    EJECUTADO: { label: 'Servicio completado ✓', action: 'none' },
+    CANCELADO: { label: 'Servicio cancelado', action: 'none' },
+};
+
+export const FIXED_ROUTE_START_NOTICE = 'Confirma la tripulación e inicia la ruta desde Mis rutas';
+
+export function nextActionFor(service: Pick<DriverServiceItem, 'status' | 'sourceType'>): DriverNextAction {
+    if (service.sourceType === 'FIXED_ROUTE' && service.status === 'PROGRAMADO') {
+        return { label: 'Ir a Mis rutas', action: 'start-route' };
+    }
+    return NEXT_ACTION[service.status];
+}
+
+const ADVANCE_TOAST: Partial<Record<ServiceStatus, string>> = {
+    PROGRAMADO: 'Tripulación confirmada.',
+    CONFIRMADO: 'Servicio en ruta.',
+    EN_RUTA: 'Llegada al cliente registrada.',
+};
+
+export function useAdvanceDriverService() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (service: { id: string; status: ServiceStatus }) =>
+            apiClient
+                .post<DriverServiceItem>(`/api/driver-portal/services/${service.id}/advance`, {
+                    from: service.status,
+                })
+                .then((item) => ({ item, from: service.status })),
+        onSuccess: async ({ from }) => {
+            toast.success(ADVANCE_TOAST[from] ?? 'Servicio actualizado.');
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+        onError: async (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo avanzar el servicio.');
+            if ((err as ApiError).message === DRIVER_SERVICE_STALE_STATUS_MESSAGE) {
+                await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+            }
+        },
+    });
+}
+
+export type CollectionInput = {
+    serviceId: string;
+    photo: File;
+    manifestNumber: string;
+    discharges: { wasteTypeId: string; quantity: number; measurementUnitId: string }[];
+};
+
+export function useRecordCollection() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ serviceId, photo, manifestNumber, discharges }: CollectionInput) => {
+            const formData = new FormData();
+            formData.append('photo', photo);
+            formData.append('manifestNumber', manifestNumber);
+            formData.append('discharges', JSON.stringify(discharges));
+            return apiClient.postForm<DriverServiceDetail>(
+                `/api/driver-portal/services/${serviceId}/collection`,
+                formData,
+            );
+        },
+        onSuccess: async () => {
+            toast.success('Recolección registrada. Servicio completado.');
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+    });
+}
+
+export function collectionPhotoUrl(serviceId: string) {
+    return `${import.meta.env.VITE_API_URL}/api/driver-portal/services/${serviceId}/collection/photo`;
 }
 
 export function splitTodayServices(services: DriverServiceItem[]) {
-    const inRoute = services.find((s) => s.status === 'EN_RUTA');
-    const scheduled = services.filter((s) => s.status === 'PROGRAMADO');
-    const next = inRoute ?? scheduled[0] ?? null;
+    const active = services.find((s) => s.status === 'EN_RUTA' || s.status === 'RECOLECTANDO');
+    const pending = services.filter((s) => s.status === 'CONFIRMADO' || s.status === 'PROGRAMADO');
+    const next = active ?? pending[0] ?? null;
     return {
         next,
-        upcoming: scheduled.filter((s) => s.id !== next?.id),
+        upcoming: pending.filter((s) => s.id !== next?.id),
         completed: services.filter((s) => s.status === 'EJECUTADO'),
     };
 }

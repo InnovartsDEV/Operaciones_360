@@ -21,6 +21,7 @@ function breadcrumbFor(pathname: string): string {
     if (pathname.startsWith('/conductor/rutas/')) return 'Detalle de ruta';
     if (pathname.startsWith('/conductor/rutas')) return 'Mis rutas';
     if (pathname.startsWith('/conductor/servicios/')) return 'Detalle de servicio';
+    if (pathname.startsWith('/conductor/vehiculo')) return 'Mi vehículo';
     if (pathname.startsWith('/conductor/historial')) return 'Historial';
     if (pathname.startsWith('/conductor/notificaciones')) return 'Notificaciones';
     if (pathname.startsWith('/conductor/soporte')) return 'Soporte';

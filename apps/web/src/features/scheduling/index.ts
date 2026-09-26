@@ -1,6 +1,10 @@
 export { schedulingKeys } from './api/query-keys';
 export {
     useVehicles,
+    useVehicle,
+    vehicleDocumentUrl,
+    useUploadVehicleDocument,
+    useDeleteVehicleDocument,
     useActiveVehicles,
     useDrivers,
     useDriverCrewMembers,
@@ -24,6 +28,7 @@ export { CrewEditor } from './components/CrewEditor';
 export { TransportationCompanyForm } from './components/TransportationCompanyForm';
 export { VehicleAssignmentsDialog } from './components/VehicleAssignmentsDialog';
 export { VehicleAvailabilityDialog } from './components/VehicleAvailabilityDialog';
+export { VehicleDetailDialog } from './components/VehicleDetailDialog';
 export { FixedRouteForm } from './components/FixedRouteForm';
 export { ScheduledServiceForm } from './components/ScheduledServiceForm';
 export { ScheduledServiceResultForm } from './components/ScheduledServiceResultForm';

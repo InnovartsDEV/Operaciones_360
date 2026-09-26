@@ -1,0 +1,95 @@
+import { memo, useMemo, useState } from 'react';
+import type { DriverWasteType } from '@repo/shared';
+import { Check, ChevronsUpDown } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { Button } from '../ui/button';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+
+const MAX_VISIBLE = 40;
+
+function normalize(text: string) {
+    return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+export const WasteTypeCombobox = memo(function WasteTypeCombobox({
+    options,
+    value,
+    onChange,
+    loading,
+    invalid,
+}: {
+    options: DriverWasteType[];
+    value: string;
+    onChange: (id: string) => void;
+    loading?: boolean;
+    invalid?: boolean;
+}) {
+    const [open, setOpen] = useState(false);
+    const [search, setSearch] = useState('');
+
+    const indexed = useMemo(() => options.map((option) => ({ option, key: normalize(option.name) })), [options]);
+    const selected = useMemo(() => options.find((option) => option.id === value), [options, value]);
+    const visible = useMemo(() => {
+        const term = normalize(search.trim());
+        const matches = term ? indexed.filter((entry) => entry.key.includes(term)) : indexed;
+        return { items: matches.slice(0, MAX_VISIBLE).map((entry) => entry.option), total: matches.length };
+    }, [indexed, search]);
+
+    return (
+        <Popover
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) setSearch('');
+            }}
+        >
+            <PopoverTrigger asChild>
+                <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={open}
+                    aria-label="Tipo de residuo"
+                    aria-invalid={invalid || undefined}
+                    disabled={loading}
+                    className="w-full min-w-0 justify-between font-normal"
+                >
+                    <span className={cn('truncate', !selected && 'text-muted-foreground')}>
+                        {loading ? 'Cargando tipos de residuo…' : (selected?.name ?? 'Tipo de residuo')}
+                    </span>
+                    <ChevronsUpDown className="opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+                <Command shouldFilter={false}>
+                    <CommandInput placeholder="Buscar tipo de residuo…" value={search} onValueChange={setSearch} />
+                    <CommandList>
+                        <CommandEmpty>Sin resultados.</CommandEmpty>
+                        <CommandGroup>
+                            {visible.items.map((option) => (
+                                <CommandItem
+                                    key={option.id}
+                                    value={option.id}
+                                    onSelect={() => {
+                                        onChange(option.id);
+                                        setOpen(false);
+                                        setSearch('');
+                                    }}
+                                >
+                                    <Check className={cn('shrink-0', option.id === value ? 'opacity-100' : 'opacity-0')} />
+                                    <span className="min-w-0 flex-1">{option.name}</span>
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                    {visible.total > MAX_VISIBLE && (
+                        <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+                            Mostrando {MAX_VISIBLE} de {visible.total}. Escribe para buscar.
+                        </p>
+                    )}
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
+});

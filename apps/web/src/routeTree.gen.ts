@@ -51,6 +51,7 @@ import { Route as ConductorHoyRouteImport } from './routes/conductor/hoy'
 import { Route as ConductorNotificacionesRouteImport } from './routes/conductor/notificaciones'
 import { Route as ConductorPerfilRouteImport } from './routes/conductor/perfil'
 import { Route as ConductorSoporteRouteImport } from './routes/conductor/soporte'
+import { Route as ConductorVehiculoRouteImport } from './routes/conductor/vehiculo'
 import { Route as CotizacionTokenRouteImport } from './routes/cotizacion.$token'
 import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.new'
 import { Route as FixedRoutesNewRouteImport } from './routes/fixed-routes_.new'
@@ -282,6 +283,11 @@ const ConductorSoporteRoute = ConductorSoporteRouteImport.update({
   path: '/soporte',
   getParentRoute: () => ConductorRoute,
 } as any)
+const ConductorVehiculoRoute = ConductorVehiculoRouteImport.update({
+  id: '/vehiculo',
+  path: '/vehiculo',
+  getParentRoute: () => ConductorRoute,
+} as any)
 const CotizacionTokenRoute = CotizacionTokenRouteImport.update({
   id: '/cotizacion/$token',
   path: '/cotizacion/$token',
@@ -427,6 +433,7 @@ export interface FileRoutesByFullPath {
   '/conductor/notificaciones': typeof ConductorNotificacionesRoute
   '/conductor/perfil': typeof ConductorPerfilRoute
   '/conductor/soporte': typeof ConductorSoporteRoute
+  '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
@@ -489,6 +496,7 @@ export interface FileRoutesByTo {
   '/conductor/notificaciones': typeof ConductorNotificacionesRoute
   '/conductor/perfil': typeof ConductorPerfilRoute
   '/conductor/soporte': typeof ConductorSoporteRoute
+  '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/fixed-routes/new': typeof FixedRoutesNewRoute
@@ -554,6 +562,7 @@ export interface FileRoutesById {
   '/conductor/notificaciones': typeof ConductorNotificacionesRoute
   '/conductor/perfil': typeof ConductorPerfilRoute
   '/conductor/soporte': typeof ConductorSoporteRoute
+  '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites_/new': typeof DisposalSitesNewRoute
   '/fixed-routes_/new': typeof FixedRoutesNewRoute
@@ -620,6 +629,7 @@ export interface FileRouteTypes {
     | '/conductor/notificaciones'
     | '/conductor/perfil'
     | '/conductor/soporte'
+    | '/conductor/vehiculo'
     | '/cotizacion/$token'
     | '/disposal-sites/new'
     | '/fixed-routes/new'
@@ -682,6 +692,7 @@ export interface FileRouteTypes {
     | '/conductor/notificaciones'
     | '/conductor/perfil'
     | '/conductor/soporte'
+    | '/conductor/vehiculo'
     | '/cotizacion/$token'
     | '/disposal-sites/new'
     | '/fixed-routes/new'
@@ -746,6 +757,7 @@ export interface FileRouteTypes {
     | '/conductor/notificaciones'
     | '/conductor/perfil'
     | '/conductor/soporte'
+    | '/conductor/vehiculo'
     | '/cotizacion/$token'
     | '/disposal-sites_/new'
     | '/fixed-routes_/new'
@@ -1117,6 +1129,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConductorSoporteRouteImport
       parentRoute: typeof ConductorRoute
     }
+    '/conductor/vehiculo': {
+      id: '/conductor/vehiculo'
+      path: '/vehiculo'
+      fullPath: '/conductor/vehiculo'
+      preLoaderRoute: typeof ConductorVehiculoRouteImport
+      parentRoute: typeof ConductorRoute
+    }
     '/cotizacion/$token': {
       id: '/cotizacion/$token'
       path: '/cotizacion/$token'
@@ -1266,6 +1285,7 @@ interface ConductorRouteChildren {
   ConductorNotificacionesRoute: typeof ConductorNotificacionesRoute
   ConductorPerfilRoute: typeof ConductorPerfilRoute
   ConductorSoporteRoute: typeof ConductorSoporteRoute
+  ConductorVehiculoRoute: typeof ConductorVehiculoRoute
   ConductorIndexRoute: typeof ConductorIndexRoute
   ConductorRutasIdRoute: typeof ConductorRutasIdRoute
   ConductorServiciosIdRoute: typeof ConductorServiciosIdRoute
@@ -1278,6 +1298,7 @@ const ConductorRouteChildren: ConductorRouteChildren = {
   ConductorNotificacionesRoute: ConductorNotificacionesRoute,
   ConductorPerfilRoute: ConductorPerfilRoute,
   ConductorSoporteRoute: ConductorSoporteRoute,
+  ConductorVehiculoRoute: ConductorVehiculoRoute,
   ConductorIndexRoute: ConductorIndexRoute,
   ConductorRutasIdRoute: ConductorRutasIdRoute,
   ConductorServiciosIdRoute: ConductorServiciosIdRoute,

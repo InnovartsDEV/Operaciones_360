@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, CalendarCheck, ChevronDown, History, LifeBuoy, LogOut, Route, UserRound } from 'lucide-react';
+import { Bell, CalendarCheck, ChevronDown, History, LifeBuoy, LogOut, Route, Truck, UserRound } from 'lucide-react';
 import { authClient } from '../../lib/auth-client';
 import { driverProfileQueryOptions } from '../../lib/driver-portal';
 import { queryClient } from '../../lib/query-client';
@@ -81,6 +81,18 @@ export function DriverSidebar() {
                                     <Link to="/conductor/rutas">
                                         <Route />
                                         <span>Mis rutas</span>
+                                    </Link>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname.startsWith('/conductor/vehiculo')}
+                                    tooltip="Mi vehículo"
+                                >
+                                    <Link to="/conductor/vehiculo">
+                                        <Truck />
+                                        <span>Mi vehículo</span>
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>

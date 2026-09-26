@@ -1,18 +1,20 @@
 import { Suspense, lazy, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, ChevronLeft, MapPin, Route as RouteIcon, Truck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Info, MapPin, Route as RouteIcon } from 'lucide-react';
 import {
+    driverMeasurementUnitsQueryOptions,
     driverServiceQueryOptions,
+    driverWasteTypesQueryOptions,
+    FIXED_ROUTE_START_NOTICE,
     formatServiceDate,
-    formatTime,
-    useCompleteDriverService,
-    useStartDriverService,
+    nextActionFor,
+    useAdvanceDriverService,
 } from '../../../lib/driver-portal';
 import { ApiError } from '../../../lib/api-client';
-import { CompleteServiceDialog } from '../../../components/driver-portal/CompleteServiceDialog';
+import { CollectionRecordDialog } from '../../../components/driver-portal/CollectionRecordDialog';
 import { DriverDestinationCard } from '../../../components/driver-portal/DriverDestinationCard';
-import { ServiceStatusBadge } from '../../../components/driver-portal/ServiceStatus';
+import { ServiceStatusBadge, ServiceTimelineDetailed } from '../../../components/driver-portal/ServiceStatus';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
@@ -28,12 +30,15 @@ export const Route = createFileRoute('/conductor/servicios/$id')({
 
 function DriverServiceDetailPage() {
     const { id } = Route.useParams();
-    const [confirming, setConfirming] = useState(false);
+    const [collecting, setCollecting] = useState(false);
     const { data: service, isPending, error } = useQuery(driverServiceQueryOptions(id));
-    const complete = useCompleteDriverService(() => setConfirming(false));
-    const start = useStartDriverService();
+    const prefetchCollectionCatalogs = service?.status === 'RECOLECTANDO';
+    useQuery({ ...driverWasteTypesQueryOptions(), enabled: prefetchCollectionCatalogs });
+    useQuery({ ...driverMeasurementUnitsQueryOptions(), enabled: prefetchCollectionCatalogs });
+    const advance = useAdvanceDriverService();
 
     const disposalSites = service?.disposalSites ?? [];
+    const nextAction = service ? nextActionFor(service) : null;
 
     return (
         <>
@@ -111,12 +116,6 @@ function DriverServiceDetailPage() {
                         </p>
                     )}
 
-                    {service.completedAt && (
-                        <p className="text-xs text-muted-foreground">
-                            Completado a las {formatTime(service.completedAt)}
-                        </p>
-                    )}
-
                     {service.fixedRouteId && (
                         <Link
                             to="/conductor/rutas/$id"
@@ -143,34 +142,69 @@ function DriverServiceDetailPage() {
                         </div>
                     )}
 
-                    {service.status === 'PROGRAMADO' && (
-                        <Button
-                            className="h-11 w-full sm:w-fit"
-                            onClick={() => start.mutate(service.id)}
-                            disabled={start.isPending}
-                        >
-                            <Truck />
-                            Iniciar ruta
-                        </Button>
-                    )}
-                    {service.status === 'EN_RUTA' && (
-                        <Button
-                            className="h-11 w-full sm:w-fit"
-                            onClick={() => setConfirming(true)}
-                            disabled={complete.isPending}
-                        >
+                    <section
+                        aria-label="Línea de tiempo"
+                        className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
+                    >
+                        <h2 className="text-sm font-semibold text-foreground">Línea de tiempo</h2>
+                        <ServiceTimelineDetailed service={service} />
+                    </section>
+
+                    {service.status === 'EJECUTADO' && (
+                        <Alert>
                             <CheckCircle2 />
-                            Marcar completado
+                            <AlertDescription>
+                                Este servicio finalizó. La recolección quedó registrada y ya no admite más cambios.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {nextAction?.action === 'start-route' && (
+                        <section
+                            aria-label="Inicio de la ruta"
+                            className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                            <p className="flex items-start gap-2 text-sm text-foreground">
+                                <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                                {FIXED_ROUTE_START_NOTICE}
+                            </p>
+                            {service.fixedRouteId ? (
+                                <Button asChild className="h-11 w-full sm:h-9 sm:w-fit">
+                                    <Link to="/conductor/rutas/$id" params={{ id: service.fixedRouteId }}>
+                                        Ir a la ruta
+                                        <ChevronRight aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <Button asChild variant="outline" className="h-11 w-full sm:h-9 sm:w-fit">
+                                    <Link to="/conductor/rutas">
+                                        {nextAction.label}
+                                        <ChevronRight aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                            )}
+                        </section>
+                    )}
+
+                    {nextAction && nextAction.action !== 'start-route' && service.status !== 'CANCELADO' && (
+                        <Button
+                            className="h-11 w-full sm:w-fit"
+                            disabled={nextAction.action === 'none' || advance.isPending}
+                            onClick={() =>
+                                nextAction.action === 'collect'
+                                    ? setCollecting(true)
+                                    : advance.mutate({ id: service.id, status: service.status })
+                            }
+                        >
+                            {nextAction.label}
                         </Button>
                     )}
                 </div>
             )}
 
-            <CompleteServiceDialog
-                service={confirming && service ? service : null}
-                onOpenChange={(open) => !open && setConfirming(false)}
-                onConfirm={() => service && complete.mutate(service.id)}
-                isPending={complete.isPending}
+            <CollectionRecordDialog
+                service={collecting && service ? service : null}
+                onOpenChange={(open) => !open && setCollecting(false)}
             />
         </>
     );

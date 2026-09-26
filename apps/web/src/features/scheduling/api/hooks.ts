@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import type {
     Driver,
     DriverCrewMember,
@@ -9,8 +10,10 @@ import type {
     Vehicle,
     VehicleAssignment,
     VehicleAvailability,
+    VehicleDocumentType,
 } from '@repo/shared';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, type ApiError } from '@/lib/api-client';
+import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from '@/lib/vehicle-documents';
 import { STALE } from '@/lib/query-config';
 import { schedulingKeys } from './query-keys';
 
@@ -19,6 +22,49 @@ export function useVehicles() {
         queryKey: schedulingKeys.vehicles(),
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
         staleTime: STALE.operational,
+    });
+}
+
+export function useVehicle(id: string, placeholder?: Vehicle) {
+    return useQuery({
+        queryKey: schedulingKeys.vehicle(id),
+        queryFn: () => apiClient.get<Vehicle>(`/api/vehicles/${id}`),
+        placeholderData: placeholder,
+        enabled: !!id,
+    });
+}
+
+export function vehicleDocumentUrl(vehicleId: string, type: VehicleDocumentType) {
+    return `${import.meta.env.VITE_API_URL}/api/vehicles/${vehicleId}/documents/${type}/file`;
+}
+
+export function useUploadVehicleDocument(vehicleId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ type, ...input }: VehicleDocumentUploadInput & { type: VehicleDocumentType }) =>
+            apiClient.postForm<unknown>(
+                `/api/vehicles/${vehicleId}/documents/${type}`,
+                buildVehicleDocumentForm(input),
+            ),
+        onSuccess: async () => {
+            toast.success('Documento cargado.');
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
+        },
+    });
+}
+
+export function useDeleteVehicleDocument(vehicleId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (type: VehicleDocumentType) =>
+            apiClient.delete<unknown>(`/api/vehicles/${vehicleId}/documents/${type}`),
+        onSuccess: async () => {
+            toast.success('Documento eliminado.');
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo eliminar el documento.');
+        },
     });
 }
 
