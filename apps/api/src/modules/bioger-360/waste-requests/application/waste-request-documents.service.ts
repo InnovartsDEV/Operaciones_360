@@ -58,12 +58,18 @@ export class WasteRequestDocumentsService {
       const isSignableDocument = catalogs.signableDocument.some(
         (p) => p.code === documentKind,
       );
+      const isRequiredQuoteDocument =
+        !isSignableDocument &&
+        this.catalogsService
+          .requiredQuoteDocumentCodes(catalogs)
+          .includes(documentKind);
       if (isSignableDocument) {
         this.catalogsService.assertSignableDocumentKind(catalogs, documentKind);
-      } else {
+      } else if (!isRequiredQuoteDocument) {
         this.catalogsService.assertDocumentKind(catalogs, documentKind);
       }
-      const isMultiFile = isQuoteDocument || isSignableDocument;
+      const isMultiFile =
+        isQuoteDocument || isSignableDocument || isRequiredQuoteDocument;
       const allowedMimeTypes = isMultiFile
         ? ALLOWED_QUOTE_DOCUMENT_MIME_TYPES
         : ALLOWED_DOCUMENT_MIME_TYPES;
@@ -87,7 +93,9 @@ export class WasteRequestDocumentsService {
               catalogs,
               documentKind,
             )
-          : this.catalogsService.documentMaxFiles(catalogs, documentKind);
+          : isRequiredQuoteDocument
+            ? this.catalogsService.quoteDocumentMaxFiles(catalogs, documentKind)
+            : this.catalogsService.documentMaxFiles(catalogs, documentKind);
         if (existingOfKind.length >= maxFiles) {
           throw new BadRequestException(
             `Ya alcanzaste el máximo de ${maxFiles} documentos para esta solicitud. Elimina uno para cargar otro.`,

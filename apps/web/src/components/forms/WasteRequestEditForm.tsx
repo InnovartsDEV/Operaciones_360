@@ -9,13 +9,13 @@ import {
 import { AlertCircle, ClipboardList, FileText, Package, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, apiClient } from '../../lib/api-client';
-import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../../lib/waste-request-catalogs';
+import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
 import { fadeUp, staggerContainer } from '../../lib/motion';
 import { Stepper, type StepperStep } from '../waste-request-wizard/Stepper';
 import { RequesterStep } from '../waste-request-wizard/steps/RequesterStep';
 import { WasteDetailStep } from '../waste-request-wizard/steps/WasteDetailStep';
 import { AuthorizationsStep } from '../waste-request-wizard/steps/AuthorizationsStep';
-import type { Catalogs, WasteRequestWizardForm } from '../waste-request-wizard/types';
+import type { WasteRequestWizardForm } from '../waste-request-wizard/types';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { WasteRequestEditDocuments } from './WasteRequestEditDocuments';
 import { Button } from '../ui/button';
@@ -124,53 +124,8 @@ export function WasteRequestEditForm({
     );
     const [showValidation, setShowValidation] = useState(false);
 
-    const documentType = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
-    const wasteType = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
-    const measurementUnit = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
-    const vehicleType = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const pickupFrequency = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
-    const requiredDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.requiredDocument);
-    const formTemplate = useParametersForType(WASTE_REQUEST_CATALOG_CODES.formTemplate);
-    const dataPolicy = useParametersForType(WASTE_REQUEST_CATALOG_CODES.dataPolicy);
-    const approvalDocument = useParametersForType(WASTE_REQUEST_CATALOG_CODES.approvalDocument);
-
-    const catalogs: Catalogs | undefined = useMemo(
-        () =>
-            documentType.data &&
-            wasteType.data &&
-            measurementUnit.data &&
-            vehicleType.data &&
-            pickupFrequency.data &&
-            requiredDocument.data &&
-            formTemplate.data &&
-            dataPolicy.data &&
-            approvalDocument.data
-                ? {
-                      documentType: documentType.data,
-                      wasteType: wasteType.data,
-                      measurementUnit: measurementUnit.data,
-                      vehicleType: vehicleType.data,
-                      pickupFrequency: pickupFrequency.data,
-                      requiredDocument: requiredDocument.data,
-                      requiredQuoteDocument: [],
-                      formTemplate: formTemplate.data,
-                      dataPolicy: dataPolicy.data,
-                      approvalDocument: approvalDocument.data,
-                      signableDocument: [],
-                  }
-                : undefined,
-        [
-            documentType.data,
-            wasteType.data,
-            measurementUnit.data,
-            vehicleType.data,
-            pickupFrequency.data,
-            requiredDocument.data,
-            formTemplate.data,
-            dataPolicy.data,
-            approvalDocument.data,
-        ],
-    );
+    const catalogsQuery = useWasteRequestCatalogs();
+    const catalogs = catalogsQuery.data;
 
     const documentNumber = form.requesterDocumentNumber;
 
@@ -219,6 +174,17 @@ export function WasteRequestEditForm({
     });
 
     if (!catalogs) {
+        if (catalogsQuery.isError) {
+            return (
+                <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>
+                        {(catalogsQuery.error as ApiError).message ??
+                            'No se pudieron cargar los catálogos de la solicitud.'}
+                    </AlertDescription>
+                </Alert>
+            );
+        }
         return <Skeleton className="h-96 w-full" />;
     }
 

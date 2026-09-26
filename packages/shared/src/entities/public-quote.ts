@@ -12,6 +12,7 @@ export type PublicQuoteRequiredDocument = {
     code: string;
     name: string;
     maxFiles: number;
+    templateUrl: string | null;
 };
 
 export type PublicQuote = {

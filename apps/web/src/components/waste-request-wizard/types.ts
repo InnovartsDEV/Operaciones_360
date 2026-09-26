@@ -1,15 +1,14 @@
 import type {
     CreateWasteRequest,
-    Parameter,
     WasteRequest,
+    WasteRequestCatalogs,
     WasteRequestDocument,
     WasteRequestDraftCreated,
     WasteRequestPrecheckResult,
     WasteTypeCatalog,
 } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 
-export type Catalogs = Record<keyof typeof WASTE_REQUEST_CATALOG_CODES, Parameter[]>;
+export type Catalogs = WasteRequestCatalogs;
 
 export type WizardStepId = 'requester' | 'documents' | 'wasteDetail' | 'authorizations';
 

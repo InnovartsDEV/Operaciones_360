@@ -5,6 +5,13 @@ import { Pool } from 'pg';
 import type { ConfigService } from '@nestjs/config';
 import type { MailPort } from '../src/modules/mail/domain/ports/mail.port';
 import { createAuth } from '../src/lib/Auth';
+import {
+  CUANDO,
+  CUANDO_OPTIONS,
+  DOCUMENT_CATALOG_CODES,
+  DONDE_SE_VE_OPTIONS,
+  type SelectOption,
+} from '@repo/shared';
 import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
 
 const SUPERADMIN_EMAIL = 'superadmin@bioger.com';
@@ -16,12 +23,14 @@ const ORG_SLUG = 'bioger';
 type SystemParameterTypeSeed = {
   code: string;
   name: string;
+  description?: string;
   attributeDefinitions: {
     name: string;
     label: string;
     type: 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE' | 'SELECT' | 'FILE';
     required: boolean;
     displayOrder: number;
+    options?: SelectOption[];
   }[];
 };
 
@@ -59,7 +68,11 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
       },
     ],
   },
-  { code: 'MOTIVO_RECHAZO', name: 'Motivo de Rechazo', attributeDefinitions: [] },
+  {
+    code: 'MOTIVO_RECHAZO',
+    name: 'Motivo de Rechazo',
+    attributeDefinitions: [],
+  },
   {
     code: 'TIPO_VEHICULO',
     name: 'Tipo de Vehículo',
@@ -94,27 +107,64 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
       },
     ],
   },
-  { code: 'TIPO_DOCUMENTO', name: 'Tipo de Documento', attributeDefinitions: [] },
+  {
+    code: 'TIPO_DOCUMENTO',
+    name: 'Tipo de Documento',
+    attributeDefinitions: [],
+  },
   {
     code: 'FRECUENCIA_RECOLECCION',
     name: 'Frecuencia de Recolección',
     attributeDefinitions: [],
   },
   {
-    code: 'DOCUMENTO_REQUERIDO',
-    name: 'Documento Requerido (cliente nuevo)',
+    code: DOCUMENT_CATALOG_CODES.clientDocument,
+    name: 'Documentos que pide al cliente',
+    description:
+      'Documentos que el cliente sube: al solicitar el servicio, al autorizar la cotización, o que carga el personal internamente.',
     attributeDefinitions: [
       {
-        name: 'requiredAtIntake',
-        label: 'Obligatorio para clientes nuevos',
-        type: 'BOOLEAN',
-        required: false,
+        name: 'cuando',
+        label: '¿Cuándo se pide?',
+        type: 'SELECT',
+        required: true,
         displayOrder: 0,
+        options: CUANDO_OPTIONS,
       },
       {
-        name: 'supportDocument',
-        label: 'Documento de soporte (carga libre en el formulario)',
-        type: 'BOOLEAN',
+        name: 'maxFiles',
+        label: 'Máximo de archivos permitidos',
+        type: 'NUMBER',
+        required: false,
+        displayOrder: 1,
+      },
+      {
+        name: 'url',
+        label: 'Archivo para descargar y firmar (opcional)',
+        type: 'FILE',
+        required: false,
+        displayOrder: 2,
+      },
+    ],
+  },
+  {
+    code: DOCUMENT_CATALOG_CODES.deliverableDocument,
+    name: 'Documentos que entrega al cliente',
+    description:
+      'Documentos que la empresa entrega al cliente: formatos descargables, política de datos, anexos de la cotización o documentos por solicitud (ej. contrato).',
+    attributeDefinitions: [
+      {
+        name: 'dondeSeVe',
+        label: '¿Dónde se ve?',
+        type: 'SELECT',
+        required: true,
+        displayOrder: 0,
+        options: DONDE_SE_VE_OPTIONS,
+      },
+      {
+        name: 'url',
+        label: 'Archivo',
+        type: 'FILE',
         required: false,
         displayOrder: 1,
       },
@@ -125,80 +175,50 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         required: false,
         displayOrder: 2,
       },
-      {
-        name: 'visibleInQuote',
-        label: 'Disponible para cargar en la cotización',
-        type: 'BOOLEAN',
-        required: false,
-        displayOrder: 3,
-      },
-    ],
-  },
-  {
-    code: 'FORMATO_DESCARGABLE',
-    name: 'Formato Descargable',
-    attributeDefinitions: [
-      {
-        name: 'url',
-        label: 'Archivo',
-        type: 'FILE',
-        required: true,
-        displayOrder: 0,
-      },
-    ],
-  },
-  {
-    code: 'POLITICA_DATOS',
-    name: 'Política de Tratamiento de Datos',
-    attributeDefinitions: [
-      {
-        name: 'url',
-        label: 'Archivo',
-        type: 'FILE',
-        required: true,
-        displayOrder: 0,
-      },
-    ],
-  },
-  {
-    code: 'DOCUMENTO_APROBACION',
-    name: 'Documento de Aprobación de Cotización',
-    attributeDefinitions: [
-      {
-        name: 'url',
-        label: 'Archivo',
-        type: 'FILE',
-        required: true,
-        displayOrder: 0,
-      },
     ],
   },
 ];
 
 const DOCUMENTO_REQUERIDO_DEFAULTS = [
-  { code: 'RUT', name: 'RUT actualizado' },
-  { code: 'CAMARA_COMERCIO', name: 'Cámara de Comercio (vigencia no mayor a 30 días)' },
-  { code: 'CEDULA_REP_LEGAL', name: 'Cédula del representante legal' },
-  { code: 'CERTIFICACION_BANCARIA', name: 'Certificación bancaria' },
+  {
+    code: 'RUT',
+    name: 'RUT actualizado',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
+  {
+    code: 'CAMARA_COMERCIO',
+    name: 'Cámara de Comercio (vigencia no mayor a 30 días)',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
+  {
+    code: 'CEDULA_REP_LEGAL',
+    name: 'Cédula del representante legal',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
+  {
+    code: 'CERTIFICACION_BANCARIA',
+    name: 'Certificación bancaria',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
   {
     code: 'COTIZACION',
     name: 'Documento de cotización',
-    attributes: { requiredAtIntake: false, maxFiles: 3 },
+    attributes: { cuando: CUANDO.INTERNO, maxFiles: 3 },
   },
   {
     code: 'SOPORTE',
     name: 'Documento de soporte',
-    attributes: { requiredAtIntake: false, supportDocument: true },
+    attributes: { cuando: CUANDO.AMBOS_OPCIONAL },
   },
   {
     code: 'POLITICA_TRATAMIENTO_DATOS',
     name: 'Política de tratamiento de datos',
-    attributes: { requiredAtIntake: false, supportDocument: true },
+    attributes: { cuando: CUANDO.AMBOS_OPCIONAL },
   },
   {
     code: 'AUTORIZACION_DATACREDITO',
     name: 'Autorización para consulta en Datacrédito',
-    attributes: { requiredAtIntake: false, supportDocument: true },
+    attributes: { cuando: CUANDO.AMBOS_OPCIONAL },
   },
 ];
 
@@ -282,21 +302,33 @@ async function main() {
         data: {
           code: type.code,
           name: type.name,
+          description: type.description ?? null,
           organizationId: null,
           isSystem: true,
-          attributeDefinitions: { create: type.attributeDefinitions },
+          attributeDefinitions: {
+            create: type.attributeDefinitions.map((def) => ({
+              ...def,
+              options: def.options as Prisma.InputJsonValue | undefined,
+            })),
+          },
         },
       });
       console.log(`Tipo de parámetro de sistema creado: ${type.code}`);
     } else {
-      console.log(`Tipo de parámetro de sistema ya existe: ${type.code}, se omite`);
+      console.log(
+        `Tipo de parámetro de sistema ya existe: ${type.code}, se omite`,
+      );
       for (const def of type.attributeDefinitions) {
         const existingAttr = await prisma.parameterTypeAttribute.findFirst({
           where: { parameterTypeId: existing.id, name: def.name },
         });
         if (!existingAttr) {
           await prisma.parameterTypeAttribute.create({
-            data: { parameterTypeId: existing.id, ...def },
+            data: {
+              parameterTypeId: existing.id,
+              ...def,
+              options: def.options as Prisma.InputJsonValue | undefined,
+            },
           });
           console.log(`  Atributo agregado a ${type.code}: ${def.name}`);
         }
@@ -309,7 +341,11 @@ async function main() {
   });
   async function seedOrgParameters(
     typeCode: string,
-    defaults: { code: string; name: string; attributes?: Record<string, unknown> }[],
+    defaults: {
+      code: string;
+      name: string;
+      attributes?: Record<string, unknown>;
+    }[],
     label: string,
   ) {
     const type = await prisma.parameterType.findFirstOrThrow({
@@ -342,7 +378,7 @@ async function main() {
   }
 
   await seedOrgParameters(
-    'DOCUMENTO_REQUERIDO',
+    DOCUMENT_CATALOG_CODES.clientDocument,
     DOCUMENTO_REQUERIDO_DEFAULTS,
     'Documento requerido (RN-08)',
   );
@@ -351,7 +387,11 @@ async function main() {
     TIPO_DOCUMENTO_DEFAULTS,
     'Tipo de documento',
   );
-  await seedOrgParameters('TIPO_RESIDUO', TIPO_RESIDUO_DEFAULTS, 'Tipo de residuo');
+  await seedOrgParameters(
+    'TIPO_RESIDUO',
+    TIPO_RESIDUO_DEFAULTS,
+    'Tipo de residuo',
+  );
 
   await prisma.$disconnect();
 }

@@ -57,6 +57,11 @@ export class PublicQuotesService {
     return wasteRequest;
   }
 
+  private templateUrlOf(attributes: Record<string, unknown> | null | undefined) {
+    const url = attributes?.url;
+    return typeof url === 'string' && url ? url : null;
+  }
+
   private async quoteDocuments(
     wasteRequestId: string,
   ): Promise<WasteRequestDocument[]> {
@@ -175,6 +180,7 @@ export class PublicQuotesService {
         code: p.code,
         name: p.name,
         maxFiles: this.catalogsService.quoteDocumentMaxFiles(catalogs, p.code),
+        templateUrl: this.templateUrlOf(p.attributes),
       })),
       uploadedQuoteDocuments: uploadedQuoteDocuments.map((doc) => ({
         id: doc.id,
@@ -198,6 +204,7 @@ export class PublicQuotesService {
             catalogs,
             p.code,
           ),
+          templateUrl: this.templateUrlOf(p.attributes),
         })),
       uploadedOptionalDocuments: uploadedOptionalDocuments.map((doc) => ({
         id: doc.id,
@@ -222,9 +229,12 @@ export class PublicQuotesService {
         this.catalogsService.requiredQuoteDocumentCodes(catalogs);
       const signableDocumentCodes =
         this.catalogsService.signableDocumentCodes(catalogs);
+      const optionalQuoteDocumentCodes =
+        this.catalogsService.optionalQuoteDocumentCodes(catalogs);
       if (
         !requiredQuoteDocumentCodes.includes(document.documentKind) &&
-        !signableDocumentCodes.includes(document.documentKind)
+        !signableDocumentCodes.includes(document.documentKind) &&
+        !optionalQuoteDocumentCodes.includes(document.documentKind)
       ) {
         throw new NotFoundException('Documento no encontrado.');
       }
@@ -278,7 +288,14 @@ export class PublicQuotesService {
         catalogs,
         documentKind,
       );
-      if (existingOfKind.length >= maxFiles) {
+      if (maxFiles === 1) {
+        for (const doc of existingOfKind) {
+          await this.documentRepository.delete(doc.id);
+          await unlink(this.fileStorage.resolvePath(doc.storagePath)).catch(
+            () => undefined,
+          );
+        }
+      } else if (existingOfKind.length >= maxFiles) {
         throw new BadRequestException(
           `Ya alcanzaste el máximo de ${maxFiles} documentos para este tipo. Elimina uno para cargar otro.`,
         );

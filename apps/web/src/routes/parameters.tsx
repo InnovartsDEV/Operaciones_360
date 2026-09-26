@@ -11,7 +11,11 @@ import { AppLayout } from '../components/AppLayout';
 import { ParameterForm } from '../components/forms/ParameterForm';
 import { ParameterTypeForm, parameterTypesQueryKey } from '../components/forms/ParameterTypeForm';
 import { sortedAttributes, formatAttributeValue } from '../lib/parameter-attributes';
-import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
+import {
+    useParametersForType,
+    WASTE_REQUEST_CATALOG_CODES,
+    wasteRequestCatalogsQueryKey,
+} from '../lib/waste-request-catalogs';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
@@ -120,7 +124,10 @@ function ParametersPage() {
         onSuccess: async () => {
             setDeleteParameterTarget(null);
             toast.success('Parámetro eliminado.');
-            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['parameters'] }),
+                queryClient.invalidateQueries({ queryKey: wasteRequestCatalogsQueryKey }),
+            ]);
         },
     });
 
@@ -128,7 +135,10 @@ function ParametersPage() {
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
             apiClient.patch<Parameter>(`/api/parameters/${id}/active`, { active }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['parameters'] }),
+                queryClient.invalidateQueries({ queryKey: wasteRequestCatalogsQueryKey }),
+            ]);
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
@@ -273,6 +283,9 @@ function ParametersPage() {
                                         ))}
                                     </SelectContent>
                                 </Select>
+                            )}
+                            {selectedFilterType?.description && (
+                                <p className="text-xs text-muted-foreground">{selectedFilterType.description}</p>
                             )}
                         </div>
                         {can('parameter', 'create') && (
@@ -476,7 +489,14 @@ function ParametersPage() {
                                 <RecordCard
                                     key={type.id}
                                     title={type.name}
-                                    subtitle={<span className="font-mono text-xs">{type.code}</span>}
+                                    subtitle={
+                                        <span className="flex flex-col gap-0.5">
+                                            <span className="font-mono text-xs">{type.code}</span>
+                                            {type.description && (
+                                                <span className="text-xs">{type.description}</span>
+                                            )}
+                                        </span>
+                                    }
                                     badge={type.isSystem ? <Badge variant="secondary">Sistema</Badge> : undefined}
                                     fields={[{ label: 'Atributos', value: type.attributeDefinitions.length }]}
                                     actions={
@@ -505,7 +525,16 @@ function ParametersPage() {
                                     {types.map((type) => (
                                         <MotionTableRow variants={rowFade} key={type.id}>
                                             <TableCell className="font-mono text-xs">{type.code}</TableCell>
-                                            <TableCell>{type.name}</TableCell>
+                                            <TableCell className="whitespace-normal">
+                                                <div className="flex flex-col gap-0.5">
+                                                    <span>{type.name}</span>
+                                                    {type.description && (
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {type.description}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {type.attributeDefinitions.length}
                                             </TableCell>

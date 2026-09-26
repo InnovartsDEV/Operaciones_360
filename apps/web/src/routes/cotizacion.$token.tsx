@@ -10,6 +10,7 @@ import {
     FileCheck2,
     FileSignature,
     FileUp,
+    Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -35,10 +36,12 @@ function QuoteDocumentUploader({
     token,
     quote,
     onUploaded,
+    onView,
 }: {
     token: string;
     quote: PublicQuote;
     onUploaded: () => void;
+    onView: (documentId: string) => void;
 }) {
     const [pendingCode, setPendingCode] = useState<string | null>(null);
 
@@ -70,13 +73,13 @@ function QuoteDocumentUploader({
         ]),
     );
 
-    const renderDocRow = (doc: { code: string; name: string }) => {
+    const renderDocRow = (doc: { code: string; name: string; templateUrl: string | null }, uploadLabel: string) => {
         const uploaded = uploadedByCode.get(doc.code);
         const inputId = `quote-doc-${doc.code}`;
         return (
             <div
                 key={doc.code}
-                className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
+                className={`flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${
                     uploaded ? 'border-primary/30 bg-primary/5' : 'border-border'
                 }`}
             >
@@ -89,30 +92,47 @@ function QuoteDocumentUploader({
                         {uploaded ? <FileCheck2 className="size-4" /> : <FileUp className="size-4" />}
                     </div>
                     <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="truncate text-sm font-medium text-foreground">{doc.name}</span>
+                        <span className="text-sm font-medium text-foreground sm:truncate">{doc.name}</span>
                         {uploaded && (
-                            <span className="truncate text-xs text-muted-foreground">{uploaded.name}</span>
+                            <button
+                                type="button"
+                                onClick={() => onView(uploaded.id)}
+                                className="inline-flex min-w-0 items-center gap-1 text-left text-xs font-medium text-primary underline-offset-2 hover:underline"
+                            >
+                                <Eye className="size-3 shrink-0" />
+                                <span className="truncate">{uploaded.name}</span>
+                            </button>
                         )}
                     </div>
                 </div>
-                <label
-                    htmlFor={inputId}
-                    className="cursor-pointer text-sm font-medium text-primary underline-offset-2 hover:underline"
-                >
-                    {pendingCode === doc.code ? 'Cargando…' : uploaded ? 'Reemplazar' : 'Cargar'}
-                    <input
-                        id={inputId}
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                        className="hidden"
-                        disabled={upload.isPending}
-                        onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            e.target.value = '';
-                            if (file) upload.mutate({ documentKind: doc.code, file });
-                        }}
-                    />
-                </label>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {doc.templateUrl && (
+                        <Button asChild variant="outline" size="sm">
+                            <a href={doc.templateUrl} target="_blank" rel="noreferrer">
+                                <Download />
+                                Descargar
+                            </a>
+                        </Button>
+                    )}
+                    <Button asChild variant={uploaded ? 'outline' : 'default'} size="sm" disabled={upload.isPending}>
+                        <label htmlFor={inputId} className="cursor-pointer">
+                            <FileUp />
+                            {pendingCode === doc.code ? 'Cargando…' : uploaded ? 'Reemplazar' : uploadLabel}
+                            <input
+                                id={inputId}
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                className="hidden"
+                                disabled={upload.isPending}
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (file) upload.mutate({ documentKind: doc.code, file });
+                                }}
+                            />
+                        </label>
+                    </Button>
+                </div>
             </div>
         );
     };
@@ -121,19 +141,26 @@ function QuoteDocumentUploader({
         <>
             {hasRequired && (
                 <>
-                    <Separator />
-                    <div className="flex flex-col gap-2">
+                    <Separator className="lg:hidden" />
+                    <div className="flex flex-col gap-3">
                         <p className="text-xs uppercase text-muted-foreground">
                             Documentos para autorizar
                         </p>
-                        {quote.quoteDocumentCatalog.map(renderDocRow)}
+                        <p className="text-sm text-muted-foreground">
+                            Descarga el documento, fírmalo y cárgalo aquí para reemplazarlo por la versión firmada.
+                        </p>
+                        {quote.quoteDocumentCatalog.map((doc) => renderDocRow(doc, 'Cargar firmado'))}
                     </div>
-                    <Separator />
-                    <div className="flex flex-col gap-2">
+                </>
+            )}
+            {hasOptional && (
+                <>
+                    <Separator className={hasRequired ? undefined : 'lg:hidden'} />
+                    <div className="flex flex-col gap-3">
                         <p className="text-xs uppercase text-muted-foreground">
                             Documentos adicionales
                         </p>
-                        {quote.optionalDocumentCatalog.map(renderDocRow)}
+                        {quote.optionalDocumentCatalog.map((doc) => renderDocRow(doc, 'Cargar'))}
                     </div>
                 </>
             )}
@@ -157,14 +184,22 @@ function PublicQuotePage() {
     const [viewingDocumentId, setViewingDocumentId] = useState<string | null>(null);
     const [decisionDialog, setDecisionDialog] = useState<'ACEPTADA_CLIENTE' | 'RECHAZADA_CLIENTE' | null>(null);
 
-    const viewingDocument = quote.data?.documents.find((doc) => doc.id === viewingDocumentId) ?? null;
+    const viewableDocuments = quote.data
+        ? [
+              ...quote.data.documents,
+              ...quote.data.uploadedQuoteDocuments,
+              ...quote.data.uploadedOptionalDocuments,
+              ...quote.data.signableDocuments,
+          ]
+        : [];
+    const viewingDocument = viewableDocuments.find((doc) => doc.id === viewingDocumentId) ?? null;
     const canRespond = quote.data?.status === 'COTIZADA' && !quote.data.respondedAt;
     const missingQuoteDocumentCodes = quote.data?.missingQuoteDocumentCodes ?? [];
     const canAccept = canRespond && missingQuoteDocumentCodes.length === 0;
 
     return (
         <div className="flex min-h-svh flex-col items-center bg-background px-4 py-8 sm:py-12">
-            <div className="flex w-full max-w-xl flex-col gap-6">
+            <div className="flex w-full max-w-4xl flex-col gap-6">
                 <div className="flex flex-col items-center gap-2 text-center">
                     <img
                         src={quote.data?.branding.logoUrl || '/Logo.webp'}
@@ -206,7 +241,8 @@ function PublicQuotePage() {
                                 carteraCheckFailed={quote.data.carteraCheckFailed}
                             />
                         </CardHeader>
-                        <CardContent className="flex flex-col gap-4">
+                        <CardContent className="grid gap-6 lg:grid-cols-2 lg:gap-10">
+                            <div className="flex min-w-0 flex-col gap-4">
                             {quote.data.quotedValue !== null && (
                                 <div>
                                     <p className="text-xs uppercase text-muted-foreground">Valor cotizado</p>
@@ -262,11 +298,14 @@ function PublicQuotePage() {
                                 </>
                             )}
 
+                            </div>
+                            <div className="flex min-w-0 flex-col gap-4">
                             {canRespond && (
                                 <QuoteDocumentUploader
                                     token={token}
                                     quote={quote.data}
                                     onUploaded={() => void queryClient.invalidateQueries({ queryKey })}
+                                    onView={setViewingDocumentId}
                                 />
                             )}
 
@@ -283,7 +322,7 @@ function PublicQuotePage() {
                             )}
 
                             {canRespond && (
-                                <div className="flex gap-2">
+                                <div className="flex flex-col gap-2 sm:flex-row">
                                     <Button
                                         disabled={!canAccept}
                                         onClick={() => setDecisionDialog('ACEPTADA_CLIENTE')}
@@ -317,6 +356,7 @@ function PublicQuotePage() {
                                     </AlertDescription>
                                 </Alert>
                             )}
+                            </div>
                         </CardContent>
                     </Card>
                 )}

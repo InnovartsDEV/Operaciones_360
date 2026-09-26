@@ -5,6 +5,7 @@ import { AlertCircle, Eye, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { sortedAttributes, formatDownloadUrl, resolveFileType } from '../../lib/parameter-attributes';
+import { wasteRequestCatalogsQueryKey } from '../../lib/waste-request-catalogs';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -171,7 +172,10 @@ export function ParameterForm({
         onSuccess: async () => {
             setFormError(null);
             toast.success(parameter ? 'Parámetro actualizado.' : 'Parámetro creado.');
-            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['parameters'] }),
+                queryClient.invalidateQueries({ queryKey: wasteRequestCatalogsQueryKey }),
+            ]);
             onDone();
         },
         onError: (error) => {

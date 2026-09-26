@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-    WASTE_REQUEST_CATALOG_CODES as CATALOG_CODES,
     isSupportDocument,
     type Parameter,
     type WasteRequestDocument,
@@ -9,6 +8,7 @@ import {
 import {
     AlertTriangle,
     Download,
+    FileCheck2,
     FileSignature,
     FileText,
     FileUp,
@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
-import { useParametersForType } from '../lib/waste-request-catalogs';
+import { useWasteRequestCatalogs } from '../lib/waste-request-catalogs';
 import { cn } from '@/lib/utils';
 
 const QUOTE_DOCUMENT_CODE = 'COTIZACION';
@@ -33,6 +33,20 @@ function isIntakeDocument(parameter: Parameter) {
         !isSupportDocument(parameter.attributes) &&
         (parameter.attributes as { requiredAtIntake?: boolean }).requiredAtIntake !== false
     );
+}
+
+function isQuoteOptionalDocument(parameter: Parameter) {
+    return (
+        !isIntakeDocument(parameter) &&
+        parameter.code !== QUOTE_DOCUMENT_CODE &&
+        !isSupportDocument(parameter.attributes) &&
+        (parameter.attributes as { visibleInQuote?: boolean }).visibleInQuote === true
+    );
+}
+
+function itemMaxFiles(item: Parameter) {
+    const raw = item.attributes.maxFiles;
+    return Number.isInteger(raw) && (raw as number) > 0 ? (raw as number) : 1;
 }
 
 const documentDate = new Intl.DateTimeFormat('es-CO', {
@@ -200,6 +214,73 @@ function PendingRow({
     );
 }
 
+function CatalogItemSection({
+    item,
+    tag,
+    maxFiles,
+    accept,
+    canManage,
+    isPending,
+    documentCount,
+    onSelectFile,
+    children,
+}: {
+    item: Parameter;
+    tag?: string;
+    maxFiles: number;
+    accept: string;
+    canManage: boolean;
+    isPending: boolean;
+    documentCount: number;
+    onSelectFile: (file: File) => void;
+    children: React.ReactNode;
+}) {
+    const reachedMax = documentCount >= maxFiles;
+    return (
+        <div className="flex flex-col">
+            <div className="flex items-center gap-3 bg-muted/20 px-4 py-2">
+                <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
+                    {item.name}
+                </span>
+                {tag && (
+                    <span className="shrink-0 rounded-full border border-border/60 bg-background/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        {tag}
+                    </span>
+                )}
+                {canManage &&
+                    (reachedMax ? (
+                        <span className="shrink-0 text-xs text-muted-foreground">Máximo {maxFiles}</span>
+                    ) : (
+                        <label
+                            className={cn(
+                                'shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline',
+                                isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                            )}
+                        >
+                            {isPending ? 'Cargando…' : 'Cargar archivo'}
+                            <input
+                                type="file"
+                                accept={accept}
+                                className="hidden"
+                                disabled={isPending}
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (file) onSelectFile(file);
+                                }}
+                            />
+                        </label>
+                    ))}
+            </div>
+            {documentCount > 0 ? (
+                children
+            ) : (
+                <p className="px-4 py-2 text-xs text-muted-foreground">Sin documentos cargados.</p>
+            )}
+        </div>
+    );
+}
+
 export function WasteRequestDocumentsPanel({
     wasteRequestId,
     clientId,
@@ -224,12 +305,13 @@ export function WasteRequestDocumentsPanel({
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
 
-    const catalog = useParametersForType(CATALOG_CODES.requiredDocument);
-    const catalogItems = catalog.data ?? [];
-    const signableCatalog = useParametersForType(CATALOG_CODES.signableDocument);
-    const signableItems = signableCatalog.data ?? [];
+    const { data: catalogs } = useWasteRequestCatalogs();
+    const catalogItems = catalogs?.requiredDocument ?? [];
+    const quoteRequiredItems = catalogs?.requiredQuoteDocument ?? [];
+    const signableItems = catalogs?.signableDocument ?? [];
     const nameByCode = (code: string) =>
         catalogItems.find((p) => p.code === code)?.name ??
+        quoteRequiredItems.find((p) => p.code === code)?.name ??
         signableItems.find((p) => p.code === code)?.name ??
         code;
 
@@ -275,23 +357,34 @@ export function WasteRequestDocumentsPanel({
 
     const intakeItems = catalogItems.filter(isIntakeDocument);
     const intakeCodes = new Set(intakeItems.map((p) => p.code));
+    const quoteOptionalItems = catalogItems.filter(isQuoteOptionalDocument);
+    const quoteProvidedItems = [...quoteRequiredItems, ...quoteOptionalItems];
+    const quoteProvidedCodes = new Set(quoteProvidedItems.map((p) => p.code));
     const supportCodes = new Set(
         catalogItems
-            .filter((p) => p.code !== QUOTE_DOCUMENT_CODE && isSupportDocument(p.attributes))
+            .filter(
+                (p) =>
+                    p.code !== QUOTE_DOCUMENT_CODE &&
+                    !intakeCodes.has(p.code) &&
+                    !quoteProvidedCodes.has(p.code),
+            )
             .map((p) => p.code),
     );
     const signableCodes = new Set(signableItems.map((p) => p.code));
     const catalogCodes = new Set([
         ...catalogItems.map((p) => p.code),
+        ...quoteRequiredItems.map((p) => p.code),
         ...signableItems.map((p) => p.code),
     ]);
 
     const all = documents ?? [];
     const clientDocuments = all.filter((d) => intakeCodes.has(d.documentKind));
     const quoteDocuments = all.filter((d) => d.documentKind === QUOTE_DOCUMENT_CODE);
+    const quoteProvidedDocuments = all.filter((d) => quoteProvidedCodes.has(d.documentKind));
     const supportDocuments = all.filter((d) => supportCodes.has(d.documentKind));
     const signableDocuments = all.filter((d) => signableCodes.has(d.documentKind));
     const otherDocuments = all.filter((d) => !catalogCodes.has(d.documentKind));
+    const quoteRequiredCodes = new Set(quoteRequiredItems.map((p) => p.code));
 
     const uploadedCodes = new Set(all.map((d) => d.documentKind));
     const requiredItems =
@@ -316,9 +409,26 @@ export function WasteRequestDocumentsPanel({
 
     const quoteReachedMax = quoteDocuments.length >= quoteMaxFiles;
 
-    const signableMaxFiles = (item: Parameter) => {
-        const raw = item.attributes.maxFiles;
-        return Number.isInteger(raw) && (raw as number) > 0 ? (raw as number) : 1;
+    const renderItemSection = (
+        item: Parameter,
+        options: { maxFiles: number; accept: string; tag?: string },
+    ) => {
+        const itemDocuments = all.filter((d) => d.documentKind === item.code);
+        return (
+            <CatalogItemSection
+                key={item.id}
+                item={item}
+                tag={options.tag}
+                maxFiles={options.maxFiles}
+                accept={options.accept}
+                canManage={canManage}
+                isPending={pendingKind === item.code}
+                documentCount={itemDocuments.length}
+                onSelectFile={(file) => upload.mutate({ documentKind: item.code, file })}
+            >
+                {renderUploaded(itemDocuments)}
+            </CatalogItemSection>
+        );
     };
 
     return (
@@ -412,6 +522,30 @@ export function WasteRequestDocumentsPanel({
                 </DocumentGroup>
             )}
 
+            {quoteProvidedItems.length > 0 && (
+                <DocumentGroup
+                    title="Documentos aportados en la cotización"
+                    description="Archivos que el cliente aporta al autorizar la cotización."
+                    icon={FileCheck2}
+                    tone="client"
+                    count={quoteProvidedDocuments.length}
+                >
+                    {quoteProvidedItems.map((item) =>
+                        quoteRequiredCodes.has(item.code)
+                            ? renderItemSection(item, {
+                                  maxFiles: itemMaxFiles(item),
+                                  accept: QUOTE_ACCEPT,
+                                  tag: 'Obligatorio',
+                              })
+                            : renderItemSection(item, {
+                                  maxFiles: 1,
+                                  accept: INTAKE_ACCEPT,
+                                  tag: 'Opcional',
+                              }),
+                    )}
+                </DocumentGroup>
+            )}
+
             {signableItems.length > 0 && (
                 <DocumentGroup
                     title="Documentos para firmar"
@@ -420,56 +554,9 @@ export function WasteRequestDocumentsPanel({
                     tone="signable"
                     count={signableDocuments.length}
                 >
-                    {signableItems.map((item) => {
-                        const itemDocuments = all.filter((d) => d.documentKind === item.code);
-                        const maxFiles = signableMaxFiles(item);
-                        const reachedMax = itemDocuments.length >= maxFiles;
-                        return (
-                            <div key={item.id} className="flex flex-col">
-                                <div className="flex items-center gap-3 bg-muted/20 px-4 py-2">
-                                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
-                                        {item.name}
-                                    </span>
-                                    {canManage &&
-                                        (reachedMax ? (
-                                            <span className="shrink-0 text-xs text-muted-foreground">
-                                                Máximo {maxFiles}
-                                            </span>
-                                        ) : (
-                                            <label
-                                                className={cn(
-                                                    'shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline',
-                                                    pendingKind === item.code
-                                                        ? 'cursor-not-allowed opacity-50'
-                                                        : 'cursor-pointer',
-                                                )}
-                                            >
-                                                {pendingKind === item.code ? 'Cargando…' : 'Cargar archivo'}
-                                                <input
-                                                    type="file"
-                                                    accept={QUOTE_ACCEPT}
-                                                    className="hidden"
-                                                    disabled={pendingKind === item.code}
-                                                    onChange={(e) => {
-                                                        const file = e.target.files?.[0];
-                                                        e.target.value = '';
-                                                        if (file)
-                                                            upload.mutate({ documentKind: item.code, file });
-                                                    }}
-                                                />
-                                            </label>
-                                        ))}
-                                </div>
-                                {itemDocuments.length > 0 ? (
-                                    renderUploaded(itemDocuments)
-                                ) : (
-                                    <p className="px-4 py-2 text-xs text-muted-foreground">
-                                        Sin documentos cargados.
-                                    </p>
-                                )}
-                            </div>
-                        );
-                    })}
+                    {signableItems.map((item) =>
+                        renderItemSection(item, { maxFiles: itemMaxFiles(item), accept: QUOTE_ACCEPT }),
+                    )}
                 </DocumentGroup>
             )}
 

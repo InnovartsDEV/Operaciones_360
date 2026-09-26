@@ -1,16 +1,30 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import {
+  DOCUMENT_CATALOG_CODES,
+  WASTE_REQUEST_CATALOG_CODES,
+  type WasteRequestCatalogs as SharedWasteRequestCatalogs,
+} from '@repo/shared';
 import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
 import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
 import { mimeTypeForPath } from '../../../../common/storage/mime-types';
+import {
+  DOCUMENT_SOURCE_TYPE_CODES,
+  LEGACY_DOCUMENT_TYPE_CODES,
+  deriveDocumentCatalogs,
+} from './document-catalogs';
 
-export type WasteRequestCatalogs = Record<
-  keyof typeof WASTE_REQUEST_CATALOG_CODES,
-  Parameter[]
->;
+export type WasteRequestCatalogs = SharedWasteRequestCatalogs<Parameter>;
+
+const BASE_CATALOG_CODES = {
+  documentType: WASTE_REQUEST_CATALOG_CODES.documentType,
+  wasteType: WASTE_REQUEST_CATALOG_CODES.wasteType,
+  measurementUnit: WASTE_REQUEST_CATALOG_CODES.measurementUnit,
+  vehicleType: WASTE_REQUEST_CATALOG_CODES.vehicleType,
+  pickupFrequency: WASTE_REQUEST_CATALOG_CODES.pickupFrequency,
+} as const;
 
 @Injectable()
 export class WasteRequestCatalogsService {
@@ -44,8 +58,15 @@ export class WasteRequestCatalogsService {
 
   async forOrganization(organizationId: string): Promise<WasteRequestCatalogs> {
     const types = await this.parameterTypesService.findAll(organizationId);
-    const relevantTypeIds = Object.values(WASTE_REQUEST_CATALOG_CODES)
-      .map((code) => types.find((t) => t.code === code)?.id)
+    const typeByCode = new Map<string, ParameterType>();
+    for (const type of types) {
+      if (!typeByCode.has(type.code)) typeByCode.set(type.code, type);
+    }
+    const relevantTypeIds = [
+      ...Object.values(BASE_CATALOG_CODES),
+      ...DOCUMENT_SOURCE_TYPE_CODES,
+    ]
+      .map((code) => typeByCode.get(code)?.id)
       .filter((id): id is string => !!id);
     const parameters = await this.parametersService.findAllByTypeIds(
       organizationId,
@@ -58,21 +79,42 @@ export class WasteRequestCatalogsService {
       else parametersByTypeId.set(parameter.parameterTypeId, [parameter]);
     }
 
-    const entries = Object.entries(WASTE_REQUEST_CATALOG_CODES).map(
-      ([key, code]) => {
-        const type = types.find((t) => t.code === code);
-        const active = (
-          (type ? parametersByTypeId.get(type.id) : undefined) ?? []
-        ).filter((p) => p.active);
-        return [
-          key,
-          type
-            ? active.map((p) => this.resolveFileAttributes(p, type))
-            : active,
-        ] as const;
+    const activeFor = (code: string): Parameter[] => {
+      const type = typeByCode.get(code);
+      if (!type) return [];
+      return (parametersByTypeId.get(type.id) ?? [])
+        .filter((p) => p.active)
+        .map((p) => this.resolveFileAttributes(p, type));
+    };
+
+    const documents = deriveDocumentCatalogs<Parameter>({
+      clientDocument: activeFor(DOCUMENT_CATALOG_CODES.clientDocument),
+      deliverableDocument: activeFor(
+        DOCUMENT_CATALOG_CODES.deliverableDocument,
+      ),
+      legacy: {
+        requiredQuoteDocument: activeFor(
+          LEGACY_DOCUMENT_TYPE_CODES.requiredQuoteDocument,
+        ),
+        formTemplate: activeFor(LEGACY_DOCUMENT_TYPE_CODES.formTemplate),
+        dataPolicy: activeFor(LEGACY_DOCUMENT_TYPE_CODES.dataPolicy),
+        approvalDocument: activeFor(
+          LEGACY_DOCUMENT_TYPE_CODES.approvalDocument,
+        ),
+        signableDocument: activeFor(
+          LEGACY_DOCUMENT_TYPE_CODES.signableDocument,
+        ),
       },
-    );
-    return Object.fromEntries(entries) as WasteRequestCatalogs;
+    });
+
+    return {
+      documentType: activeFor(BASE_CATALOG_CODES.documentType),
+      wasteType: activeFor(BASE_CATALOG_CODES.wasteType),
+      measurementUnit: activeFor(BASE_CATALOG_CODES.measurementUnit),
+      vehicleType: activeFor(BASE_CATALOG_CODES.vehicleType),
+      pickupFrequency: activeFor(BASE_CATALOG_CODES.pickupFrequency),
+      ...documents,
+    };
   }
 
   documentTypeCode(

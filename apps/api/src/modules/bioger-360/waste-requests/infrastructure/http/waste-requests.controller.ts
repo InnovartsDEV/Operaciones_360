@@ -184,7 +184,7 @@ export class WasteRequestsController {
     );
   }
 
-  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
   @Get('catalogs')
   catalogs(@Session() session: UserSession) {
     return this.catalogsService.forOrganization(
