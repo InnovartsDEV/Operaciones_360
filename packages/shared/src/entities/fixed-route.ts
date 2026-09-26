@@ -54,7 +54,7 @@ export type RouteExclusion = {
 };
 
 export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
-export type ScheduledServiceStatus = 'PROGRAMADO'| 'EN_RUTA' | 'EJECUTADO' | 'CANCELADO';
+export type ScheduledServiceStatus = 'PROGRAMADO' | 'CONFIRMADO' | 'EN_RUTA' | 'RECOLECTANDO' | 'EJECUTADO' | 'CANCELADO';
 export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 export type ScheduledServiceExecutionResult = 'EJECUTADO' | 'PARCIAL' | 'NO_EJECUTADO';
 
@@ -62,6 +62,7 @@ export type ScheduledServiceDischarge = {
     id: string;
     wasteTypeId: string;
     quantity: number;
+    measurementUnitId: string | null;
 };
 
 export type ScheduledServiceResult = {

@@ -42,7 +42,9 @@ export type DriverServiceItem = {
     address: string | null;
     lat: number | null;
     lng: number | null;
+    confirmedAt: string | null;
     startedAt: string | null;
+    arrivedAt: string | null;
     completedAt: string | null;
     executionResult: ScheduledServiceExecutionResult | null;
 };
@@ -80,6 +82,7 @@ export type DriverRouteSummary = {
     vehiclePlate: string | null;
     stopCount: number;
     runsToday: boolean;
+    startedToday: boolean;
 };
 
 export type DriverRouteStopDetail = {
@@ -104,6 +107,23 @@ export type DriverRouteDetail = {
     vehiclePlate: string | null;
     disposalSite: DriverDisposalSite | null;
     stops: DriverRouteStopDetail[];
+    crew: DriverRouteCrewMember[];
+    departure: DriverRouteDeparture | null;
+};
+
+export type DriverRouteCrewMember = {
+    id: string;
+    name: string;
+    role: string | null;
+};
+
+export type DriverRouteDeparture = {
+    id: string;
+    fixedRouteId: string;
+    serviceDate: string;
+    departedAt: string;
+    lat: number | null;
+    lng: number | null;
 };
 
 export type DriverDisposalSite = {
@@ -115,7 +135,33 @@ export type DriverDisposalSite = {
     lng: number | null;
 };
 
+export type DriverWasteType = {
+    id: string;
+    name: string;
+};
+
+export type DriverMeasurementUnit = {
+    id: string;
+    code: string;
+    name: string;
+};
+
+export type DriverCollectionDischarge = {
+    wasteTypeId: string;
+    wasteTypeName: string;
+    quantity: number;
+    measurementUnitId: string | null;
+    measurementUnitName: string | null;
+};
+
+export type DriverServiceCollection = {
+    manifestNumber: string | null;
+    hasPhoto: boolean;
+    discharges: DriverCollectionDischarge[];
+};
+
 export type DriverServiceDetail = DriverServiceItem & {
+    collection: DriverServiceCollection | null;
     disposalSites: DriverDisposalSite[];
     fixedRouteId: string | null;
     fixedRouteName: string | null;

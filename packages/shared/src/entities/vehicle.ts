@@ -1,3 +1,5 @@
+import type { VehicleDocumentView } from './vehicle-document';
+
 export type Vehicle = {
     id: string;
     organizationId: string;
@@ -8,4 +10,5 @@ export type Vehicle = {
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;
+    documents: VehicleDocumentView[];
 };

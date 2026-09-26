@@ -42,6 +42,7 @@ export const scheduledServiceExecutionResultSchema = z.enum(['EJECUTADO', 'PARCI
 export const scheduledServiceDischargeSchema = z.object({
     wasteTypeId: z.string().min(1),
     quantity: z.number().positive(),
+    measurementUnitId: z.string().min(1).optional(),
 });
 export type ScheduledServiceDischargeInput = z.infer<typeof scheduledServiceDischargeSchema>;
 
