@@ -22,6 +22,7 @@ import { usePermissions } from '../lib/permissions';
 import { formatDateOnly } from '../lib/date-only';
 import { disposalSitesQueryKey } from '../lib/disposal-sites';
 import { useParametersForType } from '../lib/waste-request-catalogs';
+import { useDrivers, useVehicle } from '../features/scheduling';
 import { STALE } from '../lib/query-config';
 import {
     DISPOSAL_TRIP_STATUS_LABEL,
@@ -132,6 +133,22 @@ export function WeighingTab() {
         () => new Map((treatments ?? []).map((treatment) => [treatment.id, treatment.name])),
         [treatments],
     );
+
+    const { data: vehicleTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const vehicleTypeNameById = useMemo(
+        () => new Map((vehicleTypes ?? []).map((parameter) => [parameter.id, parameter.name])),
+        [vehicleTypes],
+    );
+    const { data: drivers } = useDrivers();
+    const driverNameById = useMemo(
+        () => new Map((drivers ?? []).map((driver) => [driver.id, driver.name])),
+        [drivers],
+    );
+    const { data: detailVehicle } = useVehicle(detailTrip?.vehicleId ?? '');
+    const detailVehicleTypeName = detailVehicle?.vehicleTypeId
+        ? (vehicleTypeNameById.get(detailVehicle.vehicleTypeId) ?? '—')
+        : '—';
+    const detailDriverName = detailTrip?.driverId ? (driverNameById.get(detailTrip.driverId) ?? '—') : '—';
 
     const stats = useMemo(() => {
         if (!trips) return null;
@@ -556,6 +573,14 @@ export function WeighingTab() {
                             </DialogHeader>
 
                             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border p-3 text-sm sm:grid-cols-3">
+                                <div>
+                                    <dt className="text-xs text-muted-foreground">Tipo de vehículo</dt>
+                                    <dd className="text-foreground">{detailVehicleTypeName}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-xs text-muted-foreground">Conductor</dt>
+                                    <dd className="text-foreground">{detailDriverName}</dd>
+                                </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Sitio de disposición</dt>
                                     <dd className="text-foreground">{siteLabel(detailTrip)}</dd>
