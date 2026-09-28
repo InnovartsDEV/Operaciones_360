@@ -6,6 +6,7 @@ export type ScheduledServiceStatus =
   | 'CONFIRMADO'
   | 'EN_RUTA'
   | 'RECOLECTANDO'
+  | 'PENDIENTE_INGRESO'
   | 'EJECUTADO'
   | 'CANCELADO';
 export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';

@@ -180,6 +180,17 @@ export class RouteScheduleService {
       );
     }
 
+    const completed =
+      await this.scheduledServiceRepository.hasCompletedForStopAndDate(
+        dto.fixedRouteStopId,
+        date,
+      );
+    if (completed) {
+      throw new ConflictException(
+        'No se puede excluir un servicio que ya tiene la recolección registrada.',
+      );
+    }
+
     const exclusion = await this.routeExclusionRepository.create({
       organizationId,
       fixedRouteStopId: dto.fixedRouteStopId,

@@ -34,7 +34,7 @@ export const DRIVER_SERVICE_STALE_STATUS_MESSAGE =
     'El servicio ya cambió de estado. Recarga la pantalla para ver su estado actual.';
 
 export const driverAdvanceServiceSchema = z.object({
-    from: z.enum(['PROGRAMADO', 'CONFIRMADO', 'EN_RUTA', 'RECOLECTANDO', 'EJECUTADO', 'CANCELADO']),
+    from: z.enum(['PROGRAMADO', 'CONFIRMADO', 'EN_RUTA', 'RECOLECTANDO', 'PENDIENTE_INGRESO', 'EJECUTADO', 'CANCELADO']),
 });
 export type DriverAdvanceService = z.infer<typeof driverAdvanceServiceSchema>;
 

@@ -51,11 +51,11 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: LayoutGrid,
         defaultOpen: true,
         items: [
+            { to: '/scales', label: 'Básculas y pesaje', icon: Scale, resource: ['scale', 'weighing'] },
             { to: '/assistant', label: 'Asistente IA', icon: Sparkles, superadminOnly: true },
             { to: '/areas', label: 'Áreas', icon: LandPlot, resource: 'area' },
             { to: '/zones', label: 'Zonas', icon: Map, resource: 'zone' },
             { to: '/disposal-sites', label: 'Celdas de disposición', icon: Warehouse, resource: 'disposalSite' },
-            { to: '/scales', label: 'Básculas', icon: Scale, resource: 'scale' },
             { to: '/clients', label: 'Clientes', icon: Building2, resource: 'client' },
             { to: '/tariffs', label: 'Tarifas', icon: Tag, resource: 'tariff' },
             { to: '/treatments', label: 'Tratamientos', icon: Beaker, resource: 'treatment' },

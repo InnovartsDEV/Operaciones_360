@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { ScheduledService, Vehicle } from '@repo/shared';
-import { AlertTriangle, Ban, CheckCircle2 } from 'lucide-react';
+import { isScheduledServiceCompleted, type ScheduledService, type Vehicle } from '@repo/shared';
+import { AlertTriangle, Ban, CheckCircle2, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -18,6 +18,7 @@ const STATUS_LABEL: Record<ScheduledService['status'], string> = {
     CONFIRMADO: 'Confirmado',
     EN_RUTA: 'En ruta',
     RECOLECTANDO: 'Recolectando',
+    PENDIENTE_INGRESO: 'Pendiente de ingreso',
     EJECUTADO: 'Ejecutado',
     CANCELADO: 'Cancelado',
 };
@@ -60,6 +61,8 @@ export function ServiceChip({
 }) {
     const isAdHoc = service.sourceType === 'AD_HOC';
     const isExecuted = service.status === 'EJECUTADO';
+    const isPendingEntry = service.status === 'PENDIENTE_INGRESO';
+    const isLocked = isScheduledServiceCompleted(service.status);
     const isPriority = service.priority === 'ALTA' || service.priority === 'URGENTE';
     const [pendingPriority, setPendingPriority] = useState<ScheduledService['priority']>(service.priority);
     const title = service.clientId
@@ -78,6 +81,7 @@ export function ServiceChip({
                     }
                 >
                     {isExecuted && <CheckCircle2 className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+                    {isPendingEntry && <Clock className="size-3 shrink-0 text-sky-600 dark:text-sky-400" />}
                     {isPriority && (
                         <AlertTriangle
                             className={
@@ -162,7 +166,7 @@ export function ServiceChip({
                         {service.result ? 'Editar resultado' : 'Registrar resultado'}
                     </Button>
                 )}
-                {canExclude && !isAdHoc && (
+                {canExclude && !isAdHoc && !isLocked && (
                     <Button
                         variant="outline"
                         size="sm"
@@ -173,7 +177,7 @@ export function ServiceChip({
                         Excluir para esta fecha
                     </Button>
                 )}
-                {canCancel && isAdHoc && (
+                {canCancel && isAdHoc && !isLocked && (
                     <Button
                         variant="outline"
                         size="sm"

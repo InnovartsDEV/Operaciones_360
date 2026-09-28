@@ -33,6 +33,8 @@ const ENTITY_TYPE_LABEL: Record<string, string> = {
     WasteRequestNotificationSettings: 'Configuración de notificaciones',
     SiesaSync: 'Sincronización SIESA',
     ScheduledService: 'Servicio programado',
+    DisposalTrip: 'Viaje a disposición final',
+    OrganizationWeighingSettings: 'Pesaje en báscula',
 };
 
 const ACTION_LABEL: Record<string, { label: string; variant: AuditBadgeVariant }> = {
@@ -40,6 +42,10 @@ const ACTION_LABEL: Record<string, { label: string; variant: AuditBadgeVariant }
     updated: { label: 'Actualización', variant: 'secondary' },
     deleted: { label: 'Eliminación', variant: 'destructive' },
     vehicleReassigned: { label: 'Cambio de vehículo', variant: 'secondary' },
+    entryRegistered: { label: 'Pesaje lleno', variant: 'secondary' },
+    exitRegistered: { label: 'Salida de báscula', variant: 'secondary' },
+    weighingEnabled: { label: 'Pesaje activado', variant: 'default' },
+    weighingDisabled: { label: 'Pesaje desactivado', variant: 'destructive' },
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -47,6 +53,7 @@ const FIELD_LABELS: Record<string, string> = {
     code: 'Código',
     description: 'Descripción',
     active: 'Activo',
+    enabled: 'Activo',
     status: 'Estado',
     role: 'Rol',
     email: 'Correo',

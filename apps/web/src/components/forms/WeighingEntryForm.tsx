@@ -1,0 +1,630 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    WASTE_REQUEST_CATALOG_CODES,
+    buildWeighingEntryDrafts,
+    missingEntryDraftField,
+    parseWeightInput,
+    registerEntrySchema,
+    weightInputError,
+    type Client,
+    type DisposalTrip,
+    type RegisterEntry,
+    type Scale,
+    type TreatmentWithWasteTypeIds,
+    type WeighingCatalogItem,
+    type WeighingEntryDraft,
+    type WeighingTripDetail,
+    type WeighingTripService,
+} from '@repo/shared';
+import { AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../../lib/api-client';
+import { formatDateOnly } from '../../lib/date-only';
+import { formatWeightKg, weighingKeys } from '../../lib/weighing';
+import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { STALE } from '../../lib/query-config';
+import { useOnlineStatus } from '../../hooks/use-online-status';
+import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { useVehicle } from '../../features/scheduling';
+import { Alert, AlertDescription } from '../ui/alert';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Textarea } from '../ui/textarea';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { treatmentsQueryKey } from './TreatmentForm';
+import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
+
+type ClientChoice = { id: string; name: string; documentNumber: string | null };
+
+type ClientsResponse = { items: Client[]; total: number };
+
+const DRAFT_FIELD_MESSAGE: Record<NonNullable<ReturnType<typeof missingEntryDraftField>>, string> = {
+    wasteTypeId: 'Selecciona el residuo.',
+    generatorName: 'Ingresa el generador.',
+    originId: 'Selecciona el origen.',
+    treatmentId: 'Selecciona el tratamiento.',
+};
+
+const quantityFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
+function serviceTitle(service: WeighingTripService): string {
+    return service.serviceNumber ?? service.label ?? 'Servicio sin número';
+}
+
+function dischargeSummary(service: WeighingTripService, wasteTypeId: string): string | null {
+    const parts = service.discharges
+        .filter((discharge) => discharge.wasteTypeId === wasteTypeId)
+        .map((discharge) =>
+            [quantityFormatter.format(discharge.quantity), discharge.measurementUnitName].filter(Boolean).join(' '),
+        );
+    return parts.length > 0 ? parts.join(' + ') : null;
+}
+
+function distinctNames(values: (string | null | undefined)[]): string[] {
+    return [...new Set(values.filter((value): value is string => !!value && !!value.trim()))];
+}
+
+export function WeighingEntryForm({
+    detail,
+    scales,
+    siteNameById,
+    onDone,
+}: {
+    detail: WeighingTripDetail;
+    scales: Scale[];
+    siteNameById: Map<string, string>;
+    onDone: () => void;
+}) {
+    const isOnline = useOnlineStatus();
+    const queryClient = useQueryClient();
+    const { trip, vehicle, services, origins } = detail;
+    const [drafts, setDrafts] = useState<WeighingEntryDraft[]>(() => buildWeighingEntryDrafts(services));
+    const [clientByService, setClientByService] = useState<Record<string, ClientChoice | null>>({});
+    const [scaleId, setScaleId] = useState('');
+    const [weightInput, setWeightInput] = useState('');
+    const [observations, setObservations] = useState('');
+    const [submitted, setSubmitted] = useState(false);
+
+    const activeScales = useMemo(() => scales.filter((scale) => scale.active), [scales]);
+    const selectedScale = activeScales.find((scale) => scale.id === scaleId) ?? null;
+    const weight = parseWeightInput(weightInput);
+    const weightError = weightInputError(weight, selectedScale?.maxCapacity ?? null);
+    const scaleError = scaleId ? null : 'Selecciona la báscula de entrada.';
+    const draftIssue = drafts.map(missingEntryDraftField).find((field) => field !== null) ?? null;
+
+    const clientNames = distinctNames(
+        services.map((service) => service.clientName ?? clientByService[service.id]?.name ?? null),
+    );
+    const driverNames = distinctNames(services.map((service) => service.driverName));
+    const siteName = selectedScale ? (siteNameById.get(selectedScale.disposalSiteId) ?? '—') : null;
+
+    function updateDraft(index: number, patch: Partial<WeighingEntryDraft>) {
+        setDrafts((prev) => prev.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)));
+    }
+
+    function chooseClient(serviceId: string, client: ClientChoice | null) {
+        setClientByService((prev) => ({ ...prev, [serviceId]: client }));
+        if (!client) return;
+        setDrafts((prev) =>
+            prev.map((draft) =>
+                draft.scheduledServiceId === serviceId && !draft.generatorName.trim()
+                    ? {
+                          ...draft,
+                          generatorName: client.name,
+                          generatorDocument: draft.generatorDocument || client.documentNumber || '',
+                      }
+                    : draft,
+            ),
+        );
+    }
+
+    const save = useMutation({
+        mutationFn: (body: RegisterEntry) =>
+            apiClient.post<DisposalTrip>(`/api/weighing/trips/${trip.id}/entry`, body),
+        onSuccess: async () => {
+            toast.success('Pesaje lleno registrado — el vehículo queda “En planta”.');
+            await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
+            onDone();
+        },
+        onError: async (error) => {
+            const apiError = error as ApiError;
+            toast.error(apiError.message ?? 'No se pudo registrar el pesaje lleno.');
+            if (apiError.statusCode === 409) {
+                await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
+                onDone();
+            }
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        setSubmitted(true);
+        const firstIssue = draftIssue ? DRAFT_FIELD_MESSAGE[draftIssue] : (scaleError ?? weightError);
+        if (firstIssue || weight === null) {
+            toast.error(firstIssue ?? 'Revisa los datos del pesaje.');
+            return;
+        }
+        const serviceById = new Map(services.map((service) => [service.id, service]));
+        const parsed = registerEntrySchema.safeParse({
+            scaleId,
+            weight,
+            observations: observations.trim() || null,
+            entries: drafts.map((draft) => {
+                const service = serviceById.get(draft.scheduledServiceId);
+                return {
+                    scheduledServiceId: draft.scheduledServiceId,
+                    wasteTypeId: draft.wasteTypeId,
+                    clientId: service?.clientId ? undefined : (clientByService[draft.scheduledServiceId]?.id ?? null),
+                    generatorName: draft.generatorName.trim(),
+                    generatorDocument: draft.generatorDocument.trim() || null,
+                    originId: draft.originId,
+                    treatmentId: draft.treatmentId,
+                };
+            }),
+        });
+        if (!parsed.success) {
+            toast.error(parsed.error.issues[0]?.message ?? 'Revisa los datos del pesaje.');
+            return;
+        }
+        save.mutate(parsed.data);
+    }
+
+    const cannotSubmit = services.length === 0 || origins.length === 0;
+
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>Registrar pesaje lleno</DialogTitle>
+                <DialogDescription>
+                    Placa {trip.plate} · viaje {trip.tripNumber} del {formatDateOnly(trip.serviceDate)}. Digita el peso
+                    que marca la báscula; la hora de entrada la toma el sistema.
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm sm:grid-cols-4">
+                    <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Registro</dt>
+                        <dd className="font-mono text-xs font-medium text-foreground">
+                            {trip.id.slice(-8).toUpperCase()}
+                        </dd>
+                    </div>
+                    <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Servicios atendidos</dt>
+                        <dd className="font-medium tabular-nums text-foreground">{services.length}</dd>
+                    </div>
+                    <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Clientes</dt>
+                        <dd className="break-words font-medium text-foreground">
+                            {clientNames.length > 0 ? clientNames.join(', ') : 'Sin cliente asignado'}
+                        </dd>
+                    </div>
+                    <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Sitio de disposición</dt>
+                        <dd className="font-medium text-foreground">
+                            {siteName ?? <span className="text-muted-foreground">Según la báscula</span>}
+                        </dd>
+                    </div>
+                </dl>
+
+                {services.length === 0 && (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertDescription>
+                            Este viaje ya no tiene servicios pendientes de ingreso. Cierra el formulario y vuelve a
+                            buscar la placa.
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {origins.length === 0 && (
+                    <Alert>
+                        <AlertTriangle />
+                        <AlertDescription>
+                            No hay orígenes de residuo configurados. Un administrador debe crearlos en Parámetros → Origen
+                            del Residuo antes de registrar el pesaje.
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                <VehicleSummary vehicleId={vehicle.id} plate={trip.plate} name={vehicle.name} drivers={driverNames} />
+
+                {services.map((service) => (
+                    <fieldset key={service.id} className="flex flex-col gap-3 rounded-lg border border-border p-3">
+                        <legend className="px-1 text-sm font-medium text-foreground">{serviceTitle(service)}</legend>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            {service.clientName && <span>Cliente: {service.clientName}</span>}
+                            {service.manifestNumber && <span>Manifiesto: {service.manifestNumber}</span>}
+                            {service.driverName && <span>Conductor: {service.driverName}</span>}
+                        </div>
+                        {!service.clientId && (
+                            <ClientPicker
+                                id={`weighing-client-${service.id}`}
+                                value={clientByService[service.id] ?? null}
+                                onChange={(client) => chooseClient(service.id, client)}
+                            />
+                        )}
+                        {drafts.map((draft, index) =>
+                            draft.scheduledServiceId === service.id ? (
+                                <EntryDraftFields
+                                    key={`${draft.scheduledServiceId}:${draft.wasteTypeLocked ? draft.wasteTypeId : 'libre'}`}
+                                    idPrefix={`weighing-entry-${index}`}
+                                    draft={draft}
+                                    service={service}
+                                    origins={origins}
+                                    submitted={submitted}
+                                    onChange={(patch) => updateDraft(index, patch)}
+                                />
+                            ) : null,
+                        )}
+                    </fieldset>
+                ))}
+
+                <fieldset className="grid gap-4 sm:grid-cols-2">
+                    <legend className="sr-only">Báscula y peso</legend>
+                    <ScaleSelectField
+                        id="weighing-entry-scale"
+                        label="Báscula de entrada"
+                        scales={activeScales}
+                        siteNameById={siteNameById}
+                        value={scaleId}
+                        onChange={setScaleId}
+                        error={submitted ? scaleError : null}
+                        emptyMessage="No hay básculas activas"
+                    />
+                    <WeightField
+                        id="weighing-entry-weight"
+                        label="Peso lleno"
+                        value={weightInput}
+                        onChange={setWeightInput}
+                        hint={
+                            selectedScale?.maxCapacity != null
+                                ? `Capacidad máxima de la báscula: ${formatWeightKg(selectedScale.maxCapacity)}.`
+                                : null
+                        }
+                        error={submitted || (weight !== null && weightError) ? weightError : null}
+                    />
+                </fieldset>
+
+                <div className="grid gap-2">
+                    <Label htmlFor="weighing-entry-observations">Observaciones (opcional)</Label>
+                    <Textarea
+                        id="weighing-entry-observations"
+                        maxLength={1000}
+                        value={observations}
+                        onChange={(e) => setObservations(e.target.value)}
+                    />
+                </div>
+
+                <DialogFooter>
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending || !isOnline || cannotSubmit}>
+                        {save.isPending ? 'Registrando…' : 'Registrar pesaje lleno'}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </>
+    );
+}
+
+function VehicleSummary({
+    vehicleId,
+    plate,
+    name,
+    drivers,
+}: {
+    vehicleId: string;
+    plate: string;
+    name: string | null;
+    drivers: string[];
+}) {
+    const { data: vehicle } = useVehicle(vehicleId);
+    const { data: vehicleTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const vehicleTypeName = vehicle?.vehicleTypeId
+        ? (vehicleTypes?.find((type) => type.id === vehicle.vehicleTypeId)?.name ?? null)
+        : null;
+
+    return (
+        <section aria-labelledby="weighing-vehicle-heading" className="flex flex-col gap-2">
+            <h3 id="weighing-vehicle-heading" className="text-sm font-medium text-foreground">
+                Vehículo y conductor
+            </h3>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+                <div>
+                    <dt className="text-xs text-muted-foreground">Placa</dt>
+                    <dd className="font-mono font-medium text-foreground">{plate}</dd>
+                </div>
+                <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Vehículo</dt>
+                    <dd className="break-words text-foreground">{name ?? '—'}</dd>
+                </div>
+                <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Tipo de vehículo</dt>
+                    <dd className="break-words text-foreground">{vehicleTypeName ?? '—'}</dd>
+                </div>
+                <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Conductor</dt>
+                    <dd className="break-words text-foreground">{drivers.length > 0 ? drivers.join(', ') : '—'}</dd>
+                </div>
+            </dl>
+            <p className="text-xs text-muted-foreground">
+                Confirma que coinciden con el vehículo que está en la báscula. Si no coinciden, cancela y busca de nuevo
+                la placa.
+            </p>
+        </section>
+    );
+}
+
+function ClientPicker({
+    id,
+    value,
+    onChange,
+}: {
+    id: string;
+    value: ClientChoice | null;
+    onChange: (client: ClientChoice | null) => void;
+}) {
+    const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search.trim(), 300);
+    const { data, isFetching } = useQuery({
+        queryKey: ['clients-picker', debouncedSearch] as const,
+        queryFn: () =>
+            apiClient.get<ClientsResponse>(`/api/clients?search=${encodeURIComponent(debouncedSearch)}&limit=20`),
+        enabled: debouncedSearch.length > 0,
+    });
+    const clients = data?.items ?? [];
+
+    if (value) {
+        return (
+            <div className="grid gap-2">
+                <p className="text-sm font-medium text-foreground">Cliente</p>
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-1.5 text-sm">
+                    <span className="min-w-0 truncate">
+                        {value.name}
+                        {value.documentNumber && (
+                            <span className="ml-2 font-mono text-xs text-muted-foreground">{value.documentNumber}</span>
+                        )}
+                    </span>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Cambiar cliente ${value.name}`}
+                        onClick={() => onChange(null)}
+                    >
+                        Cambiar
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="grid gap-2">
+            <Label htmlFor={id}>Cliente (el servicio no tiene cliente asignado)</Label>
+            <Input
+                id={id}
+                placeholder="Buscar cliente por nombre o documento…"
+                autoComplete="off"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+            />
+            {debouncedSearch.length > 0 && (
+                <div className="max-h-40 overflow-y-auto rounded-lg border border-border" aria-live="polite">
+                    {isFetching && clients.length === 0 && (
+                        <p className="p-3 text-sm text-muted-foreground">Buscando…</p>
+                    )}
+                    {!isFetching && clients.length === 0 && (
+                        <p className="p-3 text-sm text-muted-foreground">Sin resultados.</p>
+                    )}
+                    {clients.map((client) => (
+                        <button
+                            key={client.id}
+                            type="button"
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                            onClick={() => {
+                                onChange({ id: client.id, name: client.name, documentNumber: client.documentNumber });
+                                setSearch('');
+                            }}
+                        >
+                            <span className="min-w-0 truncate">{client.name}</span>
+                            {client.documentNumber && (
+                                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                                    {client.documentNumber}
+                                </span>
+                            )}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function EntryDraftFields({
+    idPrefix,
+    draft,
+    service,
+    origins,
+    submitted,
+    onChange,
+}: {
+    idPrefix: string;
+    draft: WeighingEntryDraft;
+    service: WeighingTripService;
+    origins: WeighingCatalogItem[];
+    submitted: boolean;
+    onChange: (patch: Partial<WeighingEntryDraft>) => void;
+}) {
+    const discharge = service.discharges.find((item) => item.wasteTypeId === draft.wasteTypeId);
+    const quantity = draft.wasteTypeLocked ? dischargeSummary(service, draft.wasteTypeId) : null;
+    const generatorError = submitted && !draft.generatorName.trim() ? DRAFT_FIELD_MESSAGE.generatorName : null;
+    const originError = submitted && !draft.originId ? DRAFT_FIELD_MESSAGE.originId : null;
+
+    return (
+        <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3">
+            {draft.wasteTypeLocked ? (
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground">
+                        {discharge?.wasteTypeName ?? 'Residuo sin nombre'}
+                    </p>
+                    {quantity && <p className="text-xs tabular-nums text-muted-foreground">Declarado: {quantity}</p>}
+                </div>
+            ) : (
+                <p className="text-xs text-muted-foreground">
+                    El conductor no declaró residuos en este servicio. Selecciona el residuo que ingresa.
+                </p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-2">
+                    <Label htmlFor={`${idPrefix}-generator`}>Generador</Label>
+                    <Input
+                        id={`${idPrefix}-generator`}
+                        maxLength={200}
+                        value={draft.generatorName}
+                        onChange={(e) => onChange({ generatorName: e.target.value })}
+                        aria-invalid={!!generatorError}
+                        aria-describedby={generatorError ? `${idPrefix}-generator-error` : undefined}
+                    />
+                    <FieldError id={`${idPrefix}-generator-error`} message={generatorError} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor={`${idPrefix}-generator-document`}>Documento del generador (opcional)</Label>
+                    <Input
+                        id={`${idPrefix}-generator-document`}
+                        maxLength={50}
+                        value={draft.generatorDocument}
+                        onChange={(e) => onChange({ generatorDocument: e.target.value })}
+                    />
+                </div>
+                <CatalogSelectField
+                    id={`${idPrefix}-origin`}
+                    label="Origen / corriente"
+                    placeholder="Selecciona el origen"
+                    items={origins}
+                    value={draft.originId}
+                    onChange={(originId) => onChange({ originId })}
+                    error={originError}
+                    emptyMessage="Sin orígenes configurados"
+                />
+                {draft.wasteTypeLocked ? (
+                    <CatalogSelectField
+                        id={`${idPrefix}-treatment`}
+                        label="Tratamiento"
+                        placeholder="Selecciona el tratamiento"
+                        items={discharge?.suggestedTreatments ?? []}
+                        value={draft.treatmentId}
+                        onChange={(treatmentId) => onChange({ treatmentId })}
+                        error={submitted && !draft.treatmentId ? DRAFT_FIELD_MESSAGE.treatmentId : null}
+                        emptyMessage="El residuo no tiene tratamientos asociados"
+                    />
+                ) : (
+                    <FreeWasteTypeFields idPrefix={idPrefix} draft={draft} submitted={submitted} onChange={onChange} />
+                )}
+            </div>
+        </div>
+    );
+}
+
+function FreeWasteTypeFields({
+    idPrefix,
+    draft,
+    submitted,
+    onChange,
+}: {
+    idPrefix: string;
+    draft: WeighingEntryDraft;
+    submitted: boolean;
+    onChange: (patch: Partial<WeighingEntryDraft>) => void;
+}) {
+    const { data: wasteTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const { data: treatments } = useQuery({
+        queryKey: treatmentsQueryKey,
+        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+        staleTime: STALE.reference,
+    });
+    const allowedTreatments = useMemo(
+        () =>
+            draft.wasteTypeId
+                ? (treatments ?? [])
+                      .filter((treatment) => treatment.active && treatment.wasteTypeIds.includes(draft.wasteTypeId))
+                      .map((treatment) => ({ id: treatment.id, name: treatment.name }))
+                : [],
+        [treatments, draft.wasteTypeId],
+    );
+
+    return (
+        <>
+            <CatalogSelectField
+                id={`${idPrefix}-waste-type`}
+                label="Residuo"
+                placeholder="Selecciona el residuo"
+                items={(wasteTypes ?? []).map((type) => ({ id: type.id, name: type.name }))}
+                value={draft.wasteTypeId}
+                onChange={(wasteTypeId) => onChange({ wasteTypeId, treatmentId: '' })}
+                error={submitted && !draft.wasteTypeId ? DRAFT_FIELD_MESSAGE.wasteTypeId : null}
+                emptyMessage="Sin residuos configurados"
+            />
+            <CatalogSelectField
+                id={`${idPrefix}-treatment`}
+                label="Tratamiento"
+                placeholder={draft.wasteTypeId ? 'Selecciona el tratamiento' : 'Primero selecciona el residuo'}
+                items={allowedTreatments}
+                value={draft.treatmentId}
+                onChange={(treatmentId) => onChange({ treatmentId })}
+                error={submitted && !draft.treatmentId ? DRAFT_FIELD_MESSAGE.treatmentId : null}
+                emptyMessage={
+                    draft.wasteTypeId ? 'El residuo no tiene tratamientos asociados' : 'Primero selecciona el residuo'
+                }
+            />
+        </>
+    );
+}
+
+function CatalogSelectField({
+    id,
+    label,
+    placeholder,
+    items,
+    value,
+    onChange,
+    error,
+    emptyMessage,
+}: {
+    id: string;
+    label: string;
+    placeholder: string;
+    items: WeighingCatalogItem[];
+    value: string;
+    onChange: (value: string) => void;
+    error: string | null;
+    emptyMessage: string;
+}) {
+    const errorId = `${id}-error`;
+    return (
+        <div className="grid gap-2">
+            <Label htmlFor={id}>{label}</Label>
+            <Select value={value || undefined} onValueChange={onChange} disabled={items.length === 0}>
+                <SelectTrigger
+                    id={id}
+                    className="w-full"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? errorId : undefined}
+                >
+                    <SelectValue placeholder={items.length === 0 ? emptyMessage : placeholder} />
+                </SelectTrigger>
+                <SelectContent>
+                    {items.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                            {item.name}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            <FieldError id={errorId} message={error} />
+        </div>
+    );
+}

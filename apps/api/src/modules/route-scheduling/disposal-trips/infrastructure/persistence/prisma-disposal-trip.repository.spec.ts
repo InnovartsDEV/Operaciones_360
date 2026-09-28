@@ -1,0 +1,318 @@
+import { DisposalTripConflictError } from '../../domain/ports/disposal-trip.repository.port';
+import { PrismaDisposalTripRepository } from './prisma-disposal-trip.repository';
+
+function containing<T extends object>(value: T): T {
+  return expect.objectContaining(value) as T;
+}
+
+const TODAY = new Date('2026-09-28T00:00:00.000Z');
+const YESTERDAY = new Date('2026-09-27T00:00:00.000Z');
+const OPEN = ['PENDIENTE_INGRESO', 'EN_PLANTA'];
+
+function tripRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'trip-1',
+    organizationId: 'org-1',
+    vehicleId: 'veh-1',
+    plate: 'ABC123',
+    driverId: null,
+    disposalSiteId: null,
+    serviceDate: TODAY,
+    tripNumber: 1,
+    status: 'PENDIENTE_INGRESO',
+    entryScaleId: null,
+    entryWeight: null,
+    entryAt: null,
+    entryByMemberId: null,
+    exitScaleId: null,
+    exitWeight: null,
+    exitAt: null,
+    exitByMemberId: null,
+    netWeight: null,
+    observations: null,
+    createdAt: TODAY,
+    updatedAt: TODAY,
+    entries: [],
+    ...overrides,
+  };
+}
+
+function makePrisma() {
+  const disposalTrip = {
+    findFirst: jest.fn(),
+    findMany: jest.fn().mockResolvedValue([]),
+    create: jest
+      .fn()
+      .mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(tripRow(data)),
+      ),
+    update: jest
+      .fn()
+      .mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(tripRow(data)),
+      ),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    findUniqueOrThrow: jest.fn().mockResolvedValue(tripRow()),
+  };
+  const scheduledService = {
+    count: jest.fn().mockResolvedValue(1),
+    updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+    findMany: jest.fn().mockResolvedValue([]),
+  };
+  const disposalTripEntry = {
+    createMany: jest.fn().mockResolvedValue({ count: 1 }),
+  };
+  const vehicle = { findMany: jest.fn().mockResolvedValue([]) };
+  const tx = { disposalTrip, scheduledService, disposalTripEntry };
+  const prisma = {
+    ...tx,
+    vehicle,
+    $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
+  };
+  const repository = new PrismaDisposalTripRepository(prisma as never);
+  return {
+    repository,
+    disposalTrip,
+    scheduledService,
+    disposalTripEntry,
+    vehicle,
+  };
+}
+
+const takeInput = {
+  organizationId: 'org-1',
+  vehicleId: 'veh-1',
+  plate: 'ABC123',
+  serviceDate: TODAY,
+  driverId: 'drv-1',
+};
+
+const entryInput = {
+  tripId: 'trip-1',
+  organizationId: 'org-1',
+  serviceIds: ['ss-1', 'ss-2'],
+  scaleId: 'scale-1',
+  disposalSiteId: 'site-1',
+  weight: 12000,
+  entryAt: TODAY,
+  memberId: 'member-1',
+  observations: null,
+  entries: [
+    {
+      scheduledServiceId: 'ss-1',
+      clientId: 'client-1',
+      generatorName: 'Generador',
+      generatorDocument: null,
+      wasteTypeId: 'wt-1',
+      originId: 'origin-1',
+      treatmentId: 'treat-1',
+    },
+  ],
+};
+
+describe('PrismaDisposalTripRepository', () => {
+  describe('findVehiclesByPlate', () => {
+    it('matches plates regardless of spaces, hyphens and case', async () => {
+      const { repository, vehicle } = makePrisma();
+      vehicle.findMany.mockResolvedValue([
+        { id: 'veh-1', plate: 'abc-123', name: null },
+        { id: 'veh-2', plate: 'ABC 123', name: null },
+        { id: 'veh-3', plate: 'ABD123', name: null },
+      ]);
+
+      const result = await repository.findVehiclesByPlate('org-1', 'ABC123');
+
+      expect(result.map((v) => v.id)).toEqual(['veh-1', 'veh-2']);
+      expect(vehicle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { organizationId: 'org-1', deletedAt: null },
+        }),
+      );
+    });
+  });
+
+  describe('takeOpenTrip', () => {
+    it('creates the first trip of the day when there are pending services', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst.mockResolvedValue(null);
+
+      const trip = await repository.takeOpenTrip(takeInput);
+
+      expect(disposalTrip.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: containing({
+            vehicleId: 'veh-1',
+            serviceDate: TODAY,
+            tripNumber: 1,
+            status: 'PENDIENTE_INGRESO',
+          }),
+        }),
+      );
+      expect(trip?.tripNumber).toBe(1);
+    });
+
+    it('numbers a new trip after a finished one of the same day', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ tripNumber: 1 });
+
+      const trip = await repository.takeOpenTrip(takeInput);
+
+      expect(disposalTrip.findFirst).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: {
+            organizationId: 'org-1',
+            vehicleId: 'veh-1',
+            status: { in: OPEN },
+          },
+        }),
+      );
+      expect(trip?.tripNumber).toBe(2);
+    });
+
+    it('reuses the open trip of the vehicle', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst.mockResolvedValue(
+        tripRow({ status: 'EN_PLANTA', entryWeight: null }),
+      );
+
+      const trip = await repository.takeOpenTrip(takeInput);
+
+      expect(trip?.status).toBe('EN_PLANTA');
+      expect(disposalTrip.create).not.toHaveBeenCalled();
+      expect(disposalTrip.update).not.toHaveBeenCalled();
+    });
+
+    it('moves a stale placeholder trip to today when today has pending services', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst
+        .mockResolvedValueOnce(tripRow({ serviceDate: YESTERDAY }))
+        .mockResolvedValueOnce(null);
+
+      const trip = await repository.takeOpenTrip(takeInput);
+
+      expect(disposalTrip.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'trip-1' },
+          data: containing({ serviceDate: TODAY, tripNumber: 1 }),
+        }),
+      );
+      expect(trip?.serviceDate).toEqual(TODAY);
+    });
+
+    it('returns null when the vehicle has neither an open trip nor pending services', async () => {
+      const { repository, disposalTrip, scheduledService } = makePrisma();
+      disposalTrip.findFirst.mockResolvedValue(null);
+      scheduledService.count.mockResolvedValue(0);
+
+      await expect(repository.takeOpenTrip(takeInput)).resolves.toBeNull();
+      expect(disposalTrip.create).not.toHaveBeenCalled();
+    });
+
+    it('returns the trip created by a concurrent lookup on a unique violation', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(tripRow({ id: 'trip-concurrent' }));
+      disposalTrip.create.mockRejectedValue({ code: 'P2002' });
+
+      const trip = await repository.takeOpenTrip(takeInput);
+
+      expect(trip?.id).toBe('trip-concurrent');
+    });
+  });
+
+  describe('registerEntry', () => {
+    it('moves the trip to EN_PLANTA, the services to EJECUTADO and stores the entries', async () => {
+      const { repository, disposalTrip, scheduledService, disposalTripEntry } =
+        makePrisma();
+
+      await repository.registerEntry(entryInput);
+
+      expect(disposalTrip.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'trip-1',
+          organizationId: 'org-1',
+          status: 'PENDIENTE_INGRESO',
+        },
+        data: containing({
+          status: 'EN_PLANTA',
+          disposalSiteId: 'site-1',
+          entryScaleId: 'scale-1',
+          entryWeight: 12000,
+          entryByMemberId: 'member-1',
+        }),
+      });
+      expect(scheduledService.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: ['ss-1', 'ss-2'] },
+          organizationId: 'org-1',
+          status: 'PENDIENTE_INGRESO',
+        },
+        data: { status: 'EJECUTADO' },
+      });
+      expect(disposalTripEntry.createMany).toHaveBeenCalled();
+    });
+
+    it('throws a conflict when another operator already moved the trip', async () => {
+      const { repository, disposalTrip, scheduledService } = makePrisma();
+      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
+        DisposalTripConflictError,
+      );
+      expect(scheduledService.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('throws a conflict when a service is no longer pending', async () => {
+      const { repository, scheduledService, disposalTripEntry } = makePrisma();
+      scheduledService.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
+        DisposalTripConflictError,
+      );
+      expect(disposalTripEntry.createMany).not.toHaveBeenCalled();
+    });
+
+    it('translates a duplicated entry into a conflict', async () => {
+      const { repository, disposalTripEntry } = makePrisma();
+      disposalTripEntry.createMany.mockRejectedValue({ code: 'P2002' });
+
+      await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
+        DisposalTripConflictError,
+      );
+    });
+  });
+
+  describe('registerExit', () => {
+    it('only finishes trips that are in the plant', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        repository.registerExit({
+          tripId: 'trip-1',
+          organizationId: 'org-1',
+          scaleId: 'scale-1',
+          weight: 8000,
+          netWeight: 4000,
+          exitAt: TODAY,
+          memberId: null,
+          observations: null,
+        }),
+      ).rejects.toBeInstanceOf(DisposalTripConflictError);
+      expect(disposalTrip.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'trip-1', organizationId: 'org-1', status: 'EN_PLANTA' },
+          data: containing({
+            status: 'FINALIZADO',
+            netWeight: 4000,
+          }),
+        }),
+      );
+    });
+  });
+});

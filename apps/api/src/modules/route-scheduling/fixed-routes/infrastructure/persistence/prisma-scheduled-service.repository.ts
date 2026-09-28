@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { SCHEDULED_SERVICE_COMPLETED_STATUSES } from '@repo/shared';
 import type {
   ScheduledService as PrismaScheduledService,
   ScheduledServiceResult as PrismaScheduledServiceResult,
@@ -15,6 +16,7 @@ import {
   AdHocScheduledServiceToUpsert,
   CompleteWithResultInput,
   DriverServiceScope,
+  ScheduledServiceLockedError,
   ScheduledServiceRepositoryPort,
   ScheduledServiceToUpsert,
 } from '../../domain/ports/scheduled-service.repository.port';
@@ -28,6 +30,10 @@ const STAGE_TIMESTAMP: Partial<
   EN_RUTA: 'startedAt',
   RECOLECTANDO: 'arrivedAt',
 };
+
+const COMPLETED_STATUSES: ScheduledServiceStatus[] = [
+  ...SCHEDULED_SERVICE_COMPLETED_STATUSES,
+];
 
 const CREW_INCLUDE = { crew: { orderBy: { createdAt: 'asc' as const } } };
 const FULL_INCLUDE = {
@@ -156,8 +162,26 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     date: Date,
   ): Promise<void> {
     await this.prisma.scheduledService.deleteMany({
-      where: { fixedRouteStopId, serviceDate: date },
+      where: {
+        fixedRouteStopId,
+        serviceDate: date,
+        status: { notIn: COMPLETED_STATUSES },
+      },
     });
+  }
+
+  async hasCompletedForStopAndDate(
+    fixedRouteStopId: string,
+    date: Date,
+  ): Promise<boolean> {
+    const count = await this.prisma.scheduledService.count({
+      where: {
+        fixedRouteStopId,
+        serviceDate: date,
+        status: { in: COMPLETED_STATUSES },
+      },
+    });
+    return count > 0;
   }
 
   async upsertAdHoc(
@@ -169,11 +193,11 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         where: { externalRequestId: data.externalRequestId },
       });
       if (existing) {
-        await tx.scheduledServiceCrewMember.deleteMany({
-          where: { scheduledServiceId: existing.id },
-        });
-        return tx.scheduledService.update({
-          where: { externalRequestId: data.externalRequestId },
+        if (COMPLETED_STATUSES.includes(existing.status)) {
+          throw new ScheduledServiceLockedError();
+        }
+        const { count } = await tx.scheduledService.updateMany({
+          where: { id: existing.id, status: { notIn: COMPLETED_STATUSES } },
           data: {
             vehicleId: rest.vehicleId,
             clientId: rest.clientId,
@@ -186,8 +210,22 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
             estimatedLoad: rest.estimatedLoad,
             notificationEmail: rest.notificationEmail,
             priority: rest.priority,
-            crew: { create: crew.map(toCrewCreate) },
           },
+        });
+        if (count === 0) throw new ScheduledServiceLockedError();
+        await tx.scheduledServiceCrewMember.deleteMany({
+          where: { scheduledServiceId: existing.id },
+        });
+        if (crew.length > 0) {
+          await tx.scheduledServiceCrewMember.createMany({
+            data: crew.map((member) => ({
+              scheduledServiceId: existing.id,
+              ...toCrewCreate(member),
+            })),
+          });
+        }
+        return tx.scheduledService.findUniqueOrThrow({
+          where: { id: existing.id },
           include: FULL_INCLUDE,
         });
       }
@@ -210,8 +248,14 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
   }
 
   async deleteByExternalRequestId(externalRequestId: string): Promise<void> {
-    await this.prisma.scheduledService.deleteMany({
-      where: { externalRequestId },
+    await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.scheduledService.count({
+        where: { externalRequestId, status: { in: COMPLETED_STATUSES } },
+      });
+      if (locked > 0) throw new ScheduledServiceLockedError();
+      await tx.scheduledService.deleteMany({
+        where: { externalRequestId },
+      });
     });
   }
 
@@ -342,7 +386,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
       const { count } = await tx.scheduledService.updateMany({
         where: { id: input.id, status: 'RECOLECTANDO' },
         data: {
-          status: 'EJECUTADO',
+          status: input.status,
           completedAt: input.completedAt,
           completedByDriverId: input.driverId,
         },
@@ -367,6 +411,13 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     });
   }
 
+  async hasDisposalTripEntry(id: string): Promise<boolean> {
+    const count = await this.prisma.disposalTripEntry.count({
+      where: { scheduledServiceId: id },
+    });
+    return count > 0;
+  }
+
   async updatePriority(
     id: string,
     priority: ScheduledServicePriority,
@@ -386,14 +437,19 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     date: Date,
   ): Promise<ScheduledService[]> {
     const affected = await this.prisma.scheduledService.findMany({
-      where: { organizationId, vehicleId: fromVehicleId, serviceDate: date },
+      where: {
+        organizationId,
+        vehicleId: fromVehicleId,
+        serviceDate: date,
+        status: { notIn: COMPLETED_STATUSES },
+      },
       select: { id: true },
     });
     if (affected.length === 0) return [];
 
     const ids = affected.map((row) => row.id);
     await this.prisma.scheduledService.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, status: { notIn: COMPLETED_STATUSES } },
       data: { vehicleId: toVehicleId },
     });
     const rows = await this.prisma.scheduledService.findMany({

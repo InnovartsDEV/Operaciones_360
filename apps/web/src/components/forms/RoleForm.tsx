@@ -35,6 +35,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
     vehicleAssignment: 'Asignaciones de vehículos',
     fixedRoute: 'Rutas fijas',
     scheduledService: 'Servicios programados',
+    weighing: 'Pesaje en báscula',
     form: 'Formularios',
     formSubmission: 'Respuestas de formularios',
     reports: 'Reportes',
@@ -64,6 +65,8 @@ export const ACTION_LABELS: Record<string, string> = {
     updateStatus: 'Actualizar estado',
     updatePriority: 'Actualizar prioridad',
     recordResult: 'Registrar resultado',
+    registerEntry: 'Registrar ingreso',
+    registerExit: 'Registrar salida',
     publish: 'Publicar',
     manageFields: 'Gestionar campos',
 };

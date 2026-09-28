@@ -1,5 +1,6 @@
 import type { ScheduledServiceExecutionResult, ScheduledServiceSource, ScheduledServiceStatus } from './fixed-route';
 import type { OrganizationBranding } from './organization-branding';
+import type { DisposalTripStatus } from './disposal-trip';
 
 export type DriverDailyKpis = {
     date: string;
@@ -165,4 +166,31 @@ export type DriverServiceDetail = DriverServiceItem & {
     disposalSites: DriverDisposalSite[];
     fixedRouteId: string | null;
     fixedRouteName: string | null;
+    entryAt: string | null;
 };
+
+export type DriverDisposalVehicle = {
+    id: string;
+    plate: string;
+    name: string | null;
+};
+
+export type DriverDisposalTrip = {
+    id: string;
+    tripNumber: number;
+    status: DisposalTripStatus;
+    entryAt: string | null;
+    exitAt: string | null;
+};
+
+export type DriverDisposalStatus = 'GO_TO_DISPOSAL' | 'EN_PLANTA' | 'FINALIZADO';
+
+export type DriverDisposal =
+    | { status: 'NONE' }
+    | {
+          status: DriverDisposalStatus;
+          sites: DriverDisposalSite[];
+          vehicle: DriverDisposalVehicle | null;
+          trip: DriverDisposalTrip | null;
+          pendingServiceCount: number;
+      };

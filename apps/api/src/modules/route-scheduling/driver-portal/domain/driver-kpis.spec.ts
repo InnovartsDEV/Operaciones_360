@@ -82,6 +82,60 @@ describe('computeDriverDailyKpis', () => {
     expect(kpis.onTime).toBe(0);
   });
 
+  it('counts services pending scale entry as completed and on time', () => {
+    const kpis = computeDriverDailyKpis(
+      DATE,
+      [
+        makeService({
+          id: 'pending-entry',
+          status: 'PENDIENTE_INGRESO',
+          pickupTime: '08:00',
+          durationMinutes: 30,
+          completedAt: new Date(`${DATE}T13:20:00.000Z`),
+        }),
+        makeService({
+          id: 'executed',
+          status: 'EJECUTADO',
+          pickupTime: '08:00',
+          durationMinutes: 30,
+          completedAt: new Date(`${DATE}T13:25:00.000Z`),
+        }),
+        makeService({ id: 'collecting', status: 'RECOLECTANDO' }),
+      ],
+      new Map(),
+    );
+    expect(kpis).toMatchObject({
+      assigned: 3,
+      completed: 2,
+      onTime: 2,
+      compliancePct: 67,
+    });
+  });
+
+  it('includes stops pending scale entry in the traveled distance', () => {
+    const locations = new Map([
+      ['a', { lat: 4.6, lng: -74.08 }],
+      ['b', { lat: 4.7, lng: -74.08 }],
+    ]);
+    const kpis = computeDriverDailyKpis(
+      DATE,
+      [
+        makeService({
+          id: 'a',
+          status: 'EJECUTADO',
+          completedAt: new Date(`${DATE}T14:00:00.000Z`),
+        }),
+        makeService({
+          id: 'b',
+          status: 'PENDIENTE_INGRESO',
+          completedAt: new Date(`${DATE}T15:00:00.000Z`),
+        }),
+      ],
+      locations,
+    );
+    expect(kpis.kmTraveled).toBeCloseTo(11.1, 1);
+  });
+
   it('sums distance between completed stops in completion order', () => {
     const locations = new Map([
       ['a', { lat: 4.6, lng: -74.08 }],
@@ -125,6 +179,28 @@ describe('isCompletedOnTime', () => {
         ...service,
         completedAt: new Date('2026-09-25T05:01:00.000Z'),
       }),
+    ).toBe(false);
+  });
+
+  it('treats a service pending scale entry as completed', () => {
+    expect(
+      isCompletedOnTime(
+        makeService({
+          status: 'PENDIENTE_INGRESO',
+          completedAt: new Date('2026-09-24T20:00:00.000Z'),
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('never counts a service still being collected', () => {
+    expect(
+      isCompletedOnTime(
+        makeService({
+          status: 'RECOLECTANDO',
+          completedAt: new Date('2026-09-24T20:00:00.000Z'),
+        }),
+      ),
     ).toBe(false);
   });
 });

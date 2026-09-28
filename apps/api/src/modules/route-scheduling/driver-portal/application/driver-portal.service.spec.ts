@@ -4,7 +4,9 @@ import type { ScheduledServiceStatus, StartRoute } from '@repo/shared';
 import {
   DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE,
   DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
+  DRIVER_SERVICE_STALE_STATUS_MESSAGE,
   WASTE_REQUEST_CATALOG_CODES,
+  driverAdvanceServiceSchema,
   startRouteSchema,
 } from '@repo/shared';
 import type { FixedRoute } from '../../fixed-routes/domain/entities/fixed-route.entity';
@@ -140,7 +142,7 @@ function makeRepo(initial: ScheduledService[]) {
     completeWithResult: jest.fn((input: CompleteWithResultInput) => {
       const row = store.get(input.id);
       if (!row || row.status !== 'RECOLECTANDO') return Promise.resolve(null);
-      row.status = 'EJECUTADO';
+      row.status = input.status;
       row.completedAt = input.completedAt;
       row.completedByDriverId = input.driverId;
       row.result = {
@@ -167,6 +169,7 @@ type BuildOptions = {
   routes?: FixedRoute[];
   vehicles?: Vehicle[];
   departures?: RouteDeparture[];
+  weighingEnabled?: boolean;
 };
 
 function makeDepartures(
@@ -242,7 +245,16 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     vehicle: {
       findMany: jest.fn().mockResolvedValue([{ id: 'v-1', plate: 'ABC123' }]),
       findUnique: jest.fn().mockResolvedValue({ plate: 'ABC123' }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 'v-1', plate: 'ABC123', name: 'Camión 1' }),
     },
+    disposalTripEntry: { findFirst: jest.fn().mockResolvedValue(null) },
+    disposalTrip: { findFirst: jest.fn().mockResolvedValue(null) },
+    disposalSite: { findMany: jest.fn().mockResolvedValue([]) },
+  };
+  const weighingSettings = {
+    isEnabled: jest.fn().mockResolvedValue(options.weighingEnabled ?? false),
   };
   const service = new DriverPortalService(
     prisma as never,
@@ -261,9 +273,11 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     fileStorage as never,
     departures,
     vehicleDocuments,
+    weighingSettings as never,
   );
   return {
     service,
+    weighingSettings,
     repo,
     store,
     departures,
@@ -372,6 +386,33 @@ describe('DriverPortalService stages', () => {
     expect(store.get('s-1')?.status).toBe('EJECUTADO');
   });
 
+  it('never advances a service pending scale entry', async () => {
+    const { service, repo, store } = build([
+      makeService({ status: 'PENDIENTE_INGRESO', completedAt: new Date() }),
+    ]);
+    expect(
+      driverAdvanceServiceSchema.safeParse({ from: 'PENDIENTE_INGRESO' })
+        .success,
+    ).toBe(true);
+
+    await expect(
+      service.advanceService('u', 's-1', { from: 'PENDIENTE_INGRESO' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(store.get('s-1')?.status).toBe('PENDIENTE_INGRESO');
+    expect(repo.advanceStatus).not.toHaveBeenCalled();
+  });
+
+  it('reports a stale status when the service is already pending scale entry', async () => {
+    const { service, repo } = build([
+      makeService({ status: 'PENDIENTE_INGRESO', completedAt: new Date() }),
+    ]);
+
+    await expect(
+      service.advanceService('u', 's-1', { from: 'RECOLECTANDO' }),
+    ).rejects.toThrow(DRIVER_SERVICE_STALE_STATUS_MESSAGE);
+    expect(repo.advanceStatus).not.toHaveBeenCalled();
+  });
+
   it('rejects starting the route while another service is active', async () => {
     const { service, store } = build([
       makeService({ id: 's-1', status: 'CONFIRMADO' }),
@@ -384,6 +425,16 @@ describe('DriverPortalService stages', () => {
   });
 
   describe('recordCollection', () => {
+    it('rejects recording again a service pending scale entry', async () => {
+      const { service, repo } = build([
+        makeService({ status: 'PENDIENTE_INGRESO', completedAt: new Date() }),
+      ]);
+      await expect(
+        service.recordCollection('u', 's-1', validInput, photo),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repo.completeWithResult).not.toHaveBeenCalled();
+    });
+
     it('rejects outside RECOLECTANDO', async () => {
       const { service } = build([makeService({ status: 'EN_RUTA' })]);
       await expect(
@@ -638,6 +689,83 @@ describe('DriverPortalService stages', () => {
     });
   });
 
+  describe('recordCollection with scale weighing', () => {
+    it('leaves the service pending scale entry when the organization weighs at the scale', async () => {
+      const { service, repo, store } = build(
+        [makeService({ status: 'RECOLECTANDO' })],
+        { weighingEnabled: true },
+      );
+
+      const detail = await service.recordCollection(
+        'u',
+        's-1',
+        validInput,
+        photo,
+      );
+
+      expect(repo.completeWithResult).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'PENDIENTE_INGRESO',
+          driverId: DRIVER.id,
+        }),
+      );
+      expect(detail.status).toBe('PENDIENTE_INGRESO');
+      expect(detail.completedAt).not.toBeNull();
+      expect(detail.entryAt).toBeNull();
+      expect(store.get('s-1')?.completedByDriverId).toBe(DRIVER.id);
+    });
+
+    it('completes the service directly when the organization does not weigh at the scale', async () => {
+      const { service, repo } = build(
+        [makeService({ status: 'RECOLECTANDO' })],
+        { weighingEnabled: false },
+      );
+
+      const detail = await service.recordCollection(
+        'u',
+        's-1',
+        validInput,
+        photo,
+      );
+
+      expect(repo.completeWithResult).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'EJECUTADO' }),
+      );
+      expect(detail.status).toBe('EJECUTADO');
+    });
+  });
+
+  describe('getServiceDetail entryAt', () => {
+    it('returns the scale entry time of the trip for a service executed at the scale', async () => {
+      const entryAt = new Date('2026-09-28T17:30:00.000Z');
+      const { service, prisma } = build([
+        makeService({ status: 'EJECUTADO', completedAt: new Date() }),
+      ]);
+      prisma.disposalTripEntry.findFirst.mockResolvedValueOnce({
+        trip: { entryAt },
+      });
+
+      const detail = await service.getServiceDetail('u', 's-1');
+
+      expect(prisma.disposalTripEntry.findFirst).toHaveBeenCalledWith({
+        where: { organizationId: ORG, scheduledServiceId: 's-1' },
+        select: { trip: { select: { entryAt: true } } },
+      });
+      expect(detail.entryAt).toBe(entryAt.toISOString());
+    });
+
+    it('does not look for a scale entry while the service is pending', async () => {
+      const { service, prisma } = build([
+        makeService({ status: 'PENDIENTE_INGRESO', completedAt: new Date() }),
+      ]);
+
+      const detail = await service.getServiceDetail('u', 's-1');
+
+      expect(detail.entryAt).toBeNull();
+      expect(prisma.disposalTripEntry.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
   it('returns 404 for a service owned by someone else', async () => {
     const { service } = build([makeService({ driverId: 'other-driver' })]);
     await expect(
@@ -751,6 +879,172 @@ const startInput: StartRoute = {
   lat: 4.65,
   lng: -74.05,
 };
+
+describe('DriverPortalService.getProfile', () => {
+  it('counts services pending scale entry as completed in the daily KPIs', async () => {
+    const completedAt = new Date();
+    const { service, prisma } = build([
+      makeService({ id: 's-1', status: 'PENDIENTE_INGRESO', completedAt }),
+      makeService({ id: 's-2', status: 'EJECUTADO', completedAt }),
+      makeService({ id: 's-3', status: 'RECOLECTANDO' }),
+    ]);
+    Object.assign(prisma, {
+      organization: { findUnique: jest.fn().mockResolvedValue(null) },
+    });
+    const locateServices = jest.fn().mockResolvedValue({ candidates: [] });
+    Object.assign(service['plannedRouteService'], { locateServices });
+
+    const profile = await service.getProfile('u');
+
+    expect(profile.kpis).toMatchObject({ assigned: 3, completed: 2 });
+    expect(locateServices).toHaveBeenCalledWith(ORG, [
+      expect.objectContaining({ id: 's-1' }),
+      expect.objectContaining({ id: 's-2' }),
+    ]);
+  });
+});
+
+describe('DriverPortalService.getDisposal', () => {
+  const SITE = {
+    id: 'site-1',
+    name: 'Parque Ambiental',
+    address: 'Km 5',
+    schedule: '6:00 - 18:00',
+    lat: 4.6,
+    lng: -74.1,
+  };
+
+  it('returns NONE when the organization does not weigh at the scale', async () => {
+    const { service, materializeForDate } = build([
+      makeService({ status: 'PENDIENTE_INGRESO', completedAt: new Date() }),
+    ]);
+
+    await expect(service.getDisposal('u')).resolves.toEqual({
+      status: 'NONE',
+    });
+    expect(materializeForDate).not.toHaveBeenCalled();
+  });
+
+  it('returns NONE while the driver still has open services today', async () => {
+    const { service } = build(
+      [
+        makeService({
+          id: 's-1',
+          status: 'PENDIENTE_INGRESO',
+          completedAt: new Date(),
+        }),
+        makeService({ id: 's-2', status: 'CONFIRMADO' }),
+      ],
+      { weighingEnabled: true },
+    );
+
+    await expect(service.getDisposal('u')).resolves.toEqual({
+      status: 'NONE',
+    });
+  });
+
+  it('tells the driver to go to the disposal sites once every service is pending scale entry', async () => {
+    const { service, prisma } = build(
+      [
+        makeService({
+          id: 's-1',
+          status: 'PENDIENTE_INGRESO',
+          fixedRouteId: 'route-1',
+          completedAt: new Date('2026-09-28T13:00:00.000Z'),
+        }),
+        makeService({
+          id: 's-2',
+          status: 'PENDIENTE_INGRESO',
+          completedAt: new Date('2026-09-28T14:00:00.000Z'),
+        }),
+      ],
+      {
+        weighingEnabled: true,
+        routes: [makeRoute({ disposalSiteId: SITE.id })],
+      },
+    );
+    prisma.disposalSite.findMany.mockResolvedValue([SITE]);
+    prisma.disposalTrip.findFirst.mockResolvedValueOnce({
+      id: 'trip-1',
+      tripNumber: 1,
+      status: 'PENDIENTE_INGRESO',
+      entryAt: null,
+      exitAt: null,
+      vehicleId: 'v-1',
+      disposalSiteId: null,
+    });
+
+    const disposal = await service.getDisposal('u');
+
+    expect(disposal).toEqual({
+      status: 'GO_TO_DISPOSAL',
+      sites: [SITE],
+      vehicle: { id: 'v-1', plate: 'ABC123', name: 'Camión 1' },
+      trip: {
+        id: 'trip-1',
+        tripNumber: 1,
+        status: 'PENDIENTE_INGRESO',
+        entryAt: null,
+        exitAt: null,
+      },
+      pendingServiceCount: 2,
+    });
+    expect(prisma.disposalTrip.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId: ORG,
+          vehicleId: 'v-1',
+          status: 'PENDIENTE_INGRESO',
+        },
+      }),
+    );
+  });
+
+  it('reports the trip in plant without the instruction to go', async () => {
+    const entryAt = new Date('2026-09-28T16:00:00.000Z');
+    const { service, prisma } = build(
+      [makeService({ status: 'EJECUTADO', completedAt: new Date() })],
+      { weighingEnabled: true },
+    );
+    prisma.disposalSite.findMany.mockResolvedValue([SITE]);
+    prisma.disposalTrip.findFirst.mockResolvedValueOnce({
+      id: 'trip-1',
+      tripNumber: 1,
+      status: 'EN_PLANTA',
+      entryAt,
+      exitAt: null,
+      vehicleId: 'v-1',
+      disposalSiteId: SITE.id,
+    });
+
+    const disposal = await service.getDisposal('u');
+
+    expect(disposal).toMatchObject({
+      status: 'EN_PLANTA',
+      sites: [SITE],
+      trip: { status: 'EN_PLANTA', entryAt: entryAt.toISOString() },
+      pendingServiceCount: 0,
+    });
+    expect(prisma.disposalTrip.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          entries: { some: { scheduledServiceId: { in: ['s-1'] } } },
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('returns NONE for executed services that never went through the scale', async () => {
+    const { service } = build(
+      [makeService({ status: 'EJECUTADO', completedAt: new Date() })],
+      { weighingEnabled: true },
+    );
+
+    await expect(service.getDisposal('u')).resolves.toEqual({
+      status: 'NONE',
+    });
+  });
+});
 
 describe('DriverPortalService.getMeasurementUnits', () => {
   it('returns the organization measurement-unit catalog', async () => {

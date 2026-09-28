@@ -19,11 +19,17 @@ export interface ScheduledServiceToUpsert {
   serviceDate: Date;
 }
 
+export type CollectionCompletionStatus = Extract<
+  ScheduledServiceStatus,
+  'PENDIENTE_INGRESO' | 'EJECUTADO'
+>;
+
 export interface CompleteWithResultInput {
   id: string;
   organizationId: string;
   driverId: string;
   userId: string;
+  status: CollectionCompletionStatus;
   completedAt: Date;
   manifestNumber: string;
   photoStoragePath: string;
@@ -58,6 +64,14 @@ export interface AdHocScheduledServiceToUpsert {
   crew: CrewMemberInput[];
 }
 
+export class ScheduledServiceLockedError extends Error {
+  constructor() {
+    super(
+      'El servicio ya tiene la recolección registrada y no se puede modificar ni eliminar.',
+    );
+  }
+}
+
 export interface ScheduledServiceRepositoryPort {
   findByDate(organizationId: string, date: Date): Promise<ScheduledService[]>;
   findByVehicleAndDate(
@@ -67,6 +81,10 @@ export interface ScheduledServiceRepositoryPort {
   ): Promise<ScheduledService[]>;
   upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService>;
   deleteByStopAndDate(fixedRouteStopId: string, date: Date): Promise<void>;
+  hasCompletedForStopAndDate(
+    fixedRouteStopId: string,
+    date: Date,
+  ): Promise<boolean>;
   upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService>;
   deleteByExternalRequestId(externalRequestId: string): Promise<void>;
   findByExternalRequestId(
@@ -101,6 +119,7 @@ export interface ScheduledServiceRepositoryPort {
   completeWithResult(
     input: CompleteWithResultInput,
   ): Promise<ScheduledService | null>;
+  hasDisposalTripEntry(id: string): Promise<boolean>;
   updatePriority(
     id: string,
     priority: ScheduledServicePriority,

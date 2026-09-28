@@ -8,10 +8,12 @@ import {
     distanceTo,
     driverTodayQueryOptions,
     splitTodayServices,
+    useDriverDisposal,
     useDriverPosition,
 } from '../../lib/driver-portal';
 import { ApiError } from '../../lib/api-client';
 import { DriverServiceCard } from '../../components/driver-portal/DriverServiceCard';
+import { DriverDisposalBanner } from '../../components/driver-portal/DriverDisposalBanner';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Skeleton } from '../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../components/pwa/OfflineOrSkeleton';
@@ -39,6 +41,7 @@ function useScheduleReceivedToast(services: DriverServiceItem[] | undefined) {
 function DriverTodayPage() {
     const { data: services, isPending, error } = useQuery(driverTodayQueryOptions());
     const position = useDriverPosition();
+    const { data: disposal } = useDriverDisposal();
     useScheduleReceivedToast(services);
 
     const { next, upcoming, completed } = splitTodayServices(services ?? []);
@@ -71,6 +74,8 @@ function DriverTodayPage() {
                     </div>
                 </OfflineOrSkeleton>
             )}
+
+            {disposal && disposal.status !== 'NONE' && <DriverDisposalBanner disposal={disposal} />}
 
             {services && services.length === 0 && (
                 <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-12 text-center">

@@ -1,4 +1,8 @@
-import type { DriverDailyKpis, ScheduledServiceStatus } from '@repo/shared';
+import {
+  isScheduledServiceCompleted,
+  type DriverDailyKpis,
+  type ScheduledServiceStatus,
+} from '@repo/shared';
 import { getBogotaDateParts } from '../../../../common/date/bogota-date';
 
 const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -32,7 +36,8 @@ export function serviceDeadline(service: KpiService): Date {
 }
 
 export function isCompletedOnTime(service: KpiService): boolean {
-  if (service.status !== 'EJECUTADO' || !service.completedAt) return false;
+  if (!isScheduledServiceCompleted(service.status) || !service.completedAt)
+    return false;
   return service.completedAt.getTime() <= serviceDeadline(service).getTime();
 }
 
@@ -52,8 +57,8 @@ export function computeDriverDailyKpis(
   locations: Map<string, Coordinates>,
 ): DriverDailyKpis {
   const assignedServices = services.filter((s) => s.status !== 'CANCELADO');
-  const completedServices = assignedServices.filter(
-    (s) => s.status === 'EJECUTADO',
+  const completedServices = assignedServices.filter((s) =>
+    isScheduledServiceCompleted(s.status),
   );
   const onTime = completedServices.filter(isCompletedOnTime).length;
   const assigned = assignedServices.length;

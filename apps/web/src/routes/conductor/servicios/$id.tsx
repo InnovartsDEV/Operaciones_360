@@ -159,6 +159,16 @@ function DriverServiceDetailPage() {
                         </Alert>
                     )}
 
+                    {service.status === 'PENDIENTE_INGRESO' && (
+                        <Alert>
+                            <Info />
+                            <AlertDescription>
+                                La recolección quedó registrada. El servicio queda pendiente de ingreso a báscula en
+                                el sitio de disposición final.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
                     {nextAction?.action === 'start-route' && (
                         <section
                             aria-label="Inicio de la ruta"

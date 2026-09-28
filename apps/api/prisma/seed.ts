@@ -8,6 +8,7 @@ import { createAuth } from '../src/lib/Auth';
 import {
   CUANDO,
   CUANDO_OPTIONS,
+  DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
   DOCUMENT_CATALOG_CODES,
   DONDE_SE_VE_OPTIONS,
   type SelectOption,
@@ -115,6 +116,13 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
   {
     code: 'FRECUENCIA_RECOLECCION',
     name: 'Frecuencia de Recolección',
+    attributeDefinitions: [],
+  },
+  {
+    code: DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
+    name: 'Origen del Residuo',
+    description:
+      'Corriente u origen del residuo que el operador de báscula registra por cliente y residuo al ingreso al sitio de disposición.',
     attributeDefinitions: [],
   },
   {
@@ -228,6 +236,16 @@ const TIPO_DOCUMENTO_DEFAULTS = [
   { code: 'CE', name: 'Cédula de extranjería' },
   { code: 'PP', name: 'Pasaporte' },
   { code: 'TI', name: 'Tarjeta de identidad' },
+];
+
+const ORIGEN_RESIDUO_DEFAULTS = [
+  { code: 'INDUSTRIAL', name: 'Industrial' },
+  { code: 'HOSPITALARIO', name: 'Hospitalario y similar' },
+  { code: 'COMERCIAL', name: 'Comercial' },
+  { code: 'INSTITUCIONAL', name: 'Institucional' },
+  { code: 'DOMICILIARIO', name: 'Domiciliario' },
+  { code: 'AGROPECUARIO', name: 'Agropecuario' },
+  { code: 'CONSTRUCCION_DEMOLICION', name: 'Construcción y demolición' },
 ];
 
 const noopMailer: MailPort = {
@@ -391,6 +409,11 @@ async function main() {
     'TIPO_RESIDUO',
     TIPO_RESIDUO_DEFAULTS,
     'Tipo de residuo',
+  );
+  await seedOrgParameters(
+    DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
+    ORIGEN_RESIDUO_DEFAULTS,
+    'Origen del residuo',
   );
 
   await prisma.$disconnect();

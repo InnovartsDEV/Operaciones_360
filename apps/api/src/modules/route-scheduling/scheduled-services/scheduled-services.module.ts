@@ -4,6 +4,7 @@ import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { AvailabilityModule } from '../availability/availability.module';
 import { FleetsModule } from '../fleets/fleets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
 import { ScheduledServicesService } from './application/scheduled-services.service';
 import { UpcomingServiceAlertsService } from './application/upcoming-service-alerts.service';
 import { ScheduledServicesController } from './infrastructure/http/scheduled-services.controller';
@@ -15,6 +16,7 @@ import { ScheduledServicesController } from './infrastructure/http/scheduled-ser
     AvailabilityModule,
     FleetsModule,
     NotificationsModule,
+    WeighingSettingsModule,
   ],
   controllers: [ScheduledServicesController],
   providers: [ScheduledServicesService, UpcomingServiceAlertsService],

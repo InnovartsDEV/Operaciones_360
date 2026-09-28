@@ -352,6 +352,7 @@ model DisposalSite {
   wasteTypes    DisposalSiteWasteType[]
   wasteRequests WasteRequestItem[]
   fixedRoutes   FixedRoute[]
+  disposalTrips DisposalTrip[]
 
   @@index([organizationId])
   @@map("disposal_sites")
@@ -370,6 +371,9 @@ model Scale {
 
   disposalSiteId String       @map("disposal_site_id") @db.Uuid
   disposalSite   DisposalSite @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  entryDisposalTrips DisposalTrip[] @relation("DisposalTripEntryScale")
+  exitDisposalTrips  DisposalTrip[] @relation("DisposalTripExitScale")
 
   @@index([organizationId])
   @@index([disposalSiteId])
@@ -900,6 +904,7 @@ model Vehicle {
   wasteRequests    WasteRequest[]
   vehicleAssigneds VehicleAssigned[]
   routeDepartures  RouteDeparture[]
+  disposalTrips    DisposalTrip[]
 
   @@index([organizationId])
   @@map("vehicles")
@@ -1017,6 +1022,7 @@ enum ScheduledServiceStatus {
   CONFIRMADO
   EN_RUTA
   RECOLECTANDO
+  PENDIENTE_INGRESO
   EJECUTADO
   CANCELADO
 }
@@ -1074,9 +1080,10 @@ model ScheduledService {
 
   createdAt DateTime @default(now()) @map("created_at")
 
-  wasteRequests WasteRequest[]
-  result        ScheduledServiceResult?
-  crew          ScheduledServiceCrewMember[]
+  wasteRequests       WasteRequest[]
+  result              ScheduledServiceResult?
+  crew                ScheduledServiceCrewMember[]
+  disposalTripEntries DisposalTripEntry[]
 
   @@unique([fixedRouteStopId, serviceDate])
   @@index([organizationId])
@@ -1146,6 +1153,73 @@ model ScheduledServiceDischarge {
   @@map("scheduled_service_discharges")
 }
 
+enum DisposalTripStatus {
+  PENDIENTE_INGRESO
+  EN_PLANTA
+  FINALIZADO
+}
+
+model DisposalTrip {
+  id              String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId  String             @map("organization_id")
+  vehicleId       String             @map("vehicle_id") @db.Uuid
+  vehicle         Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  plate           String             @map("plate")
+  driverId        String?            @map("driver_id") @db.Uuid
+  driver          Drivers?           @relation(fields: [driverId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  disposalSiteId  String?            @map("disposal_site_id") @db.Uuid
+  disposalSite    DisposalSite?      @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  serviceDate     DateTime           @map("service_date") @db.Date
+  tripNumber      Int                @map("trip_number")
+  status          DisposalTripStatus @default(PENDIENTE_INGRESO) @map("status")
+  entryScaleId    String?            @map("entry_scale_id") @db.Uuid
+  entryScale      Scale?             @relation("DisposalTripEntryScale", fields: [entryScaleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  entryWeight     Decimal?           @map("entry_weight") @db.Decimal(12, 2)
+  entryAt         DateTime?          @map("entry_at")
+  entryByMemberId String?            @map("entry_by_member_id")
+  exitScaleId     String?            @map("exit_scale_id") @db.Uuid
+  exitScale       Scale?             @relation("DisposalTripExitScale", fields: [exitScaleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  exitWeight      Decimal?           @map("exit_weight") @db.Decimal(12, 2)
+  exitAt          DateTime?          @map("exit_at")
+  exitByMemberId  String?            @map("exit_by_member_id")
+  netWeight       Decimal?           @map("net_weight") @db.Decimal(12, 2)
+  observations    String?            @map("observations")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  entries DisposalTripEntry[]
+
+  @@unique([organizationId, vehicleId], where: raw("status IN ('PENDIENTE_INGRESO', 'EN_PLANTA')"), map: "disposal_trips_open_vehicle_key")
+  @@unique([organizationId, vehicleId, serviceDate, tripNumber])
+  @@index([organizationId, serviceDate])
+  @@index([organizationId, status])
+  @@index([vehicleId])
+  @@index([driverId])
+  @@index([disposalSiteId])
+  @@map("disposal_trips")
+}
+
+model DisposalTripEntry {
+  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId     String           @map("organization_id")
+  tripId             String           @map("trip_id") @db.Uuid
+  trip               DisposalTrip     @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  scheduledServiceId String           @map("scheduled_service_id") @db.Uuid
+  scheduledService   ScheduledService @relation(fields: [scheduledServiceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  clientId           String?          @map("client_id")
+  generatorName      String           @map("generator_name")
+  generatorDocument  String?          @map("generator_document")
+  wasteTypeId        String           @map("waste_type_id")
+  originId           String           @map("origin_id")
+  treatmentId        String           @map("treatment_id")
+  createdAt          DateTime         @default(now()) @map("created_at")
+
+  @@unique([scheduledServiceId, wasteTypeId])
+  @@index([tripId])
+  @@index([organizationId])
+  @@map("disposal_trip_entries")
+}
+
 model Drivers {
   id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String    @map("organization_id")
@@ -1169,6 +1243,7 @@ model Drivers {
   fixedRoutes           FixedRoute[]
   scheduledServices     ScheduledService[]
   routeDepartures       RouteDeparture[]
+  disposalTrips         DisposalTrip[]
 
   @@unique([organizationId, userId])
   @@index([organizationId])

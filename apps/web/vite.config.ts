@@ -60,9 +60,9 @@ export default defineConfig(() => ({
           '**/{login,register,reset,forgot,verify,accept}-*.js',
           '**/{waste-requests,waste,forms,portal,solicitud}*.js',
           '**/{clients,members,areas,roles,zones,users,audit,parameters,parameter}-*.js',
-          '**/{tariffs,treatments,scales,reports,branding,organizations,system}-*.js',
+          '**/{tariffs,treatments,scales,weighing,reports,branding,organizations,system}-*.js',
           '**/{settings.security,transportation,disposal}*.js',
-          '**/{WasteRequest,Form,Tariff,Treatment,Scale,DisposalSite,Pickup,Portal,CurrencyInput}*.js',
+          '**/{WasteRequest,Form,Tariff,Treatment,Scale,Weighing,DisposalSite,Pickup,Portal,CurrencyInput}*.js',
         ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         manifestTransforms: [

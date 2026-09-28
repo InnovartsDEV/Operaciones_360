@@ -8,4 +8,14 @@ export interface ClientDirectoryPort {
   findClientName(clientId: string): Promise<string | null>;
   /** Carga por lotes, para evitar N+1 al etiquetar servicios. */
   findClientNames(clientIds: string[]): Promise<Record<string, string>>;
+  findOrganizationClients(
+    organizationId: string,
+    clientIds: string[],
+  ): Promise<Record<string, DirectoryClient>>;
 }
+
+export type DirectoryClient = {
+  id: string;
+  name: string;
+  documentNumber: string | null;
+};

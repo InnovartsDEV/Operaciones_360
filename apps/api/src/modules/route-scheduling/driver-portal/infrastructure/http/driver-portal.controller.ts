@@ -37,6 +37,11 @@ export class DriverPortalController {
     return this.service.getTodayServices(session.user.id);
   }
 
+  @Get('disposal')
+  disposal(@Session() session: UserSession) {
+    return this.service.getDisposal(session.user.id);
+  }
+
   @Get('routes')
   routes(@Session() session: UserSession) {
     return this.service.getRoutes(session.user.id);

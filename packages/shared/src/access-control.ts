@@ -20,6 +20,7 @@ export const customStatement = {
     vehicleAssignment: ['create', 'update', 'delete', 'toggleActive'],
     fixedRoute: ['create', 'read', 'update', 'delete', 'toggleActive', 'exclude', 'reassignVehicle'],
     scheduledService: ['create', 'read', 'delete', 'updateStatus', 'updatePriority', 'recordResult'],
+    weighing: ['read', 'registerEntry', 'registerExit'],
     form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
     formSubmission: ['create', 'read'],
     reports: ['read'],
@@ -47,6 +48,7 @@ export const adminPermissions = {
     vehicleAssignment: ['create', 'update', 'delete', 'toggleActive'],
     fixedRoute: ['create', 'read', 'update', 'delete', 'toggleActive', 'exclude', 'reassignVehicle'],
     scheduledService: ['create', 'read', 'delete', 'updateStatus', 'updatePriority', 'recordResult'],
+    weighing: ['read', 'registerEntry', 'registerExit'],
     form: ['create', 'update', 'delete', 'toggleActive', 'publish', 'manageFields'],
     formSubmission: ['create', 'read'],
     reports: ['read'],
@@ -92,4 +94,9 @@ export const comercialPermissions = {
     formSubmission: ['create', 'read'],
     reports: ['read'],
     notification: ['read'],
+} as const;
+
+export const basculaPermissions = {
+    weighing: ['read', 'registerEntry', 'registerExit'],
+    treatment: ['read'],
 } as const;

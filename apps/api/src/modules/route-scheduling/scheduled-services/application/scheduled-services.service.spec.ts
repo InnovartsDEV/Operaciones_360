@@ -8,7 +8,10 @@ import type { VehiclesService } from '../../vehicles/application/vehicles.servic
 import type { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
 import type { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
 import type { DriversService } from '../../fleets/drivers/application/drivers.service';
-import type { ScheduledServiceRepositoryPort } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import {
+  ScheduledServiceLockedError,
+  type ScheduledServiceRepositoryPort,
+} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import type {
   RecordScheduledServiceResultInput,
   ScheduledServiceResultRepositoryPort,
@@ -16,6 +19,7 @@ import type {
 import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
 import type { SchedulingNotificationPort } from '../../domain/ports/scheduling-notification.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
+import type { WeighingSettingsService } from '../../weighing-settings/application/weighing-settings.service';
 
 function makeService(overrides: {
   findOne?: jest.Mock;
@@ -29,8 +33,11 @@ function makeService(overrides: {
   notifyUrgentServiceToCrew?: jest.Mock;
   notificationPort?: SchedulingNotificationPort | undefined;
   updatePriority?: jest.Mock;
+  updateStatus?: jest.Mock;
   recordResultUpsert?: jest.Mock;
   notify?: jest.Mock;
+  hasDisposalTripEntry?: jest.Mock;
+  weighingEnabled?: boolean;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -72,6 +79,21 @@ function makeService(overrides: {
         sourceType: 'AD_HOC',
       }),
     deleteById: overrides.deleteById ?? jest.fn().mockResolvedValue(undefined),
+    hasDisposalTripEntry:
+      overrides.hasDisposalTripEntry ?? jest.fn().mockResolvedValue(false),
+    updateStatus:
+      overrides.updateStatus ??
+      jest
+        .fn()
+        .mockImplementation(
+          (id: string, status: string, completedAt: Date | null) =>
+            Promise.resolve({
+              id,
+              organizationId: 'org-1',
+              status,
+              completedAt,
+            }),
+        ),
     updatePriority:
       overrides.updatePriority ??
       jest.fn().mockImplementation((id: string, priority: string) =>
@@ -125,6 +147,9 @@ function makeService(overrides: {
         recipients: [],
       }),
   } as unknown as AssignmentNotificationsService;
+  const weighingSettings = {
+    isEnabled: jest.fn().mockResolvedValue(overrides.weighingEnabled ?? false),
+  } as unknown as WeighingSettingsService;
 
   return new ScheduledServicesService(
     vehiclesService,
@@ -135,6 +160,7 @@ function makeService(overrides: {
     scheduledServiceResultRepository,
     clientDirectoryPort,
     assignmentNotifications,
+    weighingSettings,
     notificationPort,
   );
 }
@@ -207,6 +233,19 @@ describe('ScheduledServicesService', () => {
       crew: [],
     });
     expect(result.service.id).toBe('ss-1');
+  });
+
+  it('throws ConflictException and does not notify when the service was already collected', async () => {
+    const upsertAdHoc = jest
+      .fn()
+      .mockRejectedValue(new ScheduledServiceLockedError());
+    const notify = jest.fn();
+    const service = makeService({ upsertAdHoc, notify });
+
+    await expect(service.scheduleAdHoc(baseInput)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(notify).not.toHaveBeenCalled();
   });
 
   describe('crew notification on priority', () => {
@@ -489,5 +528,186 @@ describe('ScheduledServicesService', () => {
         BadRequestException,
       );
     });
+
+    it.each(['PENDIENTE_INGRESO', 'EJECUTADO'])(
+      'throws ConflictException and keeps the service when it is %s',
+      async (status) => {
+        const findById = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: 'org-1',
+          sourceType: 'AD_HOC',
+          status,
+        });
+        const deleteById = jest.fn();
+        const service = makeService({ findById, deleteById });
+
+        await expect(
+          service.cancelAdHoc('ss-1', 'org-1'),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(deleteById).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('updateStatus', () => {
+    it('throws NotFoundException when the service belongs to another organization', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-2',
+        status: 'PROGRAMADO',
+      });
+      const service = makeService({ findById });
+
+      await expect(
+        service.updateStatus('ss-1', 'org-1', 'EJECUTADO'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('marks the service as executed with a completion date', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-1',
+        status: 'PROGRAMADO',
+        completedAt: null,
+      });
+      const updateStatus = jest.fn().mockResolvedValue({ id: 'ss-1' });
+      const service = makeService({ findById, updateStatus });
+
+      await service.updateStatus('ss-1', 'org-1', 'EJECUTADO');
+
+      expect(updateStatus).toHaveBeenCalledWith(
+        'ss-1',
+        'EJECUTADO',
+        expect.any(Date),
+      );
+    });
+
+    it('rejects PENDIENTE_INGRESO as a manual target status', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-1',
+        status: 'RECOLECTANDO',
+      });
+      const updateStatus = jest.fn();
+      const service = makeService({ findById, updateStatus });
+
+      await expect(
+        service.updateStatus('ss-1', 'org-1', 'PENDIENTE_INGRESO'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(updateStatus).not.toHaveBeenCalled();
+    });
+
+    it.each(['PROGRAMADO', 'EJECUTADO', 'CANCELADO'] as const)(
+      'rejects moving a service pending scale entry to %s',
+      async (status) => {
+        const findById = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: 'org-1',
+          status: 'PENDIENTE_INGRESO',
+          completedAt: new Date(),
+        });
+        const updateStatus = jest.fn();
+        const service = makeService({ findById, updateStatus });
+
+        await expect(
+          service.updateStatus('ss-1', 'org-1', status),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(updateStatus).not.toHaveBeenCalled();
+      },
+    );
+    it.each(['EN_RUTA', 'RECOLECTANDO'] as const)(
+      'rejects a manual EJECUTADO from %s when scale weighing is enabled',
+      async (current) => {
+        const findById = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: 'org-1',
+          status: current,
+          completedAt: null,
+        });
+        const updateStatus = jest.fn();
+        const service = makeService({
+          findById,
+          updateStatus,
+          weighingEnabled: true,
+        });
+
+        await expect(
+          service.updateStatus('ss-1', 'org-1', 'EJECUTADO'),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(updateStatus).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['PROGRAMADO', 'CONFIRMADO'] as const)(
+      'allows a manual EJECUTADO from %s when scale weighing is enabled',
+      async (current) => {
+        const findById = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: 'org-1',
+          status: current,
+          completedAt: null,
+        });
+        const updateStatus = jest.fn().mockResolvedValue({ id: 'ss-1' });
+        const service = makeService({
+          findById,
+          updateStatus,
+          weighingEnabled: true,
+        });
+
+        await service.updateStatus('ss-1', 'org-1', 'EJECUTADO');
+
+        expect(updateStatus).toHaveBeenCalledWith(
+          'ss-1',
+          'EJECUTADO',
+          expect.any(Date),
+        );
+      },
+    );
+
+    it('keeps the manual EJECUTADO from RECOLECTANDO when scale weighing is disabled', async () => {
+      const findById = jest.fn().mockResolvedValue({
+        id: 'ss-1',
+        organizationId: 'org-1',
+        status: 'RECOLECTANDO',
+        completedAt: null,
+      });
+      const updateStatus = jest.fn().mockResolvedValue({ id: 'ss-1' });
+      const service = makeService({
+        findById,
+        updateStatus,
+        weighingEnabled: false,
+      });
+
+      await service.updateStatus('ss-1', 'org-1', 'EJECUTADO');
+
+      expect(updateStatus).toHaveBeenCalledWith(
+        'ss-1',
+        'EJECUTADO',
+        expect.any(Date),
+      );
+    });
+
+    it.each(['PROGRAMADO', 'CANCELADO', 'EN_RUTA'] as const)(
+      'rejects moving a service that already entered the scale to %s',
+      async (status) => {
+        const findById = jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: 'org-1',
+          status: 'EJECUTADO',
+          completedAt: new Date(),
+        });
+        const updateStatus = jest.fn();
+        const service = makeService({
+          findById,
+          updateStatus,
+          hasDisposalTripEntry: jest.fn().mockResolvedValue(true),
+        });
+
+        await expect(
+          service.updateStatus('ss-1', 'org-1', status),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(updateStatus).not.toHaveBeenCalled();
+      },
+    );
   });
 });

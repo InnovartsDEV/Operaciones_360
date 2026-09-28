@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { DriverRouteDetail } from '@repo/shared';
+import { isScheduledServiceCompleted, type DriverRouteDetail } from '@repo/shared';
 import { CheckCircle2, Factory } from 'lucide-react';
 import { Map, MapMarker, MapPolyline, MapPopup, MapTileLayer, MapZoomControl } from '../ui/map';
 import { fetchRoadRoute } from '../../features/scheduling/lib/road-route';
@@ -66,7 +66,7 @@ export function DriverRouteMap({ route, className = 'h-72' }: { route: DriverRou
                     />
                 )}
                 {located.map((stop, index) => {
-                    const isDone = stop.todayStatus === 'EJECUTADO';
+                    const isDone = stop.todayStatus !== null && isScheduledServiceCompleted(stop.todayStatus);
                     return (
                         <MapMarker
                             key={stop.id}

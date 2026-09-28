@@ -8,6 +8,7 @@ import type { MailPort } from '../modules/mail/domain/ports/mail.port';
 import {
   ac,
   adminRole,
+  basculaRole,
   comercialRole,
   memberRole,
   globalAc,
@@ -286,6 +287,7 @@ export function createAuth(
           admin: adminRole,
           member: memberRole,
           comercial: comercialRole,
+          bascula: basculaRole,
         },
         creatorRole: 'admin',
         dynamicAccessControl: { enabled: true },

@@ -7,9 +7,10 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type {
-  AssignmentNotificationSummary,
-  ScheduledServiceStatus,
+import {
+  isScheduledServiceCompleted,
+  type AssignmentNotificationSummary,
+  type ScheduledServiceStatus,
 } from '@repo/shared';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
@@ -20,12 +21,14 @@ import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity'
 import { addMinutesToTime } from '../../domain/time-window';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
 import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
+import { WeighingSettingsService } from '../../weighing-settings/application/weighing-settings.service';
 import {
   crewRecipients,
   driverRecipient,
 } from '../../notifications/domain/recipients';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
+  ScheduledServiceLockedError,
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import type { CrewMemberInput } from '../../fixed-routes/domain/ports/fixed-route.repository.port';
@@ -53,6 +56,11 @@ import {
 const CREW_NOTIFIED_PRIORITIES: ScheduledServicePriority[] = [
   'ALTA',
   'URGENTE',
+];
+
+const DRIVER_OPERATED_STATUSES: ScheduledServiceStatus[] = [
+  'EN_RUTA',
+  'RECOLECTANDO',
 ];
 
 export type ScheduleAdHocInput = {
@@ -88,6 +96,7 @@ export class ScheduledServicesService {
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectoryPort: ClientDirectoryPort,
     private readonly assignmentNotifications: AssignmentNotificationsService,
+    private readonly weighingSettings: WeighingSettingsService,
     @Optional()
     @Inject(SCHEDULING_NOTIFICATION_PORT)
     private readonly notificationPort?: SchedulingNotificationPort,
@@ -137,22 +146,30 @@ export class ScheduledServicesService {
       );
     }
 
-    const service = await this.scheduledServiceRepository.upsertAdHoc({
-      organizationId: input.organizationId,
-      vehicleId: input.vehicleId,
-      clientId: input.clientId,
-      serviceDate: parseServiceDate(input.serviceDate),
-      pickupTime: input.pickupTime,
-      durationMinutes: input.durationMinutes,
-      driverId: input.driverId ?? null,
-      driverName: input.driverName,
-      label: input.label,
-      estimatedLoad: input.estimatedLoad,
-      notificationEmail: input.notificationEmail ?? null,
-      externalRequestId: input.externalRequestId,
-      priority: input.priority,
-      crew: input.crew ?? [],
-    });
+    let service: ScheduledService;
+    try {
+      service = await this.scheduledServiceRepository.upsertAdHoc({
+        organizationId: input.organizationId,
+        vehicleId: input.vehicleId,
+        clientId: input.clientId,
+        serviceDate: parseServiceDate(input.serviceDate),
+        pickupTime: input.pickupTime,
+        durationMinutes: input.durationMinutes,
+        driverId: input.driverId ?? null,
+        driverName: input.driverName,
+        label: input.label,
+        estimatedLoad: input.estimatedLoad,
+        notificationEmail: input.notificationEmail ?? null,
+        externalRequestId: input.externalRequestId,
+        priority: input.priority,
+        crew: input.crew ?? [],
+      });
+    } catch (error) {
+      if (error instanceof ScheduledServiceLockedError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
 
     if (CREW_NOTIFIED_PRIORITIES.includes(input.priority)) {
       await this.notifyCrew(service);
@@ -266,6 +283,11 @@ export class ScheduledServicesService {
         'Solo se pueden cancelar servicios puntuales (AD_HOC).',
       );
     }
+    if (isScheduledServiceCompleted(service.status)) {
+      throw new ConflictException(
+        'No se puede cancelar un servicio que ya tiene la recolección registrada.',
+      );
+    }
     await this.scheduledServiceRepository.deleteById(id);
   }
 
@@ -285,6 +307,30 @@ export class ScheduledServicesService {
     const service = await this.scheduledServiceRepository.findById(id);
     if (!service || service.organizationId !== organizationId) {
       throw new NotFoundException('Servicio no encontrado.');
+    }
+    if (status === 'PENDIENTE_INGRESO') {
+      throw new BadRequestException(
+        'El estado "Pendiente de ingreso" solo se asigna al registrar la recolección.',
+      );
+    }
+    if (service.status === 'PENDIENTE_INGRESO') {
+      throw new ConflictException(
+        'El servicio está pendiente de ingreso a báscula; su estado cambia al registrar el pesaje.',
+      );
+    }
+    if (await this.scheduledServiceRepository.hasDisposalTripEntry(id)) {
+      throw new ConflictException(
+        'El servicio ya ingresó a báscula; su estado no se puede modificar.',
+      );
+    }
+    if (
+      status === 'EJECUTADO' &&
+      DRIVER_OPERATED_STATUSES.includes(service.status) &&
+      (await this.weighingSettings.isEnabled(organizationId))
+    ) {
+      throw new ConflictException(
+        'Con el pesaje en báscula activo, este servicio se completa cuando el conductor registra la recolección y el vehículo ingresa a báscula.',
+      );
     }
     const completedAt =
       status === 'EJECUTADO' ? (service.completedAt ?? new Date()) : null;

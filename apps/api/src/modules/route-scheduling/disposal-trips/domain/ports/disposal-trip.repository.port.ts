@@ -1,0 +1,107 @@
+import type {
+  DisposalTrip,
+  DisposalTripStatus,
+} from '../entities/disposal-trip.entity';
+
+export const DISPOSAL_TRIP_REPOSITORY = Symbol('DISPOSAL_TRIP_REPOSITORY');
+
+export class DisposalTripConflictError extends Error {}
+
+export interface WeighingVehicleRecord {
+  id: string;
+  plate: string;
+  name: string | null;
+}
+
+export interface WeighingScaleRecord {
+  id: string;
+  disposalSiteId: string;
+  maxCapacity: number | null;
+  active: boolean;
+}
+
+export interface CatalogItemRecord {
+  id: string;
+  name: string;
+}
+
+export interface TakeOpenTripInput {
+  organizationId: string;
+  vehicleId: string;
+  plate: string;
+  serviceDate: Date;
+  driverId: string | null;
+}
+
+export interface DisposalTripEntryToCreate {
+  scheduledServiceId: string;
+  clientId: string | null;
+  generatorName: string;
+  generatorDocument: string | null;
+  wasteTypeId: string;
+  originId: string;
+  treatmentId: string;
+}
+
+export interface RegisterTripEntryInput {
+  tripId: string;
+  organizationId: string;
+  serviceIds: string[];
+  scaleId: string;
+  disposalSiteId: string;
+  weight: number;
+  entryAt: Date;
+  memberId: string | null;
+  observations: string | null;
+  entries: DisposalTripEntryToCreate[];
+}
+
+export interface RegisterTripExitInput {
+  tripId: string;
+  organizationId: string;
+  scaleId: string;
+  weight: number;
+  netWeight: number;
+  exitAt: Date;
+  memberId: string | null;
+  observations: string | null;
+}
+
+export interface DisposalTripListFilter {
+  organizationId: string;
+  serviceDate: Date;
+  includeOpen: boolean;
+  status?: DisposalTripStatus;
+  plate?: string;
+}
+
+export interface DisposalTripRepositoryPort {
+  findById(organizationId: string, id: string): Promise<DisposalTrip | null>;
+  findMany(filter: DisposalTripListFilter): Promise<DisposalTrip[]>;
+  findVehiclesByPlate(
+    organizationId: string,
+    normalizedPlate: string,
+  ): Promise<WeighingVehicleRecord[]>;
+  findVehicleIdsWithPendingWork(
+    organizationId: string,
+    vehicleIds: string[],
+    serviceDate: Date,
+  ): Promise<string[]>;
+  takeOpenTrip(input: TakeOpenTripInput): Promise<DisposalTrip | null>;
+  findScale(
+    organizationId: string,
+    scaleId: string,
+  ): Promise<WeighingScaleRecord | null>;
+  findMemberId(organizationId: string, userId: string): Promise<string | null>;
+  findParameterNames(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, string>>;
+  findOrigins(organizationId: string): Promise<CatalogItemRecord[]>;
+  findDriverNames(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, string>>;
+  registerEntry(input: RegisterTripEntryInput): Promise<DisposalTrip>;
+  registerExit(input: RegisterTripExitInput): Promise<DisposalTrip>;
+}

@@ -1,0 +1,86 @@
+import type { WeighingTripService } from '../entities/disposal-trip';
+
+export type WeighingEntryDraft = {
+    scheduledServiceId: string;
+    wasteTypeId: string;
+    wasteTypeLocked: boolean;
+    generatorName: string;
+    generatorDocument: string;
+    originId: string;
+    treatmentId: string;
+};
+
+export type WeighingEntryDraftField = 'wasteTypeId' | 'generatorName' | 'originId' | 'treatmentId';
+
+export function roundWeight(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+export function parseWeightInput(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const normalized = trimmed.includes(',') && !trimmed.includes('.') ? trimmed.replace(',', '.') : trimmed;
+    if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
+    const value = Number(normalized);
+    return Number.isFinite(value) ? roundWeight(value) : null;
+}
+
+export function computeTripNetWeight(entryWeight: number, exitWeight: number): number {
+    return roundWeight(entryWeight - exitWeight);
+}
+
+export function weightInputError(weight: number | null, maxCapacity: number | null = null): string | null {
+    if (weight === null) return 'Ingresa el peso en kilogramos.';
+    if (weight <= 0) return 'El peso debe ser mayor a cero.';
+    if (maxCapacity !== null && weight > maxCapacity) {
+        return `El peso supera la capacidad máxima de la báscula (${maxCapacity} kg).`;
+    }
+    return null;
+}
+
+export function exitWeightError(
+    entryWeight: number | null,
+    exitWeight: number | null,
+    maxCapacity: number | null = null,
+): string | null {
+    const base = weightInputError(exitWeight, maxCapacity);
+    if (base) return base;
+    if (entryWeight !== null && exitWeight !== null && computeTripNetWeight(entryWeight, exitWeight) < 0) {
+        return 'El peso vacío no puede ser mayor al peso lleno.';
+    }
+    return null;
+}
+
+export function buildWeighingEntryDrafts(services: WeighingTripService[]): WeighingEntryDraft[] {
+    return services.flatMap((service): WeighingEntryDraft[] => {
+        const base = {
+            scheduledServiceId: service.id,
+            generatorName: service.clientName ?? '',
+            generatorDocument: service.clientDocumentNumber ?? '',
+            originId: '',
+        };
+        const seen = new Set<string>();
+        const discharges = service.discharges.filter((discharge) => {
+            if (seen.has(discharge.wasteTypeId)) return false;
+            seen.add(discharge.wasteTypeId);
+            return true;
+        });
+        if (discharges.length === 0) {
+            return [{ ...base, wasteTypeId: '', wasteTypeLocked: false, treatmentId: '' }];
+        }
+        return discharges.map((discharge) => ({
+            ...base,
+            wasteTypeId: discharge.wasteTypeId,
+            wasteTypeLocked: true,
+            treatmentId: discharge.suggestedTreatments.length === 1 ? discharge.suggestedTreatments[0]!.id : '',
+        }));
+    });
+}
+
+export function missingEntryDraftField(draft: WeighingEntryDraft): WeighingEntryDraftField | null {
+    if (!draft.wasteTypeId) return 'wasteTypeId';
+    if (!draft.generatorName.trim()) return 'generatorName';
+    if (!draft.originId) return 'originId';
+    if (!draft.treatmentId) return 'treatmentId';
+    return null;
+}

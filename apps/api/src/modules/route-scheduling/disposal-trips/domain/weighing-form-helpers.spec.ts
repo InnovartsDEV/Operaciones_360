@@ -1,0 +1,202 @@
+import {
+  buildWeighingEntryDrafts,
+  computeTripNetWeight,
+  exitWeightError,
+  missingEntryDraftField,
+  parseWeightInput,
+  registerEntrySchema,
+  weightInputError,
+  type WeighingTripService,
+} from '@repo/shared';
+
+const SERVICE_ID = '0195f3c2-0000-7000-8000-000000000001';
+const OTHER_SERVICE_ID = '0195f3c2-0000-7000-8000-000000000002';
+const SCALE_ID = '0195f3c2-0000-7000-8000-0000000000aa';
+
+function service(
+  overrides: Partial<WeighingTripService> = {},
+): WeighingTripService {
+  return {
+    id: SERVICE_ID,
+    serviceNumber: 'SRV-1',
+    label: null,
+    status: 'PENDIENTE_INGRESO',
+    pickupTime: '08:00',
+    completedAt: null,
+    driverId: null,
+    driverName: 'Pedro',
+    clientId: 'client-1',
+    clientName: 'Acme SAS',
+    clientDocumentNumber: '900123456',
+    manifestNumber: null,
+    discharges: [],
+    ...overrides,
+  };
+}
+
+function discharge(
+  wasteTypeId: string,
+  treatments: { id: string; name: string }[] = [],
+) {
+  return {
+    wasteTypeId,
+    wasteTypeName: wasteTypeId,
+    quantity: 10,
+    measurementUnitId: null,
+    measurementUnitName: null,
+    suggestedTreatments: treatments,
+  };
+}
+
+describe('parseWeightInput', () => {
+  it('parses dot and comma decimals rounding to two decimals', () => {
+    expect(parseWeightInput('1234.567')).toBe(1234.57);
+    expect(parseWeightInput(' 850,5 ')).toBe(850.5);
+    expect(parseWeightInput('12000')).toBe(12000);
+  });
+
+  it('returns null for empty, negative or malformed values', () => {
+    expect(parseWeightInput('')).toBeNull();
+    expect(parseWeightInput('   ')).toBeNull();
+    expect(parseWeightInput('-5')).toBeNull();
+    expect(parseWeightInput('1.234,5')).toBeNull();
+    expect(parseWeightInput('12kg')).toBeNull();
+  });
+});
+
+describe('weightInputError', () => {
+  it('requires a positive weight within the scale capacity', () => {
+    expect(weightInputError(null)).toBe('Ingresa el peso en kilogramos.');
+    expect(weightInputError(0)).toBe('El peso debe ser mayor a cero.');
+    expect(weightInputError(60000, 50000)).toContain('capacidad máxima');
+    expect(weightInputError(50000, 50000)).toBeNull();
+    expect(weightInputError(1200)).toBeNull();
+  });
+});
+
+describe('exit weight and net weight', () => {
+  it('computes the net weight with two decimals', () => {
+    expect(computeTripNetWeight(15000.55, 8000.2)).toBe(7000.35);
+    expect(computeTripNetWeight(8000, 8000)).toBe(0);
+  });
+
+  it('rejects an empty weight greater than the full weight', () => {
+    expect(exitWeightError(8000, 9000)).toBe(
+      'El peso vacío no puede ser mayor al peso lleno.',
+    );
+    expect(exitWeightError(8000, 8000)).toBeNull();
+    expect(exitWeightError(8000, 7000)).toBeNull();
+  });
+
+  it('keeps the base weight validations for the exit weight', () => {
+    expect(exitWeightError(8000, null)).toBe('Ingresa el peso en kilogramos.');
+    expect(exitWeightError(8000, 7000, 5000)).toContain('capacidad máxima');
+  });
+});
+
+describe('buildWeighingEntryDrafts', () => {
+  it('creates one locked draft per declared waste type, prefilled with the client', () => {
+    const drafts = buildWeighingEntryDrafts([
+      service({
+        discharges: [
+          discharge('waste-a', [{ id: 'treat-1', name: 'Incineración' }]),
+          discharge('waste-a'),
+          discharge('waste-b', [
+            { id: 'treat-2', name: 'Celda' },
+            { id: 'treat-3', name: 'Compostaje' },
+          ]),
+        ],
+      }),
+    ]);
+
+    expect(drafts).toEqual([
+      {
+        scheduledServiceId: SERVICE_ID,
+        wasteTypeId: 'waste-a',
+        wasteTypeLocked: true,
+        generatorName: 'Acme SAS',
+        generatorDocument: '900123456',
+        originId: '',
+        treatmentId: 'treat-1',
+      },
+      {
+        scheduledServiceId: SERVICE_ID,
+        wasteTypeId: 'waste-b',
+        wasteTypeLocked: true,
+        generatorName: 'Acme SAS',
+        generatorDocument: '900123456',
+        originId: '',
+        treatmentId: '',
+      },
+    ]);
+  });
+
+  it('creates a free draft for a service without declared discharges', () => {
+    const drafts = buildWeighingEntryDrafts([
+      service({
+        id: OTHER_SERVICE_ID,
+        clientId: null,
+        clientName: null,
+        clientDocumentNumber: null,
+      }),
+    ]);
+
+    expect(drafts).toEqual([
+      {
+        scheduledServiceId: OTHER_SERVICE_ID,
+        wasteTypeId: '',
+        wasteTypeLocked: false,
+        generatorName: '',
+        generatorDocument: '',
+        originId: '',
+        treatmentId: '',
+      },
+    ]);
+    expect(missingEntryDraftField(drafts[0])).toBe('wasteTypeId');
+  });
+});
+
+describe('missingEntryDraftField', () => {
+  const complete = {
+    scheduledServiceId: SERVICE_ID,
+    wasteTypeId: 'waste-a',
+    wasteTypeLocked: true,
+    generatorName: 'Acme SAS',
+    generatorDocument: '',
+    originId: 'origin-1',
+    treatmentId: 'treat-1',
+  };
+
+  it('reports the first missing field in form order', () => {
+    expect(missingEntryDraftField(complete)).toBeNull();
+    expect(missingEntryDraftField({ ...complete, generatorName: '  ' })).toBe(
+      'generatorName',
+    );
+    expect(missingEntryDraftField({ ...complete, originId: '' })).toBe(
+      'originId',
+    );
+    expect(missingEntryDraftField({ ...complete, treatmentId: '' })).toBe(
+      'treatmentId',
+    );
+  });
+
+  it('produces payload entries accepted by registerEntrySchema', () => {
+    const parsed = registerEntrySchema.safeParse({
+      scaleId: SCALE_ID,
+      weight: parseWeightInput('15000,5'),
+      observations: null,
+      entries: [
+        {
+          scheduledServiceId: complete.scheduledServiceId,
+          wasteTypeId: complete.wasteTypeId,
+          generatorName: complete.generatorName,
+          generatorDocument: null,
+          originId: complete.originId,
+          treatmentId: complete.treatmentId,
+        },
+      ],
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+});

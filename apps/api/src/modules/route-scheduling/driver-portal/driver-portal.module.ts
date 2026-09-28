@@ -7,6 +7,7 @@ import {
 } from '../../../common/storage/file-storage.service';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
+import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
 import { DriverPortalController } from './infrastructure/http/driver-portal.controller';
 import { DriverPortalService } from './application/driver-portal.service';
 import { ROUTE_DEPARTURE_REPOSITORY } from './domain/ports/route-departure.repository.port';
@@ -16,6 +17,7 @@ import { PrismaRouteDepartureRepository } from './infrastructure/persistence/pri
   imports: [
     FixedRoutesModule,
     VehiclesModule,
+    WeighingSettingsModule,
     FileStorageModule,
     MulterModule.registerAsync({
       imports: [FileStorageModule],

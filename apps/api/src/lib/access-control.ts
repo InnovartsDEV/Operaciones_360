@@ -10,6 +10,7 @@ import {
 } from 'better-auth/plugins/admin/access';
 import {
   adminPermissions,
+  basculaPermissions,
   comercialPermissions,
   customStatement,
   memberPermissions,
@@ -30,6 +31,10 @@ export const memberRole = ac.newRole({
 export const comercialRole = ac.newRole({
   ...memberAc.statements,
   ...comercialPermissions,
+});
+export const basculaRole = ac.newRole({
+  ...memberAc.statements,
+  ...basculaPermissions,
 });
 
 export const globalAc = createAccessControl(globalStatements);

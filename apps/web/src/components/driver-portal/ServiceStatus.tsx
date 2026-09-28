@@ -1,5 +1,5 @@
 import type { DriverCollectionDischarge, DriverServiceDetail, DriverServiceItem } from '@repo/shared';
-import { CheckCircle2, ClipboardCheck, Clock, Truck, UserCheck, XCircle, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Clock, Scale, Truck, UserCheck, XCircle, type LucideIcon } from 'lucide-react';
 import { Badge } from '../ui/badge';
 import { cn } from '../../lib/utils';
 import { collectionPhotoUrl, formatTime } from '../../lib/driver-portal';
@@ -27,6 +27,11 @@ const STATUS_META: Record<Status, { label: string; icon: LucideIcon; className: 
         icon: ClipboardCheck,
         className: 'border-transparent bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
     },
+    PENDIENTE_INGRESO: {
+        label: 'Pendiente de ingreso',
+        icon: Scale,
+        className: 'border-transparent bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+    },
     EJECUTADO: {
         label: 'Completado',
         icon: CheckCircle2,
@@ -40,14 +45,29 @@ const STATUS_META: Record<Status, { label: string; icon: LucideIcon; className: 
 };
 
 const TIMELINE: Status[] = ['PROGRAMADO', 'CONFIRMADO', 'EN_RUTA', 'RECOLECTANDO', 'EJECUTADO'];
+const TIMELINE_WITH_ENTRY: Status[] = [
+    'PROGRAMADO',
+    'CONFIRMADO',
+    'EN_RUTA',
+    'RECOLECTANDO',
+    'PENDIENTE_INGRESO',
+    'EJECUTADO',
+];
+
+function timelineFor(status: Status, entryAt: string | null = null): Status[] {
+    return status === 'PENDIENTE_INGRESO' || entryAt ? TIMELINE_WITH_ENTRY : TIMELINE;
+}
 
 const STEP_LABEL: Record<string, string> = {
     PROGRAMADO: 'Programado',
     CONFIRMADO: 'Confirmado por tripulación',
     EN_RUTA: 'En ruta',
     RECOLECTANDO: 'Recolectando',
+    PENDIENTE_INGRESO: 'Pendiente de ingreso',
     EJECUTADO: 'Completado',
 };
+
+const ENTERED_AT_SCALE_LABEL = 'Completado · ingresado a báscula';
 
 export function ServiceStatusBadge({ status, className }: { status: Status; className?: string }) {
     const meta = STATUS_META[status];
@@ -61,10 +81,11 @@ export function ServiceStatusBadge({ status, className }: { status: Status; clas
 }
 
 export function ServiceTimeline({ status }: { status: Status }) {
-    const current = TIMELINE.indexOf(status);
+    const timeline = timelineFor(status);
+    const current = timeline.indexOf(status);
     return (
         <ol className="flex gap-2" aria-label="Avance del servicio">
-            {TIMELINE.map((step, index) => (
+            {timeline.map((step, index) => (
                 <li
                     key={step}
                     className="flex flex-1 flex-col gap-1"
@@ -100,23 +121,29 @@ function stepTimestamp(step: Status, service: DriverServiceDetail) {
             return service.startedAt;
         case 'RECOLECTANDO':
             return service.arrivedAt;
-        case 'EJECUTADO':
+        case 'PENDIENTE_INGRESO':
             return service.completedAt;
+        case 'EJECUTADO':
+            if (service.status !== 'EJECUTADO') return null;
+            return service.entryAt ?? service.completedAt;
         default:
             return null;
     }
 }
 
 export function ServiceTimelineDetailed({ service }: { service: DriverServiceDetail }) {
-    const current = TIMELINE.indexOf(service.status);
+    const timeline = timelineFor(service.status, service.entryAt);
+    const current = timeline.indexOf(service.status);
     const collection = service.collection;
+    const stepLabel = (step: Status) =>
+        step === 'EJECUTADO' && service.entryAt ? ENTERED_AT_SCALE_LABEL : STEP_LABEL[step];
     return (
         <ol className="flex flex-col" aria-label="Línea de tiempo del servicio">
-            {TIMELINE.map((step, index) => {
+            {timeline.map((step, index) => {
                 const done = index < current || (index === current && step === 'EJECUTADO');
                 const active = index === current && !done;
                 const timestamp = stepTimestamp(step, service);
-                const last = index === TIMELINE.length - 1;
+                const last = index === timeline.length - 1;
                 return (
                     <li key={step} className="flex gap-3" aria-current={active ? 'step' : undefined}>
                         <div className="flex flex-col items-center">
@@ -144,7 +171,7 @@ export function ServiceTimelineDetailed({ service }: { service: DriverServiceDet
                                         done || active ? 'font-semibold text-foreground' : 'text-muted-foreground',
                                     )}
                                 >
-                                    {STEP_LABEL[step]}
+                                    {stepLabel(step)}
                                 </span>
                                 {timestamp && (
                                     <span className="text-xs text-muted-foreground tabular-nums">

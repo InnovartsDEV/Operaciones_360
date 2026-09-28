@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { RecordScheduledServiceResult, ScheduledService, ScheduledServiceResult } from '@repo/shared';
+import {
+    isScheduledServiceCompleted,
+    type RecordScheduledServiceResult,
+    type ScheduledService,
+    type ScheduledServiceResult,
+} from '@repo/shared';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -79,12 +84,23 @@ export function ScheduledServiceResultForm({
             );
         },
         onSuccess: async () => {
-            if (!isNoExecuted && service.status !== 'EJECUTADO') {
-                await apiClient.patch(`/api/scheduled-services/${service.id}/status`, {
-                    status: 'EJECUTADO',
-                });
+            let statusNotice: string | null = null;
+            if (!isNoExecuted && !isScheduledServiceCompleted(service.status)) {
+                try {
+                    await apiClient.patch(`/api/scheduled-services/${service.id}/status`, {
+                        status: 'EJECUTADO',
+                    });
+                } catch (error) {
+                    statusNotice = (error as ApiError).message ?? 'No se pudo marcar el servicio como ejecutado.';
+                }
             }
-            toast.success('Resultado del servicio registrado.');
+            if (statusNotice) {
+                toast.warning('Resultado registrado, pero el servicio no se marcó como ejecutado.', {
+                    description: statusNotice,
+                });
+            } else {
+                toast.success('Resultado del servicio registrado.');
+            }
             await queryClient.invalidateQueries({
                 queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
             });

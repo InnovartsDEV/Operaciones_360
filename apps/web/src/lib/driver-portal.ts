@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
+    DriverDisposal,
     DriverHistoryPage,
     DriverMeasurementUnit,
     DriverRouteDeparture,
@@ -17,7 +18,7 @@ import type {
     DriverSupportInfo,
     DriverWasteType,
 } from '@repo/shared';
-import { DRIVER_SERVICE_STALE_STATUS_MESSAGE } from '@repo/shared';
+import { DRIVER_SERVICE_STALE_STATUS_MESSAGE, isScheduledServiceCompleted } from '@repo/shared';
 import { apiClient, type ApiError } from './api-client';
 import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from './vehicle-documents';
 
@@ -38,7 +39,22 @@ export const driverPortalKeys = {
     wasteTypes: () => [...driverPortalKeys.all, 'waste-types'] as const,
     measurementUnits: () => [...driverPortalKeys.all, 'measurement-units'] as const,
     vehicle: () => [...driverPortalKeys.all, 'vehicle'] as const,
+    disposal: () => [...driverPortalKeys.all, 'disposal'] as const,
 };
+
+const DISPOSAL_REFRESH_MS = 60_000;
+
+export const driverDisposalQueryOptions = () =>
+    queryOptions({
+        queryKey: driverPortalKeys.disposal(),
+        queryFn: () => apiClient.get<DriverDisposal>('/api/driver-portal/disposal'),
+        refetchInterval: DISPOSAL_REFRESH_MS,
+        refetchOnWindowFocus: true,
+    });
+
+export function useDriverDisposal() {
+    return useQuery(driverDisposalQueryOptions());
+}
 
 export const driverProfileQueryOptions = () =>
     queryOptions({
@@ -170,6 +186,7 @@ export const NEXT_ACTION: Record<ServiceStatus, { label: string; action: 'advanc
     CONFIRMADO: { label: 'Iniciar ruta', action: 'advance' },
     EN_RUTA: { label: 'Marcar llegada al cliente', action: 'advance' },
     RECOLECTANDO: { label: 'Iniciar recolección', action: 'collect' },
+    PENDIENTE_INGRESO: { label: 'Pendiente de ingreso a báscula', action: 'none' },
     EJECUTADO: { label: 'Servicio completado ✓', action: 'none' },
     CANCELADO: { label: 'Servicio cancelado', action: 'none' },
 };
@@ -231,8 +248,12 @@ export function useRecordCollection() {
                 formData,
             );
         },
-        onSuccess: async () => {
-            toast.success('Recolección registrada. Servicio completado.');
+        onSuccess: async (detail) => {
+            toast.success(
+                detail.status === 'PENDIENTE_INGRESO'
+                    ? 'Recolección registrada. Servicio pendiente de ingreso a báscula.'
+                    : 'Recolección registrada. Servicio completado.',
+            );
             await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
         },
     });
@@ -249,7 +270,7 @@ export function splitTodayServices(services: DriverServiceItem[]) {
     return {
         next,
         upcoming: pending.filter((s) => s.id !== next?.id),
-        completed: services.filter((s) => s.status === 'EJECUTADO'),
+        completed: services.filter((s) => isScheduledServiceCompleted(s.status)),
     };
 }
 

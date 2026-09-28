@@ -10,7 +10,10 @@ import {
 import type {
   DriverAdvanceService,
   DriverHistoryPage,
+  DriverDisposal,
   DriverDisposalSite,
+  DriverDisposalTrip,
+  DriverDisposalVehicle,
   DriverHistoryQuery,
   DriverMeasurementUnit,
   DriverNotification,
@@ -32,6 +35,7 @@ import {
   DRIVER_SERVICE_STALE_STATUS_MESSAGE,
   WASTE_REQUEST_CATALOG_CODES,
   driverCollectionInputSchema,
+  isScheduledServiceCompleted,
 } from '@repo/shared';
 import { parseBranding } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -59,6 +63,7 @@ import {
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
 import { VehicleDocumentsService } from '../../vehicles/application/vehicle-documents.service';
+import { WeighingSettingsService } from '../../weighing-settings/application/weighing-settings.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import {
   bogotaToday,
@@ -95,6 +100,50 @@ const NEXT_STAGE: Partial<
   EN_RUTA: 'RECOLECTANDO',
 };
 const ACTIVE_STATUSES: ScheduledServiceStatus[] = ['EN_RUTA', 'RECOLECTANDO'];
+const OPEN_STATUSES: ScheduledServiceStatus[] = [
+  'PROGRAMADO',
+  'CONFIRMADO',
+  'EN_RUTA',
+  'RECOLECTANDO',
+];
+const NO_DISPOSAL: DriverDisposal = { status: 'NONE' };
+const DISPOSAL_TRIP_SELECT = {
+  id: true,
+  tripNumber: true,
+  status: true,
+  entryAt: true,
+  exitAt: true,
+  vehicleId: true,
+  disposalSiteId: true,
+} as const;
+
+type DisposalTripRow = {
+  id: string;
+  tripNumber: number;
+  status: DriverDisposalTrip['status'];
+  entryAt: Date | null;
+  exitAt: Date | null;
+  vehicleId: string;
+  disposalSiteId: string | null;
+};
+
+function toDriverDisposalTrip(row: DisposalTripRow): DriverDisposalTrip {
+  return {
+    id: row.id,
+    tripNumber: row.tripNumber,
+    status: row.status,
+    entryAt: row.entryAt ? row.entryAt.toISOString() : null,
+    exitAt: row.exitAt ? row.exitAt.toISOString() : null,
+  };
+}
+
+function latestCompleted(services: ScheduledService[]): ScheduledService {
+  return services.reduce((latest, service) =>
+    (service.completedAt?.getTime() ?? 0) > (latest.completedAt?.getTime() ?? 0)
+      ? service
+      : latest,
+  );
+}
 
 type ActiveDriver = {
   id: string;
@@ -154,6 +203,7 @@ export class DriverPortalService {
     @Inject(ROUTE_DEPARTURE_REPOSITORY)
     private readonly routeDepartures: RouteDepartureRepositoryPort,
     private readonly vehicleDocuments: VehicleDocumentsService,
+    private readonly weighingSettings: WeighingSettingsService,
     @Optional()
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectory?: ClientDirectoryPort,
@@ -187,7 +237,7 @@ export class DriverPortalService {
         : Promise.resolve(null),
       this.completedLocations(
         driver.organizationId,
-        services.filter((s) => s.status === 'EJECUTADO'),
+        services.filter((s) => isScheduledServiceCompleted(s.status)),
       ),
     ]);
 
@@ -514,14 +564,17 @@ export class DriverPortalService {
       route?.disposalSiteId ?? null,
     );
 
-    const parameterNames = await this.parameterNames(
-      driver.organizationId,
-      (service.result?.discharges ?? []).flatMap((d) =>
-        d.measurementUnitId
-          ? [d.wasteTypeId, d.measurementUnitId]
-          : [d.wasteTypeId],
+    const [parameterNames, entryAt] = await Promise.all([
+      this.parameterNames(
+        driver.organizationId,
+        (service.result?.discharges ?? []).flatMap((d) =>
+          d.measurementUnitId
+            ? [d.wasteTypeId, d.measurementUnitId]
+            : [d.wasteTypeId],
+        ),
       ),
-    );
+      this.scaleEntryAt(service),
+    ]);
 
     return {
       ...item,
@@ -533,7 +586,138 @@ export class DriverPortalService {
         candidate?.located?.address ?? candidate?.provisionalAddress ?? null,
       fixedRouteId: service.fixedRouteId,
       fixedRouteName: route?.name ?? null,
+      entryAt: entryAt ? entryAt.toISOString() : null,
     };
+  }
+
+  private async scaleEntryAt(service: ScheduledService): Promise<Date | null> {
+    if (service.status !== 'EJECUTADO') return null;
+    const entry = await this.prisma.disposalTripEntry.findFirst({
+      where: {
+        organizationId: service.organizationId,
+        scheduledServiceId: service.id,
+      },
+      select: { trip: { select: { entryAt: true } } },
+    });
+    return entry?.trip.entryAt ?? null;
+  }
+
+  async getDisposal(userId: string): Promise<DriverDisposal> {
+    const context = await this.resolveContext(userId);
+    const organizationId = context.driver.organizationId;
+    if (!(await this.weighingSettings.isEnabled(organizationId))) {
+      return NO_DISPOSAL;
+    }
+    const today = bogotaToday(new Date());
+    const services = await this.servicesForDay(context, today);
+    if (services.some((s) => OPEN_STATUSES.includes(s.status))) {
+      return NO_DISPOSAL;
+    }
+
+    const pending = services.filter((s) => s.status === 'PENDIENTE_INGRESO');
+    if (pending.length > 0) {
+      const vehicleId = latestCompleted(pending).vehicleId;
+      const [vehicle, trip, sites] = await Promise.all([
+        this.findDisposalVehicle(organizationId, vehicleId),
+        this.prisma.disposalTrip.findFirst({
+          where: { organizationId, vehicleId, status: 'PENDIENTE_INGRESO' },
+          orderBy: { createdAt: 'desc' },
+          select: DISPOSAL_TRIP_SELECT,
+        }),
+        this.candidateDisposalSites(context, pending),
+      ]);
+      return {
+        status: 'GO_TO_DISPOSAL',
+        sites,
+        vehicle,
+        trip: trip ? toDriverDisposalTrip(trip) : null,
+        pendingServiceCount: pending.length,
+      };
+    }
+
+    const executedIds = services
+      .filter((s) => s.status === 'EJECUTADO')
+      .map((s) => s.id);
+    if (executedIds.length === 0) return NO_DISPOSAL;
+    const trip = await this.prisma.disposalTrip.findFirst({
+      where: {
+        organizationId,
+        status: { in: ['EN_PLANTA', 'FINALIZADO'] },
+        entries: { some: { scheduledServiceId: { in: executedIds } } },
+      },
+      orderBy: [{ entryAt: 'desc' }, { createdAt: 'desc' }],
+      select: DISPOSAL_TRIP_SELECT,
+    });
+    if (!trip || trip.status === 'PENDIENTE_INGRESO') return NO_DISPOSAL;
+    const [vehicle, sites] = await Promise.all([
+      this.findDisposalVehicle(organizationId, trip.vehicleId),
+      trip.disposalSiteId
+        ? this.findDisposalSites(organizationId, [trip.disposalSiteId])
+        : Promise.resolve([]),
+    ]);
+    return {
+      status: trip.status,
+      sites,
+      vehicle,
+      trip: toDriverDisposalTrip(trip),
+      pendingServiceCount: 0,
+    };
+  }
+
+  private findDisposalVehicle(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<DriverDisposalVehicle | null> {
+    return this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, organizationId },
+      select: { id: true, plate: true, name: true },
+    });
+  }
+
+  private async candidateDisposalSites(
+    context: DriverContext,
+    services: ScheduledService[],
+  ): Promise<DriverDisposalSite[]> {
+    const routeSiteIds = new Map(
+      context.routes.map((route) => [route.id, route.disposalSiteId]),
+    );
+    const perService = await Promise.all(
+      services.map(async (service) => {
+        let routeSiteId: string | null = null;
+        if (service.fixedRouteId) {
+          routeSiteId = routeSiteIds.has(service.fixedRouteId)
+            ? (routeSiteIds.get(service.fixedRouteId) ?? null)
+            : ((await this.fixedRouteRepository.findById(service.fixedRouteId))
+                ?.disposalSiteId ?? null);
+        }
+        return this.resolveDisposalSites(
+          context.driver.organizationId,
+          service.externalRequestId,
+          routeSiteId,
+        );
+      }),
+    );
+    const byId = new Map<string, DriverDisposalSite>();
+    for (const site of perService.flat()) byId.set(site.id, site);
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private findDisposalSites(
+    organizationId: string,
+    siteIds: string[],
+  ): Promise<DriverDisposalSite[]> {
+    return this.prisma.disposalSite.findMany({
+      where: { id: { in: siteIds }, organizationId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        schedule: true,
+        lat: true,
+        lng: true,
+      },
+      orderBy: { name: 'asc' },
+    });
   }
 
   private async resolveDisposalSites(
@@ -558,18 +742,7 @@ export class DriverPortalService {
     }
     if (siteIds.length === 0) return [];
 
-    return this.prisma.disposalSite.findMany({
-      where: { id: { in: siteIds }, organizationId, deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        address: true,
-        schedule: true,
-        lat: true,
-        lng: true,
-      },
-      orderBy: { name: 'asc' },
-    });
+    return this.findDisposalSites(organizationId, siteIds);
   }
 
   async getHistory(
@@ -741,11 +914,15 @@ export class DriverPortalService {
         driver.organizationId,
         parsed.data.discharges.map((d) => d.measurementUnitId),
       );
+      const weighingEnabled = await this.weighingSettings.isEnabled(
+        driver.organizationId,
+      );
       const updated = await this.scheduledServiceRepository.completeWithResult({
         id: service.id,
         organizationId: driver.organizationId,
         driverId: driver.id,
         userId,
+        status: weighingEnabled ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
         completedAt: new Date(),
         manifestNumber: parsed.data.manifestNumber,
         photoStoragePath: photo.filename,

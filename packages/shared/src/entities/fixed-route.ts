@@ -54,7 +54,18 @@ export type RouteExclusion = {
 };
 
 export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
-export type ScheduledServiceStatus = 'PROGRAMADO' | 'CONFIRMADO' | 'EN_RUTA' | 'RECOLECTANDO' | 'EJECUTADO' | 'CANCELADO';
+export type ScheduledServiceStatus =
+    | 'PROGRAMADO'
+    | 'CONFIRMADO'
+    | 'EN_RUTA'
+    | 'RECOLECTANDO'
+    | 'PENDIENTE_INGRESO'
+    | 'EJECUTADO'
+    | 'CANCELADO';
+export const SCHEDULED_SERVICE_COMPLETED_STATUSES: readonly ScheduledServiceStatus[] = ['PENDIENTE_INGRESO', 'EJECUTADO'];
+export function isScheduledServiceCompleted(status: ScheduledServiceStatus): boolean {
+    return SCHEDULED_SERVICE_COMPLETED_STATUSES.includes(status);
+}
 export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 export type ScheduledServiceExecutionResult = 'EJECUTADO' | 'PARCIAL' | 'NO_EJECUTADO';
 
