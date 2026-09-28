@@ -35,7 +35,6 @@ import {
 import { rowFade, rowStagger } from '../lib/motion';
 import { StatStrip } from './StatStrip';
 import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
-import { WeighingActivationPanel } from './WeighingActivationPanel';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
 import { scalesQueryKey } from './forms/ScaleForm';
@@ -276,8 +275,6 @@ export function WeighingTab() {
 
     return (
         <div className="flex flex-col gap-4">
-            <WeighingActivationPanel />
-
             <form
                 onSubmit={handleSearch}
                 className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3"

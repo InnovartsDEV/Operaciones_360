@@ -19,7 +19,6 @@ import type {
 import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
 import type { SchedulingNotificationPort } from '../../domain/ports/scheduling-notification.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
-import type { WeighingSettingsService } from '../../weighing-settings/application/weighing-settings.service';
 
 function makeService(overrides: {
   findOne?: jest.Mock;
@@ -37,7 +36,6 @@ function makeService(overrides: {
   recordResultUpsert?: jest.Mock;
   notify?: jest.Mock;
   hasDisposalTripEntry?: jest.Mock;
-  weighingEnabled?: boolean;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -147,10 +145,6 @@ function makeService(overrides: {
         recipients: [],
       }),
   } as unknown as AssignmentNotificationsService;
-  const weighingSettings = {
-    isEnabled: jest.fn().mockResolvedValue(overrides.weighingEnabled ?? false),
-  } as unknown as WeighingSettingsService;
-
   return new ScheduledServicesService(
     vehiclesService,
     vehicleAvailabilityService,
@@ -160,7 +154,6 @@ function makeService(overrides: {
     scheduledServiceResultRepository,
     clientDirectoryPort,
     assignmentNotifications,
-    weighingSettings,
     notificationPort,
   );
 }
@@ -616,7 +609,7 @@ describe('ScheduledServicesService', () => {
       },
     );
     it.each(['EN_RUTA', 'RECOLECTANDO'] as const)(
-      'rejects a manual EJECUTADO from %s when scale weighing is enabled',
+      'rejects a manual EJECUTADO from %s when the vehicle requires weighing',
       async (current) => {
         const findById = jest.fn().mockResolvedValue({
           id: 'ss-1',
@@ -625,10 +618,13 @@ describe('ScheduledServicesService', () => {
           completedAt: null,
         });
         const updateStatus = jest.fn();
+        const findOne = jest
+          .fn()
+          .mockResolvedValue({ id: 'veh-1', requiresWeighing: true });
         const service = makeService({
           findById,
           updateStatus,
-          weighingEnabled: true,
+          findOne,
         });
 
         await expect(
@@ -639,7 +635,7 @@ describe('ScheduledServicesService', () => {
     );
 
     it.each(['PROGRAMADO', 'CONFIRMADO'] as const)(
-      'allows a manual EJECUTADO from %s when scale weighing is enabled',
+      'allows a manual EJECUTADO from %s when the vehicle requires weighing',
       async (current) => {
         const findById = jest.fn().mockResolvedValue({
           id: 'ss-1',
@@ -648,10 +644,13 @@ describe('ScheduledServicesService', () => {
           completedAt: null,
         });
         const updateStatus = jest.fn().mockResolvedValue({ id: 'ss-1' });
+        const findOne = jest
+          .fn()
+          .mockResolvedValue({ id: 'veh-1', requiresWeighing: true });
         const service = makeService({
           findById,
           updateStatus,
-          weighingEnabled: true,
+          findOne,
         });
 
         await service.updateStatus('ss-1', 'org-1', 'EJECUTADO');
@@ -664,7 +663,7 @@ describe('ScheduledServicesService', () => {
       },
     );
 
-    it('keeps the manual EJECUTADO from RECOLECTANDO when scale weighing is disabled', async () => {
+    it('keeps the manual EJECUTADO from RECOLECTANDO when the vehicle does not require weighing', async () => {
       const findById = jest.fn().mockResolvedValue({
         id: 'ss-1',
         organizationId: 'org-1',
@@ -672,10 +671,13 @@ describe('ScheduledServicesService', () => {
         completedAt: null,
       });
       const updateStatus = jest.fn().mockResolvedValue({ id: 'ss-1' });
+      const findOne = jest
+        .fn()
+        .mockResolvedValue({ id: 'veh-1', requiresWeighing: false });
       const service = makeService({
         findById,
         updateStatus,
-        weighingEnabled: false,
+        findOne,
       });
 
       await service.updateStatus('ss-1', 'org-1', 'EJECUTADO');

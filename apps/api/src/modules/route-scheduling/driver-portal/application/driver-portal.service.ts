@@ -63,7 +63,6 @@ import {
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
 import { VehicleDocumentsService } from '../../vehicles/application/vehicle-documents.service';
-import { WeighingSettingsService } from '../../weighing-settings/application/weighing-settings.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import {
   bogotaToday,
@@ -203,7 +202,6 @@ export class DriverPortalService {
     @Inject(ROUTE_DEPARTURE_REPOSITORY)
     private readonly routeDepartures: RouteDepartureRepositoryPort,
     private readonly vehicleDocuments: VehicleDocumentsService,
-    private readonly weighingSettings: WeighingSettingsService,
     @Optional()
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectory?: ClientDirectoryPort,
@@ -605,9 +603,6 @@ export class DriverPortalService {
   async getDisposal(userId: string): Promise<DriverDisposal> {
     const context = await this.resolveContext(userId);
     const organizationId = context.driver.organizationId;
-    if (!(await this.weighingSettings.isEnabled(organizationId))) {
-      return NO_DISPOSAL;
-    }
     const today = bogotaToday(new Date());
     const services = await this.servicesForDay(context, today);
     if (services.some((s) => OPEN_STATUSES.includes(s.status))) {
@@ -914,26 +909,17 @@ export class DriverPortalService {
         driver.organizationId,
         parsed.data.discharges.map((d) => d.measurementUnitId),
       );
-      const weighingEnabled = await this.weighingSettings.isEnabled(
-        driver.organizationId,
-      );
-      let vehicleRequiresWeighing = false;
-      if (weighingEnabled) {
-        const vehicle = await this.prisma.vehicle.findUnique({
-          where: { id: service.vehicleId },
-          select: { requiresWeighing: true },
-        });
-        vehicleRequiresWeighing = vehicle?.requiresWeighing ?? true;
-      }
+      const vehicle = await this.prisma.vehicle.findUnique({
+        where: { id: service.vehicleId },
+        select: { requiresWeighing: true },
+      });
+      const vehicleRequiresWeighing = vehicle?.requiresWeighing ?? true;
       const updated = await this.scheduledServiceRepository.completeWithResult({
         id: service.id,
         organizationId: driver.organizationId,
         driverId: driver.id,
         userId,
-        status:
-          weighingEnabled && vehicleRequiresWeighing
-            ? 'PENDIENTE_INGRESO'
-            : 'EJECUTADO',
+        status: vehicleRequiresWeighing ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
         completedAt: new Date(),
         manifestNumber: parsed.data.manifestNumber,
         photoStoragePath: photo.filename,

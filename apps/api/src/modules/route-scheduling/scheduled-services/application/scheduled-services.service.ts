@@ -21,7 +21,6 @@ import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity'
 import { addMinutesToTime } from '../../domain/time-window';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
 import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
-import { WeighingSettingsService } from '../../weighing-settings/application/weighing-settings.service';
 import {
   crewRecipients,
   driverRecipient,
@@ -96,7 +95,6 @@ export class ScheduledServicesService {
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectoryPort: ClientDirectoryPort,
     private readonly assignmentNotifications: AssignmentNotificationsService,
-    private readonly weighingSettings: WeighingSettingsService,
     @Optional()
     @Inject(SCHEDULING_NOTIFICATION_PORT)
     private readonly notificationPort?: SchedulingNotificationPort,
@@ -325,12 +323,17 @@ export class ScheduledServicesService {
     }
     if (
       status === 'EJECUTADO' &&
-      DRIVER_OPERATED_STATUSES.includes(service.status) &&
-      (await this.weighingSettings.isEnabled(organizationId))
+      DRIVER_OPERATED_STATUSES.includes(service.status)
     ) {
-      throw new ConflictException(
-        'Con el pesaje en báscula activo, este servicio se completa cuando el conductor registra la recolección y el vehículo ingresa a báscula.',
+      const vehicle = await this.vehiclesService.findOne(
+        service.vehicleId,
+        organizationId,
       );
+      if (vehicle.requiresWeighing) {
+        throw new ConflictException(
+          'Este vehículo debe pasar por báscula; el servicio se completa cuando el conductor registra la recolección y el vehículo ingresa a báscula.',
+        );
+      }
     }
     const completedAt =
       status === 'EJECUTADO' ? (service.completedAt ?? new Date()) : null;

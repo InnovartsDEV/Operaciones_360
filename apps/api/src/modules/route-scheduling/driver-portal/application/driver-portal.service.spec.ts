@@ -169,7 +169,7 @@ type BuildOptions = {
   routes?: FixedRoute[];
   vehicles?: Vehicle[];
   departures?: RouteDeparture[];
-  weighingEnabled?: boolean;
+  vehicleRequiresWeighing?: boolean;
 };
 
 function makeDepartures(
@@ -244,7 +244,10 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     zone: { findMany: jest.fn().mockResolvedValue([]) },
     vehicle: {
       findMany: jest.fn().mockResolvedValue([{ id: 'v-1', plate: 'ABC123' }]),
-      findUnique: jest.fn().mockResolvedValue({ plate: 'ABC123' }),
+      findUnique: jest.fn().mockResolvedValue({
+        plate: 'ABC123',
+        requiresWeighing: options.vehicleRequiresWeighing ?? true,
+      }),
       findFirst: jest
         .fn()
         .mockResolvedValue({ id: 'v-1', plate: 'ABC123', name: 'Camión 1' }),
@@ -252,9 +255,6 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     disposalTripEntry: { findFirst: jest.fn().mockResolvedValue(null) },
     disposalTrip: { findFirst: jest.fn().mockResolvedValue(null) },
     disposalSite: { findMany: jest.fn().mockResolvedValue([]) },
-  };
-  const weighingSettings = {
-    isEnabled: jest.fn().mockResolvedValue(options.weighingEnabled ?? false),
   };
   const service = new DriverPortalService(
     prisma as never,
@@ -273,11 +273,9 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     fileStorage as never,
     departures,
     vehicleDocuments,
-    weighingSettings as never,
   );
   return {
     service,
-    weighingSettings,
     repo,
     store,
     departures,
@@ -305,7 +303,9 @@ beforeEach(() => {
 
 describe('DriverPortalService stages', () => {
   it('runs the full sequence up to EJECUTADO', async () => {
-    const { service, store } = build([makeService()]);
+    const { service, store } = build([makeService()], {
+      vehicleRequiresWeighing: false,
+    });
 
     expect(
       (await service.advanceService('u', 's-1', { from: 'PROGRAMADO' })).status,
@@ -494,7 +494,9 @@ describe('DriverPortalService stages', () => {
     });
 
     it('accepts discharges sent as a JSON string', async () => {
-      const { service } = build([makeService({ status: 'RECOLECTANDO' })]);
+      const { service } = build([makeService({ status: 'RECOLECTANDO' })], {
+        vehicleRequiresWeighing: false,
+      });
       const detail = await service.recordCollection(
         'u',
         's-1',
@@ -652,9 +654,10 @@ describe('DriverPortalService stages', () => {
     });
 
     it('keeps the photo when getServiceDetail fails after the service was completed', async () => {
-      const { service, repo, store } = build([
-        makeService({ status: 'RECOLECTANDO' }),
-      ]);
+      const { service, repo, store } = build(
+        [makeService({ status: 'RECOLECTANDO' })],
+        { vehicleRequiresWeighing: false },
+      );
       jest
         .spyOn(service, 'getServiceDetail')
         .mockRejectedValueOnce(new Error('detail failed'));
@@ -690,10 +693,10 @@ describe('DriverPortalService stages', () => {
   });
 
   describe('recordCollection with scale weighing', () => {
-    it('leaves the service pending scale entry when the organization weighs at the scale', async () => {
+    it('leaves the service pending scale entry when the vehicle requires weighing', async () => {
       const { service, repo, store } = build(
         [makeService({ status: 'RECOLECTANDO' })],
-        { weighingEnabled: true },
+        { vehicleRequiresWeighing: true },
       );
 
       const detail = await service.recordCollection(
@@ -715,10 +718,10 @@ describe('DriverPortalService stages', () => {
       expect(store.get('s-1')?.completedByDriverId).toBe(DRIVER.id);
     });
 
-    it('completes the service directly when the organization does not weigh at the scale', async () => {
+    it('completes the service directly when the vehicle does not require weighing', async () => {
       const { service, repo } = build(
         [makeService({ status: 'RECOLECTANDO' })],
-        { weighingEnabled: false },
+        { vehicleRequiresWeighing: false },
       );
 
       const detail = await service.recordCollection(
@@ -915,29 +918,15 @@ describe('DriverPortalService.getDisposal', () => {
     lng: -74.1,
   };
 
-  it('returns NONE when the organization does not weigh at the scale', async () => {
-    const { service, materializeForDate } = build([
-      makeService({ status: 'PENDIENTE_INGRESO', completedAt: new Date() }),
-    ]);
-
-    await expect(service.getDisposal('u')).resolves.toEqual({
-      status: 'NONE',
-    });
-    expect(materializeForDate).not.toHaveBeenCalled();
-  });
-
   it('returns NONE while the driver still has open services today', async () => {
-    const { service } = build(
-      [
-        makeService({
-          id: 's-1',
-          status: 'PENDIENTE_INGRESO',
-          completedAt: new Date(),
-        }),
-        makeService({ id: 's-2', status: 'CONFIRMADO' }),
-      ],
-      { weighingEnabled: true },
-    );
+    const { service } = build([
+      makeService({
+        id: 's-1',
+        status: 'PENDIENTE_INGRESO',
+        completedAt: new Date(),
+      }),
+      makeService({ id: 's-2', status: 'CONFIRMADO' }),
+    ]);
 
     await expect(service.getDisposal('u')).resolves.toEqual({
       status: 'NONE',
@@ -959,10 +948,7 @@ describe('DriverPortalService.getDisposal', () => {
           completedAt: new Date('2026-09-28T14:00:00.000Z'),
         }),
       ],
-      {
-        weighingEnabled: true,
-        routes: [makeRoute({ disposalSiteId: SITE.id })],
-      },
+      { routes: [makeRoute({ disposalSiteId: SITE.id })] },
     );
     prisma.disposalSite.findMany.mockResolvedValue([SITE]);
     prisma.disposalTrip.findFirst.mockResolvedValueOnce({
@@ -1003,10 +989,9 @@ describe('DriverPortalService.getDisposal', () => {
 
   it('reports the trip in plant without the instruction to go', async () => {
     const entryAt = new Date('2026-09-28T16:00:00.000Z');
-    const { service, prisma } = build(
-      [makeService({ status: 'EJECUTADO', completedAt: new Date() })],
-      { weighingEnabled: true },
-    );
+    const { service, prisma } = build([
+      makeService({ status: 'EJECUTADO', completedAt: new Date() }),
+    ]);
     prisma.disposalSite.findMany.mockResolvedValue([SITE]);
     prisma.disposalTrip.findFirst.mockResolvedValueOnce({
       id: 'trip-1',
@@ -1036,10 +1021,9 @@ describe('DriverPortalService.getDisposal', () => {
   });
 
   it('returns NONE for executed services that never went through the scale', async () => {
-    const { service } = build(
-      [makeService({ status: 'EJECUTADO', completedAt: new Date() })],
-      { weighingEnabled: true },
-    );
+    const { service } = build([
+      makeService({ status: 'EJECUTADO', completedAt: new Date() }),
+    ]);
 
     await expect(service.getDisposal('u')).resolves.toEqual({
       status: 'NONE',
