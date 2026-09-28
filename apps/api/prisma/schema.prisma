@@ -895,6 +895,7 @@ model Vehicle {
   name           String?   @map("name")
   vehicleTypeId  String?   @map("vehicle_type_id")
   isActive       Boolean   @default(true) @map("is_active")
+  requiresWeighing Boolean @default(true) @map("requires_weighing")
   documents      Json      @default("{}") @map("documents")
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")

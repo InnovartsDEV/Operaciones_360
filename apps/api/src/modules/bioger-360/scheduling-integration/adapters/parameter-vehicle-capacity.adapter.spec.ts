@@ -10,6 +10,7 @@ function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     name: null,
     vehicleTypeId: null,
     isActive: true,
+    requiresWeighing: true,
     documents: {},
     deletedAt: null,
     createdAt: new Date(),

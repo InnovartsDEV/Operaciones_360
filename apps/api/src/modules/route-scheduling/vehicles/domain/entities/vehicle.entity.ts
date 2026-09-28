@@ -7,6 +7,7 @@ export interface Vehicle {
   name: string | null;
   vehicleTypeId: string | null;
   isActive: boolean;
+  requiresWeighing: boolean;
   documents: StoredVehicleDocuments;
   deletedAt: Date | null;
   createdAt: Date;

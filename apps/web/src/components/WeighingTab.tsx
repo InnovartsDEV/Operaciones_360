@@ -15,7 +15,7 @@ import {
     type WeighingTripDetail,
     type WeighingVehicle,
 } from '@repo/shared';
-import { AlertCircle, Eye, LogIn, LogOut, MoreHorizontal, MoreVertical, Search, Truck } from 'lucide-react';
+import { AlertCircle, Eye, LogIn, LogOut, MoreHorizontal, Search, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';

@@ -822,6 +822,7 @@ function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     name: 'Camión 1',
     vehicleTypeId: null,
     isActive: true,
+    requiresWeighing: true,
     documents: {
       SOAT: {
         storagePath: 'soat.pdf',

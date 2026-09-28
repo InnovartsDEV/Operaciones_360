@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '@/lib/waste-request-catalogs';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -14,14 +15,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { schedulingKeys } from '../api/query-keys';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 
-const emptyForm: CreateVehicle = { plate: '', name: '', vehicleTypeId: null };
+const emptyForm: CreateVehicle = { plate: '', name: '', vehicleTypeId: null, requiresWeighing: true };
 
 export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: () => void }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateVehicle>(
         vehicle
-            ? { plate: vehicle.plate, name: vehicle.name ?? '', vehicleTypeId: vehicle.vehicleTypeId }
+            ? {
+                  plate: vehicle.plate,
+                  name: vehicle.name ?? '',
+                  vehicleTypeId: vehicle.vehicleTypeId,
+                  requiresWeighing: vehicle.requiresWeighing,
+              }
             : emptyForm,
     );
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
@@ -104,6 +110,21 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                                 </SelectContent>
                             </Select>
                         </div>
+                        <label
+                            htmlFor="vehicle-requires-weighing"
+                            className="flex cursor-pointer items-center gap-2 sm:col-span-2"
+                        >
+                            <Checkbox
+                                id="vehicle-requires-weighing"
+                                checked={form.requiresWeighing}
+                                onCheckedChange={(checked) =>
+                                    setForm({ ...form, requiresWeighing: checked === true })
+                                }
+                            />
+                            <span className="text-sm text-foreground">
+                                Requiere pasar por báscula al finalizar sus servicios
+                            </span>
+                        </label>
                     </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">

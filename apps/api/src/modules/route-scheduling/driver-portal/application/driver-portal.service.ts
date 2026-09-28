@@ -917,12 +917,23 @@ export class DriverPortalService {
       const weighingEnabled = await this.weighingSettings.isEnabled(
         driver.organizationId,
       );
+      let vehicleRequiresWeighing = false;
+      if (weighingEnabled) {
+        const vehicle = await this.prisma.vehicle.findUnique({
+          where: { id: service.vehicleId },
+          select: { requiresWeighing: true },
+        });
+        vehicleRequiresWeighing = vehicle?.requiresWeighing ?? true;
+      }
       const updated = await this.scheduledServiceRepository.completeWithResult({
         id: service.id,
         organizationId: driver.organizationId,
         driverId: driver.id,
         userId,
-        status: weighingEnabled ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
+        status:
+          weighingEnabled && vehicleRequiresWeighing
+            ? 'PENDIENTE_INGRESO'
+            : 'EJECUTADO',
         completedAt: new Date(),
         manifestNumber: parsed.data.manifestNumber,
         photoStoragePath: photo.filename,
