@@ -8,6 +8,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
 import { useDisposalSiteByWasteType } from '../../lib/disposal-sites';
 import { Button } from '../ui/button';
+import { ParameterSelect } from '../ParameterSelect';
 import { Input } from '../ui/input';
 import { CurrencyInput } from '../CurrencyInput';
 import { DatePicker } from '../ui/date-picker';
@@ -50,7 +51,6 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
     const [form, setForm] = useState<CreateTariff>(tariff ? toForm(tariff) : emptyForm);
 
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
     const treatments = useQuery({
         queryKey: treatmentsQueryKey,
         queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
@@ -180,24 +180,15 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
                     </div>
                     <div className="grid gap-2 sm:col-span-2">
                         <Label htmlFor="tariff-waste-type">Tipo de residuo</Label>
-                        <Select
-                            value={form.wasteTypeId ?? '__none__'}
-                            onValueChange={(value) =>
-                                setForm({ ...form, wasteTypeId: value === '__none__' ? null : value })
-                            }
-                        >
-                            <SelectTrigger id="tariff-waste-type" className="w-full">
-                                <SelectValue placeholder="Todos los tipos de residuo" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="__none__">Todos los tipos de residuo</SelectItem>
-                                {wasteTypes.data?.map((parameter) => (
-                                    <SelectItem key={parameter.id} value={parameter.id}>
-                                        {parameter.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <ParameterSelect
+                            id="tariff-waste-type"
+                            code={WASTE_REQUEST_CATALOG_CODES.wasteType}
+                            value={form.wasteTypeId ?? ''}
+                            onChange={(value) => setForm({ ...form, wasteTypeId: value || null })}
+                            clearLabel="Todos los tipos de residuo"
+                            placeholder="Todos los tipos de residuo"
+                            searchPlaceholder="Buscar tipo de residuo…"
+                        />
                         <p className="text-xs text-muted-foreground">
                             Si se define, la tarifa solo aparece en el formulario al seleccionar este
                             tipo de residuo. Sin tipo asociado, aplica a todos.

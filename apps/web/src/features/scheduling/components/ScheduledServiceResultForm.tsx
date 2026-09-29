@@ -9,7 +9,8 @@ import {
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '@/lib/waste-request-catalogs';
+import { WASTE_REQUEST_CATALOG_CODES } from '@/lib/waste-request-catalogs';
+import { ParameterSelect } from '@/components/ParameterSelect';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -52,7 +53,6 @@ export function ScheduledServiceResultForm({
         existing?.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) })) ?? [],
     );
 
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
     const isNoExecuted = executionResult === 'NO_EJECUTADO';
 
     function addDischargeRow() {
@@ -175,21 +175,15 @@ export function ScheduledServiceResultForm({
                             )}
                             {discharges.map((row, index) => (
                                 <div key={index} className="flex items-center gap-2 min-w-0">
-                                    <Select
-                                        value={row.wasteTypeId || undefined}
-                                        onValueChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
-                                    >
-                                        <SelectTrigger className="w-full min-w-0 flex-1">
-                                            <SelectValue placeholder="Tipo de residuo" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {wasteTypes.data?.map((parameter) => (
-                                                <SelectItem key={parameter.id} value={parameter.id}>
-                                                    {parameter.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <ParameterSelect
+                                        className="flex-1"
+                                        code={WASTE_REQUEST_CATALOG_CODES.wasteType}
+                                        value={row.wasteTypeId}
+                                        onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
+                                        placeholder="Tipo de residuo"
+                                        searchPlaceholder="Buscar tipo de residuo…"
+                                        aria-label="Tipo de residuo"
+                                    />
                                     <Input
                                         type="number"
                                         min={0}

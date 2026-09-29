@@ -158,7 +158,7 @@ function ZonesPage() {
                 {stats && <StatStrip stats={stats} />}
 
                 <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                    <ResponsiveDialogContent className="sm:max-w-lg">
+                    <ResponsiveDialogContent size="form">
                         <ZoneForm zone={editingZone ?? undefined} zones={zones} onDone={() => setShowForm(false)} />
                     </ResponsiveDialogContent>
                 </ResponsiveDialog>

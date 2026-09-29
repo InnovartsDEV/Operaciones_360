@@ -25,7 +25,7 @@ export function VehicleDocumentUploadDialog({
 }) {
     return (
         <Dialog open={!!document} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-[40rem]">
                 {document && (
                     <VehicleDocumentUploadForm
                         key={document.type}

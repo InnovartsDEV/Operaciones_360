@@ -39,7 +39,7 @@ function SubmissionDialog({
 }) {
     return (
         <ResponsiveDialog open={!!submission} onOpenChange={onOpenChange}>
-            <ResponsiveDialogContent className="sm:max-w-lg">
+            <ResponsiveDialogContent size="form">
                 <DialogHeader>
                     <DialogTitle>Respuesta</DialogTitle>
                 </DialogHeader>

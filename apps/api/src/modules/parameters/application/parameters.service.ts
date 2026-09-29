@@ -4,13 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { CreateParameter, UpdateParameter } from '@repo/shared';
+import type {
+  CreateParameter,
+  ParameterListQuery,
+  UpdateParameter,
+} from '@repo/shared';
 import {
   PARAMETER_REPOSITORY,
   type ParameterRepositoryPort,
 } from '../domain/ports/parameter.repository.port';
+import {
+  PARAMETER_TYPE_REPOSITORY,
+  type ParameterTypeRepositoryPort,
+} from '../domain/ports/parameter-type.repository.port';
 
-const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
 
 @Injectable()
@@ -18,6 +25,8 @@ export class ParametersService {
   constructor(
     @Inject(PARAMETER_REPOSITORY)
     private readonly parameterRepository: ParameterRepositoryPort,
+    @Inject(PARAMETER_TYPE_REPOSITORY)
+    private readonly parameterTypeRepository: ParameterTypeRepositoryPort,
   ) {}
 
   async create(organizationId: string, dto: CreateParameter) {
@@ -47,17 +56,44 @@ export class ParametersService {
     return this.parameterRepository.findAll(organizationId, parameterTypeId);
   }
 
-  findAllPaginated(
-    organizationId: string,
-    parameterTypeId: string,
-    limit?: number,
-    offset?: number,
-  ) {
-    return this.parameterRepository.findAllPage(organizationId, {
+  async list(organizationId: string, query: ParameterListQuery) {
+    const parameterTypeId = await this.resolveParameterTypeId(
+      organizationId,
+      query,
+    );
+    const filter = {
       parameterTypeId,
-      limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
-      offset: offset ?? 0,
+      active: query.active,
+      search: query.search || undefined,
+      ids: query.ids,
+      sort: query.sort,
+    };
+    if (query.limit === undefined && query.offset === undefined) {
+      return this.parameterRepository.findFiltered(organizationId, filter);
+    }
+    return this.parameterRepository.findAllPage(organizationId, {
+      ...filter,
+      limit: query.limit ?? DEFAULT_LIMIT,
+      offset: query.offset ?? 0,
     });
+  }
+
+  private async resolveParameterTypeId(
+    organizationId: string,
+    query: ParameterListQuery,
+  ): Promise<string | undefined> {
+    if (query.parameterTypeId) return query.parameterTypeId;
+    if (!query.parameterTypeCode) return undefined;
+    const type = await this.parameterTypeRepository.findByCode(
+      organizationId,
+      query.parameterTypeCode,
+    );
+    if (!type) {
+      throw new NotFoundException(
+        `El tipo de parámetro "${query.parameterTypeCode}" no existe.`,
+      );
+    }
+    return type.id;
   }
 
   findAllByTypeIds(organizationId: string, parameterTypeIds: string[]) {

@@ -2,7 +2,6 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { queryClient } from './lib/query-client'
 import { queryPersister } from './lib/query-persister'
 import { PERSISTED_QUERY_ROOTS, QUERY_CACHE_MAX_AGE } from './lib/offline'
@@ -52,7 +51,6 @@ createRoot(document.getElementById('root')!).render(
       }}
     >
       <RouterProvider router={router} />
-      {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
     </PersistQueryClientProvider>
   </StrictMode>,
 )

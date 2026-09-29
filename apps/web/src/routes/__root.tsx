@@ -1,5 +1,4 @@
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 import type { QueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { TooltipProvider } from '../components/ui/tooltip';
@@ -17,7 +16,6 @@ function RootComponent() {
             <Outlet />
             <Toaster position="top-right" />
             <PwaUpdatePrompt />
-            {import.meta.env.DEV && <TanStackRouterDevtools position="bottom-right" />}
         </TooltipProvider>
         </MotionConfig>
     );

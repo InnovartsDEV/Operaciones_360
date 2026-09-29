@@ -177,7 +177,7 @@ function AreasPage() {
                 {stats && <StatStrip stats={stats} />}
 
                 <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                    <ResponsiveDialogContent className="sm:max-w-lg">
+                    <ResponsiveDialogContent size="form">
                         <AreaForm
                             area={editingArea ?? undefined}
                             areas={areas}

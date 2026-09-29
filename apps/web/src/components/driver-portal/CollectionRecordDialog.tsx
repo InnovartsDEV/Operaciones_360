@@ -31,7 +31,7 @@ export function CollectionRecordDialog({
 }) {
     return (
         <Dialog open={!!service} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-[40rem]">
                 {service && <CollectionRecordForm service={service} onDone={() => onOpenChange(false)} />}
             </DialogContent>
         </Dialog>

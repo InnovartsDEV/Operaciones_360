@@ -3,13 +3,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { TreatmentWithWasteTypeIds } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
-import { useParametersForType } from '../lib/waste-request-catalogs';
+import { useParametersByIds } from '../lib/parameters-search';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TreatmentForm, treatmentsQueryKey } from '../components/forms/TreatmentForm';
@@ -38,6 +37,22 @@ export const Route = createFileRoute('/treatments')({
     component: TreatmentsPage,
 });
 
+function WasteTypeBadges({ ids }: { ids: string[] }) {
+    const { nameOf, isPending } = useParametersByIds(ids);
+    if (ids.length === 0) {
+        return <span className="text-muted-foreground">—</span>;
+    }
+    return (
+        <div className="flex max-w-64 flex-wrap gap-1">
+            {ids.map((id) => (
+                <Badge key={id} variant="secondary" className="font-normal">
+                    {nameOf(id) ?? (isPending ? '…' : id)}
+                </Badge>
+            ))}
+        </div>
+    );
+}
+
 function TreatmentsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
@@ -48,8 +63,6 @@ function TreatmentsPage() {
         queryFn: () =>
             apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments?includeInactive=true'),
     });
-
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
 
     const [editingTreatment, setEditingTreatment] = useState<TreatmentWithWasteTypeIds | null>(null);
     const [showForm, setShowForm] = useState(false);
@@ -86,8 +99,6 @@ function TreatmentsPage() {
     });
 
     const columns = useMemo<ColumnDef<TreatmentWithWasteTypeIds>[]>(() => {
-        const wasteTypeName = (id: string) =>
-            wasteTypes.data?.find((p) => p.id === id)?.name ?? id;
         return [
             {
                 accessorKey: 'code',
@@ -112,21 +123,7 @@ function TreatmentsPage() {
             {
                 accessorKey: 'wasteTypeIds',
                 header: 'Tipos de residuo',
-                cell: ({ row }) => {
-                    const ids = row.original.wasteTypeIds;
-                    if (ids.length === 0) {
-                        return <span className="text-muted-foreground">—</span>;
-                    }
-                    return (
-                        <div className="flex max-w-64 flex-wrap gap-1">
-                            {ids.map((id) => (
-                                <Badge key={id} variant="secondary" className="font-normal">
-                                    {wasteTypeName(id)}
-                                </Badge>
-                            ))}
-                        </div>
-                    );
-                },
+                cell: ({ row }) => <WasteTypeBadges ids={row.original.wasteTypeIds} />,
             },
             {
                 accessorKey: 'description',
@@ -187,7 +184,7 @@ function TreatmentsPage() {
                 ),
             },
         ];
-    }, [can, toggleActive, wasteTypes.data]);
+    }, [can, toggleActive]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tratamientos' }]}>
@@ -202,7 +199,7 @@ function TreatmentsPage() {
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className="sm:max-w-lg">
+                <ResponsiveDialogContent size="form">
                     <TreatmentForm
                         treatment={editingTreatment ?? undefined}
                         onDone={() => setShowForm(false)}

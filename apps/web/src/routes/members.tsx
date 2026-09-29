@@ -236,25 +236,25 @@ function MembersPage() {
             </div>
 
             <ResponsiveDialog open={showInvite} onOpenChange={setShowInvite}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     <InviteMemberForm roles={assignableRoles} organizationId={organizationId} onDone={() => setShowInvite(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={showAdd} onOpenChange={setShowAdd}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     <AddMemberForm roles={assignableRoles} onDone={() => setShowAdd(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     {editTarget && <MemberUserForm member={editTarget} onDone={() => setEditTarget(null)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!passwordTarget} onOpenChange={(open) => !open && setPasswordTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     {passwordTarget && (
                         <MemberPasswordForm member={passwordTarget} onDone={() => setPasswordTarget(null)} />
                     )}

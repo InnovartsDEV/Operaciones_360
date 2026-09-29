@@ -38,6 +38,7 @@ import { Textarea } from '../ui/textarea';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { treatmentsQueryKey } from './TreatmentForm';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { ParameterSelect } from '../ParameterSelect';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 
 type ClientChoice = { id: string; name: string; documentNumber: string | null };
@@ -580,11 +581,6 @@ function FreeWasteTypeFields({
     submitted: boolean;
     onChange: (patch: Partial<WeighingEntryDraft>) => void;
 }) {
-    const { data: wasteTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
-    const hazardousById = useMemo(
-        () => new Map((wasteTypes ?? []).map((type) => [type.id, isHazardousWasteType(type.attributes)])),
-        [wasteTypes],
-    );
     const { data: treatments } = useQuery({
         queryKey: treatmentsQueryKey,
         queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
@@ -602,18 +598,28 @@ function FreeWasteTypeFields({
 
     return (
         <>
-            <CatalogSelectField
-                id={`${idPrefix}-waste-type`}
-                label="Residuo"
-                placeholder="Selecciona el residuo"
-                items={(wasteTypes ?? []).map((type) => ({ id: type.id, name: type.name }))}
-                value={draft.wasteTypeId}
-                onChange={(wasteTypeId) =>
-                    onChange({ wasteTypeId, treatmentId: '', hazardous: hazardousById.get(wasteTypeId) ?? false })
-                }
-                error={submitted && !draft.wasteTypeId ? DRAFT_FIELD_MESSAGE.wasteTypeId : null}
-                emptyMessage="Sin residuos configurados"
-            />
+            <div className="grid gap-2">
+                <Label htmlFor={`${idPrefix}-waste-type`}>Residuo</Label>
+                <ParameterSelect
+                    id={`${idPrefix}-waste-type`}
+                    code={WASTE_REQUEST_CATALOG_CODES.wasteType}
+                    value={draft.wasteTypeId}
+                    onChange={(wasteTypeId, parameter) =>
+                        onChange({
+                            wasteTypeId,
+                            treatmentId: '',
+                            hazardous: parameter ? isHazardousWasteType(parameter.attributes) : false,
+                        })
+                    }
+                    placeholder="Selecciona el residuo"
+                    searchPlaceholder="Buscar residuo…"
+                    invalid={submitted && !draft.wasteTypeId}
+                />
+                <FieldError
+                    id={`${idPrefix}-waste-type-error`}
+                    message={submitted && !draft.wasteTypeId ? DRAFT_FIELD_MESSAGE.wasteTypeId : null}
+                />
+            </div>
             <CatalogSelectField
                 id={`${idPrefix}-treatment`}
                 label="Tratamiento"

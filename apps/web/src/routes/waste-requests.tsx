@@ -665,7 +665,7 @@ function WasteRequestsPage() {
             </Tabs>
 
             <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <ResponsiveDialogContent className="max-h-[88vh] w-full overflow-y-auto sm:max-w-3xl">
+                <ResponsiveDialogContent size="detail" className="max-h-[88vh] w-full overflow-y-auto">
                     {detailTarget && (
                         <WasteRequestDetail
                             wasteRequestId={detailTarget.id}

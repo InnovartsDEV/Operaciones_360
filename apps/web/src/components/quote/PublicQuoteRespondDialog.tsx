@@ -103,7 +103,7 @@ export function PublicQuoteRespondDialog({
                 if (!next) reset();
             }}
         >
-            <DialogContent>
+            <DialogContent className="sm:max-w-[40rem]">
                 <DialogHeader>
                     <DialogTitle>{isReject ? 'Rechazar cotización' : 'Aceptar cotización'}</DialogTitle>
                     <DialogDescription>

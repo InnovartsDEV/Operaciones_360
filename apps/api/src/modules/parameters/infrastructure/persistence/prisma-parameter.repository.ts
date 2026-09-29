@@ -1,13 +1,26 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { CreateParameter, UpdateParameter } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { Parameter } from '../../domain/entities/parameter.entity';
 import {
+  ParameterFilter,
   ParameterListQuery,
   ParameterPage,
   ParameterRepositoryPort,
 } from '../../domain/ports/parameter.repository.port';
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+function orderBy(
+  sort: ParameterFilter['sort'],
+): Prisma.ParameterOrderByWithRelationInput[] {
+  return sort === 'name'
+    ? [{ name: 'asc' }, { id: 'asc' }]
+    : [{ createdAt: 'asc' }, { id: 'asc' }];
+}
 
 @Injectable()
 export class PrismaParameterRepository implements ParameterRepositoryPort {
@@ -41,25 +54,110 @@ export class PrismaParameterRepository implements ParameterRepositoryPort {
     }) as unknown as Promise<Parameter[]>;
   }
 
-  async findAllPage(
+  findFiltered(
+    organizationId: string,
+    filter: ParameterFilter,
+  ): Promise<Parameter[]> {
+    return this.query(organizationId, filter).then((page) => page.items);
+  }
+
+  findAllPage(
     organizationId: string,
     query: ParameterListQuery,
   ): Promise<ParameterPage> {
+    return this.query(organizationId, query, query.limit, query.offset ?? 0);
+  }
+
+  private async query(
+    organizationId: string,
+    filter: ParameterFilter,
+    limit?: number,
+    offset = 0,
+  ): Promise<ParameterPage> {
+    if (filter.search) {
+      return this.searchPage(organizationId, filter, limit, offset);
+    }
     const where: Prisma.ParameterWhereInput = {
       organizationId,
       deletedAt: null,
-      parameterTypeId: query.parameterTypeId,
+      ...(filter.parameterTypeId
+        ? { parameterTypeId: filter.parameterTypeId }
+        : {}),
+      ...(filter.active !== undefined ? { active: filter.active } : {}),
+      ...(filter.ids ? { id: { in: filter.ids } } : {}),
     };
     const [items, total] = await Promise.all([
       this.prisma.parameter.findMany({
         where,
-        orderBy: { createdAt: 'asc' },
-        take: query.limit,
-        skip: query.offset ?? 0,
+        orderBy: orderBy(filter.sort),
+        ...(limit !== undefined ? { take: limit, skip: offset } : {}),
       }),
-      this.prisma.parameter.count({ where }),
+      limit !== undefined
+        ? this.prisma.parameter.count({ where })
+        : Promise.resolve(0),
     ]);
-    return { items: items as unknown as Parameter[], total };
+    return {
+      items: items as unknown as Parameter[],
+      total: limit !== undefined ? total : items.length,
+    };
+  }
+
+  private async searchPage(
+    organizationId: string,
+    filter: ParameterFilter,
+    limit: number | undefined,
+    offset: number,
+  ): Promise<ParameterPage> {
+    const pattern = `%${escapeLike(filter.search!)}%`;
+    const conditions = [
+      Prisma.sql`organization_id = ${organizationId}`,
+      Prisma.sql`deleted_at IS NULL`,
+      Prisma.sql`(f_unaccent(name) ILIKE f_unaccent(${pattern}) OR f_unaccent(code) ILIKE f_unaccent(${pattern}))`,
+    ];
+    if (filter.parameterTypeId) {
+      conditions.push(
+        Prisma.sql`parameter_type_id = ${filter.parameterTypeId}::uuid`,
+      );
+    }
+    if (filter.active !== undefined) {
+      conditions.push(Prisma.sql`active = ${filter.active}`);
+    }
+    if (filter.ids) {
+      conditions.push(
+        filter.ids.length > 0
+          ? Prisma.sql`id IN (${Prisma.join(filter.ids.map((id) => Prisma.sql`${id}::uuid`))})`
+          : Prisma.sql`FALSE`,
+      );
+    }
+    const where = Prisma.join(conditions, ' AND ');
+    const order =
+      filter.sort === 'name'
+        ? Prisma.sql`f_unaccent(name) ASC, id ASC`
+        : Prisma.sql`created_at ASC, id ASC`;
+    const paging =
+      limit !== undefined
+        ? Prisma.sql`LIMIT ${limit} OFFSET ${offset}`
+        : Prisma.empty;
+    const [rows, counts] = await Promise.all([
+      this.prisma.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT id FROM parameters WHERE ${where} ORDER BY ${order} ${paging}`,
+      ),
+      this.prisma.$queryRaw<{ total: bigint }[]>(
+        Prisma.sql`SELECT COUNT(*) AS total FROM parameters WHERE ${where}`,
+      ),
+    ]);
+    const ids = rows.map((row) => row.id);
+    const found = ids.length
+      ? await this.prisma.parameter.findMany({ where: { id: { in: ids } } })
+      : [];
+    const byId = new Map(found.map((parameter) => [parameter.id, parameter]));
+    const items = ids
+      .map((id) => byId.get(id))
+      .filter((parameter): parameter is (typeof found)[number] => !!parameter);
+    return {
+      items: items as unknown as Parameter[],
+      total: Number(counts[0]?.total ?? 0),
+    };
   }
 
   findAllByTypeIds(

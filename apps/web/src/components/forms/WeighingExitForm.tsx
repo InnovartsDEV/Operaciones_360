@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-    WASTE_REQUEST_CATALOG_CODES,
     computeTripNetWeight,
     exitWeightError,
     isExitBeforeEntry,
@@ -16,7 +15,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { formatDateOnly } from '../../lib/date-only';
 import { formatWeighingTime, formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { useParametersByIds } from '../../lib/parameters-search';
 import { useDrivers, useVehicle } from '../../features/scheduling';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { Button } from '../ui/button';
@@ -62,7 +61,7 @@ export function WeighingExitForm({
     const [exitAtEdited, setExitAtEdited] = useState(false);
     const { data: vehicle } = useVehicle(trip.vehicleId);
     const { data: drivers } = useDrivers();
-    const { data: wasteTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const wasteTypes = useParametersByIds(trip.entries.map((entry) => entry.wasteTypeId));
     const selectedScale = siteScales.find((scale) => scale.id === scaleId) ?? null;
     const exitWeight = parseWeightInput(weightInput);
     const entryWeight = trip.entryWeight;
@@ -78,7 +77,7 @@ export function WeighingExitForm({
     const clientNames = [...new Set(trip.entries.map((entry) => entry.clientName ?? entry.generatorName))];
     const wasteNames = [
         ...new Set(
-            trip.entries.map((entry) => wasteTypes?.find((type) => type.id === entry.wasteTypeId)?.name ?? entry.wasteTypeId),
+            trip.entries.map((entry) => wasteTypes.nameOf(entry.wasteTypeId) ?? entry.wasteTypeId),
         ),
     ];
     const scaleError = scaleId ? null : 'Selecciona la báscula de salida.';

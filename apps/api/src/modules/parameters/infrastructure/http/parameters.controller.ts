@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -24,6 +23,7 @@ import { ParameterAttributeFilesService } from '../../application/parameter-attr
 import { CreateParameterDto } from './dto/create-parameter.dto';
 import { UpdateParameterDto } from './dto/update-parameter.dto';
 import { SetParameterActiveDto } from './dto/set-parameter-active.dto';
+import { ParameterListQueryDto } from './dto/parameter-list-query.dto';
 
 @RequireActiveOrg()
 @Controller('parameters')
@@ -53,25 +53,12 @@ export class ParametersController {
   @Get()
   findAll(
     @Session() session: UserSession,
-    @Query('parameterTypeId') parameterTypeId?: string,
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
+    @Query() query: ParameterListQueryDto,
   ) {
-    const organizationId = session.session.activeOrganizationId!;
-    if (limit !== undefined || offset !== undefined) {
-      if (!parameterTypeId) {
-        throw new BadRequestException(
-          'parameterTypeId is required when paginating.',
-        );
-      }
-      return this.parametersService.findAllPaginated(
-        organizationId,
-        parameterTypeId,
-        limit ? Number(limit) : undefined,
-        offset ? Number(offset) : undefined,
-      );
-    }
-    return this.parametersService.findAll(organizationId, parameterTypeId);
+    return this.parametersService.list(
+      session.session.activeOrganizationId!,
+      query,
+    );
   }
 
   @Get(':id')

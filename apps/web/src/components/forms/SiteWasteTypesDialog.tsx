@@ -5,7 +5,7 @@ import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { AlertCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { ParameterSelect } from '../ParameterSelect';
 import { disposalSitesQueryKey } from './DisposalSiteForm';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -17,13 +17,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '../ui/dialog';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../ui/select';
 
 export function SiteWasteTypesDialog({
     site,
@@ -42,10 +35,6 @@ export function SiteWasteTypesDialog({
     });
 
     const assignedIds = liveSite?.wasteTypes?.map((link) => link.wasteTypeId) ?? [];
-    const allWasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
-    const available = (allWasteTypes.data ?? []).filter(
-        (p) => !assignedIds.includes(p.id),
-    );
 
     const invalidate = async () => {
         await queryClient.invalidateQueries({ queryKey: disposalSitesQueryKey });
@@ -77,7 +66,7 @@ export function SiteWasteTypesDialog({
 
     return (
         <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
-            <ResponsiveDialogContent className="sm:max-w-2xl">
+            <ResponsiveDialogContent size="wide">
                 <DialogHeader>
                     <DialogTitle>Tipos de residuo</DialogTitle>
                     <DialogDescription>
@@ -88,21 +77,16 @@ export function SiteWasteTypesDialog({
 
                 <div className="flex flex-col gap-3">
                     <div className="flex items-center gap-2">
-                        <Select
+                        <ParameterSelect
+                            className="flex-1"
+                            code={WASTE_REQUEST_CATALOG_CODES.wasteType}
                             value={selectedWasteTypeId}
-                            onValueChange={setSelectedWasteTypeId}
-                        >
-                            <SelectTrigger className="flex-1">
-                                <SelectValue placeholder="Selecciona un tipo de residuo" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {available.map((parameter) => (
-                                    <SelectItem key={parameter.id} value={parameter.id}>
-                                        {parameter.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            onChange={setSelectedWasteTypeId}
+                            excludeIds={assignedIds}
+                            placeholder="Selecciona un tipo de residuo"
+                            searchPlaceholder="Buscar tipo de residuo…"
+                            aria-label="Tipo de residuo"
+                        />
                         <Button
                             type="button"
                             disabled={!selectedWasteTypeId || assign.isPending}

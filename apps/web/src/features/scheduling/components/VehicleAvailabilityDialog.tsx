@@ -21,7 +21,7 @@ export function VehicleAvailabilityDialog({ vehicle, onClose }: { vehicle: Vehic
 
     return (
         <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
-            <ResponsiveDialogContent className="sm:max-w-lg">
+            <ResponsiveDialogContent size="form">
                 <DialogHeader>
                     <DialogTitle>Disponibilidad del vehículo</DialogTitle>
                     <DialogDescription>

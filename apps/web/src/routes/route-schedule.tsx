@@ -491,7 +491,7 @@ function RouteSchedulePage() {
                     }
                 }}
             >
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     <DialogHeader>
                         <DialogTitle>Cambiar vehículo</DialogTitle>
                         <DialogDescription>
@@ -579,7 +579,7 @@ function RouteSchedulePage() {
                     }
                 }}
             >
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     <DialogHeader>
                         <DialogTitle>Excluir servicio</DialogTitle>
                         <DialogDescription>
@@ -607,7 +607,7 @@ function RouteSchedulePage() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!cancelTarget} onOpenChange={(open) => !open && setCancelTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     <DialogHeader>
                         <DialogTitle>Cancelar servicio puntual</DialogTitle>
                         <DialogDescription>
@@ -631,7 +631,7 @@ function RouteSchedulePage() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={showCreateForm} onOpenChange={setShowCreateForm}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
                     <ScheduledServiceForm
                         weekStartIso={weekStartIso}
                         onDone={() => setShowCreateForm(false)}
@@ -640,7 +640,7 @@ function RouteSchedulePage() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!resultTarget} onOpenChange={(open) => !open && setResultTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-xl">
+                <ResponsiveDialogContent size="form">
                     {resultTarget && (
                         <ScheduledServiceResultForm
                             service={resultTarget}

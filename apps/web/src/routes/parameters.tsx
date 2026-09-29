@@ -297,7 +297,7 @@ function ParametersPage() {
                     </div>
 
                     <ResponsiveDialog open={showParameterForm} onOpenChange={setShowParameterForm}>
-                        <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                        <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
                             <ParameterForm
                                 parameter={editingParameter ?? undefined}
                                 parameterTypes={types}
@@ -455,7 +455,7 @@ function ParametersPage() {
                     </div>
 
                     <ResponsiveDialog open={showTypeForm} onOpenChange={setShowTypeForm}>
-                        <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+                        <ResponsiveDialogContent size="detail" className="max-h-[85vh] overflow-y-auto">
                             <ParameterTypeForm parameterType={editingType ?? undefined} onDone={() => setShowTypeForm(false)} />
                         </ResponsiveDialogContent>
                     </ResponsiveDialog>

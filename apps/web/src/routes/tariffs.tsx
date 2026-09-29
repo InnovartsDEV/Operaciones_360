@@ -241,7 +241,7 @@ function TariffsPage() {
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className="sm:max-w-lg">
+                <ResponsiveDialogContent size="form">
                     <TariffForm tariff={editingTariff ?? undefined} onDone={() => setShowForm(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

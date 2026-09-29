@@ -28,7 +28,7 @@ export function VehicleDetailDialog({
 
     return (
         <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
-            <ResponsiveDialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+            <ResponsiveDialogContent size="detail" className="max-h-[90dvh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle className="flex flex-wrap items-center gap-2">
                         <span className="font-mono">{vehicle.plate}</span>

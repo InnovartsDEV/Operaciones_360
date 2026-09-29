@@ -332,7 +332,7 @@ function ClientsPage() {
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
                     <ClientForm
                         client={editingClient ?? undefined}
                         members={members}

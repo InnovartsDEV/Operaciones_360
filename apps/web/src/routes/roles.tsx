@@ -197,13 +197,13 @@ function RolesPage() {
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
                     <RoleForm onDone={() => setShowForm(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
                     {editTarget && <RoleForm role={editTarget} onDone={() => setEditTarget(null)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

@@ -279,7 +279,7 @@ function DriversPage() {
                     {stats && <StatStrip stats={stats} />}
 
                     <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                        <ResponsiveDialogContent className="sm:max-w-lg">
+                        <ResponsiveDialogContent size="form">
                             <DriverForm
                                 driver={editingDriver ?? undefined}
                                 companies={companies}
@@ -398,7 +398,7 @@ function DriversPage() {
                     )}
 
                     <ResponsiveDialog open={!!accessTarget} onOpenChange={(open) => !open && setAccessTarget(null)}>
-                        <ResponsiveDialogContent className="sm:max-w-md">
+                        <ResponsiveDialogContent size="form">
                             {accessTarget && (
                                 <DriverPortalAccessForm driver={accessTarget} onDone={() => setAccessTarget(null)} />
                             )}
@@ -452,7 +452,7 @@ function DriversPage() {
 
                 <TabsContent value="tripulacion" className="flex flex-col gap-4">
                     <ResponsiveDialog open={showCrewMemberForm} onOpenChange={setShowCrewMemberForm}>
-                        <ResponsiveDialogContent className="sm:max-w-lg">
+                        <ResponsiveDialogContent size="form">
                             <DriverCrewMemberForm
                                 member={editingCrewMember ?? undefined}
                                 drivers={drivers}

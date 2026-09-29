@@ -237,7 +237,7 @@ function VehiclesPage() {
                 {stats && <StatStrip stats={stats} />}
 
                 <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                    <ResponsiveDialogContent className="sm:max-w-lg">
+                    <ResponsiveDialogContent size="form">
                         <VehicleForm vehicle={editingVehicle ?? undefined} onDone={() => setShowForm(false)} />
                     </ResponsiveDialogContent>
                 </ResponsiveDialog>

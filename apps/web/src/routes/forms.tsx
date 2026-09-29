@@ -160,7 +160,7 @@ function FormsPage() {
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className="sm:max-w-lg">
+                <ResponsiveDialogContent size="form">
                     <FormForm form={editingForm ?? undefined} onDone={() => setShowForm(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

@@ -5,7 +5,7 @@ import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { ParameterCheckboxList } from '../ParameterCheckboxList';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -49,8 +49,6 @@ export function TreatmentForm({
         treatment?.wasteTypeIds ?? [],
     );
 
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
-
     const save = useMutation({
         mutationFn: async () => {
             if (treatment) {
@@ -81,12 +79,6 @@ export function TreatmentForm({
                 apiClient.delete<void>(`/api/treatments/${id}/waste-types/${wt}`),
             ),
         ]);
-    }
-
-    function toggleWasteType(id: string, checked: boolean) {
-        setWasteTypeIds((prev) =>
-            checked ? [...prev, id] : prev.filter((wt) => wt !== id),
-        );
     }
 
     function handleSubmit(e: FormEvent) {
@@ -149,32 +141,13 @@ export function TreatmentForm({
 
                 <div className="grid gap-2">
                     <Label>Tipos de residuo aplicables</Label>
-                    {!wasteTypes.data || wasteTypes.data.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            No hay tipos de residuo configurados. Crea los parámetros en Parámetros
-                            primero.
-                        </p>
-                    ) : (
-                        <div className="relative flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2">
-                            {wasteTypes.data.map((parameter) => {
-                                const checked = wasteTypeIds.includes(parameter.id);
-                                return (
-                                    <label
-                                        key={parameter.id}
-                                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/40"
-                                    >
-                                        <Checkbox
-                                            checked={checked}
-                                            onCheckedChange={(value) =>
-                                                toggleWasteType(parameter.id, value === true)
-                                            }
-                                        />
-                                        <span>{parameter.name}</span>
-                                    </label>
-                                );
-                            })}
-                        </div>
-                    )}
+                    <ParameterCheckboxList
+                        code={WASTE_REQUEST_CATALOG_CODES.wasteType}
+                        selected={wasteTypeIds}
+                        onChange={setWasteTypeIds}
+                        searchPlaceholder="Buscar tipo de residuo…"
+                        searchLabel="Buscar tipo de residuo"
+                    />
                 </div>
 
                 <div className="flex items-center gap-2">

@@ -125,13 +125,13 @@ function UsersPage() {
             </div>
 
             <ResponsiveDialog open={!!banTarget} onOpenChange={(open) => !open && setBanTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     {banTarget && <BanUserForm user={banTarget} onDone={() => setBanTarget(null)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!sessionsTarget} onOpenChange={(open) => !open && setSessionsTarget(null)}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
                     {sessionsTarget && <UserSessionsDialog user={sessionsTarget} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

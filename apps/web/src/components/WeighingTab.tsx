@@ -18,6 +18,7 @@ import { usePermissions } from '../lib/permissions';
 import { formatDateOnly } from '../lib/date-only';
 import { disposalSitesQueryKey } from '../lib/disposal-sites';
 import { useParametersForType } from '../lib/waste-request-catalogs';
+import { useParametersByIds } from '../lib/parameters-search';
 import { useDrivers, useVehicle } from '../features/scheduling';
 import { STALE } from '../lib/query-config';
 import {
@@ -124,17 +125,13 @@ export function WeighingTab() {
     );
     const scaleNameById = useMemo(() => new Map((scales ?? []).map((scale) => [scale.id, scale.name])), [scales]);
 
-    const { data: wasteTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const detailWasteTypes = useParametersByIds(detailTrip?.entries.map((entry) => entry.wasteTypeId) ?? []);
     const { data: origins } = useParametersForType(DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE);
     const { data: treatments } = useQuery({
         queryKey: treatmentsQueryKey,
         queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
         staleTime: STALE.reference,
     });
-    const wasteTypeNameById = useMemo(
-        () => new Map((wasteTypes ?? []).map((parameter) => [parameter.id, parameter.name])),
-        [wasteTypes],
-    );
     const originNameById = useMemo(
         () => new Map((origins ?? []).map((parameter) => [parameter.id, parameter.name])),
         [origins],
@@ -494,7 +491,7 @@ export function WeighingTab() {
             )}
 
             <ResponsiveDialog open={!!entryDetail} onOpenChange={(open) => !open && setEntryDetail(null)}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+                <ResponsiveDialogContent size="detail" className="max-h-[85vh] overflow-y-auto">
                     {entryDetail && (
                         <WeighingEntryForm
                             key={entryDetail.trip.id}
@@ -508,7 +505,7 @@ export function WeighingTab() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!exitTrip} onOpenChange={(open) => !open && setExitTrip(null)}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+                <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
                     {exitTrip && (
                         <WeighingExitForm
                             key={exitTrip.id}
@@ -522,7 +519,7 @@ export function WeighingTab() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!detailTrip} onOpenChange={(open) => !open && setDetailTrip(null)}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                <ResponsiveDialogContent size="detail" className="max-h-[85vh] overflow-y-auto">
                     {detailTrip && (
                         <>
                             <DialogHeader>
@@ -611,7 +608,7 @@ export function WeighingTab() {
                                                         className="flex flex-col gap-0.5 border-t border-border pt-2 text-sm first:border-t-0 first:pt-0"
                                                     >
                                                         <span className="text-foreground">
-                                                            {wasteTypeNameById.get(entry.wasteTypeId) ?? entry.wasteTypeId}
+                                                            {detailWasteTypes.nameOf(entry.wasteTypeId) ?? entry.wasteTypeId}
                                                         </span>
                                                         <span className="text-xs text-muted-foreground">
                                                             N.º de manifiesto: {entry.manifestNumber ?? '—'}

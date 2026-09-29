@@ -124,7 +124,7 @@ function AuditLogPage() {
             )}
 
             <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                <ResponsiveDialogContent size="detail" className="max-h-[85vh] overflow-y-auto">
                     {detailTarget && <AuditLogDetailDialog entry={detailTarget} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
