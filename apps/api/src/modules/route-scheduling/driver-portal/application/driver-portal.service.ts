@@ -63,6 +63,7 @@ import {
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
 import { VehicleDocumentsService } from '../../vehicles/application/vehicle-documents.service';
+import { DisposalTripsService } from '../../disposal-trips/application/disposal-trips.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import {
   bogotaToday,
@@ -208,6 +209,8 @@ export class DriverPortalService {
     @Optional()
     @Inject(CLIENT_FINAL_DESTINATION_PORT)
     private readonly finalDestination?: ClientFinalDestinationPort,
+    @Optional()
+    private readonly disposalTrips?: DisposalTripsService,
   ) {}
 
   async getProfile(userId: string): Promise<DriverProfile> {
@@ -928,6 +931,12 @@ export class DriverPortalService {
       });
       if (!updated) {
         throw new BadRequestException('El servicio ya no está en recolección.');
+      }
+      if (vehicleRequiresWeighing) {
+        await this.disposalTrips?.ensureOpenTripSafely(
+          driver.organizationId,
+          service.vehicleId,
+        );
       }
     } catch (error) {
       if (photo?.path) await unlink(photo.path).catch(() => undefined);

@@ -103,6 +103,8 @@ function makeTrip(overrides: Partial<DisposalTrip> = {}): DisposalTrip {
     exitByMemberId: null,
     netWeight: null,
     observations: null,
+    servedRequestsCount: 0,
+    dateReviewNeeded: false,
     createdAt: TODAY,
     updatedAt: TODAY,
     entries: [],
@@ -130,8 +132,18 @@ function makeService(
   options: {
     trip?: DisposalTrip | null;
     services?: ScheduledService[];
-    vehicles?: { id: string; plate: string; name: string | null }[];
-    withPendingWork?: string[];
+    vehicle?: {
+      id: string;
+      plate: string;
+      name: string | null;
+      requiresWeighing: boolean;
+    } | null;
+    hazardousIds?: string[];
+    awaiting?: {
+      organizationId: string;
+      vehicleId: string;
+      serviceDate: Date;
+    }[];
     scale?: {
       id: string;
       disposalSiteId: string;
@@ -147,14 +159,22 @@ function makeService(
   const repository = {
     findById: jest.fn().mockResolvedValue(trip),
     findMany: jest.fn().mockResolvedValue([]),
-    findVehiclesByPlate: jest
+    findVehicle: jest.fn().mockResolvedValue(
+      options.vehicle === undefined
+        ? {
+            id: 'veh-1',
+            plate: 'ABC-123',
+            name: null,
+            requiresWeighing: true,
+          }
+        : options.vehicle,
+    ),
+    findHazardousWasteTypeIds: jest
       .fn()
-      .mockResolvedValue(
-        options.vehicles ?? [{ id: 'veh-1', plate: 'ABC-123', name: null }],
-      ),
-    findVehicleIdsWithPendingWork: jest
+      .mockResolvedValue(options.hazardousIds ?? []),
+    findVehiclesAwaitingTrip: jest
       .fn()
-      .mockResolvedValue(options.withPendingWork ?? []),
+      .mockResolvedValue(options.awaiting ?? []),
     takeOpenTrip: options.takeOpenTrip ?? jest.fn().mockResolvedValue(trip),
     findScale: jest.fn().mockResolvedValue(
       options.scale === undefined
@@ -257,16 +277,13 @@ describe('DisposalTripsService', () => {
     jest.useRealTimers();
   });
 
-  describe('lookupByPlate', () => {
-    it('normalizes the plate and takes the open trip of the vehicle for today', async () => {
+  describe('ensureOpenTrip', () => {
+    it('takes the open trip of the vehicle for today with the normalized plate', async () => {
       const { service, repository } = makeService();
 
-      const result = await service.lookupByPlate(ORG, ' abc - 123 ');
+      const trip = await service.ensureOpenTrip(ORG, 'veh-1');
 
-      expect(repository.findVehiclesByPlate).toHaveBeenCalledWith(
-        ORG,
-        'ABC123',
-      );
+      expect(repository.findVehicle).toHaveBeenCalledWith(ORG, 'veh-1');
       expect(repository.takeOpenTrip).toHaveBeenCalledWith({
         organizationId: ORG,
         vehicleId: 'veh-1',
@@ -274,78 +291,75 @@ describe('DisposalTripsService', () => {
         serviceDate: TODAY,
         driverId: 'drv-1',
       });
-      expect(result.kind).toBe('TRIP');
+      expect(trip).not.toBeNull();
     });
 
-    it('rejects an empty plate', async () => {
-      const { service } = makeService();
-
-      await expect(service.lookupByPlate(ORG, ' - ')).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-    });
-
-    it('throws NotFound when no vehicle has the plate', async () => {
-      const { service } = makeService({ vehicles: [] });
-
-      await expect(service.lookupByPlate(ORG, 'XYZ999')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
-    });
-
-    it('lists the vehicles when a duplicated plate cannot be disambiguated', async () => {
-      const vehicles = [
-        { id: 'veh-1', plate: 'ABC-123', name: 'Compactador' },
-        { id: 'veh-2', plate: 'ABC 123', name: 'Volqueta' },
-      ];
+    it('leaves the driver empty when the pending services have several drivers', async () => {
       const { service, repository } = makeService({
-        vehicles,
-        withPendingWork: ['veh-1', 'veh-2'],
+        services: [
+          makeScheduledService({ id: 'ss-1', driverId: 'drv-1' }),
+          makeScheduledService({ id: 'ss-2', driverId: 'drv-2' }),
+        ],
       });
 
-      const result = await service.lookupByPlate(ORG, 'ABC123');
+      await service.ensureOpenTrip(ORG, 'veh-1');
 
-      expect(result).toEqual({ kind: 'MULTIPLE_VEHICLES', vehicles });
+      expect(repository.takeOpenTrip).toHaveBeenCalledWith(
+        expect.objectContaining({ driverId: null }),
+      );
+    });
+
+    it('does nothing when the vehicle has no pending services', async () => {
+      const { service, repository } = makeService({
+        services: [makeScheduledService({ status: 'EN_RUTA' })],
+      });
+
+      await expect(service.ensureOpenTrip(ORG, 'veh-1')).resolves.toBeNull();
       expect(repository.takeOpenTrip).not.toHaveBeenCalled();
     });
 
-    it('picks the only duplicated-plate vehicle that has pending work', async () => {
-      const { service, repository } = makeService({
-        vehicles: [
-          { id: 'veh-1', plate: 'ABC-123', name: null },
-          { id: 'veh-2', plate: 'ABC123', name: null },
-        ],
-        withPendingWork: ['veh-2'],
-      });
+    it('does nothing when the vehicle does not exist', async () => {
+      const { service, repository } = makeService({ vehicle: null });
 
-      await service.lookupByPlate(ORG, 'ABC123');
-
-      expect(repository.takeOpenTrip).toHaveBeenCalledWith(
-        expect.objectContaining({ vehicleId: 'veh-2' }),
-      );
+      await expect(service.ensureOpenTrip(ORG, 'veh-9')).resolves.toBeNull();
+      expect(repository.takeOpenTrip).not.toHaveBeenCalled();
     });
 
-    it('uses the vehicle chosen by the operator for a duplicated plate', async () => {
-      const { service, repository } = makeService({
-        vehicles: [
-          { id: 'veh-1', plate: 'ABC-123', name: null },
-          { id: 'veh-2', plate: 'ABC123', name: null },
-        ],
+    it('never throws from ensureOpenTripSafely', async () => {
+      const { service } = makeService({
+        takeOpenTrip: jest.fn().mockRejectedValue(new Error('db down')),
       });
 
-      await service.lookupByPlate(ORG, 'ABC123', 'veh-2');
-
-      expect(repository.findVehicleIdsWithPendingWork).not.toHaveBeenCalled();
-      expect(repository.takeOpenTrip).toHaveBeenCalledWith(
-        expect.objectContaining({ vehicleId: 'veh-2' }),
-      );
       await expect(
-        service.lookupByPlate(ORG, 'ABC123', 'veh-9'),
-      ).rejects.toBeInstanceOf(NotFoundException);
+        service.ensureOpenTripSafely(ORG, 'veh-1'),
+      ).resolves.toBeUndefined();
     });
 
+    it('creates the trips of the vehicles that are still awaiting one', async () => {
+      const previousDay = new Date('2026-09-27T00:00:00.000Z');
+      const { service, repository, scheduledServices } = makeService({
+        awaiting: [
+          { organizationId: ORG, vehicleId: 'veh-1', serviceDate: previousDay },
+        ],
+      });
+
+      const created = await service.backfillOpenTrips();
+
+      expect(created).toBe(1);
+      expect(scheduledServices.findByVehicleAndDate).toHaveBeenCalledWith(
+        ORG,
+        'veh-1',
+        previousDay,
+      );
+      expect(repository.takeOpenTrip).toHaveBeenCalledWith(
+        expect.objectContaining({ serviceDate: previousDay }),
+      );
+    });
+  });
+
+  describe('getDetail', () => {
     it('includes the pending services of every driver of the vehicle', async () => {
-      const { service, repository } = makeService({
+      const { service } = makeService({
         services: [
           makeScheduledService({ id: 'ss-1', driverId: 'drv-1' }),
           makeScheduledService({
@@ -357,68 +371,77 @@ describe('DisposalTripsService', () => {
         ],
       });
 
-      const result = await service.lookupByPlate(ORG, 'ABC123');
+      const detail = await service.getDetail(ORG, 'trip-1');
 
-      expect(repository.takeOpenTrip).toHaveBeenCalledWith(
-        expect.objectContaining({ driverId: null }),
-      );
-      if (result.kind !== 'TRIP') throw new Error('expected a trip');
-      expect(result.detail.services.map((s) => [s.id, s.driverName])).toEqual([
+      expect(detail.services.map((s) => [s.id, s.driverName])).toEqual([
         ['ss-1', 'Ana'],
         ['ss-2', 'Luis'],
       ]);
-      expect(result.detail.services[1]).toMatchObject({
+      expect(detail.services[1]).toMatchObject({
         clientName: 'Cliente client-2',
         clientDocumentNumber: 'NIT-client-2',
       });
     });
 
-    it('returns every waste type of a service with its suggested treatments', async () => {
+    it('returns every waste type of a service with its suggested treatments and hazard flag', async () => {
       const { service } = makeService({
         services: [makeScheduledService({ wasteTypeIds: [WASTE_A, WASTE_B] })],
+        hazardousIds: [WASTE_B],
       });
 
-      const result = await service.lookupByPlate(ORG, 'ABC123');
+      const detail = await service.getDetail(ORG, 'trip-1');
 
-      if (result.kind !== 'TRIP') throw new Error('expected a trip');
-      expect(result.detail.services[0].discharges).toEqual([
+      expect(detail.services[0].discharges).toEqual([
         expect.objectContaining({
           wasteTypeId: WASTE_A,
           wasteTypeName: 'Orgánico',
+          hazardous: false,
           measurementUnitName: 'Kilogramos',
           suggestedTreatments: [{ id: 'treat-a', name: 'Compostaje' }],
         }),
         expect.objectContaining({
           wasteTypeId: WASTE_B,
+          hazardous: true,
           suggestedTreatments: [{ id: 'treat-b', name: 'Aprovechamiento' }],
         }),
       ]);
-      expect(result.detail.origins).toEqual([
+      expect(detail.origins).toEqual([
         { id: 'origin-1', name: 'Domiciliario' },
       ]);
-      expect(result.detail.trip.serviceDate).toBe('2026-09-28');
+      expect(detail.trip.serviceDate).toBe('2026-09-28');
     });
 
-    it('throws NotFound when the vehicle has nothing pending today', async () => {
-      const { service } = makeService({
-        takeOpenTrip: jest.fn().mockResolvedValue(null),
-      });
+    it('exposes the weighing flag of the vehicle', async () => {
+      const { service } = makeService();
 
-      await expect(service.lookupByPlate(ORG, 'ABC123')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      const detail = await service.getDetail(ORG, 'trip-1');
+
+      expect(detail.vehicle).toEqual({
+        id: 'veh-1',
+        plate: 'ABC-123',
+        name: null,
+        requiresWeighing: true,
+      });
     });
 
-    it('returns the second trip of the day once the first one is finished', async () => {
-      const second = makeTrip({ id: 'trip-2', tripNumber: 2 });
-      const { service } = makeService({
-        takeOpenTrip: jest.fn().mockResolvedValue(second),
-      });
+    it('throws NotFound for an unknown trip or vehicle', async () => {
+      const missingTrip = makeService({ trip: null });
+      await expect(
+        missingTrip.service.getDetail(ORG, 'trip-9'),
+      ).rejects.toBeInstanceOf(NotFoundException);
 
-      const result = await service.lookupByPlate(ORG, 'ABC123');
+      const missingVehicle = makeService({ vehicle: null });
+      await expect(
+        missingVehicle.service.getDetail(ORG, 'trip-1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
 
-      if (result.kind !== 'TRIP') throw new Error('expected a trip');
-      expect(result.detail.trip).toMatchObject({ id: 'trip-2', tripNumber: 2 });
+  describe('readScale', () => {
+    it('reports the scale as unavailable so the operator types the weight', async () => {
+      const { service } = makeService();
+
+      await expect(service.readScale()).rejects.toThrow('manualmente');
     });
   });
 
@@ -469,6 +492,7 @@ describe('DisposalTripsService', () => {
         wasteTypeId: WASTE_A,
         originId: 'origin-1',
         treatmentId: 'treat-a',
+        manifestNumber: 'M-ss-1',
       });
       expect(auditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -478,6 +502,74 @@ describe('DisposalTripsService', () => {
           actorUserId: 'user-1',
         }),
       );
+    });
+
+    it('stores the manifest and the served services counter', async () => {
+      const { service, repository } = makeService({
+        services: [
+          makeScheduledService({ id: 'ss-1' }),
+          makeScheduledService({ id: 'ss-2' }),
+        ],
+      });
+
+      await service.registerEntry(
+        ORG,
+        'trip-1',
+        baseEntry([
+          entry('ss-1', WASTE_A, { manifestNumber: ' MAN-77 ' }),
+          entry('ss-2', WASTE_A),
+        ]),
+        'user-1',
+      );
+
+      const call = (
+        repository.registerEntry.mock.calls as unknown[][]
+      )[0][0] as {
+        servedRequestsCount: number;
+        entries: { manifestNumber: string | null }[];
+      };
+      expect(call.servedRequestsCount).toBe(2);
+      expect(call.entries.map((e) => e.manifestNumber)).toEqual([
+        'MAN-77',
+        'M-ss-2',
+      ]);
+    });
+
+    it('requires the manifest number for a hazardous waste', async () => {
+      const service = makeScheduledService({ wasteTypeIds: [WASTE_A] });
+      service.result!.manifestNumber = null;
+      const { service: tripsService, repository } = makeService({
+        services: [service],
+        hazardousIds: [WASTE_A],
+      });
+
+      await expect(
+        tripsService.registerEntry(
+          ORG,
+          'trip-1',
+          baseEntry([entry('ss-1', WASTE_A)]),
+          'user-1',
+        ),
+      ).rejects.toThrow('Este residuo es peligroso (RESPEL)');
+      expect(repository.registerEntry).not.toHaveBeenCalled();
+    });
+
+    it('accepts a hazardous waste when the operator types the manifest', async () => {
+      const service = makeScheduledService({ wasteTypeIds: [WASTE_A] });
+      service.result!.manifestNumber = null;
+      const { service: tripsService, repository } = makeService({
+        services: [service],
+        hazardousIds: [WASTE_A],
+      });
+
+      await tripsService.registerEntry(
+        ORG,
+        'trip-1',
+        baseEntry([entry('ss-1', WASTE_A, { manifestNumber: 'RH1-2026' })]),
+        'user-1',
+      );
+
+      expect(repository.registerEntry).toHaveBeenCalledTimes(1);
     });
 
     it('rejects an entry that leaves a discharged waste type without registering', async () => {
@@ -736,6 +828,7 @@ describe('DisposalTripsService', () => {
         disposalSiteId: SITE,
         entryScaleId: SCALE,
         entryWeight: 12000.5,
+        entryAt: new Date('2026-09-28T14:00:00.000Z'),
         entries: [
           {
             id: 'entry-1',
@@ -748,6 +841,7 @@ describe('DisposalTripsService', () => {
             wasteTypeId: WASTE_A,
             originId: 'origin-1',
             treatmentId: 'treat-a',
+            manifestNumber: null,
             createdAt: TODAY,
           },
         ],
@@ -772,12 +866,81 @@ describe('DisposalTripsService', () => {
         weight: 8000.25,
         netWeight: 4000.25,
         exitAt: NOW,
+        dateReviewNeeded: false,
         memberId: 'member-1',
         observations: 'Sin novedad',
       });
       expect(auditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'disposalTrip.exitRegistered' }),
       );
+    });
+
+    it('flags the trip for review when the exit date is before the entry', async () => {
+      const { service, repository, auditLogService } = makeService({
+        trip: inPlant(),
+      });
+
+      await service.registerExit(
+        ORG,
+        'trip-1',
+        {
+          scaleId: SCALE,
+          weight: 8000,
+          exitAt: '2026-09-28T13:00:00.000Z',
+        },
+        'user-1',
+      );
+
+      expect(repository.registerExit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exitAt: new Date('2026-09-28T13:00:00.000Z'),
+          dateReviewNeeded: true,
+        }),
+      );
+      const audited = (
+        auditLogService.record.mock.calls as unknown[][]
+      )[0][0] as { metadata: { body: { dateReviewNeeded: boolean } } };
+      expect(audited.metadata.body.dateReviewNeeded).toBe(true);
+    });
+
+    it('accepts an adjusted exit date after the entry without flagging it', async () => {
+      const { service, repository } = makeService({ trip: inPlant() });
+
+      await service.registerExit(
+        ORG,
+        'trip-1',
+        {
+          scaleId: SCALE,
+          weight: 8000,
+          exitAt: '2026-09-28T14:30:00.000Z',
+        },
+        'user-1',
+      );
+
+      expect(repository.registerExit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exitAt: new Date('2026-09-28T14:30:00.000Z'),
+          dateReviewNeeded: false,
+        }),
+      );
+    });
+
+    it('rejects an exit date in the future', async () => {
+      const { service, repository } = makeService({ trip: inPlant() });
+
+      await expect(
+        service.registerExit(
+          ORG,
+          'trip-1',
+          {
+            scaleId: SCALE,
+            weight: 8000,
+            exitAt: '2026-09-28T18:00:00.000Z',
+          },
+          'user-1',
+        ),
+      ).rejects.toThrow('no puede ser futura');
+      expect(repository.registerExit).not.toHaveBeenCalled();
     });
 
     it.each(['PENDIENTE_INGRESO', 'FINALIZADO'] as const)(
@@ -880,6 +1043,7 @@ describe('DisposalTripsService', () => {
         wasteTypeId: WASTE_A,
         originId: 'origin-1',
         treatmentId: 'treat-a',
+        manifestNumber: null,
         createdAt: TODAY,
       };
       repository.findMany.mockResolvedValueOnce([

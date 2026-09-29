@@ -8,6 +8,7 @@ function containing<T extends object>(value: T): T {
 const TODAY = new Date('2026-09-28T00:00:00.000Z');
 const YESTERDAY = new Date('2026-09-27T00:00:00.000Z');
 const OPEN = ['PENDIENTE_INGRESO', 'EN_PLANTA'];
+const UUID = '0190a000-0000-7000-8000-00000000000a';
 
 function tripRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -30,6 +31,8 @@ function tripRow(overrides: Record<string, unknown> = {}) {
     exitByMemberId: null,
     netWeight: null,
     observations: null,
+    servedRequestsCount: 0,
+    dateReviewNeeded: false,
     createdAt: TODAY,
     updatedAt: TODAY,
     entries: [],
@@ -52,21 +55,25 @@ function makePrisma() {
         Promise.resolve(tripRow(data)),
       ),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    groupBy: jest.fn().mockResolvedValue([]),
     findUniqueOrThrow: jest.fn().mockResolvedValue(tripRow()),
   };
   const scheduledService = {
     count: jest.fn().mockResolvedValue(1),
     updateMany: jest.fn().mockResolvedValue({ count: 2 }),
     findMany: jest.fn().mockResolvedValue([]),
+    groupBy: jest.fn().mockResolvedValue([]),
   };
   const disposalTripEntry = {
     createMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
-  const vehicle = { findMany: jest.fn().mockResolvedValue([]) };
+  const vehicle = { findFirst: jest.fn().mockResolvedValue(null) };
+  const parameter = { findMany: jest.fn().mockResolvedValue([]) };
   const tx = { disposalTrip, scheduledService, disposalTripEntry };
   const prisma = {
     ...tx,
     vehicle,
+    parameter,
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const repository = new PrismaDisposalTripRepository(prisma as never);
@@ -76,6 +83,7 @@ function makePrisma() {
     scheduledService,
     disposalTripEntry,
     vehicle,
+    parameter,
   };
 }
 
@@ -97,6 +105,7 @@ const entryInput = {
   entryAt: TODAY,
   memberId: 'member-1',
   observations: null,
+  servedRequestsCount: 2,
   entries: [
     {
       scheduledServiceId: 'ss-1',
@@ -106,28 +115,72 @@ const entryInput = {
       wasteTypeId: 'wt-1',
       originId: 'origin-1',
       treatmentId: 'treat-1',
+      manifestNumber: 'MAN-1',
     },
   ],
 };
 
 describe('PrismaDisposalTripRepository', () => {
-  describe('findVehiclesByPlate', () => {
-    it('matches plates regardless of spaces, hyphens and case', async () => {
+  describe('findVehicle', () => {
+    it('reads the vehicle of the organization with its weighing flag', async () => {
       const { repository, vehicle } = makePrisma();
-      vehicle.findMany.mockResolvedValue([
-        { id: 'veh-1', plate: 'abc-123', name: null },
-        { id: 'veh-2', plate: 'ABC 123', name: null },
-        { id: 'veh-3', plate: 'ABD123', name: null },
-      ]);
+      const row = {
+        id: UUID,
+        plate: 'ABC123',
+        name: null,
+        requiresWeighing: true,
+      };
+      vehicle.findFirst.mockResolvedValue(row);
 
-      const result = await repository.findVehiclesByPlate('org-1', 'ABC123');
-
-      expect(result.map((v) => v.id)).toEqual(['veh-1', 'veh-2']);
-      expect(vehicle.findMany).toHaveBeenCalledWith(
+      await expect(repository.findVehicle('org-1', UUID)).resolves.toEqual(row);
+      expect(vehicle.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { organizationId: 'org-1', deletedAt: null },
+          where: { id: UUID, organizationId: 'org-1', deletedAt: null },
         }),
       );
+    });
+
+    it('returns null for an id that is not a uuid', async () => {
+      const { repository, vehicle } = makePrisma();
+
+      await expect(
+        repository.findVehicle('org-1', 'veh-1'),
+      ).resolves.toBeNull();
+      expect(vehicle.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findHazardousWasteTypeIds', () => {
+    it('marks as hazardous the waste types with the flag or a RESPEL code', async () => {
+      const { repository, parameter } = makePrisma();
+      const other = '0190a000-0000-7000-8000-00000000000b';
+      const third = '0190a000-0000-7000-8000-00000000000c';
+      parameter.findMany.mockResolvedValue([
+        { id: UUID, attributes: { peligroso: true } },
+        { id: other, attributes: { codigo_respel: 'RH1' } },
+        { id: third, attributes: { codigo_respel: null, peligroso: false } },
+      ]);
+
+      await expect(
+        repository.findHazardousWasteTypeIds('org-1', [UUID, other, third]),
+      ).resolves.toEqual([UUID, other]);
+    });
+  });
+
+  describe('findVehiclesAwaitingTrip', () => {
+    it('returns the vehicles with pending services and no open trip', async () => {
+      const { repository, scheduledService, disposalTrip } = makePrisma();
+      scheduledService.groupBy.mockResolvedValue([
+        { organizationId: 'org-1', vehicleId: 'veh-1', serviceDate: TODAY },
+        { organizationId: 'org-1', vehicleId: 'veh-2', serviceDate: TODAY },
+      ]);
+      disposalTrip.findMany.mockResolvedValue([
+        { organizationId: 'org-1', vehicleId: 'veh-1' },
+      ]);
+
+      await expect(repository.findVehiclesAwaitingTrip()).resolves.toEqual([
+        { organizationId: 'org-1', vehicleId: 'veh-2', serviceDate: TODAY },
+      ]);
     });
   });
 
@@ -183,6 +236,20 @@ describe('PrismaDisposalTripRepository', () => {
       expect(trip?.status).toBe('EN_PLANTA');
       expect(disposalTrip.create).not.toHaveBeenCalled();
       expect(disposalTrip.update).not.toHaveBeenCalled();
+    });
+
+    it('refreshes the driver of a pending trip when the pending services change', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst.mockResolvedValue(tripRow({ driverId: 'drv-9' }));
+
+      await repository.takeOpenTrip(takeInput);
+
+      expect(disposalTrip.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'trip-1' },
+          data: { driverId: 'drv-1' },
+        }),
+      );
     });
 
     it('moves a stale placeholder trip to today when today has pending services', async () => {
@@ -300,6 +367,7 @@ describe('PrismaDisposalTripRepository', () => {
           weight: 8000,
           netWeight: 4000,
           exitAt: TODAY,
+          dateReviewNeeded: false,
           memberId: null,
           observations: null,
         }),

@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import type { Scale } from '@repo/shared';
+import { Radio } from 'lucide-react';
+import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select';
@@ -88,6 +90,9 @@ export function WeightField({
     onChange,
     hint,
     error,
+    onRead,
+    reading = false,
+    readDisabled = false,
 }: {
     id: string;
     label: string;
@@ -95,6 +100,9 @@ export function WeightField({
     onChange: (value: string) => void;
     hint?: string | null;
     error: string | null;
+    onRead?: () => void;
+    reading?: boolean;
+    readDisabled?: boolean;
 }) {
     const hintId = `${id}-hint`;
     const errorId = `${id}-error`;
@@ -102,7 +110,8 @@ export function WeightField({
     return (
         <div className="grid gap-2">
             <Label htmlFor={id}>{label}</Label>
-            <div className="relative">
+            <div className="flex gap-2">
+            <div className="relative flex-1">
                 <Input
                     id={id}
                     inputMode="decimal"
@@ -120,6 +129,13 @@ export function WeightField({
                 >
                     kg
                 </span>
+            </div>
+                {onRead && (
+                    <Button type="button" variant="outline" onClick={onRead} disabled={readDisabled || reading}>
+                        <Radio />
+                        {reading ? 'Leyendo…' : 'Leer báscula'}
+                    </Button>
+                )}
             </div>
             {hint && (
                 <p id={hintId} className="text-xs text-muted-foreground">

@@ -7,7 +7,6 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { DisposalTripsService } from '../../application/disposal-trips.service';
 import { DisposalTripListQueryDto } from './dto/disposal-trip-list-query.dto';
-import { DisposalTripByPlateQueryDto } from './dto/disposal-trip-by-plate-query.dto';
 import { RegisterEntryDto } from './dto/register-entry.dto';
 import { RegisterExitDto } from './dto/register-exit.dto';
 
@@ -29,17 +28,18 @@ export class WeighingController {
   }
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })
-  @Get('trips/by-plate/:plate')
-  byPlate(
-    @Session() session: UserSession,
-    @Param('plate') plate: string,
-    @Query() query: DisposalTripByPlateQueryDto,
-  ) {
-    return this.disposalTripsService.lookupByPlate(
+  @Get('trips/:id/detail')
+  detail(@Session() session: UserSession, @Param('id') id: string) {
+    return this.disposalTripsService.getDetail(
       session.session.activeOrganizationId!,
-      plate,
-      query.vehicleId,
+      id,
     );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['read'] } })
+  @Post('scales/:id/read')
+  readScale() {
+    return this.disposalTripsService.readScale();
   }
 
   @MemberHasPermission({ permissions: { weighing: ['registerEntry'] } })

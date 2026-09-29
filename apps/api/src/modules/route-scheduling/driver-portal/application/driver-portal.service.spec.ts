@@ -170,6 +170,7 @@ type BuildOptions = {
   vehicles?: Vehicle[];
   departures?: RouteDeparture[];
   vehicleRequiresWeighing?: boolean;
+  disposalTrips?: { ensureOpenTripSafely: jest.Mock };
 };
 
 function makeDepartures(
@@ -273,6 +274,9 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     fileStorage as never,
     departures,
     vehicleDocuments,
+    undefined,
+    undefined,
+    options.disposalTrips as never,
   );
   return {
     service,
@@ -883,6 +887,56 @@ const startInput: StartRoute = {
   lat: 4.65,
   lng: -74.05,
 };
+
+describe('DriverPortalService.recordCollection weighing trip', () => {
+  it('creates the open disposal trip when the vehicle must go through the scale', async () => {
+    const disposalTrips = { ensureOpenTripSafely: jest.fn() };
+    const { service } = build([makeService({ status: 'RECOLECTANDO' })], {
+      disposalTrips,
+    });
+
+    const detail = await service.recordCollection(
+      'u',
+      's-1',
+      validInput,
+      photo,
+    );
+
+    expect(detail.status).toBe('PENDIENTE_INGRESO');
+    expect(disposalTrips.ensureOpenTripSafely).toHaveBeenCalledWith(ORG, 'v-1');
+  });
+
+  it('does not create a trip for a vehicle that skips the scale', async () => {
+    const disposalTrips = { ensureOpenTripSafely: jest.fn() };
+    const { service } = build([makeService({ status: 'RECOLECTANDO' })], {
+      vehicleRequiresWeighing: false,
+      disposalTrips,
+    });
+
+    const detail = await service.recordCollection(
+      'u',
+      's-1',
+      validInput,
+      photo,
+    );
+
+    expect(detail.status).toBe('EJECUTADO');
+    expect(disposalTrips.ensureOpenTripSafely).not.toHaveBeenCalled();
+  });
+
+  it('does not create a trip when the service was no longer being collected', async () => {
+    const disposalTrips = { ensureOpenTripSafely: jest.fn() };
+    const { service, repo } = build([makeService({ status: 'RECOLECTANDO' })], {
+      disposalTrips,
+    });
+    repo.completeWithResult.mockResolvedValueOnce(null);
+
+    await expect(
+      service.recordCollection('u', 's-1', validInput, photo),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(disposalTrips.ensureOpenTripSafely).not.toHaveBeenCalled();
+  });
+});
 
 describe('DriverPortalService.getProfile', () => {
   it('counts services pending scale entry as completed in the daily KPIs', async () => {

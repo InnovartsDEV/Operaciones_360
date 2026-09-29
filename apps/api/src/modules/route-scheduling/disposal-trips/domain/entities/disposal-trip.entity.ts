@@ -13,6 +13,7 @@ export interface DisposalTripEntry {
   wasteTypeId: string;
   originId: string;
   treatmentId: string;
+  manifestNumber: string | null;
   createdAt: Date;
 }
 
@@ -36,6 +37,8 @@ export interface DisposalTrip {
   exitByMemberId: string | null;
   netWeight: number | null;
   observations: string | null;
+  servedRequestsCount: number;
+  dateReviewNeeded: boolean;
   createdAt: Date;
   updatedAt: Date;
   entries: DisposalTripEntry[];

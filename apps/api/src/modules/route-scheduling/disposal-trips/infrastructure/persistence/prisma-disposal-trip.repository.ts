@@ -7,6 +7,7 @@ import type {
 import {
   DISPOSAL_TRIP_OPEN_STATUSES,
   DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
+  isHazardousWasteType,
   normalizePlate,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
@@ -16,6 +17,7 @@ import type {
 } from '../../domain/entities/disposal-trip.entity';
 import {
   DisposalTripConflictError,
+  type AwaitingTripVehicle,
   type CatalogItemRecord,
   type DisposalTripListFilter,
   type DisposalTripRepositoryPort,
@@ -84,6 +86,8 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
     exitByMemberId: row.exitByMemberId,
     netWeight: decimalToNumber(row.netWeight),
     observations: row.observations,
+    servedRequestsCount: row.servedRequestsCount,
+    dateReviewNeeded: row.dateReviewNeeded,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     entries: row.entries.map((entry) => ({
@@ -97,6 +101,7 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
       wasteTypeId: entry.wasteTypeId,
       originId: entry.originId,
       treatmentId: entry.treatmentId,
+      manifestNumber: entry.manifestNumber,
       createdAt: entry.createdAt,
     })),
   };
@@ -166,51 +171,57 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     return rows.map(toDisposalTrip);
   }
 
-  async findVehiclesByPlate(
+  async findVehicle(
     organizationId: string,
-    normalizedPlate: string,
-  ): Promise<WeighingVehicleRecord[]> {
-    const vehicles = await this.prisma.vehicle.findMany({
-      where: { organizationId, deletedAt: null },
-      select: { id: true, plate: true, name: true },
-      orderBy: { createdAt: 'asc' },
+    vehicleId: string,
+  ): Promise<WeighingVehicleRecord | null> {
+    if (!isUuid(vehicleId)) return null;
+    return this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, organizationId, deletedAt: null },
+      select: { id: true, plate: true, name: true, requiresWeighing: true },
     });
-    return vehicles.filter(
-      (vehicle) => normalizePlate(vehicle.plate) === normalizedPlate,
-    );
   }
 
-  async findVehicleIdsWithPendingWork(
+  async findHazardousWasteTypeIds(
     organizationId: string,
-    vehicleIds: string[],
-    serviceDate: Date,
+    ids: string[],
   ): Promise<string[]> {
-    if (vehicleIds.length === 0) return [];
-    const [trips, services] = await Promise.all([
-      this.prisma.disposalTrip.findMany({
-        where: {
-          organizationId,
-          vehicleId: { in: vehicleIds },
-          status: { in: OPEN_STATUSES },
-        },
-        select: { vehicleId: true },
-      }),
-      this.prisma.scheduledService.findMany({
-        where: {
-          organizationId,
-          vehicleId: { in: vehicleIds },
-          serviceDate,
-          status: 'PENDIENTE_INGRESO',
-        },
-        select: { vehicleId: true },
-      }),
-    ]);
-    return [
-      ...new Set([
-        ...trips.map((trip) => trip.vehicleId),
-        ...services.map((service) => service.vehicleId),
-      ]),
-    ];
+    const uuids = [...new Set(ids)].filter(isUuid);
+    if (uuids.length === 0) return [];
+    const rows = await this.prisma.parameter.findMany({
+      where: { organizationId, id: { in: uuids } },
+      select: { id: true, attributes: true },
+    });
+    return rows
+      .filter((row) => isHazardousWasteType(row.attributes))
+      .map((row) => row.id);
+  }
+
+  async findVehiclesAwaitingTrip(): Promise<AwaitingTripVehicle[]> {
+    const groups = await this.prisma.scheduledService.groupBy({
+      by: ['organizationId', 'vehicleId', 'serviceDate'],
+      where: { status: 'PENDIENTE_INGRESO' },
+    });
+    if (groups.length === 0) return [];
+    const open = await this.prisma.disposalTrip.findMany({
+      where: {
+        status: { in: OPEN_STATUSES },
+        vehicleId: { in: groups.map((group) => group.vehicleId) },
+      },
+      select: { organizationId: true, vehicleId: true },
+    });
+    const openKeys = new Set(
+      open.map((trip) => `${trip.organizationId}:${trip.vehicleId}`),
+    );
+    return groups
+      .filter(
+        (group) => !openKeys.has(`${group.organizationId}:${group.vehicleId}`),
+      )
+      .map((group) => ({
+        organizationId: group.organizationId,
+        vehicleId: group.vehicleId,
+        serviceDate: group.serviceDate,
+      }));
   }
 
   async takeOpenTrip(input: TakeOpenTripInput): Promise<DisposalTrip | null> {
@@ -247,7 +258,19 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         const isStalePlaceholder =
           open.status === 'PENDIENTE_INGRESO' &&
           open.serviceDate.getTime() < input.serviceDate.getTime();
-        if (!isStalePlaceholder) return open;
+        if (!isStalePlaceholder) {
+          if (
+            open.status === 'PENDIENTE_INGRESO' &&
+            open.driverId !== input.driverId
+          ) {
+            return tx.disposalTrip.update({
+              where: { id: open.id },
+              data: { driverId: input.driverId },
+              include: ENTRIES_INCLUDE,
+            });
+          }
+          return open;
+        }
         const pending = await countPendingServices(
           tx,
           input.organizationId,
@@ -387,6 +410,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             entryAt: input.entryAt,
             entryByMemberId: input.memberId,
             observations: input.observations,
+            servedRequestsCount: input.servedRequestsCount,
           },
         });
         if (trip.count === 0) {
@@ -416,6 +440,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             wasteTypeId: entry.wasteTypeId,
             originId: entry.originId,
             treatmentId: entry.treatmentId,
+            manifestNumber: entry.manifestNumber,
           })),
         });
 
@@ -446,6 +471,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           exitScaleId: input.scaleId,
           exitWeight: input.weight,
           exitAt: input.exitAt,
+          dateReviewNeeded: input.dateReviewNeeded,
           exitByMemberId: input.memberId,
           netWeight: input.netWeight,
           ...(input.observations !== null

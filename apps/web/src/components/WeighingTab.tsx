@@ -1,21 +1,17 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
-    DISPOSAL_TRIP_STATUSES,
     WASTE_REQUEST_CATALOG_CODES,
-    normalizePlate,
     type DisposalSite,
     type DisposalTrip,
     type DisposalTripEntry,
     type DisposalTripStatus,
     type Scale,
     type TreatmentWithWasteTypeIds,
-    type WeighingPlateLookup,
     type WeighingTripDetail,
-    type WeighingVehicle,
 } from '@repo/shared';
-import { AlertCircle, Eye, LogIn, LogOut, MoreHorizontal, Search, Truck } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Eye, LogIn, LogOut, MoreHorizontal, Search, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
@@ -25,10 +21,10 @@ import { useParametersForType } from '../lib/waste-request-catalogs';
 import { useDrivers, useVehicle } from '../features/scheduling';
 import { STALE } from '../lib/query-config';
 import {
-    DISPOSAL_TRIP_STATUS_LABEL,
     formatWeighingTime,
+    fetchTripDetail,
     formatWeightKg,
-    lookupTripByPlate,
+    matchesTripSearch,
     weighingKeys,
     weighingTripsQueryOptions,
     type WeighingTripFilters,
@@ -44,15 +40,15 @@ import { MotionTableBody, MotionTableRow } from './motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from './record-card';
 import { OfflineOrSkeleton } from './pwa/OfflineOrSkeleton';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
+import { Badge } from './ui/badge';
 import { Alert, AlertDescription } from './ui/alert';
 import { Button } from './ui/button';
 import { DatePicker } from './ui/date-picker';
-import { DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Skeleton } from './ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -61,11 +57,26 @@ import {
 } from './ui/dropdown-menu';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
-const ALL_STATUSES = 'all';
+const STATUS_CHIPS: { value: DisposalTripStatus | null; label: string }[] = [
+    { value: null, label: 'Todos' },
+    { value: 'PENDIENTE_INGRESO', label: 'Pendiente ingreso' },
+    { value: 'EN_PLANTA', label: 'En planta' },
+    { value: 'FINALIZADO', label: 'Finalizado' },
+];
 
-type LookupRequest = { plate: string; vehicleId?: string };
-
-type VehicleChoice = { plate: string; vehicles: WeighingVehicle[] };
+function TripStatus({ trip }: { trip: DisposalTrip }) {
+    return (
+        <span className="flex flex-wrap items-center gap-1">
+            <DisposalTripStatusBadge status={trip.status} />
+            {trip.dateReviewNeeded && (
+                <Badge variant="destructive">
+                    <AlertTriangle />
+                    Revisar fechas
+                </Badge>
+            )}
+        </span>
+    );
+}
 
 function tripServiceCount(trip: DisposalTrip): number {
     return new Set(trip.entries.map((entry) => entry.scheduledServiceId)).size;
@@ -89,8 +100,7 @@ export function WeighingTab() {
     const canExit = can('weighing', 'registerExit');
 
     const [filters, setFilters] = useState<WeighingTripFilters>({ status: null, date: null });
-    const [plateInput, setPlateInput] = useState('');
-    const [vehicleChoice, setVehicleChoice] = useState<VehicleChoice | null>(null);
+    const [search, setSearch] = useState('');
     const [entryDetail, setEntryDetail] = useState<WeighingTripDetail | null>(null);
     const [exitTrip, setExitTrip] = useState<DisposalTrip | null>(null);
     const [detailTrip, setDetailTrip] = useState<DisposalTrip | null>(null);
@@ -150,6 +160,14 @@ export function WeighingTab() {
         : '—';
     const detailDriverName = detailTrip?.driverId ? (driverNameById.get(detailTrip.driverId) ?? '—') : '—';
 
+    const visibleTrips = useMemo(
+        () =>
+            (trips ?? []).filter((trip) =>
+                matchesTripSearch(trip, trip.driverId ? (driverNameById.get(trip.driverId) ?? null) : null, search),
+            ),
+        [trips, driverNameById, search],
+    );
+
     const stats = useMemo(() => {
         if (!trips) return null;
         const finished = trips.filter((trip) => trip.status === 'FINALIZADO');
@@ -184,34 +202,18 @@ export function WeighingTab() {
     }
 
     const lookup = useMutation({
-        mutationFn: ({ plate, vehicleId }: LookupRequest) => lookupTripByPlate(plate, vehicleId),
-        onSuccess: async (result: WeighingPlateLookup, request) => {
-            if (result.kind === 'MULTIPLE_VEHICLES') {
-                setVehicleChoice({ plate: normalizePlate(request.plate), vehicles: result.vehicles });
-                return;
-            }
-            setVehicleChoice(null);
-            setPlateInput('');
+        mutationFn: (trip: DisposalTrip) => fetchTripDetail(trip.id),
+        onSuccess: async (detail) => {
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
-            openFromDetail(result.detail);
+            openFromDetail(detail);
         },
         onError: (lookupError) => {
-            toast.error((lookupError as ApiError).message ?? 'No se pudo consultar la placa.');
+            toast.error((lookupError as ApiError).message ?? 'No se pudo consultar el viaje.');
         },
     });
 
-    function handleSearch(e: FormEvent) {
-        e.preventDefault();
-        const plate = normalizePlate(plateInput);
-        if (!plate) {
-            toast.error('Ingresa la placa del vehículo.');
-            return;
-        }
-        lookup.mutate({ plate });
-    }
-
     function startEntry(trip: DisposalTrip) {
-        lookup.mutate({ plate: trip.plate, vehicleId: trip.vehicleId });
+        lookup.mutate(trip);
     }
 
     const renderTripActions = (trip: DisposalTrip) => {
@@ -242,7 +244,7 @@ export function WeighingTab() {
                             onClick={() => setExitTrip(trip)}
                         >
                             <LogOut />
-                            Registrar salida
+                            Registrar pesaje vacío
                         </DropdownMenuItem>
                     )}
                 </DropdownMenuContent>
@@ -254,7 +256,7 @@ export function WeighingTab() {
         if (trip.entries.length === 0) {
             return <span className="text-muted-foreground">Por registrar</span>;
         }
-        const count = tripServiceCount(trip);
+        const count = trip.servedRequestsCount || tripServiceCount(trip);
         const clients = tripClients(trip);
         const generators = tripGenerators(trip).filter((name) => !clients.includes(name));
         return (
@@ -264,7 +266,7 @@ export function WeighingTab() {
                     <span className="truncate text-xs text-muted-foreground">Generadores: {generators.join(', ')}</span>
                 )}
                 <span className="text-xs text-muted-foreground">
-                    {count} {count === 1 ? 'servicio' : 'servicios'}
+                    {count} {count === 1 ? 'solicitud atendida' : 'solicitudes atendidas'}
                 </span>
             </span>
         );
@@ -292,59 +294,54 @@ export function WeighingTab() {
 
     return (
         <div className="flex flex-col gap-4">
-            <form
-                onSubmit={handleSearch}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3"
-                role="search"
-            >
-                <Label htmlFor="weighing-plate">Buscar vehículo por placa</Label>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                        id="weighing-plate"
-                        placeholder="Ej. ABC123"
-                        autoComplete="off"
-                        autoCapitalize="characters"
-                        spellCheck={false}
-                        maxLength={20}
-                        className="font-mono uppercase sm:max-w-xs"
-                        aria-describedby="weighing-search-help"
-                        value={plateInput}
-                        onChange={(e) => setPlateInput(e.target.value)}
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+                <Label htmlFor="weighing-search">Buscar registro</Label>
+                <div className="relative sm:max-w-md">
+                    <Search
+                        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
                     />
-                    <Button type="submit" disabled={!isOnline || lookup.isPending}>
-                        <Search />
-                        {lookup.isPending ? 'Buscando…' : 'Buscar'}
-                    </Button>
+                    <Input
+                        id="weighing-search"
+                        type="search"
+                        placeholder="Placa, conductor, cliente o n.º de manifiesto"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={100}
+                        className="pl-9"
+                        aria-describedby="weighing-search-help"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
                 </div>
                 <p id="weighing-search-help" className="text-xs text-muted-foreground">
-                    Busca la placa del vehículo que llega a la báscula para registrar su pesaje lleno o su salida.
+                    La tabla se filtra mientras escribes. Abre el menú de acciones de una fila para registrar el pesaje
+                    lleno o vacío.
                 </p>
-            </form>
+            </div>
 
             <div className="flex flex-wrap items-end gap-3">
                 <div className="grid gap-2">
-                    <Label htmlFor="weighing-status-filter">Estado</Label>
-                    <Select
-                        value={filters.status ?? ALL_STATUSES}
-                        onValueChange={(value) =>
-                            setFilters((prev) => ({
-                                ...prev,
-                                status: value === ALL_STATUSES ? null : (value as DisposalTripStatus),
-                            }))
-                        }
-                    >
-                        <SelectTrigger id="weighing-status-filter" className="w-48">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={ALL_STATUSES}>Todos los estados</SelectItem>
-                            {DISPOSAL_TRIP_STATUSES.map((status) => (
-                                <SelectItem key={status} value={status}>
-                                    {DISPOSAL_TRIP_STATUS_LABEL[status]}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    <span id="weighing-status-label" className="text-sm leading-none font-medium">
+                        Estado
+                    </span>
+                    <div role="group" aria-labelledby="weighing-status-label" className="flex flex-wrap gap-2">
+                        {STATUS_CHIPS.map((chip) => {
+                            const active = filters.status === chip.value;
+                            return (
+                                <Button
+                                    key={chip.label}
+                                    type="button"
+                                    size="sm"
+                                    variant={active ? 'default' : 'outline'}
+                                    aria-pressed={active}
+                                    onClick={() => setFilters((prev) => ({ ...prev, status: chip.value }))}
+                                >
+                                    {chip.label}
+                                </Button>
+                            );
+                        })}
+                    </div>
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="weighing-date-filter">Fecha</Label>
@@ -384,25 +381,26 @@ export function WeighingTab() {
                 </OfflineOrSkeleton>
             )}
 
-            {!isPending && !error && (!trips || trips.length === 0) && (
+            {!isPending && !error && visibleTrips.length === 0 && (
                 <div className="flex flex-col items-center gap-2 py-10 text-center">
                     <Truck className="size-6 text-muted-foreground" aria-hidden="true" />
                     <p className="text-sm text-muted-foreground">
-                        No hay viajes para los filtros seleccionados. Busca una placa para iniciar el ingreso de un
-                        vehículo.
+                        {search.trim() || filters.status
+                            ? 'Ningún registro coincide con la búsqueda o el filtro aplicado.'
+                            : 'No hay viajes para los filtros seleccionados. Los vehículos aparecen aquí cuando el conductor registra la recolección.'}
                     </p>
                 </div>
             )}
 
-            {!!trips?.length && (
+            {visibleTrips.length > 0 && (
                 <>
                     <RecordCardList>
-                        {trips.map((trip) => (
+                        {visibleTrips.map((trip) => (
                             <RecordCard
                                 key={trip.id}
                                 title={<span className="font-mono">{trip.plate}</span>}
                                 subtitle={`Viaje ${trip.tripNumber} · ${formatDateOnly(trip.serviceDate)}`}
-                                badge={<DisposalTripStatusBadge status={trip.status} />}
+                                badge={<TripStatus trip={trip} />}
                                 fields={[
                                     { label: 'Clientes', value: renderGenerators(trip) },
                                     { label: 'Sitio', value: siteLabel(trip) },
@@ -440,11 +438,11 @@ export function WeighingTab() {
                                 </TableRow>
                             </TableHeader>
                             <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                                {trips.map((trip) => (
+                                {visibleTrips.map((trip) => (
                                     <MotionTableRow variants={rowFade} key={trip.id}>
                                         <TableCell className="text-center">{renderTripActions(trip)}</TableCell>
                                         <TableCell>
-                                            <DisposalTripStatusBadge status={trip.status} />
+                                            <TripStatus trip={trip} />
                                         </TableCell>
                                         <TableCell>
                                             <span className="flex flex-col">
@@ -495,41 +493,6 @@ export function WeighingTab() {
                 </>
             )}
 
-            <ResponsiveDialog open={!!vehicleChoice} onOpenChange={(open) => !open && setVehicleChoice(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Selecciona el vehículo</DialogTitle>
-                        <DialogDescription>
-                            Hay varios vehículos registrados con la placa {vehicleChoice?.plate}. Elige el que está en
-                            la báscula.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <ul className="flex flex-col gap-2">
-                        {vehicleChoice?.vehicles.map((vehicle) => (
-                            <li key={vehicle.id}>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="h-auto w-full justify-start py-2 text-left"
-                                    disabled={lookup.isPending}
-                                    onClick={() =>
-                                        lookup.mutate({ plate: vehicleChoice.plate, vehicleId: vehicle.id })
-                                    }
-                                >
-                                    <Truck />
-                                    <span className="flex min-w-0 flex-col">
-                                        <span className="font-mono font-medium">{vehicle.plate}</span>
-                                        <span className="truncate text-xs text-muted-foreground">
-                                            {vehicle.name ?? 'Sin nombre'}
-                                        </span>
-                                    </span>
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>
-
             <ResponsiveDialog open={!!entryDetail} onOpenChange={(open) => !open && setEntryDetail(null)}>
                 <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
                     {entryDetail && (
@@ -572,6 +535,16 @@ export function WeighingTab() {
                                 </DialogDescription>
                             </DialogHeader>
 
+                            {detailTrip.dateReviewNeeded && (
+                                <Alert variant="destructive">
+                                    <AlertTriangle />
+                                    <AlertDescription>
+                                        La fecha y hora de salida es anterior a la de entrada. Un supervisor debe revisar
+                                        las fechas de este registro.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
                             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border p-3 text-sm sm:grid-cols-3">
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Tipo de vehículo</dt>
@@ -588,6 +561,10 @@ export function WeighingTab() {
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Báscula(s)</dt>
                                     <dd className="text-foreground">{scaleLabel(detailTrip)}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-xs text-muted-foreground">Solicitudes atendidas</dt>
+                                    <dd className="text-foreground">{detailTrip.servedRequestsCount || '—'}</dd>
                                 </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Peso neto</dt>
@@ -637,6 +614,9 @@ export function WeighingTab() {
                                                             {wasteTypeNameById.get(entry.wasteTypeId) ?? entry.wasteTypeId}
                                                         </span>
                                                         <span className="text-xs text-muted-foreground">
+                                                            N.º de manifiesto: {entry.manifestNumber ?? '—'}
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">
                                                             Generador: {entry.generatorName}
                                                             {entry.generatorDocument ? ` · ${entry.generatorDocument}` : ''}
                                                         </span>
@@ -652,6 +632,12 @@ export function WeighingTab() {
                                     ))}
                                 </div>
                             )}
+
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setDetailTrip(null)}>
+                                    Cerrar
+                                </Button>
+                            </DialogFooter>
                         </>
                     )}
                 </ResponsiveDialogContent>

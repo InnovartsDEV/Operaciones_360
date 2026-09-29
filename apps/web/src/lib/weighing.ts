@@ -3,8 +3,9 @@ import type {
     DisposalTrip,
     DisposalTripStatus,
     OrganizationWeighingSettings,
+    ScaleReading,
     UpdateOrganizationWeighing,
-    WeighingPlateLookup,
+    WeighingTripDetail,
 } from '@repo/shared';
 import { apiClient } from './api-client';
 import { STALE } from './query-config';
@@ -46,11 +47,35 @@ export function updateWeighingSettings(input: UpdateOrganizationWeighing) {
     return apiClient.patch<OrganizationWeighingSettings>('/api/organization/weighing-settings', input);
 }
 
-export function lookupTripByPlate(plate: string, vehicleId?: string) {
-    const query = vehicleId ? `?vehicleId=${encodeURIComponent(vehicleId)}` : '';
-    return apiClient.get<WeighingPlateLookup>(
-        `/api/weighing/trips/by-plate/${encodeURIComponent(plate.trim())}${query}`,
-    );
+export function fetchTripDetail(tripId: string) {
+    return apiClient.get<WeighingTripDetail>(`/api/weighing/trips/${encodeURIComponent(tripId)}/detail`);
+}
+
+export function readScaleWeight(scaleId: string) {
+    return apiClient.post<ScaleReading>(`/api/weighing/scales/${encodeURIComponent(scaleId)}/read`, {});
+}
+
+function normalizeSearch(value: string): string {
+    return value
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[s-]+/g, ' ')
+        .trim()
+        .toLowerCase();
+}
+
+export function matchesTripSearch(trip: DisposalTrip, driverName: string | null, query: string): boolean {
+    const needle = normalizeSearch(query);
+    if (!needle) return true;
+    const haystack = [
+        trip.plate,
+        driverName,
+        ...trip.entries.flatMap((entry) => [entry.clientName, entry.generatorName, entry.manifestNumber]),
+    ]
+        .filter((value): value is string => !!value)
+        .map(normalizeSearch);
+    const compactNeedle = needle.replace(/ /g, '');
+    return haystack.some((value) => value.includes(needle) || value.replace(/ /g, '').includes(compactNeedle));
 }
 
 export const DISPOSAL_TRIP_STATUS_LABEL: Record<DisposalTripStatus, string> = {

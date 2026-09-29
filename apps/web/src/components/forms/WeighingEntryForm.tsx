@@ -1,8 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    HAZARDOUS_MANIFEST_MESSAGE,
+    REQUIRED_FIELDS_MESSAGE,
     WASTE_REQUEST_CATALOG_CODES,
     buildWeighingEntryDrafts,
+    isHazardousWasteType,
     missingEntryDraftField,
     parseWeightInput,
     registerEntrySchema,
@@ -21,7 +24,7 @@ import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { formatDateOnly } from '../../lib/date-only';
-import { formatWeightKg, weighingKeys } from '../../lib/weighing';
+import { formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
 import { STALE } from '../../lib/query-config';
 import { useOnlineStatus } from '../../hooks/use-online-status';
@@ -33,8 +36,8 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { treatmentsQueryKey } from './TreatmentForm';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 
 type ClientChoice = { id: string; name: string; documentNumber: string | null };
@@ -46,6 +49,7 @@ const DRAFT_FIELD_MESSAGE: Record<NonNullable<ReturnType<typeof missingEntryDraf
     generatorName: 'Ingresa el generador.',
     originId: 'Selecciona el origen.',
     treatmentId: 'Selecciona el tratamiento.',
+    manifestNumber: `${HAZARDOUS_MANIFEST_MESSAGE}.`,
 };
 
 const quantityFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
@@ -139,12 +143,21 @@ export function WeighingEntryForm({
         },
     });
 
+    const readScale = useMutation({
+        mutationFn: () => readScaleWeight(scaleId),
+        onSuccess: (reading) => setWeightInput(String(reading.weight)),
+        onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo leer la báscula.'),
+    });
+
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setSubmitted(true);
-        const firstIssue = draftIssue ? DRAFT_FIELD_MESSAGE[draftIssue] : (scaleError ?? weightError);
-        if (firstIssue || weight === null) {
-            toast.error(firstIssue ?? 'Revisa los datos del pesaje.');
+        if (draftIssue === 'manifestNumber') {
+            toast.error(DRAFT_FIELD_MESSAGE.manifestNumber);
+            return;
+        }
+        if (draftIssue || scaleError || weightError || weight === null) {
+            toast.error(REQUIRED_FIELDS_MESSAGE);
             return;
         }
         const serviceById = new Map(services.map((service) => [service.id, service]));
@@ -162,6 +175,7 @@ export function WeighingEntryForm({
                     generatorDocument: draft.generatorDocument.trim() || null,
                     originId: draft.originId,
                     treatmentId: draft.treatmentId,
+                    manifestNumber: draft.manifestNumber.trim() || null,
                 };
             }),
         });
@@ -192,7 +206,7 @@ export function WeighingEntryForm({
                         </dd>
                     </div>
                     <div className="min-w-0">
-                        <dt className="text-xs text-muted-foreground">Servicios atendidos</dt>
+                        <dt className="text-xs text-muted-foreground">Solicitudes atendidas</dt>
                         <dd className="font-medium tabular-nums text-foreground">{services.length}</dd>
                     </div>
                     <div className="min-w-0">
@@ -284,6 +298,9 @@ export function WeighingEntryForm({
                                 : null
                         }
                         error={submitted || (weight !== null && weightError) ? weightError : null}
+                        onRead={vehicle.requiresWeighing ? () => readScale.mutate() : undefined}
+                        reading={readScale.isPending}
+                        readDisabled={!selectedScale || !isOnline}
                     />
                 </fieldset>
 
@@ -463,6 +480,8 @@ function EntryDraftFields({
     const quantity = draft.wasteTypeLocked ? dischargeSummary(service, draft.wasteTypeId) : null;
     const generatorError = submitted && !draft.generatorName.trim() ? DRAFT_FIELD_MESSAGE.generatorName : null;
     const originError = submitted && !draft.originId ? DRAFT_FIELD_MESSAGE.originId : null;
+    const manifestError =
+        submitted && draft.hazardous && !draft.manifestNumber.trim() ? DRAFT_FIELD_MESSAGE.manifestNumber : null;
 
     return (
         <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3">
@@ -499,6 +518,27 @@ function EntryDraftFields({
                         value={draft.generatorDocument}
                         onChange={(e) => onChange({ generatorDocument: e.target.value })}
                     />
+                </div>
+                <div className="grid gap-2 sm:col-span-2">
+                    <Label htmlFor={`${idPrefix}-manifest`}>
+                        N.º de manifiesto{draft.hazardous ? '' : ' (opcional)'}
+                    </Label>
+                    <Input
+                        id={`${idPrefix}-manifest`}
+                        maxLength={100}
+                        value={draft.manifestNumber}
+                        onChange={(e) => onChange({ manifestNumber: e.target.value })}
+                        aria-invalid={!!manifestError}
+                        aria-required={draft.hazardous}
+                        aria-describedby={manifestError ? `${idPrefix}-manifest-error` : undefined}
+                    />
+                    {draft.hazardous && !manifestError && (
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <AlertTriangle className="size-3" aria-hidden="true" />
+                            {HAZARDOUS_MANIFEST_MESSAGE}.
+                        </p>
+                    )}
+                    <FieldError id={`${idPrefix}-manifest-error`} message={manifestError} />
                 </div>
                 <CatalogSelectField
                     id={`${idPrefix}-origin`}
@@ -541,6 +581,10 @@ function FreeWasteTypeFields({
     onChange: (patch: Partial<WeighingEntryDraft>) => void;
 }) {
     const { data: wasteTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const hazardousById = useMemo(
+        () => new Map((wasteTypes ?? []).map((type) => [type.id, isHazardousWasteType(type.attributes)])),
+        [wasteTypes],
+    );
     const { data: treatments } = useQuery({
         queryKey: treatmentsQueryKey,
         queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
@@ -564,7 +608,9 @@ function FreeWasteTypeFields({
                 placeholder="Selecciona el residuo"
                 items={(wasteTypes ?? []).map((type) => ({ id: type.id, name: type.name }))}
                 value={draft.wasteTypeId}
-                onChange={(wasteTypeId) => onChange({ wasteTypeId, treatmentId: '' })}
+                onChange={(wasteTypeId) =>
+                    onChange({ wasteTypeId, treatmentId: '', hazardous: hazardousById.get(wasteTypeId) ?? false })
+                }
                 error={submitted && !draft.wasteTypeId ? DRAFT_FIELD_MESSAGE.wasteTypeId : null}
                 emptyMessage="Sin residuos configurados"
             />

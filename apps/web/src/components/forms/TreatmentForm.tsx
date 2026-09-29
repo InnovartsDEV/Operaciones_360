@@ -155,7 +155,7 @@ export function TreatmentForm({
                             primero.
                         </p>
                     ) : (
-                        <div className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2">
+                        <div className="relative flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2">
                             {wasteTypes.data.map((parameter) => {
                                 const checked = wasteTypeIds.includes(parameter.id);
                                 return (

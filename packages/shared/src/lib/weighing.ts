@@ -8,9 +8,15 @@ export type WeighingEntryDraft = {
     generatorDocument: string;
     originId: string;
     treatmentId: string;
+    manifestNumber: string;
+    hazardous: boolean;
 };
 
-export type WeighingEntryDraftField = 'wasteTypeId' | 'generatorName' | 'originId' | 'treatmentId';
+export type WeighingEntryDraftField = 'wasteTypeId' | 'generatorName' | 'originId' | 'treatmentId' | 'manifestNumber';
+
+export const HAZARDOUS_MANIFEST_MESSAGE = 'Este residuo es peligroso (RESPEL) — el número de manifiesto es obligatorio';
+
+export const REQUIRED_FIELDS_MESSAGE = 'Completa los campos obligatorios antes de continuar';
 
 export function roundWeight(value: number): number {
     return Math.round(value * 100) / 100;
@@ -38,6 +44,11 @@ export function weightInputError(weight: number | null, maxCapacity: number | nu
     return null;
 }
 
+export function isExitBeforeEntry(entryAt: string | Date | null, exitAt: string | Date | null): boolean {
+    if (!entryAt || !exitAt) return false;
+    return new Date(exitAt).getTime() < new Date(entryAt).getTime();
+}
+
 export function exitWeightError(
     entryWeight: number | null,
     exitWeight: number | null,
@@ -58,6 +69,7 @@ export function buildWeighingEntryDrafts(services: WeighingTripService[]): Weigh
             generatorName: service.clientName ?? '',
             generatorDocument: service.clientDocumentNumber ?? '',
             originId: '',
+            manifestNumber: service.manifestNumber ?? '',
         };
         const seen = new Set<string>();
         const discharges = service.discharges.filter((discharge) => {
@@ -66,12 +78,13 @@ export function buildWeighingEntryDrafts(services: WeighingTripService[]): Weigh
             return true;
         });
         if (discharges.length === 0) {
-            return [{ ...base, wasteTypeId: '', wasteTypeLocked: false, treatmentId: '' }];
+            return [{ ...base, wasteTypeId: '', wasteTypeLocked: false, treatmentId: '', hazardous: false }];
         }
         return discharges.map((discharge) => ({
             ...base,
             wasteTypeId: discharge.wasteTypeId,
             wasteTypeLocked: true,
+            hazardous: discharge.hazardous,
             treatmentId: discharge.suggestedTreatments.length === 1 ? discharge.suggestedTreatments[0]!.id : '',
         }));
     });
@@ -82,5 +95,6 @@ export function missingEntryDraftField(draft: WeighingEntryDraft): WeighingEntry
     if (!draft.generatorName.trim()) return 'generatorName';
     if (!draft.originId) return 'originId';
     if (!draft.treatmentId) return 'treatmentId';
+    if (draft.hazardous && !draft.manifestNumber.trim()) return 'manifestNumber';
     return null;
 }

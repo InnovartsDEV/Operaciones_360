@@ -3,15 +3,19 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  type OnApplicationBootstrap,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  HAZARDOUS_MANIFEST_MESSAGE,
   normalizePlate,
   type DisposalTrip as DisposalTripView,
   type DisposalTripListQuery,
   type RegisterEntry,
   type RegisterExit,
-  type WeighingPlateLookup,
+  type ScaleReading,
   type WeighingTripDetail,
   type WeighingTripService,
   type WeighingVehicle,
@@ -50,6 +54,8 @@ import {
   type CoverageIssue,
 } from '../domain/weighing-rules';
 
+const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -59,7 +65,12 @@ function distinct(values: (string | null | undefined)[]): string[] {
 }
 
 function toWeighingVehicle(vehicle: WeighingVehicleRecord): WeighingVehicle {
-  return { id: vehicle.id, plate: vehicle.plate, name: vehicle.name };
+  return {
+    id: vehicle.id,
+    plate: vehicle.plate,
+    name: vehicle.name,
+    requiresWeighing: vehicle.requiresWeighing,
+  };
 }
 
 function serviceReference(service: ScheduledService): string {
@@ -90,6 +101,8 @@ export function toDisposalTripView(
     exitByMemberId: trip.exitByMemberId,
     netWeight: trip.netWeight,
     observations: trip.observations,
+    servedRequestsCount: trip.servedRequestsCount,
+    dateReviewNeeded: trip.dateReviewNeeded,
     createdAt: trip.createdAt.toISOString(),
     updatedAt: trip.updatedAt.toISOString(),
     entries: trip.entries.map((entry) => ({
@@ -103,13 +116,14 @@ export function toDisposalTripView(
       wasteTypeId: entry.wasteTypeId,
       originId: entry.originId,
       treatmentId: entry.treatmentId,
+      manifestNumber: entry.manifestNumber,
       createdAt: entry.createdAt.toISOString(),
     })),
   };
 }
 
 @Injectable()
-export class DisposalTripsService {
+export class DisposalTripsService implements OnApplicationBootstrap {
   constructor(
     @Inject(DISPOSAL_TRIP_REPOSITORY)
     private readonly disposalTrips: DisposalTripRepositoryPort,
@@ -158,84 +172,97 @@ export class DisposalTripsService {
     return trips.map((trip) => toDisposalTripView(trip, names));
   }
 
-  async lookupByPlate(
+  private readonly logger = new Logger(DisposalTripsService.name);
+
+  async getDetail(
     organizationId: string,
-    rawPlate: string,
-    vehicleId?: string,
-  ): Promise<WeighingPlateLookup> {
-    const plate = normalizePlate(rawPlate ?? '');
-    if (!plate) {
-      throw new BadRequestException('Ingresa la placa del vehículo.');
-    }
-    const today = bogotaToday(new Date());
-    const vehicles = await this.disposalTrips.findVehiclesByPlate(
+    tripId: string,
+  ): Promise<WeighingTripDetail> {
+    const trip = await this.findTrip(organizationId, tripId);
+    const vehicle = await this.disposalTrips.findVehicle(
       organizationId,
-      plate,
+      trip.vehicleId,
     );
-    if (vehicles.length === 0) {
-      throw new NotFoundException(
-        `No hay un vehículo registrado con la placa ${plate}.`,
-      );
-    }
+    if (!vehicle) throw new NotFoundException('Vehículo no encontrado.');
+    return this.buildDetail(organizationId, trip, vehicle);
+  }
 
-    let vehicle: WeighingVehicleRecord | undefined;
-    if (vehicleId) {
-      vehicle = vehicles.find((candidate) => candidate.id === vehicleId);
-      if (!vehicle) {
-        throw new NotFoundException(
-          `El vehículo seleccionado no tiene la placa ${plate}.`,
-        );
-      }
-    } else if (vehicles.length === 1) {
-      vehicle = vehicles[0];
-    } else {
-      const withWork = new Set(
-        await this.disposalTrips.findVehicleIdsWithPendingWork(
-          organizationId,
-          vehicles.map((candidate) => candidate.id),
-          today,
-        ),
-      );
-      const candidates = vehicles.filter((candidate) =>
-        withWork.has(candidate.id),
-      );
-      if (candidates.length !== 1) {
-        return {
-          kind: 'MULTIPLE_VEHICLES',
-          vehicles: (candidates.length > 0 ? candidates : vehicles).map(
-            toWeighingVehicle,
-          ),
-        };
-      }
-      vehicle = candidates[0];
-    }
-
-    const pendingToday = (
+  async ensureOpenTrip(
+    organizationId: string,
+    vehicleId: string,
+    serviceDate: Date = bogotaToday(new Date()),
+  ): Promise<DisposalTrip | null> {
+    const vehicle = await this.disposalTrips.findVehicle(
+      organizationId,
+      vehicleId,
+    );
+    if (!vehicle) return null;
+    const pending = (
       await this.scheduledServices.findByVehicleAndDate(
         organizationId,
         vehicle.id,
-        today,
+        serviceDate,
       )
     ).filter((service) => service.status === 'PENDIENTE_INGRESO');
-    const driverIds = distinct(pendingToday.map((service) => service.driverId));
-
-    const trip = await this.disposalTrips.takeOpenTrip({
+    if (pending.length === 0) return null;
+    const driverIds = distinct(pending.map((service) => service.driverId));
+    return this.disposalTrips.takeOpenTrip({
       organizationId,
       vehicleId: vehicle.id,
-      plate,
-      serviceDate: today,
+      plate: normalizePlate(vehicle.plate),
+      serviceDate,
       driverId: driverIds.length === 1 ? driverIds[0] : null,
     });
-    if (!trip) {
-      throw new NotFoundException(
-        `El vehículo ${plate} no tiene servicios pendientes de ingreso hoy.`,
+  }
+
+  async ensureOpenTripSafely(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<void> {
+    try {
+      await this.ensureOpenTrip(organizationId, vehicleId);
+    } catch (error) {
+      this.logger.error(
+        `No se pudo crear el viaje de báscula del vehículo ${vehicleId}`,
+        error instanceof Error ? error.stack : String(error),
       );
     }
+  }
 
-    return {
-      kind: 'TRIP',
-      detail: await this.buildDetail(organizationId, trip, vehicle),
-    };
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      const created = await this.backfillOpenTrips();
+      if (created > 0) {
+        this.logger.log(`Viajes de báscula creados al iniciar: ${created}`);
+      }
+    } catch (error) {
+      this.logger.error(
+        'No se pudieron crear los viajes de báscula pendientes',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  async backfillOpenTrips(): Promise<number> {
+    const awaiting = await this.disposalTrips.findVehiclesAwaitingTrip();
+    let created = 0;
+    for (const item of awaiting) {
+      const trip = await this.ensureOpenTrip(
+        item.organizationId,
+        item.vehicleId,
+        item.serviceDate,
+      );
+      if (trip) created += 1;
+    }
+    return created;
+  }
+
+  readScale(): Promise<ScaleReading> {
+    return Promise.reject(
+      new ServiceUnavailableException(
+        'La lectura automática de la báscula no está disponible. Digita el peso manualmente.',
+      ),
+    );
   }
 
   async registerEntry(
@@ -275,6 +302,19 @@ export class DisposalTripsService {
       services,
       input.entries,
     );
+    const hazardousIds = new Set(
+      await this.disposalTrips.findHazardousWasteTypeIds(
+        organizationId,
+        entries.map((entry) => entry.wasteTypeId),
+      ),
+    );
+    if (
+      entries.some(
+        (entry) => hazardousIds.has(entry.wasteTypeId) && !entry.manifestNumber,
+      )
+    ) {
+      throw new BadRequestException(`${HAZARDOUS_MANIFEST_MESSAGE}.`);
+    }
     const memberId = await this.disposalTrips.findMemberId(
       organizationId,
       actorUserId,
@@ -293,6 +333,7 @@ export class DisposalTripsService {
         entryAt: new Date(),
         memberId,
         observations: input.observations ?? null,
+        servedRequestsCount: services.length,
         entries,
       });
     } catch (error) {
@@ -318,6 +359,8 @@ export class DisposalTripsService {
           disposalSiteId: scale.disposalSiteId,
           entryWeight: input.weight,
           serviceIds,
+          servedRequestsCount: services.length,
+          manifests: entries.map((entry) => entry.manifestNumber),
           entries: entries.length,
         },
       },
@@ -355,6 +398,15 @@ export class DisposalTripsService {
         'El peso de salida no puede ser mayor al peso de ingreso.',
       );
     }
+    const now = new Date();
+    const exitAt = input.exitAt ? new Date(input.exitAt) : now;
+    if (exitAt.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
+      throw new BadRequestException(
+        'La fecha y hora de salida no puede ser futura.',
+      );
+    }
+    const dateReviewNeeded =
+      !!trip.entryAt && exitAt.getTime() < trip.entryAt.getTime();
     const memberId = await this.disposalTrips.findMemberId(
       organizationId,
       actorUserId,
@@ -368,7 +420,8 @@ export class DisposalTripsService {
         scaleId: scale.id,
         weight: input.weight,
         netWeight,
-        exitAt: new Date(),
+        exitAt,
+        dateReviewNeeded,
         memberId,
         observations: input.observations ?? null,
       });
@@ -394,6 +447,8 @@ export class DisposalTripsService {
           scaleId: scale.id,
           exitWeight: input.weight,
           netWeight,
+          exitAt: exitAt.toISOString(),
+          dateReviewNeeded,
         },
       },
     });
@@ -521,6 +576,10 @@ export class DisposalTripsService {
         wasteTypeId: entry.wasteTypeId,
         originId: entry.originId,
         treatmentId: entry.treatmentId,
+        manifestNumber:
+          entry.manifestNumber?.trim() ||
+          service.result?.manifestNumber?.trim() ||
+          null,
       };
     });
   }
@@ -566,7 +625,7 @@ export class DisposalTripsService {
     const clientIds = distinct(services.map((service) => service.clientId));
     const driverIds = distinct(services.map((service) => service.driverId));
 
-    const [names, treatments, clients, origins, driverNames] =
+    const [names, treatments, clients, origins, driverNames, hazardousIds] =
       await Promise.all([
         this.disposalTrips.findParameterNames(organizationId, [
           ...wasteTypeIds,
@@ -586,7 +645,12 @@ export class DisposalTripsService {
           : Promise.resolve({} as Record<string, DirectoryClient>),
         this.disposalTrips.findOrigins(organizationId),
         this.disposalTrips.findDriverNames(organizationId, driverIds),
+        this.disposalTrips.findHazardousWasteTypeIds(
+          organizationId,
+          wasteTypeIds,
+        ),
       ]);
+    const hazardousSet = new Set(hazardousIds);
 
     const tripServices: WeighingTripService[] = services.map((service) => {
       const client = service.clientId ? clients[service.clientId] : undefined;
@@ -611,6 +675,7 @@ export class DisposalTripsService {
         discharges: (service.result?.discharges ?? []).map((discharge) => ({
           wasteTypeId: discharge.wasteTypeId,
           wasteTypeName: names[discharge.wasteTypeId] ?? null,
+          hazardous: hazardousSet.has(discharge.wasteTypeId),
           quantity: discharge.quantity,
           measurementUnitId: discharge.measurementUnitId,
           measurementUnitName: discharge.measurementUnitId

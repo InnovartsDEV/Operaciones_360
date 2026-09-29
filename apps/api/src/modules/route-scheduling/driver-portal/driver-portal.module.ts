@@ -5,6 +5,7 @@ import {
   FileStorageService,
   MAX_DOCUMENT_SIZE_BYTES,
 } from '../../../common/storage/file-storage.service';
+import { DisposalTripsModule } from '../disposal-trips/disposal-trips.module';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
@@ -16,6 +17,7 @@ import { PrismaRouteDepartureRepository } from './infrastructure/persistence/pri
 @Module({
   imports: [
     FixedRoutesModule,
+    DisposalTripsModule,
     VehiclesModule,
     WeighingSettingsModule,
     FileStorageModule,

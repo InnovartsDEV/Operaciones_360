@@ -2,6 +2,7 @@ import {
   buildWeighingEntryDrafts,
   computeTripNetWeight,
   exitWeightError,
+  isExitBeforeEntry,
   missingEntryDraftField,
   parseWeightInput,
   registerEntrySchema,
@@ -37,10 +38,12 @@ function service(
 function discharge(
   wasteTypeId: string,
   treatments: { id: string; name: string }[] = [],
+  hazardous = false,
 ) {
   return {
     wasteTypeId,
     wasteTypeName: wasteTypeId,
+    hazardous,
     quantity: 10,
     measurementUnitId: null,
     measurementUnitName: null,
@@ -71,6 +74,18 @@ describe('weightInputError', () => {
     expect(weightInputError(60000, 50000)).toContain('capacidad máxima');
     expect(weightInputError(50000, 50000)).toBeNull();
     expect(weightInputError(1200)).toBeNull();
+  });
+});
+
+describe('isExitBeforeEntry', () => {
+  it('detects an exit earlier than the entry', () => {
+    expect(
+      isExitBeforeEntry('2026-09-28T14:00:00.000Z', '2026-09-28T13:00:00.000Z'),
+    ).toBe(true);
+    expect(
+      isExitBeforeEntry('2026-09-28T14:00:00.000Z', '2026-09-28T14:00:00.000Z'),
+    ).toBe(false);
+    expect(isExitBeforeEntry(null, '2026-09-28T13:00:00.000Z')).toBe(false);
   });
 });
 
@@ -118,6 +133,8 @@ describe('buildWeighingEntryDrafts', () => {
         generatorDocument: '900123456',
         originId: '',
         treatmentId: 'treat-1',
+        manifestNumber: '',
+        hazardous: false,
       },
       {
         scheduledServiceId: SERVICE_ID,
@@ -127,8 +144,24 @@ describe('buildWeighingEntryDrafts', () => {
         generatorDocument: '900123456',
         originId: '',
         treatmentId: '',
+        manifestNumber: '',
+        hazardous: false,
       },
     ]);
+  });
+
+  it('prefills the manifest of the driver and carries the hazard flag', () => {
+    const drafts = buildWeighingEntryDrafts([
+      service({
+        manifestNumber: 'MAN-1',
+        discharges: [discharge('waste-a', [], true)],
+      }),
+    ]);
+
+    expect(drafts[0]).toMatchObject({
+      manifestNumber: 'MAN-1',
+      hazardous: true,
+    });
   });
 
   it('creates a free draft for a service without declared discharges', () => {
@@ -150,6 +183,8 @@ describe('buildWeighingEntryDrafts', () => {
         generatorDocument: '',
         originId: '',
         treatmentId: '',
+        manifestNumber: '',
+        hazardous: false,
       },
     ]);
     expect(missingEntryDraftField(drafts[0])).toBe('wasteTypeId');
@@ -165,7 +200,27 @@ describe('missingEntryDraftField', () => {
     generatorDocument: '',
     originId: 'origin-1',
     treatmentId: 'treat-1',
+    manifestNumber: '',
+    hazardous: false,
   };
+
+  it('requires the manifest only for hazardous wastes', () => {
+    expect(
+      missingEntryDraftField({
+        ...complete,
+        hazardous: true,
+        manifestNumber: ' ',
+      }),
+    ).toBe('manifestNumber');
+    expect(
+      missingEntryDraftField({
+        ...complete,
+        hazardous: true,
+        manifestNumber: 'M-1',
+      }),
+    ).toBeNull();
+    expect(missingEntryDraftField(complete)).toBeNull();
+  });
 
   it('reports the first missing field in form order', () => {
     expect(missingEntryDraftField(complete)).toBeNull();

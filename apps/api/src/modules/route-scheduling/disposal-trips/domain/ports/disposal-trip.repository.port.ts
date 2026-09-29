@@ -11,6 +11,7 @@ export interface WeighingVehicleRecord {
   id: string;
   plate: string;
   name: string | null;
+  requiresWeighing: boolean;
 }
 
 export interface WeighingScaleRecord {
@@ -23,6 +24,12 @@ export interface WeighingScaleRecord {
 export interface CatalogItemRecord {
   id: string;
   name: string;
+}
+
+export interface AwaitingTripVehicle {
+  organizationId: string;
+  vehicleId: string;
+  serviceDate: Date;
 }
 
 export interface TakeOpenTripInput {
@@ -41,6 +48,7 @@ export interface DisposalTripEntryToCreate {
   wasteTypeId: string;
   originId: string;
   treatmentId: string;
+  manifestNumber: string | null;
 }
 
 export interface RegisterTripEntryInput {
@@ -53,6 +61,7 @@ export interface RegisterTripEntryInput {
   entryAt: Date;
   memberId: string | null;
   observations: string | null;
+  servedRequestsCount: number;
   entries: DisposalTripEntryToCreate[];
 }
 
@@ -63,6 +72,7 @@ export interface RegisterTripExitInput {
   weight: number;
   netWeight: number;
   exitAt: Date;
+  dateReviewNeeded: boolean;
   memberId: string | null;
   observations: string | null;
 }
@@ -78,14 +88,14 @@ export interface DisposalTripListFilter {
 export interface DisposalTripRepositoryPort {
   findById(organizationId: string, id: string): Promise<DisposalTrip | null>;
   findMany(filter: DisposalTripListFilter): Promise<DisposalTrip[]>;
-  findVehiclesByPlate(
+  findVehicle(
     organizationId: string,
-    normalizedPlate: string,
-  ): Promise<WeighingVehicleRecord[]>;
-  findVehicleIdsWithPendingWork(
+    vehicleId: string,
+  ): Promise<WeighingVehicleRecord | null>;
+  findVehiclesAwaitingTrip(): Promise<AwaitingTripVehicle[]>;
+  findHazardousWasteTypeIds(
     organizationId: string,
-    vehicleIds: string[],
-    serviceDate: Date,
+    ids: string[],
   ): Promise<string[]>;
   takeOpenTrip(input: TakeOpenTripInput): Promise<DisposalTrip | null>;
   findScale(

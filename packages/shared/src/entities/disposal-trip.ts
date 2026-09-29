@@ -22,8 +22,20 @@ export type DisposalTripEntry = {
     wasteTypeId: string;
     originId: string;
     treatmentId: string;
+    manifestNumber: string | null;
     createdAt: string;
 };
+
+export const HAZARDOUS_PARAMETER_ATTRIBUTE = 'peligroso';
+export const RESPEL_CODE_PARAMETER_ATTRIBUTE = 'codigo_respel';
+
+export function isHazardousWasteType(attributes: unknown): boolean {
+    if (!attributes || typeof attributes !== 'object') return false;
+    const record = attributes as Record<string, unknown>;
+    if (record[HAZARDOUS_PARAMETER_ATTRIBUTE] === true) return true;
+    const code = record[RESPEL_CODE_PARAMETER_ATTRIBUTE];
+    return typeof code === 'string' && code.trim().length > 0;
+}
 
 export type DisposalTrip = {
     id: string;
@@ -45,6 +57,8 @@ export type DisposalTrip = {
     exitByMemberId: string | null;
     netWeight: number | null;
     observations: string | null;
+    servedRequestsCount: number;
+    dateReviewNeeded: boolean;
     createdAt: string;
     updatedAt: string;
     entries: DisposalTripEntry[];
@@ -58,6 +72,7 @@ export type WeighingCatalogItem = {
 export type WeighingServiceDischarge = {
     wasteTypeId: string;
     wasteTypeName: string | null;
+    hazardous: boolean;
     quantity: number;
     measurementUnitId: string | null;
     measurementUnitName: string | null;
@@ -84,6 +99,7 @@ export type WeighingVehicle = {
     id: string;
     plate: string;
     name: string | null;
+    requiresWeighing: boolean;
 };
 
 export type WeighingTripDetail = {
@@ -93,6 +109,7 @@ export type WeighingTripDetail = {
     origins: WeighingCatalogItem[];
 };
 
-export type WeighingPlateLookup =
-    | { kind: 'TRIP'; detail: WeighingTripDetail }
-    | { kind: 'MULTIPLE_VEHICLES'; vehicles: WeighingVehicle[] };
+export type ScaleReading = {
+    weight: number;
+    readAt: string;
+};

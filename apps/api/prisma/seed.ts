@@ -54,6 +54,13 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         required: false,
         displayOrder: 1,
       },
+      {
+        name: 'peligroso',
+        label: 'Residuo peligroso (RESPEL)',
+        type: 'BOOLEAN',
+        required: false,
+        displayOrder: 2,
+      },
     ],
   },
   {

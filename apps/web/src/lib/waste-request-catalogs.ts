@@ -19,7 +19,7 @@ export function useParametersForType(code: string) {
     const type = useParameterType(code);
     const query = useQuery({
         queryKey: ['parameters', type?.id],
-        queryFn: () => apiClient.get<Parameter[]>(`/api/parameters?parameterTypeId=${type!.id}`),
+        queryFn: () => apiClient.get<Parameter[]>(`/api/parameters?parameterTypeId=${type!.id}&limit=20&offset=1`),
         enabled: !!type,
         staleTime: STALE.reference,
     });
