@@ -1,0 +1,353 @@
+import { NotFoundException } from '@nestjs/common';
+import type { ScheduleServicesQuery } from '@repo/shared';
+import type { ScheduledService } from '../domain/entities/scheduled-service.entity';
+import { ScheduleServicesService } from './schedule-services.service';
+
+const ORG = 'org-1';
+const START = '2026-09-28';
+
+function makeService(
+  overrides: Partial<ScheduledService> = {},
+): ScheduledService {
+  return {
+    id: 'ss-1',
+    organizationId: ORG,
+    sourceType: 'FIXED_ROUTE',
+    status: 'PROGRAMADO',
+    priority: 'MEDIA',
+    fixedRouteId: 'route-1',
+    fixedRouteStopId: 'stop-1',
+    vehicleId: 'veh-1',
+    clientId: 'client-1',
+    driverId: 'drv-1',
+    serviceDate: new Date('2026-09-28T00:00:00.000Z'),
+    pickupTime: null,
+    durationMinutes: null,
+    driverName: null,
+    label: null,
+    estimatedLoad: 5,
+    serviceNumber: 'SRV-1',
+    notificationEmail: null,
+    notificationSentAt: null,
+    externalRequestId: null,
+    confirmedAt: null,
+    startedAt: null,
+    arrivedAt: null,
+    completedAt: null,
+    completedByDriverId: null,
+    createdAt: new Date('2026-09-27T10:00:00.000Z'),
+    crew: [],
+    ...overrides,
+  };
+}
+
+function makeQuery(
+  overrides: Partial<ScheduleServicesQuery> = {},
+): ScheduleServicesQuery {
+  return { start: START, limit: 25, offset: 0, ...overrides };
+}
+
+function build(
+  options: {
+    services?: ScheduledService[];
+    total?: number;
+    withPorts?: boolean;
+  } = {},
+) {
+  const services = options.services ?? [makeService()];
+  const scheduledServices = {
+    findPage: jest.fn().mockResolvedValue({
+      items: services,
+      total: options.total ?? 1,
+      previousVehicleId: null,
+    }),
+    summarizeRange: jest
+      .fn()
+      .mockResolvedValue([
+        { vehicleId: 'veh-1', date: START, count: 2, load: 9 },
+      ]),
+    findById: jest.fn().mockResolvedValue(services[0] ?? null),
+  };
+  const fixedRoutes = {
+    findByIds: jest
+      .fn()
+      .mockResolvedValue([{ id: 'route-1', name: 'Ruta Norte' }]),
+    findById: jest.fn().mockResolvedValue({
+      id: 'route-1',
+      name: 'Ruta Norte',
+      zoneId: 'zone-1',
+      disposalSiteId: 'site-1',
+      weekdays: ['MON', 'WED'],
+      stops: [{ id: 'stop-1', lat: 4.5, lng: -74.1 }],
+    }),
+  };
+  const routeSchedule = {
+    materializeForDate: jest.fn().mockResolvedValue(undefined),
+  };
+  const vehiclesService = {
+    findAll: jest.fn().mockResolvedValue([
+      {
+        id: 'veh-1',
+        plate: 'ABC123',
+        name: 'Compactador',
+        vehicleTypeId: 'type-1',
+      },
+    ]),
+  };
+  const driversService = {
+    findAll: jest.fn().mockResolvedValue([{ id: 'drv-1', name: 'Ana Pérez' }]),
+  };
+  const zonesService = {
+    findAll: jest
+      .fn()
+      .mockResolvedValue([{ id: 'zone-1', name: 'Zona Norte' }]),
+  };
+  const disposalSitesService = {
+    findAll: jest.fn().mockResolvedValue([
+      {
+        id: 'site-1',
+        name: 'Parque Ambiental',
+        address: 'Km 5 vía al mar',
+        lat: 4.61,
+        lng: -74.2,
+      },
+    ]),
+  };
+  const clientDirectory = {
+    findClientName: jest.fn(),
+    findClientNames: jest.fn().mockResolvedValue({ 'client-1': 'Acme SAS' }),
+    findOrganizationClients: jest.fn(),
+  };
+  const serviceLocation = {
+    findServiceLocations: jest.fn().mockResolvedValue({
+      'req-1': { lat: 4.6, lng: -74.2, address: 'Calle 1 # 2-3' },
+    }),
+  };
+  const recurringDemand = {
+    findClientRecurringReference: jest.fn().mockResolvedValue({
+      weekdays: [],
+      startDate: null,
+      frequencyLabel: null,
+      address: 'Carrera 9 # 8-7',
+      lat: 4.7,
+      lng: -74.3,
+    }),
+  };
+  const wasteDetail = {
+    findExpectedWaste: jest.fn().mockResolvedValue([
+      {
+        wasteTypeName: 'Orgánico',
+        quantity: 12,
+        unitName: 'kg',
+        treatmentName: 'Compostaje',
+      },
+    ]),
+  };
+  const service = new ScheduleServicesService(
+    scheduledServices as never,
+    fixedRoutes as never,
+    routeSchedule as never,
+    vehiclesService as never,
+    driversService as never,
+    zonesService as never,
+    disposalSitesService as never,
+    clientDirectory as never,
+    options.withPorts === false ? undefined : (serviceLocation as never),
+    options.withPorts === false ? undefined : (recurringDemand as never),
+    options.withPorts === false ? undefined : (wasteDetail as never),
+  );
+  return {
+    service,
+    scheduledServices,
+    fixedRoutes,
+    routeSchedule,
+    serviceLocation,
+    recurringDemand,
+    wasteDetail,
+  };
+}
+
+describe('ScheduleServicesService.list', () => {
+  it('passes the filters to the repository with the week range', async () => {
+    const { service, scheduledServices } = build();
+
+    await service.list(
+      ORG,
+      makeQuery({
+        date: '2026-09-29',
+        vehicleId: 'veh-1',
+        status: ['PROGRAMADO'],
+        priority: ['ALTA'],
+        source: 'AD_HOC',
+        search: 'abc',
+        limit: 10,
+        offset: 20,
+      }),
+    );
+
+    expect(scheduledServices.findPage).toHaveBeenCalledWith(ORG, {
+      startDate: START,
+      endDate: '2026-10-04',
+      date: '2026-09-29',
+      vehicleId: 'veh-1',
+      driverId: undefined,
+      statuses: ['PROGRAMADO'],
+      priorities: ['ALTA'],
+      source: 'AD_HOC',
+      search: 'abc',
+      limit: 10,
+      offset: 20,
+    });
+  });
+
+  it('enriches each row with vehicle, driver, route and client', async () => {
+    const { service } = build();
+
+    const page = await service.list(ORG, makeQuery());
+
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({
+      vehiclePlate: 'ABC123',
+      vehicleName: 'Compactador',
+      vehicleTypeId: 'type-1',
+      driverDisplayName: 'Ana Pérez',
+      fixedRouteName: 'Ruta Norte',
+      clientName: 'Acme SAS',
+    });
+  });
+
+  it('falls back to the typed driver name and null route for ad hoc services', async () => {
+    const { service } = build({
+      services: [
+        makeService({
+          sourceType: 'AD_HOC',
+          fixedRouteId: null,
+          driverId: null,
+          driverName: 'Luis',
+        }),
+      ],
+    });
+
+    const page = await service.list(ORG, makeQuery());
+
+    expect(page.items[0]).toMatchObject({
+      driverDisplayName: 'Luis',
+      fixedRouteName: null,
+    });
+  });
+
+  it('materializes the seven days once and reuses it inside the cache window', async () => {
+    const { service, routeSchedule } = build();
+
+    await service.list(ORG, makeQuery());
+    await service.list(ORG, makeQuery({ offset: 25 }));
+
+    expect(routeSchedule.materializeForDate).toHaveBeenCalledTimes(7);
+  });
+
+  it('returns an empty page without looking up catalogs', async () => {
+    const { service, fixedRoutes } = build({ services: [], total: 0 });
+
+    await expect(service.list(ORG, makeQuery())).resolves.toEqual({
+      items: [],
+      total: 0,
+      previousVehicleId: null,
+    });
+    expect(fixedRoutes.findByIds).not.toHaveBeenCalled();
+  });
+});
+
+describe('ScheduleServicesService.summary', () => {
+  it('summarizes the seven days of the week', async () => {
+    const { service, scheduledServices } = build();
+
+    const summary = await service.summary(ORG, START);
+
+    expect(scheduledServices.summarizeRange).toHaveBeenCalledWith(
+      ORG,
+      START,
+      '2026-10-04',
+    );
+    expect(summary).toEqual([
+      { vehicleId: 'veh-1', date: START, count: 2, load: 9 },
+    ]);
+  });
+});
+
+describe('ScheduleServicesService.detail', () => {
+  it('throws NotFound for an unknown service or another organization', async () => {
+    const missing = build();
+    missing.scheduledServices.findById.mockResolvedValue(null);
+    await expect(missing.service.detail(ORG, 'x')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+
+    const foreign = build({
+      services: [makeService({ organizationId: 'other' })],
+    });
+    await expect(foreign.service.detail(ORG, 'ss-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('uses the client recurring address and the route data for a fixed route service', async () => {
+    const { service, wasteDetail } = build();
+
+    const detail = await service.detail(ORG, 'ss-1');
+
+    expect(detail).toMatchObject({
+      serviceId: 'ss-1',
+      address: 'Carrera 9 # 8-7',
+      lat: 4.7,
+      lng: -74.3,
+      zoneName: 'Zona Norte',
+      disposalSiteName: 'Parque Ambiental',
+      disposalSiteAddress: 'Km 5 vía al mar',
+      disposalSiteLat: 4.61,
+      disposalSiteLng: -74.2,
+      fixedRouteName: 'Ruta Norte',
+      weekdays: ['MON', 'WED'],
+      expectedWaste: [],
+    });
+    expect(wasteDetail.findExpectedWaste).not.toHaveBeenCalled();
+  });
+
+  it('uses the request location and expected waste for an ad hoc service', async () => {
+    const { service, serviceLocation, wasteDetail } = build({
+      services: [
+        makeService({
+          sourceType: 'AD_HOC',
+          fixedRouteId: null,
+          fixedRouteStopId: null,
+          externalRequestId: 'req-1',
+        }),
+      ],
+    });
+
+    const detail = await service.detail(ORG, 'ss-1');
+
+    expect(serviceLocation.findServiceLocations).toHaveBeenCalledWith(ORG, [
+      'req-1',
+    ]);
+    expect(detail.address).toBe('Calle 1 # 2-3');
+    expect(detail.expectedWaste).toEqual([
+      {
+        wasteTypeName: 'Orgánico',
+        quantity: 12,
+        unitName: 'kg',
+        treatmentName: 'Compostaje',
+      },
+    ]);
+    expect(wasteDetail.findExpectedWaste).toHaveBeenCalledWith(ORG, 'req-1');
+  });
+
+  it('works without the optional host ports', async () => {
+    const { service } = build({ withPorts: false });
+
+    const detail = await service.detail(ORG, 'ss-1');
+
+    expect(detail.address).toBeNull();
+    expect(detail.lat).toBe(4.5);
+    expect(detail.expectedWaste).toEqual([]);
+  });
+});

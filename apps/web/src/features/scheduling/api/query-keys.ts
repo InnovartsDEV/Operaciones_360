@@ -8,7 +8,12 @@ export const schedulingKeys = {
     fixedRoutes: () => ['fixed-routes'] as const,
     clientFinalDestinations: (clientIds: string[]) =>
         ['fixed-routes', 'client-final-destinations', [...clientIds].sort()] as const,
+    routeSchedule: () => ['route-schedule'] as const,
     routeScheduleWeek: (startIso: string) => ['route-schedule', 'week', startIso] as const,
+    routeScheduleServicesAll: () => ['route-schedule', 'services'] as const,
+    routeScheduleServices: (params: object) => ['route-schedule', 'services', params] as const,
+    routeScheduleSummary: (startIso: string) => ['route-schedule', 'summary', startIso] as const,
+    routeScheduleDetail: (serviceId: string) => ['route-schedule', 'detail', serviceId] as const,
     plannedRoute: (date: string, vehicleId: string) =>
         ['route-schedule', 'planned-stops', date, vehicleId] as const,
     vehicleAvailability: (

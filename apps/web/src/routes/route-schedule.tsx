@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ScheduledService } from '@repo/shared';
-import { addDays, format, startOfWeek } from 'date-fns';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+    filterAndSortScheduleRows,
+    paginateScheduleRows,
+    type ScheduledService,
+    type ScheduleServiceRow,
+} from '@repo/shared';
+import { addDays, format, parse, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { AlertCircle, ArrowRightLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ChevronLeft, ChevronRight, Plus, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { cn } from '../lib/utils';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
 import {
     schedulingKeys,
@@ -17,22 +24,40 @@ import {
     type CancelServiceVariables,
     type ReassignVehicleVariables,
     type UpdatePriorityVariables,
+    type ScheduleServicesParams,
     type ScheduleWeekDay,
+    useDrivers,
+    useFixedRoutes,
     useRouteScheduleWeek,
+    useScheduleServices,
     useVehicles,
-    ServiceChip,
     ScheduledServiceForm,
     ScheduledServiceResultForm,
+    ScheduleRowActions,
+    SchedulePriorityDialog,
+    ScheduleServiceDetailDialog,
+    scheduleServiceTitle,
+    SCHEDULE_PAGE_SIZES,
+    PRIORITY_BADGE_CLASS,
+    PRIORITY_LABEL,
+    ServiceTypeBadge,
+    STATUS_BADGE_CLASS,
+    STATUS_LABEL,
+    STATUS_OPTIONS,
+    buildLocalScheduleRows,
     assignmentToast,
 } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
+import { DataTable } from '../components/data-table';
+import { TruncatedText } from '../components/truncated-text';
+import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
-import { cn } from '../lib/utils';
-import { useMediaQuery } from '../hooks/use-media-query';
+import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { useOnlineStatus } from '../hooks/use-online-status';
 import { InstallBanner } from '../components/pwa/InstallBanner';
 import { OfflineEmptyState } from '../components/pwa/OfflineEmptyState';
@@ -47,24 +72,32 @@ export const Route = createFileRoute('/route-schedule')({
     component: RouteSchedulePage,
 });
 
+const ALL = '__all__';
+
 function isoDate(date: Date) {
     return format(date, 'yyyy-MM-dd');
 }
 
 function weekRangeLabel(weekStart: Date, weekEnd: Date) {
-    const sameMonth = weekStart.getMonth() === weekEnd.getMonth();
-    const sameYear = weekStart.getFullYear() === weekEnd.getFullYear();
-    if (sameMonth) return format(weekStart, 'MMMM yyyy', { locale: es });
-    if (sameYear) {
-        return `${format(weekStart, 'MMMM', { locale: es })} – ${format(weekEnd, 'MMMM yyyy', { locale: es })}`;
-    }
-    return `${format(weekStart, 'MMMM yyyy', { locale: es })} – ${format(weekEnd, 'MMMM yyyy', { locale: es })}`;
+    return `${format(weekStart, "d 'de' MMMM", { locale: es })} – ${format(weekEnd, "d 'de' MMMM yyyy", { locale: es })}`;
+}
+
+function rowDayLabel(service: ScheduleServiceRow) {
+    return format(parse(service.serviceDate.slice(0, 10), 'yyyy-MM-dd', new Date()), 'EEE d MMM', { locale: es });
 }
 
 function RouteSchedulePage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
     const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+    const [searchInput, setSearchInput] = useState('');
+    const [dayFilter, setDayFilter] = useState<string | null>(null);
+    const [vehicleFilter, setVehicleFilter] = useState<string | null>(null);
+    const [statusFilter, setStatusFilter] = useState<ScheduledService['status'] | null>(null);
+    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: SCHEDULE_PAGE_SIZES[0] });
+    const [detailTarget, setDetailTarget] = useState<ScheduleServiceRow | null>(null);
+    const [priorityTarget, setPriorityTarget] = useState<ScheduleServiceRow | null>(null);
     const [excludeTarget, setExcludeTarget] = useState<ScheduledService | null>(null);
     const [reason, setReason] = useState('');
     const [showCreateForm, setShowCreateForm] = useState(false);
@@ -74,34 +107,93 @@ function RouteSchedulePage() {
     const [reassignFrom, setReassignFrom] = useState('');
     const [reassignTo, setReassignTo] = useState('');
     const [reassignReason, setReassignReason] = useState('');
-    const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
-    const isCompactWeek = useMediaQuery('(max-width: 1023px)');
-    const isOnline = useOnlineStatus();
+    const search = useDebouncedValue(searchInput, 300);
 
     const weekStartIso = isoDate(weekStart);
     const nextWeekIso = isoDate(addDays(weekStart, 7));
+    const weekEnd = addDays(weekStart, 6);
+    const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
     const hasCachedWeek = (iso: string) =>
         queryClient.getQueryData(schedulingKeys.routeScheduleWeek(iso)) !== undefined;
     const queuedToast = (message: string) =>
         isOnline ? toast.success(message) : toast.info(`${message} Se enviará al reconectar.`);
 
-    const { data: vehicles } = useVehicles();
-    const vehicleById = useMemo(
-        () => new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle])),
-        [vehicles],
-    );
+    const resetPage = () => setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
+    const goToWeek = (next: Date) => {
+        setWeekStart(next);
+        setDayFilter(null);
+        resetPage();
+    };
 
-    const { data: week, isPending, error, refetch: refetchWeek } = useRouteScheduleWeek(weekStartIso);
-    const showOfflineEmptyState = !isOnline && isPending && !week;
+    const { data: vehicles } = useVehicles();
+    const { data: drivers } = useDrivers();
+    const { data: routes } = useFixedRoutes();
+    const { data: week, isPending: weekPending, error: weekError, refetch: refetchWeek } = useRouteScheduleWeek(weekStartIso);
+
+    const scheduleFilters = useMemo(
+        () => ({
+            date: dayFilter ?? undefined,
+            vehicleId: vehicleFilter ?? undefined,
+            status: statusFilter ? [statusFilter] : undefined,
+            search: search.trim() || undefined,
+        }),
+        [dayFilter, vehicleFilter, statusFilter, search],
+    );
+    const params: ScheduleServicesParams = {
+        start: weekStartIso,
+        ...scheduleFilters,
+        limit: pagination.pageSize,
+        offset: pagination.pageIndex * pagination.pageSize,
+    };
+    const apiPage = useScheduleServices(params, isOnline);
+    const fromCache = !isOnline || (apiPage.isError && !!week);
+
+    const localRows = useMemo(
+        () => (fromCache ? buildLocalScheduleRows(week, vehicles, drivers, routes) : []),
+        [fromCache, week, vehicles, drivers, routes],
+    );
+    const localFiltered = useMemo(
+        () => filterAndSortScheduleRows(localRows, scheduleFilters),
+        [localRows, scheduleFilters],
+    );
+    const localPage = paginateScheduleRows(localFiltered, params.limit, params.offset);
+    const rows = fromCache ? localPage.items : (apiPage.data?.items ?? []);
+    const total = fromCache ? localPage.total : (apiPage.data?.total ?? 0);
+    const isLoading = fromCache ? weekPending : apiPage.isPending;
+    const showOfflineEmptyState = fromCache && weekPending && !week;
+    const hasFilters = !!(dayFilter || vehicleFilter || statusFilter || search.trim());
 
     useEffect(() => {
-        // solo tras cargar la semana visible, para no competir con ella
         if (!isOnline || !week) return;
         void queryClient.prefetchQuery({
             queryKey: schedulingKeys.routeScheduleWeek(nextWeekIso),
             queryFn: () => apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${nextWeekIso}`),
         });
     }, [isOnline, week, nextWeekIso, queryClient]);
+
+    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const measurementUnitParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
+    const vehicleTypeById = useMemo(
+        () => new Map((vehicleTypeParams.data ?? []).map((parameter) => [parameter.id, parameter])),
+        [vehicleTypeParams.data],
+    );
+    const unitNameById = useMemo(
+        () => new Map((measurementUnitParams.data ?? []).map((unit) => [unit.id, unit.name])),
+        [measurementUnitParams.data],
+    );
+    const capacityOf = (typeId: string | null) => {
+        const raw = typeId ? vehicleTypeById.get(typeId)?.attributes?.capacidad_maxima : undefined;
+        return typeof raw === 'number' ? raw : null;
+    };
+    const capacityUnitOf = (typeId: string | null) => {
+        const unitId = typeId ? vehicleTypeById.get(typeId)?.attributes?.capacidadMaximaUnidadId : undefined;
+        return typeof unitId === 'string' ? (unitNameById.get(unitId) ?? null) : null;
+    };
+
+    const activeVehicles = useMemo(
+        () => (vehicles ?? []).filter((vehicle) => vehicle.isActive).sort((a, b) => a.plate.localeCompare(b.plate)),
+        [vehicles],
+    );
 
     const resetExclude = () => {
         setExcludeTarget(null);
@@ -120,19 +212,16 @@ function RouteSchedulePage() {
             queuedToast('Servicio excluido para esta fecha.');
             resetExclude();
         },
-        onError: (err) => {
-            toast.error(err.message ?? 'No se pudo excluir el servicio.');
-        },
+        onError: (err) => toast.error(err.message ?? 'No se pudo excluir el servicio.'),
     });
     const excludeService = (service: ScheduledService) => {
-        const variables: ExcludeServiceVariables = {
+        exclude.mutate({
             weekStartIso,
             serviceId: service.id,
             fixedRouteStopId: service.fixedRouteStopId,
             date: service.serviceDate,
             reason: reason || undefined,
-        };
-        exclude.mutate(variables);
+        });
         if (!isOnline) {
             queuedToast('Servicio excluido para esta fecha.');
             resetExclude();
@@ -145,13 +234,10 @@ function RouteSchedulePage() {
             queuedToast('Servicio puntual cancelado.');
             setCancelTarget(null);
         },
-        onError: (err) => {
-            toast.error(err.message ?? 'No se pudo cancelar el servicio.');
-        },
+        onError: (err) => toast.error(err.message ?? 'No se pudo cancelar el servicio.'),
     });
     const cancelService = (service: ScheduledService) => {
-        const variables: CancelServiceVariables = { weekStartIso, serviceId: service.id };
-        cancel.mutate(variables);
+        cancel.mutate({ weekStartIso, serviceId: service.id });
         if (!isOnline) {
             queuedToast('Servicio puntual cancelado.');
             setCancelTarget(null);
@@ -168,20 +254,17 @@ function RouteSchedulePage() {
             assignmentToast('Servicios trasladados al vehículo alterno.', result?.meta?.notification);
             resetReassign();
         },
-        onError: (err) => {
-            toast.error(err.message ?? 'No se pudo trasladar los servicios.');
-        },
+        onError: (err) => toast.error(err.message ?? 'No se pudo trasladar los servicios.'),
     });
     const reassign = () => {
         if (!reassignDate) return;
-        const variables: ReassignVehicleVariables = {
+        reassignVehicle.mutate({
             weekStartIso,
             date: reassignDate,
             fromVehicleId: reassignFrom,
             toVehicleId: reassignTo,
             reason: reassignReason,
-        };
-        reassignVehicle.mutate(variables);
+        });
         if (!isOnline) {
             queuedToast('Servicios trasladados al vehículo alterno.');
             resetReassign();
@@ -192,96 +275,133 @@ function RouteSchedulePage() {
         mutationKey: schedulingMutationKeys.updatePriority,
         onSuccess: () => {
             queuedToast('Prioridad actualizada.');
+            setPriorityTarget(null);
         },
-        onError: (err) => {
-            toast.error(err.message ?? 'No se pudo actualizar la prioridad.');
-        },
+        onError: (err) => toast.error(err.message ?? 'No se pudo actualizar la prioridad.'),
     });
     const changePriority = (service: ScheduledService, priority: ScheduledService['priority']) => {
-        const variables: UpdatePriorityVariables = { weekStartIso, serviceId: service.id, priority };
-        updatePriority.mutate(variables);
-        if (!isOnline) queuedToast('Prioridad actualizada.');
+        updatePriority.mutate({ weekStartIso, serviceId: service.id, priority });
+        if (!isOnline) {
+            queuedToast('Prioridad actualizada.');
+            setPriorityTarget(null);
+        }
     };
 
-    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const measurementUnitParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
-    const measurementUnitNameById = useMemo(() => {
-        const map = new Map<string, string>();
-        for (const unit of measurementUnitParams.data ?? []) {
-            map.set(unit.id, unit.name);
-        }
-        return map;
-    }, [measurementUnitParams.data]);
-    const capacityByTypeId = useMemo(() => {
-        const map = new Map<string, number>();
-        for (const parameter of vehicleTypeParams.data ?? []) {
-            const raw = parameter.attributes?.capacidad_maxima;
-            if (typeof raw === 'number') map.set(parameter.id, raw);
-        }
-        return map;
-    }, [vehicleTypeParams.data]);
-    const capacityUnitByTypeId = useMemo(() => {
-        const map = new Map<string, string>();
-        for (const parameter of vehicleTypeParams.data ?? []) {
-            const unitId = parameter.attributes?.capacidadMaximaUnidadId;
-            if (typeof unitId !== 'string' || !unitId) continue;
-            const unitName = measurementUnitNameById.get(unitId);
-            if (unitName) map.set(parameter.id, unitName);
-        }
-        return map;
-    }, [vehicleTypeParams.data, measurementUnitNameById]);
-
-    const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
-    const weekIsos = useMemo(() => days.map(isoDate), [days]);
-    const todayIso = isoDate(new Date());
-    const activeDayIso =
-        selectedDayIso && weekIsos.includes(selectedDayIso)
-            ? selectedDayIso
-            : weekIsos.includes(todayIso)
-              ? todayIso
-              : weekIsos[0];
-    const visibleDays = isCompactWeek ? days.filter((date) => isoDate(date) === activeDayIso) : days;
-    const weekEnd = addDays(weekStart, 6);
-    const canExclude = can('fixedRoute', 'exclude');
-    const canReassignVehicle = can('fixedRoute', 'reassignVehicle');
+    const capabilities = {
+        canExclude: can('fixedRoute', 'exclude'),
+        canCancel: can('scheduledService', 'delete'),
+        canRecordResult: can('scheduledService', 'recordResult'),
+        canUpdatePriority: can('scheduledService', 'updatePriority'),
+        canReassignVehicle: can('fixedRoute', 'reassignVehicle'),
+    };
     const canCreateScheduledService = can('scheduledService', 'create');
-    const canCancelScheduledService = can('scheduledService', 'delete');
-    const canRecordResult = can('scheduledService', 'recordResult');
-    const canUpdatePriority = can('scheduledService', 'updatePriority');
 
-    const servicesByDay = useMemo(
-        () => new Map((week ?? []).map((day) => [day.date, day.services])),
-        [week],
-    );
-
-    const vehicleSummaries = useMemo(
-        () =>
-            (vehicles ?? [])
-                .filter((v) => v.isActive)
-                .map((vehicle) => {
-                    const capacity = vehicle.vehicleTypeId
-                        ? (capacityByTypeId.get(vehicle.vehicleTypeId) ?? null)
-                        : null;
-                    const capacityUnit = vehicle.vehicleTypeId
-                        ? (capacityUnitByTypeId.get(vehicle.vehicleTypeId) ?? null)
-                        : null;
-                    const dayLoads = weekIsos.map((iso) => {
-                        const services = servicesByDay.get(iso) ?? [];
-                        let count = 0;
-                        let load = 0;
-                        for (const service of services) {
-                            if (service.vehicleId !== vehicle.id) continue;
-                            count++;
-                            load += service.estimatedLoad ?? 0;
-                        }
-                        return { iso, count, load };
-                    });
-                    const totalCount = dayLoads.reduce((sum, d) => sum + d.count, 0);
-                    return { vehicle, capacity, capacityUnit, dayLoads, totalCount };
-                })
-                .filter((s) => s.totalCount > 0),
-        [vehicles, weekIsos, servicesByDay, capacityByTypeId, capacityUnitByTypeId],
-    );
+    const columns: ColumnDef<ScheduleServiceRow>[] = [
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <div className="flex">
+                        <ScheduleRowActions
+                            service={row.original}
+                            capabilities={capabilities}
+                            handlers={{
+                                onOpenDetail: setDetailTarget,
+                                onExclude: setExcludeTarget,
+                                onCancel: setCancelTarget,
+                                onOpenResult: setResultTarget,
+                                onOpenPriority: (service) => setPriorityTarget(service as ScheduleServiceRow),
+                                onReassignVehicle: (service) => {
+                                    setReassignDate(service.serviceDate.slice(0, 10));
+                                    setReassignFrom(service.vehicleId);
+                                    setReassignTo('');
+                                    setReassignReason('');
+                                },
+                            }}
+                        />
+                    </div>
+                ),
+            },
+            {
+                id: 'type',
+                header: 'Tipo',
+                enableSorting: false,
+                cell: ({ row }) => <ServiceTypeBadge sourceType={row.original.sourceType} />,
+            },
+            {
+                id: 'date',
+                header: 'Fecha',
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <span className="flex flex-col whitespace-nowrap">
+                        <span className="capitalize">{rowDayLabel(row.original)}</span>
+                        <span className="font-mono text-xs text-muted-foreground">
+                            {row.original.pickupTime ?? 'sin hora'}
+                        </span>
+                    </span>
+                ),
+            },
+            {
+                id: 'vehicle',
+                header: 'Vehículo',
+                enableSorting: false,
+                meta: { mobile: 'subtitle' },
+                cell: ({ row }) => (
+                    <span className="font-mono text-xs font-medium">{row.original.vehiclePlate ?? '—'}</span>
+                ),
+            },
+            {
+                id: 'service',
+                header: 'Servicio',
+                enableSorting: false,
+                meta: { mobile: 'title' },
+                cell: ({ row }) => (
+                    <span className="flex min-w-0 flex-col">
+                        <TruncatedText value={scheduleServiceTitle(row.original)} width="max-w-60" className="font-medium" />
+                        <span className="text-xs text-muted-foreground">
+                            {row.original.fixedRouteName ?? row.original.serviceNumber ?? '—'}
+                        </span>
+                    </span>
+                ),
+            },
+            {
+                id: 'driver',
+                header: 'Conductor',
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <TruncatedText
+                        value={row.original.driverDisplayName ?? '—'}
+                        width="max-w-44"
+                        className="text-muted-foreground"
+                    />
+                ),
+            },
+            {
+                id: 'status',
+                header: 'Estado',
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <span className="flex flex-wrap items-center gap-1">
+                        <Badge
+                            variant="outline"
+                            className={cn('border-transparent font-normal', STATUS_BADGE_CLASS[row.original.status])}
+                        >
+                            {STATUS_LABEL[row.original.status]}
+                        </Badge>
+                        {(row.original.priority === 'ALTA' || row.original.priority === 'URGENTE') && (
+                            <Badge
+                                variant="outline"
+                                className={cn('border-transparent font-normal', PRIORITY_BADGE_CLASS[row.original.priority])}
+                            >
+                                <AlertTriangle />
+                                {PRIORITY_LABEL[row.original.priority]}
+                            </Badge>
+                        )}
+                    </span>
+                ),
+            },
+    ];
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Programación' }]}>
@@ -289,45 +409,143 @@ function RouteSchedulePage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-semibold text-foreground">Programación semanal</h1>
-                    <p className="text-sm capitalize text-muted-foreground">{weekRangeLabel(weekStart, weekEnd)}</p>
+                    <p className="text-sm text-muted-foreground">{weekRangeLabel(weekStart, weekEnd)}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button
                         variant="outline"
-                        size="icon-sm"
+                        size="icon"
                         disabled={!isOnline && !hasCachedWeek(isoDate(addDays(weekStart, -7)))}
-                        onClick={() => setWeekStart(addDays(weekStart, -7))}
+                        onClick={() => goToWeek(addDays(weekStart, -7))}
                     >
                         <ChevronLeft />
+                        <span className="sr-only">Semana anterior</span>
+                    </Button>
+                    <Button variant="outline" onClick={() => goToWeek(startOfWeek(new Date(), { weekStartsOn: 1 }))}>
+                        Esta semana
                     </Button>
                     <Button
                         variant="outline"
-                        size="sm"
-                        onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))}
-                    >
-                        Hoy
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
+                        size="icon"
                         disabled={!isOnline && !hasCachedWeek(nextWeekIso)}
-                        onClick={() => setWeekStart(addDays(weekStart, 7))}
+                        onClick={() => goToWeek(addDays(weekStart, 7))}
                     >
                         <ChevronRight />
+                        <span className="sr-only">Semana siguiente</span>
                     </Button>
                     {canCreateScheduledService && (
-                        <Button size="sm" disabled={!isOnline} onClick={() => setShowCreateForm(true)}>
-                            + Servicio puntual
+                        <Button disabled={!isOnline} onClick={() => setShowCreateForm(true)}>
+                            <Plus />
+                            Servicio puntual
                         </Button>
                     )}
                 </div>
             </div>
 
-            {error && !isOfflineError(error) && (
+            <div className="flex flex-wrap items-end gap-3">
+                <div className="grid w-full gap-2 sm:max-w-xs">
+                    <Label htmlFor="schedule-search">Buscar</Label>
+                    <Input
+                        id="schedule-search"
+                        type="search"
+                        value={searchInput}
+                        onChange={(e) => {
+                            setSearchInput(e.target.value);
+                            resetPage();
+                        }}
+                        placeholder="Placa, conductor o n.º de servicio"
+                        autoComplete="off"
+                    />
+                </div>
+                <div className="grid w-full gap-2 sm:w-44">
+                    <Label htmlFor="schedule-day">Día</Label>
+                    <Select
+                        value={dayFilter ?? ALL}
+                        onValueChange={(value) => {
+                            setDayFilter(value === ALL ? null : value);
+                            resetPage();
+                        }}
+                    >
+                        <SelectTrigger id="schedule-day" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={ALL}>Toda la semana</SelectItem>
+                            {days.map((date) => (
+                                <SelectItem key={isoDate(date)} value={isoDate(date)}>
+                                    <span className="capitalize">{format(date, 'EEEE d', { locale: es })}</span>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid w-full gap-2 sm:w-44">
+                    <Label htmlFor="schedule-vehicle">Vehículo</Label>
+                    <Select
+                        value={vehicleFilter ?? ALL}
+                        onValueChange={(value) => {
+                            setVehicleFilter(value === ALL ? null : value);
+                            resetPage();
+                        }}
+                    >
+                        <SelectTrigger id="schedule-vehicle" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={ALL}>Todos</SelectItem>
+                            {activeVehicles.map((vehicle) => (
+                                <SelectItem key={vehicle.id} value={vehicle.id}>
+                                    {vehicle.plate}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid w-full gap-2 sm:w-44">
+                    <Label htmlFor="schedule-status">Estado</Label>
+                    <Select
+                        value={statusFilter ?? ALL}
+                        onValueChange={(value) => {
+                            setStatusFilter(value === ALL ? null : (value as ScheduledService['status']));
+                            resetPage();
+                        }}
+                    >
+                        <SelectTrigger id="schedule-status" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={ALL}>Todos</SelectItem>
+                            {STATUS_OPTIONS.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                    {option.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+
+            {apiPage.isError && !fromCache && !isOfflineError(apiPage.error) && (
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudo cargar la programación.'}
+                        {(apiPage.error as ApiError).message ?? 'No se pudo cargar la programación.'}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {fromCache && weekError && !isOfflineError(weekError) && (
+                <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>
+                        {(weekError as ApiError).message ?? 'No se pudo cargar la programación.'}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {fromCache && isOnline && (
+                <Alert>
+                    <WifiOff />
+                    <AlertDescription>
+                        No se pudo consultar el servidor; se muestran los datos guardados de la semana.
                     </AlertDescription>
                 </Alert>
             )}
@@ -339,181 +557,122 @@ function RouteSchedulePage() {
                 />
             )}
 
-            {!isPending && vehicleSummaries.length > 0 && (
-                <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-                    <p className="text-sm font-medium text-foreground">Servicios por vehículo esta semana</p>
-                    <div className="flex flex-wrap gap-3">
-                        {vehicleSummaries.map(({ vehicle, capacity, capacityUnit, dayLoads, totalCount }) => (
-                            <div
-                                key={vehicle.id}
-                                className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5"
-                            >
-                                <span className="font-mono text-xs text-foreground">{vehicle.plate}</span>
-                                <span className="text-xs text-muted-foreground">
-                                    {totalCount} servicio{totalCount === 1 ? '' : 's'}
-                                </span>
-                                <div className="flex gap-0.5">
-                                    {dayLoads.map(({ iso, load }) => {
-                                        const ratio = capacity ? load / capacity : null;
-                                        const color =
-                                            ratio === null
-                                                ? 'bg-muted-foreground/30'
-                                                : ratio > 1
-                                                  ? 'bg-destructive'
-                                                  : ratio >= 0.7
-                                                    ? 'bg-amber-500'
-                                                    : 'bg-emerald-500';
-                                        return (
-                                            <span
-                                                key={iso}
-                                                title={
-                                                    capacity
-                                                        ? `${iso}: ${load}/${capacity}${capacityUnit ? ` ${capacityUnit}` : ''}`
-                                                        : `${iso}: sin capacidad configurada`
-                                                }
-                                                className={cn('size-2 rounded-full', color)}
-                                            />
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+            {!showOfflineEmptyState && isLoading && (
+                <div className="flex flex-col gap-2">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
                 </div>
             )}
 
-            {isPending && !showOfflineEmptyState && (
-                <div className="grid grid-cols-1 gap-2 lg:grid-cols-7">
-                    {Array.from({ length: isCompactWeek ? 1 : 7 }).map((_, i) => (
-                        <Skeleton key={i} className="h-96 w-full" />
-                    ))}
-                </div>
+            {!showOfflineEmptyState && !isLoading && total === 0 && (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                    {hasFilters
+                        ? 'Ningún servicio coincide con los filtros.'
+                        : 'No hay servicios programados para esta semana.'}
+                </p>
             )}
 
-            {!isPending && week && (
-                <>
-                <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
-                    {days.map((date) => {
-                        const iso = isoDate(date);
-                        const isActive = iso === activeDayIso;
-                        const count = week.find((d) => d.date === iso)?.services.length ?? 0;
-                        return (
-                            <button
-                                key={iso}
-                                type="button"
-                                onClick={() => setSelectedDayIso(iso)}
-                                aria-pressed={isActive}
-                                className={cn(
-                                    'flex min-w-11 flex-1 flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-xs transition-colors',
-                                    isActive
-                                        ? 'border-primary bg-primary/10 text-foreground'
-                                        : 'border-border text-muted-foreground',
-                                )}
-                            >
-                                <span className="capitalize">{format(date, 'EEE', { locale: es })}</span>
-                                <span className="text-sm font-medium">{format(date, 'd')}</span>
-                                <span className="text-[10px]">{count > 0 ? count : '·'}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-                <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-7">
-                    {visibleDays.map((date) => {
-                        const iso = isoDate(date);
-                        const day = week.find((d) => d.date === iso);
-                        const services = day?.services ?? [];
-                        const isToday = isoDate(new Date()) === iso;
-                        return (
-                            <div key={iso} className="flex flex-col bg-background">
-                                <div
-                                    className={`flex flex-col items-center gap-0.5 border-b border-border p-2 text-center ${
-                                        isToday ? 'bg-primary/10' : ''
-                                    }`}
-                                >
-                                    <span className="text-[11px] capitalize text-muted-foreground">
-                                        {format(date, 'EEE', { locale: es })}
-                                    </span>
-                                    <span
-                                        className={`flex size-6 items-center justify-center rounded-full text-sm font-medium ${
-                                            isToday ? 'bg-primary text-primary-foreground' : 'text-foreground'
-                                        }`}
-                                    >
-                                        {format(date, 'd')}
-                                    </span>
-                                    {canReassignVehicle && services.length > 0 && (
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            title="Cambiar vehículo"
-                                            onClick={() => {
-                                                setReassignDate(iso);
-                                                setReassignFrom('');
-                                                setReassignTo('');
-                                                setReassignReason('');
-                                            }}
-                                        >
-                                            <ArrowRightLeft className="size-3.5" />
-                                        </Button>
-                                    )}
-                                </div>
-                                <div className="flex min-h-24 flex-1 flex-col gap-1 overflow-y-auto p-1.5 lg:max-h-[28rem]">
-                                    {services.map((service) => (
-                                        <ServiceChip
-                                            key={service.id}
-                                            service={service}
-                                            vehicle={vehicleById.get(service.vehicleId)}
-                                            onExclude={setExcludeTarget}
-                                            canExclude={canExclude}
-                                            onCancel={setCancelTarget}
-                                            canCancel={canCancelScheduledService}
-                                            onOpenResultForm={setResultTarget}
-                                            canRecordResult={canRecordResult}
-                                            onUpdatePriority={changePriority}
-                                            canUpdatePriority={canUpdatePriority}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-                </>
+            {!showOfflineEmptyState && !isLoading && total > 0 && (
+                <DataTable
+                    columns={columns}
+                    data={rows}
+                    enableColumnFilters={false}
+                    manualPagination
+                    rowCount={total}
+                    pagination={pagination}
+                    onPaginationChange={setPagination}
+                    pageSizeOptions={SCHEDULE_PAGE_SIZES}
+                    defaultPageSize={SCHEDULE_PAGE_SIZES[0]}
+                    getRowId={(row) => row.id}
+                    emptyMessage="Esta página ya no tiene servicios."
+                />
             )}
 
-            <ResponsiveDialog
-                open={!!reassignDate}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setReassignDate(null);
-                        setReassignFrom('');
-                        setReassignTo('');
-                        setReassignReason('');
-                    }
-                }}
-            >
+            <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+                <ResponsiveDialogContent size="detail" showCloseButton={false} className="max-h-[90vh] overflow-y-auto">
+                    {detailTarget && (
+                        <ScheduleServiceDetailDialog
+                            service={detailTarget}
+                            isOnline={isOnline}
+                            capacity={capacityOf(detailTarget.vehicleTypeId)}
+                            capacityUnit={capacityUnitOf(detailTarget.vehicleTypeId)}
+                            vehicleTypeName={
+                                detailTarget.vehicleTypeId
+                                    ? (vehicleTypeById.get(detailTarget.vehicleTypeId)?.name ?? null)
+                                    : null
+                            }
+                        />
+                    )}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+
+            <ResponsiveDialog open={!!priorityTarget} onOpenChange={(open) => !open && setPriorityTarget(null)}>
+                <ResponsiveDialogContent size="form">
+                    {priorityTarget && (
+                        <SchedulePriorityDialog
+                            key={priorityTarget.id}
+                            service={priorityTarget}
+                            pending={updatePriority.isPending && isOnline}
+                            onSave={(priority) => changePriority(priorityTarget, priority)}
+                            onCancel={() => setPriorityTarget(null)}
+                        />
+                    )}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+
+            <ResponsiveDialog open={!!reassignDate} onOpenChange={(open) => !open && resetReassign()}>
                 <ResponsiveDialogContent size="form">
                     <DialogHeader>
                         <DialogTitle>Cambiar vehículo</DialogTitle>
                         <DialogDescription>
-                            Traslada los servicios programados de un vehículo con novedad a un vehículo alterno,
-                            solo para {reassignDate}. La ruta fija no se modifica.
+                            Traslada los servicios de un vehículo con novedad a un vehículo alterno, solo para el día
+                            elegido. La ruta fija no se modifica.
                         </DialogDescription>
                     </DialogHeader>
                     {(() => {
                         const dayServices = (week ?? []).find((d) => d.date === reassignDate)?.services ?? [];
+                        const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
                         const fromOptions = Array.from(new Set(dayServices.map((s) => s.vehicleId)))
                             .map((id) => vehicleById.get(id))
                             .filter((v): v is NonNullable<typeof v> => !!v);
-                        const toOptions = (vehicles ?? []).filter(
-                            (v) => v.isActive && v.id !== reassignFrom,
-                        );
+                        const toOptions = activeVehicles.filter((v) => v.id !== reassignFrom);
                         return (
                             <div className="grid gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="reassign-date">Día</Label>
+                                    <Select
+                                        value={reassignDate ?? undefined}
+                                        onValueChange={(value) => {
+                                            setReassignDate(value);
+                                            setReassignFrom('');
+                                        }}
+                                    >
+                                        <SelectTrigger id="reassign-date" className="w-full">
+                                            <SelectValue placeholder="Selecciona un día" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {days.map((date) => (
+                                                <SelectItem key={isoDate(date)} value={isoDate(date)}>
+                                                    <span className="capitalize">
+                                                        {format(date, "EEEE d 'de' MMMM", { locale: es })}
+                                                    </span>
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="reassign-from">Vehículo con novedad</Label>
                                     <Select value={reassignFrom || undefined} onValueChange={setReassignFrom}>
                                         <SelectTrigger id="reassign-from" className="w-full">
-                                            <SelectValue placeholder="Selecciona un vehículo" />
+                                            <SelectValue
+                                                placeholder={
+                                                    fromOptions.length === 0
+                                                        ? 'Ese día no tiene servicios'
+                                                        : 'Selecciona un vehículo'
+                                                }
+                                            />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {fromOptions.map((v) => (
@@ -552,7 +711,7 @@ function RouteSchedulePage() {
                         );
                     })()}
                     <DialogFooter>
-                        <Button variant="ghost" onClick={() => setReassignDate(null)}>
+                        <Button variant="ghost" onClick={resetReassign}>
                             Cancelar
                         </Button>
                         <Button
@@ -570,15 +729,7 @@ function RouteSchedulePage() {
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
-            <ResponsiveDialog
-                open={!!excludeTarget}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setExcludeTarget(null);
-                        setReason('');
-                    }
-                }}
-            >
+            <ResponsiveDialog open={!!excludeTarget} onOpenChange={(open) => !open && resetExclude()}>
                 <ResponsiveDialogContent size="form">
                     <DialogHeader>
                         <DialogTitle>Excluir servicio</DialogTitle>
@@ -592,7 +743,7 @@ function RouteSchedulePage() {
                         <Textarea id="exclude-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
                     </div>
                     <DialogFooter>
-                        <Button variant="ghost" onClick={() => setExcludeTarget(null)}>
+                        <Button variant="ghost" onClick={resetExclude}>
                             Cancelar
                         </Button>
                         <Button
@@ -632,21 +783,14 @@ function RouteSchedulePage() {
 
             <ResponsiveDialog open={showCreateForm} onOpenChange={setShowCreateForm}>
                 <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
-                    <ScheduledServiceForm
-                        weekStartIso={weekStartIso}
-                        onDone={() => setShowCreateForm(false)}
-                    />
+                    <ScheduledServiceForm onDone={() => setShowCreateForm(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!resultTarget} onOpenChange={(open) => !open && setResultTarget(null)}>
                 <ResponsiveDialogContent size="form">
                     {resultTarget && (
-                        <ScheduledServiceResultForm
-                            service={resultTarget}
-                            weekStartIso={weekStartIso}
-                            onDone={() => setResultTarget(null)}
-                        />
+                        <ScheduledServiceResultForm service={resultTarget} onDone={() => setResultTarget(null)} />
                     )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

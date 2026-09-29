@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
     Driver,
@@ -6,6 +6,11 @@ import type {
     FixedRoute,
     PlannedRoute,
     ScheduledService,
+    ScheduledServicePriority,
+    ScheduledServiceSource,
+    ScheduledServiceStatus,
+    ScheduleServiceDetail,
+    ScheduleServicesPage,
     TransportationCompany,
     Vehicle,
     VehicleAssignment,
@@ -134,6 +139,55 @@ export function useRouteScheduleWeek(startIso: string) {
         queryKey: schedulingKeys.routeScheduleWeek(startIso),
         queryFn: () =>
             apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${startIso}`),
+    });
+}
+
+export type ScheduleServicesParams = {
+    start: string;
+    date?: string;
+    vehicleId?: string;
+    driverId?: string;
+    status?: ScheduledServiceStatus[];
+    priority?: ScheduledServicePriority[];
+    source?: ScheduledServiceSource;
+    search?: string;
+    limit: number;
+    offset: number;
+};
+
+function scheduleServicesQueryString(params: ScheduleServicesParams): string {
+    const query = new URLSearchParams({
+        start: params.start,
+        limit: String(params.limit),
+        offset: String(params.offset),
+    });
+    if (params.date) query.set('date', params.date);
+    if (params.vehicleId) query.set('vehicleId', params.vehicleId);
+    if (params.driverId) query.set('driverId', params.driverId);
+    if (params.status?.length) query.set('status', params.status.join(','));
+    if (params.priority?.length) query.set('priority', params.priority.join(','));
+    if (params.source) query.set('source', params.source);
+    if (params.search?.trim()) query.set('search', params.search.trim());
+    return query.toString();
+}
+
+export function useScheduleServices(params: ScheduleServicesParams, enabled: boolean) {
+    return useQuery({
+        queryKey: schedulingKeys.routeScheduleServices(params),
+        queryFn: () =>
+            apiClient.get<ScheduleServicesPage>(`/api/route-schedule/services?${scheduleServicesQueryString(params)}`),
+        enabled,
+        placeholderData: keepPreviousData,
+        staleTime: STALE.transactional,
+    });
+}
+
+export function useServiceDetail(serviceId: string, enabled: boolean) {
+    return useQuery({
+        queryKey: schedulingKeys.routeScheduleDetail(serviceId),
+        queryFn: () => apiClient.get<ScheduleServiceDetail>(`/api/route-schedule/services/${serviceId}/detail`),
+        enabled,
+        staleTime: STALE.transactional,
     });
 }
 

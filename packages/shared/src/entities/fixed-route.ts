@@ -81,6 +81,7 @@ export type ScheduledServiceResult = {
     scheduledServiceId: string;
     executionResult: ScheduledServiceExecutionResult;
     servicesAttendedCount: number;
+    manifestNumber?: string | null;
     recordedAt: string;
     recordedByMemberId: string | null;
     discharges: ScheduledServiceDischarge[];
@@ -112,6 +113,7 @@ export type ScheduledService = {
     driverName: string | null;
     label: string | null;
     estimatedLoad: number | null;
+    serviceNumber: string | null;
     externalRequestId: string | null;
     completedAt: string | null;
     createdAt: string;

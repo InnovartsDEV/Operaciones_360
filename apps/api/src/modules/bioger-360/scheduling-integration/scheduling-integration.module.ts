@@ -10,6 +10,8 @@ import { RECURRING_DEMAND_PORT } from '../../route-scheduling/domain/ports/recur
 import { CLIENT_FINAL_DESTINATION_PORT } from '../../route-scheduling/domain/ports/client-final-destination.port';
 import { SERVICE_LOCATION_PORT } from '../../route-scheduling/domain/ports/service-location.port';
 import { WASTE_TREATMENT_CATALOG_PORT } from '../../route-scheduling/domain/ports/waste-treatment-catalog.port';
+import { SERVICE_WASTE_DETAIL_PORT } from '../../route-scheduling/domain/ports/service-waste-detail.port';
+import { WasteRequestWasteDetailAdapter } from './adapters/waste-request-waste-detail.adapter';
 import { WasteRequestDemandAdapter } from './adapters/waste-request-demand.adapter';
 import { ClientDirectoryAdapter } from './adapters/client-directory.adapter';
 import { ParameterVehicleCapacityAdapter } from './adapters/parameter-vehicle-capacity.adapter';
@@ -49,6 +51,10 @@ import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
       provide: WASTE_TREATMENT_CATALOG_PORT,
       useClass: TreatmentCatalogAdapter,
     },
+    {
+      provide: SERVICE_WASTE_DETAIL_PORT,
+      useClass: WasteRequestWasteDetailAdapter,
+    },
   ],
   exports: [
     EXCLUSIVE_DEMAND_PORT,
@@ -59,6 +65,7 @@ import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
     CLIENT_FINAL_DESTINATION_PORT,
     SERVICE_LOCATION_PORT,
     WASTE_TREATMENT_CATALOG_PORT,
+    SERVICE_WASTE_DETAIL_PORT,
   ],
 })
 export class SchedulingIntegrationModule {}

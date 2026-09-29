@@ -34,11 +34,9 @@ const EXECUTION_RESULT_OPTIONS: { value: ScheduledServiceResult['executionResult
 
 export function ScheduledServiceResultForm({
     service,
-    weekStartIso,
     onDone,
 }: {
     service: ScheduledService;
-    weekStartIso: string;
     onDone: () => void;
 }) {
     const queryClient = useQueryClient();
@@ -102,7 +100,7 @@ export function ScheduledServiceResultForm({
                 toast.success('Resultado del servicio registrado.');
             }
             await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+                queryKey: schedulingKeys.routeSchedule(),
             });
             onDone();
         },

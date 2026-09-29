@@ -1,6 +1,7 @@
 import type {
   ScheduledService,
   ScheduledServicePriority,
+  ScheduledServiceSource,
   ScheduledServiceStatus,
 } from '../entities/scheduled-service.entity';
 import type { CrewMemberInput } from './fixed-route.repository.port';
@@ -64,6 +65,33 @@ export interface AdHocScheduledServiceToUpsert {
   crew: CrewMemberInput[];
 }
 
+export interface ScheduledServicePageFilter {
+  startDate: string;
+  endDate: string;
+  date?: string;
+  vehicleId?: string;
+  driverId?: string;
+  statuses?: ScheduledServiceStatus[];
+  priorities?: ScheduledServicePriority[];
+  source?: ScheduledServiceSource;
+  search?: string;
+  limit: number;
+  offset: number;
+}
+
+export interface ScheduledServicePage {
+  items: ScheduledService[];
+  total: number;
+  previousVehicleId: string | null;
+}
+
+export interface ScheduleSummaryRow {
+  vehicleId: string;
+  date: string;
+  count: number;
+  load: number;
+}
+
 export class ScheduledServiceLockedError extends Error {
   constructor() {
     super(
@@ -74,6 +102,15 @@ export class ScheduledServiceLockedError extends Error {
 
 export interface ScheduledServiceRepositoryPort {
   findByDate(organizationId: string, date: Date): Promise<ScheduledService[]>;
+  findPage(
+    organizationId: string,
+    filter: ScheduledServicePageFilter,
+  ): Promise<ScheduledServicePage>;
+  summarizeRange(
+    organizationId: string,
+    startDate: string,
+    endDate: string,
+  ): Promise<ScheduleSummaryRow[]>;
   findByVehicleAndDate(
     organizationId: string,
     vehicleId: string,

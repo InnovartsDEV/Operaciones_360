@@ -13,6 +13,9 @@ export {
     useFixedRoutes,
     useAssignedDrivers,
     useRouteScheduleWeek,
+    useScheduleServices,
+    useServiceDetail,
+    type ScheduleServicesParams,
     type ScheduleWeekDay,
     usePlannedRoute,
     useVehicleAvailability,
@@ -33,7 +36,21 @@ export { FixedRouteForm } from './components/FixedRouteForm';
 export { ScheduledServiceForm } from './components/ScheduledServiceForm';
 export { ScheduledServiceResultForm } from './components/ScheduledServiceResultForm';
 export { FixedRouteCard } from './components/FixedRouteCard';
-export { ServiceChip } from './components/ScheduleChips';
+export { ScheduleRowActions } from './components/ScheduleRowActions';
+export { ServiceTypeBadge } from './components/ServiceTypeBadge';
+export { SchedulePriorityDialog } from './components/SchedulePriorityDialog';
+export { ScheduleServiceDetailDialog } from './components/ScheduleServiceDetailDialog';
+export { SCHEDULE_PAGE_SIZES } from './lib/schedule-filters';
+export { buildLocalScheduleRows } from './lib/schedule-local';
+export {
+    scheduleServiceTitle,
+    PRIORITY_BADGE_CLASS,
+    PRIORITY_LABEL,
+    SOURCE_LABEL,
+    STATUS_BADGE_CLASS,
+    STATUS_LABEL,
+    STATUS_OPTIONS,
+} from './lib/schedule-labels';
 export { routeColor, routeStrokeClass } from './lib/route-colors';
 export { assignmentToast } from './lib/assignment-toast';
 export {

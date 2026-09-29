@@ -31,13 +31,7 @@ const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: stri
     { value: 'URGENTE', label: 'Urgente' },
 ];
 
-export function ScheduledServiceForm({
-    weekStartIso,
-    onDone,
-}: {
-    weekStartIso: string;
-    onDone: () => void;
-}) {
+export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
     const queryClient = useQueryClient();
     const [vehicleId, setVehicleId] = useState('');
     const [clientId, setClientId] = useState('');
@@ -100,7 +94,7 @@ export function ScheduledServiceForm({
         onSuccess: async ({ meta }) => {
             assignmentToast('Servicio puntual registrado.', meta?.notification);
             await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+                queryKey: schedulingKeys.routeSchedule(),
             });
             onDone();
         },
