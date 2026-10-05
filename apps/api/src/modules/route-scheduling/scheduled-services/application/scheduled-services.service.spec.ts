@@ -29,6 +29,7 @@ function makeService(overrides: {
   deleteById?: jest.Mock;
   findActiveByVehicleId?: jest.Mock;
   findDriverOne?: jest.Mock;
+  findAllDrivers?: jest.Mock;
   notifyUrgentServiceToCrew?: jest.Mock;
   notificationPort?: SchedulingNotificationPort | undefined;
   updatePriority?: jest.Mock;
@@ -49,6 +50,7 @@ function makeService(overrides: {
       overrides.findActiveByVehicleId ?? jest.fn().mockResolvedValue([]),
   } as unknown as VehicleAssignmentsService;
   const driversService = {
+    findAll: overrides.findAllDrivers ?? jest.fn().mockResolvedValue([]),
     findOne:
       overrides.findDriverOne ??
       jest.fn().mockResolvedValue({ id: 'drv-1', email: 'driver@example.com' }),
@@ -276,6 +278,49 @@ describe('ScheduledServicesService', () => {
 
       expect(upsertAdHoc).toHaveBeenCalledWith(
         expect.objectContaining({ driverId: null, driverName: null }),
+      );
+    });
+
+    it('links the driver id when the typed name matches exactly one active driver', async () => {
+      const upsertAdHoc = jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
+        );
+      const service = makeService({
+        upsertAdHoc,
+        findAllDrivers: jest.fn().mockResolvedValue([
+          { id: 'drv-7', name: 'juan ', isActive: true, deletedAt: null },
+          { id: 'drv-8', name: 'Pedro', isActive: true, deletedAt: null },
+        ]),
+      });
+
+      await service.scheduleAdHoc(baseInput);
+
+      expect(upsertAdHoc).toHaveBeenCalledWith(
+        expect.objectContaining({ driverId: 'drv-7', driverName: 'Juan' }),
+      );
+    });
+
+    it('leaves the driver id empty when the typed name is ambiguous or inactive', async () => {
+      const upsertAdHoc = jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
+        );
+      const service = makeService({
+        upsertAdHoc,
+        findAllDrivers: jest.fn().mockResolvedValue([
+          { id: 'drv-7', name: 'Juan', isActive: true, deletedAt: null },
+          { id: 'drv-9', name: 'Juan', isActive: true, deletedAt: null },
+          { id: 'drv-10', name: 'Juan', isActive: false, deletedAt: null },
+        ]),
+      });
+
+      await service.scheduleAdHoc(baseInput);
+
+      expect(upsertAdHoc).toHaveBeenCalledWith(
+        expect.objectContaining({ driverId: null, driverName: 'Juan' }),
       );
     });
 

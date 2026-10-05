@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, MapPin, Route as RouteIcon } from 'lucide-react';
-import { driverRoutesQueryOptions } from '../../../lib/driver-portal';
+import { driverRoutesQueryOptions, driverUpcomingQueryOptions } from '../../../lib/driver-portal';
 import { ApiError } from '../../../lib/api-client';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Badge } from '../../../components/ui/badge';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../../components/pwa/OfflineOrSkeleton';
+import { DriverServiceCard } from '../../../components/driver-portal/DriverServiceCard';
 
 export const Route = createFileRoute('/conductor/rutas/')({
     component: DriverRoutesPage,
@@ -14,12 +15,13 @@ export const Route = createFileRoute('/conductor/rutas/')({
 
 function DriverRoutesPage() {
     const { data: routes, isPending, error } = useQuery(driverRoutesQueryOptions());
+    const { data: upcoming } = useQuery(driverUpcomingQueryOptions());
 
     return (
         <>
             <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-semibold text-foreground">Mis rutas</h1>
-                <p className="text-sm text-muted-foreground">Rutas fijas que tienes asignadas.</p>
+                <p className="text-sm text-muted-foreground">Rutas fijas y servicios puntuales que tienes asignados.</p>
             </div>
 
             {error && !routes && (
@@ -85,6 +87,22 @@ function DriverRoutesPage() {
                         </Link>
                     ))}
                 </div>
+            )}
+
+            {upcoming && upcoming.length > 0 && (
+                <section className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-1">
+                        <h2 className="text-lg font-semibold text-foreground">Servicios puntuales</h2>
+                        <p className="text-sm text-muted-foreground">
+                            Servicios fuera de ruta fija que tienes programados.
+                        </p>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                        {upcoming.map((service) => (
+                            <DriverServiceCard key={service.id} service={service} showDate />
+                        ))}
+                    </div>
+                </section>
             )}
         </>
     );

@@ -450,6 +450,28 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return rows.map(toScheduledService);
   }
 
+  async findDriverUpcomingAdHoc(
+    scope: DriverServiceScope,
+    from: Date,
+  ): Promise<ScheduledService[]> {
+    const rows = await this.prisma.scheduledService.findMany({
+      where: {
+        organizationId: scope.organizationId,
+        driverId: scope.driverId,
+        sourceType: 'AD_HOC',
+        serviceDate: { gte: from },
+        status: { not: 'CANCELADO' },
+      },
+      orderBy: [
+        { serviceDate: 'asc' },
+        { pickupTime: 'asc' },
+        { createdAt: 'asc' },
+      ],
+      include: FULL_INCLUDE,
+    });
+    return rows.map(toScheduledService);
+  }
+
   async findDriverHistory(
     scope: DriverServiceScope,
     before: Date,

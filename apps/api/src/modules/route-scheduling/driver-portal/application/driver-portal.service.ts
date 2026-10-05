@@ -273,8 +273,25 @@ export class DriverPortalService {
       context,
       bogotaToday(new Date()),
     );
+    return this.toLocatedItems(context.driver.organizationId, services);
+  }
+
+  async getUpcomingAdHocServices(userId: string): Promise<DriverServiceItem[]> {
+    const context = await this.resolveContext(userId);
+    const services =
+      await this.scheduledServiceRepository.findDriverUpcomingAdHoc(
+        context.scope,
+        bogotaToday(new Date()),
+      );
+    return this.toLocatedItems(context.driver.organizationId, services);
+  }
+
+  private async toLocatedItems(
+    organizationId: string,
+    services: ScheduledService[],
+  ): Promise<DriverServiceItem[]> {
     const { candidates } = await this.plannedRouteService.locateServices(
-      context.driver.organizationId,
+      organizationId,
       services,
     );
     const locations = new Map(

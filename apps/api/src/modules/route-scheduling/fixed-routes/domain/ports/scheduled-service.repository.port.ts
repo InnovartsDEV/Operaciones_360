@@ -140,6 +140,10 @@ export interface ScheduledServiceRepositoryPort {
     scope: DriverServiceScope,
     date: Date,
   ): Promise<ScheduledService[]>;
+  findDriverUpcomingAdHoc(
+    scope: DriverServiceScope,
+    from: Date,
+  ): Promise<ScheduledService[]>;
   findDriverHistory(
     scope: DriverServiceScope,
     before: Date,

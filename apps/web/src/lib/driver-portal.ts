@@ -30,6 +30,7 @@ export const driverPortalKeys = {
     all: ['driver-portal'] as const,
     profile: () => [...driverPortalKeys.all, 'profile'] as const,
     today: () => [...driverPortalKeys.all, 'today'] as const,
+    upcoming: () => [...driverPortalKeys.all, 'upcoming'] as const,
     history: (page: number) => [...driverPortalKeys.all, 'history', page] as const,
     notifications: () => [...driverPortalKeys.all, 'notifications'] as const,
     support: () => [...driverPortalKeys.all, 'support'] as const,
@@ -101,6 +102,13 @@ export const driverMeasurementUnitsQueryOptions = () =>
         queryKey: driverPortalKeys.measurementUnits(),
         queryFn: () => apiClient.get<DriverMeasurementUnit[]>('/api/driver-portal/measurement-units'),
         staleTime: 5 * 60_000,
+    });
+
+export const driverUpcomingQueryOptions = () =>
+    queryOptions({
+        queryKey: driverPortalKeys.upcoming(),
+        queryFn: () => apiClient.get<DriverServiceItem[]>('/api/driver-portal/services/upcoming'),
+        refetchOnWindowFocus: true,
     });
 
 export const driverRoutesQueryOptions = () =>

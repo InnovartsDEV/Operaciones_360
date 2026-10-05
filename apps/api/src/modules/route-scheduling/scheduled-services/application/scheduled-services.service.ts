@@ -139,6 +139,14 @@ export class ScheduledServicesService {
       if (assignedDrivers.length === 1) assignedDriver = assignedDrivers[0];
     }
 
+    let namedDriverId: string | null = null;
+    if (!input.driverId && input.driverName) {
+      namedDriverId = await this.findDriverIdByName(
+        input.organizationId,
+        input.driverName,
+      );
+    }
+
     const conflict = await this.vehicleAvailabilityService.findTimeConflict(
       input.organizationId,
       input.vehicleId,
@@ -162,7 +170,7 @@ export class ScheduledServicesService {
         serviceDate: parseServiceDate(input.serviceDate),
         pickupTime: input.pickupTime,
         durationMinutes: input.durationMinutes,
-        driverId: input.driverId ?? assignedDriver?.id ?? null,
+        driverId: input.driverId ?? assignedDriver?.id ?? namedDriverId,
         driverName: input.driverName ?? assignedDriver?.name ?? null,
         label: input.label,
         estimatedLoad: input.estimatedLoad,
@@ -189,6 +197,20 @@ export class ScheduledServicesService {
     );
 
     return { service, notification };
+  }
+
+  private async findDriverIdByName(
+    organizationId: string,
+    name: string,
+  ): Promise<string | null> {
+    const normalized = name.trim().toLowerCase();
+    const matches = (await this.driversService.findAll(organizationId)).filter(
+      (candidate) =>
+        candidate.isActive &&
+        !candidate.deletedAt &&
+        candidate.name.trim().toLowerCase() === normalized,
+    );
+    return matches.length === 1 ? matches[0].id : null;
   }
 
   private async findAssignedDrivers(

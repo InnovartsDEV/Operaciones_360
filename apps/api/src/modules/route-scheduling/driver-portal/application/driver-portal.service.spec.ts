@@ -124,6 +124,9 @@ function makeRepo(initial: ScheduledService[]) {
   const repo = {
     findById: jest.fn((id: string) => Promise.resolve(store.get(id) ?? null)),
     findForDriverOnDate: jest.fn(() => Promise.resolve([...store.values()])),
+    findDriverUpcomingAdHoc: jest.fn(() =>
+      Promise.resolve([...store.values()]),
+    ),
     advanceStatus: jest.fn(
       (
         id: string,
@@ -958,6 +961,24 @@ describe('DriverPortalService.getProfile', () => {
     expect(locateServices).toHaveBeenCalledWith(ORG, [
       expect.objectContaining({ id: 's-1' }),
       expect.objectContaining({ id: 's-2' }),
+    ]);
+  });
+});
+
+describe('DriverPortalService.getUpcomingAdHocServices', () => {
+  it('asks the repository for ad hoc services from today for the driver scope', async () => {
+    const { service, repo } = build([
+      makeService({ id: 's-1', sourceType: 'AD_HOC', fixedRouteId: null }),
+    ]);
+
+    const items = await service.getUpcomingAdHocServices('u');
+
+    expect(repo.findDriverUpcomingAdHoc).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: ORG }),
+      bogotaToday(new Date()),
+    );
+    expect(items).toEqual([
+      expect.objectContaining({ id: 's-1', sourceType: 'AD_HOC' }),
     ]);
   });
 });
