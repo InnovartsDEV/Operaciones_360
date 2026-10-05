@@ -146,6 +146,7 @@ model Organization {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name      String
   slug      String   @unique
+  nit       String?  @unique
   logo      String?
   metadata  String?  @db.Text
   createdAt DateTime @default(now())
@@ -1192,7 +1193,7 @@ model DisposalTrip {
 
   entries DisposalTripEntry[]
 
-  @@unique([organizationId, vehicleId], where: raw("status IN ('PENDIENTE_INGRESO', 'EN_PLANTA')"), map: "disposal_trips_open_vehicle_key")
+  @@unique([organizationId, vehicleId], where: raw("(status = ANY (ARRAY['PENDIENTE_INGRESO'::\"DisposalTripStatus\", 'EN_PLANTA'::\"DisposalTripStatus\"]))"), map: "disposal_trips_open_vehicle_key")
   @@unique([organizationId, vehicleId, serviceDate, tripNumber])
   @@index([organizationId, serviceDate])
   @@index([organizationId, status])

@@ -11,6 +11,7 @@ import {
   DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
   DOCUMENT_CATALOG_CODES,
   DONDE_SE_VE_OPTIONS,
+  normalizeDocumentNumber,
   type SelectOption,
 } from '@repo/shared';
 import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
@@ -20,6 +21,7 @@ const SUPERADMIN_PASSWORD = 'Bioger#2026';
 const SUPERADMIN_NAME = 'Super Administrador';
 const ORG_NAME = 'BIOGER';
 const ORG_SLUG = 'bioger';
+const ORG_NIT = process.env.SEED_ORG_NIT ?? '900000000-0';
 
 type SystemParameterTypeSeed = {
   code: string;
@@ -311,9 +313,20 @@ async function main() {
   });
   if (!org) {
     await auth.api.createOrganization({
-      body: { name: ORG_NAME, slug: ORG_SLUG, userId: superadmin.id },
+      body: {
+        name: ORG_NAME,
+        slug: ORG_SLUG,
+        nit: ORG_NIT,
+        userId: superadmin.id,
+      },
     });
     console.log(`Organización creada: ${ORG_NAME}`);
+  } else if (!org.nit && process.env.SEED_ORG_NIT) {
+    await prisma.organization.update({
+      where: { id: org.id },
+      data: { nit: normalizeDocumentNumber(ORG_NIT) },
+    });
+    console.log(`NIT asignado a la organización: ${ORG_NAME}`);
   } else {
     console.log(`Organización ya existe: ${ORG_NAME}, se omite`);
   }

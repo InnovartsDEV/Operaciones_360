@@ -128,7 +128,14 @@ export class WasteRequestDraftsService {
           () => undefined,
         );
       }
-      await this.prisma.wasteRequestDraft.delete({ where: { id: draft.id } });
+      await this.prisma
+        .$transaction([
+          this.prisma.wasteRequestDocument.deleteMany({
+            where: { draftId: draft.id },
+          }),
+          this.prisma.wasteRequestDraft.delete({ where: { id: draft.id } }),
+        ])
+        .catch(() => undefined);
     }
   }
 }

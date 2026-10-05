@@ -17,12 +17,38 @@ import {
   driverRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
-import { MAX_SESSION_MINUTES } from '@repo/shared';
+import {
+  MAX_SESSION_MINUTES,
+  NIT_INVALID_MESSAGE,
+  isValidNit,
+  normalizeDocumentNumber,
+} from '@repo/shared';
 import {
   getEffectiveRoles,
   isBuiltInRoleName,
   type BuiltInRoleName,
 } from './role-permissions';
+
+async function resolveOrganizationNit(
+  prisma: PrismaClient,
+  raw: unknown,
+  organizationId?: string,
+): Promise<string> {
+  if (typeof raw !== 'string' || !isValidNit(raw)) {
+    throw new APIError('BAD_REQUEST', { message: NIT_INVALID_MESSAGE });
+  }
+  const nit = normalizeDocumentNumber(raw);
+  const existing = await prisma.organization.findUnique({
+    where: { nit },
+    select: { id: true },
+  });
+  if (existing && existing.id !== organizationId) {
+    throw new APIError('BAD_REQUEST', {
+      message: 'Ya existe una organización con ese NIT.',
+    });
+  }
+  return nit;
+}
 
 async function autoAcceptInvitations(
   prisma: PrismaClient,
@@ -291,6 +317,28 @@ export function createAuth(
         },
         creatorRole: 'admin',
         dynamicAccessControl: { enabled: true },
+        schema: {
+          organization: {
+            additionalFields: {
+              nit: { type: 'string', required: true, input: true },
+            },
+          },
+        },
+        organizationHooks: {
+          beforeCreateOrganization: async ({ organization: org }) => {
+            const nit = await resolveOrganizationNit(prisma, org.nit);
+            return { data: { ...org, nit } };
+          },
+          beforeUpdateOrganization: async ({ organization: org, member }) => {
+            if (org.nit === undefined) return;
+            const nit = await resolveOrganizationNit(
+              prisma,
+              org.nit,
+              member.organizationId,
+            );
+            return { data: { ...org, nit } };
+          },
+        },
         requireEmailVerificationOnInvitation: false,
         allowUserToCreateOrganization: (user) => {
           const role = (user as { role?: string | null }).role ?? '';

@@ -63,6 +63,13 @@ export const authClient = createAuthClient({
             ac,
             roles: { admin: adminRole, member: memberRole, comercial: comercialRole, bascula: basculaRole },
             dynamicAccessControl: { enabled: true },
+            schema: {
+                organization: {
+                    additionalFields: {
+                        nit: { type: 'string', required: true, input: true },
+                    },
+                },
+            },
         }),
     ],
 });

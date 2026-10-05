@@ -56,6 +56,8 @@ export function documentNumberError(
 export const CLIENT_DOCUMENT_INVALID_MESSAGE =
     'Ingresa un NIT válido (900.123.456-8) o una cédula de 6 a 10 dígitos.';
 
+export const NIT_INVALID_MESSAGE = 'Ingresa un NIT válido (900.123.456-8).';
+
 export function isValidClientDocument(raw: string): boolean {
     const value = raw.trim();
     if (!value) return false;

@@ -95,7 +95,12 @@ function OrganizationsPage() {
                                     <RecordCard
                                         key={org.id}
                                         title={org.name}
-                                        subtitle={<span className="font-mono text-xs">{org.slug}</span>}
+                                        subtitle={
+                                            <span className="font-mono text-xs">
+                                                {org.slug}
+                                                {org.nit ? ` · NIT ${org.nit}` : ''}
+                                            </span>
+                                        }
                                         badge={
                                             <Badge variant={isActive ? 'default' : 'outline'}>
                                                 {isActive ? 'Activa' : 'Inactiva'}
@@ -126,6 +131,7 @@ function OrganizationsPage() {
                                     <TableRow>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Slug</TableHead>
+                                        <TableHead>NIT</TableHead>
                                         <TableHead>Estado</TableHead>
                                         <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
@@ -138,6 +144,9 @@ function OrganizationsPage() {
                                                 <TableCell>{org.name}</TableCell>
                                                 <TableCell className="font-mono text-xs text-muted-foreground">
                                                     {org.slug}
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs text-muted-foreground">
+                                                    {org.nit ?? '—'}
                                                 </TableCell>
                                                 <TableCell>
                                                     <Badge variant={isActive ? 'default' : 'outline'}>
