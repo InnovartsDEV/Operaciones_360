@@ -228,6 +228,81 @@ describe('ScheduledServicesService', () => {
     expect(result.service.id).toBe('ss-1');
   });
 
+  describe('driver resolution from vehicle assignments', () => {
+    const withoutDriver = { ...baseInput, driverName: null };
+
+    it('persists the single active assigned driver when none is given', async () => {
+      const upsertAdHoc = jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
+        );
+      const service = makeService({
+        upsertAdHoc,
+        findActiveByVehicleId: jest
+          .fn()
+          .mockResolvedValue([{ driverId: 'drv-9' }]),
+        findDriverOne: jest
+          .fn()
+          .mockResolvedValue({ id: 'drv-9', name: 'Ana', email: 'a@x.co' }),
+      });
+
+      await service.scheduleAdHoc(withoutDriver);
+
+      expect(upsertAdHoc).toHaveBeenCalledWith(
+        expect.objectContaining({ driverId: 'drv-9', driverName: 'Ana' }),
+      );
+    });
+
+    it('leaves the driver empty when the vehicle has several active drivers', async () => {
+      const upsertAdHoc = jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
+        );
+      const service = makeService({
+        upsertAdHoc,
+        findActiveByVehicleId: jest
+          .fn()
+          .mockResolvedValue([{ driverId: 'drv-1' }, { driverId: 'drv-2' }]),
+        findDriverOne: jest
+          .fn()
+          .mockImplementation((id: string) =>
+            Promise.resolve({ id, name: id, email: `${id}@x.co` }),
+          ),
+      });
+
+      await service.scheduleAdHoc(withoutDriver);
+
+      expect(upsertAdHoc).toHaveBeenCalledWith(
+        expect.objectContaining({ driverId: null, driverName: null }),
+      );
+    });
+
+    it('keeps the typed driver name and ignores assignments when a name is provided', async () => {
+      const upsertAdHoc = jest
+        .fn()
+        .mockImplementation((data) =>
+          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
+        );
+      const service = makeService({
+        upsertAdHoc,
+        findActiveByVehicleId: jest
+          .fn()
+          .mockResolvedValue([{ driverId: 'drv-9' }]),
+        findDriverOne: jest
+          .fn()
+          .mockResolvedValue({ id: 'drv-9', name: 'Ana', email: 'a@x.co' }),
+      });
+
+      await service.scheduleAdHoc(baseInput);
+
+      expect(upsertAdHoc).toHaveBeenCalledWith(
+        expect.objectContaining({ driverId: null, driverName: 'Juan' }),
+      );
+    });
+  });
+
   it('throws ConflictException and does not notify when the service was already collected', async () => {
     const upsertAdHoc = jest
       .fn()

@@ -39,6 +39,8 @@ import {
 } from '../../domain/ports/service-waste-detail.port';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
+import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
+import type { VehicleAssignment } from '../../fleets/vehicle-assignments/domain/entities/vehicle-assignment.entity';
 import { ZonesService } from '../../../parameters/zones/application/zones.service';
 import { DisposalSitesService } from '../../../parameters/disposal-sites/application/disposal-sites.service';
 import { RouteScheduleService } from './route-schedule.service';
@@ -92,6 +94,7 @@ export class ScheduleServicesService {
     private readonly routeSchedule: RouteScheduleService,
     private readonly vehiclesService: VehiclesService,
     private readonly driversService: DriversService,
+    private readonly vehicleAssignmentsService: VehicleAssignmentsService,
     private readonly zonesService: ZonesService,
     private readonly disposalSitesService: DisposalSitesService,
     @Inject(CLIENT_DIRECTORY_PORT)
@@ -213,29 +216,52 @@ export class ScheduleServicesService {
     if (services.length === 0) return [];
     const routeIds = distinct(services.map((service) => service.fixedRouteId));
     const clientIds = distinct(services.map((service) => service.clientId));
-    const [vehicles, drivers, routes, clientNames] = await Promise.all([
-      this.vehiclesService.findAll(organizationId),
-      this.driversService.findAll(organizationId),
-      routeIds.length > 0
-        ? this.fixedRoutes.findByIds(routeIds)
-        : Promise.resolve<
-            Awaited<ReturnType<FixedRouteRepositoryPort['findByIds']>>
-          >([]),
-      clientIds.length > 0
-        ? this.clientDirectory.findClientNames(clientIds)
-        : ({} as Record<string, string>),
-    ]);
+    const needsAssignedDriver = services.some(
+      (service) =>
+        service.sourceType === 'AD_HOC' &&
+        !service.driverId &&
+        !service.driverName,
+    );
+    const [vehicles, drivers, assignments, routes, clientNames] =
+      await Promise.all([
+        this.vehiclesService.findAll(organizationId),
+        this.driversService.findAll(organizationId),
+        needsAssignedDriver
+          ? this.vehicleAssignmentsService.findAll(organizationId)
+          : Promise.resolve<VehicleAssignment[]>([]),
+        routeIds.length > 0
+          ? this.fixedRoutes.findByIds(routeIds)
+          : Promise.resolve<
+              Awaited<ReturnType<FixedRouteRepositoryPort['findByIds']>>
+            >([]),
+        clientIds.length > 0
+          ? this.clientDirectory.findClientNames(clientIds)
+          : ({} as Record<string, string>),
+      ]);
     const vehicleById = new Map(
       vehicles.map((vehicle) => [vehicle.id, vehicle]),
     );
     const driverById = new Map(drivers.map((driver) => [driver.id, driver]));
     const routeById = new Map(routes.map((route) => [route.id, route]));
+    const assignedNamesByVehicle = new Map<string, string[]>();
+    for (const assignment of assignments) {
+      const assignedDriver = driverById.get(assignment.driverId);
+      if (!assignment.isActive || assignment.deletedAt || !assignedDriver) {
+        continue;
+      }
+      const names = assignedNamesByVehicle.get(assignment.vehicleId) ?? [];
+      names.push(assignedDriver.name);
+      assignedNamesByVehicle.set(assignment.vehicleId, names);
+    }
 
     return services.map((service) => {
       const vehicle = vehicleById.get(service.vehicleId);
       const driver = service.driverId
         ? driverById.get(service.driverId)
         : undefined;
+      const assignedNames = assignedNamesByVehicle.get(service.vehicleId);
+      const assignedName =
+        assignedNames?.length === 1 ? assignedNames[0] : undefined;
       const clientName = service.clientId
         ? clientNames[service.clientId]
         : undefined;
@@ -245,7 +271,13 @@ export class ScheduleServicesService {
         vehiclePlate: vehicle?.plate ?? null,
         vehicleName: vehicle?.name ?? null,
         vehicleTypeId: vehicle?.vehicleTypeId ?? null,
-        driverDisplayName: driver?.name ?? service.driverName ?? null,
+        driverDisplayName:
+          driver?.name ??
+          service.driverName ??
+          (service.sourceType === 'AD_HOC' && !service.driverId
+            ? assignedName
+            : undefined) ??
+          null,
         fixedRouteName: service.fixedRouteId
           ? (routeById.get(service.fixedRouteId)?.name ?? null)
           : null,

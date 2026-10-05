@@ -10,7 +10,13 @@ import type {
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useActiveVehicles, useDrivers, useVehicleAssignments, assignmentToast } from '../../features/scheduling';
+import {
+    useActiveVehicles,
+    useDrivers,
+    useVehicleAssignments,
+    assignmentToast,
+    schedulingKeys,
+} from '../../features/scheduling';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
@@ -149,6 +155,7 @@ export function WasteRequestScheduleForm({
             await queryClient.invalidateQueries({
                 queryKey: ['waste-request', wasteRequest.id],
             });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.routeSchedule() });
             onDone();
         },
     });

@@ -52,6 +52,7 @@ function build(
     services?: ScheduledService[];
     total?: number;
     withPorts?: boolean;
+    assignments?: { driverId: string; vehicleId: string; isActive: boolean }[];
   } = {},
 ) {
   const services = options.services ?? [makeService()];
@@ -95,7 +96,18 @@ function build(
     ]),
   };
   const driversService = {
-    findAll: jest.fn().mockResolvedValue([{ id: 'drv-1', name: 'Ana Pérez' }]),
+    findAll: jest.fn().mockResolvedValue([
+      { id: 'drv-1', name: 'Ana Pérez' },
+      { id: 'drv-2', name: 'Beto Gómez' },
+    ]),
+  };
+  const vehicleAssignmentsService = {
+    findAll: jest.fn().mockResolvedValue(
+      (options.assignments ?? []).map((assignment) => ({
+        ...assignment,
+        deletedAt: null,
+      })),
+    ),
   };
   const zonesService = {
     findAll: jest
@@ -149,6 +161,7 @@ function build(
     routeSchedule as never,
     vehiclesService as never,
     driversService as never,
+    vehicleAssignmentsService as never,
     zonesService as never,
     disposalSitesService as never,
     clientDirectory as never,
@@ -233,6 +246,55 @@ describe('ScheduleServicesService.list', () => {
     expect(page.items[0]).toMatchObject({
       driverDisplayName: 'Luis',
       fixedRouteName: null,
+    });
+  });
+
+  describe('ad hoc services without a driver', () => {
+    const adHocWithoutDriver = makeService({
+      sourceType: 'AD_HOC',
+      fixedRouteId: null,
+      driverId: null,
+      driverName: null,
+    });
+
+    it('falls back to the single active driver assigned to the vehicle', async () => {
+      const { service } = build({
+        services: [adHocWithoutDriver],
+        assignments: [
+          { driverId: 'drv-2', vehicleId: 'veh-1', isActive: true },
+        ],
+      });
+
+      const page = await service.list(ORG, makeQuery());
+
+      expect(page.items[0].driverDisplayName).toBe('Beto Gómez');
+    });
+
+    it('keeps the driver empty when the vehicle has several active drivers', async () => {
+      const { service } = build({
+        services: [adHocWithoutDriver],
+        assignments: [
+          { driverId: 'drv-1', vehicleId: 'veh-1', isActive: true },
+          { driverId: 'drv-2', vehicleId: 'veh-1', isActive: true },
+        ],
+      });
+
+      const page = await service.list(ORG, makeQuery());
+
+      expect(page.items[0].driverDisplayName).toBeNull();
+    });
+
+    it('ignores inactive assignments', async () => {
+      const { service } = build({
+        services: [adHocWithoutDriver],
+        assignments: [
+          { driverId: 'drv-2', vehicleId: 'veh-1', isActive: false },
+        ],
+      });
+
+      const page = await service.list(ORG, makeQuery());
+
+      expect(page.items[0].driverDisplayName).toBeNull();
     });
   });
 

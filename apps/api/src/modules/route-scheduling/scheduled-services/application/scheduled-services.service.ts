@@ -130,6 +130,15 @@ export class ScheduledServicesService {
       }
     }
 
+    let assignedDriver: Driver | null = null;
+    if (!input.driverId && !input.driverName) {
+      const assignedDrivers = await this.findAssignedDrivers(
+        input.organizationId,
+        input.vehicleId,
+      );
+      if (assignedDrivers.length === 1) assignedDriver = assignedDrivers[0];
+    }
+
     const conflict = await this.vehicleAvailabilityService.findTimeConflict(
       input.organizationId,
       input.vehicleId,
@@ -153,8 +162,8 @@ export class ScheduledServicesService {
         serviceDate: parseServiceDate(input.serviceDate),
         pickupTime: input.pickupTime,
         durationMinutes: input.durationMinutes,
-        driverId: input.driverId ?? null,
-        driverName: input.driverName,
+        driverId: input.driverId ?? assignedDriver?.id ?? null,
+        driverName: input.driverName ?? assignedDriver?.name ?? null,
         label: input.label,
         estimatedLoad: input.estimatedLoad,
         notificationEmail: input.notificationEmail ?? null,
@@ -173,9 +182,38 @@ export class ScheduledServicesService {
       await this.notifyCrew(service);
     }
 
-    const notification = await this.notifyAssignment(service, vehicle, driver);
+    const notification = await this.notifyAssignment(
+      service,
+      vehicle,
+      driver ?? assignedDriver,
+    );
 
     return { service, notification };
+  }
+
+  private async findAssignedDrivers(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<Driver[]> {
+    const assignments =
+      await this.vehicleAssignmentsService.findActiveByVehicleId(
+        organizationId,
+        vehicleId,
+      );
+    const drivers: Driver[] = [];
+    for (const assignment of assignments) {
+      try {
+        drivers.push(
+          await this.driversService.findOne(
+            assignment.driverId,
+            organizationId,
+          ),
+        );
+      } catch {
+        continue;
+      }
+    }
+    return drivers;
   }
 
   private async notifyAssignment(
@@ -183,28 +221,12 @@ export class ScheduledServicesService {
     vehicle: Vehicle,
     explicitDriver: Driver | null,
   ): Promise<AssignmentNotificationSummary> {
-    const drivers: Driver[] = [];
-    if (explicitDriver) {
-      drivers.push(explicitDriver);
-    } else {
-      const assignments =
-        await this.vehicleAssignmentsService.findActiveByVehicleId(
+    const drivers = explicitDriver
+      ? [explicitDriver]
+      : await this.findAssignedDrivers(
           service.organizationId,
           service.vehicleId,
         );
-      for (const assignment of assignments) {
-        try {
-          drivers.push(
-            await this.driversService.findOne(
-              assignment.driverId,
-              service.organizationId,
-            ),
-          );
-        } catch {
-          // conductor eliminado desde la asignación; se omite del envío
-        }
-      }
-    }
 
     const clientName = service.clientId
       ? await this.clientDirectoryPort.findClientName(service.clientId)

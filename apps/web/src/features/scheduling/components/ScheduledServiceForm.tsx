@@ -6,6 +6,8 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DatePicker } from '@/components/ui/date-picker';
+import { TimePicker } from '@/components/ui/time-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     DialogDescription,
@@ -15,7 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useActiveVehicles, useDrivers } from '../api/hooks';
+import { useActiveVehicles, useDrivers, useVehicleAssignments } from '../api/hooks';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
 import { CreateDriverButton } from './CreateDriverButton';
@@ -50,7 +52,21 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
 
     const { data: activeVehicles } = useActiveVehicles();
     const { data: drivers } = useDrivers();
+    const { data: assignments } = useVehicleAssignments();
     const activeDrivers = drivers?.filter((driver) => driver.isActive) ?? [];
+
+    function handleVehicleChange(newVehicleId: string) {
+        setVehicleId(newVehicleId);
+        if (driverId) return;
+        const assigned = (assignments ?? [])
+            .filter((assignment) => assignment.vehicleId === newVehicleId && assignment.isActive)
+            .map((assignment) => activeDrivers.find((driver) => driver.id === assignment.driverId))
+            .filter((driver): driver is (typeof activeDrivers)[number] => !!driver);
+        if (assigned.length === 1) {
+            setDriverId(assigned[0].id);
+            setDriverName(assigned[0].name);
+        }
+    }
 
     function handleSelectDriver(id: string) {
         setDriverId(id);
@@ -126,7 +142,7 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                 )}
                 <div className="grid gap-2">
                     <Label htmlFor="ss-vehicle">Vehículo</Label>
-                    <Select value={vehicleId || undefined} onValueChange={setVehicleId}>
+                    <Select value={vehicleId || undefined} onValueChange={handleVehicleChange}>
                         <SelectTrigger id="ss-vehicle" className="w-full">
                             <SelectValue placeholder="Selecciona un vehículo" />
                         </SelectTrigger>
@@ -191,23 +207,15 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                 <div className="grid gap-2 sm:grid-cols-3">
                     <div className="grid gap-2">
                         <Label htmlFor="ss-date">Fecha</Label>
-                        <Input
+                        <DatePicker
                             id="ss-date"
-                            type="date"
                             value={serviceDate}
-                            onChange={(e) => setServiceDate(e.target.value)}
-                            required
+                            onChange={(value) => setServiceDate(value ?? '')}
                         />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="ss-time">Hora</Label>
-                        <Input
-                            id="ss-time"
-                            type="time"
-                            value={pickupTime}
-                            onChange={(e) => setPickupTime(e.target.value)}
-                            required
-                        />
+                        <TimePicker id="ss-time" value={pickupTime} onChange={setPickupTime} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="ss-duration">Duración (min)</Label>
