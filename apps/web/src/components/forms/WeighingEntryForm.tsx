@@ -14,7 +14,7 @@ import {
     type DisposalTrip,
     type RegisterEntry,
     type Scale,
-    type TreatmentWithWasteTypeIds,
+    type TreatmentWithWasteTypes,
     type WeighingCatalogItem,
     type WeighingEntryDraft,
     type WeighingTripDetail,
@@ -583,14 +583,14 @@ function FreeWasteTypeFields({
 }) {
     const { data: treatments } = useQuery({
         queryKey: treatmentsQueryKey,
-        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
         staleTime: STALE.reference,
     });
     const allowedTreatments = useMemo(
         () =>
             draft.wasteTypeId
                 ? (treatments ?? [])
-                      .filter((treatment) => treatment.active && treatment.wasteTypeIds.includes(draft.wasteTypeId))
+                      .filter((treatment) => treatment.active && treatment.wasteTypes.some((link) => link.wasteTypeId === draft.wasteTypeId))
                       .map((treatment) => ({ id: treatment.id, name: treatment.name }))
                 : [],
         [treatments, draft.wasteTypeId],

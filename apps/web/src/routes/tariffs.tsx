@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { Tariff, TariffStatus, TreatmentWithWasteTypeIds } from '@repo/shared';
+import type { Tariff, TariffStatus, TreatmentWithWasteTypes } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -10,7 +10,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useParametersForType } from '../lib/waste-request-catalogs';
-import { useDisposalSiteByWasteType } from '../lib/disposal-sites';
+import { useTreatmentDisposalSiteResolver } from '../lib/disposal-sites';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TariffForm, tariffsQueryKey } from '../components/forms/TariffForm';
@@ -75,10 +75,10 @@ function TariffsPage() {
 
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
     const treatments = useQuery({
-        queryKey: treatmentsQueryKey,
-        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+        queryKey: [...treatmentsQueryKey, 'list', { includeInactive: true, wasteTypeId: '' }],
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments?includeInactive=true'),
     });
-    const { map: disposalSiteByWasteType } = useDisposalSiteByWasteType();
+    const resolveDisposalSite = useTreatmentDisposalSiteResolver(treatments.data);
 
     const [editingTariff, setEditingTariff] = useState<Tariff | null>(null);
     const [showForm, setShowForm] = useState(false);
@@ -157,12 +157,21 @@ function TariffsPage() {
                 },
             },
             {
-                accessorKey: 'wasteTypeId',
+                id: 'disposalSite',
                 header: 'Celda de disposición',
                 cell: ({ row }) => {
-                    const id = row.original.wasteTypeId;
-                    const name = id ? (disposalSiteByWasteType.get(id)?.name ?? '—') : '—';
-                    return <span className="text-muted-foreground">{name}</span>;
+                    const { wasteTypeId, tratamientoId } = row.original;
+                    if (!wasteTypeId || !tratamientoId) {
+                        return <span className="text-muted-foreground">—</span>;
+                    }
+                    const site = resolveDisposalSite(wasteTypeId, tratamientoId);
+                    return (
+                        <span className="text-muted-foreground">
+                            {site
+                                ? `${site.name}${site.active === false ? ' (inactiva)' : ''}`
+                                : 'Sin celda'}
+                        </span>
+                    );
                 },
             },
             {
@@ -225,7 +234,7 @@ function TariffsPage() {
                 ),
             },
         ],
-        [can, toggleStatus, vehicleTypes.data, treatments.data, disposalSiteByWasteType],
+        [can, toggleStatus, vehicleTypes.data, treatments.data, resolveDisposalSite],
     );
 
     return (

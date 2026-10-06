@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DisposalSite, FixedRoute, Scale } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, Settings2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
-import { SiteWasteTypesDialog } from '../components/forms/SiteWasteTypesDialog';
+import { DisposalSiteTreatmentsDialog } from '../components/forms/DisposalSiteTreatmentsDialog';
 import { schedulingKeys } from '../features/scheduling';
 import { scalesQueryKey } from '../components/forms/ScaleForm';
 import { StatStrip } from '../components/StatStrip';
@@ -69,7 +69,7 @@ function DisposalSitesPage() {
 
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [deleteTarget, setDeleteTarget] = useState<DisposalSite | null>(null);
-    const [wasteTypesTarget, setWasteTypesTarget] = useState<DisposalSite | null>(null);
+    const [treatmentsTarget, setTreatmentsTarget] = useState<DisposalSite | null>(null);
 
     const scalesBySite = useMemo(() => {
         const map = new Map<string, Scale[]>();
@@ -108,6 +108,10 @@ function DisposalSitesPage() {
             toast.success('Sitio eliminado.');
             await queryClient.invalidateQueries({ queryKey: disposalSitesQueryKey });
         },
+        onError: (error) => {
+            setDeleteTarget(null);
+            toast.error((error as ApiError).message ?? 'No se pudo eliminar el sitio.');
+        },
     });
 
     const toggleActive = useMutation({
@@ -139,27 +143,17 @@ function DisposalSitesPage() {
             <Badge variant={site.active ? 'default' : 'outline'}>{site.active ? 'Activo' : 'Inactivo'}</Badge>
         );
 
-    const renderSiteWasteTypes = (site: DisposalSite) =>
-        site.wasteTypes && site.wasteTypes.length > 0 ? (
-            <div className="flex max-w-56 flex-wrap gap-1">
-                {site.wasteTypes.map((link) => (
-                    <Badge key={link.id} variant="secondary" className="max-w-40 font-normal" title={link.wasteType.name}>
-                        <span className="min-w-0 truncate">{link.wasteType.name}</span>
-                    </Badge>
-                ))}
-            </div>
-        ) : (
-            <span className="text-muted-foreground">—</span>
-        );
-
     const renderSiteActions = (site: DisposalSite) => (
         <>
-            {can('disposalSite', 'assignWasteType') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => setWasteTypesTarget(site)}>
-                    <Settings2 />
-                    <span className="sr-only">Tipos de residuo</span>
-                </Button>
-            )}
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                title="Residuos y tratamientos"
+                onClick={() => setTreatmentsTarget(site)}
+            >
+                <Layers />
+                <span className="sr-only">Residuos y tratamientos</span>
+            </Button>
             {can('disposalSite', 'update') && (
                 <Button
                     variant="ghost"
@@ -210,10 +204,10 @@ function DisposalSitesPage() {
 
                 {stats && <StatStrip stats={stats} />}
 
-            {wasteTypesTarget && (
-                <SiteWasteTypesDialog
-                    site={wasteTypesTarget}
-                    onClose={() => setWasteTypesTarget(null)}
+            {treatmentsTarget && (
+                <DisposalSiteTreatmentsDialog
+                    site={treatmentsTarget}
+                    onClose={() => setTreatmentsTarget(null)}
                 />
             )}
 
@@ -254,7 +248,6 @@ function DisposalSitesPage() {
                                 { label: 'Dirección', value: site.address ?? '—' },
                                 { label: 'Horario', value: site.schedule ?? '—' },
                                 { label: 'Capacidad', value: site.capacity ?? '—' },
-                                { label: 'Tipos de residuo', value: renderSiteWasteTypes(site) },
                             ]}
                             actions={renderSiteActions(site)}
                         />
@@ -269,7 +262,6 @@ function DisposalSitesPage() {
                                 <TableHead>Dirección</TableHead>
                                 <TableHead>Horario</TableHead>
                                 <TableHead>Capacidad</TableHead>
-                                <TableHead>Tipos de residuo</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
@@ -284,7 +276,6 @@ function DisposalSitesPage() {
                                     <TableCell className="text-muted-foreground">
                                         {site.capacity ?? '—'}
                                     </TableCell>
-                                    <TableCell>{renderSiteWasteTypes(site)}</TableCell>
                                     <TableCell>{renderSiteStatus(site)}</TableCell>
                                     <TableCell className="text-right">{renderSiteActions(site)}</TableCell>
                                 </MotionTableRow>
@@ -325,15 +316,6 @@ function DisposalSitesPage() {
                                             <Badge variant="outline">Capacidad {site.capacity}</Badge>
                                         )}
                                     </div>
-                                    {site.wasteTypes && site.wasteTypes.length > 0 && (
-                                        <div className="flex flex-wrap gap-1">
-                                            {site.wasteTypes.map((link) => (
-                                                <Badge key={link.id} variant="secondary" className="font-normal">
-                                                    {link.wasteType.name}
-                                                </Badge>
-                                            ))}
-                                        </div>
-                                    )}
                                 </CardContent>
                             </Card>
                         );

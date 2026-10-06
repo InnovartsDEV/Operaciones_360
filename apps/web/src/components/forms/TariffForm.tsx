@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateTariff, Tariff, TreatmentWithWasteTypeIds } from '@repo/shared';
+import type { CreateTariff, Tariff, TreatmentWithWasteTypes } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { AlertCircle, LandPlot } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
-import { useDisposalSiteByWasteType } from '../../lib/disposal-sites';
+import { useTreatmentDisposalSiteResolver } from '../../lib/disposal-sites';
 import { Button } from '../ui/button';
 import { ParameterSelect } from '../ParameterSelect';
 import { Input } from '../ui/input';
@@ -52,11 +52,11 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
 
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
     const treatments = useQuery({
-        queryKey: treatmentsQueryKey,
-        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+        queryKey: [...treatmentsQueryKey, 'list', { includeInactive: false, wasteTypeId: '' }],
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
     });
-    const { map: disposalSiteByWasteType } = useDisposalSiteByWasteType();
-    const disposalSite = form.wasteTypeId ? disposalSiteByWasteType.get(form.wasteTypeId) : undefined;
+    const resolveDisposalSite = useTreatmentDisposalSiteResolver(treatments.data);
+    const disposalSite = resolveDisposalSite(form.wasteTypeId, form.tratamientoId);
 
     const save = useMutation({
         mutationFn: async () => {
@@ -201,9 +201,11 @@ export function TariffForm({ tariff, onDone }: { tariff?: Tariff; onDone: () => 
                             <span className={disposalSite ? 'text-foreground' : 'text-muted-foreground'}>
                                 {!form.wasteTypeId
                                     ? 'Selecciona un tipo de residuo para ver su celda.'
-                                    : disposalSite
-                                      ? `${disposalSite.name}${disposalSite.active === false ? ' (inactiva)' : ''}`
-                                      : 'Sin celda parametrizada para este tipo de residuo.'}
+                                    : !form.tratamientoId
+                                      ? 'Selecciona un tratamiento para ver su celda.'
+                                      : disposalSite
+                                        ? `${disposalSite.name}${disposalSite.active === false ? ' (inactiva)' : ''}`
+                                        : 'Sin celda parametrizada para este residuo y tratamiento.'}
                             </span>
                         </div>
                     </div>

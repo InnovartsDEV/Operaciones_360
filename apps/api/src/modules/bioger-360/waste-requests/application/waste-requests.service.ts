@@ -182,24 +182,12 @@ export class WasteRequestsService {
       organizationId,
       wasteTypeId,
     );
-    const [tariffs, disposalLink] = await Promise.all([
-      this.tariffsService.findSelectableByTreatments(
-        organizationId,
-        cartera.clientId,
-        treatments.map((t) => t.id),
-      ),
-      this.prisma.disposalSiteWasteType.findUnique({
-        where: { wasteTypeId },
-        include: {
-          disposalSite: { select: { id: true, name: true, code: true } },
-        },
-      }),
-    ]);
-    return {
-      treatments,
-      tariffs,
-      disposalSite: disposalLink ? disposalLink.disposalSite : null,
-    };
+    const tariffs = await this.tariffsService.findSelectableByTreatments(
+      organizationId,
+      cartera.clientId,
+      treatments.map((t) => t.id),
+    );
+    return { treatments, tariffs };
   }
 
   private async resolveAutoAssignMemberId(
@@ -424,7 +412,12 @@ export class WasteRequestsService {
   ): Promise<WasteRequestItemToCreate[]> {
     return Promise.all(
       items.map(async (item) => {
-        const [tariffValue, disposalSiteId, treatmentId, measurementUnitId] =
+        const treatmentId = await this.resolveTreatmentId(
+          organizationId,
+          item.wasteTypeId,
+          item.treatmentId,
+        );
+        const [tariffValue, disposalSiteId, measurementUnitId] =
           await Promise.all([
             this.resolveTariffRate(
               organizationId,
@@ -433,14 +426,9 @@ export class WasteRequestsService {
               item.treatmentId,
             ),
             this.resolveDisposalSiteId(
-              organizationId,
               item.wasteTypeId,
+              treatmentId,
               item.disposalSiteId,
-            ),
-            this.resolveTreatmentId(
-              organizationId,
-              item.wasteTypeId,
-              item.treatmentId,
             ),
             this.resolveMeasurementUnitId(
               item.wasteTypeId,
@@ -585,14 +573,21 @@ export class WasteRequestsService {
   }
 
   private async resolveDisposalSiteId(
-    organizationId: string,
     wasteTypeId: string,
+    treatmentId: string | null,
     clientValue: string | null | undefined,
   ): Promise<string | null> {
-    const link = await this.prisma.disposalSiteWasteType.findUnique({
-      where: { wasteTypeId },
-      select: { disposalSiteId: true },
-    });
+    const link = treatmentId
+      ? await this.prisma.tratamientoTipoResiduo.findUnique({
+          where: {
+            tratamientoId_wasteTypeId: {
+              tratamientoId: treatmentId,
+              wasteTypeId,
+            },
+          },
+          select: { disposalSiteId: true },
+        })
+      : null;
     const derived = link?.disposalSiteId ?? null;
     if (clientValue && clientValue !== derived) {
       throw new BadRequestException(

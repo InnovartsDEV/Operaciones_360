@@ -270,12 +270,11 @@ model Parameter {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  // Back-relations for waste-type relations — see TratamientoTipoResiduo
-  // and DisposalSiteWasteType below. Named relations keep Prisma from
-  // conflating them with ParameterType's own `parameters` back-relation.
-  tratamientoWasteTypes  TratamientoTipoResiduo[] @relation("TratamientoWasteTypes")
-  disposalSiteWasteTypes DisposalSiteWasteType[]  @relation("DisposalSiteWasteTypes")
-  tariffs                Tariff[]
+  // Back-relation for the waste-type relation — see TratamientoTipoResiduo
+  // below. The named relation keeps Prisma from conflating it with
+  // ParameterType's own `parameters` back-relation.
+  tratamientoWasteTypes TratamientoTipoResiduo[] @relation("TratamientoWasteTypes")
+  tariffs               Tariff[]
 
   @@index([parameterTypeId])
   @@index([organizationId])
@@ -349,11 +348,11 @@ model DisposalSite {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  scales        Scale[]
-  wasteTypes    DisposalSiteWasteType[]
-  wasteRequests WasteRequestItem[]
-  fixedRoutes   FixedRoute[]
-  disposalTrips DisposalTrip[]
+  scales              Scale[]
+  treatmentWasteTypes TratamientoTipoResiduo[]
+  wasteRequests       WasteRequestItem[]
+  fixedRoutes         FixedRoute[]
+  disposalTrips       DisposalTrip[]
 
   @@index([organizationId])
   @@map("disposal_sites")
@@ -863,24 +862,16 @@ model TratamientoTipoResiduo {
   tratamientoId String @map("tratamiento_id") @db.Uuid
   wasteTypeId   String @map("waste_type_id") @db.Uuid
 
-  tratamiento Tratamiento @relation("TratamientoWasteTypes", fields: [tratamientoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  wasteType   Parameter   @relation("TratamientoWasteTypes", fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  disposalSiteId String? @map("disposal_site_id") @db.Uuid
+
+  tratamiento  Tratamiento   @relation("TratamientoWasteTypes", fields: [tratamientoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  wasteType    Parameter     @relation("TratamientoWasteTypes", fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  disposalSite DisposalSite? @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tratamientoId, wasteTypeId])
   @@index([wasteTypeId])
-  @@map("tratamiento_tipo_residuo")
-}
-
-model DisposalSiteWasteType {
-  id             String @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  wasteTypeId    String @unique @map("waste_type_id") @db.Uuid
-  disposalSiteId String @map("disposal_site_id") @db.Uuid
-
-  disposalSite DisposalSite @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  wasteType    Parameter    @relation("DisposalSiteWasteTypes", fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
   @@index([disposalSiteId])
-  @@map("disposal_site_waste_type")
+  @@map("tratamiento_tipo_residuo")
 }
 
 /**

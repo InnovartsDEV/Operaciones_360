@@ -8,10 +8,13 @@ import {
 import type {
   CreateTreatment,
   Treatment,
-  TreatmentWithWasteTypeIds,
+  TreatmentWasteTypeItem,
+  TreatmentWithDisposalSite,
+  TreatmentWithWasteTypes,
   UpdateTreatment,
 } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
 import {
@@ -26,6 +29,7 @@ export class TreatmentsService {
     private readonly treatmentRepository: TreatmentRepositoryPort,
     private readonly parameterTypesService: ParameterTypesService,
     private readonly parametersService: ParametersService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async create(
@@ -40,10 +44,12 @@ export class TreatmentsService {
     organizationId: string,
     includeInactive: boolean,
     search?: string,
-  ): Promise<TreatmentWithWasteTypeIds[]> {
+    wasteTypeId?: string,
+  ): Promise<TreatmentWithWasteTypes[]> {
     return this.treatmentRepository.findAll(organizationId, {
       search,
       includeInactive,
+      wasteTypeId,
     });
   }
 
@@ -85,29 +91,32 @@ export class TreatmentsService {
     return this.treatmentRepository.remove(id);
   }
 
-  async assignWasteType(
+  async setWasteTypes(
     id: string,
     organizationId: string,
-    wasteTypeId: string,
-  ): Promise<void> {
+    items: TreatmentWasteTypeItem[],
+  ): Promise<TreatmentWithWasteTypes> {
     await this.findOwned(id, organizationId);
-    await this.assertValidWasteType(organizationId, wasteTypeId);
-    await this.treatmentRepository.assignWasteType(id, wasteTypeId);
-  }
-
-  async unassignWasteType(
-    id: string,
-    organizationId: string,
-    wasteTypeId: string,
-  ): Promise<void> {
-    await this.findOwned(id, organizationId);
-    await this.treatmentRepository.unassignWasteType(id, wasteTypeId);
+    await this.assertValidWasteTypes(
+      organizationId,
+      items.map((item) => item.wasteTypeId),
+    );
+    await this.assertValidDisposalSites(
+      organizationId,
+      items.map((item) => item.disposalSiteId),
+    );
+    await this.treatmentRepository.replaceWasteTypes(id, items);
+    const updated = await this.treatmentRepository.findByIdWithWasteTypes(id);
+    if (!updated) {
+      throw new NotFoundException('Tratamiento no encontrado');
+    }
+    return updated;
   }
 
   findByWasteType(
     organizationId: string,
     wasteTypeId: string,
-  ): Promise<Treatment[]> {
+  ): Promise<TreatmentWithDisposalSite[]> {
     return this.treatmentRepository.findByWasteType(
       organizationId,
       wasteTypeId,
@@ -130,10 +139,11 @@ export class TreatmentsService {
     }
   }
 
-  private async assertValidWasteType(
+  private async assertValidWasteTypes(
     organizationId: string,
-    wasteTypeId: string,
+    wasteTypeIds: string[],
   ) {
+    if (wasteTypeIds.length === 0) return;
     const types = await this.parameterTypesService.findAll(organizationId);
     const wasteType = types.find(
       (t) => t.code === WASTE_REQUEST_CATALOG_CODES.wasteType,
@@ -141,8 +151,32 @@ export class TreatmentsService {
     const parameters = wasteType
       ? await this.parametersService.findAll(organizationId, wasteType.id)
       : [];
-    if (!parameters.some((p) => p.id === wasteTypeId)) {
-      throw new BadRequestException('Tipo de residuo no válido.');
+    const valid = new Set(parameters.map((p) => p.id));
+    if (wasteTypeIds.some((wasteTypeId) => !valid.has(wasteTypeId))) {
+      throw new BadRequestException(
+        'Uno o más tipos de residuo no son válidos.',
+      );
+    }
+  }
+
+  private async assertValidDisposalSites(
+    organizationId: string,
+    disposalSiteIds: string[],
+  ) {
+    const unique = [...new Set(disposalSiteIds)];
+    if (unique.length === 0) return;
+    const count = await this.prisma.disposalSite.count({
+      where: {
+        id: { in: unique },
+        organizationId,
+        deletedAt: null,
+        active: true,
+      },
+    });
+    if (count !== unique.length) {
+      throw new BadRequestException(
+        'Una o más celdas de disposición no son válidas o están inactivas.',
+      );
     }
   }
 }

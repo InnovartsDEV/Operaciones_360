@@ -14,7 +14,7 @@ import {
     canChangeWasteRequestStatus,
     type CarteraDecision,
     type Member,
-    type TreatmentWithWasteTypeIds,
+    type TreatmentWithWasteTypes,
     type WasteRequest,
     type WasteRequestDocument,
 } from '@repo/shared';
@@ -278,7 +278,7 @@ function WasteRequestsPage() {
 
     const treatmentsQuery = useQuery({
         queryKey: ['treatments', 'active'],
-        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
         enabled: tab === 'listado',
     });
 
@@ -750,7 +750,7 @@ function WasteRequestsListFilters({
     onStatusFilterChange: (value: StatusFilterValue) => void;
     treatmentFilter: string;
     onTreatmentFilterChange: (value: string) => void;
-    treatments: TreatmentWithWasteTypeIds[] | undefined;
+    treatments: TreatmentWithWasteTypes[] | undefined;
     wasteTypeFilter: string;
     onWasteTypeFilterChange: (value: string) => void;
     wasteTypeOptions: { id: string; name: string }[] | undefined;

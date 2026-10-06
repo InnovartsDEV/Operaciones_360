@@ -23,7 +23,11 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { Skeleton } from '../ui/skeleton';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { getWasteRequestStepErrors } from '../waste-request-wizard/waste-request-validation';
-import { applyCatalogDefaults } from '../waste-request-wizard/apply-catalog-defaults';
+import {
+    applyCatalogDefaults,
+    readCachedCatalogs,
+    withDerivedDisposalSites,
+} from '../waste-request-wizard/apply-catalog-defaults';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
 type EditStepId = 'requester' | 'documents' | 'wasteDetail' | 'authorizations';
@@ -163,7 +167,13 @@ export function WasteRequestEditForm({
         mutationFn: () =>
             apiClient.patch<WasteRequest>(
                 `/api/waste-requests/${wasteRequestId}`,
-                form,
+                {
+                    ...form,
+                    items: withDerivedDisposalSites(
+                        form.items,
+                        readCachedCatalogs(queryClient, documentNumber, form.items),
+                    ),
+                },
             ),
         onSuccess: async (result) => {
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });

@@ -13,6 +13,7 @@ import { cn } from '../../../lib/utils';
 import type { StepProps } from '../types';
 import type { PickupLocationGuess } from '../PickupLocationMap';
 import { WizardSection } from '../WizardSection';
+import { resolveItemDisposalSiteId } from '../apply-catalog-defaults';
 
 const PickupLocationMap = lazy(() =>
     import('../PickupLocationMap').then((mod) => ({ default: mod.PickupLocationMap })),
@@ -282,10 +283,17 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                                                 <Select
                                                     value={item.treatmentId ?? '__none__'}
                                                     onValueChange={(value) =>
-                                                        setItem(index, {
-                                                            treatmentId: value === '__none__' ? null : value,
-                                                            tariffId: null,
-                                                        })
+                                                        {
+                                                            const treatmentId = value === '__none__' ? null : value;
+                                                            setItem(index, {
+                                                                treatmentId,
+                                                                tariffId: null,
+                                                                disposalSiteId: resolveItemDisposalSiteId(
+                                                                    catalog,
+                                                                    treatmentId,
+                                                                ),
+                                                            });
+                                                        }
                                                     }
                                                     disabled={!item.wasteTypeId || isCatalogLoading}
                                                 >
@@ -313,10 +321,13 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                                                     </SelectContent>
                                                 </Select>
                                             )}
-                                            {item.disposalSiteId && catalog?.disposalSite && (
+                                            {item.treatmentId && catalog && (
                                                 <div className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
                                                     <LandPlot className="size-3 shrink-0" />
-                                                    <span className="truncate">{catalog.disposalSite.name}</span>
+                                                    <span className="truncate">
+                                                        {catalog.treatments.find((t) => t.id === item.treatmentId)
+                                                            ?.disposalSite?.name ?? 'Sin celda configurada'}
+                                                    </span>
                                                 </div>
                                             )}
                                         </TableCell>

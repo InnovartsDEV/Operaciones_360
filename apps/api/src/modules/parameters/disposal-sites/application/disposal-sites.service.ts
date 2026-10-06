@@ -1,19 +1,18 @@
 import {
-  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { ParametersService } from '../../application/parameters.service';
-import { ParameterTypesService } from '../../application/parameter-types.service';
 import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
 } from '../domain/ports/disposal-site.repository.port';
+
+const TREATMENT_LINKS_CONFLICT_MESSAGE =
+  'La celda está asignada a tratamientos activos. Reasígnalos antes de eliminarla o inactivarla.';
 
 @Injectable()
 export class DisposalSitesService {
@@ -21,8 +20,6 @@ export class DisposalSitesService {
     @Inject(DISPOSAL_SITE_REPOSITORY)
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
     private readonly prisma: PrismaService,
-    private readonly parameterTypesService: ParameterTypesService,
-    private readonly parametersService: ParametersService,
   ) {}
 
   async create(organizationId: string, dto: CreateDisposalSite) {
@@ -66,6 +63,9 @@ export class DisposalSitesService {
 
   async update(id: string, organizationId: string, dto: UpdateDisposalSite) {
     await this.findOwned(id, organizationId);
+    if (dto.active === false) {
+      await this.assertNoActiveTreatmentLinks(id);
+    }
     if (dto.code) {
       await this.assertUniqueCode(organizationId, dto.code, id);
     }
@@ -74,11 +74,15 @@ export class DisposalSitesService {
 
   async remove(id: string, organizationId: string) {
     await this.findOwned(id, organizationId);
+    await this.assertNoActiveTreatmentLinks(id);
     return this.disposalSiteRepository.remove(id);
   }
 
   async setActive(id: string, organizationId: string, active: boolean) {
     const site = await this.findOwned(id, organizationId);
+    if (!active) {
+      await this.assertNoActiveTreatmentLinks(id);
+    }
     const updated = await this.disposalSiteRepository.update(id, { active });
 
     if (!active && site.active) {
@@ -96,45 +100,16 @@ export class DisposalSitesService {
     return { site: updated, warning: undefined };
   }
 
-  async listWasteTypes(id: string, organizationId: string) {
+  async findTreatmentLinks(id: string, organizationId: string) {
     await this.findOwned(id, organizationId);
-    return this.disposalSiteRepository.listWasteTypes(id);
+    return this.disposalSiteRepository.findTreatmentLinks(id);
   }
 
-  async assignWasteType(
-    id: string,
-    organizationId: string,
-    wasteTypeId: string,
-  ) {
-    await this.findOwned(id, organizationId);
-    await this.assertValidWasteType(organizationId, wasteTypeId);
-    await this.disposalSiteRepository.assignWasteType(id, wasteTypeId);
-    return this.disposalSiteRepository.listWasteTypes(id);
-  }
-
-  async unassignWasteType(
-    id: string,
-    organizationId: string,
-    wasteTypeId: string,
-  ) {
-    await this.findOwned(id, organizationId);
-    await this.disposalSiteRepository.unassignWasteType(id, wasteTypeId);
-    return this.disposalSiteRepository.listWasteTypes(id);
-  }
-
-  private async assertValidWasteType(
-    organizationId: string,
-    wasteTypeId: string,
-  ) {
-    const types = await this.parameterTypesService.findAll(organizationId);
-    const wasteType = types.find(
-      (t) => t.code === WASTE_REQUEST_CATALOG_CODES.wasteType,
-    );
-    const parameters = wasteType
-      ? await this.parametersService.findAll(organizationId, wasteType.id)
-      : [];
-    if (!parameters.some((p) => p.id === wasteTypeId)) {
-      throw new BadRequestException('Tipo de residuo no válido.');
+  private async assertNoActiveTreatmentLinks(id: string) {
+    const count =
+      await this.disposalSiteRepository.countActiveTreatmentLinks(id);
+    if (count > 0) {
+      throw new ConflictException(TREATMENT_LINKS_CONFLICT_MESSAGE);
     }
   }
 }

@@ -49,6 +49,7 @@ export function ParameterSelect({
 
     return (
         <Popover
+            modal
             open={open}
             onOpenChange={(next) => {
                 setOpen(next);

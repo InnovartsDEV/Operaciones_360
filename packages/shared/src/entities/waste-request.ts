@@ -1,5 +1,5 @@
 import type { SelectableTariff } from './tariff';
-import type { Treatment } from './treatment';
+import type { TreatmentWithDisposalSite } from './treatment';
 
 export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
 
@@ -132,9 +132,8 @@ export type WasteRequestDraftCreated = {
 };
 
 export type WasteTypeCatalog = {
-    treatments: Treatment[];
+    treatments: TreatmentWithDisposalSite[];
     tariffs: SelectableTariff[];
-    disposalSite: { id: string; name: string; code: string } | null;
 };
 
 export type WasteRequestReportsSummary = {

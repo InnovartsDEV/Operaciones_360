@@ -8,7 +8,7 @@ import {
     type DisposalTripEntry,
     type DisposalTripStatus,
     type Scale,
-    type TreatmentWithWasteTypeIds,
+    type TreatmentWithWasteTypes,
     type WeighingTripDetail,
 } from '@repo/shared';
 import { AlertCircle, AlertTriangle, Eye, LogIn, LogOut, MoreHorizontal, Search, Truck } from 'lucide-react';
@@ -129,7 +129,7 @@ export function WeighingTab() {
     const { data: origins } = useParametersForType(DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE);
     const { data: treatments } = useQuery({
         queryKey: treatmentsQueryKey,
-        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
         staleTime: STALE.reference,
     });
     const originNameById = useMemo(

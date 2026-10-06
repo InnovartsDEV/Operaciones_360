@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useMutation, useQueries } from '@tanstack/react-query';
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
     RUT_DOCUMENT_CODE,
@@ -26,7 +26,11 @@ import { FormTemplatesPanel } from './FormTemplatesPanel';
 import { useWasteRequestWizard, emptyWasteRequestForm } from './useWasteRequestWizard';
 import { useWasteRequestPrecheck } from './useWasteRequestPrecheck';
 import { useWasteRequestDraft } from './useWasteRequestDraft';
-import { applyCatalogDefaults } from './apply-catalog-defaults';
+import {
+    applyCatalogDefaults,
+    readCachedCatalogs,
+    withDerivedDisposalSites,
+} from './apply-catalog-defaults';
 import type { Catalogs, WizardStepId, WizardTransport } from './types';
 
 const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
@@ -78,6 +82,7 @@ export function WasteRequestWizard({
         precheck.isChecking,
     );
 
+    const queryClient = useQueryClient();
     const [showValidation, setShowValidation] = useState(false);
 
     const requestedWasteTypeIds = useMemo(
@@ -150,10 +155,19 @@ export function WasteRequestWizard({
     const submit = useMutation({
         mutationFn: () => {
             if (!draft.draft) throw new Error('Borrador no listo.');
-            return transport.onSubmit(form, {
-                draftId: draft.draft.id,
-                token: draft.draft.token,
-            });
+            return transport.onSubmit(
+                {
+                    ...form,
+                    items: withDerivedDisposalSites(
+                        form.items,
+                        readCachedCatalogs(queryClient, documentNumber, form.items),
+                    ),
+                },
+                {
+                    draftId: draft.draft.id,
+                    token: draft.draft.token,
+                },
+            );
         },
         onSuccess: (result) => {
             setCreatedRequest(result);

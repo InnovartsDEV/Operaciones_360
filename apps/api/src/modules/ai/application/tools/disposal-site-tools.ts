@@ -47,7 +47,7 @@ export class DisposalSiteTools implements AiToolCollection {
     {
       name: 'detalle_parque_disposicion',
       description:
-        'Busca un parque de disposición por id, código o nombre y devuelve todos sus datos junto con los tipos de residuo que acepta. Devuelve null si no existe.',
+        'Busca un parque de disposición por id, código o nombre y devuelve todos sus datos junto con los pares residuo-tratamiento que se disponen en él. Devuelve null si no existe.',
       parameters: {
         type: 'object',
         properties: {
@@ -74,10 +74,11 @@ export class DisposalSiteTools implements AiToolCollection {
                 : false,
         );
         if (!site) return null;
-        const wasteTypes = await this.disposalSitesService.listWasteTypes(
-          site.id,
-          ctx.organizationId,
-        );
+        const treatmentLinks =
+          await this.disposalSitesService.findTreatmentLinks(
+            site.id,
+            ctx.organizationId,
+          );
         return {
           id: site.id,
           codigo: site.code,
@@ -88,14 +89,14 @@ export class DisposalSiteTools implements AiToolCollection {
           latitud: site.lat,
           longitud: site.lng,
           activo: site.active,
-          tiposResiduo: wasteTypes,
+          tratamientos: treatmentLinks,
         };
       },
     },
     {
-      name: 'listar_tipos_residuo_parque',
+      name: 'listar_tratamientos_parque',
       description:
-        'Lista los tipos de residuo que acepta un parque de disposición concreto.',
+        'Lista los pares residuo-tratamiento cuya disposición final se realiza en una celda o parque de disposición concreto (solo lectura). La celda se define al configurar cada tratamiento.',
       parameters: {
         type: 'object',
         properties: {
@@ -105,7 +106,7 @@ export class DisposalSiteTools implements AiToolCollection {
         additionalProperties: false,
       },
       execute: (args: { parqueId: string }, ctx) =>
-        this.disposalSitesService.listWasteTypes(
+        this.disposalSitesService.findTreatmentLinks(
           args.parqueId,
           ctx.organizationId,
         ),
@@ -252,66 +253,6 @@ export class DisposalSiteTools implements AiToolCollection {
           args.id,
           ctx.organizationId,
           args.activo,
-        );
-      },
-    },
-    {
-      name: 'asignar_tipo_residuo_parque',
-      description:
-        'Asigna un tipo de residuo a un parque de disposición para que pueda recibirlo. Requiere el permiso disposalSite:assignWasteType. Usa listar_parametros para obtener los ids de tipos de residuo.',
-      parameters: {
-        type: 'object',
-        properties: {
-          parqueId: { type: 'string', description: 'Id del parque' },
-          tipoResiduoId: {
-            type: 'string',
-            description: 'Id del parámetro de tipo de residuo',
-          },
-        },
-        required: ['parqueId', 'tipoResiduoId'],
-        additionalProperties: false,
-      },
-      execute: async (
-        args: { parqueId: string; tipoResiduoId: string },
-        ctx,
-      ) => {
-        await this.permissionGate.require(ctx.headers, {
-          disposalSite: ['assignWasteType'],
-        });
-        return this.disposalSitesService.assignWasteType(
-          args.parqueId,
-          ctx.organizationId,
-          args.tipoResiduoId,
-        );
-      },
-    },
-    {
-      name: 'desasignar_tipo_residuo_parque',
-      description:
-        'Quita un tipo de residuo de un parque de disposición. Requiere el permiso disposalSite:assignWasteType.',
-      parameters: {
-        type: 'object',
-        properties: {
-          parqueId: { type: 'string', description: 'Id del parque' },
-          tipoResiduoId: {
-            type: 'string',
-            description: 'Id del parámetro de tipo de residuo',
-          },
-        },
-        required: ['parqueId', 'tipoResiduoId'],
-        additionalProperties: false,
-      },
-      execute: async (
-        args: { parqueId: string; tipoResiduoId: string },
-        ctx,
-      ) => {
-        await this.permissionGate.require(ctx.headers, {
-          disposalSite: ['assignWasteType'],
-        });
-        return this.disposalSitesService.unassignWasteType(
-          args.parqueId,
-          ctx.organizationId,
-          args.tipoResiduoId,
         );
       },
     },
