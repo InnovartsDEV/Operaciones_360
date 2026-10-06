@@ -65,6 +65,16 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
     return row ? toVehicle(row) : null;
   }
 
+  async findByPlate(
+    organizationId: string,
+    plate: string,
+  ): Promise<Vehicle | null> {
+    const row = await this.prisma.vehicle.findFirst({
+      where: { organizationId, plate, deletedAt: null },
+    });
+    return row ? toVehicle(row) : null;
+  }
+
   async update(id: string, dto: UpdateVehicle): Promise<Vehicle> {
     const row = await this.prisma.vehicle.update({
       where: { id },

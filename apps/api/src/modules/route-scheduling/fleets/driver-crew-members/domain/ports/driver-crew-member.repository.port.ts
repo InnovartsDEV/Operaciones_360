@@ -15,6 +15,10 @@ export interface DriverCrewMemberRepositoryPort {
   ): Promise<DriverCrewMember>;
   findAll(organizationId: string): Promise<DriverCrewMember[]>;
   findById(id: string): Promise<DriverCrewMember | null>;
+  findByDocument(
+    organizationId: string,
+    documentNumber: string,
+  ): Promise<DriverCrewMember | null>;
   update(id: string, dto: UpdateDriverCrewMember): Promise<DriverCrewMember>;
   remove(id: string): Promise<void>;
 }

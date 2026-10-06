@@ -63,3 +63,11 @@ export function isValidClientDocument(raw: string): boolean {
     if (!value) return false;
     return isValidNit(value) || isValidCedula(value);
 }
+
+export function normalizeTypedDocumentNumber(
+    typeDocument: string | null | undefined,
+    numberDocument: string,
+): string {
+    const trimmed = numberDocument.trim();
+    return typeDocument === 'PASAPORTE' ? trimmed.toUpperCase() : trimmed;
+}

@@ -38,6 +38,7 @@ export { ScheduledServiceResultForm } from './components/ScheduledServiceResultF
 export { FixedRouteCard } from './components/FixedRouteCard';
 export { ScheduleRowActions } from './components/ScheduleRowActions';
 export { ServiceTypeBadge } from './components/ServiceTypeBadge';
+export { VehicleDocsBadge } from './components/VehicleDocsBadge';
 export { SchedulePriorityDialog } from './components/SchedulePriorityDialog';
 export { ScheduleServiceDetailDialog } from './components/ScheduleServiceDetailDialog';
 export { SCHEDULE_PAGE_SIZES } from './lib/schedule-filters';

@@ -42,6 +42,17 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
     });
   }
 
+  findByDocument(
+    organizationId: string,
+    typeDocument: string,
+    numberDocument: string,
+  ): Promise<Driver | null> {
+    return this.prisma.drivers.findFirst({
+      where: { organizationId, typeDocument, numberDocument, deletedAt: null },
+      include: CREW_INCLUDE,
+    });
+  }
+
   update(id: string, dto: UpdateDriver): Promise<Driver> {
     return this.prisma.drivers.update({
       where: { id },

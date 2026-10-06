@@ -61,6 +61,32 @@ export const VEHICLE_DOCUMENT_STATUS_CLASS: Record<VehicleDocumentStatus, string
     SIN_DOCUMENTO: 'border-transparent bg-muted text-muted-foreground',
 };
 
+export type VehicleDocumentTrafficLevel = 'green' | 'yellow' | 'red';
+
+export const VEHICLE_DOCUMENT_TRAFFIC_CLASS: Record<VehicleDocumentTrafficLevel, string> = {
+    green: VEHICLE_DOCUMENT_STATUS_CLASS.VIGENTE,
+    yellow: VEHICLE_DOCUMENT_STATUS_CLASS.POR_VENCER,
+    red: VEHICLE_DOCUMENT_STATUS_CLASS.VENCIDO,
+};
+
+export const VEHICLE_DOCUMENT_TRAFFIC_DOT_CLASS: Record<VehicleDocumentTrafficLevel, string> = {
+    green: 'bg-green-500',
+    yellow: 'bg-amber-500',
+    red: 'bg-red-500',
+};
+
+export function summarizeVehicleDocumentsTraffic(documents: VehicleDocumentView[] | undefined): {
+    level: VehicleDocumentTrafficLevel;
+    label: string;
+} {
+    const list = documents ?? [];
+    if (list.some((d) => d.status === 'VENCIDO')) return { level: 'red', label: 'doc: expirados' };
+    if (list.length === 0 || list.some((d) => d.status === 'SIN_DOCUMENTO')) {
+        return { level: 'yellow', label: 'doc: faltan documentos' };
+    }
+    return { level: 'green', label: 'doc: al día' };
+}
+
 const STATUS_SEVERITY: Record<VehicleDocumentStatus, number> = {
     VIGENTE: 0,
     POR_VENCER: 1,

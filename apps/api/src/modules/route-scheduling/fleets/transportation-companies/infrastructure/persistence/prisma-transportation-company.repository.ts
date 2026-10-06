@@ -49,6 +49,22 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
     }) as unknown as Promise<TransportationCompany | null>;
   }
 
+  findByDocument(
+    organizationId: string,
+    typeDocument: string,
+    numberDocument: string,
+  ): Promise<TransportationCompany | null> {
+    return this.prisma.transportationCompany.findFirst({
+      where: {
+        organizationId,
+        typeDocument: typeDocument as TransportationCompany['typeDocument'],
+        numberDocument,
+        deletedAt: null,
+      },
+      include,
+    }) as unknown as Promise<TransportationCompany | null>;
+  }
+
   update(
     id: string,
     dto: UpdateTransportationCompany,

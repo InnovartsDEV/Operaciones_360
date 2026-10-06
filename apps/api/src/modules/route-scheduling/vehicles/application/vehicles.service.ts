@@ -1,5 +1,16 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { CreateVehicle, UpdateVehicle } from '@repo/shared';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  normalizePlate,
+  type CreateVehicle,
+  type UpdateVehicle,
+} from '@repo/shared';
+import { isUniqueViolation } from '../../domain/unique-violation';
 import {
   VEHICLE_REPOSITORY,
   type VehicleRepositoryPort,
@@ -12,8 +23,51 @@ export class VehiclesService {
     private readonly vehicleRepository: VehicleRepositoryPort,
   ) {}
 
-  create(organizationId: string, dto: CreateVehicle) {
-    return this.vehicleRepository.create(organizationId, dto);
+  private duplicatePlateMessage(plate: string) {
+    return `Ya existe un vehículo con la placa "${plate}".`;
+  }
+
+  private requirePlate(rawPlate: string) {
+    const plate = normalizePlate(rawPlate);
+    if (!plate) {
+      throw new BadRequestException('La placa es obligatoria.');
+    }
+    return plate;
+  }
+
+  private async assertUniquePlate(
+    organizationId: string,
+    plate: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.vehicleRepository.findByPlate(
+      organizationId,
+      plate,
+    );
+    if (existing && existing.id !== excludeId) {
+      const suffix = existing.isActive
+        ? ''
+        : ' Está inactivo; reactívalo en lugar de crear uno nuevo.';
+      throw new ConflictException(
+        `${this.duplicatePlateMessage(plate)}${suffix}`,
+      );
+    }
+  }
+
+  async create(organizationId: string, dto: CreateVehicle) {
+    const plate = this.requirePlate(dto.plate);
+    await this.assertUniquePlate(organizationId, plate);
+    try {
+      return await this.vehicleRepository.create(organizationId, {
+        ...dto,
+        plate,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(this.duplicatePlateMessage(plate));
+      }
+      throw error;
+    }
   }
 
   findAll(organizationId: string) {
@@ -35,8 +89,22 @@ export class VehiclesService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateVehicle) {
-    await this.findOwned(id, organizationId);
-    return this.vehicleRepository.update(id, dto);
+    const current = await this.findOwned(id, organizationId);
+    if (dto.plate === undefined) {
+      return this.vehicleRepository.update(id, dto);
+    }
+    const plate = this.requirePlate(dto.plate);
+    if (plate !== normalizePlate(current.plate)) {
+      await this.assertUniquePlate(organizationId, plate, id);
+    }
+    try {
+      return await this.vehicleRepository.update(id, { ...dto, plate });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(this.duplicatePlateMessage(plate));
+      }
+      throw error;
+    }
   }
 
   async remove(id: string, organizationId: string) {

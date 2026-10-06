@@ -42,11 +42,6 @@ export function CrewEditor({
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.driverCrewMembers() });
         },
-        onError: (error) => {
-            toast.warning(
-                (error as ApiError).message ?? 'No se pudo registrar el tripulante en el catálogo de conductores.',
-            );
-        },
     });
 
     function removeMember(index: number) {
@@ -65,7 +60,15 @@ export function CrewEditor({
 
         const alreadyInCatalog = (catalog ?? []).some((m) => m.documentNumber === documentNumber);
         if (!alreadyInCatalog) {
-            await createCatalogMember.mutateAsync({ name, documentNumber, role, email, driverId: null }).catch(() => {});
+            try {
+                await createCatalogMember.mutateAsync({ name, documentNumber, role, email, driverId: null });
+            } catch (error) {
+                if (!(error instanceof ApiError && error.statusCode === 409)) {
+                    toast.error(
+                        (error as ApiError).message ?? 'No se pudo registrar el tripulante en el catálogo de conductores.',
+                    );
+                }
+            }
         }
     }
 

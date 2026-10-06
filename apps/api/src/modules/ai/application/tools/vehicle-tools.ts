@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { normalizePlate } from '@repo/shared';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
 import { VehiclesService } from '../../../route-scheduling/vehicles/application/vehicles.service';
 import { PermissionGate } from './permission-gate';
@@ -59,7 +60,7 @@ export class VehicleTools implements AiToolCollection {
           args.id
             ? v.id === args.id
             : args.placa
-              ? v.plate.toLowerCase() === args.placa.toLowerCase()
+              ? normalizePlate(v.plate) === normalizePlate(args.placa)
               : false,
         );
         if (!vehicle) return null;

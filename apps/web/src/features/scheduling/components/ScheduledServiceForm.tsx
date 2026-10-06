@@ -20,6 +20,7 @@ import { schedulingKeys } from '../api/query-keys';
 import { useActiveVehicles, useDrivers, useVehicleAssignments } from '../api/hooks';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
+import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
 
 type ClientsResponse = { items: Client[]; total: number };
@@ -149,8 +150,13 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                         <SelectContent>
                             {activeVehicles?.map((v) => (
                                 <SelectItem key={v.id} value={v.id}>
-                                    {v.plate}
-                                    {v.name ? ` — ${v.name}` : ''}
+                                    <span className="flex items-center gap-2">
+                                        <span>
+                                            {v.plate}
+                                            {v.name ? ` — ${v.name}` : ''}
+                                        </span>
+                                        <VehicleDocsBadge documents={v.documents} />
+                                    </span>
                                 </SelectItem>
                             ))}
                         </SelectContent>

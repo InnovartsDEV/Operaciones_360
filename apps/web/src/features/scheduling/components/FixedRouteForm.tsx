@@ -28,6 +28,7 @@ import { useDrivers, useVehicles } from '../api/hooks';
 import { useClientReference } from '../integration/client-reference';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
+import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 
@@ -303,8 +304,13 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                     ?.filter((vehicle) => vehicle.isActive)
                                     .map((vehicle) => (
                                         <SelectItem key={vehicle.id} value={vehicle.id}>
-                                            {vehicle.plate}
-                                            {vehicle.name ? ` — ${vehicle.name}` : ''}
+                                            <span className="flex items-center gap-2">
+                                                <span>
+                                                    {vehicle.plate}
+                                                    {vehicle.name ? ` — ${vehicle.name}` : ''}
+                                                </span>
+                                                <VehicleDocsBadge documents={vehicle.documents} />
+                                            </span>
                                         </SelectItem>
                                     ))}
                             </SelectContent>
