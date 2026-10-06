@@ -1,14 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
 import { ScalesService } from '../../../parameters/scales/application/scales.service';
-import { DisposalSitesService } from '../../../parameters/disposal-sites/application/disposal-sites.service';
 import { PermissionGate } from './permission-gate';
 
 @Injectable()
 export class ScaleTools implements AiToolCollection {
   constructor(
     private readonly scalesService: ScalesService,
-    private readonly disposalSitesService: DisposalSitesService,
     private readonly permissionGate: PermissionGate,
   ) {}
 
@@ -16,7 +14,7 @@ export class ScaleTools implements AiToolCollection {
     {
       name: 'listar_basculas',
       description:
-        'Lista las básculas de la organización activa con su código, nombre, capacidad máxima, el parque de disposición al que pertenecen y si están activas. Parámetros opcionales: activasSolo (boolean) y parqueId para filtrar por parque de disposición.',
+        'Lista las básculas de la organización activa con su código, nombre, capacidad máxima y si están activas. Parámetro opcional: activasSolo (boolean).',
       parameters: {
         type: 'object',
         properties: {
@@ -24,32 +22,18 @@ export class ScaleTools implements AiToolCollection {
             type: 'boolean',
             description: 'Si true, devuelve solo básculas activas',
           },
-          parqueId: {
-            type: 'string',
-            description: 'Filtrar por id del parque de disposición',
-          },
         },
         additionalProperties: false,
       },
-      execute: async (
-        args: { activasSolo?: boolean; parqueId?: string },
-        ctx,
-      ) => {
-        const [scales, sites] = await Promise.all([
-          this.scalesService.findAll(ctx.organizationId),
-          this.disposalSitesService.findAll(ctx.organizationId),
-        ]);
-        const siteById = new Map(sites.map((s) => [s.id, s]));
+      execute: async (args: { activasSolo?: boolean }, ctx) => {
+        const scales = await this.scalesService.findAll(ctx.organizationId);
         return scales
           .filter((s) => !args.activasSolo || s.active)
-          .filter((s) => !args.parqueId || s.disposalSiteId === args.parqueId)
           .map((s) => ({
             id: s.id,
             codigo: s.code,
             nombre: s.name,
             capacidadMaxima: s.maxCapacity,
-            parqueId: s.disposalSiteId,
-            parqueNombre: siteById.get(s.disposalSiteId)?.name ?? null,
             activa: s.active,
           }));
       },
@@ -82,17 +66,11 @@ export class ScaleTools implements AiToolCollection {
                 : false,
         );
         if (!scale) return null;
-        const sites = await this.disposalSitesService.findAll(
-          ctx.organizationId,
-        );
         return {
           id: scale.id,
           codigo: scale.code,
           nombre: scale.name,
           capacidadMaxima: scale.maxCapacity,
-          parqueId: scale.disposalSiteId,
-          parqueNombre:
-            sites.find((s) => s.id === scale.disposalSiteId)?.name ?? null,
           activa: scale.active,
         };
       },
@@ -100,30 +78,25 @@ export class ScaleTools implements AiToolCollection {
     {
       name: 'crear_bascula',
       description:
-        'Crea una báscula nueva asociada a un parque de disposición. Requiere el permiso scale:create. El código debe ser único y el parque debe estar activo.',
+        'Crea una báscula nueva. Requiere el permiso scale:create. El código debe ser único.',
       parameters: {
         type: 'object',
         properties: {
           codigo: { type: 'string', description: 'Código único de la báscula' },
           nombre: { type: 'string', description: 'Nombre de la báscula' },
-          parqueId: {
-            type: 'string',
-            description: 'Id del parque de disposición al que pertenece',
-          },
           capacidadMaxima: {
             type: 'number',
             description: 'Capacidad máxima en kilogramos, opcional',
           },
           activa: { type: 'boolean', description: 'Si la báscula nace activa' },
         },
-        required: ['codigo', 'nombre', 'parqueId'],
+        required: ['codigo', 'nombre'],
         additionalProperties: false,
       },
       execute: async (
         args: {
           codigo: string;
           nombre: string;
-          parqueId: string;
           capacidadMaxima?: number;
           activa?: boolean;
         },
@@ -133,7 +106,6 @@ export class ScaleTools implements AiToolCollection {
         return this.scalesService.create(ctx.organizationId, {
           code: args.codigo,
           name: args.nombre,
-          disposalSiteId: args.parqueId,
           maxCapacity: args.capacidadMaxima ?? null,
           active: args.activa ?? true,
         });
@@ -149,10 +121,6 @@ export class ScaleTools implements AiToolCollection {
           id: { type: 'string', description: 'Id de la báscula a actualizar' },
           codigo: { type: 'string', description: 'Nuevo código' },
           nombre: { type: 'string', description: 'Nuevo nombre' },
-          parqueId: {
-            type: 'string',
-            description: 'Nuevo parque de disposición',
-          },
           capacidadMaxima: {
             type: 'number',
             description: 'Nueva capacidad máxima',
@@ -166,7 +134,6 @@ export class ScaleTools implements AiToolCollection {
           id: string;
           codigo?: string;
           nombre?: string;
-          parqueId?: string;
           capacidadMaxima?: number;
         },
         ctx,
@@ -175,7 +142,6 @@ export class ScaleTools implements AiToolCollection {
         return this.scalesService.update(args.id, ctx.organizationId, {
           ...(args.codigo !== undefined && { code: args.codigo }),
           ...(args.nombre !== undefined && { name: args.nombre }),
-          ...(args.parqueId !== undefined && { disposalSiteId: args.parqueId }),
           ...(args.capacidadMaxima !== undefined && {
             maxCapacity: args.capacidadMaxima,
           }),

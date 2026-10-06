@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DisposalSite, FixedRoute, Scale } from '@repo/shared';
+import type { DisposalSite, FixedRoute } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -11,7 +11,6 @@ import { AppLayout } from '../components/AppLayout';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { DisposalSiteTreatmentsDialog } from '../components/forms/DisposalSiteTreatmentsDialog';
 import { schedulingKeys } from '../features/scheduling';
-import { scalesQueryKey } from '../components/forms/ScaleForm';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -57,11 +56,6 @@ function DisposalSitesPage() {
         queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
     });
 
-    const { data: scales } = useQuery({
-        queryKey: scalesQueryKey,
-        queryFn: () => apiClient.get<Scale[]>('/api/scales'),
-    });
-
     const { data: fixedRoutes } = useQuery({
         queryKey: schedulingKeys.fixedRoutes(),
         queryFn: () => apiClient.get<FixedRoute[]>('/api/fixed-routes'),
@@ -70,16 +64,6 @@ function DisposalSitesPage() {
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [deleteTarget, setDeleteTarget] = useState<DisposalSite | null>(null);
     const [treatmentsTarget, setTreatmentsTarget] = useState<DisposalSite | null>(null);
-
-    const scalesBySite = useMemo(() => {
-        const map = new Map<string, Scale[]>();
-        for (const scale of scales ?? []) {
-            const list = map.get(scale.disposalSiteId) ?? [];
-            list.push(scale);
-            map.set(scale.disposalSiteId, list);
-        }
-        return map;
-    }, [scales]);
 
     const routesBySite = useMemo(() => {
         const map = new Map<string, FixedRoute[]>();
@@ -97,9 +81,8 @@ function DisposalSitesPage() {
         return [
             { value: sites.length, label: 'Sitios totales' },
             { value: sites.filter((s) => s.active).length, label: 'Activos' },
-            { value: scalesBySite.size, label: 'Con básculas asignadas' },
         ];
-    }, [sites, scalesBySite]);
+    }, [sites]);
 
     const remove = useMutation({
         mutationFn: (id: string) => apiClient.delete<DisposalSite>(`/api/disposal-sites/${id}`),
@@ -116,12 +99,9 @@ function DisposalSitesPage() {
 
     const toggleActive = useMutation({
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
-            apiClient.patchWithMeta<DisposalSite>(`/api/disposal-sites/${id}/active`, { active }),
-        onSuccess: async ({ meta }) => {
+            apiClient.patch<DisposalSite>(`/api/disposal-sites/${id}/active`, { active }),
+        onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: disposalSitesQueryKey });
-            if (meta?.warning) {
-                toast.warning(meta.warning);
-            }
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
@@ -287,7 +267,6 @@ function DisposalSitesPage() {
 
                 <TabsContent value="cards" className="flex flex-wrap gap-3">
                     {sites.map((site) => {
-                        const siteScales = scalesBySite.get(site.id) ?? [];
                         const siteRoutes = routesBySite.get(site.id) ?? [];
                         return (
                             <Card key={site.id} size="sm" className="w-full sm:w-72">
@@ -306,9 +285,6 @@ function DisposalSitesPage() {
                                 </CardHeader>
                                 <CardContent className="flex flex-col gap-2">
                                     <div className="flex flex-wrap gap-1.5">
-                                        <Badge variant="outline">
-                                            {siteScales.length} {siteScales.length === 1 ? 'báscula' : 'básculas'}
-                                        </Badge>
                                         <Badge variant="outline">
                                             {siteRoutes.length} {siteRoutes.length === 1 ? 'ruta' : 'rutas'}
                                         </Badge>
@@ -329,10 +305,7 @@ function DisposalSitesPage() {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Eliminar {deleteTarget?.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Esta acción no se puede deshacer. Las básculas asignadas a este sitio quedarán
-                            apuntando a un sitio eliminado.
-                        </AlertDialogDescription>
+                        <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>

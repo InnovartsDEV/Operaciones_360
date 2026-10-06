@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Scale, DisposalSite } from '@repo/shared';
+import type { Scale } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -9,7 +9,6 @@ import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { ScaleForm, scalesQueryKey } from '../components/forms/ScaleForm';
-import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { StatStrip } from '../components/StatStrip';
 import { WeighingTab } from '../components/WeighingTab';
 import { Button } from '../components/ui/button';
@@ -18,7 +17,6 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
@@ -69,13 +67,6 @@ function ScalesPage() {
         queryFn: () => apiClient.get<Scale[]>('/api/scales'),
     });
 
-    const { data: disposalSites } = useQuery({
-        queryKey: disposalSitesQueryKey,
-        queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
-    });
-
-    const siteNameById = new Map((disposalSites ?? []).map((site) => [site.id, site.name]));
-
     const [editingScale, setEditingScale] = useState<Scale | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Scale | null>(null);
@@ -85,22 +76,8 @@ function ScalesPage() {
         return [
             { value: scales.length, label: 'Básculas totales' },
             { value: scales.filter((s) => s.active).length, label: 'Activas' },
-            { value: new Set(scales.map((s) => s.disposalSiteId)).size, label: 'Sitios de disposición' },
         ];
     }, [scales]);
-
-    const scalesBySite = useMemo(() => {
-        if (!scales) return [];
-        const bySite = new Map<string, Scale[]>();
-        for (const scale of scales) {
-            const list = bySite.get(scale.disposalSiteId) ?? [];
-            list.push(scale);
-            bySite.set(scale.disposalSiteId, list);
-        }
-        return (disposalSites ?? [])
-            .filter((site) => bySite.has(site.id))
-            .map((site) => ({ site, scales: bySite.get(site.id)! }));
-    }, [scales, disposalSites]);
 
     function startCreate() {
         setEditingScale(null);
@@ -201,8 +178,6 @@ function ScalesPage() {
                             isPending={isPending}
                             error={error}
                             stats={stats}
-                            scalesBySite={scalesBySite}
-                            siteNameById={siteNameById}
                             renderScaleStatus={renderScaleStatus}
                             renderScaleActions={renderScaleActions}
                         />
@@ -235,8 +210,6 @@ function ScalesPage() {
                         isPending={isPending}
                         error={error}
                         stats={stats}
-                        scalesBySite={scalesBySite}
-                        siteNameById={siteNameById}
                         renderScaleStatus={renderScaleStatus}
                         renderScaleActions={renderScaleActions}
                     />
@@ -247,7 +220,6 @@ function ScalesPage() {
                 <ResponsiveDialogContent size="form">
                     <ScaleForm
                         scale={editingScale ?? undefined}
-                        disposalSites={disposalSites}
                         onDone={() => setShowForm(false)}
                     />
                 </ResponsiveDialogContent>
@@ -281,8 +253,6 @@ type ScalesContentProps = {
     isPending: boolean;
     error: Error | null;
     stats: { value: string | number; label: string }[] | null;
-    scalesBySite: { site: DisposalSite; scales: Scale[] }[];
-    siteNameById: Map<string, string>;
     renderScaleStatus: (scale: Scale) => React.ReactNode;
     renderScaleActions: (scale: Scale) => React.ReactNode;
 };
@@ -292,8 +262,6 @@ function ScalesContent({
     isPending,
     error,
     stats,
-    scalesBySite,
-    siteNameById,
     renderScaleStatus,
     renderScaleActions,
 }: ScalesContentProps) {
@@ -344,7 +312,6 @@ function ScalesContent({
                                     subtitle={<span className="font-mono text-xs">{scale.code}</span>}
                                     badge={renderScaleStatus(scale)}
                                     fields={[
-                                        { label: 'Sitio', value: siteNameById.get(scale.disposalSiteId) ?? '—' },
                                         { label: 'Capacidad máx.', value: scale.maxCapacity ?? '—' },
                                     ]}
                                     actions={renderScaleActions(scale)}
@@ -357,7 +324,6 @@ function ScalesContent({
                                     <TableRow>
                                         <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
-                                        <TableHead>Sitio</TableHead>
                                         <TableHead>Capacidad máx.</TableHead>
                                         <TableHead>Estado</TableHead>
                                         <TableHead className="text-right">Acciones</TableHead>
@@ -368,9 +334,6 @@ function ScalesContent({
                                         <MotionTableRow variants={rowFade} key={scale.id}>
                                             <TableCell className="font-mono text-xs">{scale.code}</TableCell>
                                             <TableCell>{scale.name}</TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {siteNameById.get(scale.disposalSiteId) ?? '—'}
-                                            </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {scale.maxCapacity ?? '—'}
                                             </TableCell>
@@ -383,39 +346,20 @@ function ScalesContent({
                         </DesktopOnly>
                     </TabsContent>
 
-                    <TabsContent value="cards" className="flex flex-col gap-3">
-                        {scalesBySite.map(({ site, scales: siteScales }) => (
-                            <Card key={site.id} size="sm">
-                                <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                                    <div className="min-w-0">
-                                        <CardTitle className="truncate">{site.name}</CardTitle>
-                                        {site.address && (
-                                            <CardDescription className="truncate">{site.address}</CardDescription>
-                                        )}
-                                    </div>
-                                    <Badge variant="outline" className="shrink-0">
-                                        {siteScales.length} {siteScales.length === 1 ? 'báscula' : 'básculas'}
+                    <TabsContent value="cards" className="flex flex-wrap gap-3">
+                        {scales.map((scale) => (
+                            <div key={scale.id} className="w-52 rounded-lg border border-border p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="truncate text-sm font-medium text-foreground">{scale.name}</span>
+                                    <Badge variant={scale.active ? 'default' : 'outline'}>
+                                        {scale.active ? 'Activa' : 'Inactiva'}
                                     </Badge>
-                                </CardHeader>
-                                <CardContent className="flex flex-wrap gap-2">
-                                    {siteScales.map((scale) => (
-                                        <div key={scale.id} className="w-52 rounded-lg border border-border p-3">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="truncate text-sm font-medium text-foreground">
-                                                    {scale.name}
-                                                </span>
-                                                <Badge variant={scale.active ? 'default' : 'outline'}>
-                                                    {scale.active ? 'Activa' : 'Inactiva'}
-                                                </Badge>
-                                            </div>
-                                            <p className="mt-1 font-mono text-xs text-muted-foreground">{scale.code}</p>
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                Capacidad máx. {scale.maxCapacity ?? '—'}
-                                            </p>
-                                        </div>
-                                    ))}
-                                </CardContent>
-                            </Card>
+                                </div>
+                                <p className="mt-1 font-mono text-xs text-muted-foreground">{scale.code}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                    Capacidad máx. {scale.maxCapacity ?? '—'}
+                                </p>
+                            </div>
                         ))}
                     </TabsContent>
                 </>

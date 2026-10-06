@@ -31,6 +31,7 @@ export class TreatmentCatalogAdapter implements WasteTreatmentCatalogPort {
           treatments.map((treatment) => ({
             id: treatment.id,
             name: treatment.name,
+            disposalSite: treatment.disposalSite,
           })),
         ] as const;
       }),

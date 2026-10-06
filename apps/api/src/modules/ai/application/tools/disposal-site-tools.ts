@@ -232,7 +232,7 @@ export class DisposalSiteTools implements AiToolCollection {
     {
       name: 'cambiar_estado_parque_disposicion',
       description:
-        'Activa o desactiva un parque de disposición. Requiere el permiso disposalSite:toggleActive. Si al desactivarlo quedan básculas activas asociadas, la respuesta incluye una advertencia que debes transmitir al usuario.',
+        'Activa o desactiva un parque de disposición. Requiere el permiso disposalSite:toggleActive.',
       parameters: {
         type: 'object',
         properties: {

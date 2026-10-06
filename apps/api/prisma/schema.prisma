@@ -348,11 +348,10 @@ model DisposalSite {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  scales              Scale[]
   treatmentWasteTypes TratamientoTipoResiduo[]
   wasteRequests       WasteRequestItem[]
   fixedRoutes         FixedRoute[]
-  disposalTrips       DisposalTrip[]
+  disposalTripEntries DisposalTripEntry[]
 
   @@index([organizationId])
   @@map("disposal_sites")
@@ -369,14 +368,10 @@ model Scale {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  disposalSiteId String       @map("disposal_site_id") @db.Uuid
-  disposalSite   DisposalSite @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
   entryDisposalTrips DisposalTrip[] @relation("DisposalTripEntryScale")
   exitDisposalTrips  DisposalTrip[] @relation("DisposalTripExitScale")
 
   @@index([organizationId])
-  @@index([disposalSiteId])
   @@map("scales")
 }
 
@@ -1160,8 +1155,6 @@ model DisposalTrip {
   plate               String             @map("plate")
   driverId            String?            @map("driver_id") @db.Uuid
   driver              Drivers?           @relation(fields: [driverId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  disposalSiteId      String?            @map("disposal_site_id") @db.Uuid
-  disposalSite        DisposalSite?      @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   serviceDate         DateTime           @map("service_date") @db.Date
   tripNumber          Int                @map("trip_number")
   status              DisposalTripStatus @default(PENDIENTE_INGRESO) @map("status")
@@ -1190,7 +1183,6 @@ model DisposalTrip {
   @@index([organizationId, status])
   @@index([vehicleId])
   @@index([driverId])
-  @@index([disposalSiteId])
   @@map("disposal_trips")
 }
 
@@ -1207,12 +1199,15 @@ model DisposalTripEntry {
   wasteTypeId        String           @map("waste_type_id")
   originId           String           @map("origin_id")
   treatmentId        String           @map("treatment_id")
+  disposalSiteId     String?          @map("disposal_site_id") @db.Uuid
+  disposalSite       DisposalSite?    @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   manifestNumber     String?          @map("manifest_number")
   createdAt          DateTime         @default(now()) @map("created_at")
 
   @@unique([scheduledServiceId, wasteTypeId])
   @@index([tripId])
   @@index([organizationId])
+  @@index([disposalSiteId])
   @@map("disposal_trip_entries")
 }
 

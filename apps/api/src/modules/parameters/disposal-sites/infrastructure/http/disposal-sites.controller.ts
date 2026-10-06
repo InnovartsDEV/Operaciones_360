@@ -14,7 +14,6 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
-import { ApiResponseDto } from '../../../../../common/res/response';
 import { DisposalSitesService } from '../../application/disposal-sites.service';
 import { CreateDisposalSiteDto } from './dto/create-disposal-site.dto';
 import { UpdateDisposalSiteDto } from './dto/update-disposal-site.dto';
@@ -91,14 +90,10 @@ export class DisposalSitesController {
     @Param('id') id: string,
     @Body() dto: SetDisposalSiteActiveDto,
   ) {
-    const { site, warning } = await this.disposalSitesService.setActive(
+    return this.disposalSitesService.setActive(
       id,
       session.session.activeOrganizationId!,
       dto.active,
     );
-    if (warning) {
-      return ApiResponseDto.ok(site, 'OK', { warning });
-    }
-    return site;
   }
 }

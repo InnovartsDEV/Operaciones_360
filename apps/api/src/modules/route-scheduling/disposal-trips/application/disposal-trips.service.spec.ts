@@ -22,7 +22,8 @@ const ORG = 'org-1';
 const WASTE_A = '0190a000-0000-7000-8000-00000000000a';
 const WASTE_B = '0190a000-0000-7000-8000-00000000000b';
 const SCALE = '0190a000-0000-7000-8000-0000000000c1';
-const SITE = 'site-1';
+const CELL_A = { id: 'cell-a', code: 'CEL-A', name: 'Celda A' };
+const CELL_B = { id: 'cell-b', code: 'CEL-B', name: 'Celda B' };
 
 function makeScheduledService(
   overrides: Partial<ScheduledService> & {
@@ -89,7 +90,6 @@ function makeTrip(overrides: Partial<DisposalTrip> = {}): DisposalTrip {
     vehicleId: 'veh-1',
     plate: 'ABC123',
     driverId: 'drv-1',
-    disposalSiteId: null,
     serviceDate: TODAY,
     tripNumber: 1,
     status: 'PENDIENTE_INGRESO',
@@ -146,7 +146,6 @@ function makeService(
     }[];
     scale?: {
       id: string;
-      disposalSiteId: string;
       maxCapacity: number | null;
       active: boolean;
     } | null;
@@ -180,7 +179,6 @@ function makeService(
       options.scale === undefined
         ? {
             id: SCALE,
-            disposalSiteId: SITE,
             maxCapacity: 40000,
             active: true,
           }
@@ -192,6 +190,17 @@ function makeService(
       [WASTE_B]: 'Reciclable',
       'unit-kg': 'Kilogramos',
     }),
+    findDisposalSites: jest
+      .fn()
+      .mockImplementation((_org: string, ids: string[]) =>
+        Promise.resolve(
+          Object.fromEntries(
+            [CELL_A, CELL_B]
+              .filter((cell) => ids.includes(cell.id))
+              .map((cell) => [cell.id, cell]),
+          ),
+        ),
+      ),
     findOrigins: jest
       .fn()
       .mockResolvedValue([{ id: 'origin-1', name: 'Domiciliario' }]),
@@ -238,8 +247,21 @@ function makeService(
   };
   const treatmentCatalog = {
     findTreatmentsByWasteTypes: jest.fn().mockResolvedValue({
-      [WASTE_A]: [{ id: 'treat-a', name: 'Compostaje' }],
-      [WASTE_B]: [{ id: 'treat-b', name: 'Aprovechamiento' }],
+      [WASTE_A]: [
+        {
+          id: 'treat-a',
+          name: 'Compostaje',
+          disposalSite: CELL_A,
+        },
+        { id: 'treat-a-sin-celda', name: 'Lixiviado', disposalSite: null },
+      ],
+      [WASTE_B]: [
+        {
+          id: 'treat-b',
+          name: 'Aprovechamiento',
+          disposalSite: CELL_B,
+        },
+      ],
     }),
   };
   const auditLogService = { record: jest.fn().mockResolvedValue(undefined) };
@@ -397,12 +419,21 @@ describe('DisposalTripsService', () => {
           wasteTypeName: 'Orgánico',
           hazardous: false,
           measurementUnitName: 'Kilogramos',
-          suggestedTreatments: [{ id: 'treat-a', name: 'Compostaje' }],
+          suggestedTreatments: [
+            { id: 'treat-a', name: 'Compostaje', disposalSite: CELL_A },
+            { id: 'treat-a-sin-celda', name: 'Lixiviado', disposalSite: null },
+          ],
         }),
         expect.objectContaining({
           wasteTypeId: WASTE_B,
           hazardous: true,
-          suggestedTreatments: [{ id: 'treat-b', name: 'Aprovechamiento' }],
+          suggestedTreatments: [
+            {
+              id: 'treat-b',
+              name: 'Aprovechamiento',
+              disposalSite: CELL_B,
+            },
+          ],
         }),
       ]);
       expect(detail.origins).toEqual([
@@ -446,7 +477,7 @@ describe('DisposalTripsService', () => {
   });
 
   describe('registerEntry', () => {
-    it('registers one entry per service and waste type and takes the disposal site from the scale', async () => {
+    it('registers one entry per service and waste type with the disposal site of its pair', async () => {
       const services = [
         makeScheduledService({ id: 'ss-1', wasteTypeIds: [WASTE_A, WASTE_B] }),
         makeScheduledService({ id: 'ss-2', driverId: 'drv-2' }),
@@ -472,12 +503,14 @@ describe('DisposalTripsService', () => {
           organizationId: ORG,
           serviceIds: ['ss-1', 'ss-2'],
           scaleId: SCALE,
-          disposalSiteId: SITE,
           weight: 12000,
           entryAt: NOW,
           memberId: 'member-1',
         }),
       );
+      expect(
+        (repository.registerEntry.mock.calls as unknown[][])[0][0],
+      ).not.toHaveProperty('disposalSiteId');
       const call = (
         repository.registerEntry.mock.calls as unknown[][]
       )[0][0] as {
@@ -492,6 +525,7 @@ describe('DisposalTripsService', () => {
         wasteTypeId: WASTE_A,
         originId: 'origin-1',
         treatmentId: 'treat-a',
+        disposalSiteId: CELL_A.id,
         manifestNumber: 'M-ss-1',
       });
       expect(auditLogService.record).toHaveBeenCalledWith(
@@ -502,6 +536,91 @@ describe('DisposalTripsService', () => {
           actorUserId: 'user-1',
         }),
       );
+    });
+
+    it('stores on each entry the disposal site of the chosen pair when the trip mixes cells', async () => {
+      const { service, repository } = makeService({
+        services: [
+          makeScheduledService({
+            id: 'ss-1',
+            wasteTypeIds: [WASTE_A, WASTE_B],
+          }),
+        ],
+      });
+
+      await service.registerEntry(
+        ORG,
+        'trip-1',
+        baseEntry([entry('ss-1', WASTE_A), entry('ss-1', WASTE_B)]),
+        'user-1',
+      );
+
+      const call = (
+        repository.registerEntry.mock.calls as unknown[][]
+      )[0][0] as {
+        entries: { wasteTypeId: string; disposalSiteId: string }[];
+      };
+      expect(
+        call.entries.map((e) => [e.wasteTypeId, e.disposalSiteId]),
+      ).toEqual([
+        [WASTE_A, CELL_A.id],
+        [WASTE_B, CELL_B.id],
+      ]);
+    });
+
+    it('rejects a pair without a configured disposal site naming the treatment and the waste type', async () => {
+      const { service, repository } = makeService();
+
+      await expect(
+        service.registerEntry(
+          ORG,
+          'trip-1',
+          baseEntry([
+            entry('ss-1', WASTE_A, { treatmentId: 'treat-a-sin-celda' }),
+          ]),
+          'user-1',
+        ),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'El tratamiento Lixiviado no tiene celda de disposición configurada para el residuo Orgánico. Configúrala en Tratamientos.',
+        ),
+      );
+      expect(repository.registerEntry).not.toHaveBeenCalled();
+    });
+
+    it('audits the disposal site of each entry and no trip-level disposal site', async () => {
+      const { service, auditLogService } = makeService({
+        services: [
+          makeScheduledService({
+            id: 'ss-1',
+            wasteTypeIds: [WASTE_A, WASTE_B],
+          }),
+        ],
+      });
+
+      await service.registerEntry(
+        ORG,
+        'trip-1',
+        baseEntry([entry('ss-1', WASTE_A), entry('ss-1', WASTE_B)]),
+        'user-1',
+      );
+
+      const audited = (
+        auditLogService.record.mock.calls as unknown[][]
+      )[0][0] as { metadata: { body: Record<string, unknown> } };
+      expect(audited.metadata.body.entries).toEqual([
+        {
+          wasteTypeId: WASTE_A,
+          treatmentId: 'treat-a',
+          disposalSiteId: CELL_A.id,
+        },
+        {
+          wasteTypeId: WASTE_B,
+          treatmentId: 'treat-b',
+          disposalSiteId: CELL_B.id,
+        },
+      ]);
+      expect(audited.metadata.body).not.toHaveProperty('disposalSiteId');
     });
 
     it('stores the manifest and the served services counter', async () => {
@@ -651,7 +770,6 @@ describe('DisposalTripsService', () => {
       const { service } = makeService({
         scale: {
           id: SCALE,
-          disposalSiteId: SITE,
           maxCapacity: 10000,
           active: true,
         },
@@ -671,7 +789,6 @@ describe('DisposalTripsService', () => {
       const inactive = makeService({
         scale: {
           id: SCALE,
-          disposalSiteId: SITE,
           maxCapacity: null,
           active: false,
         },
@@ -825,7 +942,6 @@ describe('DisposalTripsService', () => {
     const inPlant = () =>
       makeTrip({
         status: 'EN_PLANTA',
-        disposalSiteId: SITE,
         entryScaleId: SCALE,
         entryWeight: 12000.5,
         entryAt: new Date('2026-09-28T14:00:00.000Z'),
@@ -841,6 +957,7 @@ describe('DisposalTripsService', () => {
             wasteTypeId: WASTE_A,
             originId: 'origin-1',
             treatmentId: 'treat-a',
+            disposalSiteId: CELL_A.id,
             manifestNumber: null,
             createdAt: TODAY,
           },
@@ -979,15 +1096,29 @@ describe('DisposalTripsService', () => {
       expect(repository.registerExit).not.toHaveBeenCalled();
     });
 
-    it('rejects a scale of another disposal site', async () => {
-      const { service } = makeService({
+    it('accepts any active scale of the organization without checking a disposal site', async () => {
+      const { service, repository } = makeService({
         trip: inPlant(),
-        scale: {
-          id: SCALE,
-          disposalSiteId: 'site-2',
-          maxCapacity: null,
-          active: true,
-        },
+        scale: { id: SCALE, maxCapacity: null, active: true },
+      });
+
+      await service.registerExit(
+        ORG,
+        'trip-1',
+        { scaleId: SCALE, weight: 8000 },
+        'user-1',
+      );
+
+      expect(repository.findScale).toHaveBeenCalledWith(ORG, SCALE);
+      expect(repository.registerExit).toHaveBeenCalledWith(
+        expect.objectContaining({ scaleId: SCALE }),
+      );
+    });
+
+    it('rejects an inactive exit scale', async () => {
+      const { service, repository } = makeService({
+        trip: inPlant(),
+        scale: { id: SCALE, maxCapacity: null, active: false },
       });
 
       await expect(
@@ -997,7 +1128,8 @@ describe('DisposalTripsService', () => {
           { scaleId: SCALE, weight: 8000 },
           'user-1',
         ),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toThrow('La báscula no existe o está inactiva.');
+      expect(repository.registerExit).not.toHaveBeenCalled();
     });
 
     it('returns 409 when another operator already registered the exit', async () => {
@@ -1043,6 +1175,7 @@ describe('DisposalTripsService', () => {
         wasteTypeId: WASTE_A,
         originId: 'origin-1',
         treatmentId: 'treat-a',
+        disposalSiteId: null,
         manifestNumber: null,
         createdAt: TODAY,
       };
@@ -1078,6 +1211,69 @@ describe('DisposalTripsService', () => {
         ['Planta Norte', 'Cliente client-1'],
         ['Vecino', null],
       ]);
+    });
+
+    it('derives the distinct disposal sites of each trip from its entries in one lookup', async () => {
+      const { service, repository } = makeService();
+      const row = (id: string, siteId: string | null) => ({
+        id,
+        organizationId: ORG,
+        tripId: 'trip-1',
+        scheduledServiceId: 'ss-1',
+        clientId: null,
+        generatorName: 'Generador',
+        generatorDocument: null,
+        wasteTypeId: WASTE_A,
+        originId: 'origin-1',
+        treatmentId: 'treat-a',
+        disposalSiteId: siteId,
+        manifestNumber: null,
+        createdAt: TODAY,
+      });
+      repository.findMany.mockResolvedValueOnce([
+        makeTrip({
+          id: 'trip-1',
+          status: 'EN_PLANTA',
+          entries: [
+            row('e-1', CELL_A.id),
+            row('e-2', CELL_B.id),
+            row('e-3', CELL_A.id),
+          ],
+        }),
+        makeTrip({
+          id: 'trip-2',
+          status: 'EN_PLANTA',
+          entries: [row('e-4', CELL_B.id), row('e-5', null)],
+        }),
+        makeTrip({ id: 'trip-3' }),
+      ]);
+
+      const [mixed, single, pending] = await service.list(ORG, {});
+
+      expect(repository.findDisposalSites).toHaveBeenCalledTimes(1);
+      expect(repository.findDisposalSites).toHaveBeenCalledWith(
+        ORG,
+        expect.arrayContaining([CELL_A.id, CELL_B.id]),
+      );
+      expect(mixed.disposalSites).toEqual([CELL_A, CELL_B]);
+      expect(mixed.entries.map((e) => e.disposalSite)).toEqual([
+        CELL_A,
+        CELL_B,
+        CELL_A,
+      ]);
+      expect(single.disposalSites).toEqual([CELL_B]);
+      expect(single.entries.map((e) => e.disposalSite)).toEqual([CELL_B, null]);
+      expect(pending.disposalSites).toEqual([]);
+    });
+
+    it('does not look up disposal sites for trips without entries', async () => {
+      const { service, repository } = makeService();
+      repository.findMany.mockResolvedValueOnce([makeTrip()]);
+
+      const [trip] = await service.list(ORG, {});
+
+      expect(repository.findDisposalSites).not.toHaveBeenCalled();
+      expect(trip.disposalSites).toEqual([]);
     });
 
     it('only returns the trips of an explicit date', async () => {

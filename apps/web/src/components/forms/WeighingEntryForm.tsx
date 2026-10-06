@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     HAZARDOUS_MANIFEST_MESSAGE,
@@ -11,12 +11,14 @@ import {
     registerEntrySchema,
     weightInputError,
     type Client,
+    type CodeNameRef,
     type DisposalTrip,
     type RegisterEntry,
     type Scale,
     type TreatmentWithWasteTypes,
     type WeighingCatalogItem,
     type WeighingEntryDraft,
+    type WeighingSuggestedTreatment,
     type WeighingTripDetail,
     type WeighingTripService,
 } from '@repo/shared';
@@ -53,6 +55,43 @@ const DRAFT_FIELD_MESSAGE: Record<NonNullable<ReturnType<typeof missingEntryDraf
     manifestNumber: `${HAZARDOUS_MANIFEST_MESSAGE}.`,
 };
 
+type TreatmentChoice = WeighingCatalogItem & { disposalSite: CodeNameRef | null };
+
+type DraftCell = {
+    site: CodeNameRef | null;
+    issue: string | null;
+};
+
+function missingCellMessage(treatmentName: string, wasteTypeName: string): string {
+    return `El tratamiento ${treatmentName} no tiene celda de disposición configurada para el residuo ${wasteTypeName}. Configúrala en Tratamientos.`;
+}
+
+function resolveDraftCell(
+    draft: WeighingEntryDraft,
+    service: WeighingTripService | undefined,
+    treatments: TreatmentWithWasteTypes[],
+): DraftCell {
+    if (!draft.treatmentId) return { site: null, issue: null };
+    if (draft.wasteTypeLocked) {
+        const discharge = service?.discharges.find((item) => item.wasteTypeId === draft.wasteTypeId);
+        const treatment = discharge?.suggestedTreatments.find((item) => item.id === draft.treatmentId);
+        if (!treatment) return { site: null, issue: null };
+        const site = treatment.disposalSite;
+        return {
+            site,
+            issue: site ? null : missingCellMessage(treatment.name, discharge?.wasteTypeName ?? 'seleccionado'),
+        };
+    }
+    const treatment = treatments.find((item) => item.id === draft.treatmentId);
+    if (!treatment) return { site: null, issue: null };
+    const link = treatment.wasteTypes.find((item) => item.wasteTypeId === draft.wasteTypeId);
+    const site = link?.disposalSite ?? null;
+    return {
+        site,
+        issue: site ? null : missingCellMessage(treatment.name, link?.wasteType.name ?? 'seleccionado'),
+    };
+}
+
 const quantityFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
 
 function serviceTitle(service: WeighingTripService): string {
@@ -75,12 +114,10 @@ function distinctNames(values: (string | null | undefined)[]): string[] {
 export function WeighingEntryForm({
     detail,
     scales,
-    siteNameById,
     onDone,
 }: {
     detail: WeighingTripDetail;
     scales: Scale[];
-    siteNameById: Map<string, string>;
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
@@ -99,12 +136,23 @@ export function WeighingEntryForm({
     const weightError = weightInputError(weight, selectedScale?.maxCapacity ?? null);
     const scaleError = scaleId ? null : 'Selecciona la báscula de entrada.';
     const draftIssue = drafts.map(missingEntryDraftField).find((field) => field !== null) ?? null;
+    const { data: treatments } = useQuery({
+        queryKey: treatmentsQueryKey,
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
+        staleTime: STALE.reference,
+        enabled: drafts.some((draft) => !draft.wasteTypeLocked),
+    });
+    const serviceById = useMemo(() => new Map(services.map((service) => [service.id, service])), [services]);
+    const draftCells = useMemo(
+        () => drafts.map((draft) => resolveDraftCell(draft, serviceById.get(draft.scheduledServiceId), treatments ?? [])),
+        [drafts, serviceById, treatments],
+    );
+    const cellIssue = draftCells.find((cell) => cell.issue)?.issue ?? null;
 
     const clientNames = distinctNames(
         services.map((service) => service.clientName ?? clientByService[service.id]?.name ?? null),
     );
     const driverNames = distinctNames(services.map((service) => service.driverName));
-    const siteName = selectedScale ? (siteNameById.get(selectedScale.disposalSiteId) ?? '—') : null;
 
     function updateDraft(index: number, patch: Partial<WeighingEntryDraft>) {
         setDrafts((prev) => prev.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)));
@@ -157,11 +205,14 @@ export function WeighingEntryForm({
             toast.error(DRAFT_FIELD_MESSAGE.manifestNumber);
             return;
         }
+        if (cellIssue) {
+            toast.error(cellIssue);
+            return;
+        }
         if (draftIssue || scaleError || weightError || weight === null) {
             toast.error(REQUIRED_FIELDS_MESSAGE);
             return;
         }
-        const serviceById = new Map(services.map((service) => [service.id, service]));
         const parsed = registerEntrySchema.safeParse({
             scaleId,
             weight,
@@ -187,7 +238,7 @@ export function WeighingEntryForm({
         save.mutate(parsed.data);
     }
 
-    const cannotSubmit = services.length === 0 || origins.length === 0;
+    const cannotSubmit = services.length === 0 || origins.length === 0 || cellIssue !== null;
 
     return (
         <>
@@ -199,7 +250,7 @@ export function WeighingEntryForm({
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm sm:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm sm:grid-cols-3">
                     <div className="min-w-0">
                         <dt className="text-xs text-muted-foreground">Registro</dt>
                         <dd className="font-mono text-xs font-medium text-foreground">
@@ -214,12 +265,6 @@ export function WeighingEntryForm({
                         <dt className="text-xs text-muted-foreground">Clientes</dt>
                         <dd className="break-words font-medium text-foreground">
                             {clientNames.length > 0 ? clientNames.join(', ') : 'Sin cliente asignado'}
-                        </dd>
-                    </div>
-                    <div className="min-w-0">
-                        <dt className="text-xs text-muted-foreground">Sitio de disposición</dt>
-                        <dd className="font-medium text-foreground">
-                            {siteName ?? <span className="text-muted-foreground">Según la báscula</span>}
                         </dd>
                     </div>
                 </dl>
@@ -268,6 +313,8 @@ export function WeighingEntryForm({
                                     draft={draft}
                                     service={service}
                                     origins={origins}
+                                    treatments={treatments ?? []}
+                                    cell={draftCells[index]}
                                     submitted={submitted}
                                     onChange={(patch) => updateDraft(index, patch)}
                                 />
@@ -282,7 +329,6 @@ export function WeighingEntryForm({
                         id="weighing-entry-scale"
                         label="Báscula de entrada"
                         scales={activeScales}
-                        siteNameById={siteNameById}
                         value={scaleId}
                         onChange={setScaleId}
                         error={submitted ? scaleError : null}
@@ -467,6 +513,8 @@ function EntryDraftFields({
     draft,
     service,
     origins,
+    treatments,
+    cell,
     submitted,
     onChange,
 }: {
@@ -474,6 +522,8 @@ function EntryDraftFields({
     draft: WeighingEntryDraft;
     service: WeighingTripService;
     origins: WeighingCatalogItem[];
+    treatments: TreatmentWithWasteTypes[];
+    cell: DraftCell;
     submitted: boolean;
     onChange: (patch: Partial<WeighingEntryDraft>) => void;
 }) {
@@ -556,42 +606,78 @@ function EntryDraftFields({
                         id={`${idPrefix}-treatment`}
                         label="Tratamiento"
                         placeholder="Selecciona el tratamiento"
-                        items={discharge?.suggestedTreatments ?? []}
+                        items={suggestedTreatments(discharge?.suggestedTreatments)}
                         value={draft.treatmentId}
                         onChange={(treatmentId) => onChange({ treatmentId })}
                         error={submitted && !draft.treatmentId ? DRAFT_FIELD_MESSAGE.treatmentId : null}
                         emptyMessage="El residuo no tiene tratamientos asociados"
+                        footer={draft.treatmentId ? <DisposalSiteNote cell={cell} /> : null}
                     />
                 ) : (
-                    <FreeWasteTypeFields idPrefix={idPrefix} draft={draft} submitted={submitted} onChange={onChange} />
+                    <FreeWasteTypeFields
+                        idPrefix={idPrefix}
+                        draft={draft}
+                        treatments={treatments}
+                        cell={cell}
+                        submitted={submitted}
+                        onChange={onChange}
+                    />
                 )}
             </div>
         </div>
     );
 }
 
+function suggestedTreatments(items: WeighingSuggestedTreatment[] | undefined): TreatmentChoice[] {
+    return (items ?? []).map((item) => ({ id: item.id, name: item.name, disposalSite: item.disposalSite }));
+}
+
+function DisposalSiteNote({ cell }: { cell: DraftCell }) {
+    if (cell.site) {
+        return (
+            <p className="text-xs text-muted-foreground">
+                Celda de disposición:{' '}
+                <span className="font-medium text-foreground">
+                    <span className="font-mono">{cell.site.code}</span> · {cell.site.name}
+                </span>
+            </p>
+        );
+    }
+    if (!cell.issue) return null;
+    return (
+        <p role="alert" className="flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+            <span>
+                <span className="font-medium">Sin celda parametrizada.</span> {cell.issue}
+            </span>
+        </p>
+    );
+}
+
 function FreeWasteTypeFields({
     idPrefix,
     draft,
+    treatments,
+    cell,
     submitted,
     onChange,
 }: {
     idPrefix: string;
     draft: WeighingEntryDraft;
+    treatments: TreatmentWithWasteTypes[];
+    cell: DraftCell;
     submitted: boolean;
     onChange: (patch: Partial<WeighingEntryDraft>) => void;
 }) {
-    const { data: treatments } = useQuery({
-        queryKey: treatmentsQueryKey,
-        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
-        staleTime: STALE.reference,
-    });
-    const allowedTreatments = useMemo(
+    const allowedTreatments = useMemo<TreatmentChoice[]>(
         () =>
             draft.wasteTypeId
-                ? (treatments ?? [])
-                      .filter((treatment) => treatment.active && treatment.wasteTypes.some((link) => link.wasteTypeId === draft.wasteTypeId))
-                      .map((treatment) => ({ id: treatment.id, name: treatment.name }))
+                ? treatments
+                      .filter((treatment) => treatment.active)
+                      .flatMap((treatment) => {
+                          const link = treatment.wasteTypes.find((item) => item.wasteTypeId === draft.wasteTypeId);
+                          return link ? [{ id: treatment.id, name: treatment.name, disposalSite: link.disposalSite }] : [];
+                      })
                 : [],
         [treatments, draft.wasteTypeId],
     );
@@ -631,6 +717,7 @@ function FreeWasteTypeFields({
                 emptyMessage={
                     draft.wasteTypeId ? 'El residuo no tiene tratamientos asociados' : 'Primero selecciona el residuo'
                 }
+                footer={draft.treatmentId ? <DisposalSiteNote cell={cell} /> : null}
             />
         </>
     );
@@ -645,6 +732,7 @@ function CatalogSelectField({
     onChange,
     error,
     emptyMessage,
+    footer,
 }: {
     id: string;
     label: string;
@@ -654,6 +742,7 @@ function CatalogSelectField({
     onChange: (value: string) => void;
     error: string | null;
     emptyMessage: string;
+    footer?: ReactNode;
 }) {
     const errorId = `${id}-error`;
     return (
@@ -677,6 +766,7 @@ function CatalogSelectField({
                 </SelectContent>
             </Select>
             <FieldError id={errorId} message={error} />
+            {footer}
         </div>
     );
 }

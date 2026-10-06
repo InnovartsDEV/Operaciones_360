@@ -7,6 +7,7 @@ import type {
 import {
   DISPOSAL_TRIP_OPEN_STATUSES,
   DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
+  type CodeNameRef,
   isHazardousWasteType,
   normalizePlate,
 } from '@repo/shared';
@@ -72,7 +73,6 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
     vehicleId: row.vehicleId,
     plate: row.plate,
     driverId: row.driverId,
-    disposalSiteId: row.disposalSiteId,
     serviceDate: row.serviceDate,
     tripNumber: row.tripNumber,
     status: row.status,
@@ -101,6 +101,7 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
       wasteTypeId: entry.wasteTypeId,
       originId: entry.originId,
       treatmentId: entry.treatmentId,
+      disposalSiteId: entry.disposalSiteId,
       manifestNumber: entry.manifestNumber,
       createdAt: entry.createdAt,
     })),
@@ -333,7 +334,6 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       where: { id: scaleId, organizationId, deletedAt: null },
       select: {
         id: true,
-        disposalSiteId: true,
         maxCapacity: true,
         active: true,
       },
@@ -362,6 +362,19 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       select: { id: true, name: true },
     });
     return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+  }
+
+  async findDisposalSites(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, CodeNameRef>> {
+    const uuids = [...new Set(ids)].filter(isUuid);
+    if (uuids.length === 0) return {};
+    const rows = await this.prisma.disposalSite.findMany({
+      where: { organizationId, id: { in: uuids } },
+      select: { id: true, code: true, name: true },
+    });
+    return Object.fromEntries(rows.map((row) => [row.id, row]));
   }
 
   findOrigins(organizationId: string): Promise<CatalogItemRecord[]> {
@@ -404,7 +417,6 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           },
           data: {
             status: 'EN_PLANTA',
-            disposalSiteId: input.disposalSiteId,
             entryScaleId: input.scaleId,
             entryWeight: input.weight,
             entryAt: input.entryAt,
@@ -440,6 +452,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             wasteTypeId: entry.wasteTypeId,
             originId: entry.originId,
             treatmentId: entry.treatmentId,
+            disposalSiteId: entry.disposalSiteId,
             manifestNumber: entry.manifestNumber,
           })),
         });

@@ -1,3 +1,4 @@
+import type { CodeNameRef } from '@repo/shared';
 import type {
   DisposalTrip,
   DisposalTripStatus,
@@ -16,7 +17,6 @@ export interface WeighingVehicleRecord {
 
 export interface WeighingScaleRecord {
   id: string;
-  disposalSiteId: string;
   maxCapacity: number | null;
   active: boolean;
 }
@@ -48,6 +48,7 @@ export interface DisposalTripEntryToCreate {
   wasteTypeId: string;
   originId: string;
   treatmentId: string;
+  disposalSiteId: string;
   manifestNumber: string | null;
 }
 
@@ -56,7 +57,6 @@ export interface RegisterTripEntryInput {
   organizationId: string;
   serviceIds: string[];
   scaleId: string;
-  disposalSiteId: string;
   weight: number;
   entryAt: Date;
   memberId: string | null;
@@ -107,6 +107,10 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     ids: string[],
   ): Promise<Record<string, string>>;
+  findDisposalSites(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, CodeNameRef>>;
   findOrigins(organizationId: string): Promise<CatalogItemRecord[]>;
   findDriverNames(
     organizationId: string,

@@ -114,7 +114,7 @@ const DISPOSAL_TRIP_SELECT = {
   entryAt: true,
   exitAt: true,
   vehicleId: true,
-  disposalSiteId: true,
+  entries: { select: { disposalSiteId: true } },
 } as const;
 
 type DisposalTripRow = {
@@ -124,7 +124,7 @@ type DisposalTripRow = {
   entryAt: Date | null;
   exitAt: Date | null;
   vehicleId: string;
-  disposalSiteId: string | null;
+  entries: { disposalSiteId: string | null }[];
 };
 
 function toDriverDisposalTrip(row: DisposalTripRow): DriverDisposalTrip {
@@ -664,11 +664,14 @@ export class DriverPortalService {
       select: DISPOSAL_TRIP_SELECT,
     });
     if (!trip || trip.status === 'PENDIENTE_INGRESO') return NO_DISPOSAL;
+    const tripSiteIds = distinct(
+      trip.entries.flatMap((entry) =>
+        entry.disposalSiteId ? [entry.disposalSiteId] : [],
+      ),
+    );
     const [vehicle, sites] = await Promise.all([
       this.findDisposalVehicle(organizationId, trip.vehicleId),
-      trip.disposalSiteId
-        ? this.findDisposalSites(organizationId, [trip.disposalSiteId])
-        : Promise.resolve([]),
+      this.findDisposalSites(organizationId, tripSiteIds),
     ]);
     return {
       status: trip.status,

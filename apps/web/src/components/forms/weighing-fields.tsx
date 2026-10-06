@@ -4,7 +4,7 @@ import { Radio } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 export function FieldError({ id, message }: { id: string; message: string | null }) {
     if (!message) return null;
@@ -19,7 +19,6 @@ export function ScaleSelectField({
     id,
     label,
     scales,
-    siteNameById,
     value,
     onChange,
     error,
@@ -28,53 +27,36 @@ export function ScaleSelectField({
     id: string;
     label: string;
     scales: Scale[];
-    siteNameById: Map<string, string>;
     value: string;
     onChange: (value: string) => void;
     error: string | null;
     emptyMessage: string;
 }) {
-    const groups = useMemo(() => {
-        const bySite = new Map<string, Scale[]>();
-        for (const scale of scales) {
-            const list = bySite.get(scale.disposalSiteId) ?? [];
-            list.push(scale);
-            bySite.set(scale.disposalSiteId, list);
-        }
-        return [...bySite.entries()]
-            .map(([siteId, siteScales]) => ({
-                siteId,
-                siteName: siteNameById.get(siteId) ?? 'Sitio sin nombre',
-                scales: [...siteScales].sort((a, b) => a.name.localeCompare(b.name, 'es')),
-            }))
-            .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
-    }, [scales, siteNameById]);
+    const sortedScales = useMemo(
+        () => scales.filter((scale) => scale.active).sort((a, b) => a.name.localeCompare(b.name, 'es')),
+        [scales],
+    );
 
     const errorId = `${id}-error`;
 
     return (
         <div className="grid gap-2">
             <Label htmlFor={id}>{label}</Label>
-            <Select value={value || undefined} onValueChange={onChange} disabled={scales.length === 0}>
+            <Select value={value || undefined} onValueChange={onChange} disabled={sortedScales.length === 0}>
                 <SelectTrigger
                     id={id}
                     className="w-full"
                     aria-invalid={!!error}
                     aria-describedby={error ? errorId : undefined}
                 >
-                    <SelectValue placeholder={scales.length === 0 ? emptyMessage : 'Selecciona una báscula'} />
+                    <SelectValue placeholder={sortedScales.length === 0 ? emptyMessage : 'Selecciona una báscula'} />
                 </SelectTrigger>
                 <SelectContent>
-                    {groups.map((group) => (
-                        <SelectGroup key={group.siteId}>
-                            <SelectLabel>{group.siteName}</SelectLabel>
-                            {group.scales.map((scale) => (
-                                <SelectItem key={scale.id} value={scale.id}>
-                                    {scale.name}{' '}
-                                    <span className="font-mono text-xs text-muted-foreground">{scale.code}</span>
-                                </SelectItem>
-                            ))}
-                        </SelectGroup>
+                    {sortedScales.map((scale) => (
+                        <SelectItem key={scale.id} value={scale.id}>
+                            {scale.name}{' '}
+                            <span className="font-mono text-xs text-muted-foreground">{scale.code}</span>
+                        </SelectItem>
                     ))}
                 </SelectContent>
             </Select>

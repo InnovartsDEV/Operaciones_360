@@ -1,5 +1,4 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { PrismaService } from '../../../prisma/prisma.service';
 import type { DisposalSiteRepositoryPort } from '../domain/ports/disposal-site.repository.port';
 import { DisposalSitesService } from './disposal-sites.service';
 
@@ -34,12 +33,10 @@ function build(
     remove: jest.fn().mockResolvedValue({ id: SITE_ID }),
     findByCode: jest.fn().mockResolvedValue(null),
   };
-  const prisma = { scale: { count: jest.fn().mockResolvedValue(0) } };
   const service = new DisposalSitesService(
     repository as unknown as DisposalSiteRepositoryPort,
-    prisma as unknown as PrismaService,
   );
-  return { service, repository, prisma };
+  return { service, repository };
 }
 
 describe('DisposalSitesService active treatment links guard', () => {
@@ -89,7 +86,7 @@ describe('DisposalSitesService active treatment links guard', () => {
       expect(repository.update).toHaveBeenCalledWith(SITE_ID, {
         active: false,
       });
-      expect(result.site).toEqual({ id: SITE_ID, active: false });
+      expect(result).toEqual({ id: SITE_ID, active: false });
     });
 
     it('activating does not check treatment links', async () => {

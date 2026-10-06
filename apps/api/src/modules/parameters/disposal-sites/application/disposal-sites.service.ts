@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { CreateDisposalSite, UpdateDisposalSite } from '@repo/shared';
-import { PrismaService } from '../../../prisma/prisma.service';
 import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
@@ -19,7 +18,6 @@ export class DisposalSitesService {
   constructor(
     @Inject(DISPOSAL_SITE_REPOSITORY)
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
-    private readonly prisma: PrismaService,
   ) {}
 
   async create(organizationId: string, dto: CreateDisposalSite) {
@@ -79,25 +77,11 @@ export class DisposalSitesService {
   }
 
   async setActive(id: string, organizationId: string, active: boolean) {
-    const site = await this.findOwned(id, organizationId);
+    await this.findOwned(id, organizationId);
     if (!active) {
       await this.assertNoActiveTreatmentLinks(id);
     }
-    const updated = await this.disposalSiteRepository.update(id, { active });
-
-    if (!active && site.active) {
-      const dependentScales = await this.prisma.scale.count({
-        where: { disposalSiteId: id, active: true, deletedAt: null },
-      });
-      if (dependentScales > 0) {
-        return {
-          site: updated,
-          warning: `Este sitio tiene ${dependentScales} báscula(s) activa(s) asociada(s); quedarán apuntando a un sitio inactivo.`,
-        };
-      }
-    }
-
-    return { site: updated, warning: undefined };
+    return this.disposalSiteRepository.update(id, { active });
   }
 
   async findTreatmentLinks(id: string, organizationId: string) {

@@ -21,11 +21,11 @@ Existe al menos una báscula activa y los catálogos "Origen del Residuo" y trat
 Flujo principal
 El operador ubica en la tabla el viaje en estado "Pendiente ingreso" (puede filtrar por placa, conductor, cliente o número de manifiesto), da clic en el menú de acciones (⋮) y selecciona "Registrar pesaje lleno".
 
-El sistema abre el formulario, mostrando en el encabezado el resumen del registro: ID, solicitudes atendidas, clientes y sitio de disposición (el sitio se toma de la báscula seleccionada).
+El sistema abre el formulario, mostrando en el encabezado el resumen del registro: ID, solicitudes atendidas, clientes y báscula; el sitio de disposición (celda) no se toma de la báscula, se deriva de cada residuo.
 
 El operador confirma la placa, el vehículo, el tipo de vehículo y el conductor que muestra el sistema. Si no coinciden con el vehículo en báscula, cancela.
 
-Por cada servicio atendido y por cada residuo declarado por el conductor en la recolección, el operador diligencia el generador (nombre obligatorio, documento opcional; se precargan con el cliente del servicio), el número de manifiesto (se precarga con el que registró el conductor), selecciona el origen/corriente y selecciona el tratamiento entre los permitidos para ese residuo (si solo hay uno, queda preseleccionado).
+Por cada servicio atendido y por cada residuo declarado por el conductor en la recolección, el operador diligencia el generador (nombre obligatorio, documento opcional; se precargan con el cliente del servicio), el número de manifiesto (se precarga con el que registró el conductor), selecciona el origen/corriente y selecciona el tratamiento entre los permitidos para ese residuo (si solo hay uno, queda preseleccionado). Al elegir el tratamiento, el sistema muestra en solo lectura el sitio de disposición (celda) que corresponde al par residuo + tratamiento. Si el par no tiene celda, el formulario advierte "Sin celda parametrizada" y no permite enviar.
 
 Si el servicio no tiene cliente asignado, el operador puede buscarlo y seleccionarlo; si el servicio ya trae cliente, no se puede cambiar.
 
@@ -41,7 +41,7 @@ El operador da clic en "Registrar pesaje lleno".
 
 El sistema valida los datos y guarda el registro con la fecha y hora de entrada tomadas del reloj del servidor.
 
-El sistema cambia el estado del viaje a "En planta", fija el sitio de disposición del viaje con el de la báscula de entrada, guarda la cantidad de solicitudes atendidas (servicios del viaje) y pasa los servicios del viaje a "Ejecutado".
+El sistema cambia el estado del viaje a "En planta", guarda la celda de cada residuo (el viaje ya no tiene un único sitio de disposición), guarda la cantidad de solicitudes atendidas (servicios del viaje) y pasa los servicios del viaje a "Ejecutado".
 
 El sistema muestra una confirmación ("Pesaje lleno registrado — el vehículo queda 'En planta'") y cierra el formulario.
 
@@ -63,6 +63,10 @@ No se puede registrar dos veces el mismo residuo para el mismo servicio.
 
 El tratamiento debe estar asociado al residuo y el origen debe pertenecer al catálogo activo de la organización.
 
+El par residuo + tratamiento debe tener una celda de disposición configurada; si no, el API rechaza el registro con error 400 ("El tratamiento no tiene celda de disposición configurada para este residuo. Configúrala en Tratamientos.").
+
+Un viaje puede mezclar residuos con celdas distintas; es válido y cada residuo guarda su propia celda.
+
 El número de manifiesto es obligatorio para residuos peligrosos.
 
 El peso debe ser mayor a cero y no superar la capacidad máxima de la báscula.
@@ -83,14 +87,14 @@ Conductor del vehículo (actor secundario)
 Precondiciones
 El viaje está en estado "En planta" (se registró su pesaje lleno).
 
-El vehículo se encuentra sobre una báscula activa del mismo sitio de disposición donde ingresó.
+El vehículo se encuentra sobre una báscula activa (puede ser cualquier báscula activa de la organización).
 
 Flujo principal
 El operador ubica en la tabla el viaje en estado "En planta", da clic en el menú de acciones (⋮) y selecciona "Registrar pesaje vacío".
 
-El sistema abre el formulario con el resumen del viaje: ID, solicitudes atendidas, clientes, sitio de disposición, conductor, residuos, fecha y hora de entrada y peso lleno.
+El sistema abre el formulario con el resumen del viaje: ID, solicitudes atendidas, clientes, sitios de disposición (celdas) de los residuos, conductor, residuos, fecha y hora de entrada y peso lleno.
 
-El operador selecciona la báscula de salida (solo básculas activas del mismo sitio del ingreso).
+El operador selecciona la báscula de salida (cualquier báscula activa).
 
 El operador digita el peso vacío en kilogramos, o da clic en "Leer báscula" (solo si el vehículo requiere báscula).
 
@@ -119,8 +123,6 @@ Validaciones
 El peso vacío debe ser mayor a cero y no superar la capacidad máxima de la báscula.
 
 El peso vacío no puede ser mayor al peso lleno (el peso neto no puede ser negativo).
-
-La báscula de salida debe pertenecer al mismo sitio de disposición de la báscula de entrada.
 
 La fecha y hora de salida no puede ser futura.
 

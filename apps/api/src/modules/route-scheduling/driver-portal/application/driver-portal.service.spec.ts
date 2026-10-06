@@ -1033,7 +1033,7 @@ describe('DriverPortalService.getDisposal', () => {
       entryAt: null,
       exitAt: null,
       vehicleId: 'v-1',
-      disposalSiteId: null,
+      entries: [],
     });
 
     const disposal = await service.getDisposal('u');
@@ -1075,7 +1075,7 @@ describe('DriverPortalService.getDisposal', () => {
       entryAt,
       exitAt: null,
       vehicleId: 'v-1',
-      disposalSiteId: SITE.id,
+      entries: [{ disposalSiteId: SITE.id }],
     });
 
     const disposal = await service.getDisposal('u');

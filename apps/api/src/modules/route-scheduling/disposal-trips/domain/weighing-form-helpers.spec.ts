@@ -47,7 +47,10 @@ function discharge(
     quantity: 10,
     measurementUnitId: null,
     measurementUnitName: null,
-    suggestedTreatments: treatments,
+    suggestedTreatments: treatments.map((treatment) => ({
+      ...treatment,
+      disposalSite: null,
+    })),
   };
 }
 

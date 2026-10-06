@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   HAZARDOUS_MANIFEST_MESSAGE,
+  type CodeNameRef,
   normalizePlate,
   type DisposalTrip as DisposalTripView,
   type DisposalTripListQuery,
@@ -80,14 +81,20 @@ function serviceReference(service: ScheduledService): string {
 export function toDisposalTripView(
   trip: DisposalTrip,
   clientNames: Record<string, string> = {},
+  disposalSites: Record<string, CodeNameRef> = {},
 ): DisposalTripView {
+  const siteOf = (id: string | null): CodeNameRef | null =>
+    id ? (disposalSites[id] ?? null) : null;
+  const tripSites = distinct(trip.entries.map((entry) => entry.disposalSiteId))
+    .map((id) => siteOf(id))
+    .filter((site): site is CodeNameRef => site !== null);
   return {
     id: trip.id,
     organizationId: trip.organizationId,
     vehicleId: trip.vehicleId,
     plate: trip.plate,
     driverId: trip.driverId,
-    disposalSiteId: trip.disposalSiteId,
+    disposalSites: tripSites,
     serviceDate: toIsoDate(trip.serviceDate),
     tripNumber: trip.tripNumber,
     status: trip.status,
@@ -116,6 +123,7 @@ export function toDisposalTripView(
       wasteTypeId: entry.wasteTypeId,
       originId: entry.originId,
       treatmentId: entry.treatmentId,
+      disposalSite: siteOf(entry.disposalSiteId),
       manifestNumber: entry.manifestNumber,
       createdAt: entry.createdAt.toISOString(),
     })),
@@ -159,17 +167,26 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     const clientIds = distinct(
       trips.flatMap((trip) => trip.entries.map((entry) => entry.clientId)),
     );
-    const clients =
+    const siteIds = distinct(
+      trips.flatMap((trip) =>
+        trip.entries.map((entry) => entry.disposalSiteId),
+      ),
+    );
+    const [clients, sites] = await Promise.all([
       clientIds.length > 0
-        ? await this.clientDirectory.findOrganizationClients(
+        ? this.clientDirectory.findOrganizationClients(
             organizationId,
             clientIds,
           )
-        : ({} as Record<string, DirectoryClient>);
+        : Promise.resolve({} as Record<string, DirectoryClient>),
+      siteIds.length > 0
+        ? this.disposalTrips.findDisposalSites(organizationId, siteIds)
+        : Promise.resolve({} as Record<string, CodeNameRef>),
+    ]);
     const names = Object.fromEntries(
       Object.values(clients).map((client) => [client.id, client.name]),
     );
-    return trips.map((trip) => toDisposalTripView(trip, names));
+    return trips.map((trip) => toDisposalTripView(trip, names, sites));
   }
 
   private readonly logger = new Logger(DisposalTripsService.name);
@@ -328,7 +345,6 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         organizationId,
         serviceIds,
         scaleId: scale.id,
-        disposalSiteId: scale.disposalSiteId,
         weight: input.weight,
         entryAt: new Date(),
         memberId,
@@ -356,12 +372,15 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         body: {
           plate: trip.plate,
           scaleId: scale.id,
-          disposalSiteId: scale.disposalSiteId,
           entryWeight: input.weight,
           serviceIds,
           servedRequestsCount: services.length,
           manifests: entries.map((entry) => entry.manifestNumber),
-          entries: entries.length,
+          entries: entries.map((entry) => ({
+            wasteTypeId: entry.wasteTypeId,
+            treatmentId: entry.treatmentId,
+            disposalSiteId: entry.disposalSiteId,
+          })),
         },
       },
     });
@@ -387,11 +406,6 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       input.scaleId,
       input.weight,
     );
-    if (trip.disposalSiteId && scale.disposalSiteId !== trip.disposalSiteId) {
-      throw new BadRequestException(
-        'La báscula de salida debe pertenecer al mismo sitio de disposición del ingreso.',
-      );
-    }
     const netWeight = computeNetWeight(trip.entryWeight, input.weight);
     if (netWeight < 0) {
       throw new BadRequestException(
@@ -539,9 +553,15 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     return inputs.map((entry) => {
       const service = serviceById.get(entry.scheduledServiceId)!;
       const allowed: CatalogTreatment[] = treatments[entry.wasteTypeId] ?? [];
-      if (!allowed.some((treatment) => treatment.id === entry.treatmentId)) {
+      const treatment = allowed.find((item) => item.id === entry.treatmentId);
+      if (!treatment) {
         throw new BadRequestException(
           `El tratamiento seleccionado no aplica para el residuo ${wasteTypeNames[entry.wasteTypeId] ?? entry.wasteTypeId} del servicio ${serviceReference(service)}.`,
+        );
+      }
+      if (!treatment.disposalSite) {
+        throw new BadRequestException(
+          `El tratamiento ${treatment.name} no tiene celda de disposición configurada para el residuo ${wasteTypeNames[entry.wasteTypeId] ?? entry.wasteTypeId}. Configúrala en Tratamientos.`,
         );
       }
       if (!originIds.has(entry.originId)) {
@@ -576,6 +596,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         wasteTypeId: entry.wasteTypeId,
         originId: entry.originId,
         treatmentId: entry.treatmentId,
+        disposalSiteId: treatment.disposalSite.id,
         manifestNumber:
           entry.manifestNumber?.trim() ||
           service.result?.manifestNumber?.trim() ||

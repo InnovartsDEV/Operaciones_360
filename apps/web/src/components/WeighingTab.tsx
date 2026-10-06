@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
     WASTE_REQUEST_CATALOG_CODES,
-    type DisposalSite,
     type DisposalTrip,
     type DisposalTripEntry,
     type DisposalTripStatus,
@@ -16,7 +15,6 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
 import { formatDateOnly } from '../lib/date-only';
-import { disposalSitesQueryKey } from '../lib/disposal-sites';
 import { useParametersForType } from '../lib/waste-request-catalogs';
 import { useParametersByIds } from '../lib/parameters-search';
 import { useDrivers, useVehicle } from '../features/scheduling';
@@ -113,16 +111,7 @@ export function WeighingTab() {
         queryFn: () => apiClient.get<Scale[]>('/api/scales'),
         staleTime: STALE.reference,
     });
-    const { data: disposalSites } = useQuery({
-        queryKey: disposalSitesQueryKey,
-        queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
-        staleTime: STALE.reference,
-    });
 
-    const siteNameById = useMemo(
-        () => new Map((disposalSites ?? []).map((site) => [site.id, site.name])),
-        [disposalSites],
-    );
     const scaleNameById = useMemo(() => new Map((scales ?? []).map((scale) => [scale.id, scale.name])), [scales]);
 
     const detailWasteTypes = useParametersByIds(detailTrip?.entries.map((entry) => entry.wasteTypeId) ?? []);
@@ -280,7 +269,8 @@ export function WeighingTab() {
         return [...groups.entries()];
     }, [detailTrip]);
 
-    const siteLabel = (trip: DisposalTrip) => (trip.disposalSiteId ? (siteNameById.get(trip.disposalSiteId) ?? '—') : '—');
+    const siteLabel = (trip: DisposalTrip) =>
+        trip.disposalSites.length > 0 ? trip.disposalSites.map((site) => site.name).join(', ') : '—';
 
     const scaleLabel = (trip: DisposalTrip) => {
         const names = [trip.entryScaleId, trip.exitScaleId]
@@ -497,7 +487,6 @@ export function WeighingTab() {
                             key={entryDetail.trip.id}
                             detail={entryDetail}
                             scales={scales ?? []}
-                            siteNameById={siteNameById}
                             onDone={() => setEntryDetail(null)}
                         />
                     )}
@@ -511,7 +500,6 @@ export function WeighingTab() {
                             key={exitTrip.id}
                             trip={exitTrip}
                             scales={scales ?? []}
-                            siteNameById={siteNameById}
                             onDone={() => setExitTrip(null)}
                         />
                     )}
@@ -552,7 +540,7 @@ export function WeighingTab() {
                                     <dd className="text-foreground">{detailDriverName}</dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs text-muted-foreground">Sitio de disposición</dt>
+                                    <dt className="text-xs text-muted-foreground">Celda(s) de disposición</dt>
                                     <dd className="text-foreground">{siteLabel(detailTrip)}</dd>
                                 </div>
                                 <div>
@@ -616,6 +604,12 @@ export function WeighingTab() {
                                                         <span className="text-xs text-muted-foreground">
                                                             Generador: {entry.generatorName}
                                                             {entry.generatorDocument ? ` · ${entry.generatorDocument}` : ''}
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            Celda de disposición:{' '}
+                                                            {entry.disposalSite
+                                                                ? `${entry.disposalSite.name} · ${entry.disposalSite.code}`
+                                                                : '—'}
                                                         </span>
                                                         <span className="text-xs text-muted-foreground">
                                                             Origen: {originNameById.get(entry.originId) ?? entry.originId} ·

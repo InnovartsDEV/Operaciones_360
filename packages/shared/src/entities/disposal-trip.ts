@@ -1,4 +1,5 @@
 import type { ScheduledServiceStatus } from './fixed-route';
+import type { CodeNameRef } from './treatment';
 
 export const DISPOSAL_TRIP_STATUSES = ['PENDIENTE_INGRESO', 'EN_PLANTA', 'FINALIZADO'] as const;
 export type DisposalTripStatus = (typeof DISPOSAL_TRIP_STATUSES)[number];
@@ -22,6 +23,7 @@ export type DisposalTripEntry = {
     wasteTypeId: string;
     originId: string;
     treatmentId: string;
+    disposalSite: CodeNameRef | null;
     manifestNumber: string | null;
     createdAt: string;
 };
@@ -43,7 +45,7 @@ export type DisposalTrip = {
     vehicleId: string;
     plate: string;
     driverId: string | null;
-    disposalSiteId: string | null;
+    disposalSites: CodeNameRef[];
     serviceDate: string;
     tripNumber: number;
     status: DisposalTripStatus;
@@ -69,6 +71,12 @@ export type WeighingCatalogItem = {
     name: string;
 };
 
+export type WeighingSuggestedTreatment = {
+    id: string;
+    name: string;
+    disposalSite: CodeNameRef | null;
+};
+
 export type WeighingServiceDischarge = {
     wasteTypeId: string;
     wasteTypeName: string | null;
@@ -76,7 +84,7 @@ export type WeighingServiceDischarge = {
     quantity: number;
     measurementUnitId: string | null;
     measurementUnitName: string | null;
-    suggestedTreatments: WeighingCatalogItem[];
+    suggestedTreatments: WeighingSuggestedTreatment[];
 };
 
 export type WeighingTripService = {

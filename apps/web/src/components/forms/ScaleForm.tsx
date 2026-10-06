@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Scale, DisposalSite, CreateScale } from '@repo/shared';
+import type { Scale, CreateScale } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
@@ -10,13 +10,6 @@ import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const scalesQueryKey = ['scales'] as const;
@@ -25,17 +18,14 @@ const emptyForm: CreateScale = {
     code: '',
     name: '',
     maxCapacity: null,
-    disposalSiteId: '',
     active: true,
 };
 
 export function ScaleForm({
     scale,
-    disposalSites,
     onDone,
 }: {
     scale?: Scale;
-    disposalSites?: DisposalSite[];
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
@@ -46,7 +36,6 @@ export function ScaleForm({
                   code: scale.code,
                   name: scale.name,
                   maxCapacity: scale.maxCapacity,
-                  disposalSiteId: scale.disposalSiteId,
                   active: scale.active,
               }
             : emptyForm,
@@ -109,24 +98,6 @@ export function ScaleForm({
                             />
                         </div>
                         <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="scale-site">Sitio de disposición</Label>
-                            <Select
-                                value={form.disposalSiteId}
-                                onValueChange={(value) => setForm({ ...form, disposalSiteId: value })}
-                            >
-                                <SelectTrigger id="scale-site" className="w-full">
-                                    <SelectValue placeholder="Selecciona un sitio" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {disposalSites?.map((site) => (
-                                        <SelectItem key={site.id} value={site.id}>
-                                            {site.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="scale-max-capacity">Capacidad máxima</Label>
                             <Input
                                 id="scale-max-capacity"
@@ -157,7 +128,7 @@ export function ScaleForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !form.disposalSiteId || !isOnline}>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

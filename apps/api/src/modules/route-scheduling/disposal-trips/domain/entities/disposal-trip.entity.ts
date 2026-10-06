@@ -13,6 +13,7 @@ export interface DisposalTripEntry {
   wasteTypeId: string;
   originId: string;
   treatmentId: string;
+  disposalSiteId: string | null;
   manifestNumber: string | null;
   createdAt: Date;
 }
@@ -23,7 +24,6 @@ export interface DisposalTrip {
   vehicleId: string;
   plate: string;
   driverId: string | null;
-  disposalSiteId: string | null;
   serviceDate: Date;
   tripNumber: number;
   status: DisposalTripStatus;

@@ -34,25 +34,17 @@ function toLocalInput(date: Date): string {
 export function WeighingExitForm({
     trip,
     scales,
-    siteNameById,
     onDone,
 }: {
     trip: DisposalTrip;
     scales: Scale[];
-    siteNameById: Map<string, string>;
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const siteScales = useMemo(
-        () =>
-            scales.filter(
-                (scale) => scale.active && (!trip.disposalSiteId || scale.disposalSiteId === trip.disposalSiteId),
-            ),
-        [scales, trip.disposalSiteId],
-    );
+    const activeScales = useMemo(() => scales.filter((scale) => scale.active), [scales]);
     const [scaleId, setScaleId] = useState(() =>
-        siteScales.some((scale) => scale.id === trip.entryScaleId) ? (trip.entryScaleId ?? '') : '',
+        activeScales.some((scale) => scale.id === trip.entryScaleId) ? (trip.entryScaleId ?? '') : '',
     );
     const [weightInput, setWeightInput] = useState('');
     const [observations, setObservations] = useState(trip.observations ?? '');
@@ -62,7 +54,7 @@ export function WeighingExitForm({
     const { data: vehicle } = useVehicle(trip.vehicleId);
     const { data: drivers } = useDrivers();
     const wasteTypes = useParametersByIds(trip.entries.map((entry) => entry.wasteTypeId));
-    const selectedScale = siteScales.find((scale) => scale.id === scaleId) ?? null;
+    const selectedScale = activeScales.find((scale) => scale.id === scaleId) ?? null;
     const exitWeight = parseWeightInput(weightInput);
     const entryWeight = trip.entryWeight;
     const netWeight = entryWeight !== null && exitWeight !== null ? computeTripNetWeight(entryWeight, exitWeight) : null;
@@ -81,7 +73,7 @@ export function WeighingExitForm({
         ),
     ];
     const scaleError = scaleId ? null : 'Selecciona la báscula de salida.';
-    const siteName = trip.disposalSiteId ? (siteNameById.get(trip.disposalSiteId) ?? '—') : '—';
+    const siteName = trip.disposalSites.map((site) => site.name).join(', ') || '—';
 
     const save = useMutation({
         mutationFn: (body: RegisterExit) => apiClient.post<DisposalTrip>(`/api/weighing/trips/${trip.id}/exit`, body),
@@ -152,7 +144,7 @@ export function WeighingExitForm({
                     </div>
                     <div>
                         <dt className="text-xs text-muted-foreground">Sitio de disposición</dt>
-                        <dd className="font-medium text-foreground">{siteName}</dd>
+                        <dd className="break-words font-medium text-foreground">{siteName}</dd>
                     </div>
                     <div>
                         <dt className="text-xs text-muted-foreground">Conductor</dt>
@@ -177,12 +169,11 @@ export function WeighingExitForm({
                 <ScaleSelectField
                     id="weighing-exit-scale"
                     label="Báscula de salida"
-                    scales={siteScales}
-                    siteNameById={siteNameById}
+                    scales={activeScales}
                     value={scaleId}
                     onChange={setScaleId}
                     error={submitted ? scaleError : null}
-                    emptyMessage="No hay básculas activas en este sitio"
+                    emptyMessage="No hay básculas activas"
                 />
 
                 <WeightField

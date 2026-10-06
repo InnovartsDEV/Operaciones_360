@@ -17,7 +17,6 @@ function tripRow(overrides: Record<string, unknown> = {}) {
     vehicleId: 'veh-1',
     plate: 'ABC123',
     driverId: null,
-    disposalSiteId: null,
     serviceDate: TODAY,
     tripNumber: 1,
     status: 'PENDIENTE_INGRESO',
@@ -69,11 +68,15 @@ function makePrisma() {
   };
   const vehicle = { findFirst: jest.fn().mockResolvedValue(null) };
   const parameter = { findMany: jest.fn().mockResolvedValue([]) };
+  const disposalSite = { findMany: jest.fn().mockResolvedValue([]) };
+  const scale = { findFirst: jest.fn().mockResolvedValue(null) };
   const tx = { disposalTrip, scheduledService, disposalTripEntry };
   const prisma = {
     ...tx,
     vehicle,
     parameter,
+    disposalSite,
+    scale,
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const repository = new PrismaDisposalTripRepository(prisma as never);
@@ -84,6 +87,8 @@ function makePrisma() {
     disposalTripEntry,
     vehicle,
     parameter,
+    disposalSite,
+    scale,
   };
 }
 
@@ -100,7 +105,6 @@ const entryInput = {
   organizationId: 'org-1',
   serviceIds: ['ss-1', 'ss-2'],
   scaleId: 'scale-1',
-  disposalSiteId: 'site-1',
   weight: 12000,
   entryAt: TODAY,
   memberId: 'member-1',
@@ -115,7 +119,19 @@ const entryInput = {
       wasteTypeId: 'wt-1',
       originId: 'origin-1',
       treatmentId: 'treat-1',
+      disposalSiteId: 'site-1',
       manifestNumber: 'MAN-1',
+    },
+    {
+      scheduledServiceId: 'ss-2',
+      clientId: null,
+      generatorName: 'Otro generador',
+      generatorDocument: null,
+      wasteTypeId: 'wt-2',
+      originId: 'origin-1',
+      treatmentId: 'treat-2',
+      disposalSiteId: 'site-2',
+      manifestNumber: null,
     },
   ],
 };
@@ -147,6 +163,68 @@ describe('PrismaDisposalTripRepository', () => {
         repository.findVehicle('org-1', 'veh-1'),
       ).resolves.toBeNull();
       expect(vehicle.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findScale', () => {
+    it('selects the scale of the organization without a disposal site', async () => {
+      const { repository, scale } = makePrisma();
+      scale.findFirst.mockResolvedValue({
+        id: UUID,
+        maxCapacity: 40000,
+        active: true,
+      });
+
+      await expect(repository.findScale('org-1', UUID)).resolves.toEqual({
+        id: UUID,
+        maxCapacity: 40000,
+        active: true,
+      });
+      expect(scale.findFirst).toHaveBeenCalledWith({
+        where: { id: UUID, organizationId: 'org-1', deletedAt: null },
+        select: { id: true, maxCapacity: true, active: true },
+      });
+    });
+
+    it('returns null for an id that is not a uuid', async () => {
+      const { repository, scale } = makePrisma();
+
+      await expect(
+        repository.findScale('org-1', 'scale-1'),
+      ).resolves.toBeNull();
+      expect(scale.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findDisposalSites', () => {
+    it('resolves the code and name of the distinct sites in one query', async () => {
+      const { repository, disposalSite } = makePrisma();
+      const other = '0190a000-0000-7000-8000-00000000000b';
+      disposalSite.findMany.mockResolvedValue([
+        { id: UUID, code: 'CEL-A', name: 'Celda A' },
+        { id: other, code: 'CEL-B', name: 'Celda B' },
+      ]);
+
+      await expect(
+        repository.findDisposalSites('org-1', [UUID, other, UUID, 'no-uuid']),
+      ).resolves.toEqual({
+        [UUID]: { id: UUID, code: 'CEL-A', name: 'Celda A' },
+        [other]: { id: other, code: 'CEL-B', name: 'Celda B' },
+      });
+      expect(disposalSite.findMany).toHaveBeenCalledTimes(1);
+      expect(disposalSite.findMany).toHaveBeenCalledWith({
+        where: { organizationId: 'org-1', id: { in: [UUID, other] } },
+        select: { id: true, code: true, name: true },
+      });
+    });
+
+    it('skips the query when there are no valid ids', async () => {
+      const { repository, disposalSite } = makePrisma();
+
+      await expect(repository.findDisposalSites('org-1', [])).resolves.toEqual(
+        {},
+      );
+      expect(disposalSite.findMany).not.toHaveBeenCalled();
     });
   });
 
@@ -307,12 +385,15 @@ describe('PrismaDisposalTripRepository', () => {
         },
         data: containing({
           status: 'EN_PLANTA',
-          disposalSiteId: 'site-1',
           entryScaleId: 'scale-1',
           entryWeight: 12000,
           entryByMemberId: 'member-1',
         }),
       });
+      const update = (
+        disposalTrip.updateMany.mock.calls as unknown[][]
+      )[0][0] as { data: object };
+      expect(update.data).not.toHaveProperty('disposalSiteId');
       expect(scheduledService.updateMany).toHaveBeenCalledWith({
         where: {
           id: { in: ['ss-1', 'ss-2'] },
@@ -322,6 +403,51 @@ describe('PrismaDisposalTripRepository', () => {
         data: { status: 'EJECUTADO' },
       });
       expect(disposalTripEntry.createMany).toHaveBeenCalled();
+    });
+
+    it('persists the disposal site of each entry', async () => {
+      const { repository, disposalTripEntry } = makePrisma();
+
+      await repository.registerEntry(entryInput);
+
+      const data = (
+        disposalTripEntry.createMany.mock.calls as unknown[][]
+      )[0][0] as { data: { disposalSiteId: string }[] };
+      expect(data.data.map((row) => row.disposalSiteId)).toEqual([
+        'site-1',
+        'site-2',
+      ]);
+    });
+
+    it('maps the disposal site of each stored entry onto the domain trip', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findUniqueOrThrow.mockResolvedValue(
+        tripRow({
+          status: 'EN_PLANTA',
+          entries: [
+            {
+              id: 'e-1',
+              organizationId: 'org-1',
+              tripId: 'trip-1',
+              scheduledServiceId: 'ss-1',
+              clientId: null,
+              generatorName: 'Generador',
+              generatorDocument: null,
+              wasteTypeId: 'wt-1',
+              originId: 'origin-1',
+              treatmentId: 'treat-1',
+              disposalSiteId: 'site-1',
+              manifestNumber: null,
+              createdAt: TODAY,
+            },
+          ],
+        }),
+      );
+
+      const trip = await repository.registerEntry(entryInput);
+
+      expect(trip.entries[0].disposalSiteId).toBe('site-1');
+      expect(trip).not.toHaveProperty('disposalSiteId');
     });
 
     it('throws a conflict when another operator already moved the trip', async () => {
