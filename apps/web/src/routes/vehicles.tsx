@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, FixedRoute, Vehicle, VehicleAssignment } from '@repo/shared';
@@ -11,11 +11,13 @@ import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-
 import { AppLayout } from '../components/AppLayout';
 import {
     VehicleForm,
+    VehicleFilters,
     VehicleAssignmentsDialog,
     VehicleAvailabilityDialog,
     VehicleDetailDialog,
     schedulingKeys,
 } from '../features/scheduling';
+import { DEFAULT_VEHICLE_FILTERS, filterVehicles, hasActiveVehicleFilters } from '../lib/vehicle-filters';
 import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../lib/vehicle-documents';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
@@ -88,6 +90,13 @@ function VehiclesPage() {
     const [assigningVehicle, setAssigningVehicle] = useState<Vehicle | null>(null);
     const [checkingAvailability, setCheckingAvailability] = useState<Vehicle | null>(null);
     const [detailVehicle, setDetailVehicle] = useState<Vehicle | null>(null);
+    const [filters, setFilters] = useState(DEFAULT_VEHICLE_FILTERS);
+    const deferredFilters = useDeferredValue(filters);
+
+    const filteredVehicles = useMemo(
+        () => filterVehicles(vehicles ?? [], deferredFilters),
+        [vehicles, deferredFilters],
+    );
 
     const assignmentsByVehicle = useMemo(() => {
         const map = new Map<string, VehicleAssignment[]>();
@@ -266,10 +275,29 @@ function VehiclesPage() {
                 )}
 
                 {!!vehicles?.length && (
+                    <VehicleFilters
+                        filters={filters}
+                        onChange={setFilters}
+                        vehicleTypes={vehicleTypeParams.data ?? []}
+                        shownCount={filteredVehicles.length}
+                        totalCount={vehicles.length}
+                    />
+                )}
+
+                {!!vehicles?.length && filteredVehicles.length === 0 && hasActiveVehicleFilters(deferredFilters) && (
+                    <div className="flex flex-col items-center gap-3 py-8">
+                        <p className="text-sm text-muted-foreground">Ningún vehículo coincide con los filtros.</p>
+                        <Button type="button" variant="outline" onClick={() => setFilters(DEFAULT_VEHICLE_FILTERS)}>
+                            Limpiar filtros
+                        </Button>
+                    </div>
+                )}
+
+                {filteredVehicles.length > 0 && (
                     <>
                         <TabsContent value="table">
                             <RecordCardList>
-                                {vehicles.map((vehicle) => (
+                                {filteredVehicles.map((vehicle) => (
                                     <RecordCard
                                         key={vehicle.id}
                                         title={<span className="font-mono">{vehicle.plate}</span>}
@@ -296,7 +324,7 @@ function VehiclesPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
-                                        {vehicles.map((vehicle) => (
+                                        {filteredVehicles.map((vehicle) => (
                                             <MotionTableRow variants={rowFade} key={vehicle.id}>
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
                                                 <TableCell>{vehicle.name ?? '—'}</TableCell>
@@ -312,7 +340,7 @@ function VehiclesPage() {
                         </TabsContent>
 
                         <TabsContent value="cards" className="flex flex-wrap gap-3">
-                            {vehicles.map((vehicle) => {
+                            {filteredVehicles.map((vehicle) => {
                                 const routes = routesByVehicle.get(vehicle.id) ?? [];
                                 const assignedCount = assignmentsByVehicle.get(vehicle.id)?.length ?? 0;
                                 const docSummary = summarizeVehicleDocuments(vehicle.documents);

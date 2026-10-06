@@ -23,6 +23,7 @@ export {
 } from './api/hooks';
 
 export { VehicleForm } from './components/VehicleForm';
+export { VehicleFilters } from './components/VehicleFilters';
 export { DriverForm } from './components/DriverForm';
 export { CreateDriverButton } from './components/CreateDriverButton';
 export { DriverPortalAccessForm } from './components/DriverPortalAccessForm';
