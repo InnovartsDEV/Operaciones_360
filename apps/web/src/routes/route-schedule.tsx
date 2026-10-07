@@ -42,6 +42,7 @@ import {
     PRIORITY_BADGE_CLASS,
     PRIORITY_LABEL,
     ServiceTypeBadge,
+    WasteTypeChips,
     STATUS_BADGE_CLASS,
     STATUS_LABEL,
     STATUS_OPTIONS,
@@ -369,6 +370,12 @@ function RouteSchedulePage() {
                         </span>
                     </span>
                 ),
+            },
+            {
+                id: 'wasteTypes',
+                header: 'Residuo',
+                enableSorting: false,
+                cell: ({ row }) => <WasteTypeChips wasteTypes={row.original.wasteTypes} className="max-w-56" />,
             },
             {
                 id: 'driver',

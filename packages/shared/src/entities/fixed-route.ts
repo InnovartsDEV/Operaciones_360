@@ -120,4 +120,5 @@ export type ScheduledService = {
     createdAt: string;
     result?: ScheduledServiceResult | null;
     crew: ScheduledServiceCrewMember[];
+    wasteTypes: { id: string; name: string }[];
 };

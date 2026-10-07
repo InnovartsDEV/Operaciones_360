@@ -112,8 +112,8 @@ describe('PrismaScheduledServiceRepository.findPage', () => {
       .mockResolvedValueOnce([{ id: 'b' }, { id: 'a' }])
       .mockResolvedValueOnce([{ total: BigInt(42) }]);
     scheduledService.findMany.mockResolvedValue([
-      { id: 'a', result: null, crew: [] },
-      { id: 'b', result: null, crew: [] },
+      { id: 'a', result: null, crew: [], wasteTypes: [] },
+      { id: 'b', result: null, crew: [], wasteTypes: [] },
     ]);
 
     const page = await repository.findPage(ORG, baseFilter);

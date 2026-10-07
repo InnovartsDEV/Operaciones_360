@@ -17,15 +17,17 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useActiveVehicles, useDrivers, useVehicleAssignments } from '../api/hooks';
+import { useActiveVehicles, useClientWasteTypes, useDrivers, useVehicleAssignments } from '../api/hooks';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
 import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
+import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 
 type ClientsResponse = { items: Client[]; total: number };
 
 const DEFAULT_DURATION_MINUTES = 60;
+const NO_WASTE_TYPES_MESSAGE = 'El cliente no tiene tarifas con tipo de residuo vigentes';
 
 const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: string }[] = [
     { value: 'BAJA', label: 'Baja' },
@@ -41,6 +43,7 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
     const [clientSearch, setClientSearch] = useState('');
     const [selectedClient, setSelectedClient] = useState<Client | null>(null);
     const [serviceDate, setServiceDate] = useState('');
+    const [wasteTypeSelection, setWasteTypeSelection] = useState<string[]>([]);
     const [pickupTime, setPickupTime] = useState('');
     const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
     const [driverId, setDriverId] = useState('');
@@ -82,19 +85,29 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
     });
     const clients = clientsData?.items ?? [];
 
+    const wasteTypesQuery = useClientWasteTypes(clientId, serviceDate);
+    const wasteTypeOptions = wasteTypesQuery.data;
+    const wasteTypeIds = wasteTypeOptions
+        ? wasteTypeSelection.filter((id) => wasteTypeOptions.some((option) => option.id === id))
+        : [];
+    const wasteTypesReady = !!clientId && !!serviceDate;
+    const noWasteTypesAvailable = wasteTypesReady && !!wasteTypeOptions && wasteTypeOptions.length === 0;
+
     function handleSelectClient(client: Client) {
+        setWasteTypeSelection([]);
         setClientId(client.id);
         setSelectedClient(client);
         setClientSearch('');
     }
 
-    const isValid = !!vehicleId && !!clientId && !!serviceDate && !!pickupTime;
+    const isValid = !!vehicleId && !!clientId && !!serviceDate && !!pickupTime && wasteTypeIds.length > 0;
 
     const save = useMutation({
         mutationFn: () => {
             const body: CreateScheduledService = {
                 vehicleId,
                 clientId,
+                wasteTypeIds,
                 serviceDate,
                 pickupTime,
                 durationMinutes,
@@ -174,6 +187,7 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                                 onClick={() => {
                                     setSelectedClient(null);
                                     setClientId('');
+                                    setWasteTypeSelection([]);
                                 }}
                             >
                                 Cambiar
@@ -209,6 +223,30 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                             )}
                         </>
                     )}
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-waste-types">Tipo de residuo</Label>
+                    <WasteTypeMultiSelect
+                        id="ss-waste-types"
+                        options={wasteTypeOptions ?? []}
+                        value={wasteTypeIds}
+                        onChange={setWasteTypeSelection}
+                        disabled={!wasteTypesReady || noWasteTypesAvailable}
+                        loading={wasteTypesReady && wasteTypesQuery.isPending}
+                        describedBy="ss-waste-types-note"
+                    />
+                    <p
+                        id="ss-waste-types-note"
+                        className={noWasteTypesAvailable ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+                    >
+                        {noWasteTypesAvailable
+                            ? NO_WASTE_TYPES_MESSAGE
+                            : wasteTypesQuery.isError
+                              ? 'No se pudieron cargar los tipos de residuo del cliente.'
+                              : wasteTypesReady
+                                ? 'Solo se listan los tipos de las tarifas vigentes del cliente.'
+                                : 'Elige primero el cliente y la fecha.'}
+                    </p>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-3">
                     <div className="grid gap-2">

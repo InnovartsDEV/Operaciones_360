@@ -58,6 +58,7 @@ function makeScheduledService(
     arrivedAt: null,
     completedAt: new Date('2026-09-28T13:00:00.000Z'),
     completedByDriverId: 'drv-1',
+    wasteTypes: [],
     createdAt: TODAY,
     crew: [],
     result: {

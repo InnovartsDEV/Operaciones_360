@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, Delete, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   MemberHasPermission,
   RequireActiveOrg,
@@ -9,6 +18,7 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { ApiResponseDto } from '../../../../../common/res/response';
 import { ScheduledServicesService } from '../../application/scheduled-services.service';
+import { ClientWasteTypesQueryDto } from './dto/client-waste-types-query.dto';
 import { CreateScheduledServiceDto } from './dto/create-scheduled-service.dto';
 import { UpdateScheduledServiceDto } from './dto/update-scheduled-service.dto';
 import { UpdateScheduledServiceStatusDto } from './dto/update-scheduled-service-status.dto';
@@ -22,6 +32,19 @@ export class ScheduledServicesController {
   constructor(
     private readonly scheduledServicesService: ScheduledServicesService,
   ) {}
+
+  @MemberHasPermission({ permissions: { scheduledService: ['create'] } })
+  @Get('client-waste-types')
+  findClientWasteTypes(
+    @Session() session: UserSession,
+    @Query() query: ClientWasteTypesQueryDto,
+  ) {
+    return this.scheduledServicesService.findClientWasteTypes(
+      session.session.activeOrganizationId!,
+      query.clientId,
+      query.serviceDate,
+    );
+  }
 
   @Audited('ScheduledService')
   @MemberHasPermission({ permissions: { scheduledService: ['create'] } })
@@ -46,6 +69,7 @@ export class ScheduledServicesController {
         notificationEmail: dto.notificationEmail ?? null,
         priority: dto.priority,
         crew: dto.crew,
+        wasteTypeIds: dto.wasteTypeIds,
       });
     return ApiResponseDto.ok(service, 'OK', { notification });
   }

@@ -57,6 +57,10 @@ import {
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
 import {
+  CLIENT_WASTE_TYPES_PORT,
+  type ClientWasteTypesPort,
+} from '../../domain/ports/client-waste-types.port';
+import {
   SCHEDULING_NOTIFICATION_PORT,
   type SchedulingNotificationPort,
 } from '../../domain/ports/scheduling-notification.port';
@@ -91,6 +95,7 @@ export type ScheduleAdHocInput = {
   notificationEmail?: string | null;
   priority: ScheduledServicePriority;
   crew?: CrewMemberInput[];
+  wasteTypeIds: string[];
 };
 
 @Injectable()
@@ -108,6 +113,8 @@ export class ScheduledServicesService {
     private readonly scheduledServiceResultRepository: ScheduledServiceResultRepositoryPort,
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectoryPort: ClientDirectoryPort,
+    @Inject(CLIENT_WASTE_TYPES_PORT)
+    private readonly clientWasteTypesPort: ClientWasteTypesPort,
     private readonly assignmentNotifications: AssignmentNotificationsService,
     @Optional()
     @Inject(SCHEDULING_NOTIFICATION_PORT)
@@ -130,6 +137,15 @@ export class ScheduledServicesService {
     } catch {
       throw new BadRequestException(
         'Vehículo no válido para esta organización.',
+      );
+    }
+
+    if (isNativeExternalRequestId(input.externalRequestId)) {
+      await this.validateWasteTypes(
+        input.organizationId,
+        input.clientId,
+        input.serviceDate,
+        input.wasteTypeIds,
       );
     }
 
@@ -195,6 +211,7 @@ export class ScheduledServicesService {
         externalRequestId: input.externalRequestId,
         priority: input.priority,
         crew: input.crew ?? [],
+        wasteTypeIds: input.wasteTypeIds,
       });
     } catch (error) {
       if (error instanceof ScheduledServiceLockedError) {
@@ -258,6 +275,14 @@ export class ScheduledServicesService {
       );
     }
 
+    if (dto.wasteTypeIds !== undefined && (isRequestLinked || isFixedRoute)) {
+      throw new BadRequestException(
+        isFixedRoute
+          ? 'Los servicios de ruta fija no admiten tipos de residuo.'
+          : 'Los tipos de residuo provienen de la solicitud y no se pueden editar.',
+      );
+    }
+
     const vehicleId = dto.vehicleId ?? existing.vehicleId;
     const vehicleChanged = vehicleId !== existing.vehicleId;
     let vehicle: Vehicle;
@@ -289,6 +314,36 @@ export class ScheduledServicesService {
     const timeChanged =
       pickupTime !== existing.pickupTime ||
       durationMinutes !== existing.durationMinutes;
+
+    const clientId =
+      dto.clientId !== undefined ? dto.clientId : existing.clientId;
+    const clientChanged = clientId !== existing.clientId;
+    const isNativeAdHoc = !isFixedRoute && !isRequestLinked;
+    if (isNativeAdHoc) {
+      if (dto.wasteTypeIds !== undefined) {
+        await this.validateWasteTypes(
+          organizationId,
+          clientId,
+          dateKey,
+          dto.wasteTypeIds,
+        );
+      } else if (
+        (clientChanged || dateChanged) &&
+        existing.wasteTypes.length > 0
+      ) {
+        const stillValid = await this.storedWasteTypesAreAllowed(
+          organizationId,
+          clientId,
+          dateKey,
+          existing.wasteTypes.map((wasteType) => wasteType.id),
+        );
+        if (!stillValid) {
+          throw new BadRequestException(
+            'Los tipos de residuo ya no son válidos para el cliente o la fecha. Vuelve a elegirlos.',
+          );
+        }
+      }
+    }
 
     let driver: Driver | null = null;
     let driverId = existing.driverId;
@@ -365,6 +420,7 @@ export class ScheduledServicesService {
         estimatedLoad: dto.estimatedLoad,
         notificationEmail: dto.notificationEmail,
         crew: dto.crew,
+        wasteTypeIds: dto.wasteTypeIds,
       });
     } catch (error) {
       if (error instanceof ScheduledServiceLockedError) {
@@ -391,6 +447,68 @@ export class ScheduledServicesService {
       vehicleChanged || driverChanged,
     );
     return { service, notification };
+  }
+
+  findClientWasteTypes(
+    organizationId: string,
+    clientId: string,
+    serviceDate: string,
+  ) {
+    return this.clientWasteTypesPort.findAllowedWasteTypes(
+      organizationId,
+      clientId,
+      serviceDate,
+    );
+  }
+
+  private async validateWasteTypes(
+    organizationId: string,
+    clientId: string | null,
+    serviceDate: string,
+    wasteTypeIds: string[],
+  ): Promise<void> {
+    if (!clientId) {
+      throw new BadRequestException('Se requiere cliente para elegir residuo.');
+    }
+    if (wasteTypeIds.length === 0) {
+      throw new BadRequestException('Selecciona al menos un tipo de residuo.');
+    }
+    if (new Set(wasteTypeIds).size !== wasteTypeIds.length) {
+      throw new BadRequestException('Hay tipos de residuo duplicados.');
+    }
+    const allowed = new Set(
+      (
+        await this.clientWasteTypesPort.findAllowedWasteTypes(
+          organizationId,
+          clientId,
+          serviceDate,
+        )
+      ).map((wasteType) => wasteType.id),
+    );
+    if (wasteTypeIds.some((id) => !allowed.has(id))) {
+      throw new BadRequestException(
+        'Alguno de los tipos de residuo no pertenece al cliente para la fecha del servicio.',
+      );
+    }
+  }
+
+  private async storedWasteTypesAreAllowed(
+    organizationId: string,
+    clientId: string | null,
+    serviceDate: string,
+    wasteTypeIds: string[],
+  ): Promise<boolean> {
+    if (!clientId) return false;
+    const allowed = new Set(
+      (
+        await this.clientWasteTypesPort.findAllowedWasteTypes(
+          organizationId,
+          clientId,
+          serviceDate,
+        )
+      ).map((wasteType) => wasteType.id),
+    );
+    return wasteTypeIds.every((id) => allowed.has(id));
   }
 
   private async syncChange(service: ScheduledService): Promise<void> {
@@ -440,6 +558,7 @@ export class ScheduledServicesService {
       await this.assignmentNotifications.notify(currentRecipients, skipped, {
         kind: 'SERVICIO',
         change: 'MODIFICACION',
+        wasteTypeNames: service.wasteTypes.map((t) => t.name),
         reference: service.serviceNumber,
         vehiclePlate: vehicle.plate,
         previousVehiclePlate: previousVehicle?.plate ?? null,
@@ -556,6 +675,7 @@ export class ScheduledServicesService {
       {
         kind: 'SERVICIO',
         change: 'ASIGNACION',
+        wasteTypeNames: service.wasteTypes.map((t) => t.name),
         reference: service.serviceNumber,
         vehiclePlate: vehicle.plate,
         previousVehiclePlate: null,

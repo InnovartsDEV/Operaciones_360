@@ -50,6 +50,7 @@ export interface ScheduledService {
   createdAt: Date;
   result?: ScheduledServiceResult | null;
   crew: ScheduledServiceCrewMember[];
+  wasteTypes: { id: string; name: string }[];
 }
 
 export interface RouteExclusion {

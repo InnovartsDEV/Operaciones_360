@@ -1237,6 +1237,7 @@ export class DriverPortalService {
         arrivedAt: s.arrivedAt ? s.arrivedAt.toISOString() : null,
         completedAt: s.completedAt ? s.completedAt.toISOString() : null,
         executionResult: s.result?.executionResult ?? null,
+        wasteTypes: s.wasteTypes.map((t) => ({ id: t.id, name: t.name })),
       };
     });
   }

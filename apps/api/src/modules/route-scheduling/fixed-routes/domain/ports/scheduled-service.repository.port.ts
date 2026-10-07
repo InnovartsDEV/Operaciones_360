@@ -63,6 +63,7 @@ export interface AdHocScheduledServiceToUpsert {
   externalRequestId: string;
   priority: ScheduledServicePriority;
   crew: CrewMemberInput[];
+  wasteTypeIds: string[];
 }
 
 export interface ScheduledServiceUpdateData {
@@ -77,6 +78,7 @@ export interface ScheduledServiceUpdateData {
   estimatedLoad?: number | null;
   notificationEmail?: string | null;
   crew?: CrewMemberInput[];
+  wasteTypeIds?: string[];
 }
 
 export interface ScheduledServicePageFilter {

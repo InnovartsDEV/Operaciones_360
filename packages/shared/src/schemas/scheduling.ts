@@ -11,6 +11,17 @@ export type VehicleAvailabilityQuery = z.infer<typeof vehicleAvailabilityQuerySc
 
 export const scheduledServicePrioritySchema = z.enum(['BAJA', 'MEDIA', 'ALTA', 'URGENTE']);
 
+const wasteTypeIdsSchema = z
+    .array(z.string().min(1))
+    .min(1, 'Selecciona al menos un tipo de residuo.')
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Hay tipos de residuo duplicados.' });
+
+export const clientWasteTypeOptionSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+});
+export type ClientWasteTypeOption = z.infer<typeof clientWasteTypeOptionSchema>;
+
 export const createScheduledServiceSchema = z.object({
     vehicleId: z.string().min(1),
     clientId: z.string().min(1).optional(),
@@ -24,6 +35,7 @@ export const createScheduledServiceSchema = z.object({
     notificationEmail: z.string().email().optional(),
     priority: scheduledServicePrioritySchema.default('MEDIA'),
     crew: z.array(crewMemberSchema).default([]),
+    wasteTypeIds: wasteTypeIdsSchema,
 });
 export type CreateScheduledService = z.infer<typeof createScheduledServiceSchema>;
 
@@ -40,6 +52,7 @@ export const updateScheduledServiceSchema = z
         estimatedLoad: z.number().nonnegative(),
         notificationEmail: z.string().email().nullable(),
         crew: z.array(crewMemberSchema),
+        wasteTypeIds: wasteTypeIdsSchema,
     })
     .partial()
     .refine((data) => Object.values(data).some((value) => value !== undefined), {

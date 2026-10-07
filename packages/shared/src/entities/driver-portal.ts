@@ -48,6 +48,7 @@ export type DriverServiceItem = {
     arrivedAt: string | null;
     completedAt: string | null;
     executionResult: ScheduledServiceExecutionResult | null;
+    wasteTypes: { id: string; name: string }[];
 };
 
 export type DriverHistoryPage = {

@@ -48,7 +48,9 @@ export function ScheduledServiceResultForm({
         String(existing?.servicesAttendedCount ?? 0),
     );
     const [discharges, setDischarges] = useState<DischargeRow[]>(
-        existing?.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) })) ?? [],
+        existing
+            ? existing.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) }))
+            : service.wasteTypes.map((type) => ({ wasteTypeId: type.id, quantity: '' })),
     );
 
     const isNoExecuted = executionResult === 'NO_EJECUTADO';

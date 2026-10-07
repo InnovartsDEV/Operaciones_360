@@ -37,6 +37,7 @@ function makeService(
     completedByDriverId: null,
     createdAt: new Date('2026-09-27T10:00:00.000Z'),
     crew: [],
+    wasteTypes: [],
     ...overrides,
   };
 }

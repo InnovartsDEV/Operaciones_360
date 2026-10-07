@@ -66,6 +66,7 @@ export class MailSchedulingNotificationAdapter implements SchedulingNotification
       weekdays: details.weekdays,
       crew: details.crew,
       reason: details.reason,
+      wasteTypeNames: details.wasteTypeNames ?? [],
     });
   }
 }

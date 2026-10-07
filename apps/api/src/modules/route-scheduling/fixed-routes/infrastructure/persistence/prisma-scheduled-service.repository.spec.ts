@@ -14,16 +14,27 @@ function makePrisma(lockedCount = 0) {
     findMany: jest.fn().mockResolvedValue([]),
     updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     findUnique: jest.fn().mockResolvedValue(null),
-    findUniqueOrThrow: jest
-      .fn()
-      .mockResolvedValue({ id: 'ss-1', result: null, crew: [] }),
+    findUniqueOrThrow: jest.fn().mockResolvedValue({
+      id: 'ss-1',
+      result: null,
+      crew: [],
+      wasteTypes: [],
+    }),
     create: jest.fn(),
   };
   const scheduledServiceCrewMember = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     createMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
-  const tx = { scheduledService, scheduledServiceCrewMember };
+  const scheduledServiceWasteType = {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    createMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
+  const tx = {
+    scheduledService,
+    scheduledServiceCrewMember,
+    scheduledServiceWasteType,
+  };
   const prisma = {
     ...tx,
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
@@ -50,6 +61,7 @@ const adHocInput = {
   externalRequestId: 'wr-1',
   priority: 'MEDIA' as const,
   crew: [{ name: 'Pedro', documentNumber: '123', role: null, email: null }],
+  wasteTypeIds: [] as string[],
 };
 
 describe('PrismaScheduledServiceRepository', () => {

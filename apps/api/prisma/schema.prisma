@@ -1071,6 +1071,7 @@ model ScheduledService {
   wasteRequests       WasteRequest[]
   result              ScheduledServiceResult?
   crew                ScheduledServiceCrewMember[]
+  wasteTypes          ScheduledServiceWasteType[]
   disposalTripEntries DisposalTripEntry[]
 
   @@unique([fixedRouteStopId, serviceDate])
@@ -1094,6 +1095,20 @@ model ScheduledServiceCrewMember {
 
   @@index([scheduledServiceId])
   @@map("scheduled_service_crew_members")
+}
+
+model ScheduledServiceWasteType {
+  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId     String           @map("organization_id")
+  scheduledServiceId String           @map("scheduled_service_id") @db.Uuid
+  scheduledService   ScheduledService @relation(fields: [scheduledServiceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  wasteTypeId        String           @map("waste_type_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([scheduledServiceId, wasteTypeId])
+  @@index([organizationId])
+  @@map("scheduled_service_waste_types")
 }
 
 enum ScheduledServiceExecutionResult {

@@ -12,6 +12,8 @@ import { SERVICE_LOCATION_PORT } from '../../route-scheduling/domain/ports/servi
 import { WASTE_TREATMENT_CATALOG_PORT } from '../../route-scheduling/domain/ports/waste-treatment-catalog.port';
 import { SERVICE_WASTE_DETAIL_PORT } from '../../route-scheduling/domain/ports/service-waste-detail.port';
 import { SCHEDULED_SERVICE_CHANGE_PORT } from '../../route-scheduling/domain/ports/scheduled-service-change.port';
+import { CLIENT_WASTE_TYPES_PORT } from '../../route-scheduling/domain/ports/client-waste-types.port';
+import { ClientWasteTypesAdapter } from './adapters/client-waste-types.adapter';
 import { WasteRequestScheduleSyncAdapter } from './adapters/waste-request-schedule-sync.adapter';
 import { WasteRequestWasteDetailAdapter } from './adapters/waste-request-waste-detail.adapter';
 import { WasteRequestDemandAdapter } from './adapters/waste-request-demand.adapter';
@@ -29,6 +31,7 @@ import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
   providers: [
     { provide: EXCLUSIVE_DEMAND_PORT, useClass: WasteRequestDemandAdapter },
     { provide: CLIENT_DIRECTORY_PORT, useClass: ClientDirectoryAdapter },
+    { provide: CLIENT_WASTE_TYPES_PORT, useClass: ClientWasteTypesAdapter },
     {
       provide: VEHICLE_CAPACITY_PORT,
       useClass: ParameterVehicleCapacityAdapter,
@@ -65,6 +68,7 @@ import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
   exports: [
     EXCLUSIVE_DEMAND_PORT,
     CLIENT_DIRECTORY_PORT,
+    CLIENT_WASTE_TYPES_PORT,
     VEHICLE_CAPACITY_PORT,
     SCHEDULING_NOTIFICATION_PORT,
     RECURRING_DEMAND_PORT,

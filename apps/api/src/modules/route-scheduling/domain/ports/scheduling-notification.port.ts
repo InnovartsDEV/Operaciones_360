@@ -40,6 +40,7 @@ export interface AssignmentNotification {
   weekdays: string[] | null;
   crew: { name: string; role: string | null }[];
   reason: string | null;
+  wasteTypeNames?: string[];
 }
 
 export interface SchedulingNotificationPort {

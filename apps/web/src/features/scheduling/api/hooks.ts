@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
+    ClientWasteTypeOption,
     Driver,
     DriverCrewMember,
     FixedRoute,
@@ -229,5 +230,17 @@ export function useVehicleAvailability(vehicleId: string, params: VehicleAvailab
             );
         },
         enabled: !!vehicleId && !!date,
+    });
+}
+
+export function useClientWasteTypes(clientId: string, serviceDate: string) {
+    return useQuery({
+        queryKey: schedulingKeys.clientWasteTypes(clientId, serviceDate),
+        queryFn: () =>
+            apiClient.get<ClientWasteTypeOption[]>(
+                `/api/scheduled-services/client-waste-types?clientId=${encodeURIComponent(clientId)}&serviceDate=${serviceDate}`,
+            ),
+        enabled: !!clientId && !!serviceDate,
+        staleTime: STALE.operational,
     });
 }

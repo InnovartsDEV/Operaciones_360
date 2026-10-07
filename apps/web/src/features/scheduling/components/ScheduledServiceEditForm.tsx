@@ -11,14 +11,17 @@ import { TimePicker } from '@/components/ui/time-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useActiveVehicles, useDrivers, useVehicleAssignments } from '../api/hooks';
+import { useActiveVehicles, useClientWasteTypes, useDrivers, useVehicleAssignments } from '../api/hooks';
 import { useUpdateScheduledService } from '../api/use-update-scheduled-service';
 import { isFixedRouteService, isRequestLinkedService } from '../lib/service-origin';
 import { CrewEditor } from './CrewEditor';
 import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
+import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 
 type ClientsResponse = { items: Client[]; total: number };
+
+const NO_WASTE_TYPES_MESSAGE = 'El cliente no tiene tarifas con tipo de residuo vigentes';
 
 function toCrewDrafts(service: ScheduleServiceRow): CrewMemberDraft[] {
     return service.crew.map((member) => ({
@@ -39,6 +42,8 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
     const dateLocked = fixedRoute;
     const clientLocked = fixedRoute || requestLinked;
     const detailLocked = requestLinked;
+    const nativeAdHoc = !fixedRoute && !requestLinked;
+    const storedWasteTypes = service.wasteTypes;
 
     const initialDate = service.serviceDate.slice(0, 10);
     const initialCrew = toCrewDrafts(service);
@@ -60,6 +65,8 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
         service.estimatedLoad !== null ? String(service.estimatedLoad) : '',
     );
     const [notificationEmail, setNotificationEmail] = useState(service.notificationEmail ?? '');
+    const [wasteTypeSelection, setWasteTypeSelection] = useState<string[]>(storedWasteTypes.map((type) => type.id));
+    const [wasteTypesTouched, setWasteTypesTouched] = useState(false);
 
     const { data: activeVehicles } = useActiveVehicles();
     const { data: drivers } = useDrivers();
@@ -94,6 +101,33 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
     });
     const clients = clientsData?.items ?? [];
 
+    const wasteTypesQuery = useClientWasteTypes(nativeAdHoc ? clientId : '', nativeAdHoc ? serviceDate : '');
+    const wasteTypeOptions = wasteTypesQuery.data;
+    const clientOrDateChanged = clientId !== (service.clientId ?? '') || serviceDate !== initialDate;
+    const revalidateWasteTypes = nativeAdHoc && (wasteTypesTouched || (clientOrDateChanged && storedWasteTypes.length > 0));
+    const wasteTypesReady = !!clientId && !!serviceDate;
+    const wasteTypeIds = !revalidateWasteTypes
+        ? wasteTypeSelection
+        : wasteTypeOptions
+          ? wasteTypeSelection.filter((id) => wasteTypeOptions.some((option) => option.id === id))
+          : [];
+    const wasteTypeSelectorOptions = revalidateWasteTypes
+        ? (wasteTypeOptions ?? [])
+        : [
+              ...(wasteTypeOptions ?? []),
+              ...storedWasteTypes.filter((type) => !wasteTypeOptions?.some((option) => option.id === type.id)),
+          ];
+    const noWasteTypesAvailable = nativeAdHoc && wasteTypesReady && !!wasteTypeOptions && wasteTypeOptions.length === 0;
+    const wasteTypesMissing = revalidateWasteTypes && wasteTypeIds.length === 0;
+    const wasteTypesDiffer =
+        wasteTypeIds.length !== storedWasteTypes.length ||
+        wasteTypeIds.some((id) => !storedWasteTypes.some((type) => type.id === id));
+
+    function handleWasteTypesChange(ids: string[]) {
+        setWasteTypesTouched(true);
+        setWasteTypeSelection(ids);
+    }
+
     const timeMismatch = (!!pickupTime && !durationMinutes) || (!pickupTime && !!durationMinutes);
     const durationNumber = Number(durationMinutes);
     const durationInvalid = !!durationMinutes && (!Number.isInteger(durationNumber) || durationNumber < 15 || durationNumber > 480);
@@ -119,9 +153,12 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
         body.notificationEmail = notificationEmail.trim() || null;
     }
     if (!sameCrew(crew, initialCrew)) body.crew = crew;
+    if (revalidateWasteTypes && wasteTypeIds.length > 0 && (clientOrDateChanged || wasteTypesDiffer)) {
+        body.wasteTypeIds = wasteTypeIds;
+    }
 
     const hasChanges = Object.keys(body).length > 0;
-    const isValid = !!serviceDate && !!vehicleId && !timeMismatch && !durationInvalid;
+    const isValid = !!serviceDate && !!vehicleId && !timeMismatch && !durationInvalid && !wasteTypesMissing;
 
     const save = useUpdateScheduledService(onDone);
 
@@ -232,6 +269,41 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                         </>
                     )}
                 </div>
+                {!fixedRoute && (
+                    <div className="grid gap-2">
+                        <Label htmlFor="es-waste-types">Tipo de residuo</Label>
+                        <WasteTypeMultiSelect
+                            id="es-waste-types"
+                            options={requestLinked ? storedWasteTypes : wasteTypeSelectorOptions}
+                            value={requestLinked ? storedWasteTypes.map((type) => type.id) : wasteTypeIds}
+                            onChange={handleWasteTypesChange}
+                            disabled={requestLinked || !wasteTypesReady || noWasteTypesAvailable}
+                            loading={nativeAdHoc && wasteTypesReady && wasteTypesQuery.isPending && revalidateWasteTypes}
+                            placeholder={requestLinked ? 'Sin tipos de residuo' : 'Selecciona uno o varios tipos'}
+                            describedBy="es-waste-types-note"
+                        />
+                        <p
+                            id="es-waste-types-note"
+                            className={
+                                noWasteTypesAvailable || wasteTypesMissing
+                                    ? 'text-xs text-destructive'
+                                    : 'text-xs text-muted-foreground'
+                            }
+                        >
+                            {requestLinked
+                                ? 'Los tipos de residuo vienen de la solicitud de residuos.'
+                                : noWasteTypesAvailable
+                                  ? NO_WASTE_TYPES_MESSAGE
+                                  : wasteTypesQuery.isError
+                                    ? 'No se pudieron cargar los tipos de residuo del cliente.'
+                                    : wasteTypesMissing
+                                      ? 'Selecciona al menos un tipo de residuo.'
+                                      : !wasteTypesReady
+                                        ? 'Elige primero el cliente y la fecha.'
+                                        : 'Solo se listan los tipos de las tarifas vigentes del cliente.'}
+                        </p>
+                    </div>
+                )}
                 <div className="grid gap-2 sm:grid-cols-3">
                     <div className="grid gap-2">
                         <Label htmlFor="es-date">Fecha</Label>

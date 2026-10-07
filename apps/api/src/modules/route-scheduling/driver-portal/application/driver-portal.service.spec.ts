@@ -115,6 +115,7 @@ function makeService(
     createdAt: new Date(),
     result: null,
     crew: [],
+    wasteTypes: [],
     ...overrides,
   };
 }
@@ -1478,5 +1479,50 @@ describe('DriverPortalService vehicle documents', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(vehicleRepo.setDocument).not.toHaveBeenCalled();
     expect(unlinkMock).toHaveBeenCalledWith(docFile.path);
+  });
+});
+
+describe('DriverPortalService planned waste types', () => {
+  const planned = [{ id: 'wt-planned', name: 'Aceites' }];
+
+  it('exposes the planned waste types in the service detail', async () => {
+    const { service } = build([makeService({ wasteTypes: planned })]);
+
+    const detail = await service.getServiceDetail('u', 's-1');
+
+    expect(detail.wasteTypes).toEqual(planned);
+  });
+
+  it('exposes the planned waste types in the service list', async () => {
+    const { service } = build([makeService({ wasteTypes: planned })]);
+
+    const items = await service.getTodayServices('u');
+
+    expect(items[0].wasteTypes).toEqual(planned);
+  });
+
+  it('returns an empty list for services without planned types', async () => {
+    const { service } = build([makeService({ wasteTypes: [] })]);
+
+    const detail = await service.getServiceDetail('u', 's-1');
+
+    expect(detail.wasteTypes).toEqual([]);
+  });
+
+  it('does not restrict the recorded waste types to the planned ones', async () => {
+    const { service, repo } = build(
+      [makeService({ status: 'RECOLECTANDO', wasteTypes: planned })],
+      { vehicleRequiresWeighing: false },
+    );
+
+    const detail = await service.recordCollection(
+      'u',
+      's-1',
+      validInput,
+      photo,
+    );
+
+    expect(detail.status).toBe('EJECUTADO');
+    expect(repo.completeWithResult).toHaveBeenCalled();
   });
 });

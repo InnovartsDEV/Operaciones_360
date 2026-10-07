@@ -27,6 +27,7 @@ import {
 } from "../lib/schedule-labels";
 import { loadRatio } from "../lib/schedule-local";
 import { ServiceTypeBadge } from "./ServiceTypeBadge";
+import { WasteTypeChips } from "./WasteTypeChips";
 import type { MapPoint } from "./ServiceLocationMap";
 
 const ServiceLocationMap = lazy(() =>
@@ -213,6 +214,9 @@ export function ScheduleServiceDetailDialog({
                 {service.driverDisplayName ?? "—"}
               </Field>
               <Field label="Ruta fija">{service.fixedRouteName ?? "—"}</Field>
+              <Field label="Tipo de residuo" className="col-span-2 sm:col-span-3">
+                <WasteTypeChips wasteTypes={service.wasteTypes} />
+              </Field>
               <Field label="Tripulación" className="col-span-2 sm:col-span-3">
                 {crew}
               </Field>

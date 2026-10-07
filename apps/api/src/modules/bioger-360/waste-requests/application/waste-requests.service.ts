@@ -939,6 +939,13 @@ export class WasteRequestsService {
         estimatedLoad,
         notificationEmail: dto.notificationEmail ?? null,
         priority: 'MEDIA',
+        wasteTypeIds: [
+          ...new Set(
+            wasteRequest.items
+              .map((item) => item.wasteTypeId)
+              .filter((wasteTypeId): wasteTypeId is string => !!wasteTypeId),
+          ),
+        ],
       });
 
     const updated = await this.wasteRequestRepository.updateStatus(id, {

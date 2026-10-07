@@ -17,6 +17,7 @@ import type {
   ScheduledServiceResultRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service-result.repository.port';
 import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
+import type { ClientWasteTypesPort } from '../../domain/ports/client-waste-types.port';
 import type { SchedulingNotificationPort } from '../../domain/ports/scheduling-notification.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
 import type { ScheduledServiceChangePort } from '../../domain/ports/scheduled-service-change.port';
@@ -39,6 +40,7 @@ const existingService = {
   serviceNumber: 'SVC-1',
   externalRequestId: 'native:abc',
   crew: [],
+  wasteTypes: [],
 };
 
 function makeService(overrides: {
@@ -60,6 +62,7 @@ function makeService(overrides: {
   hasDisposalTripEntry?: jest.Mock;
   updateService?: jest.Mock;
   onServiceUpdated?: jest.Mock;
+  findAllowedWasteTypes?: jest.Mock;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -81,11 +84,14 @@ function makeService(overrides: {
   const scheduledServiceRepository = {
     upsertAdHoc:
       overrides.upsertAdHoc ??
-      jest
-        .fn()
-        .mockImplementation((data) =>
-          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
-        ),
+      jest.fn().mockImplementation((data) =>
+        Promise.resolve({
+          id: 'ss-new',
+          sourceType: 'AD_HOC',
+          wasteTypes: [],
+          ...data,
+        }),
+      ),
     deleteByExternalRequestId:
       overrides.deleteByExternalRequestId ??
       jest.fn().mockResolvedValue(undefined),
@@ -192,6 +198,10 @@ function makeService(overrides: {
     scheduledServiceRepository,
     scheduledServiceResultRepository,
     clientDirectoryPort,
+    {
+      findAllowedWasteTypes:
+        overrides.findAllowedWasteTypes ?? jest.fn().mockResolvedValue([]),
+    } as unknown as ClientWasteTypesPort,
     assignmentNotifications,
     notificationPort,
     {
@@ -217,6 +227,7 @@ const baseInput = {
   label: 'RCH-00001',
   estimatedLoad: 10,
   priority: 'MEDIA' as const,
+  wasteTypeIds: [] as string[],
 };
 
 describe('ScheduledServicesService', () => {
@@ -251,6 +262,7 @@ describe('ScheduledServicesService', () => {
       sourceType: 'AD_HOC',
       externalRequestId: 'wr-1',
       crew: [],
+      wasteTypes: [],
     });
     const service = makeService({ upsertAdHoc });
 
@@ -271,6 +283,7 @@ describe('ScheduledServicesService', () => {
       externalRequestId: 'wr-1',
       priority: 'MEDIA',
       crew: [],
+      wasteTypeIds: [],
     });
     expect(result.service.id).toBe('ss-1');
   });
@@ -279,11 +292,14 @@ describe('ScheduledServicesService', () => {
     const withoutDriver = { ...baseInput, driverName: null };
 
     it('persists the single active assigned driver when none is given', async () => {
-      const upsertAdHoc = jest
-        .fn()
-        .mockImplementation((data) =>
-          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
-        );
+      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+        Promise.resolve({
+          id: 'ss-new',
+          sourceType: 'AD_HOC',
+          wasteTypes: [],
+          ...data,
+        }),
+      );
       const service = makeService({
         upsertAdHoc,
         findActiveByVehicleId: jest
@@ -302,11 +318,14 @@ describe('ScheduledServicesService', () => {
     });
 
     it('leaves the driver empty when the vehicle has several active drivers', async () => {
-      const upsertAdHoc = jest
-        .fn()
-        .mockImplementation((data) =>
-          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
-        );
+      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+        Promise.resolve({
+          id: 'ss-new',
+          sourceType: 'AD_HOC',
+          wasteTypes: [],
+          ...data,
+        }),
+      );
       const service = makeService({
         upsertAdHoc,
         findActiveByVehicleId: jest
@@ -327,11 +346,14 @@ describe('ScheduledServicesService', () => {
     });
 
     it('links the driver id when the typed name matches exactly one active driver', async () => {
-      const upsertAdHoc = jest
-        .fn()
-        .mockImplementation((data) =>
-          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
-        );
+      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+        Promise.resolve({
+          id: 'ss-new',
+          sourceType: 'AD_HOC',
+          wasteTypes: [],
+          ...data,
+        }),
+      );
       const service = makeService({
         upsertAdHoc,
         findAllDrivers: jest.fn().mockResolvedValue([
@@ -348,11 +370,14 @@ describe('ScheduledServicesService', () => {
     });
 
     it('leaves the driver id empty when the typed name is ambiguous or inactive', async () => {
-      const upsertAdHoc = jest
-        .fn()
-        .mockImplementation((data) =>
-          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
-        );
+      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+        Promise.resolve({
+          id: 'ss-new',
+          sourceType: 'AD_HOC',
+          wasteTypes: [],
+          ...data,
+        }),
+      );
       const service = makeService({
         upsertAdHoc,
         findAllDrivers: jest.fn().mockResolvedValue([
@@ -370,11 +395,14 @@ describe('ScheduledServicesService', () => {
     });
 
     it('keeps the typed driver name and ignores assignments when a name is provided', async () => {
-      const upsertAdHoc = jest
-        .fn()
-        .mockImplementation((data) =>
-          Promise.resolve({ id: 'ss-new', sourceType: 'AD_HOC', ...data }),
-        );
+      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+        Promise.resolve({
+          id: 'ss-new',
+          sourceType: 'AD_HOC',
+          wasteTypes: [],
+          ...data,
+        }),
+      );
       const service = makeService({
         upsertAdHoc,
         findActiveByVehicleId: jest
@@ -1126,6 +1154,272 @@ describe('ScheduledServicesService', () => {
       await expect(
         service.update('ss-1', 'org-1', { label: 'Otro' }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('waste types', () => {
+    const native = {
+      ...baseInput,
+      externalRequestId: 'native:abc',
+    };
+    const allowed = [
+      { id: 'wt-1', name: 'Aceites' },
+      { id: 'wt-2', name: 'Lodos' },
+    ];
+    const findAllowed = () => jest.fn().mockResolvedValue(allowed);
+
+    it('accepts allowed waste types and persists them', async () => {
+      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+        Promise.resolve({
+          id: 'ss-new',
+          sourceType: 'AD_HOC',
+          crew: [],
+          wasteTypes: [],
+          ...data,
+        }),
+      );
+      const findAllowedWasteTypes = findAllowed();
+      const service = makeService({ upsertAdHoc, findAllowedWasteTypes });
+
+      await service.scheduleAdHoc({
+        ...native,
+        wasteTypeIds: ['wt-1', 'wt-2'],
+      });
+
+      expect(findAllowedWasteTypes).toHaveBeenCalledWith(
+        'org-1',
+        'client-1',
+        '2026-08-27',
+      );
+      expect(upsertAdHoc).toHaveBeenCalledWith(
+        expect.objectContaining({ wasteTypeIds: ['wt-1', 'wt-2'] }),
+      );
+    });
+
+    it('rejects a waste type that is not allowed for the client', async () => {
+      const upsertAdHoc = jest.fn();
+      const service = makeService({
+        upsertAdHoc,
+        findAllowedWasteTypes: findAllowed(),
+      });
+
+      await expect(
+        service.scheduleAdHoc({ ...native, wasteTypeIds: ['wt-9'] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(upsertAdHoc).not.toHaveBeenCalled();
+    });
+
+    it('rejects duplicated waste types', async () => {
+      const service = makeService({ findAllowedWasteTypes: findAllowed() });
+
+      await expect(
+        service.scheduleAdHoc({ ...native, wasteTypeIds: ['wt-1', 'wt-1'] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rejects an empty selection', async () => {
+      const service = makeService({ findAllowedWasteTypes: findAllowed() });
+
+      await expect(
+        service.scheduleAdHoc({ ...native, wasteTypeIds: [] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rejects when there is no client', async () => {
+      const findAllowedWasteTypes = findAllowed();
+      const service = makeService({ findAllowedWasteTypes });
+
+      await expect(
+        service.scheduleAdHoc({
+          ...native,
+          clientId: null,
+          wasteTypeIds: ['wt-1'],
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(findAllowedWasteTypes).not.toHaveBeenCalled();
+    });
+
+    it('does not validate waste types for services originating from a request', async () => {
+      const findAllowedWasteTypes = jest.fn().mockResolvedValue([]);
+      const service = makeService({ findAllowedWasteTypes });
+
+      await service.scheduleAdHoc({ ...baseInput, wasteTypeIds: ['wt-9'] });
+
+      expect(findAllowedWasteTypes).not.toHaveBeenCalled();
+    });
+
+    it('exposes the allowed options through findClientWasteTypes', async () => {
+      const service = makeService({ findAllowedWasteTypes: findAllowed() });
+
+      await expect(
+        service.findClientWasteTypes('org-1', 'client-1', '2026-08-27'),
+      ).resolves.toEqual(allowed);
+    });
+
+    describe('update', () => {
+      const findExisting = (extra: Record<string, unknown> = {}) =>
+        jest.fn().mockResolvedValue({ ...existingService, ...extra });
+
+      it('replaces the stored waste types with validated ones', async () => {
+        const updateService = jest
+          .fn()
+          .mockImplementation((id: string) =>
+            Promise.resolve({ ...existingService, id, crew: [] }),
+          );
+        const service = makeService({
+          findById: findExisting(),
+          updateService,
+          findAllowedWasteTypes: findAllowed(),
+        });
+
+        await service.update('ss-1', 'org-1', { wasteTypeIds: ['wt-2'] });
+
+        expect(updateService).toHaveBeenCalledWith(
+          'ss-1',
+          expect.objectContaining({ wasteTypeIds: ['wt-2'] }),
+        );
+      });
+
+      it('rejects invalid waste types on edit', async () => {
+        const updateService = jest.fn();
+        const service = makeService({
+          findById: findExisting(),
+          updateService,
+          findAllowedWasteTypes: findAllowed(),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { wasteTypeIds: ['wt-9'] }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(updateService).not.toHaveBeenCalled();
+      });
+
+      it('blocks waste type edits on request-linked services', async () => {
+        const service = makeService({
+          findById: findExisting({ externalRequestId: 'wr-1' }),
+          findAllowedWasteTypes: findAllowed(),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { wasteTypeIds: ['wt-1'] }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('blocks waste type edits on fixed route services', async () => {
+        const service = makeService({
+          findById: findExisting({
+            sourceType: 'FIXED_ROUTE',
+            externalRequestId: null,
+          }),
+          findAllowedWasteTypes: findAllowed(),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { wasteTypeIds: ['wt-1'] }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('neither notifies nor syncs the request when only waste types change', async () => {
+        const notify = jest.fn();
+        const onServiceUpdated = jest.fn();
+        const service = makeService({
+          findById: findExisting(),
+          notify,
+          onServiceUpdated,
+          findAllowedWasteTypes: findAllowed(),
+        });
+
+        await service.update('ss-1', 'org-1', { wasteTypeIds: ['wt-1'] });
+
+        expect(notify).not.toHaveBeenCalled();
+        expect(onServiceUpdated).not.toHaveBeenCalled();
+      });
+
+      it('rejects a client change when the stored waste types are no longer valid', async () => {
+        const updateService = jest.fn();
+        const service = makeService({
+          findById: findExisting({
+            wasteTypes: [{ id: 'wt-1', name: 'Aceites' }],
+          }),
+          updateService,
+          findAllowedWasteTypes: jest.fn().mockResolvedValue([]),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { clientId: 'client-2' }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(updateService).not.toHaveBeenCalled();
+      });
+
+      it('rejects a date change when the stored waste types are no longer valid', async () => {
+        const service = makeService({
+          findById: findExisting({
+            wasteTypes: [{ id: 'wt-1', name: 'Aceites' }],
+          }),
+          findAllowedWasteTypes: jest.fn().mockResolvedValue([]),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { serviceDate: '2026-09-01' }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('accepts a client change when the stored waste types stay valid', async () => {
+        const service = makeService({
+          findById: findExisting({
+            wasteTypes: [{ id: 'wt-1', name: 'Aceites' }],
+          }),
+          findAllowedWasteTypes: findAllowed(),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { clientId: 'client-2' }),
+        ).resolves.toBeDefined();
+      });
+
+      it('does not require waste types on a legacy service without them', async () => {
+        const findAllowedWasteTypes = jest.fn().mockResolvedValue([]);
+        const service = makeService({
+          findById: findExisting({ wasteTypes: [] }),
+          findAllowedWasteTypes,
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', {
+            clientId: 'client-2',
+            serviceDate: '2026-09-01',
+          }),
+        ).resolves.toBeDefined();
+        expect(findAllowedWasteTypes).not.toHaveBeenCalled();
+      });
+    });
+
+    it('includes the waste type names in the assignment notice', async () => {
+      const notify = jest.fn().mockResolvedValue({
+        notified: 0,
+        failed: 0,
+        skipped: [],
+        recipients: [],
+      });
+      const service = makeService({
+        notify,
+        upsertAdHoc: jest.fn().mockResolvedValue({
+          id: 'ss-1',
+          organizationId: 'org-1',
+          vehicleId: 'veh-1',
+          sourceType: 'AD_HOC',
+          crew: [],
+          wasteTypes: [{ id: 'wt-1', name: 'Aceites' }],
+        }),
+      });
+
+      await service.scheduleAdHoc(baseInput);
+
+      expect(notifyCalls(notify)[0][2]).toMatchObject({
+        kind: 'SERVICIO',
+        change: 'ASIGNACION',
+        wasteTypeNames: ['Aceites'],
+      });
     });
   });
 });

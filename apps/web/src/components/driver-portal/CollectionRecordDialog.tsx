@@ -140,7 +140,11 @@ const DischargeRowFields = memo(function DischargeRowFields({
 function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem; onDone: () => void }) {
     const [manifestNumber, setManifestNumber] = useState('');
     const [photo, setPhoto] = useState<File | null>(null);
-    const [discharges, setDischarges] = useState<DischargeRow[]>([EMPTY_ROW]);
+    const [discharges, setDischarges] = useState<DischargeRow[]>(() =>
+        service.wasteTypes.length > 0
+            ? service.wasteTypes.map((type) => ({ ...EMPTY_ROW, wasteTypeId: type.id }))
+            : [EMPTY_ROW],
+    );
     const wasteTypes = useQuery(driverWasteTypesQueryOptions());
     const measurementUnits = useQuery(driverMeasurementUnitsQueryOptions());
     const record = useRecordCollection();

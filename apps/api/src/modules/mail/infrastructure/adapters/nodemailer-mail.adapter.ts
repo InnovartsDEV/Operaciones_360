@@ -653,12 +653,24 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           .join(', ')
       : null;
 
+    const wasteTypeNames =
+      details.kind === 'SERVICIO' &&
+      (details.change === 'ASIGNACION' || details.change === 'MODIFICACION')
+        ? (details.wasteTypeNames ?? [])
+        : [];
+
     const rows: [string, string | null][] = [
       ['Referencia', details.reference ? escapeHtml(details.reference) : null],
       ['Vehículo', vehicleLine],
       ['Fecha', details.serviceDate ? escapeHtml(details.serviceDate) : null],
       ['Hora', details.pickupTime ? escapeHtml(details.pickupTime) : null],
       ['Cliente', details.clientName ? escapeHtml(details.clientName) : null],
+      [
+        'Residuo(s)',
+        wasteTypeNames.length
+          ? wasteTypeNames.map(escapeHtml).join(', ')
+          : null,
+      ],
       [
         'Días',
         details.weekdays?.length
