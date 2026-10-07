@@ -29,7 +29,6 @@ import {
     type WeighingTripFilters,
 } from '../lib/weighing';
 import { rowFade, rowStagger } from '../lib/motion';
-import { StatStrip } from './StatStrip';
 import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
@@ -46,6 +45,7 @@ import { DatePicker } from './ui/date-picker';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Skeleton } from './ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import {
@@ -56,8 +56,10 @@ import {
 } from './ui/dropdown-menu';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
-const STATUS_CHIPS: { value: DisposalTripStatus | null; label: string }[] = [
-    { value: null, label: 'Todos' },
+const ALL_STATUSES = 'all';
+
+const STATUS_OPTIONS: { value: DisposalTripStatus | typeof ALL_STATUSES; label: string }[] = [
+    { value: ALL_STATUSES, label: 'Todos' },
     { value: 'PENDIENTE_INGRESO', label: 'Pendiente ingreso' },
     { value: 'EN_PLANTA', label: 'En planta' },
     { value: 'FINALIZADO', label: 'Finalizado' },
@@ -153,18 +155,6 @@ export function WeighingTab() {
             ),
         [trips, driverNameById, search],
     );
-
-    const stats = useMemo(() => {
-        if (!trips) return null;
-        const finished = trips.filter((trip) => trip.status === 'FINALIZADO');
-        const netTotal = finished.reduce((sum, trip) => sum + (trip.netWeight ?? 0), 0);
-        return [
-            { value: trips.filter((trip) => trip.status === 'PENDIENTE_INGRESO').length, label: 'Pendientes de ingreso' },
-            { value: trips.filter((trip) => trip.status === 'EN_PLANTA').length, label: 'En planta' },
-            { value: finished.length, label: 'Finalizados' },
-            { value: formatWeightKg(netTotal), label: 'Peso neto finalizado' },
-        ];
-    }, [trips]);
 
     function openFromDetail(detail: WeighingTripDetail) {
         const status = detail.trip.status;
@@ -281,63 +271,58 @@ export function WeighingTab() {
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-                <Label htmlFor="weighing-search">Buscar registro</Label>
-                <div className="relative sm:max-w-md">
-                    <Search
-                        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        id="weighing-search"
-                        type="search"
-                        placeholder="Placa, conductor, cliente o n.º de manifiesto"
-                        autoComplete="off"
-                        spellCheck={false}
-                        maxLength={100}
-                        className="pl-9"
-                        aria-describedby="weighing-search-help"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </div>
-                <p id="weighing-search-help" className="text-xs text-muted-foreground">
-                    La tabla se filtra mientras escribes. Abre el menú de acciones de una fila para registrar el pesaje
-                    lleno o vacío.
-                </p>
-            </div>
-
-            <div className="flex flex-wrap items-end gap-3">
-                <div className="grid gap-2">
-                    <span id="weighing-status-label" className="text-sm leading-none font-medium">
-                        Estado
-                    </span>
-                    <div role="group" aria-labelledby="weighing-status-label" className="flex flex-wrap gap-2">
-                        {STATUS_CHIPS.map((chip) => {
-                            const active = filters.status === chip.value;
-                            return (
-                                <Button
-                                    key={chip.label}
-                                    type="button"
-                                    size="sm"
-                                    variant={active ? 'default' : 'outline'}
-                                    aria-pressed={active}
-                                    onClick={() => setFilters((prev) => ({ ...prev, status: chip.value }))}
-                                >
-                                    {chip.label}
-                                </Button>
-                            );
-                        })}
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                <div className="flex flex-col gap-1.5 sm:w-80">
+                    <Label htmlFor="weighing-search">Buscar registro</Label>
+                    <div className="relative">
+                        <Search
+                            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            id="weighing-search"
+                            type="search"
+                            placeholder="Placa, conductor, cliente o n.º de manifiesto"
+                            autoComplete="off"
+                            spellCheck={false}
+                            maxLength={100}
+                            className="pl-9"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
                     </div>
                 </div>
-                <div className="grid gap-2">
+                <div className="flex flex-col gap-1.5 sm:w-48">
+                    <Label htmlFor="weighing-status-filter">Estado</Label>
+                    <Select
+                        value={filters.status ?? ALL_STATUSES}
+                        onValueChange={(value) =>
+                            setFilters((prev) => ({
+                                ...prev,
+                                status: value === ALL_STATUSES ? null : (value as DisposalTripStatus),
+                            }))
+                        }
+                    >
+                        <SelectTrigger id="weighing-status-filter" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {STATUS_OPTIONS.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                    {option.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="flex flex-col gap-1.5 sm:w-56">
                     <Label htmlFor="weighing-date-filter">Fecha</Label>
                     <DatePicker
                         id="weighing-date-filter"
                         value={filters.date}
                         onChange={(date) => setFilters((prev) => ({ ...prev, date }))}
                         placeholder="Hoy y viajes abiertos"
-                        className="w-56"
+                        className="w-full"
                     />
                 </div>
                 {filters.date && (
@@ -346,8 +331,6 @@ export function WeighingTab() {
                     </Button>
                 )}
             </div>
-
-            {stats && <StatStrip stats={stats} />}
 
             {error && (
                 <Alert variant="destructive">
