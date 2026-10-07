@@ -24,6 +24,9 @@ export {
 
 export { VehicleForm } from './components/VehicleForm';
 export { VehicleFilters } from './components/VehicleFilters';
+export { VehicleCard } from './components/VehicleCard';
+export { VehicleCardsPagination } from './components/VehicleCardsPagination';
+export { VehicleTypeSummary } from './components/VehicleTypeSummary';
 export { DriverForm } from './components/DriverForm';
 export { CreateDriverButton } from './components/CreateDriverButton';
 export { DriverPortalAccessForm } from './components/DriverPortalAccessForm';

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { pageItems } from '@/lib/pagination';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -89,24 +90,6 @@ type DataTableProps<TData, TV> = {
     pagination?: { pageIndex: number; pageSize: number };
     onPaginationChange?: OnChangeFn<{ pageIndex: number; pageSize: number }>;
 };
-
-function pageItems(pageIndex: number, pageCount: number): (number | 'ellipsis')[] {
-    const pages = new Set<number>();
-    pages.add(0);
-    pages.add(pageCount - 1);
-    for (let i = Math.max(0, pageIndex - 1); i <= Math.min(pageCount - 1, pageIndex + 1); i++) {
-        pages.add(i);
-    }
-    const sorted = [...pages].sort((a, b) => a - b);
-    const items: (number | 'ellipsis')[] = [];
-    let previous = -2;
-    for (const page of sorted) {
-        if (page - previous > 1) items.push('ellipsis');
-        items.push(page);
-        previous = page;
-    }
-    return items;
-}
 
 function columnMeta<TData>(column: Column<TData, unknown>): DataTableMeta | undefined {
     return column.columnDef.meta as DataTableMeta | undefined;

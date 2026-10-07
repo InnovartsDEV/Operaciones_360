@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, FixedRoute, Vehicle, VehicleAssignment } from '@repo/shared';
@@ -12,6 +12,9 @@ import { AppLayout } from '../components/AppLayout';
 import {
     VehicleForm,
     VehicleFilters,
+    VehicleCard,
+    VehicleCardsPagination,
+    VehicleTypeSummary,
     VehicleAssignmentsDialog,
     VehicleAvailabilityDialog,
     VehicleDetailDialog,
@@ -19,6 +22,14 @@ import {
 } from '../features/scheduling';
 import { DEFAULT_VEHICLE_FILTERS, filterVehicles, hasActiveVehicleFilters } from '../lib/vehicle-filters';
 import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../lib/vehicle-documents';
+import {
+    DEFAULT_VEHICLE_PAGE_SIZE,
+    DEFAULT_VEHICLE_SORT,
+    countVehiclesByType,
+    paginate,
+    sortVehicles,
+    type VehicleSortKey,
+} from '../lib/vehicle-cards';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -26,7 +37,6 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
@@ -43,6 +53,8 @@ import {
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 import { useOnlineStatus } from '../hooks/use-online-status';
+
+const NO_ROUTES: FixedRoute[] = [];
 
 export const Route = createFileRoute('/vehicles')({
     beforeLoad: async ({ context }) => {
@@ -80,8 +92,12 @@ function VehiclesPage() {
     });
 
     const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const vehicleTypeName = (id: string | null | undefined) =>
-        id ? (vehicleTypeParams.data?.find((p) => p.id === id)?.name ?? '—') : '—';
+    const vehicleTypeData = vehicleTypeParams.data;
+    const vehicleTypeName = useCallback(
+        (id: string | null | undefined) =>
+            id ? (vehicleTypeData?.find((p) => p.id === id)?.name ?? '—') : '—',
+        [vehicleTypeData],
+    );
 
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
@@ -92,21 +108,46 @@ function VehiclesPage() {
     const [detailVehicle, setDetailVehicle] = useState<Vehicle | null>(null);
     const [filters, setFilters] = useState(DEFAULT_VEHICLE_FILTERS);
     const deferredFilters = useDeferredValue(filters);
+    const [sortKey, setSortKey] = useState<VehicleSortKey>(DEFAULT_VEHICLE_SORT);
+    const [pageIndex, setPageIndex] = useState(0);
+    const [pageSize, setPageSize] = useState(DEFAULT_VEHICLE_PAGE_SIZE);
 
     const filteredVehicles = useMemo(
         () => filterVehicles(vehicles ?? [], deferredFilters),
         [vehicles, deferredFilters],
     );
 
-    const assignmentsByVehicle = useMemo(() => {
-        const map = new Map<string, VehicleAssignment[]>();
-        for (const assignment of vehicleAssignments ?? []) {
-            const list = map.get(assignment.vehicleId) ?? [];
-            list.push(assignment);
-            map.set(assignment.vehicleId, list);
-        }
-        return map;
-    }, [vehicleAssignments]);
+    const sortedVehicles = useMemo(
+        () => sortVehicles(filteredVehicles, sortKey, vehicleTypeName),
+        [filteredVehicles, sortKey, vehicleTypeName],
+    );
+
+    const vehiclePage = useMemo(
+        () => paginate(sortedVehicles, pageIndex, pageSize),
+        [sortedVehicles, pageIndex, pageSize],
+    );
+
+    const typeCounts = useMemo(() => countVehiclesByType(vehicles ?? []), [vehicles]);
+
+    const handleFiltersChange = useCallback((next: typeof DEFAULT_VEHICLE_FILTERS) => {
+        setFilters(next);
+        setPageIndex(0);
+    }, []);
+
+    const handleSortChange = useCallback((next: VehicleSortKey) => {
+        setSortKey(next);
+        setPageIndex(0);
+    }, []);
+
+    const handlePageSizeChange = useCallback((next: number) => {
+        setPageSize(next);
+        setPageIndex(0);
+    }, []);
+
+    const handleTypeSelect = useCallback((typeId: string | null) => {
+        setFilters((current) => ({ ...current, typeId: typeId ?? DEFAULT_VEHICLE_FILTERS.typeId }));
+        setPageIndex(0);
+    }, []);
 
     const routesByVehicle = useMemo(() => {
         const map = new Map<string, FixedRoute[]>();
@@ -132,10 +173,15 @@ function VehiclesPage() {
         setShowForm(true);
     }
 
-    function startEdit(vehicle: Vehicle) {
+    const startEdit = useCallback((vehicle: Vehicle) => {
         setEditingVehicle(vehicle);
         setShowForm(true);
-    }
+    }, []);
+
+    const openDetail = useCallback((vehicle: Vehicle) => setDetailVehicle(vehicle), []);
+    const openAvailability = useCallback((vehicle: Vehicle) => setCheckingAvailability(vehicle), []);
+    const openAssignments = useCallback((vehicle: Vehicle) => setAssigningVehicle(vehicle), []);
+    const openDelete = useCallback((vehicle: Vehicle) => setDeleteTarget(vehicle), []);
 
     const remove = useMutation({
         mutationFn: (id: string) => apiClient.delete<Vehicle>(`/api/vehicles/${id}`),
@@ -156,6 +202,16 @@ function VehiclesPage() {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
         },
     });
+
+    const { mutate: mutateToggleActive } = toggleActive;
+    const handleToggleActive = useCallback(
+        (vehicle: Vehicle) => mutateToggleActive({ id: vehicle.id, isActive: !vehicle.isActive }),
+        [mutateToggleActive],
+    );
+    const togglingId = toggleActive.isPending ? toggleActive.variables?.id : undefined;
+    const canToggleActive = can('vehicle', 'toggleActive');
+    const canUpdate = can('vehicle', 'update');
+    const canDelete = can('vehicle', 'delete');
 
     const renderVehicleStatus = (vehicle: Vehicle) =>
         can('vehicle', 'toggleActive') ? (
@@ -262,11 +318,19 @@ function VehiclesPage() {
 
                 {isPending && (
                     <OfflineOrSkeleton>
-                        <div className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
+                        {view === 'cards' ? (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                                {Array.from({ length: 8 }, (_, index) => (
+                                    <Skeleton key={index} className="h-32 w-full rounded-xl" />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="flex flex-col gap-2">
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                        )}
                     </OfflineOrSkeleton>
                 )}
 
@@ -277,17 +341,19 @@ function VehiclesPage() {
                 {!!vehicles?.length && (
                     <VehicleFilters
                         filters={filters}
-                        onChange={setFilters}
+                        onChange={handleFiltersChange}
                         vehicleTypes={vehicleTypeParams.data ?? []}
                         shownCount={filteredVehicles.length}
                         totalCount={vehicles.length}
+                        sortKey={view === 'cards' ? sortKey : undefined}
+                        onSortChange={view === 'cards' ? handleSortChange : undefined}
                     />
                 )}
 
                 {!!vehicles?.length && filteredVehicles.length === 0 && hasActiveVehicleFilters(deferredFilters) && (
                     <div className="flex flex-col items-center gap-3 py-8">
                         <p className="text-sm text-muted-foreground">Ningún vehículo coincide con los filtros.</p>
-                        <Button type="button" variant="outline" onClick={() => setFilters(DEFAULT_VEHICLE_FILTERS)}>
+                        <Button type="button" variant="outline" onClick={() => handleFiltersChange(DEFAULT_VEHICLE_FILTERS)}>
                             Limpiar filtros
                         </Button>
                     </div>
@@ -339,82 +405,41 @@ function VehiclesPage() {
                             </DesktopOnly>
                         </TabsContent>
 
-                        <TabsContent value="cards" className="flex flex-wrap gap-3">
-                            {filteredVehicles.map((vehicle) => {
-                                const routes = routesByVehicle.get(vehicle.id) ?? [];
-                                const assignedCount = assignmentsByVehicle.get(vehicle.id)?.length ?? 0;
-                                const docSummary = summarizeVehicleDocuments(vehicle.documents);
-                                return (
-                                    <Card key={vehicle.id} size="sm" className="w-full sm:w-72">
-                                        <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-                                            <div className="min-w-0">
-                                                <CardTitle className="font-mono">{vehicle.plate}</CardTitle>
-                                                {vehicle.name && <CardDescription>{vehicle.name}</CardDescription>}
-                                                {vehicle.vehicleTypeId && (
-                                                    <CardDescription>{vehicleTypeName(vehicle.vehicleTypeId)}</CardDescription>
-                                                )}
-                                            </div>
-                                            <Badge variant={vehicle.isActive ? 'default' : 'outline'} className="shrink-0">
-                                                {vehicle.isActive ? 'Activo' : 'Inactivo'}
-                                            </Badge>
-                                        </CardHeader>
-                                        <CardContent className="flex flex-col gap-1.5">
-                                            {routes.length === 0 && (
-                                                <p className="text-xs text-muted-foreground">Sin rutas asignadas</p>
-                                            )}
-                                            {routes.map((route) => (
-                                                <div
-                                                    key={route.id}
-                                                    className="flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5"
-                                                >
-                                                    <span className="truncate text-sm text-foreground">
-                                                        {route.name ?? 'Ruta sin nombre'}
-                                                    </span>
-                                                    <span className="shrink-0 text-xs text-muted-foreground">
-                                                        {route.weekdays.join(' · ')}
-                                                    </span>
-                                                </div>
-                                            ))}
-                                            <div className="mt-1 flex flex-wrap gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => setAssigningVehicle(vehicle)}
-                                                >
-                                                    <IdCard />
-                                                    {assignedCount === 0
-                                                        ? 'Sin conductores'
-                                                        : `${assignedCount} ${assignedCount === 1 ? 'conductor' : 'conductores'}`}
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => setCheckingAvailability(vehicle)}
-                                                >
-                                                    <Gauge />
-                                                    Disponibilidad
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => setDetailVehicle(vehicle)}
-                                                >
-                                                    <FileText />
-                                                    Documentos
-                                                    <span
-                                                        className={`ml-0.5 inline-flex h-4 items-center rounded-full px-1.5 text-[10px] font-semibold ${VEHICLE_DOCUMENT_STATUS_CLASS[docSummary.status]}`}
-                                                    >
-                                                        {docSummary.label}
-                                                    </span>
-                                                </Button>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                );
-                            })}
+                        <TabsContent value="cards" className="flex flex-col gap-4">
+                            <VehicleTypeSummary
+                                counts={typeCounts}
+                                typeName={vehicleTypeName}
+                                selectedTypeId={filters.typeId}
+                                onSelect={handleTypeSelect}
+                            />
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                                {vehiclePage.items.map((vehicle) => (
+                                    <VehicleCard
+                                        key={vehicle.id}
+                                        vehicle={vehicle}
+                                        routes={routesByVehicle.get(vehicle.id) ?? NO_ROUTES}
+                                        typeName={vehicleTypeName(vehicle.vehicleTypeId)}
+                                        canToggleActive={canToggleActive}
+                                        canUpdate={canUpdate}
+                                        canDelete={canDelete}
+                                        togglePending={togglingId === vehicle.id}
+                                        onToggleActive={handleToggleActive}
+                                        onDetail={openDetail}
+                                        onAvailability={openAvailability}
+                                        onAssign={openAssignments}
+                                        onEdit={startEdit}
+                                        onDelete={openDelete}
+                                    />
+                                ))}
+                            </div>
+                            <VehicleCardsPagination
+                                page={vehiclePage}
+                                pageSize={pageSize}
+                                fleetTotal={vehicles?.length ?? 0}
+                                filtersActive={hasActiveVehicleFilters(deferredFilters)}
+                                onPageChange={setPageIndex}
+                                onPageSizeChange={handlePageSizeChange}
+                            />
                         </TabsContent>
                     </>
                 )}

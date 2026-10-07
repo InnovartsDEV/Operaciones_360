@@ -10,6 +10,8 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
+import { VehicleSortSelect } from './VehicleSortSelect';
+import type { VehicleSortKey } from '../../../lib/vehicle-cards';
 
 type VehicleFiltersProps = {
     filters: VehicleFiltersValue;
@@ -17,9 +19,19 @@ type VehicleFiltersProps = {
     vehicleTypes: readonly { id: string; name: string }[];
     shownCount: number;
     totalCount: number;
+    sortKey?: VehicleSortKey;
+    onSortChange?: (value: VehicleSortKey) => void;
 };
 
-export function VehicleFilters({ filters, onChange, vehicleTypes, shownCount, totalCount }: VehicleFiltersProps) {
+export function VehicleFilters({
+    filters,
+    onChange,
+    vehicleTypes,
+    shownCount,
+    totalCount,
+    sortKey,
+    onSortChange,
+}: VehicleFiltersProps) {
     const active = hasActiveVehicleFilters(filters);
 
     return (
@@ -79,6 +91,8 @@ export function VehicleFilters({ filters, onChange, vehicleTypes, shownCount, to
                         </SelectContent>
                     </Select>
                 </div>
+
+                {sortKey && onSortChange && <VehicleSortSelect value={sortKey} onChange={onSortChange} />}
 
                 {active && (
                     <Button type="button" variant="ghost" onClick={() => onChange(DEFAULT_VEHICLE_FILTERS)}>
