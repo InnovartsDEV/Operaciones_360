@@ -19,6 +19,27 @@ import type {
 import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
 import type { SchedulingNotificationPort } from '../../domain/ports/scheduling-notification.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
+import type { ScheduledServiceChangePort } from '../../domain/ports/scheduled-service-change.port';
+
+const existingService = {
+  id: 'ss-1',
+  organizationId: 'org-1',
+  sourceType: 'AD_HOC',
+  status: 'PROGRAMADO',
+  priority: 'MEDIA',
+  vehicleId: 'veh-1',
+  clientId: 'client-1',
+  driverId: 'drv-1',
+  driverName: 'Juan',
+  serviceDate: new Date('2026-08-27T00:00:00.000Z'),
+  pickupTime: '09:00',
+  durationMinutes: 60,
+  label: 'Puntual',
+  estimatedLoad: 10,
+  serviceNumber: 'SVC-1',
+  externalRequestId: 'native:abc',
+  crew: [],
+};
 
 function makeService(overrides: {
   findOne?: jest.Mock;
@@ -37,6 +58,8 @@ function makeService(overrides: {
   recordResultUpsert?: jest.Mock;
   notify?: jest.Mock;
   hasDisposalTripEntry?: jest.Mock;
+  updateService?: jest.Mock;
+  onServiceUpdated?: jest.Mock;
 }) {
   const vehiclesService = {
     findOne: overrides.findOne ?? jest.fn().mockResolvedValue({ id: 'veh-1' }),
@@ -79,6 +102,20 @@ function makeService(overrides: {
         sourceType: 'AD_HOC',
       }),
     deleteById: overrides.deleteById ?? jest.fn().mockResolvedValue(undefined),
+    updateService:
+      overrides.updateService ??
+      jest
+        .fn()
+        .mockImplementation((id: string, data: Record<string, unknown>) =>
+          Promise.resolve({
+            ...existingService,
+            id,
+            ...Object.fromEntries(
+              Object.entries(data).filter(([, value]) => value !== undefined),
+            ),
+            crew: (data.crew as unknown[] | undefined) ?? [],
+          }),
+        ),
     hasDisposalTripEntry:
       overrides.hasDisposalTripEntry ?? jest.fn().mockResolvedValue(false),
     updateStatus:
@@ -157,8 +194,16 @@ function makeService(overrides: {
     clientDirectoryPort,
     assignmentNotifications,
     notificationPort,
+    {
+      onServiceUpdated:
+        overrides.onServiceUpdated ?? jest.fn().mockResolvedValue(undefined),
+    } as unknown as ScheduledServiceChangePort,
   );
 }
+
+type NotifyCall = [unknown[], string[], { change: string }];
+
+const notifyCalls = (notify: jest.Mock) => notify.mock.calls as NotifyCall[];
 
 const baseInput = {
   organizationId: 'org-1',
@@ -831,5 +876,256 @@ describe('ScheduledServicesService', () => {
         expect(updateStatus).not.toHaveBeenCalled();
       },
     );
+  });
+
+  describe('update', () => {
+    const findExisting = (extra: Record<string, unknown> = {}) =>
+      jest.fn().mockResolvedValue({ ...existingService, ...extra });
+
+    it('throws NotFoundException when the service belongs to another organization', async () => {
+      const service = makeService({
+        findById: findExisting({ organizationId: 'org-2' }),
+      });
+
+      await expect(
+        service.update('ss-1', 'org-1', { label: 'Nuevo' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it.each([
+      'EN_RUTA',
+      'RECOLECTANDO',
+      'PENDIENTE_INGRESO',
+      'EJECUTADO',
+      'CANCELADO',
+    ])('rejects editing a service in %s', async (status) => {
+      const updateService = jest.fn();
+      const service = makeService({
+        findById: findExisting({ status }),
+        updateService,
+      });
+
+      await expect(
+        service.update('ss-1', 'org-1', { label: 'Nuevo' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(updateService).not.toHaveBeenCalled();
+    });
+
+    it.each(['serviceDate', 'clientId'] as const)(
+      'rejects %s on fixed route services',
+      async (field) => {
+        const service = makeService({
+          findById: findExisting({
+            sourceType: 'FIXED_ROUTE',
+            externalRequestId: null,
+          }),
+        });
+        const dto =
+          field === 'serviceDate'
+            ? { serviceDate: '2026-08-28' }
+            : { clientId: 'client-2' };
+
+        await expect(
+          service.update('ss-1', 'org-1', dto),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      },
+    );
+
+    it.each([
+      { clientId: 'client-2' },
+      { label: 'Otro' },
+      { estimatedLoad: 5 },
+    ])('rejects %j on services linked to a waste request', async (dto) => {
+      const service = makeService({
+        findById: findExisting({ externalRequestId: 'wr-1' }),
+      });
+
+      await expect(service.update('ss-1', 'org-1', dto)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('allows every field on native ad hoc services', async () => {
+      const updateService = jest
+        .fn()
+        .mockImplementation((id: string) =>
+          Promise.resolve({ ...existingService, id, crew: [] }),
+        );
+      const service = makeService({
+        findById: findExisting(),
+        updateService,
+      });
+
+      await service.update('ss-1', 'org-1', {
+        clientId: 'client-2',
+        label: 'Otro',
+        estimatedLoad: 5,
+        serviceDate: '2026-08-28',
+      });
+
+      expect(updateService).toHaveBeenCalledWith(
+        'ss-1',
+        expect.objectContaining({
+          clientId: 'client-2',
+          label: 'Otro',
+          estimatedLoad: 5,
+        }),
+      );
+    });
+
+    it('rejects a pickup time without duration', async () => {
+      const service = makeService({
+        findById: findExisting({ pickupTime: null, durationMinutes: null }),
+      });
+
+      await expect(
+        service.update('ss-1', 'org-1', { pickupTime: '10:00' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('excludes the service itself when checking time conflicts', async () => {
+      const findTimeConflict = jest.fn().mockResolvedValue(null);
+      const service = makeService({
+        findById: findExisting(),
+        findTimeConflict,
+      });
+
+      await service.update('ss-1', 'org-1', { pickupTime: '10:00' });
+
+      expect(findTimeConflict).toHaveBeenCalledWith(
+        'org-1',
+        'veh-1',
+        '2026-08-27',
+        '10:00',
+        60,
+        undefined,
+        'ss-1',
+      );
+    });
+
+    it('throws ConflictException on time conflicts without saving', async () => {
+      const updateService = jest.fn();
+      const service = makeService({
+        findById: findExisting(),
+        updateService,
+        findTimeConflict: jest.fn().mockResolvedValue({
+          id: 'ss-2',
+          label: 'Otro',
+          pickupTime: '10:00',
+          durationMinutes: 30,
+        }),
+      });
+
+      await expect(
+        service.update('ss-1', 'org-1', { pickupTime: '10:00' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(updateService).not.toHaveBeenCalled();
+    });
+
+    it('does not check conflicts nor notify when only non operational fields change', async () => {
+      const findTimeConflict = jest.fn();
+      const notify = jest.fn();
+      const onServiceUpdated = jest.fn();
+      const service = makeService({
+        findById: findExisting(),
+        findTimeConflict,
+        notify,
+        onServiceUpdated,
+      });
+
+      const result = await service.update('ss-1', 'org-1', {
+        label: 'Otro',
+        notificationEmail: 'a@b.co',
+      });
+
+      expect(findTimeConflict).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+      expect(onServiceUpdated).not.toHaveBeenCalled();
+      expect(result.notification.notified).toBe(0);
+    });
+
+    it('notifies modification and syncs the request when the schedule changes', async () => {
+      const notify = jest.fn().mockResolvedValue({
+        notified: 1,
+        failed: 0,
+        skipped: [],
+        recipients: [],
+      });
+      const onServiceUpdated = jest.fn().mockResolvedValue(undefined);
+      const service = makeService({
+        findById: findExisting(),
+        notify,
+        onServiceUpdated,
+        findActiveByVehicleId: jest
+          .fn()
+          .mockResolvedValue([{ driverId: 'drv-1' }]),
+      });
+
+      await service.update('ss-1', 'org-1', { pickupTime: '11:00' });
+
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notifyCalls(notify)[0][2]).toMatchObject({
+        change: 'MODIFICACION',
+      });
+      expect(onServiceUpdated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          serviceId: 'ss-1',
+          pickupTime: '11:00',
+        }),
+      );
+    });
+
+    it('notifies the previous driver of the unassignment when the driver changes', async () => {
+      const notify = jest.fn().mockResolvedValue({
+        notified: 0,
+        failed: 0,
+        skipped: [],
+        recipients: [],
+      });
+      const findDriverOne = jest.fn().mockImplementation((id: string) =>
+        Promise.resolve({
+          id,
+          name: id === 'drv-1' ? 'Juan' : 'Ana',
+          email: id === 'drv-1' ? 'juan@example.com' : 'ana@example.com',
+        }),
+      );
+      const service = makeService({
+        findById: findExisting(),
+        notify,
+        findDriverOne,
+      });
+
+      await service.update('ss-1', 'org-1', { driverId: 'drv-2' });
+
+      const changes = notifyCalls(notify).map((call) => call[2].change);
+      expect(changes).toEqual(['MODIFICACION', 'DESASIGNACION']);
+      expect(notifyCalls(notify)[1][0]).toEqual([
+        expect.objectContaining({ email: 'juan@example.com' }),
+      ]);
+    });
+
+    it('keeps the edit when the request sync fails', async () => {
+      const service = makeService({
+        findById: findExisting(),
+        onServiceUpdated: jest.fn().mockRejectedValue(new Error('boom')),
+      });
+
+      await expect(
+        service.update('ss-1', 'org-1', { pickupTime: '11:00' }),
+      ).resolves.toBeDefined();
+    });
+
+    it('maps a locked write to ConflictException', async () => {
+      const service = makeService({
+        findById: findExisting(),
+        updateService: jest
+          .fn()
+          .mockRejectedValue(new ScheduledServiceLockedError()),
+      });
+
+      await expect(
+        service.update('ss-1', 'org-1', { label: 'Otro' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
   });
 });

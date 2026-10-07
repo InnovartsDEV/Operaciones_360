@@ -84,6 +84,7 @@ export type AssignmentNoticeKind = 'SERVICIO' | 'RUTA_FIJA' | 'VEHICULO';
 export type AssignmentNoticeChange =
   | 'ASIGNACION'
   | 'REASIGNACION'
+  | 'MODIFICACION'
   | 'DESASIGNACION';
 
 export type AssignmentNoticeDetails = {

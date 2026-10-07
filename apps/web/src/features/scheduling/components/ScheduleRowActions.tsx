@@ -1,6 +1,7 @@
 import { isScheduledServiceCompleted, type ScheduleServiceRow, type ScheduledService } from '@repo/shared';
-import { ArrowRightLeft, Ban, CheckCircle2, Eye, Flag, MoreHorizontal } from 'lucide-react';
+import { ArrowRightLeft, Ban, CheckCircle2, Eye, Flag, MoreHorizontal, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { isServiceEditable } from '../lib/service-origin';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,6 +16,7 @@ export type ScheduleRowCapabilities = {
     canRecordResult: boolean;
     canUpdatePriority: boolean;
     canReassignVehicle: boolean;
+    canUpdate: boolean;
 };
 
 export type ScheduleRowHandlers = {
@@ -24,16 +26,19 @@ export type ScheduleRowHandlers = {
     onOpenResult: (service: ScheduledService) => void;
     onOpenPriority: (service: ScheduledService) => void;
     onReassignVehicle: (service: ScheduleServiceRow) => void;
+    onEdit: (service: ScheduleServiceRow) => void;
 };
 
 export function ScheduleRowActions({
     service,
     capabilities,
     handlers,
+    isOnline = true,
 }: {
     service: ScheduleServiceRow;
     capabilities: ScheduleRowCapabilities;
     handlers: ScheduleRowHandlers;
+    isOnline?: boolean;
 }) {
     const isAdHoc = service.sourceType === 'AD_HOC';
     const isLocked = isScheduledServiceCompleted(service.status);
@@ -42,7 +47,8 @@ export function ScheduleRowActions({
     const showResult = capabilities.canRecordResult;
     const showPriority = capabilities.canUpdatePriority && !isLocked;
     const showReassign = capabilities.canReassignVehicle && !isLocked;
-    const hasEditActions = showPriority || showReassign || showResult;
+    const showEdit = capabilities.canUpdate && isServiceEditable(service);
+    const hasEditActions = showEdit || showPriority || showReassign || showResult;
     const hasDestructive = showExclude || showCancel;
 
     return (
@@ -59,6 +65,12 @@ export function ScheduleRowActions({
                     Ver detalle
                 </DropdownMenuItem>
                 {hasEditActions && <DropdownMenuSeparator />}
+                {showEdit && (
+                    <DropdownMenuItem disabled={!isOnline} onClick={() => handlers.onEdit(service)}>
+                        <Pencil />
+                        Editar servicio
+                    </DropdownMenuItem>
+                )}
                 {showPriority && (
                     <DropdownMenuItem onClick={() => handlers.onOpenPriority(service)}>
                         <Flag />

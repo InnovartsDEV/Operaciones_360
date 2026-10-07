@@ -10,6 +10,7 @@ import { Audited } from '../../../../audit/infrastructure/http/audited.decorator
 import { ApiResponseDto } from '../../../../../common/res/response';
 import { ScheduledServicesService } from '../../application/scheduled-services.service';
 import { CreateScheduledServiceDto } from './dto/create-scheduled-service.dto';
+import { UpdateScheduledServiceDto } from './dto/update-scheduled-service.dto';
 import { UpdateScheduledServiceStatusDto } from './dto/update-scheduled-service-status.dto';
 import { UpdateScheduledServicePriorityDto } from './dto/update-scheduled-service-priority.dto';
 import { RecordScheduledServiceResultDto } from './dto/record-scheduled-service-result.dto';
@@ -46,6 +47,23 @@ export class ScheduledServicesController {
         priority: dto.priority,
         crew: dto.crew,
       });
+    return ApiResponseDto.ok(service, 'OK', { notification });
+  }
+
+  @Audited('ScheduledService')
+  @MemberHasPermission({ permissions: { scheduledService: ['update'] } })
+  @Patch(':id')
+  async update(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: UpdateScheduledServiceDto,
+  ) {
+    const { service, notification } =
+      await this.scheduledServicesService.update(
+        id,
+        session.session.activeOrganizationId!,
+        dto,
+      );
     return ApiResponseDto.ok(service, 'OK', { notification });
   }
 

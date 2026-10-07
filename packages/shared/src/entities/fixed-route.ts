@@ -114,6 +114,7 @@ export type ScheduledService = {
     label: string | null;
     estimatedLoad: number | null;
     serviceNumber: string | null;
+    notificationEmail?: string | null;
     externalRequestId: string | null;
     completedAt: string | null;
     createdAt: string;

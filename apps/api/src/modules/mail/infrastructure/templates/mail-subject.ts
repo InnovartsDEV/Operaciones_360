@@ -7,6 +7,7 @@ const ASSIGNMENT_CHANGE_LABELS: Record<
 > = {
   ASIGNACION: 'Nueva asignación',
   REASIGNACION: 'Reasignación',
+  MODIFICACION: 'Modificación',
   DESASIGNACION: 'Desasignación',
 };
 

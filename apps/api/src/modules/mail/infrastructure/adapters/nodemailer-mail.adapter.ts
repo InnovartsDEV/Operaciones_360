@@ -624,6 +624,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     const changeLabel: Record<AssignmentNoticeDetails['change'], string> = {
       ASIGNACION: 'Nueva asignación',
       REASIGNACION: 'Reasignación',
+      MODIFICACION: 'Modificación',
       DESASIGNACION: 'Desasignación',
     };
     const accent: Record<
@@ -632,6 +633,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     > = {
       ASIGNACION: 'orange',
       REASIGNACION: 'amber',
+      MODIFICACION: 'amber',
       DESASIGNACION: 'red',
     };
     const title = getMailSubject({ type: 'sendAssignmentNotice', to, details });

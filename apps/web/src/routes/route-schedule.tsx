@@ -32,6 +32,7 @@ import {
     useScheduleServices,
     useVehicles,
     ScheduledServiceForm,
+    ScheduledServiceEditForm,
     ScheduledServiceResultForm,
     ScheduleRowActions,
     SchedulePriorityDialog,
@@ -101,6 +102,7 @@ function RouteSchedulePage() {
     const [excludeTarget, setExcludeTarget] = useState<ScheduledService | null>(null);
     const [reason, setReason] = useState('');
     const [showCreateForm, setShowCreateForm] = useState(false);
+    const [editTarget, setEditTarget] = useState<ScheduleServiceRow | null>(null);
     const [cancelTarget, setCancelTarget] = useState<ScheduledService | null>(null);
     const [resultTarget, setResultTarget] = useState<ScheduledService | null>(null);
     const [reassignDate, setReassignDate] = useState<string | null>(null);
@@ -293,6 +295,7 @@ function RouteSchedulePage() {
         canRecordResult: can('scheduledService', 'recordResult'),
         canUpdatePriority: can('scheduledService', 'updatePriority'),
         canReassignVehicle: can('fixedRoute', 'reassignVehicle'),
+        canUpdate: can('scheduledService', 'update'),
     };
     const canCreateScheduledService = can('scheduledService', 'create');
 
@@ -306,7 +309,9 @@ function RouteSchedulePage() {
                         <ScheduleRowActions
                             service={row.original}
                             capabilities={capabilities}
+                            isOnline={isOnline}
                             handlers={{
+                                onEdit: setEditTarget,
                                 onOpenDetail: setDetailTarget,
                                 onExclude: setExcludeTarget,
                                 onCancel: setCancelTarget,
@@ -784,6 +789,18 @@ function RouteSchedulePage() {
             <ResponsiveDialog open={showCreateForm} onOpenChange={setShowCreateForm}>
                 <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
                     <ScheduledServiceForm onDone={() => setShowCreateForm(false)} />
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+
+            <ResponsiveDialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+                <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
+                    {editTarget && (
+                        <ScheduledServiceEditForm
+                            key={editTarget.id}
+                            service={editTarget}
+                            onDone={() => setEditTarget(null)}
+                        />
+                    )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 

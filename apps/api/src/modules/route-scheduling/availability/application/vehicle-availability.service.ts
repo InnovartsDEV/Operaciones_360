@@ -50,6 +50,7 @@ export class VehicleAvailabilityService {
     vehicleId: string,
     date: Date,
     excludeRequestId?: string,
+    excludeServiceId?: string,
   ): Promise<ScheduledService[]> {
     const services = await this.scheduledServiceRepository.findByVehicleAndDate(
       organizationId,
@@ -59,7 +60,8 @@ export class VehicleAvailabilityService {
     return services.filter(
       (s) =>
         s.sourceType === 'AD_HOC' &&
-        (!excludeRequestId || s.externalRequestId !== excludeRequestId),
+        (!excludeRequestId || s.externalRequestId !== excludeRequestId) &&
+        (!excludeServiceId || s.id !== excludeServiceId),
     );
   }
 
@@ -100,6 +102,7 @@ export class VehicleAvailabilityService {
     pickupTime: string | undefined,
     durationMinutes: number | undefined,
     excludeRequestId?: string,
+    excludeServiceId?: string,
   ): Promise<VehicleTimeConflict | null> {
     if (!pickupTime || !durationMinutes) return null;
     const services = await this.findAdHocServices(
@@ -107,6 +110,7 @@ export class VehicleAvailabilityService {
       vehicleId,
       new Date(date),
       excludeRequestId,
+      excludeServiceId,
     );
     return this.findConflictAmong(services, pickupTime, durationMinutes);
   }

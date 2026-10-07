@@ -35,6 +35,8 @@ export { VehicleAvailabilityDialog } from './components/VehicleAvailabilityDialo
 export { VehicleDetailDialog } from './components/VehicleDetailDialog';
 export { FixedRouteForm } from './components/FixedRouteForm';
 export { ScheduledServiceForm } from './components/ScheduledServiceForm';
+export { ScheduledServiceEditForm } from './components/ScheduledServiceEditForm';
+export { isServiceEditable } from './lib/service-origin';
 export { ScheduledServiceResultForm } from './components/ScheduledServiceResultForm';
 export { FixedRouteCard } from './components/FixedRouteCard';
 export { ScheduleRowActions } from './components/ScheduleRowActions';

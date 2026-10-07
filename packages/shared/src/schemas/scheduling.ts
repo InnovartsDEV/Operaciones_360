@@ -27,6 +27,26 @@ export const createScheduledServiceSchema = z.object({
 });
 export type CreateScheduledService = z.infer<typeof createScheduledServiceSchema>;
 
+export const updateScheduledServiceSchema = z
+    .object({
+        serviceDate: z.string().min(1),
+        pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (HH:mm).'),
+        durationMinutes: z.number().int().min(15).max(480),
+        vehicleId: z.string().min(1),
+        driverId: z.string().min(1).nullable(),
+        driverName: z.string().trim().min(1).nullable(),
+        clientId: z.string().min(1).nullable(),
+        label: z.string().trim().max(200).nullable(),
+        estimatedLoad: z.number().nonnegative(),
+        notificationEmail: z.string().email().nullable(),
+        crew: z.array(crewMemberSchema),
+    })
+    .partial()
+    .refine((data) => Object.values(data).some((value) => value !== undefined), {
+        message: 'Indica al menos un campo para actualizar.',
+    });
+export type UpdateScheduledService = z.infer<typeof updateScheduledServiceSchema>;
+
 export const updateScheduledServiceStatusSchema = z.object({
     status: z.enum(['PROGRAMADO', 'EJECUTADO', 'CANCELADO']),
 });

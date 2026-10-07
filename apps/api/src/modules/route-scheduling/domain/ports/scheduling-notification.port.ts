@@ -22,6 +22,7 @@ export type AssignmentNotificationKind = 'SERVICIO' | 'RUTA_FIJA' | 'VEHICULO';
 export type AssignmentNotificationChange =
   | 'ASIGNACION'
   | 'REASIGNACION'
+  | 'MODIFICACION'
   | 'DESASIGNACION';
 
 export interface AssignmentNotification {

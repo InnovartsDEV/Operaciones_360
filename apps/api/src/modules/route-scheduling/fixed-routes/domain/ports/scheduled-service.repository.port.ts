@@ -65,6 +65,20 @@ export interface AdHocScheduledServiceToUpsert {
   crew: CrewMemberInput[];
 }
 
+export interface ScheduledServiceUpdateData {
+  vehicleId?: string;
+  clientId?: string | null;
+  serviceDate?: Date;
+  pickupTime?: string | null;
+  durationMinutes?: number | null;
+  driverId?: string | null;
+  driverName?: string | null;
+  label?: string | null;
+  estimatedLoad?: number | null;
+  notificationEmail?: string | null;
+  crew?: CrewMemberInput[];
+}
+
 export interface ScheduledServicePageFilter {
   startDate: string;
   endDate: string;
@@ -171,4 +185,8 @@ export interface ScheduledServiceRepositoryPort {
     toVehicleId: string,
     date: Date,
   ): Promise<ScheduledService[]>;
+  updateService(
+    id: string,
+    data: ScheduledServiceUpdateData,
+  ): Promise<ScheduledService>;
 }

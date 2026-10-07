@@ -25,6 +25,7 @@ import {
   ScheduledServicePageFilter,
   ScheduledServiceRepositoryPort,
   ScheduledServiceToUpsert,
+  ScheduledServiceUpdateData,
   ScheduleSummaryRow,
 } from '../../domain/ports/scheduled-service.repository.port';
 import { upsertResultInTx } from './prisma-scheduled-service-result.repository';
@@ -40,6 +41,11 @@ const STAGE_TIMESTAMP: Partial<
 
 const COMPLETED_STATUSES: ScheduledServiceStatus[] = [
   ...SCHEDULED_SERVICE_COMPLETED_STATUSES,
+];
+
+const EDITABLE_STATUSES: ScheduledServiceStatus[] = [
+  'PROGRAMADO',
+  'CONFIRMADO',
 ];
 
 const CREW_INCLUDE = { crew: { orderBy: { createdAt: 'asc' as const } } };
@@ -559,6 +565,38 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
       where: { id },
       data: { priority },
       include: FULL_INCLUDE,
+    });
+    return toScheduledService(row);
+  }
+
+  async updateService(
+    id: string,
+    data: ScheduledServiceUpdateData,
+  ): Promise<ScheduledService> {
+    const { crew, ...fields } = data;
+    const row = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.scheduledService.updateMany({
+        where: { id, status: { in: EDITABLE_STATUSES } },
+        data: fields,
+      });
+      if (count === 0) throw new ScheduledServiceLockedError();
+      if (crew) {
+        await tx.scheduledServiceCrewMember.deleteMany({
+          where: { scheduledServiceId: id },
+        });
+        if (crew.length > 0) {
+          await tx.scheduledServiceCrewMember.createMany({
+            data: crew.map((member) => ({
+              scheduledServiceId: id,
+              ...toCrewCreate(member),
+            })),
+          });
+        }
+      }
+      return tx.scheduledService.findUniqueOrThrow({
+        where: { id },
+        include: FULL_INCLUDE,
+      });
     });
     return toScheduledService(row);
   }
