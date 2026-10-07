@@ -10,7 +10,7 @@ import {
     type TreatmentWithWasteTypes,
     type WeighingTripDetail,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Eye, LogIn, LogOut, MoreHorizontal, Search, Truck } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Eye, LogIn, LogOut, MoreHorizontal, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
@@ -38,6 +38,7 @@ import { MotionTableBody, MotionTableRow } from './motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from './record-card';
 import { OfflineOrSkeleton } from './pwa/OfflineOrSkeleton';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
+import { TruckDustAnimation } from './TruckDustAnimation';
 import { Badge } from './ui/badge';
 import { Alert, AlertDescription } from './ui/alert';
 import { Button } from './ui/button';
@@ -353,7 +354,7 @@ export function WeighingTab() {
 
             {!isPending && !error && visibleTrips.length === 0 && (
                 <div className="flex flex-col items-center gap-2 py-10 text-center">
-                    <Truck className="size-6 text-muted-foreground" aria-hidden="true" />
+                    <TruckDustAnimation />
                     <p className="text-sm text-muted-foreground">
                         {search.trim() || filters.status
                             ? 'Ningún registro coincide con la búsqueda o el filtro aplicado.'

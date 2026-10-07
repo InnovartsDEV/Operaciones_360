@@ -193,3 +193,61 @@
 .auth-form [data-slot="input"] {
     background-color: var(--card);
 }
+
+@keyframes truck-sway {
+    0%,
+    100% {
+        transform: translate3d(-4px, 0, 0);
+    }
+    50% {
+        transform: translate3d(4px, 0, 0);
+    }
+}
+
+@keyframes truck-rumble {
+    0%,
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, -1px, 0);
+    }
+}
+
+@keyframes truck-dust {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 0, 0) scale(0.4);
+    }
+    30% {
+        opacity: 0.5;
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(var(--dust-x), var(--dust-y), 0) scale(1.6);
+    }
+}
+
+@keyframes truck-ground {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(-8px, 0, 0);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .truck-sway {
+        animation: truck-sway 2.8s ease-in-out infinite;
+    }
+    .truck-rumble {
+        animation: truck-rumble 1.4s ease-in-out infinite;
+    }
+    .truck-dust {
+        animation: truck-dust 1.1s ease-out infinite;
+    }
+    .truck-ground {
+        animation: truck-ground 0.4s linear infinite;
+    }
+}
