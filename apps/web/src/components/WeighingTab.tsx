@@ -68,7 +68,7 @@ const STATUS_OPTIONS: { value: DisposalTripStatus | typeof ALL_STATUSES; label: 
 
 function TripStatus({ trip }: { trip: DisposalTrip }) {
     return (
-        <span className="flex flex-wrap items-center gap-1">
+        <span className="flex flex-wrap items-center justify-center gap-1">
             <DisposalTripStatusBadge status={trip.status} />
             {trip.dateReviewNeeded && (
                 <Badge variant="destructive">
@@ -416,7 +416,7 @@ export function WeighingTab() {
                                             <TripStatus trip={trip} />
                                         </TableCell>
                                         <TableCell>
-                                            <span className="flex flex-col">
+                                            <span className="flex flex-col items-center">
                                                 <span className="font-mono font-medium">{trip.plate}</span>
                                                 <span className="text-xs text-muted-foreground">
                                                     Viaje {trip.tripNumber}
@@ -424,35 +424,35 @@ export function WeighingTab() {
                                             </span>
                                         </TableCell>
                                         
-                                        <TableCell className="text-muted-foreground">
+                                        <TableCell className="text-center text-muted-foreground">
                                             {formatDateOnly(trip.serviceDate)}
                                         </TableCell>
-                                        <TableCell className="max-w-56">{renderGenerators(trip)}</TableCell>
-                                        <TableCell className="max-w-48">
-                                            <span className="flex min-w-0 flex-col">
+                                        <TableCell className="max-w-56 text-center">{renderGenerators(trip)}</TableCell>
+                                        <TableCell className="max-w-48 text-center">
+                                            <span className="flex min-w-0 flex-col items-center">
                                                 <span className="truncate">{siteLabel(trip)}</span>
                                                 <span className="truncate text-xs text-muted-foreground">
                                                     {scaleLabel(trip)}
                                                 </span>
                                             </span>
                                         </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            <span className="flex flex-col items-end">
+                                        <TableCell className="text-center tabular-nums">
+                                            <span className="flex flex-col items-center">
                                                 <span>{formatWeightKg(trip.entryWeight)}</span>
                                                 <span className="text-xs text-muted-foreground">
                                                     {formatWeighingTime(trip.entryAt)}
                                                 </span>
                                             </span>
                                         </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            <span className="flex flex-col items-end">
+                                        <TableCell className="text-center tabular-nums">
+                                            <span className="flex flex-col items-center">
                                                 <span>{formatWeightKg(trip.exitWeight)}</span>
                                                 <span className="text-xs text-muted-foreground">
                                                     {formatWeighingTime(trip.exitAt)}
                                                 </span>
                                             </span>
                                         </TableCell>
-                                        <TableCell className="text-right font-medium tabular-nums">
+                                        <TableCell className="text-center font-medium tabular-nums">
                                             {formatWeightKg(trip.netWeight)}
                                         </TableCell>
                                         

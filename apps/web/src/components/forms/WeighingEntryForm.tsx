@@ -39,6 +39,7 @@ import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { treatmentsQueryKey } from './TreatmentForm';
+import { cn } from '../../lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { ParameterSelect } from '../ParameterSelect';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
@@ -279,7 +280,7 @@ export function WeighingEntryForm({
                     </Alert>
                 )}
                 {origins.length === 0 && (
-                    <Alert>
+                    <Alert variant="destructive">
                         <AlertTriangle />
                         <AlertDescription>
                             No hay orígenes de residuo configurados. Un administrador debe crearlos en Parámetros → Origen
@@ -751,7 +752,7 @@ function CatalogSelectField({
             <Select value={value || undefined} onValueChange={onChange} disabled={items.length === 0}>
                 <SelectTrigger
                     id={id}
-                    className="w-full"
+                    className={cn("w-full", items.length === 0 && "border-destructive text-destructive")}
                     aria-invalid={!!error}
                     aria-describedby={error ? errorId : undefined}
                 >

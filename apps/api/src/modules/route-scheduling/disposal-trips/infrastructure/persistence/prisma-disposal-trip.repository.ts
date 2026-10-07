@@ -164,6 +164,14 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         OR: [
           { serviceDate: filter.serviceDate },
           ...(filter.includeOpen ? [{ status: { in: OPEN_STATUSES } }] : []),
+          ...(filter.exitedFrom && filter.exitedTo
+            ? [
+                {
+                  status: 'FINALIZADO' as const,
+                  exitAt: { gte: filter.exitedFrom, lt: filter.exitedTo },
+                },
+              ]
+            : []),
         ],
       },
       orderBy: [{ serviceDate: 'desc' }, { createdAt: 'desc' }],

@@ -81,6 +81,8 @@ export interface DisposalTripListFilter {
   organizationId: string;
   serviceDate: Date;
   includeOpen: boolean;
+  exitedFrom?: Date;
+  exitedTo?: Date;
   status?: DisposalTripStatus;
   plate?: string;
 }

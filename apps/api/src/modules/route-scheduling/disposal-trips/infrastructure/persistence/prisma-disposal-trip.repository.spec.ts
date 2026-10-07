@@ -137,6 +137,71 @@ const entryInput = {
 };
 
 describe('PrismaDisposalTripRepository', () => {
+  describe('findMany', () => {
+    const EXITED_FROM = new Date('2026-09-28T05:00:00.000Z');
+    const EXITED_TO = new Date('2026-09-29T05:00:00.000Z');
+
+    it('also matches the trips finalized within the exit range', async () => {
+      const { repository, disposalTrip } = makePrisma();
+
+      await repository.findMany({
+        organizationId: 'org-1',
+        serviceDate: TODAY,
+        includeOpen: true,
+        exitedFrom: EXITED_FROM,
+        exitedTo: EXITED_TO,
+      });
+
+      expect(disposalTrip.findMany).toHaveBeenCalledWith(
+        containing({
+          where: containing({
+            OR: [
+              { serviceDate: TODAY },
+              { status: { in: OPEN } },
+              {
+                status: 'FINALIZADO',
+                exitAt: { gte: EXITED_FROM, lt: EXITED_TO },
+              },
+            ],
+          }),
+        }),
+      );
+    });
+
+    it('does not add the exit branch without a range', async () => {
+      const { repository, disposalTrip } = makePrisma();
+
+      await repository.findMany({
+        organizationId: 'org-1',
+        serviceDate: YESTERDAY,
+        includeOpen: false,
+      });
+
+      expect(disposalTrip.findMany).toHaveBeenCalledWith(
+        containing({
+          where: containing({ OR: [{ serviceDate: YESTERDAY }] }),
+        }),
+      );
+    });
+
+    it('keeps restricting by the requested status', async () => {
+      const { repository, disposalTrip } = makePrisma();
+
+      await repository.findMany({
+        organizationId: 'org-1',
+        serviceDate: TODAY,
+        includeOpen: true,
+        exitedFrom: EXITED_FROM,
+        exitedTo: EXITED_TO,
+        status: 'FINALIZADO',
+      });
+
+      expect(disposalTrip.findMany).toHaveBeenCalledWith(
+        containing({ where: containing({ status: 'FINALIZADO' }) }),
+      );
+    });
+  });
+
   describe('findVehicle', () => {
     it('reads the vehicle of the organization with its weighing flag', async () => {
       const { repository, vehicle } = makePrisma();

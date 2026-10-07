@@ -56,6 +56,8 @@ import {
 } from '../domain/weighing-rules';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -148,12 +150,17 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     organizationId: string,
     query: DisposalTripListQuery,
   ): Promise<DisposalTripView[]> {
+    const today = bogotaToday(new Date());
     const trips = await this.disposalTrips.findMany({
       organizationId,
-      serviceDate: query.date
-        ? parseServiceDate(query.date)
-        : bogotaToday(new Date()),
+      serviceDate: query.date ? parseServiceDate(query.date) : today,
       includeOpen: !query.date,
+      ...(query.date
+        ? {}
+        : {
+            exitedFrom: new Date(today.getTime() + BOGOTA_UTC_OFFSET_MS),
+            exitedTo: new Date(today.getTime() + BOGOTA_UTC_OFFSET_MS + DAY_MS),
+          }),
       status: query.status,
       plate: query.plate,
     });

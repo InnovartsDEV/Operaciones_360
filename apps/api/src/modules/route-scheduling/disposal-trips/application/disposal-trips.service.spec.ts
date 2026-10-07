@@ -1161,9 +1161,26 @@ describe('DisposalTripsService', () => {
         organizationId: ORG,
         serviceDate: TODAY,
         includeOpen: true,
+        exitedFrom: new Date('2026-09-28T05:00:00.000Z'),
+        exitedTo: new Date('2026-09-29T05:00:00.000Z'),
         status: undefined,
         plate: 'abc-1',
       });
+    });
+
+    it('computes the exit range with the Bogota day near midnight', async () => {
+      jest.setSystemTime(new Date('2026-09-29T04:30:00.000Z'));
+      const { service, repository } = makeService();
+
+      await service.list(ORG, {});
+
+      expect(repository.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          serviceDate: TODAY,
+          exitedFrom: new Date('2026-09-28T05:00:00.000Z'),
+          exitedTo: new Date('2026-09-29T05:00:00.000Z'),
+        }),
+      );
     });
 
     it('labels each entry with the client name of the organization directory', async () => {
@@ -1288,6 +1305,11 @@ describe('DisposalTripsService', () => {
           status: 'FINALIZADO',
         }),
       );
+      const [filter] = repository.findMany.mock.calls[0] as [
+        Record<string, unknown>,
+      ];
+      expect(filter).not.toHaveProperty('exitedFrom');
+      expect(filter).not.toHaveProperty('exitedTo');
     });
   });
 });
