@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
@@ -273,8 +274,11 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         }));
     }
 
+    const dateRangeInvalid = Boolean(form.startDate && form.endDate && form.endDate < form.startDate);
+
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
+        if (dateRangeInvalid) return;
         save.mutate();
     }
 
@@ -396,28 +400,43 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
-                        <Label htmlFor="route-start-date">Vigente desde (opcional)</Label>
-                        <Input
+                        <Label htmlFor="route-start-date">Inicio de operación (opcional)</Label>
+                        <DatePicker
                             id="route-start-date"
-                            type="date"
                             value={form.startDate}
-                            max={form.endDate || undefined}
-                            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                            placeholder="Sin fecha de inicio"
+                            aria-describedby="route-start-date-help"
+                            onChange={(value) => setForm({ ...form, startDate: value ?? '' })}
                         />
+                        <p id="route-start-date-help" className="text-xs text-muted-foreground">
+                            Si lo dejas vacío, la ruta ya está operando.
+                        </p>
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="route-end-date">Vigente hasta (opcional)</Label>
-                        <Input
+                        <Label htmlFor="route-end-date">Fin de operación (opcional)</Label>
+                        <DatePicker
                             id="route-end-date"
-                            type="date"
                             value={form.endDate}
-                            min={form.startDate || undefined}
-                            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                            placeholder="Sin fecha de cierre"
+                            aria-invalid={dateRangeInvalid || undefined}
+                            aria-describedby={
+                                dateRangeInvalid ? 'route-end-date-help route-end-date-error' : 'route-end-date-help'
+                            }
+                            onChange={(value) => setForm({ ...form, endDate: value ?? '' })}
                         />
+                        <p id="route-end-date-help" className="text-xs text-muted-foreground">
+                            Si lo dejas vacío, la ruta no tiene fecha de cierre.
+                        </p>
+                        {dateRangeInvalid && (
+                            <p id="route-end-date-error" className="text-xs text-destructive">
+                                La fecha de fin no puede ser anterior a la de inicio.
+                            </p>
+                        )}
                     </div>
                     <p className="text-xs text-muted-foreground sm:col-span-2">
-                        Fuera de este rango la ruta no genera servicios en la programación. Sin fechas, la ruta corre
-                        indefinidamente.
+                        Antes del inicio o después del fin, la ruta no genera servicios en la programación semanal.
+                        Por ejemplo, si el inicio es el 1 de marzo y el fin el 31 de mayo, la ruta solo aparecerá en
+                        la programación de esas fechas.
                     </p>
                 </div>
 
@@ -553,6 +572,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     disabled={
                         save.isPending ||
                         !isOnline ||
+                        dateRangeInvalid ||
                         !form.vehicleId ||
                         !form.driverId ||
                         form.weekdays.length === 0 ||

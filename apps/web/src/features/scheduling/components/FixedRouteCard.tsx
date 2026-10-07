@@ -11,7 +11,7 @@ function formatValidity(startDate: string | null, endDate: string | null) {
     if (startDate && endDate) return `${format(startDate)} — ${format(endDate)}`;
     if (startDate) return `Desde ${format(startDate)}`;
     if (endDate) return `Hasta ${format(endDate)}`;
-    return null;
+    return 'Sin límite de fechas';
 }
 
 export function FixedRouteCard({
