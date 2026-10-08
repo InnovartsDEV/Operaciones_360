@@ -239,13 +239,13 @@ export function WeighingTab() {
                     {showEntryTicket && (
                         <DropdownMenuItem disabled={!isOnline} onClick={() => void presentTicket(trip.id, 'entry')}>
                             <Printer />
-                            Regenerar de entrada
+                            Regenerar tiquete de entrada
                         </DropdownMenuItem>
                     )}
                     {showExitTicket && (
                         <DropdownMenuItem disabled={!isOnline} onClick={() => void presentTicket(trip.id, 'exit')}>
                             <Printer />
-                            Regenerar de salida
+                            Regenerar tiquete de salida
                         </DropdownMenuItem>
                     )}
                 </DropdownMenuContent>

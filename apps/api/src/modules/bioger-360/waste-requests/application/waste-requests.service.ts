@@ -40,6 +40,7 @@ import {
 import {
   WASTE_REQUEST_REPOSITORY,
   type ClientPortalOwnership,
+  type WasteRequestCarteraUpdate,
   type WasteRequestClientStatus,
   type WasteRequestItemToCreate,
   type WasteRequestRepositoryPort,
@@ -106,6 +107,8 @@ const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = [
   'PROGRAMADA',
   'COTIZADA',
 ];
+
+const CARTERA_FROZEN_STATUSES: WasteRequestStatus[] = ['CERRADA', 'RECHAZADA'];
 
 @Injectable()
 export class WasteRequestsService {
@@ -878,15 +881,61 @@ export class WasteRequestsService {
     });
   }
 
+  private async refreshCarteraSnapshot(
+    wasteRequest: WasteRequest,
+  ): Promise<CarteraCheckResult | null> {
+    const cartera = await this.resolveCartera(
+      wasteRequest.organizationId,
+      wasteRequest.clientId,
+    );
+    if (cartera && !CARTERA_FROZEN_STATUSES.includes(wasteRequest.status)) {
+      await this.wasteRequestRepository.updateCartera(
+        wasteRequest.id,
+        this.toCarteraUpdate(cartera, wasteRequest.updatedAt),
+      );
+    }
+    return cartera;
+  }
+
+  private toCarteraUpdate(
+    cartera: CarteraCheckResult,
+    updatedAt: Date,
+  ): WasteRequestCarteraUpdate {
+    if (cartera.checkFailed) {
+      return { carteraCheckFailed: true, updatedAt };
+    }
+    if (!cartera.found) {
+      return { carteraCheckFailed: false, updatedAt };
+    }
+    return {
+      carteraHasOverdue: cartera.hasOverdue,
+      carteraCheckFailed: false,
+      carteraCheckedAt: new Date(),
+      updatedAt,
+    };
+  }
+
+  async refreshCartera(id: string, organizationId: string) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (
+      wasteRequest.clientId === null ||
+      CARTERA_FROZEN_STATUSES.includes(wasteRequest.status)
+    ) {
+      return wasteRequest;
+    }
+    const cartera = await this.refreshCarteraSnapshot(wasteRequest);
+    if (!cartera) {
+      return wasteRequest;
+    }
+    return this.findOne(id, organizationId);
+  }
+
   async checkCarteraForScheduling(
     id: string,
     organizationId: string,
   ): Promise<{ hasOverdue: boolean; checkFailed: boolean }> {
     const wasteRequest = await this.findOne(id, organizationId);
-    const cartera = await this.resolveCartera(
-      organizationId,
-      wasteRequest.clientId,
-    );
+    const cartera = await this.refreshCarteraSnapshot(wasteRequest);
     return {
       hasOverdue: cartera?.hasOverdue ?? false,
       checkFailed: cartera?.checkFailed ?? false,
@@ -909,10 +958,7 @@ export class WasteRequestsService {
       );
     }
 
-    const cartera = await this.resolveCartera(
-      organizationId,
-      wasteRequest.clientId,
-    );
+    const cartera = await this.refreshCarteraSnapshot(wasteRequest);
     if (cartera?.hasOverdue) {
       throw new ConflictException(
         'Cliente con cartera pendiente en Siesa. No se puede programar el servicio.',

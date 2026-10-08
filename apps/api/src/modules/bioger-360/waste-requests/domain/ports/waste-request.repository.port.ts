@@ -52,6 +52,13 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   assignedMemberId?: string | null;
 };
 
+export type WasteRequestCarteraUpdate = {
+  carteraHasOverdue?: boolean | null;
+  carteraCheckFailed?: boolean | null;
+  carteraCheckedAt?: Date | null;
+  updatedAt: Date;
+};
+
 export type WasteRequestStatusUpdate = {
   status: WasteRequestStatus;
   statusReason: string | null;
@@ -102,6 +109,10 @@ export interface WasteRequestRepositoryPort {
   updateStatus(
     id: string,
     data: WasteRequestStatusUpdate,
+  ): Promise<WasteRequest>;
+  updateCartera(
+    id: string,
+    data: WasteRequestCarteraUpdate,
   ): Promise<WasteRequest>;
   findForClientPortal(
     accounts: ClientPortalOwnership[],

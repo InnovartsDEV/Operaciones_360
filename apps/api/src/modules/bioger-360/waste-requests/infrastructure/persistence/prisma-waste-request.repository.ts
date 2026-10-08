@@ -14,6 +14,7 @@ import {
   WasteRequestListQuery,
   WasteRequestPage,
   WasteRequestRepositoryPort,
+  WasteRequestCarteraUpdate,
   WasteRequestStatusUpdate,
   WasteRequestToCreate,
   WasteRequestToUpdate,
@@ -389,6 +390,29 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
         ...(data.scheduledServiceId !== undefined
           ? { scheduledServiceId: data.scheduledServiceId }
+          : {}),
+      },
+    });
+    return toWasteRequest(row);
+  }
+
+  async updateCartera(
+    id: string,
+    data: WasteRequestCarteraUpdate,
+  ): Promise<WasteRequest> {
+    const row = await this.prisma.wasteRequest.update({
+      where: { id },
+      include: wasteRequestInclude,
+      data: {
+        updatedAt: data.updatedAt,
+        ...(data.carteraHasOverdue !== undefined
+          ? { carteraHasOverdue: data.carteraHasOverdue }
+          : {}),
+        ...(data.carteraCheckFailed !== undefined
+          ? { carteraCheckFailed: data.carteraCheckFailed }
+          : {}),
+        ...(data.carteraCheckedAt !== undefined
+          ? { carteraCheckedAt: data.carteraCheckedAt }
           : {}),
       },
     });

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
@@ -151,6 +151,13 @@ const STATUS_FILTER_OPTIONS: { label: string; value: StatusFilterValue }[] = [
 ];
 
 const FILTER_ALL = '__ALL__';
+
+const CARTERA_FROZEN_STATUSES: WasteRequest['status'][] = ['CERRADA', 'RECHAZADA'];
+
+const carteraDateTimeFormatter = new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
 
 type ClientStatusFilterValue = 'NEW' | 'EXISTING' | typeof FILTER_ALL;
 
@@ -1234,6 +1241,40 @@ function WasteRequestDetail({
             toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
     });
 
+    const refreshCartera = useMutation<WasteRequest, Error, { silent: boolean }>({
+        mutationFn: () =>
+            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequestId}/refresh-cartera`, {}),
+        onSuccess: async (result, options) => {
+            queryClient.setQueryData(['waste-request', wasteRequestId], result);
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+            if (!options.silent) {
+                toast[result.carteraCheckFailed ? 'warning' : 'success'](
+                    result.carteraCheckFailed
+                        ? 'No se pudo verificar la cartera en Siesa.'
+                        : 'Cartera verificada.',
+                );
+            }
+        },
+        onError: (error, options) => {
+            if (!options.silent) {
+                toast.error((error as ApiError).message ?? 'No se pudo verificar la cartera.');
+            }
+        },
+    });
+
+    const carteraAutoRefreshedFor = useRef<string | null>(null);
+    const canRefreshCartera =
+        !!wasteRequest &&
+        !!wasteRequest.clientId &&
+        !CARTERA_FROZEN_STATUSES.includes(wasteRequest.status) &&
+        can('wasteRequest', 'update');
+    const { mutate: refreshCarteraMutate } = refreshCartera;
+    useEffect(() => {
+        if (!canRefreshCartera || carteraAutoRefreshedFor.current === wasteRequestId) return;
+        carteraAutoRefreshedFor.current = wasteRequestId;
+        refreshCarteraMutate({ silent: true });
+    }, [canRefreshCartera, wasteRequestId, refreshCarteraMutate]);
+
     const remove = useMutation({
         mutationFn: () => apiClient.delete<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
         onSuccess: async () => {
@@ -1518,10 +1559,13 @@ function WasteRequestDetail({
             ) : (
                 (() => {
                     const showLogistics = wasteRequest.requiresTransport || !!wasteRequest.scheduledVehicleId;
-                    const showHistorial =
-                        !!wasteRequest.observations ||
+                    const showCartera =
                         wasteRequest.carteraHasOverdue !== null ||
-                        !!wasteRequest.statusReason;
+                        wasteRequest.carteraCheckFailed === true ||
+                        !!wasteRequest.carteraCheckedAt;
+                    const carteraFailed = wasteRequest.carteraCheckFailed === true;
+                    const showHistorial =
+                        !!wasteRequest.observations || showCartera || !!wasteRequest.statusReason;
 
                     const detailTabs: { id: string; label: string; icon: LucideIcon; content: ReactNode }[] = [
                         {
@@ -1790,11 +1834,61 @@ function WasteRequestDetail({
                                                   </DetailSection>
                                               )}
 
-                                              {wasteRequest.carteraHasOverdue !== null && (
+                                              {showCartera && (
                                                   <DetailSection title="Cartera" icon={AlertTriangle}>
-                                                      <DetailRow label="Cartera vencida" value={wasteRequest.carteraHasOverdue ? 'Sí' : 'No'} />
+                                                      <div className="flex items-center justify-between gap-4 text-sm">
+                                                          <span className="text-muted-foreground">Estado de cartera</span>
+                                                          {carteraFailed ? (
+                                                              <Badge variant="secondary">No se pudo verificar</Badge>
+                                                          ) : wasteRequest.carteraHasOverdue ? (
+                                                              <Badge variant="destructive">Vencida</Badge>
+                                                          ) : (
+                                                              <Badge variant="outline">Al día</Badge>
+                                                          )}
+                                                      </div>
+                                                      {carteraFailed && wasteRequest.carteraHasOverdue !== null && (
+                                                          <DetailRow
+                                                              label="Último dato válido"
+                                                              value={wasteRequest.carteraHasOverdue ? 'Vencida' : 'Al día'}
+                                                          />
+                                                      )}
+                                                      <DetailRow
+                                                          label="Última verificación"
+                                                          value={
+                                                              wasteRequest.carteraCheckedAt
+                                                                  ? carteraDateTimeFormatter.format(
+                                                                        new Date(wasteRequest.carteraCheckedAt),
+                                                                    )
+                                                                  : 'Sin verificar'
+                                                          }
+                                                      />
                                                       {wasteRequest.carteraOverdueApproved && (
                                                           <DetailRow label="Aprobada pese a cartera" value="Sí" />
+                                                      )}
+                                                      {!carteraFailed &&
+                                                          wasteRequest.carteraHasOverdue === true &&
+                                                          wasteRequest.status !== 'BLOQUEADA' && (
+                                                              <Alert variant="destructive">
+                                                                  <AlertTriangle />
+                                                                  <AlertDescription>
+                                                                      El cliente tiene cartera vencida en Siesa. El estado de la
+                                                                      solicitud no cambió.
+                                                                  </AlertDescription>
+                                                              </Alert>
+                                                          )}
+                                                      {canRefreshCartera && (
+                                                          <Button
+                                                              size="sm"
+                                                              variant="outline"
+                                                              className="mt-1 self-start"
+                                                              disabled={refreshCartera.isPending}
+                                                              onClick={() => refreshCartera.mutate({ silent: false })}
+                                                          >
+                                                              <RefreshCw
+                                                                  className={refreshCartera.isPending ? 'animate-spin' : undefined}
+                                                              />
+                                                              {refreshCartera.isPending ? 'Verificando…' : 'Verificar ahora'}
+                                                          </Button>
                                                       )}
                                                   </DetailSection>
                                               )}

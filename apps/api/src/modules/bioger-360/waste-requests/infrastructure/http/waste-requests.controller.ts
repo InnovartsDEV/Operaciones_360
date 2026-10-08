@@ -331,6 +331,15 @@ export class WasteRequestsController {
     );
   }
 
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/refresh-cartera')
+  refreshCartera(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.refreshCartera(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['decideCartera'] } })
   @Patch(':id/cartera-decision')
