@@ -1172,6 +1172,7 @@ model DisposalTrip {
   driver              Drivers?           @relation(fields: [driverId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   serviceDate         DateTime           @map("service_date") @db.Date
   tripNumber          Int                @map("trip_number")
+  ticketNumber        Int?               @map("ticket_number")
   status              DisposalTripStatus @default(PENDIENTE_INGRESO) @map("status")
   entryScaleId        String?            @map("entry_scale_id") @db.Uuid
   entryScale          Scale?             @relation("DisposalTripEntryScale", fields: [entryScaleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -1194,11 +1195,20 @@ model DisposalTrip {
 
   @@unique([organizationId, vehicleId], where: raw("(status = ANY (ARRAY['PENDIENTE_INGRESO'::\"DisposalTripStatus\", 'EN_PLANTA'::\"DisposalTripStatus\"]))"), map: "disposal_trips_open_vehicle_key")
   @@unique([organizationId, vehicleId, serviceDate, tripNumber])
+  @@unique([organizationId, ticketNumber])
   @@index([organizationId, serviceDate])
   @@index([organizationId, status])
   @@index([vehicleId])
   @@index([driverId])
   @@map("disposal_trips")
+}
+
+model DisposalTripTicketCounter {
+  organizationId String   @id @map("organization_id")
+  lastNumber     Int      @default(0) @map("last_number")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("disposal_trip_ticket_counters")
 }
 
 model DisposalTripEntry {

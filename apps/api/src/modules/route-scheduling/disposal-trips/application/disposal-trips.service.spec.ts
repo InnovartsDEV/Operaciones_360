@@ -93,6 +93,7 @@ function makeTrip(overrides: Partial<DisposalTrip> = {}): DisposalTrip {
     driverId: 'drv-1',
     serviceDate: TODAY,
     tripNumber: 1,
+    ticketNumber: null,
     status: 'PENDIENTE_INGRESO',
     entryScaleId: null,
     entryWeight: null,

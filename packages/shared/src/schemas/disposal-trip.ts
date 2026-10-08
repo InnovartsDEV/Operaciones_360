@@ -65,3 +65,11 @@ export const disposalTripListQuerySchema = z.object({
         .optional(),
 });
 export type DisposalTripListQuery = z.infer<typeof disposalTripListQuerySchema>;
+
+export const DISPOSAL_TRIP_TICKET_STAGES = ['entry', 'exit'] as const;
+export type DisposalTripTicketStage = (typeof DISPOSAL_TRIP_TICKET_STAGES)[number];
+
+export const disposalTripTicketQuerySchema = z.object({
+    stage: z.enum(DISPOSAL_TRIP_TICKET_STAGES),
+});
+export type DisposalTripTicketQuery = z.infer<typeof disposalTripTicketQuerySchema>;

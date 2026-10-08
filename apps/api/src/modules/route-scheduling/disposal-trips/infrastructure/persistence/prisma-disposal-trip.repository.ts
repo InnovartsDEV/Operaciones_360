@@ -75,6 +75,7 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
     driverId: row.driverId,
     serviceDate: row.serviceDate,
     tripNumber: row.tripNumber,
+    ticketNumber: row.ticketNumber,
     status: row.status,
     entryScaleId: row.entryScaleId,
     entryWeight: decimalToNumber(row.entryWeight),
@@ -106,6 +107,19 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
       createdAt: entry.createdAt,
     })),
   };
+}
+
+async function nextTicketNumber(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+): Promise<number> {
+  const counter = await tx.disposalTripTicketCounter.upsert({
+    where: { organizationId },
+    create: { organizationId, lastNumber: 1 },
+    update: { lastNumber: { increment: 1 } },
+    select: { lastNumber: true },
+  });
+  return counter.lastNumber;
 }
 
 async function nextTripNumber(
@@ -425,6 +439,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           },
           data: {
             status: 'EN_PLANTA',
+            ticketNumber: await nextTicketNumber(tx, input.organizationId),
             entryScaleId: input.scaleId,
             entryWeight: input.weight,
             entryAt: input.entryAt,
@@ -509,5 +524,32 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       });
     });
     return toDisposalTrip(row);
+  }
+
+  async ensureTicketNumber(
+    organizationId: string,
+    tripId: string,
+  ): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const trip = await tx.disposalTrip.findFirst({
+        where: { id: tripId, organizationId },
+        select: { ticketNumber: true },
+      });
+      if (!trip) {
+        throw new DisposalTripConflictError('Viaje no encontrado.');
+      }
+      if (trip.ticketNumber !== null) return trip.ticketNumber;
+      const ticketNumber = await nextTicketNumber(tx, organizationId);
+      const updated = await tx.disposalTrip.updateMany({
+        where: { id: tripId, organizationId, ticketNumber: null },
+        data: { ticketNumber },
+      });
+      if (updated.count === 0) {
+        throw new DisposalTripConflictError(
+          'El número de tiquete ya fue asignado, vuelve a intentarlo.',
+        );
+      }
+      return ticketNumber;
+    });
   }
 }

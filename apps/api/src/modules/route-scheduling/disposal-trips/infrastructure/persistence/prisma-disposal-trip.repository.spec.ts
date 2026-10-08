@@ -19,6 +19,7 @@ function tripRow(overrides: Record<string, unknown> = {}) {
     driverId: null,
     serviceDate: TODAY,
     tripNumber: 1,
+    ticketNumber: null,
     status: 'PENDIENTE_INGRESO',
     entryScaleId: null,
     entryWeight: null,
@@ -66,11 +67,19 @@ function makePrisma() {
   const disposalTripEntry = {
     createMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
+  const disposalTripTicketCounter = {
+    upsert: jest.fn().mockResolvedValue({ lastNumber: 7 }),
+  };
   const vehicle = { findFirst: jest.fn().mockResolvedValue(null) };
   const parameter = { findMany: jest.fn().mockResolvedValue([]) };
   const disposalSite = { findMany: jest.fn().mockResolvedValue([]) };
   const scale = { findFirst: jest.fn().mockResolvedValue(null) };
-  const tx = { disposalTrip, scheduledService, disposalTripEntry };
+  const tx = {
+    disposalTrip,
+    scheduledService,
+    disposalTripEntry,
+    disposalTripTicketCounter,
+  };
   const prisma = {
     ...tx,
     vehicle,
@@ -85,6 +94,7 @@ function makePrisma() {
     disposalTrip,
     scheduledService,
     disposalTripEntry,
+    disposalTripTicketCounter,
     vehicle,
     parameter,
     disposalSite,
@@ -436,6 +446,24 @@ describe('PrismaDisposalTripRepository', () => {
   });
 
   describe('registerEntry', () => {
+    it('assigns the next ticket number of the organization', async () => {
+      const { repository, disposalTrip, disposalTripTicketCounter } =
+        makePrisma();
+
+      await repository.registerEntry(entryInput);
+
+      expect(disposalTripTicketCounter.upsert).toHaveBeenCalledWith(
+        containing({
+          where: { organizationId: 'org-1' },
+          create: { organizationId: 'org-1', lastNumber: 1 },
+          update: { lastNumber: { increment: 1 } },
+        }),
+      );
+      expect(disposalTrip.updateMany).toHaveBeenCalledWith(
+        containing({ data: containing({ ticketNumber: 7 }) }),
+      );
+    });
+
     it('moves the trip to EN_PLANTA, the services to EJECUTADO and stores the entries', async () => {
       const { repository, disposalTrip, scheduledService, disposalTripEntry } =
         makePrisma();
@@ -572,6 +600,53 @@ describe('PrismaDisposalTripRepository', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('ensureTicketNumber', () => {
+    it('keeps the number a trip already has', async () => {
+      const { repository, disposalTrip, disposalTripTicketCounter } =
+        makePrisma();
+      disposalTrip.findFirst.mockResolvedValue({ ticketNumber: 3 });
+
+      await expect(
+        repository.ensureTicketNumber('org-1', 'trip-1'),
+      ).resolves.toBe(3);
+      expect(disposalTripTicketCounter.upsert).not.toHaveBeenCalled();
+    });
+
+    it('assigns the next number to a trip that has none', async () => {
+      const { repository, disposalTrip, disposalTripTicketCounter } =
+        makePrisma();
+      disposalTrip.findFirst.mockResolvedValue({ ticketNumber: null });
+
+      await expect(
+        repository.ensureTicketNumber('org-1', 'trip-1'),
+      ).resolves.toBe(7);
+      expect(disposalTripTicketCounter.upsert).toHaveBeenCalled();
+      expect(disposalTrip.updateMany).toHaveBeenCalledWith({
+        where: { id: 'trip-1', organizationId: 'org-1', ticketNumber: null },
+        data: { ticketNumber: 7 },
+      });
+    });
+
+    it('rejects a trip from another organization', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst.mockResolvedValue(null);
+
+      await expect(
+        repository.ensureTicketNumber('org-1', 'trip-x'),
+      ).rejects.toBeInstanceOf(DisposalTripConflictError);
+    });
+
+    it('fails when another request assigned the number first', async () => {
+      const { repository, disposalTrip } = makePrisma();
+      disposalTrip.findFirst.mockResolvedValue({ ticketNumber: null });
+      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        repository.ensureTicketNumber('org-1', 'trip-1'),
+      ).rejects.toBeInstanceOf(DisposalTripConflictError);
     });
   });
 });

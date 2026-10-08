@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { formatDateOnly } from '../../lib/date-only';
 import { formatWeighingTime, formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
+import { presentTicket } from '../../lib/weighing-ticket';
 import { useParametersByIds } from '../../lib/parameters-search';
 import { useDrivers, useVehicle } from '../../features/scheduling';
 import { useOnlineStatus } from '../../hooks/use-online-status';
@@ -81,6 +82,7 @@ export function WeighingExitForm({
             toast.success(`Pesaje vacío registrado — peso neto calculado correctamente (${formatWeightKg(updated.netWeight)}).`);
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
             onDone();
+            void presentTicket(trip.id, 'exit');
         },
         onError: async (error) => {
             const apiError = error as ApiError;

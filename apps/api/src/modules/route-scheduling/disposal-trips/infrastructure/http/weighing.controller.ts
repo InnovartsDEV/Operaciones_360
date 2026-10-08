@@ -1,19 +1,36 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   MemberHasPermission,
   RequireActiveOrg,
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
+import type { Response } from 'express';
+import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
+import { contentDisposition } from '../../../../../common/http/content-disposition';
+import { DisposalTripTicketService } from '../../application/disposal-trip-ticket.service';
 import { DisposalTripsService } from '../../application/disposal-trips.service';
 import { DisposalTripListQueryDto } from './dto/disposal-trip-list-query.dto';
+import { DisposalTripTicketQueryDto } from './dto/disposal-trip-ticket-query.dto';
 import { RegisterEntryDto } from './dto/register-entry.dto';
 import { RegisterExitDto } from './dto/register-exit.dto';
 
 @RequireActiveOrg()
 @Controller('weighing')
 export class WeighingController {
-  constructor(private readonly disposalTripsService: DisposalTripsService) {}
+  constructor(
+    private readonly disposalTripsService: DisposalTripsService,
+    private readonly ticketService: DisposalTripTicketService,
+  ) {}
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })
   @Get('trips')
@@ -34,6 +51,31 @@ export class WeighingController {
       session.session.activeOrganizationId!,
       id,
     );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['read'] } })
+  @SkipApiResponse()
+  @Get('trips/:id/ticket')
+  async ticket(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Query() query: DisposalTripTicketQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { ticketNumber, pdf } = await this.ticketService.generate(
+      session.session.activeOrganizationId!,
+      id,
+      query.stage,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': contentDisposition(
+        'inline',
+        `tiquete-${ticketNumber}.pdf`,
+      ),
+      'Cache-Control': 'no-store',
+    });
+    return new StreamableFile(pdf);
   }
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })

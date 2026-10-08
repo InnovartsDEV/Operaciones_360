@@ -10,7 +10,7 @@ import {
     type TreatmentWithWasteTypes,
     type WeighingTripDetail,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Eye, LogIn, LogOut, MoreHorizontal, Search } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Eye, LogIn, LogOut, MoreHorizontal, Printer, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
@@ -30,6 +30,7 @@ import {
 } from '../lib/weighing';
 import { rowFade, rowStagger } from '../lib/motion';
 import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
+import { presentTicket } from '../lib/weighing-ticket';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
 import { scalesQueryKey } from './forms/ScaleForm';
@@ -53,6 +54,8 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { useOnlineStatus } from '../hooks/use-online-status';
@@ -100,6 +103,7 @@ export function WeighingTab() {
     const isOnline = useOnlineStatus();
     const canEnter = can('weighing', 'registerEntry');
     const canExit = can('weighing', 'registerExit');
+    const canPrintTicket = can('weighing', 'read');
 
     const [filters, setFilters] = useState<WeighingTripFilters>({ status: null, date: null });
     const [search, setSearch] = useState('');
@@ -196,6 +200,8 @@ export function WeighingTab() {
     const renderTripActions = (trip: DisposalTrip) => {
         const showEntry = trip.status === 'PENDIENTE_INGRESO' && canEnter;
         const showExit = trip.status === 'EN_PLANTA' && canExit;
+        const showEntryTicket = canPrintTicket && trip.status !== 'PENDIENTE_INGRESO';
+        const showExitTicket = canPrintTicket && trip.status === 'FINALIZADO';
         return (
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -204,7 +210,7 @@ export function WeighingTab() {
                         <span className="sr-only">Acciones del viaje {trip.plate}</span>
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" className="w-auto min-w-56">
                     <DropdownMenuItem onClick={() => setDetailTrip(trip)}>
                         <Eye />
                         Ver detalle
@@ -222,6 +228,24 @@ export function WeighingTab() {
                         >
                             <LogOut />
                             Registrar pesaje vacío
+                        </DropdownMenuItem>
+                    )}
+                    {(showEntryTicket || showExitTicket) && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">Tiquete</DropdownMenuLabel>
+                        </>
+                    )}
+                    {showEntryTicket && (
+                        <DropdownMenuItem disabled={!isOnline} onClick={() => void presentTicket(trip.id, 'entry')}>
+                            <Printer />
+                            Regenerar de entrada
+                        </DropdownMenuItem>
+                    )}
+                    {showExitTicket && (
+                        <DropdownMenuItem disabled={!isOnline} onClick={() => void presentTicket(trip.id, 'exit')}>
+                            <Printer />
+                            Regenerar de salida
                         </DropdownMenuItem>
                     )}
                 </DropdownMenuContent>
@@ -399,13 +423,11 @@ export function WeighingTab() {
                                     </TableHead>
                                     <TableHead className="text-center">Estado</TableHead>
                                     <TableHead className="text-center">Placa</TableHead>
-                                    <TableHead className="text-center">Fecha</TableHead>
-                                    <TableHead className="text-center">Clientes</TableHead>
-                                    <TableHead className="text-center">Sitio · báscula</TableHead>
+                                    <TableHead>Clientes</TableHead>
+                                    <TableHead>Sitio · báscula</TableHead>
                                     <TableHead className="text-center">Entrada</TableHead>
                                     <TableHead className="text-center">Salida</TableHead>
                                     <TableHead className="text-center">Neto</TableHead>
-                                    
                                 </TableRow>
                             </TableHeader>
                             <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
@@ -421,20 +443,23 @@ export function WeighingTab() {
                                                 <span className="text-xs text-muted-foreground">
                                                     Viaje {trip.tripNumber}
                                                 </span>
+                                                <span className="text-xs tabular-nums text-muted-foreground">
+                                                    {formatDateOnly(trip.serviceDate)}
+                                                </span>
                                             </span>
                                         </TableCell>
-                                        
-                                        <TableCell className="text-center text-muted-foreground">
-                                            {formatDateOnly(trip.serviceDate)}
+                                        <TableCell>
+                                            <div className="w-56 max-w-56" title={tripClients(trip).join(', ')}>
+                                                {renderGenerators(trip)}
+                                            </div>
                                         </TableCell>
-                                        <TableCell className="max-w-56 text-center">{renderGenerators(trip)}</TableCell>
-                                        <TableCell className="max-w-48 text-center">
-                                            <span className="flex min-w-0 flex-col items-center">
+                                        <TableCell>
+                                            <div className="flex w-44 max-w-44 min-w-0 flex-col" title={siteLabel(trip)}>
                                                 <span className="truncate">{siteLabel(trip)}</span>
                                                 <span className="truncate text-xs text-muted-foreground">
                                                     {scaleLabel(trip)}
                                                 </span>
-                                            </span>
+                                            </div>
                                         </TableCell>
                                         <TableCell className="text-center tabular-nums">
                                             <span className="flex flex-col items-center">
@@ -455,7 +480,6 @@ export function WeighingTab() {
                                         <TableCell className="text-center font-medium tabular-nums">
                                             {formatWeightKg(trip.netWeight)}
                                         </TableCell>
-                                        
                                     </MotionTableRow>
                                 ))}
                             </MotionTableBody>
@@ -609,6 +633,26 @@ export function WeighingTab() {
                             )}
 
                             <DialogFooter>
+                                {canPrintTicket && detailTrip.status !== 'PENDIENTE_INGRESO' && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => void presentTicket(detailTrip.id, 'entry')}
+                                    >
+                                        <Printer data-icon="inline-start" />
+                                        Regenerar tiquete de entrada
+                                    </Button>
+                                )}
+                                {canPrintTicket && detailTrip.status === 'FINALIZADO' && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => void presentTicket(detailTrip.id, 'exit')}
+                                    >
+                                        <Printer data-icon="inline-start" />
+                                        Regenerar tiquete de salida
+                                    </Button>
+                                )}
                                 <Button type="button" variant="outline" onClick={() => setDetailTrip(null)}>
                                     Cerrar
                                 </Button>

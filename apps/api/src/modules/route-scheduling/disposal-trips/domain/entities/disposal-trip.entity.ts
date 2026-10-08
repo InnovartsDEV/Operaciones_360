@@ -26,6 +26,7 @@ export interface DisposalTrip {
   driverId: string | null;
   serviceDate: Date;
   tripNumber: number;
+  ticketNumber: number | null;
   status: DisposalTripStatus;
   entryScaleId: string | null;
   entryWeight: number | null;

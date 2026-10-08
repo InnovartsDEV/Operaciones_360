@@ -120,4 +120,5 @@ export interface DisposalTripRepositoryPort {
   ): Promise<Record<string, string>>;
   registerEntry(input: RegisterTripEntryInput): Promise<DisposalTrip>;
   registerExit(input: RegisterTripExitInput): Promise<DisposalTrip>;
+  ensureTicketNumber(organizationId: string, tripId: string): Promise<number>;
 }

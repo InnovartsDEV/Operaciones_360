@@ -99,6 +99,7 @@ export function toDisposalTripView(
     disposalSites: tripSites,
     serviceDate: toIsoDate(trip.serviceDate),
     tripNumber: trip.tripNumber,
+    ticketNumber: trip.ticketNumber,
     status: trip.status,
     entryScaleId: trip.entryScaleId,
     entryWeight: trip.entryWeight,

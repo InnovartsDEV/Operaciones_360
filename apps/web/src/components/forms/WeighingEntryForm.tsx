@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { formatDateOnly } from '../../lib/date-only';
 import { formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
+import { presentTicket } from '../../lib/weighing-ticket';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
 import { STALE } from '../../lib/query-config';
 import { useOnlineStatus } from '../../hooks/use-online-status';
@@ -182,6 +183,7 @@ export function WeighingEntryForm({
             toast.success('Pesaje lleno registrado — el vehículo queda “En planta”.');
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
             onDone();
+            void presentTicket(trip.id, 'entry');
         },
         onError: async (error) => {
             const apiError = error as ApiError;

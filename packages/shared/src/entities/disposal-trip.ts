@@ -48,6 +48,7 @@ export type DisposalTrip = {
     disposalSites: CodeNameRef[];
     serviceDate: string;
     tripNumber: number;
+    ticketNumber: number | null;
     status: DisposalTripStatus;
     entryScaleId: string | null;
     entryWeight: number | null;
