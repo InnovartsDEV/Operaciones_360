@@ -7,7 +7,8 @@ import type {
     UpdateOrganizationWeighing,
     WeighingTripDetail,
 } from '@repo/shared';
-import { apiClient } from './api-client';
+import { apiClient, ApiError, OFFLINE_MESSAGE } from './api-client';
+import { translateApiMessage } from './i18n-errors';
 import { STALE } from './query-config';
 
 export type WeighingTripFilters = {
@@ -100,4 +101,65 @@ const timeFormatter = new Intl.DateTimeFormat('es-CO', {
 export function formatWeighingTime(value: string | null | undefined): string {
     if (!value) return '—';
     return timeFormatter.format(new Date(value));
+}
+
+const EXPORT_FALLBACK_ERROR = 'No se pudo generar el archivo de Excel.';
+
+const bogotaDateFormatter = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'America/Bogota',
+});
+
+export function todayInBogota(): string {
+    return bogotaDateFormatter.format(new Date());
+}
+
+async function exportErrorFromResponse(response: Response): Promise<ApiError> {
+    try {
+        const body = (await response.json()) as { message?: string; statusCode?: number };
+        const status = body.statusCode ?? response.status;
+        return new ApiError(translateApiMessage(body.message, { status }) || EXPORT_FALLBACK_ERROR, status);
+    } catch {
+        return new ApiError(EXPORT_FALLBACK_ERROR, response.status);
+    }
+}
+
+function filenameFromDisposition(header: string | null): string | null {
+    if (!header) return null;
+    const match = /filename="([^"]+)"/i.exec(header);
+    return match ? match[1] : null;
+}
+
+export async function downloadWeighingExport(range: {
+    from: string;
+    to: string;
+}): Promise<{ filename: string; empty: boolean }> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new ApiError(OFFLINE_MESSAGE, 0, true);
+    }
+    const params = new URLSearchParams({ from: range.from, to: range.to });
+    let response: Response;
+    try {
+        response = await fetch(`${import.meta.env.VITE_API_URL}/api/weighing/trips/export?${params.toString()}`, {
+            credentials: 'include',
+        });
+    } catch (error) {
+        if (error instanceof TypeError) throw new ApiError(OFFLINE_MESSAGE, 0, true);
+        throw error;
+    }
+    if (!response.ok) throw await exportErrorFromResponse(response);
+    const blob = await response.blob();
+    const filename =
+        filenameFromDisposition(response.headers.get('Content-Disposition')) ?? `pesaje_${range.from}_${range.to}.xlsx`;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    return { filename, empty: response.headers.get('X-Export-Rows') === '0' };
 }

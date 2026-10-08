@@ -17,8 +17,10 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { contentDisposition } from '../../../../../common/http/content-disposition';
+import { DisposalTripExportService } from '../../application/disposal-trip-export.service';
 import { DisposalTripTicketService } from '../../application/disposal-trip-ticket.service';
 import { DisposalTripsService } from '../../application/disposal-trips.service';
+import { DisposalTripExportQueryDto } from './dto/disposal-trip-export-query.dto';
 import { DisposalTripListQueryDto } from './dto/disposal-trip-list-query.dto';
 import { DisposalTripTicketQueryDto } from './dto/disposal-trip-ticket-query.dto';
 import { RegisterEntryDto } from './dto/register-entry.dto';
@@ -30,6 +32,7 @@ export class WeighingController {
   constructor(
     private readonly disposalTripsService: DisposalTripsService,
     private readonly ticketService: DisposalTripTicketService,
+    private readonly exportService: DisposalTripExportService,
   ) {}
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })
@@ -42,6 +45,28 @@ export class WeighingController {
       session.session.activeOrganizationId!,
       query,
     );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['read'] } })
+  @SkipApiResponse()
+  @Get('trips/export')
+  async export(
+    @Session() session: UserSession,
+    @Query() query: DisposalTripExportQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { filename, buffer, rowCount } = await this.exportService.generate(
+      session.session.activeOrganizationId!,
+      query,
+    );
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': contentDisposition('attachment', filename),
+      'Cache-Control': 'no-store',
+      'X-Export-Rows': String(rowCount),
+    });
+    return new StreamableFile(buffer);
   }
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })

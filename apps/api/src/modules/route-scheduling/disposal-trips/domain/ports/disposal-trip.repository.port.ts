@@ -90,6 +90,19 @@ export interface DisposalTripListFilter {
 export interface DisposalTripRepositoryPort {
   findById(organizationId: string, id: string): Promise<DisposalTrip | null>;
   findMany(filter: DisposalTripListFilter): Promise<DisposalTrip[]>;
+  findFinalizedInRange(
+    organizationId: string,
+    from: Date,
+    to: Date,
+  ): Promise<DisposalTrip[]>;
+  findVehicleTypeIds(
+    organizationId: string,
+    vehicleIds: string[],
+  ): Promise<Record<string, string | null>>;
+  findTreatmentNames(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, string>>;
   findVehicle(
     organizationId: string,
     vehicleId: string,

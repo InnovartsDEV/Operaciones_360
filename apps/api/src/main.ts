@@ -33,6 +33,7 @@ async function bootstrap() {
       'http://localhost:5174',
     ],
     credentials: true,
+    exposedHeaders: ['Content-Disposition', 'X-Export-Rows'],
   });
 
   app.use(cookieParser());

@@ -1,0 +1,136 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { DisposalTripExportQuery } from '@repo/shared';
+import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+  type DirectoryClient,
+} from '../../domain/ports/client-directory.port';
+import type { DisposalTripExportRow } from '../domain/entities/disposal-trip-export-row';
+import { formatExportDateParts } from '../domain/export/disposal-trip-export-format';
+import {
+  DISPOSAL_TRIP_EXPORT_RENDERER_PORT,
+  type DisposalTripExportRendererPort,
+} from '../domain/ports/disposal-trip-export-renderer.port';
+import {
+  DISPOSAL_TRIP_REPOSITORY,
+  type DisposalTripRepositoryPort,
+} from '../domain/ports/disposal-trip.repository.port';
+
+export interface GeneratedDisposalTripExport {
+  filename: string;
+  buffer: Buffer;
+  rowCount: number;
+}
+
+function distinctIds(values: (string | null | undefined)[]): string[] {
+  return [...new Set(values.filter((value): value is string => !!value))];
+}
+
+@Injectable()
+export class DisposalTripExportService {
+  constructor(
+    @Inject(DISPOSAL_TRIP_REPOSITORY)
+    private readonly disposalTrips: DisposalTripRepositoryPort,
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectory: ClientDirectoryPort,
+    @Inject(DISPOSAL_TRIP_EXPORT_RENDERER_PORT)
+    private readonly renderer: DisposalTripExportRendererPort,
+  ) {}
+
+  async generate(
+    organizationId: string,
+    query: DisposalTripExportQuery,
+  ): Promise<GeneratedDisposalTripExport> {
+    const rows = await this.buildRows(organizationId, query);
+    const buffer = await this.renderer.render(rows);
+    return {
+      filename: `pesaje_${query.from}_${query.to}.xlsx`,
+      buffer,
+      rowCount: rows.length,
+    };
+  }
+
+  async buildRows(
+    organizationId: string,
+    query: DisposalTripExportQuery,
+  ): Promise<DisposalTripExportRow[]> {
+    const trips = await this.disposalTrips.findFinalizedInRange(
+      organizationId,
+      parseServiceDate(query.from),
+      parseServiceDate(query.to),
+    );
+    if (trips.length === 0) return [];
+
+    const entries = trips.flatMap((trip) => trip.entries);
+    const clientIds = distinctIds(entries.map((entry) => entry.clientId));
+    const driverIds = distinctIds(trips.map((trip) => trip.driverId));
+    const vehicleIds = distinctIds(trips.map((trip) => trip.vehicleId));
+    const treatmentIds = distinctIds(entries.map((entry) => entry.treatmentId));
+    const wasteAndOriginIds = distinctIds([
+      ...entries.map((entry) => entry.wasteTypeId),
+      ...entries.map((entry) => entry.originId),
+    ]);
+
+    const [clients, driverNames, vehicleTypeIds, treatmentNames] =
+      await Promise.all([
+        clientIds.length > 0
+          ? this.clientDirectory.findOrganizationClients(
+              organizationId,
+              clientIds,
+            )
+          : Promise.resolve({} as Record<string, DirectoryClient>),
+        driverIds.length > 0
+          ? this.disposalTrips.findDriverNames(organizationId, driverIds)
+          : Promise.resolve({} as Record<string, string>),
+        vehicleIds.length > 0
+          ? this.disposalTrips.findVehicleTypeIds(organizationId, vehicleIds)
+          : Promise.resolve({} as Record<string, string | null>),
+        treatmentIds.length > 0
+          ? this.disposalTrips.findTreatmentNames(organizationId, treatmentIds)
+          : Promise.resolve({} as Record<string, string>),
+      ]);
+
+    const parameterIds = distinctIds([
+      ...wasteAndOriginIds,
+      ...Object.values(vehicleTypeIds),
+    ]);
+    const parameterNames =
+      parameterIds.length > 0
+        ? await this.disposalTrips.findParameterNames(
+            organizationId,
+            parameterIds,
+          )
+        : ({} as Record<string, string>);
+
+    return trips.flatMap((trip) => {
+      const entry = formatExportDateParts(trip.entryAt);
+      const exit = formatExportDateParts(trip.exitAt);
+      const vehicleTypeId = vehicleTypeIds[trip.vehicleId];
+      const vehicleType = vehicleTypeId
+        ? (parameterNames[vehicleTypeId] ?? '')
+        : '';
+      const driver = trip.driverId ? (driverNames[trip.driverId] ?? '') : '';
+      return trip.entries.map((item) => ({
+        id_registro: item.id,
+        fecha_entrada: entry.date,
+        hora_entrada: entry.time,
+        fecha_salida: exit.date,
+        hora_salida: exit.time,
+        placa: trip.plate,
+        tipo_vehiculo: vehicleType,
+        conductor: driver,
+        cliente: item.clientId ? (clients[item.clientId]?.name ?? '') : '',
+        generador: item.generatorName,
+        residuo: parameterNames[item.wasteTypeId] ?? '',
+        corriente: parameterNames[item.originId] ?? '',
+        Manifiesto: item.manifestNumber ?? '',
+        tratamiento: treatmentNames[item.treatmentId] ?? '',
+        peso_entrada: trip.entryWeight,
+        peso_salida: trip.exitWeight,
+        peso_neto: trip.netWeight,
+        observaciones: trip.observations ?? '',
+      }));
+    });
+  }
+}

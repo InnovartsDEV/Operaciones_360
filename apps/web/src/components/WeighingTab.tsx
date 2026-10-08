@@ -10,7 +10,7 @@ import {
     type TreatmentWithWasteTypes,
     type WeighingTripDetail,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Eye, LogIn, LogOut, MoreHorizontal, Printer, Search } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Eye, FileSpreadsheet, LogIn, LogOut, MoreHorizontal, Printer, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
@@ -33,6 +33,7 @@ import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
 import { presentTicket } from '../lib/weighing-ticket';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
+import { WeighingExportDialog } from './forms/WeighingExportDialog';
 import { scalesQueryKey } from './forms/ScaleForm';
 import { treatmentsQueryKey } from './forms/TreatmentForm';
 import { MotionTableBody, MotionTableRow } from './motion-table';
@@ -104,12 +105,14 @@ export function WeighingTab() {
     const canEnter = can('weighing', 'registerEntry');
     const canExit = can('weighing', 'registerExit');
     const canPrintTicket = can('weighing', 'read');
+    const canExport = can('weighing', 'read');
 
     const [filters, setFilters] = useState<WeighingTripFilters>({ status: null, date: null });
     const [search, setSearch] = useState('');
     const [entryDetail, setEntryDetail] = useState<WeighingTripDetail | null>(null);
     const [exitTrip, setExitTrip] = useState<DisposalTrip | null>(null);
     const [detailTrip, setDetailTrip] = useState<DisposalTrip | null>(null);
+    const [showExport, setShowExport] = useState(false);
 
     const { data: trips, isPending, error } = useQuery(weighingTripsQueryOptions(filters));
 
@@ -355,6 +358,12 @@ export function WeighingTab() {
                         Volver a hoy
                     </Button>
                 )}
+                {canExport && (
+                    <Button variant="outline" className="sm:ml-auto" onClick={() => setShowExport(true)}>
+                        <FileSpreadsheet data-icon="inline-start" />
+                        Exportar a Excel
+                    </Button>
+                )}
             </div>
 
             {error && (
@@ -487,6 +496,12 @@ export function WeighingTab() {
                     </DesktopOnly>
                 </>
             )}
+
+            <ResponsiveDialog open={showExport} onOpenChange={setShowExport}>
+                <ResponsiveDialogContent size="form" fixedChrome>
+                    {showExport && <WeighingExportDialog onDone={() => setShowExport(false)} />}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <ResponsiveDialog open={!!entryDetail} onOpenChange={(open) => !open && setEntryDetail(null)}>
                 <ResponsiveDialogContent size="detail" fixedChrome>

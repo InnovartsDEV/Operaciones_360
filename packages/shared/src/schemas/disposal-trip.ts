@@ -73,3 +73,54 @@ export const disposalTripTicketQuerySchema = z.object({
     stage: z.enum(DISPOSAL_TRIP_TICKET_STAGES),
 });
 export type DisposalTripTicketQuery = z.infer<typeof disposalTripTicketQuerySchema>;
+
+const EXPORT_MAX_RANGE_DAYS = 366;
+const MS_PER_DAY = 86_400_000;
+
+const parseIsoDateUtc = (value: string): number => {
+    const [year = 0, month = 0, day = 0] = value.split('-').map(Number);
+    const time = Date.UTC(year, month - 1, day);
+    const parsed = new Date(time);
+    if (
+        parsed.getUTCFullYear() !== year ||
+        parsed.getUTCMonth() !== month - 1 ||
+        parsed.getUTCDate() !== day
+    ) {
+        return Number.NaN;
+    }
+    return time;
+};
+
+export const disposalTripExportQuerySchema = z
+    .object({
+        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa el formato AAAA-MM-DD'),
+        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa el formato AAAA-MM-DD'),
+    })
+    .superRefine((value, ctx) => {
+        const from = parseIsoDateUtc(value.from);
+        const to = parseIsoDateUtc(value.to);
+        if (Number.isNaN(from)) {
+            ctx.addIssue({ code: 'custom', path: ['from'], message: 'Fecha inválida' });
+        }
+        if (Number.isNaN(to)) {
+            ctx.addIssue({ code: 'custom', path: ['to'], message: 'Fecha inválida' });
+        }
+        if (Number.isNaN(from) || Number.isNaN(to)) return;
+        if (from > to) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['from'],
+                message: 'La fecha "Desde" no puede ser posterior a "Hasta"',
+            });
+            return;
+        }
+        const days = Math.round((to - from) / MS_PER_DAY) + 1;
+        if (days > EXPORT_MAX_RANGE_DAYS) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['to'],
+                message: 'El rango no puede superar 366 días',
+            });
+        }
+    });
+export type DisposalTripExportQuery = z.infer<typeof disposalTripExportQuerySchema>;

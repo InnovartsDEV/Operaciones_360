@@ -41,6 +41,7 @@
     "bullmq": "^6.3.4",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",
+    "exceljs": "^4.4.0",
     "ioredis": "^5",
     "multer": "^2.2.0",
     "nestjs-zod": "^5.5.0",

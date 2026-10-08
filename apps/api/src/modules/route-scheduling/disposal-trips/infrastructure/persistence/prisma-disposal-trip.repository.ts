@@ -194,6 +194,55 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     return rows.map(toDisposalTrip);
   }
 
+  async findFinalizedInRange(
+    organizationId: string,
+    from: Date,
+    to: Date,
+  ): Promise<DisposalTrip[]> {
+    const rows = await this.prisma.disposalTrip.findMany({
+      where: {
+        organizationId,
+        status: 'FINALIZADO',
+        serviceDate: { gte: from, lte: to },
+      },
+      orderBy: [
+        { serviceDate: 'asc' },
+        { exitAt: 'asc' },
+        { tripNumber: 'asc' },
+      ],
+      include: {
+        entries: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      },
+    });
+    return rows.map(toDisposalTrip);
+  }
+
+  async findVehicleTypeIds(
+    organizationId: string,
+    vehicleIds: string[],
+  ): Promise<Record<string, string | null>> {
+    const uuids = [...new Set(vehicleIds)].filter(isUuid);
+    if (uuids.length === 0) return {};
+    const rows = await this.prisma.vehicle.findMany({
+      where: { organizationId, id: { in: uuids } },
+      select: { id: true, vehicleTypeId: true },
+    });
+    return Object.fromEntries(rows.map((row) => [row.id, row.vehicleTypeId]));
+  }
+
+  async findTreatmentNames(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, string>> {
+    const uuids = [...new Set(ids)].filter(isUuid);
+    if (uuids.length === 0) return {};
+    const rows = await this.prisma.tratamiento.findMany({
+      where: { organizationId, id: { in: uuids } },
+      select: { id: true, name: true },
+    });
+    return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+  }
+
   async findVehicle(
     organizationId: string,
     vehicleId: string,
