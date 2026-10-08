@@ -37,12 +37,12 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { treatmentsQueryKey } from './TreatmentForm';
 import { cn } from '../../lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { ParameterSelect } from '../ParameterSelect';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
+import { WeighingDialogFrame } from './weighing-dialog-frame';
 
 type ClientChoice = { id: string; name: string; documentNumber: string | null };
 
@@ -242,15 +242,54 @@ export function WeighingEntryForm({
     const cannotSubmit = services.length === 0 || origins.length === 0 || cellIssue !== null;
 
     return (
-        <>
-            <DialogHeader>
-                <DialogTitle>Registrar pesaje lleno</DialogTitle>
-                <DialogDescription>
+        <WeighingDialogFrame
+            title="Registrar pesaje lleno"
+            description={
+                <>
                     Placa {trip.plate} · viaje {trip.tripNumber} del {formatDateOnly(trip.serviceDate)}. Digita el peso
                     que marca la báscula; la hora de entrada la toma el sistema.
-                </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+                </>
+            }
+            onSubmit={handleSubmit}
+            footer={
+                <>
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending || !isOnline || cannotSubmit}>
+                        {save.isPending ? 'Registrando…' : 'Registrar pesaje lleno'}
+                    </Button>
+                </>
+            }
+        >
+                <fieldset className="grid gap-4 sm:grid-cols-2">
+                    <legend className="sr-only">Báscula y peso</legend>
+                    <ScaleSelectField
+                        id="weighing-entry-scale"
+                        label="Báscula de entrada"
+                        scales={activeScales}
+                        value={scaleId}
+                        onChange={setScaleId}
+                        error={submitted ? scaleError : null}
+                        emptyMessage="No hay básculas activas"
+                    />
+                    <WeightField
+                        id="weighing-entry-weight"
+                        label="Peso lleno"
+                        value={weightInput}
+                        onChange={setWeightInput}
+                        hint={
+                            selectedScale?.maxCapacity != null
+                                ? `Capacidad máxima de la báscula: ${formatWeightKg(selectedScale.maxCapacity)}.`
+                                : null
+                        }
+                        error={submitted || (weight !== null && weightError) ? weightError : null}
+                        onRead={vehicle.requiresWeighing ? () => readScale.mutate() : undefined}
+                        reading={readScale.isPending}
+                        readDisabled={!selectedScale || !isOnline}
+                    />
+                </fieldset>
+
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm sm:grid-cols-3">
                     <div className="min-w-0">
                         <dt className="text-xs text-muted-foreground">Registro</dt>
@@ -324,34 +363,6 @@ export function WeighingEntryForm({
                     </fieldset>
                 ))}
 
-                <fieldset className="grid gap-4 sm:grid-cols-2">
-                    <legend className="sr-only">Báscula y peso</legend>
-                    <ScaleSelectField
-                        id="weighing-entry-scale"
-                        label="Báscula de entrada"
-                        scales={activeScales}
-                        value={scaleId}
-                        onChange={setScaleId}
-                        error={submitted ? scaleError : null}
-                        emptyMessage="No hay básculas activas"
-                    />
-                    <WeightField
-                        id="weighing-entry-weight"
-                        label="Peso lleno"
-                        value={weightInput}
-                        onChange={setWeightInput}
-                        hint={
-                            selectedScale?.maxCapacity != null
-                                ? `Capacidad máxima de la báscula: ${formatWeightKg(selectedScale.maxCapacity)}.`
-                                : null
-                        }
-                        error={submitted || (weight !== null && weightError) ? weightError : null}
-                        onRead={vehicle.requiresWeighing ? () => readScale.mutate() : undefined}
-                        reading={readScale.isPending}
-                        readDisabled={!selectedScale || !isOnline}
-                    />
-                </fieldset>
-
                 <div className="grid gap-2">
                     <Label htmlFor="weighing-entry-observations">Observaciones (opcional)</Label>
                     <Textarea
@@ -361,17 +372,7 @@ export function WeighingEntryForm({
                         onChange={(e) => setObservations(e.target.value)}
                     />
                 </div>
-
-                <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={onDone}>
-                        Cancelar
-                    </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline || cannotSubmit}>
-                        {save.isPending ? 'Registrando…' : 'Registrar pesaje lleno'}
-                    </Button>
-                </DialogFooter>
-            </form>
-        </>
+        </WeighingDialogFrame>
     );
 }
 

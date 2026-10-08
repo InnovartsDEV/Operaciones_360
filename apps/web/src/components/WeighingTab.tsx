@@ -465,7 +465,7 @@ export function WeighingTab() {
             )}
 
             <ResponsiveDialog open={!!entryDetail} onOpenChange={(open) => !open && setEntryDetail(null)}>
-                <ResponsiveDialogContent size="detail" className="max-h-[85vh] overflow-y-auto">
+                <ResponsiveDialogContent size="detail" fixedChrome>
                     {entryDetail && (
                         <WeighingEntryForm
                             key={entryDetail.trip.id}
@@ -478,7 +478,7 @@ export function WeighingTab() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!exitTrip} onOpenChange={(open) => !open && setExitTrip(null)}>
-                <ResponsiveDialogContent size="form" className="max-h-[85vh] overflow-y-auto">
+                <ResponsiveDialogContent size="form" fixedChrome>
                     {exitTrip && (
                         <WeighingExitForm
                             key={exitTrip.id}

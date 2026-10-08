@@ -22,9 +22,9 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { cn } from '@/lib/utils';
 import { ScaleSelectField, WeightField } from './weighing-fields';
+import { WeighingDialogFrame } from './weighing-dialog-frame';
 
 function toLocalInput(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, '0');
@@ -120,52 +120,26 @@ export function WeighingExitForm({
     }
 
     return (
-        <>
-            <DialogHeader>
-                <DialogTitle>Registrar pesaje vacío</DialogTitle>
-                <DialogDescription>
+        <WeighingDialogFrame
+            title="Registrar pesaje vacío"
+            description={
+                <>
                     Placa {trip.plate} · viaje {trip.tripNumber} del {formatDateOnly(trip.serviceDate)}. Digita el peso
                     vacío que marca la báscula; la hora de salida la toma el sistema.
-                </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
-                    <div>
-                        <dt className="text-xs text-muted-foreground">Registro</dt>
-                        <dd className="font-mono text-xs font-medium text-foreground">{trip.id.slice(-8).toUpperCase()}</dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs text-muted-foreground">Solicitudes atendidas</dt>
-                        <dd className="font-medium tabular-nums text-foreground">{trip.servedRequestsCount}</dd>
-                    </div>
-                    <div className="min-w-0">
-                        <dt className="text-xs text-muted-foreground">Clientes</dt>
-                        <dd className="break-words font-medium text-foreground">{clientNames.join(', ') || '—'}</dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs text-muted-foreground">Sitio de disposición</dt>
-                        <dd className="break-words font-medium text-foreground">{siteName}</dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs text-muted-foreground">Conductor</dt>
-                        <dd className="font-medium text-foreground">{driverName ?? '—'}</dd>
-                    </div>
-                    <div className="min-w-0">
-                        <dt className="text-xs text-muted-foreground">Residuos</dt>
-                        <dd className="break-words font-medium text-foreground">{wasteNames.join(', ') || '—'}</dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs text-muted-foreground">Fecha y hora de entrada</dt>
-                        <dd className="font-medium tabular-nums text-foreground">
-                            {trip.entryAt ? `${formatDateOnly(trip.entryAt.slice(0, 10))} ${formatWeighingTime(trip.entryAt)}` : '—'}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs text-muted-foreground">Peso lleno</dt>
-                        <dd className="font-medium tabular-nums text-foreground">{formatWeightKg(entryWeight)}</dd>
-                    </div>
-                </dl>
-
+                </>
+            }
+            onSubmit={handleSubmit}
+            footer={
+                <>
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                        {save.isPending ? 'Registrando…' : 'Registrar pesaje vacío'}
+                    </Button>
+                </>
+            }
+        >
                 <ScaleSelectField
                     id="weighing-exit-scale"
                     label="Báscula de salida"
@@ -248,6 +222,43 @@ export function WeighingExitForm({
                     </div>
                 </div>
 
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                    <div>
+                        <dt className="text-xs text-muted-foreground">Registro</dt>
+                        <dd className="font-mono text-xs font-medium text-foreground">{trip.id.slice(-8).toUpperCase()}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-xs text-muted-foreground">Solicitudes atendidas</dt>
+                        <dd className="font-medium tabular-nums text-foreground">{trip.servedRequestsCount}</dd>
+                    </div>
+                    <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Clientes</dt>
+                        <dd className="break-words font-medium text-foreground">{clientNames.join(', ') || '—'}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-xs text-muted-foreground">Sitio de disposición</dt>
+                        <dd className="break-words font-medium text-foreground">{siteName}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-xs text-muted-foreground">Conductor</dt>
+                        <dd className="font-medium text-foreground">{driverName ?? '—'}</dd>
+                    </div>
+                    <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Residuos</dt>
+                        <dd className="break-words font-medium text-foreground">{wasteNames.join(', ') || '—'}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-xs text-muted-foreground">Fecha y hora de entrada</dt>
+                        <dd className="font-medium tabular-nums text-foreground">
+                            {trip.entryAt ? `${formatDateOnly(trip.entryAt.slice(0, 10))} ${formatWeighingTime(trip.entryAt)}` : '—'}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className="text-xs text-muted-foreground">Peso lleno</dt>
+                        <dd className="font-medium tabular-nums text-foreground">{formatWeightKg(entryWeight)}</dd>
+                    </div>
+                </dl>
+
                 <div className="grid gap-2">
                     <Label htmlFor="weighing-exit-observations">Observaciones del viaje (opcional)</Label>
                     <Textarea
@@ -258,15 +269,6 @@ export function WeighingExitForm({
                     />
                 </div>
 
-                <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={onDone}>
-                        Cancelar
-                    </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
-                        {save.isPending ? 'Registrando…' : 'Registrar pesaje vacío'}
-                    </Button>
-                </DialogFooter>
-            </form>
-        </>
+        </WeighingDialogFrame>
     );
 }

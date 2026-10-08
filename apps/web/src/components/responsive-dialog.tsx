@@ -21,18 +21,29 @@ export function ResponsiveDialogContent({
     className,
     children,
     size = 'form',
+    fixedChrome = false,
     ...props
-}: ComponentProps<typeof DialogContent> & { size?: ResponsiveDialogSize }) {
+}: ComponentProps<typeof DialogContent> & { size?: ResponsiveDialogSize; fixedChrome?: boolean }) {
     const isMobile = useIsMobile();
     if (isMobile) {
         return (
-            <SheetContent side="bottom" className="gap-4 p-4 pt-3" {...props}>
+            <SheetContent
+                side="bottom"
+                className={cn(
+                    'gap-4 p-4 pt-3',
+                    fixedChrome && 'gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0',
+                )}
+                {...props}
+            >
                 {children}
             </SheetContent>
         );
     }
     return (
-        <DialogContent className={cn(SIZE_CLASS[size], className)} {...props}>
+        <DialogContent
+            className={cn(SIZE_CLASS[size], fixedChrome && 'flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0', className)}
+            {...props}
+        >
             {children}
         </DialogContent>
     );
