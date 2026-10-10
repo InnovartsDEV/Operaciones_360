@@ -1,14 +1,16 @@
 import { useMemo } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type {
-    CreateWasteRequest,
-    OrganizationBranding,
-    WasteRequest,
-    WasteRequestDocument,
-    WasteRequestDraftCreated,
-    WasteRequestPrecheckResult,
-    WasteTypeCatalog,
+import {
+    NIT_DOCUMENT_TYPE_CODE,
+    type CreateWasteRequest,
+    type OrganizationBranding,
+    type PortalClientProfile,
+    type WasteRequest,
+    type WasteRequestDocument,
+    type WasteRequestDraftCreated,
+    type WasteRequestPrecheckResult,
+    type WasteTypeCatalog,
 } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
@@ -44,6 +46,27 @@ function PublicWasteRequestPage() {
         queryFn: () => apiClient.get<Catalogs>(`${base}/catalogs`),
         enabled: organization.isSuccess,
     });
+
+    const profile = useQuery({
+        queryKey: ['public-portal-profile', orgSlug],
+        queryFn: () => apiClient.get<PortalClientProfile | null>(`${base}/me`),
+        enabled: organization.isSuccess,
+        retry: false,
+        refetchOnWindowFocus: false,
+    });
+
+    const initialValues = useMemo<Partial<CreateWasteRequest> | undefined>(() => {
+        const client = profile.data;
+        if (!client || !catalogs.data) return undefined;
+        const nit = catalogs.data.documentType.find((p) => p.code === NIT_DOCUMENT_TYPE_CODE);
+        return {
+            requesterDocumentTypeId: nit?.id ?? '',
+            requesterDocumentNumber: client.documentNumber ?? '',
+            requesterName: client.name,
+            requesterEmail: client.email ?? '',
+            requesterPhone: client.phone ?? '',
+        };
+    }, [profile.data, catalogs.data]);
 
     const transport: WizardTransport = useMemo(
         () => ({
@@ -110,15 +133,19 @@ function PublicWasteRequestPage() {
                     </Alert>
                 )}
 
-                {organization.isSuccess && !catalogs.data && <Skeleton className="h-96 w-full" />}
+                {organization.isSuccess && (!catalogs.data || profile.isPending) && (
+                    <Skeleton className="h-96 w-full" />
+                )}
 
-                {organization.isSuccess && catalogs.data && (
+                {organization.isSuccess && catalogs.data && !profile.isPending && (
                     <WasteRequestWizard
                         chrome="standalone"
                         catalogs={catalogs.data}
                         onDone={() => {}}
                         transport={transport}
                         showPricing={false}
+                        initialValues={initialValues}
+                        hidePrecheckNotices={!!initialValues}
                     />
                 )}
             </div>

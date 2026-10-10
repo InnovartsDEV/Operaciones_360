@@ -13,7 +13,8 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
-import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
+import { AllowAnonymous, Session } from '@thallesp/nestjs-better-auth';
+import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { parseBranding } from '@repo/shared';
 import { OrganizationsService } from '../../../../organizations/application/organizations.service';
 import { WasteRequestsService } from '../../application/waste-requests.service';
@@ -51,6 +52,23 @@ export class PublicWasteRequestsController {
         logoUrl: organization.logo ?? branding.logoUrl,
       },
     };
+  }
+
+  @Get('me')
+  async me(
+    @Param('orgSlug') orgSlug: string,
+    @Session() session: UserSession | null,
+  ) {
+    const rawRole = session?.user.role;
+    const roles = Array.isArray(rawRole)
+      ? rawRole
+      : (rawRole?.split(',').map((r) => r.trim()) ?? []);
+    if (!session || !roles.includes('client')) return null;
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    return this.wasteRequestsService.findPortalClientProfile(
+      organization.id,
+      session.user.id,
+    );
   }
 
   @Get('catalogs')

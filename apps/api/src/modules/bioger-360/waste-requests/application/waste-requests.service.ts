@@ -27,6 +27,7 @@ import {
   type UpdateWasteRequest,
   type UpdateWasteRequestStatus,
   type WasteRequestDisplayStatus,
+  type PortalClientProfile,
   type VehicleAvailability,
   type WasteRequestPrecheckResult,
   type WasteRequestReportsSummary,
@@ -136,6 +137,26 @@ export class WasteRequestsService {
     @Inject(EXCLUSIVE_DEMAND_PORT)
     private readonly exclusiveDemand: ExclusiveDemandPort,
   ) {}
+
+  async findPortalClientProfile(
+    organizationId: string,
+    userId: string,
+  ): Promise<PortalClientProfile | null> {
+    const account = await this.prisma.clientPortalAccount.findFirst({
+      where: { organizationId, userId, client: { deletedAt: null } },
+      select: {
+        client: {
+          select: {
+            name: true,
+            documentNumber: true,
+            email: true,
+            phone: true,
+          },
+        },
+      },
+    });
+    return account?.client ?? null;
+  }
 
   async precheck(
     organizationId: string,

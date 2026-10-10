@@ -22,10 +22,12 @@ export const RequesterStep = memo(function RequesterStep({
     precheck,
     isChecking,
     precheckError,
+    hideNotices = false,
 }: StepProps & {
     precheck: WasteRequestPrecheckResult | null;
     isChecking: boolean;
     precheckError: string | null;
+    hideNotices?: boolean;
 }) {
     const docType = catalogs.documentType.find((p) => p.id === form.requesterDocumentTypeId);
     const showRut = isRutRequired(docType?.code);
@@ -126,7 +128,7 @@ export const RequesterStep = memo(function RequesterStep({
                 </div>
             </WizardSection>
 
-            {precheckBanner && (
+            {precheckBanner && (!hideNotices || precheckBanner.kind === 'destructive') && (
                 <Alert
                     variant={
                         precheckBanner.kind === 'destructive'
@@ -332,7 +334,7 @@ export const RequesterStep = memo(function RequesterStep({
                 </div>
             </WizardSection>
 
-            {precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (
+            {!hideNotices && precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (
                 <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">
                     <ShieldCheck className="size-4 text-primary" />
                     <span>Documento verificado como cliente.</span>

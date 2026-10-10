@@ -47,6 +47,8 @@ export function WasteRequestWizard({
     transport,
     doneLabel,
     showPricing = true,
+    initialValues,
+    hidePrecheckNotices = false,
 }: {
     catalogs: Catalogs;
     onDone: () => void;
@@ -54,9 +56,14 @@ export function WasteRequestWizard({
     transport: WizardTransport;
     doneLabel?: string;
     showPricing?: boolean;
+    initialValues?: Partial<CreateWasteRequest>;
+    hidePrecheckNotices?: boolean;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
-    const [form, setForm] = useState<CreateWasteRequest>(emptyWasteRequestForm);
+    const [form, setForm] = useState<CreateWasteRequest>(() => ({
+        ...emptyWasteRequestForm,
+        ...initialValues,
+    }));
 
     const documentNumber = form.requesterDocumentNumber;
 
@@ -332,6 +339,7 @@ export function WasteRequestWizard({
                         precheck={precheck.result}
                         isChecking={precheck.isChecking}
                         precheckError={precheck.error}
+                        hideNotices={hidePrecheckNotices}
                     />
                 )}
                 {stepId === 'documents' && (

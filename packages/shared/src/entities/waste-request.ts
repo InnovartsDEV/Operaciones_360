@@ -120,6 +120,13 @@ export type WasteRequestPrecheckResult = {
     } | null;
 };
 
+export type PortalClientProfile = {
+    name: string;
+    documentNumber: string | null;
+    email: string | null;
+    phone: string | null;
+};
+
 export type WasteRequestCarteraStatus = {
     hasOverdue: boolean;
     checkFailed: boolean;
