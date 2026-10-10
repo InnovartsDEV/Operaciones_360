@@ -48,6 +48,7 @@ export { ServiceTypeBadge } from './components/ServiceTypeBadge';
 export { VehicleDocsBadge } from './components/VehicleDocsBadge';
 export { SchedulePriorityDialog } from './components/SchedulePriorityDialog';
 export { ScheduleServiceDetailDialog } from './components/ScheduleServiceDetailDialog';
+export { ScheduleOverdueBadge } from './components/OverdueBadge';
 export { SCHEDULE_PAGE_SIZES } from './lib/schedule-filters';
 export { buildLocalScheduleRows } from './lib/schedule-local';
 export {

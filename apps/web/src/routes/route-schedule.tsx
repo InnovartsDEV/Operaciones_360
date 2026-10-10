@@ -43,6 +43,7 @@ import {
     PRIORITY_LABEL,
     ServiceTypeBadge,
     WasteTypeChips,
+    ScheduleOverdueBadge,
     STATUS_BADGE_CLASS,
     STATUS_LABEL,
     STATUS_OPTIONS,
@@ -54,6 +55,7 @@ import { DataTable } from '../components/data-table';
 import { TruncatedText } from '../components/truncated-text';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import { Checkbox } from '../components/ui/checkbox';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
@@ -97,6 +99,7 @@ function RouteSchedulePage() {
     const [dayFilter, setDayFilter] = useState<string | null>(null);
     const [vehicleFilter, setVehicleFilter] = useState<string | null>(null);
     const [statusFilter, setStatusFilter] = useState<ScheduledService['status'] | null>(null);
+    const [overdueOnly, setOverdueOnly] = useState(false);
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: SCHEDULE_PAGE_SIZES[0] });
     const [detailTarget, setDetailTarget] = useState<ScheduleServiceRow | null>(null);
     const [priorityTarget, setPriorityTarget] = useState<ScheduleServiceRow | null>(null);
@@ -139,8 +142,9 @@ function RouteSchedulePage() {
             vehicleId: vehicleFilter ?? undefined,
             status: statusFilter ? [statusFilter] : undefined,
             search: search.trim() || undefined,
+            overdue: overdueOnly || undefined,
         }),
-        [dayFilter, vehicleFilter, statusFilter, search],
+        [dayFilter, vehicleFilter, statusFilter, search, overdueOnly],
     );
     const params: ScheduleServicesParams = {
         start: weekStartIso,
@@ -164,7 +168,7 @@ function RouteSchedulePage() {
     const total = fromCache ? localPage.total : (apiPage.data?.total ?? 0);
     const isLoading = fromCache ? weekPending : apiPage.isPending;
     const showOfflineEmptyState = fromCache && weekPending && !week;
-    const hasFilters = !!(dayFilter || vehicleFilter || statusFilter || search.trim());
+    const hasFilters = !!(dayFilter || vehicleFilter || statusFilter || overdueOnly || search.trim());
 
     useEffect(() => {
         if (!isOnline || !week) return;
@@ -401,6 +405,7 @@ function RouteSchedulePage() {
                         >
                             {STATUS_LABEL[row.original.status]}
                         </Badge>
+                        <ScheduleOverdueBadge service={row.original} />
                         {(row.original.priority === 'ALTA' || row.original.priority === 'URGENTE') && (
                             <Badge
                                 variant="outline"
@@ -534,6 +539,17 @@ function RouteSchedulePage() {
                             ))}
                         </SelectContent>
                     </Select>
+                </div>
+                <div className="flex h-9 items-center gap-2">
+                    <Checkbox
+                        id="schedule-overdue"
+                        checked={overdueOnly}
+                        onCheckedChange={(checked) => {
+                            setOverdueOnly(checked === true);
+                            resetPage();
+                        }}
+                    />
+                    <Label htmlFor="schedule-overdue">Solo atrasados</Label>
                 </div>
             </div>
 

@@ -152,6 +152,7 @@ export type ScheduleServicesParams = {
     priority?: ScheduledServicePriority[];
     source?: ScheduledServiceSource;
     search?: string;
+    overdue?: boolean;
     limit: number;
     offset: number;
 };
@@ -169,6 +170,7 @@ function scheduleServicesQueryString(params: ScheduleServicesParams): string {
     if (params.priority?.length) query.set('priority', params.priority.join(','));
     if (params.source) query.set('source', params.source);
     if (params.search?.trim()) query.set('search', params.search.trim());
+    if (params.overdue) query.set('overdue', 'true');
     return query.toString();
 }
 

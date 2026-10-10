@@ -14,7 +14,7 @@ import {
 import { ApiError } from '../../../lib/api-client';
 import { CollectionRecordDialog } from '../../../components/driver-portal/CollectionRecordDialog';
 import { DriverDestinationCard } from '../../../components/driver-portal/DriverDestinationCard';
-import { ServiceStatusBadge, ServiceTimelineDetailed } from '../../../components/driver-portal/ServiceStatus';
+import { ServiceOverdueBadge, ServiceStatusBadge, ServiceTimelineDetailed } from '../../../components/driver-portal/ServiceStatus';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
@@ -86,7 +86,10 @@ function DriverServiceDetailPage() {
                                     .join(' · ')}
                             </p>
                         </div>
-                        <ServiceStatusBadge status={service.status} />
+                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                            <ServiceOverdueBadge service={service} />
+                            <ServiceStatusBadge status={service.status} />
+                        </div>
                     </div>
 
                     <section

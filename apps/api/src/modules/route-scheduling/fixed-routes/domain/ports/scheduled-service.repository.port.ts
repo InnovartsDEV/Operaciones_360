@@ -91,6 +91,7 @@ export interface ScheduledServicePageFilter {
   priorities?: ScheduledServicePriority[];
   source?: ScheduledServiceSource;
   search?: string;
+  overdue?: boolean;
   limit: number;
   offset: number;
 }

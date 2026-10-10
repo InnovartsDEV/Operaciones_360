@@ -1,5 +1,10 @@
-import type { DriverCollectionDischarge, DriverServiceDetail, DriverServiceItem } from '@repo/shared';
-import { CheckCircle2, ClipboardCheck, Clock, Scale, Truck, UserCheck, XCircle, type LucideIcon } from 'lucide-react';
+import {
+    isScheduledServiceOverdue,
+    type DriverCollectionDischarge,
+    type DriverServiceDetail,
+    type DriverServiceItem,
+} from '@repo/shared';
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, Scale, Truck, UserCheck, XCircle, type LucideIcon } from 'lucide-react';
 import { Badge } from '../ui/badge';
 import { cn } from '../../lib/utils';
 import { collectionPhotoUrl, formatTime } from '../../lib/driver-portal';
@@ -76,6 +81,27 @@ export function ServiceStatusBadge({ status, className }: { status: Status; clas
         <Badge className={cn('shrink-0', meta.className, className)}>
             <Icon aria-hidden="true" />
             {meta.label}
+        </Badge>
+    );
+}
+
+export function ServiceOverdueBadge({
+    service,
+    className,
+}: {
+    service: Pick<DriverServiceItem, 'status' | 'serviceDate' | 'pickupTime' | 'durationMinutes'>;
+    className?: string;
+}) {
+    if (!isScheduledServiceOverdue(service, new Date())) return null;
+    return (
+        <Badge
+            className={cn(
+                'shrink-0 border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+                className,
+            )}
+        >
+            <AlertTriangle aria-hidden="true" />
+            Atrasado
         </Badge>
     );
 }

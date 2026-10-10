@@ -4,6 +4,7 @@ import type {
     ScheduledServiceStatus,
 } from '../entities/fixed-route';
 import type { ScheduleServiceRow } from '../entities/schedule-services';
+import { isScheduledServiceOverdue } from './scheduled-service-overdue';
 
 export type ScheduleFilters = {
     date?: string;
@@ -13,6 +14,7 @@ export type ScheduleFilters = {
     priority?: readonly ScheduledServicePriority[];
     source?: ScheduledServiceSource;
     search?: string;
+    overdue?: boolean;
 };
 
 export type ScheduleRowLike = Pick<
@@ -30,7 +32,8 @@ export type ScheduleRowLike = Pick<
     | 'serviceNumber'
     | 'vehiclePlate'
     | 'driverDisplayName'
->;
+> &
+    Partial<Pick<ScheduleServiceRow, 'durationMinutes'>>;
 
 export function normalizeScheduleSearch(value: string): string {
     return value
@@ -56,7 +59,7 @@ function matchesText(row: ScheduleRowLike, query: string): boolean {
     });
 }
 
-export function matchesScheduleFilters(row: ScheduleRowLike, filters: ScheduleFilters): boolean {
+export function matchesScheduleFilters(row: ScheduleRowLike, filters: ScheduleFilters, now: Date = new Date()): boolean {
     if (filters.date && scheduleRowDate(row) !== filters.date) return false;
     if (filters.vehicleId && row.vehicleId !== filters.vehicleId) return false;
     if (filters.driverId && row.driverId !== filters.driverId) return false;
@@ -64,6 +67,7 @@ export function matchesScheduleFilters(row: ScheduleRowLike, filters: ScheduleFi
     if (filters.priority?.length && !filters.priority.includes(row.priority)) return false;
     if (filters.source && row.sourceType !== filters.source) return false;
     if (filters.search && !matchesText(row, filters.search)) return false;
+    if (filters.overdue && !isScheduledServiceOverdue(row, now)) return false;
     return true;
 }
 

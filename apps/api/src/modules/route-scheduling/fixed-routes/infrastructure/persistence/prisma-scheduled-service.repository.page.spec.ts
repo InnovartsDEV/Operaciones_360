@@ -87,6 +87,21 @@ describe('PrismaScheduledServiceRepository.findPage', () => {
     );
   });
 
+  it('filters overdue services excluding finished and cancelled ones', async () => {
+    const { repository, queryRaw } = makeRepository();
+    queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ total: BigInt(0) }]);
+
+    await repository.findPage(ORG, { ...baseFilter, overdue: true });
+
+    const { sql } = sqlOf(queryRaw.mock.calls[0] as unknown[]);
+    expect(sql).toContain(
+      "ss.status::text NOT IN ('PENDIENTE_INGRESO', 'EJECUTADO', 'CANCELADO')",
+    );
+    expect(sql).toContain("now() AT TIME ZONE 'America/Bogota'");
+  });
+
   it('searches label, number, plate and driver without accents and escapes wildcards', async () => {
     const { repository, queryRaw } = makeRepository();
     queryRaw

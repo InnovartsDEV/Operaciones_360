@@ -38,6 +38,10 @@ export const scheduleServicesQuerySchema = z
         priority: csvOf(SCHEDULE_SERVICE_PRIORITIES, 'Prioridad no válida.').optional(),
         source: z.enum(['FIXED_ROUTE', 'AD_HOC']).optional(),
         search: z.string().trim().max(100).optional(),
+        overdue: z
+            .enum(['true', 'false'])
+            .transform((value) => value === 'true')
+            .optional(),
         limit: z.coerce.number().int().min(1).max(SCHEDULE_SERVICES_MAX_LIMIT).default(SCHEDULE_SERVICES_DEFAULT_LIMIT),
         offset: z.coerce.number().int().min(0).default(0),
     })

@@ -38,6 +38,7 @@ export * from './lib/document-number';
 export * from './lib/safe-text';
 export * from './lib/weighing';
 export * from './lib/schedule-services';
+export * from './lib/scheduled-service-overdue';
 export * from './schemas/common';
 export * from './schemas/crew-member';
 export * from './schemas/parameter-type';

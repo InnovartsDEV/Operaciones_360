@@ -4,7 +4,7 @@ import type { DriverServiceItem } from '@repo/shared';
 import { Clock, MapPin, Navigation } from 'lucide-react';
 import { formatServiceDate, formatTime, timeWindow } from '../../lib/driver-portal';
 import { cn } from '../../lib/utils';
-import { ServiceStatusBadge, ServiceTimeline } from './ServiceStatus';
+import { ServiceOverdueBadge, ServiceStatusBadge, ServiceTimeline } from './ServiceStatus';
 
 export function DriverServiceCard({
     service,
@@ -55,7 +55,10 @@ export function DriverServiceCard({
                                 .join(' · ')}
                         </p>
                     </div>
-                    <ServiceStatusBadge status={service.status} />
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                        <ServiceOverdueBadge service={service} />
+                        <ServiceStatusBadge status={service.status} />
+                    </div>
                 </div>
 
                 {(service.address || slot || distanceKm != null) && (

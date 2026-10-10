@@ -26,6 +26,7 @@ import {
   scheduleServiceTitle,
 } from "../lib/schedule-labels";
 import { loadRatio } from "../lib/schedule-local";
+import { ScheduleOverdueBadge } from "./OverdueBadge";
 import { ServiceTypeBadge } from "./ServiceTypeBadge";
 import { WasteTypeChips } from "./WasteTypeChips";
 import type { MapPoint } from "./ServiceLocationMap";
@@ -170,6 +171,7 @@ export function ScheduleServiceDetailDialog({
             >
               {STATUS_LABEL[service.status]}
             </Badge>
+            <ScheduleOverdueBadge service={service} />
             <Badge
               variant="outline"
               className={cn(

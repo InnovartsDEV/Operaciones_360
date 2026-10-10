@@ -129,6 +129,7 @@ export class ScheduleServicesService {
       priorities: query.priority,
       source: query.source,
       search: query.search || undefined,
+      overdue: query.overdue,
       limit: query.limit,
       offset: query.offset,
     });

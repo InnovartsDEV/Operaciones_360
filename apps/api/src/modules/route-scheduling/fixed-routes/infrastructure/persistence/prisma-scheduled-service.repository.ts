@@ -241,6 +241,14 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     if (filter.source) {
       conditions.push(Prisma.sql`ss.source_type::text = ${filter.source}`);
     }
+    if (filter.overdue) {
+      conditions.push(
+        Prisma.sql`ss.status::text NOT IN ('PENDIENTE_INGRESO', 'EJECUTADO', 'CANCELADO')`,
+      );
+      conditions.push(
+        Prisma.sql`(ss.service_date::timestamp + CASE WHEN ss.pickup_time ~ '^[0-9]{1,2}:[0-9]{2}$' THEN ss.pickup_time::interval + make_interval(mins => COALESCE(ss.duration_minutes, 0)) ELSE interval '1 day' END) < (now() AT TIME ZONE 'America/Bogota')`,
+      );
+    }
     const needle = normalizeScheduleSearch(filter.search ?? '');
     if (needle) {
       const pattern = `%${escapeLike(needle)}%`;
