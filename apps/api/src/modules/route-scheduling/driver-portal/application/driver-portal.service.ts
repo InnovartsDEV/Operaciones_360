@@ -31,6 +31,9 @@ import type {
   StartRoute,
 } from '@repo/shared';
 import {
+  DRIVER_COLLECTION_PHOTO_MAX_COUNT,
+  DRIVER_COLLECTION_PHOTO_MIME_TYPES,
+  DRIVER_COLLECTION_PHOTO_MIN_COUNT,
   DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
   DRIVER_SERVICE_STALE_STATUS_MESSAGE,
   WASTE_REQUEST_CATALOG_CODES,
@@ -91,7 +94,8 @@ const DRIVER_NOTIFICATION_TEMPLATES = [
   'sendUpcomingServiceReminder',
 ];
 const MAX_NOTIFICATIONS = 50;
-const ALLOWED_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png'];
+const ALLOWED_PHOTO_MIME_TYPES: readonly string[] =
+  DRIVER_COLLECTION_PHOTO_MIME_TYPES;
 const NEXT_STAGE: Partial<
   Record<ScheduledServiceStatus, ScheduledServiceStatus>
 > = {
@@ -898,8 +902,9 @@ export class DriverPortalService {
     userId: string,
     serviceId: string,
     input: { manifestNumber: unknown; discharges: unknown },
-    photo: Express.Multer.File | undefined,
+    photos: Express.Multer.File[] | undefined,
   ): Promise<DriverServiceDetail> {
+    const files = photos ?? [];
     try {
       const { driver, scope } = await this.resolveContext(userId);
       const service = await this.findOwnService(driver, scope, serviceId);
@@ -916,13 +921,22 @@ export class DriverPortalService {
       if (!parsed.success) {
         throw new BadRequestException(parsed.error.issues[0].message);
       }
-      if (!photo) {
+      if (files.length < DRIVER_COLLECTION_PHOTO_MIN_COUNT) {
         throw new BadRequestException(
-          'Debes adjuntar la foto de la recolección.',
+          'Debes adjuntar al menos una evidencia de la recolección.',
         );
       }
-      if (!ALLOWED_PHOTO_MIME_TYPES.includes(photo.mimetype)) {
-        throw new BadRequestException('La foto debe ser una imagen JPG o PNG.');
+      if (files.length > DRIVER_COLLECTION_PHOTO_MAX_COUNT) {
+        throw new BadRequestException(
+          `Puedes adjuntar como máximo ${DRIVER_COLLECTION_PHOTO_MAX_COUNT} evidencias.`,
+        );
+      }
+      if (
+        files.some((file) => !ALLOWED_PHOTO_MIME_TYPES.includes(file.mimetype))
+      ) {
+        throw new BadRequestException(
+          'Las evidencias deben ser imágenes JPG, PNG o WebP.',
+        );
       }
       await this.assertValidWasteTypes(
         driver.organizationId,
@@ -945,8 +959,10 @@ export class DriverPortalService {
         status: vehicleRequiresWeighing ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
         completedAt: new Date(),
         manifestNumber: parsed.data.manifestNumber,
-        photoStoragePath: photo.filename,
-        photoMimeType: photo.mimetype,
+        photos: files.map((file) => ({
+          storagePath: file.filename,
+          mimeType: file.mimetype,
+        })),
         discharges: parsed.data.discharges,
       });
       if (!updated) {
@@ -959,7 +975,11 @@ export class DriverPortalService {
         );
       }
     } catch (error) {
-      if (photo?.path) await unlink(photo.path).catch(() => undefined);
+      await Promise.all(
+        files
+          .filter((file) => !!file.path)
+          .map((file) => unlink(file.path).catch(() => undefined)),
+      );
       throw error;
     }
     return this.getServiceDetail(userId, serviceId);
@@ -968,16 +988,17 @@ export class DriverPortalService {
   async getCollectionPhoto(
     userId: string,
     serviceId: string,
+    photoId: string,
   ): Promise<{ absolutePath: string; mimeType: string }> {
     const { driver, scope } = await this.resolveContext(userId);
     const service = await this.findOwnService(driver, scope, serviceId);
-    const result = service.result;
-    if (!result?.photoStoragePath) {
-      throw new NotFoundException('Foto no encontrada.');
+    const photo = service.result?.photos.find((item) => item.id === photoId);
+    if (!photo) {
+      throw new NotFoundException('Evidencia no encontrada.');
     }
     return {
-      absolutePath: this.fileStorage.resolvePath(result.photoStoragePath),
-      mimeType: result.photoMimeType ?? 'image/jpeg',
+      absolutePath: this.fileStorage.resolvePath(photo.storagePath),
+      mimeType: photo.mimeType,
     };
   }
 
@@ -1081,7 +1102,10 @@ export class DriverPortalService {
     if (!result || !result.manifestNumber) return null;
     return {
       manifestNumber: result.manifestNumber,
-      hasPhoto: !!result.photoStoragePath,
+      photos: result.photos.map((photo) => ({
+        id: photo.id,
+        mimeType: photo.mimeType,
+      })),
       discharges: result.discharges.map((d) => ({
         wasteTypeId: d.wasteTypeId,
         wasteTypeName: names.get(d.wasteTypeId) ?? '',

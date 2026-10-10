@@ -1126,8 +1126,6 @@ model ScheduledServiceResult {
   executionResult       ScheduledServiceExecutionResult @map("execution_result")
   servicesAttendedCount Int                             @default(0) @map("services_attended_count")
   manifestNumber        String?                         @map("manifest_number")
-  photoStoragePath      String?                         @map("photo_storage_path")
-  photoMimeType         String?                         @map("photo_mime_type")
 
   recordedAt         DateTime @default(now()) @map("recorded_at")
   recordedByMemberId String?  @map("recorded_by_member_id")
@@ -1136,9 +1134,25 @@ model ScheduledServiceResult {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   discharges ScheduledServiceDischarge[]
+  photos     ScheduledServiceResultPhoto[]
 
   @@index([organizationId])
   @@map("scheduled_service_results")
+}
+
+model ScheduledServiceResultPhoto {
+  id                       String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  scheduledServiceResultId String                 @map("scheduled_service_result_id") @db.Uuid
+  scheduledServiceResult   ScheduledServiceResult @relation(fields: [scheduledServiceResultId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  storagePath String @map("storage_path")
+  mimeType    String @map("mime_type")
+  position    Int    @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([scheduledServiceResultId])
+  @@map("scheduled_service_result_photos")
 }
 
 model ScheduledServiceDischarge {

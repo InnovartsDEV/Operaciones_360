@@ -33,8 +33,7 @@ export interface CompleteWithResultInput {
   status: CollectionCompletionStatus;
   completedAt: Date;
   manifestNumber: string;
-  photoStoragePath: string;
-  photoMimeType: string;
+  photos: { storagePath: string; mimeType: string }[];
   discharges: {
     wasteTypeId: string;
     quantity: number;

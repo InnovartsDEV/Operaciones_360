@@ -156,12 +156,15 @@ function makeRepo(initial: ScheduledService[]) {
         executionResult: 'EJECUTADO',
         servicesAttendedCount: 1,
         manifestNumber: input.manifestNumber,
-        photoStoragePath: input.photoStoragePath,
-        photoMimeType: input.photoMimeType,
         recordedAt: new Date(),
         recordedByMemberId: null,
         createdAt: new Date(),
         discharges: input.discharges.map((d, i) => ({ id: `d-${i}`, ...d })),
+        photos: input.photos.map((p, i) => ({
+          id: `p-${i}`,
+          position: i,
+          ...p,
+        })),
       };
       return Promise.resolve({ ...row });
     }),
@@ -324,12 +327,9 @@ describe('DriverPortalService stages', () => {
     expect(
       (await service.advanceService('u', 's-1', { from: 'EN_RUTA' })).status,
     ).toBe('RECOLECTANDO');
-    const detail = await service.recordCollection(
-      'u',
-      's-1',
-      validInput,
+    const detail = await service.recordCollection('u', 's-1', validInput, [
       photo,
-    );
+    ]);
 
     expect(detail.status).toBe('EJECUTADO');
     expect(detail.completedAt).not.toBeNull();
@@ -338,7 +338,7 @@ describe('DriverPortalService stages', () => {
     expect(store.get('s-1')?.result?.manifestNumber).toBe('MAN-001');
     expect(detail.collection).toEqual({
       manifestNumber: 'MAN-001',
-      hasPhoto: true,
+      photos: [{ id: 'p-0', mimeType: 'image/jpeg' }],
       discharges: [
         {
           wasteTypeId: 'wt-1',
@@ -363,7 +363,7 @@ describe('DriverPortalService stages', () => {
       DRIVER.id,
     );
     await expect(
-      service.recordCollection('u', 's-1', validInput, photo),
+      service.recordCollection('u', 's-1', validInput, [photo]),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(repo.completeWithResult).not.toHaveBeenCalled();
   });
@@ -438,7 +438,7 @@ describe('DriverPortalService stages', () => {
         makeService({ status: 'PENDIENTE_INGRESO', completedAt: new Date() }),
       ]);
       await expect(
-        service.recordCollection('u', 's-1', validInput, photo),
+        service.recordCollection('u', 's-1', validInput, [photo]),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repo.completeWithResult).not.toHaveBeenCalled();
     });
@@ -446,12 +446,12 @@ describe('DriverPortalService stages', () => {
     it('rejects outside RECOLECTANDO', async () => {
       const { service } = build([makeService({ status: 'EN_RUTA' })]);
       await expect(
-        service.recordCollection('u', 's-1', validInput, photo),
+        service.recordCollection('u', 's-1', validInput, [photo]),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(unlinkMock).toHaveBeenCalledWith(photo.path);
     });
 
-    it('rejects without photo', async () => {
+    it('rejects without photos', async () => {
       const { service, repo } = build([
         makeService({ status: 'RECOLECTANDO' }),
       ]);
@@ -461,6 +461,83 @@ describe('DriverPortalService stages', () => {
       expect(repo.completeWithResult).not.toHaveBeenCalled();
     });
 
+    it('accepts several evidences including webp', async () => {
+      const { service, repo } = build(
+        [makeService({ status: 'RECOLECTANDO' })],
+        { vehicleRequiresWeighing: false },
+      );
+      const evidences = [
+        photo,
+        {
+          ...photo,
+          filename: 'b.webp',
+          mimetype: 'image/webp',
+          path: '/uploads/b.webp',
+        },
+        {
+          ...photo,
+          filename: 'c.png',
+          mimetype: 'image/png',
+          path: '/uploads/c.png',
+        },
+      ] as Express.Multer.File[];
+
+      const detail = await service.recordCollection(
+        'u',
+        's-1',
+        validInput,
+        evidences,
+      );
+
+      expect(repo.completeWithResult).toHaveBeenCalledWith(
+        expect.objectContaining({
+          photos: [
+            { storagePath: 'photo.jpg', mimeType: 'image/jpeg' },
+            { storagePath: 'b.webp', mimeType: 'image/webp' },
+            { storagePath: 'c.png', mimeType: 'image/png' },
+          ],
+        }),
+      );
+      expect(detail.collection?.photos).toHaveLength(3);
+      expect(unlinkMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects more than five evidences and deletes every upload', async () => {
+      const { service, repo } = build([
+        makeService({ status: 'RECOLECTANDO' }),
+      ]);
+      const evidences = Array.from({ length: 6 }, (_, i) => ({
+        ...photo,
+        filename: `p${i}.jpg`,
+        path: `/uploads/p${i}.jpg`,
+      })) as Express.Multer.File[];
+
+      await expect(
+        service.recordCollection('u', 's-1', validInput, evidences),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repo.completeWithResult).not.toHaveBeenCalled();
+      expect(unlinkMock).toHaveBeenCalledTimes(6);
+    });
+
+    it('rejects a disallowed type and deletes every upload', async () => {
+      const { service, repo } = build([
+        makeService({ status: 'RECOLECTANDO' }),
+      ]);
+      const pdf = {
+        ...photo,
+        filename: 'x.pdf',
+        mimetype: 'application/pdf',
+        path: '/uploads/x.pdf',
+      } as Express.Multer.File;
+
+      await expect(
+        service.recordCollection('u', 's-1', validInput, [photo, pdf]),
+      ).rejects.toThrow('Las evidencias deben ser imágenes JPG, PNG o WebP.');
+      expect(repo.completeWithResult).not.toHaveBeenCalled();
+      expect(unlinkMock).toHaveBeenCalledWith(photo.path);
+      expect(unlinkMock).toHaveBeenCalledWith(pdf.path);
+    });
+
     it('rejects without manifest', async () => {
       const { service } = build([makeService({ status: 'RECOLECTANDO' })]);
       await expect(
@@ -468,7 +545,7 @@ describe('DriverPortalService stages', () => {
           'u',
           's-1',
           { ...validInput, manifestNumber: '  ' },
-          photo,
+          [photo],
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
@@ -480,7 +557,7 @@ describe('DriverPortalService stages', () => {
           'u',
           's-1',
           { ...validInput, discharges: [] },
-          photo,
+          [photo],
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
@@ -494,7 +571,7 @@ describe('DriverPortalService stages', () => {
           'u',
           's-1',
           { ...validInput, discharges: '[{' },
-          photo,
+          [photo],
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repo.completeWithResult).not.toHaveBeenCalled();
@@ -509,7 +586,7 @@ describe('DriverPortalService stages', () => {
         'u',
         's-1',
         { ...validInput, discharges: JSON.stringify(validInput.discharges) },
-        photo,
+        [photo],
       );
       expect(detail.status).toBe('EJECUTADO');
     });
@@ -528,7 +605,7 @@ describe('DriverPortalService stages', () => {
               { wasteTypeId: 'wt-x', quantity: 3, measurementUnitId: 'mu-kg' },
             ],
           },
-          photo,
+          [photo],
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repo.completeWithResult).not.toHaveBeenCalled();
@@ -551,7 +628,7 @@ describe('DriverPortalService stages', () => {
               { wasteTypeId: 'wt-1', quantity: 4, measurementUnitId: 'mu-kg' },
             ],
           },
-          photo,
+          [photo],
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repo.completeWithResult).not.toHaveBeenCalled();
@@ -570,7 +647,7 @@ describe('DriverPortalService stages', () => {
             ...validInput,
             discharges: JSON.stringify([{ wasteTypeId: 'wt-1', quantity: 3 }]),
           },
-          photo,
+          [photo],
         ),
       ).rejects.toThrow(DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE);
       expect(repo.completeWithResult).not.toHaveBeenCalled();
@@ -590,7 +667,7 @@ describe('DriverPortalService stages', () => {
             { wasteTypeId: 'wt-1', quantity: 3, measurementUnitId: 'wt-1' },
           ],
         },
-        photo,
+        [photo],
       );
       await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
       await expect(attempt).rejects.toThrow(
@@ -609,7 +686,7 @@ describe('DriverPortalService stages', () => {
         'u',
         's-1',
         { ...validInput, discharges: JSON.stringify(validInput.discharges) },
-        photo,
+        [photo],
       );
       expect(repo.completeWithResult).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -635,11 +712,10 @@ describe('DriverPortalService stages', () => {
         executionResult: 'EJECUTADO',
         servicesAttendedCount: 1,
         manifestNumber: 'MAN-OLD',
-        photoStoragePath: null,
-        photoMimeType: null,
         recordedAt: new Date(),
         recordedByMemberId: null,
         createdAt: new Date(),
+        photos: [],
         discharges: [
           {
             id: 'd-0',
@@ -670,7 +746,7 @@ describe('DriverPortalService stages', () => {
         .spyOn(service, 'getServiceDetail')
         .mockRejectedValueOnce(new Error('detail failed'));
       await expect(
-        service.recordCollection('u', 's-1', validInput, photo),
+        service.recordCollection('u', 's-1', validInput, [photo]),
       ).rejects.toThrow('detail failed');
       expect(repo.completeWithResult).toHaveBeenCalledTimes(1);
       expect(store.get('s-1')?.status).toBe('EJECUTADO');
@@ -683,7 +759,7 @@ describe('DriverPortalService stages', () => {
       ]);
       repo.completeWithResult.mockResolvedValueOnce(null);
       await expect(
-        service.recordCollection('u', 's-1', validInput, photo),
+        service.recordCollection('u', 's-1', validInput, [photo]),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(unlinkMock).toHaveBeenCalledWith(photo.path);
     });
@@ -694,7 +770,7 @@ describe('DriverPortalService stages', () => {
       ]);
       repo.completeWithResult.mockRejectedValueOnce(new Error('tx failed'));
       await expect(
-        service.recordCollection('u', 's-1', validInput, photo),
+        service.recordCollection('u', 's-1', validInput, [photo]),
       ).rejects.toThrow('tx failed');
       expect(unlinkMock).toHaveBeenCalledWith(photo.path);
     });
@@ -707,12 +783,9 @@ describe('DriverPortalService stages', () => {
         { vehicleRequiresWeighing: true },
       );
 
-      const detail = await service.recordCollection(
-        'u',
-        's-1',
-        validInput,
+      const detail = await service.recordCollection('u', 's-1', validInput, [
         photo,
-      );
+      ]);
 
       expect(repo.completeWithResult).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -732,12 +805,9 @@ describe('DriverPortalService stages', () => {
         { vehicleRequiresWeighing: false },
       );
 
-      const detail = await service.recordCollection(
-        'u',
-        's-1',
-        validInput,
+      const detail = await service.recordCollection('u', 's-1', validInput, [
         photo,
-      );
+      ]);
 
       expect(repo.completeWithResult).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'EJECUTADO' }),
@@ -783,7 +853,7 @@ describe('DriverPortalService stages', () => {
       service.advanceService('u', 's-1', { from: 'PROGRAMADO' }),
     ).rejects.toBeInstanceOf(NotFoundException);
     await expect(
-      service.recordCollection('u', 's-1', validInput, photo),
+      service.recordCollection('u', 's-1', validInput, [photo]),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
@@ -899,12 +969,9 @@ describe('DriverPortalService.recordCollection weighing trip', () => {
       disposalTrips,
     });
 
-    const detail = await service.recordCollection(
-      'u',
-      's-1',
-      validInput,
+    const detail = await service.recordCollection('u', 's-1', validInput, [
       photo,
-    );
+    ]);
 
     expect(detail.status).toBe('PENDIENTE_INGRESO');
     expect(disposalTrips.ensureOpenTripSafely).toHaveBeenCalledWith(ORG, 'v-1');
@@ -917,12 +984,9 @@ describe('DriverPortalService.recordCollection weighing trip', () => {
       disposalTrips,
     });
 
-    const detail = await service.recordCollection(
-      'u',
-      's-1',
-      validInput,
+    const detail = await service.recordCollection('u', 's-1', validInput, [
       photo,
-    );
+    ]);
 
     expect(detail.status).toBe('EJECUTADO');
     expect(disposalTrips.ensureOpenTripSafely).not.toHaveBeenCalled();
@@ -936,7 +1000,7 @@ describe('DriverPortalService.recordCollection weighing trip', () => {
     repo.completeWithResult.mockResolvedValueOnce(null);
 
     await expect(
-      service.recordCollection('u', 's-1', validInput, photo),
+      service.recordCollection('u', 's-1', validInput, [photo]),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(disposalTrips.ensureOpenTripSafely).not.toHaveBeenCalled();
   });
@@ -1515,12 +1579,9 @@ describe('DriverPortalService planned waste types', () => {
       { vehicleRequiresWeighing: false },
     );
 
-    const detail = await service.recordCollection(
-      'u',
-      's-1',
-      validInput,
+    const detail = await service.recordCollection('u', 's-1', validInput, [
       photo,
-    );
+    ]);
 
     expect(detail.status).toBe('EJECUTADO');
     expect(repo.completeWithResult).toHaveBeenCalled();

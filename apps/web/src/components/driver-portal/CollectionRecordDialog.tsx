@@ -1,5 +1,6 @@
 import { memo, useCallback, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { DRIVER_COLLECTION_PHOTO_MIN_COUNT } from '@repo/shared';
 import type { DriverMeasurementUnit, DriverServiceItem, DriverWasteType } from '@repo/shared';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import {
@@ -14,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { EvidenceUploader } from './EvidenceUploader';
 import { WasteTypeCombobox } from './WasteTypeCombobox';
 
 type DischargeRow = { wasteTypeId: string; quantity: string; measurementUnitId: string };
@@ -139,7 +141,7 @@ const DischargeRowFields = memo(function DischargeRowFields({
 
 function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem; onDone: () => void }) {
     const [manifestNumber, setManifestNumber] = useState('');
-    const [photo, setPhoto] = useState<File | null>(null);
+    const [photos, setPhotos] = useState<File[]>([]);
     const [discharges, setDischarges] = useState<DischargeRow[]>(() =>
         service.wasteTypes.length > 0
             ? service.wasteTypes.map((type) => ({ ...EMPTY_ROW, wasteTypeId: type.id }))
@@ -159,7 +161,7 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
         discharges.length > 0 &&
         discharges.every(isComplete) &&
         manifestNumber.trim().length > 0 &&
-        photo !== null;
+        photos.length >= DRIVER_COLLECTION_PHOTO_MIN_COUNT;
 
     const updateRow = useCallback((index: number, patch: Partial<DischargeRow>) => {
         setDischarges((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -171,11 +173,11 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
 
     function handleSubmit(event: FormEvent) {
         event.preventDefault();
-        if (!canSubmit || !photo) return;
+        if (!canSubmit) return;
         record.mutate(
             {
                 serviceId: service.id,
-                photo,
+                photos,
                 manifestNumber: manifestNumber.trim(),
                 discharges: discharges.map((row) => ({
                     wasteTypeId: row.wasteTypeId,
@@ -260,13 +262,12 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                     />
                 </div>
                 <div className="grid gap-2">
-                    <Label htmlFor="collection-photo">Foto de la recolección</Label>
-                    <Input
-                        id="collection-photo"
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+                    <Label id="collection-photos-label">Evidencias de la recolección</Label>
+                    <EvidenceUploader
+                        files={photos}
+                        onChange={setPhotos}
+                        disabled={record.isPending}
+                        labelId="collection-photos-label"
                     />
                 </div>
                 <DialogFooter>

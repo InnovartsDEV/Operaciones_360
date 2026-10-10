@@ -207,19 +207,25 @@ export function ServiceTimelineDetailed({ service }: { service: DriverServiceDet
                             </div>
                             {step === 'RECOLECTANDO' && collection && (
                                 <div className="flex gap-3 rounded-lg border border-border bg-muted/40 p-3">
-                                    {collection.hasPhoto && (
-                                        <a
-                                            href={collectionPhotoUrl(service.id)}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            <img
-                                                src={collectionPhotoUrl(service.id)}
-                                                alt="Foto de la recolección"
-                                                className="size-16 rounded-md border border-border object-cover"
-                                            />
-                                        </a>
+                                    {collection.photos.length > 0 && (
+                                        <ul className="flex max-w-[9rem] shrink-0 flex-wrap content-start gap-1.5">
+                                            {collection.photos.map((photo, index) => (
+                                                <li key={photo.id}>
+                                                    <a
+                                                        href={collectionPhotoUrl(service.id, photo.id)}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    >
+                                                        <img
+                                                            src={collectionPhotoUrl(service.id, photo.id)}
+                                                            alt={`Evidencia ${index + 1} de la recolección`}
+                                                            className="size-14 rounded-md border border-border object-cover"
+                                                        />
+                                                    </a>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     )}
                                     <dl className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
                                         <div>

@@ -8,6 +8,7 @@ import type {
   ScheduledService as PrismaScheduledService,
   ScheduledServiceResult as PrismaScheduledServiceResult,
   ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
+  ScheduledServiceResultPhoto as PrismaScheduledServiceResultPhoto,
   ScheduledServiceCrewMember as PrismaScheduledServiceCrewMember,
   ScheduledServiceWasteType as PrismaScheduledServiceWasteType,
 } from '@prisma/client';
@@ -56,7 +57,12 @@ const WASTE_TYPES_INCLUDE = {
   },
 };
 const FULL_INCLUDE = {
-  result: { include: { discharges: true } },
+  result: {
+    include: {
+      discharges: true,
+      photos: { orderBy: { position: 'asc' as const } },
+    },
+  },
   ...CREW_INCLUDE,
   ...WASTE_TYPES_INCLUDE,
 } as const;
@@ -67,6 +73,7 @@ type PrismaScheduledServiceWithResult = PrismaScheduledService & {
   result:
     | (PrismaScheduledServiceResult & {
         discharges: PrismaScheduledServiceDischarge[];
+        photos: PrismaScheduledServiceResultPhoto[];
       })
     | null;
   crew: PrismaScheduledServiceCrewMember[];
@@ -87,6 +94,12 @@ function toScheduledService(
     wasteTypes,
     result: {
       ...row.result,
+      photos: row.result.photos.map((photo) => ({
+        id: photo.id,
+        storagePath: photo.storagePath,
+        mimeType: photo.mimeType,
+        position: photo.position,
+      })),
       discharges: row.result.discharges.map((discharge) => ({
         id: discharge.id,
         wasteTypeId: discharge.wasteTypeId,
@@ -632,8 +645,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         discharges: input.discharges,
         recordedByUserId: input.userId,
         manifestNumber: input.manifestNumber,
-        photoStoragePath: input.photoStoragePath,
-        photoMimeType: input.photoMimeType,
+        photos: input.photos,
       });
       const row = await tx.scheduledService.findUniqueOrThrow({
         where: { id: input.id },

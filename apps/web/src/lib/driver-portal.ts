@@ -238,7 +238,7 @@ export function useAdvanceDriverService() {
 
 export type CollectionInput = {
     serviceId: string;
-    photo: File;
+    photos: File[];
     manifestNumber: string;
     discharges: { wasteTypeId: string; quantity: number; measurementUnitId: string }[];
 };
@@ -246,9 +246,9 @@ export type CollectionInput = {
 export function useRecordCollection() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ serviceId, photo, manifestNumber, discharges }: CollectionInput) => {
+        mutationFn: ({ serviceId, photos, manifestNumber, discharges }: CollectionInput) => {
             const formData = new FormData();
-            formData.append('photo', photo);
+            photos.forEach((photo) => formData.append('photos', photo));
             formData.append('manifestNumber', manifestNumber);
             formData.append('discharges', JSON.stringify(discharges));
             return apiClient.postForm<DriverServiceDetail>(
@@ -267,8 +267,8 @@ export function useRecordCollection() {
     });
 }
 
-export function collectionPhotoUrl(serviceId: string) {
-    return `${import.meta.env.VITE_API_URL}/api/driver-portal/services/${serviceId}/collection/photo`;
+export function collectionPhotoUrl(serviceId: string, photoId: string) {
+    return `${import.meta.env.VITE_API_URL}/api/driver-portal/services/${serviceId}/collection/photos/${photoId}`;
 }
 
 export function splitTodayServices(services: DriverServiceItem[]) {

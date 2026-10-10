@@ -19,8 +19,7 @@ export interface RecordScheduledServiceResultInput {
   }[];
   recordedByUserId: string | null;
   manifestNumber?: string | null;
-  photoStoragePath?: string | null;
-  photoMimeType?: string | null;
+  photos?: { storagePath: string; mimeType: string }[];
 }
 
 export interface ScheduledServiceResultRepositoryPort {

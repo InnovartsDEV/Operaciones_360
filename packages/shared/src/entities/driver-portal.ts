@@ -156,9 +156,14 @@ export type DriverCollectionDischarge = {
     measurementUnitName: string | null;
 };
 
+export type DriverCollectionPhoto = {
+    id: string;
+    mimeType: string;
+};
+
 export type DriverServiceCollection = {
     manifestNumber: string | null;
-    hasPhoto: boolean;
+    photos: DriverCollectionPhoto[];
     discharges: DriverCollectionDischarge[];
 };
 

@@ -10,6 +10,13 @@ export interface ScheduledServiceDischarge {
   measurementUnitId: string | null;
 }
 
+export interface ScheduledServiceResultPhoto {
+  id: string;
+  storagePath: string;
+  mimeType: string;
+  position: number;
+}
+
 export interface ScheduledServiceResult {
   id: string;
   organizationId: string;
@@ -17,10 +24,9 @@ export interface ScheduledServiceResult {
   executionResult: ScheduledServiceExecutionResult;
   servicesAttendedCount: number;
   manifestNumber: string | null;
-  photoStoragePath: string | null;
-  photoMimeType: string | null;
   recordedAt: Date;
   recordedByMemberId: string | null;
   createdAt: Date;
   discharges: ScheduledServiceDischarge[];
+  photos: ScheduledServiceResultPhoto[];
 }

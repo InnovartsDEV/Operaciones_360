@@ -12,6 +12,12 @@ type DischargeRow = {
 
 function makeTx(existing: DischargeRow[]) {
   let rows = [...existing];
+  let photoRows: {
+    id: string;
+    storagePath: string;
+    mimeType: string;
+    position: number;
+  }[] = [];
   const result = {
     id: 'r-1',
     organizationId: 'org-1',
@@ -19,8 +25,6 @@ function makeTx(existing: DischargeRow[]) {
     executionResult: 'EJECUTADO',
     servicesAttendedCount: 1,
     manifestNumber: 'MAN-1',
-    photoStoragePath: 'photo.jpg',
-    photoMimeType: 'image/jpeg',
     recordedAt: new Date(),
     recordedByMemberId: null,
     createdAt: new Date(),
@@ -30,7 +34,28 @@ function makeTx(existing: DischargeRow[]) {
     scheduledServiceResult: {
       upsert: jest.fn().mockResolvedValue(result),
       findUniqueOrThrow: jest.fn(() =>
-        Promise.resolve({ ...result, discharges: rows }),
+        Promise.resolve({ ...result, discharges: rows, photos: photoRows }),
+      ),
+    },
+    scheduledServiceResultPhoto: {
+      deleteMany: jest.fn(() => {
+        photoRows = [];
+        return Promise.resolve({ count: 0 });
+      }),
+      createMany: jest.fn(
+        ({
+          data,
+        }: {
+          data: {
+            scheduledServiceResultId: string;
+            storagePath: string;
+            mimeType: string;
+            position: number;
+          }[];
+        }) => {
+          photoRows = data.map((item, i) => ({ ...item, id: `ph-${i}` }));
+          return Promise.resolve({ count: photoRows.length });
+        },
       ),
     },
     scheduledServiceDischarge: {
@@ -75,6 +100,34 @@ const baseInput = {
 };
 
 describe('upsertResultInTx', () => {
+  it('stores the received photos in order', async () => {
+    const tx = makeTx([]);
+    const result = await upsertResultInTx(tx as never, {
+      ...baseInput,
+      discharges: [],
+      photos: [
+        { storagePath: 'a.jpg', mimeType: 'image/jpeg' },
+        { storagePath: 'b.webp', mimeType: 'image/webp' },
+      ],
+    });
+    expect(result.photos).toEqual([
+      { id: 'ph-0', storagePath: 'a.jpg', mimeType: 'image/jpeg', position: 0 },
+      {
+        id: 'ph-1',
+        storagePath: 'b.webp',
+        mimeType: 'image/webp',
+        position: 1,
+      },
+    ]);
+  });
+
+  it('keeps existing photos when none are provided', async () => {
+    const tx = makeTx([]);
+    await upsertResultInTx(tx as never, { ...baseInput, discharges: [] });
+    expect(tx.scheduledServiceResultPhoto.deleteMany).not.toHaveBeenCalled();
+    expect(tx.scheduledServiceResultPhoto.createMany).not.toHaveBeenCalled();
+  });
+
   it('keeps the driver measurement unit when a staff save omits it', async () => {
     const tx = makeTx([
       {

@@ -9,9 +9,11 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
+  UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { DRIVER_COLLECTION_PHOTO_MAX_COUNT } from '@repo/shared';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
@@ -118,11 +120,13 @@ export class DriverPortalController {
   }
 
   @Post('services/:id/collection')
-  @UseInterceptors(FileInterceptor('photo'))
+  @UseInterceptors(
+    FilesInterceptor('photos', DRIVER_COLLECTION_PHOTO_MAX_COUNT + 1),
+  )
   collection(
     @Session() session: UserSession,
     @Param('id') id: string,
-    @UploadedFile() photo: Express.Multer.File | undefined,
+    @UploadedFiles() photos: Express.Multer.File[] | undefined,
     @Body() body: { manifestNumber?: unknown; discharges?: unknown },
   ) {
     return this.service.recordCollection(
@@ -132,20 +136,22 @@ export class DriverPortalController {
         manifestNumber: body.manifestNumber,
         discharges: body.discharges,
       },
-      photo,
+      photos,
     );
   }
 
   @SkipApiResponse()
-  @Get('services/:id/collection/photo')
+  @Get('services/:id/collection/photos/:photoId')
   async collectionPhoto(
     @Session() session: UserSession,
     @Param('id') id: string,
+    @Param('photoId') photoId: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const { absolutePath, mimeType } = await this.service.getCollectionPhoto(
       session.user.id,
       id,
+      photoId,
     );
     res.set({ 'Content-Type': mimeType });
     return new StreamableFile(createReadStream(absolutePath));

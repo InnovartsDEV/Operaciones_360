@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import type {
   ScheduledServiceResult as PrismaScheduledServiceResult,
   ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
+  ScheduledServiceResultPhoto as PrismaScheduledServiceResultPhoto,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { ScheduledServiceResult } from '../../domain/entities/scheduled-service-result.entity';
@@ -13,11 +14,23 @@ import {
 
 type PrismaResultWithDischarges = PrismaScheduledServiceResult & {
   discharges: PrismaScheduledServiceDischarge[];
+  photos: PrismaScheduledServiceResultPhoto[];
 };
+
+const RESULT_INCLUDE = {
+  discharges: true,
+  photos: { orderBy: { position: 'asc' } },
+} satisfies Prisma.ScheduledServiceResultInclude;
 
 function toResult(row: PrismaResultWithDischarges): ScheduledServiceResult {
   return {
     ...row,
+    photos: row.photos.map((photo) => ({
+      id: photo.id,
+      storagePath: photo.storagePath,
+      mimeType: photo.mimeType,
+      position: photo.position,
+    })),
     executionResult:
       row.executionResult as ScheduledServiceResult['executionResult'],
     discharges: row.discharges.map((discharge) => ({
@@ -50,12 +63,6 @@ export async function upsertResultInTx(
     ...(input.manifestNumber === undefined
       ? {}
       : { manifestNumber: input.manifestNumber }),
-    ...(input.photoStoragePath === undefined
-      ? {}
-      : { photoStoragePath: input.photoStoragePath }),
-    ...(input.photoMimeType === undefined
-      ? {}
-      : { photoMimeType: input.photoMimeType }),
   };
 
   const result = await tx.scheduledServiceResult.upsert({
@@ -106,11 +113,27 @@ export async function upsertResultInTx(
     });
   }
 
-  const withDischarges = await tx.scheduledServiceResult.findUniqueOrThrow({
+  if (input.photos !== undefined) {
+    await tx.scheduledServiceResultPhoto.deleteMany({
+      where: { scheduledServiceResultId: result.id },
+    });
+    if (input.photos.length > 0) {
+      await tx.scheduledServiceResultPhoto.createMany({
+        data: input.photos.map((photo, position) => ({
+          scheduledServiceResultId: result.id,
+          storagePath: photo.storagePath,
+          mimeType: photo.mimeType,
+          position,
+        })),
+      });
+    }
+  }
+
+  const withRelations = await tx.scheduledServiceResult.findUniqueOrThrow({
     where: { id: result.id },
-    include: { discharges: true },
+    include: RESULT_INCLUDE,
   });
-  return toResult(withDischarges);
+  return toResult(withRelations);
 }
 
 @Injectable()
@@ -122,7 +145,7 @@ export class PrismaScheduledServiceResultRepository implements ScheduledServiceR
   ): Promise<ScheduledServiceResult | null> {
     const row = await this.prisma.scheduledServiceResult.findUnique({
       where: { scheduledServiceId },
-      include: { discharges: true },
+      include: RESULT_INCLUDE,
     });
     return row ? toResult(row) : null;
   }

@@ -18,6 +18,11 @@ export const driverCollectionDischargeSchema = z.object({
 
 export const DRIVER_COLLECTION_MAX_DISCHARGES = 50;
 
+export const DRIVER_COLLECTION_PHOTO_MIN_COUNT = 1;
+export const DRIVER_COLLECTION_PHOTO_MAX_COUNT = 5;
+export const DRIVER_COLLECTION_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+export const DRIVER_COLLECTION_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
 export const driverCollectionInputSchema = z.object({
     manifestNumber: z.string().trim().min(1, 'El número de manifiesto es obligatorio.').max(100),
     discharges: z
