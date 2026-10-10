@@ -9,6 +9,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
+import { clientsCarteraQueryKey, useClientsCartera } from '../hooks/use-clients-cartera';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TruncatedText } from '../components/truncated-text';
@@ -84,6 +85,9 @@ function ClientsPage() {
     const clients = data?.items;
     const total = data?.total ?? 0;
 
+    const clientIds = useMemo(() => (clients ?? []).map((client) => client.id), [clients]);
+    const carteraByClientId = useClientsCartera(clientIds);
+
     const { data: members } = useQuery({
         queryKey: ['members'],
         queryFn: () => apiClient.get<Member[]>('/api/members'),
@@ -124,7 +128,10 @@ function ClientsPage() {
         mutationFn: () => apiClient.get<Client[]>('/api/siesa/clients/sync'),
         onSuccess: async (synced) => {
             toast.success(`Sincronizados ${synced.length} clientes desde Siesa.`);
-            await queryClient.invalidateQueries({ queryKey: clientsQueryKey });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: clientsQueryKey }),
+                queryClient.invalidateQueries({ queryKey: clientsCarteraQueryKey }),
+            ]);
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo sincronizar con Siesa.');
@@ -200,6 +207,23 @@ function ClientsPage() {
                             className="text-muted-foreground"
                         />
                     );
+                },
+            },
+            {
+                id: 'cartera',
+                header: 'Cartera',
+                cell: ({ row }) => {
+                    const state = carteraByClientId.get(row.original.id);
+                    if (!state || state.status === 'loading') {
+                        return <Skeleton className="h-5 w-16" />;
+                    }
+                    if (state.status === 'overdue') {
+                        return <Badge variant="destructive">Vencida</Badge>;
+                    }
+                    if (state.status === 'unverified') {
+                        return <Badge variant="outline">Sin verificar</Badge>;
+                    }
+                    return <Badge variant="secondary">Al día</Badge>;
                 },
             },
             {
@@ -295,7 +319,7 @@ function ClientsPage() {
                 ),
             },
         ];
-    }, [can, memberNameById, toggleActive]);
+    }, [can, memberNameById, toggleActive, carteraByClientId]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
