@@ -17,6 +17,7 @@ import { isFixedRouteService, isRequestLinkedService } from '../lib/service-orig
 import { CrewEditor } from './CrewEditor';
 import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
+import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 
 type ClientsResponse = { items: Client[]; total: number };
@@ -268,6 +269,7 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                             )}
                         </>
                     )}
+                    <ClientCarteraNotice clientId={clientId} />
                 </div>
                 {!fixedRoute && (
                     <div className="grid gap-2">

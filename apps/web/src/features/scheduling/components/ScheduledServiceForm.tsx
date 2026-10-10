@@ -22,6 +22,7 @@ import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
 import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
+import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 
 type ClientsResponse = { items: Client[]; total: number };
@@ -223,6 +224,7 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                             )}
                         </>
                     )}
+                    <ClientCarteraNotice clientId={clientId} />
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ss-waste-types">Tipo de residuo</Label>

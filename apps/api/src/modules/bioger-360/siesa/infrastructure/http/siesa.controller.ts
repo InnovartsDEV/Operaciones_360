@@ -37,4 +37,14 @@ export class SiesaController {
       clientId,
     );
   }
+  @Get('clients/:clientId/cartera-status')
+  carteraStatus(
+    @Session() session: UserSession,
+    @Param('clientId') clientId: string,
+  ) {
+    return this.siesaAccountStatementService.carteraStatusForClient(
+      session.session.activeOrganizationId!,
+      clientId,
+    );
+  }
 }

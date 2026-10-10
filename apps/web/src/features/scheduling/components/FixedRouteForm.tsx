@@ -11,7 +11,7 @@ import type {
     Zone,
 } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
-import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 const LocationPinMap = lazy(() =>
@@ -27,9 +27,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { schedulingKeys } from '../api/query-keys';
 import { useDrivers, useVehicles } from '../api/hooks';
 import { useClientReference } from '../integration/client-reference';
+import { useClientsOverdueCount } from '../integration/client-cartera';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
 import { VehicleDocsBadge } from './VehicleDocsBadge';
+import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { CreateDriverButton } from './CreateDriverButton';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 
@@ -274,6 +276,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         }));
     }
 
+    const overdueStopsCount = useClientsOverdueCount(form.stops.map((stop) => stop.clientId));
+
     const dateRangeInvalid = Boolean(form.startDate && form.endDate && form.endDate < form.startDate);
 
     function handleSubmit(e: FormEvent) {
@@ -470,6 +474,16 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
 
                 <div className="grid gap-2">
                     <Label>Paradas de la ruta ({form.stops.length})</Label>
+                    {overdueStopsCount > 0 && (
+                        <Alert variant="warning">
+                            <AlertTriangle />
+                            <AlertDescription>
+                                {overdueStopsCount === 1
+                                    ? '1 parada tiene un cliente con cartera vencida en Siesa.'
+                                    : `${overdueStopsCount} paradas tienen clientes con cartera vencida en Siesa.`}
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     {!!form.stops.length && (
                         <div className="rounded-md border border-border">
                             {form.stops.map((stop, index) => {
@@ -526,6 +540,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                                 <X />
                                             </Button>
                                         </div>
+                                        <ClientCarteraNotice clientId={stop.clientId} className="mx-3 mb-2" />
                                         {expanded && (
                                             <StopLocationEditor
                                                 stop={stop}
