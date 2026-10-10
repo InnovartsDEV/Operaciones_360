@@ -243,6 +243,31 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     return Object.fromEntries(rows.map((row) => [row.id, row.name]));
   }
 
+  async findDischargeConsecutives(
+    organizationId: string,
+    scheduledServiceIds: string[],
+  ): Promise<Record<string, number>> {
+    const uuids = [...new Set(scheduledServiceIds)].filter(isUuid);
+    if (uuids.length === 0) return {};
+    const rows = await this.prisma.scheduledServiceDischarge.findMany({
+      where: {
+        organizationId,
+        scheduledServiceResult: { scheduledServiceId: { in: uuids } },
+      },
+      select: {
+        wasteTypeId: true,
+        consecutive: true,
+        scheduledServiceResult: { select: { scheduledServiceId: true } },
+      },
+    });
+    return Object.fromEntries(
+      rows.map((row) => [
+        `${row.scheduledServiceResult.scheduledServiceId}:${row.wasteTypeId}`,
+        row.consecutive,
+      ]),
+    );
+  }
+
   async findVehicle(
     organizationId: string,
     vehicleId: string,

@@ -159,7 +159,11 @@ function makeRepo(initial: ScheduledService[]) {
         recordedAt: new Date(),
         recordedByMemberId: null,
         createdAt: new Date(),
-        discharges: input.discharges.map((d, i) => ({ id: `d-${i}`, ...d })),
+        discharges: input.discharges.map((d, i) => ({
+          id: `d-${i}`,
+          consecutive: i + 1,
+          ...d,
+        })),
         photos: input.photos.map((p, i) => ({
           id: `p-${i}`,
           position: i,
@@ -719,6 +723,7 @@ describe('DriverPortalService stages', () => {
         discharges: [
           {
             id: 'd-0',
+            consecutive: 1,
             wasteTypeId: 'wt-1',
             quantity: 5,
             measurementUnitId: null,

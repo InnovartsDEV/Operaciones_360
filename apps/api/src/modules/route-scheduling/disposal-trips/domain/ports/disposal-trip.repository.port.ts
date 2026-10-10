@@ -103,6 +103,10 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     ids: string[],
   ): Promise<Record<string, string>>;
+  findDischargeConsecutives(
+    organizationId: string,
+    scheduledServiceIds: string[],
+  ): Promise<Record<string, number>>;
   findVehicle(
     organizationId: string,
     vehicleId: string,

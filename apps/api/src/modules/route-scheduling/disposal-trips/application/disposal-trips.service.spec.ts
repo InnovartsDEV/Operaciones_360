@@ -74,6 +74,7 @@ function makeScheduledService(
       createdAt: TODAY,
       discharges: wasteTypeIds.map((wasteTypeId, index) => ({
         id: `dis-${id}-${index}`,
+        consecutive: index + 1,
         wasteTypeId,
         quantity: 10 + index,
         measurementUnitId: 'unit-kg',

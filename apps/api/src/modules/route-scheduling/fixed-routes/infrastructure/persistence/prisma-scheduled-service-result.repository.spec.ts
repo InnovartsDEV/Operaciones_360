@@ -4,14 +4,17 @@ import { upsertResultInTx } from './prisma-scheduled-service-result.repository';
 type DischargeRow = {
   id: string;
   scheduledServiceResultId: string;
+  organizationId: string;
+  consecutive: number;
   wasteTypeId: string;
   quantity: Prisma.Decimal;
   measurementUnitId: string | null;
   createdAt: Date;
 };
 
-function makeTx(existing: DischargeRow[]) {
+function makeTx(existing: DischargeRow[], counterStart = 0) {
   let rows = [...existing];
+  let counter = counterStart;
   let photoRows: {
     id: string;
     storagePath: string;
@@ -58,10 +61,25 @@ function makeTx(existing: DischargeRow[]) {
         },
       ),
     },
-    scheduledServiceDischarge: {
-      findMany: jest.fn(() =>
-        Promise.resolve(rows.filter((row) => row.measurementUnitId !== null)),
+    scheduledServiceDischargeCounter: {
+      upsert: jest.fn(
+        ({
+          update,
+          create,
+        }: {
+          update: { lastNumber: { increment: number } };
+          create: { lastNumber: number };
+        }) => {
+          counter =
+            counter === 0
+              ? create.lastNumber
+              : counter + update.lastNumber.increment;
+          return Promise.resolve({ lastNumber: counter });
+        },
       ),
+    },
+    scheduledServiceDischarge: {
+      findMany: jest.fn(() => Promise.resolve([...rows])),
       deleteMany: jest.fn(() => {
         rows = [];
         return Promise.resolve({ count: 0 });
@@ -72,6 +90,8 @@ function makeTx(existing: DischargeRow[]) {
         }: {
           data: {
             scheduledServiceResultId: string;
+            organizationId: string;
+            consecutive: number;
             wasteTypeId: string;
             quantity: number;
             measurementUnitId: string | null;
@@ -129,16 +149,21 @@ describe('upsertResultInTx', () => {
   });
 
   it('keeps the driver measurement unit when a staff save omits it', async () => {
-    const tx = makeTx([
-      {
-        id: 'd-0',
-        scheduledServiceResultId: 'r-1',
-        wasteTypeId: 'wt-1',
-        quantity: new Prisma.Decimal(12),
-        measurementUnitId: 'mu-kg',
-        createdAt: new Date(),
-      },
-    ]);
+    const tx = makeTx(
+      [
+        {
+          id: 'd-0',
+          scheduledServiceResultId: 'r-1',
+          organizationId: 'org-1',
+          consecutive: 5,
+          wasteTypeId: 'wt-1',
+          quantity: new Prisma.Decimal(12),
+          measurementUnitId: 'mu-kg',
+          createdAt: new Date(),
+        },
+      ],
+      9,
+    );
     const result = await upsertResultInTx(tx as never, {
       ...baseInput,
       discharges: [
@@ -149,25 +174,37 @@ describe('upsertResultInTx', () => {
     expect(result.discharges).toEqual([
       {
         id: 'd-0',
+        consecutive: 5,
         wasteTypeId: 'wt-1',
         quantity: 15,
         measurementUnitId: 'mu-kg',
       },
-      { id: 'd-1', wasteTypeId: 'wt-2', quantity: 3, measurementUnitId: null },
+      {
+        id: 'd-1',
+        consecutive: 10,
+        wasteTypeId: 'wt-2',
+        quantity: 3,
+        measurementUnitId: null,
+      },
     ]);
   });
 
   it('uses the provided measurement unit over the stored one', async () => {
-    const tx = makeTx([
-      {
-        id: 'd-0',
-        scheduledServiceResultId: 'r-1',
-        wasteTypeId: 'wt-1',
-        quantity: new Prisma.Decimal(12),
-        measurementUnitId: 'mu-kg',
-        createdAt: new Date(),
-      },
-    ]);
+    const tx = makeTx(
+      [
+        {
+          id: 'd-0',
+          scheduledServiceResultId: 'r-1',
+          organizationId: 'org-1',
+          consecutive: 5,
+          wasteTypeId: 'wt-1',
+          quantity: new Prisma.Decimal(12),
+          measurementUnitId: 'mu-kg',
+          createdAt: new Date(),
+        },
+      ],
+      9,
+    );
     const result = await upsertResultInTx(tx as never, {
       ...baseInput,
       discharges: [
@@ -177,10 +214,86 @@ describe('upsertResultInTx', () => {
     expect(result.discharges).toEqual([
       {
         id: 'd-0',
+        consecutive: 5,
         wasteTypeId: 'wt-1',
         quantity: 2,
         measurementUnitId: 'mu-t',
       },
     ]);
+  });
+
+  it('assigns consecutive numbers from the organization counter to new discharges', async () => {
+    const tx = makeTx([], 20);
+    const result = await upsertResultInTx(tx as never, {
+      ...baseInput,
+      discharges: [
+        { wasteTypeId: 'wt-1', quantity: 1 },
+        { wasteTypeId: 'wt-2', quantity: 2 },
+      ],
+    });
+    expect(result.discharges.map((d) => d.consecutive)).toEqual([21, 22]);
+    expect(tx.scheduledServiceDischargeCounter.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.scheduledServiceDischargeCounter.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1' },
+        update: { lastNumber: { increment: 2 } },
+      }),
+    );
+  });
+
+  it('starts at 1 when the organization has no counter yet', async () => {
+    const tx = makeTx([]);
+    const result = await upsertResultInTx(tx as never, {
+      ...baseInput,
+      discharges: [{ wasteTypeId: 'wt-1', quantity: 1 }],
+    });
+    expect(result.discharges.map((d) => d.consecutive)).toEqual([1]);
+  });
+
+  it('does not touch the counter when every discharge keeps its consecutive', async () => {
+    const tx = makeTx(
+      [
+        {
+          id: 'd-0',
+          scheduledServiceResultId: 'r-1',
+          organizationId: 'org-1',
+          consecutive: 3,
+          wasteTypeId: 'wt-1',
+          quantity: new Prisma.Decimal(12),
+          measurementUnitId: null,
+          createdAt: new Date(),
+        },
+      ],
+      9,
+    );
+    const result = await upsertResultInTx(tx as never, {
+      ...baseInput,
+      discharges: [{ wasteTypeId: 'wt-1', quantity: 40 }],
+    });
+    expect(result.discharges.map((d) => d.consecutive)).toEqual([3]);
+    expect(tx.scheduledServiceDischargeCounter.upsert).not.toHaveBeenCalled();
+  });
+
+  it('does not reuse the consecutive of a removed discharge', async () => {
+    const tx = makeTx(
+      [
+        {
+          id: 'd-0',
+          scheduledServiceResultId: 'r-1',
+          organizationId: 'org-1',
+          consecutive: 4,
+          wasteTypeId: 'wt-1',
+          quantity: new Prisma.Decimal(12),
+          measurementUnitId: null,
+          createdAt: new Date(),
+        },
+      ],
+      4,
+    );
+    const result = await upsertResultInTx(tx as never, {
+      ...baseInput,
+      discharges: [{ wasteTypeId: 'wt-2', quantity: 7 }],
+    });
+    expect(result.discharges.map((d) => d.consecutive)).toEqual([5]);
   });
 });

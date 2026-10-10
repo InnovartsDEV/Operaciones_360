@@ -21,6 +21,7 @@ const HEADERS = [
   'peso_salida',
   'peso_neto',
   'observaciones',
+  'consecutivo_manual',
 ];
 
 function makeRow(
@@ -45,6 +46,7 @@ function makeRow(
     peso_salida: 10970.5,
     peso_neto: 18129.5,
     observaciones: 'Sin novedad',
+    consecutivo_manual: 12,
     ...overrides,
   };
 }
@@ -58,7 +60,7 @@ async function loadSheet(buffer: Buffer) {
 describe('ExceljsDisposalTripExportRenderer', () => {
   const renderer = new ExceljsDisposalTripExportRenderer();
 
-  it('writes the Pesaje sheet with the 18 headers in order', async () => {
+  it('writes the Pesaje sheet with the 19 headers in order', async () => {
     const workbook = await loadSheet(await renderer.render([makeRow()]));
 
     expect(workbook.worksheets).toHaveLength(1);
@@ -69,7 +71,7 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     );
     expect(headerValues).toEqual(HEADERS);
     expect(sheet.getRow(1).getCell(1).font?.bold).toBe(true);
-    expect(sheet.getRow(1).getCell(18).font?.bold).toBe(true);
+    expect(sheet.getRow(1).getCell(19).font?.bold).toBe(true);
   });
 
   it('freezes the header row and filters every column', async () => {
@@ -77,7 +79,21 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     const sheet = workbook.getWorksheet('Pesaje')!;
 
     expect(sheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
-    expect(sheet.autoFilter).toBe('A1:R1');
+    expect(sheet.autoFilter).toBe('A1:S1');
+  });
+
+  it('writes the manual consecutive as an integer cell and leaves it empty when absent', async () => {
+    const workbook = await loadSheet(
+      await renderer.render([
+        makeRow({ consecutivo_manual: 12 }),
+        makeRow({ consecutivo_manual: null }),
+      ]),
+    );
+    const sheet = workbook.getWorksheet('Pesaje')!;
+
+    expect(sheet.getRow(2).getCell(19).value).toBe(12);
+    expect(sheet.getRow(2).getCell(19).numFmt).toBe('0');
+    expect(sheet.getRow(3).getCell(19).value).toBeNull();
   });
 
   it('writes weights as numeric cells with the thousands format', async () => {

@@ -71,6 +71,7 @@ export type ScheduledServiceExecutionResult = 'EJECUTADO' | 'PARCIAL' | 'NO_EJEC
 
 export type ScheduledServiceDischarge = {
     id: string;
+    consecutive: number;
     wasteTypeId: string;
     quantity: number;
     measurementUnitId: string | null;

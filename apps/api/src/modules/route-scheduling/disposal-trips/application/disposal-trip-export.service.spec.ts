@@ -72,6 +72,9 @@ function makeService(trips: DisposalTrip[]) {
       'treat-1': 'Relleno',
       'treat-2': 'Compostaje',
     }),
+    findDischargeConsecutives: jest.fn().mockResolvedValue({
+      'ss-1:wt-1': 41,
+    }),
   };
   const clientDirectory = {
     findOrganizationClients: jest.fn().mockResolvedValue({
@@ -96,7 +99,7 @@ function makeService(trips: DisposalTrip[]) {
 const QUERY = { from: '2026-08-24', to: '2026-08-26' };
 
 describe('DisposalTripExportService', () => {
-  it('maps and formats one entry into the 18 export fields', async () => {
+  it('maps and formats one entry into the 19 export fields', async () => {
     const { service } = makeService([makeTrip()]);
 
     const rows = await service.buildRows(ORG, QUERY);
@@ -121,9 +124,41 @@ describe('DisposalTripExportService', () => {
         peso_salida: 10970.5,
         peso_neto: 18129.5,
         observaciones: 'Sin novedad',
+        consecutivo_manual: 41,
       },
     ]);
-    expect(Object.keys(rows[0])).toHaveLength(18);
+    expect(Object.keys(rows[0])).toHaveLength(19);
+  });
+
+  it('leaves the manual consecutive null when the entry has no discharge', async () => {
+    const { service, disposalTrips } = makeService([makeTrip()]);
+    disposalTrips.findDischargeConsecutives.mockResolvedValue({});
+
+    const [row] = await service.buildRows(ORG, QUERY);
+
+    expect(row.consecutivo_manual).toBeNull();
+  });
+
+  it('resolves manual consecutives in one batch query for the organization', async () => {
+    const trip = makeTrip({
+      entries: [
+        makeEntry({ id: 'e-1' }),
+        makeEntry({ id: 'e-2', wasteTypeId: 'wt-2' }),
+      ],
+    });
+    const { service, disposalTrips } = makeService([trip]);
+    disposalTrips.findDischargeConsecutives.mockResolvedValue({
+      'ss-1:wt-1': 7,
+      'ss-1:wt-2': 8,
+    });
+
+    const rows = await service.buildRows(ORG, QUERY);
+
+    expect(rows.map((row) => row.consecutivo_manual)).toEqual([7, 8]);
+    expect(disposalTrips.findDischargeConsecutives).toHaveBeenCalledTimes(1);
+    expect(disposalTrips.findDischargeConsecutives).toHaveBeenCalledWith(ORG, [
+      'ss-1',
+    ]);
   });
 
   it('produces one row per entry repeating trip data', async () => {

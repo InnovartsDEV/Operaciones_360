@@ -35,6 +35,7 @@ function toResult(row: PrismaResultWithDischarges): ScheduledServiceResult {
       row.executionResult as ScheduledServiceResult['executionResult'],
     discharges: row.discharges.map((discharge) => ({
       id: discharge.id,
+      consecutive: discharge.consecutive,
       wasteTypeId: discharge.wasteTypeId,
       quantity: discharge.quantity.toNumber(),
       measurementUnitId: discharge.measurementUnitId,
@@ -85,24 +86,44 @@ export async function upsertResultInTx(
     },
   });
 
+  const previousDischarges = await tx.scheduledServiceDischarge.findMany({
+    where: { scheduledServiceResultId: result.id },
+    select: { wasteTypeId: true, measurementUnitId: true, consecutive: true },
+  });
   const previousUnits = new Map(
-    (
-      await tx.scheduledServiceDischarge.findMany({
-        where: {
-          scheduledServiceResultId: result.id,
-          measurementUnitId: { not: null },
-        },
-        select: { wasteTypeId: true, measurementUnitId: true },
-      })
-    ).map((discharge) => [discharge.wasteTypeId, discharge.measurementUnitId]),
+    previousDischarges
+      .filter((discharge) => discharge.measurementUnitId !== null)
+      .map((discharge) => [discharge.wasteTypeId, discharge.measurementUnitId]),
+  );
+  const previousConsecutives = new Map(
+    previousDischarges.map((discharge) => [
+      discharge.wasteTypeId,
+      discharge.consecutive,
+    ]),
   );
   await tx.scheduledServiceDischarge.deleteMany({
     where: { scheduledServiceResultId: result.id },
   });
   if (input.discharges.length > 0) {
+    const newCount = input.discharges.filter(
+      (discharge) => !previousConsecutives.has(discharge.wasteTypeId),
+    ).length;
+    let nextConsecutive = 0;
+    if (newCount > 0) {
+      const counter = await tx.scheduledServiceDischargeCounter.upsert({
+        where: { organizationId: input.organizationId },
+        create: { organizationId: input.organizationId, lastNumber: newCount },
+        update: { lastNumber: { increment: newCount } },
+        select: { lastNumber: true },
+      });
+      nextConsecutive = counter.lastNumber - newCount + 1;
+    }
     await tx.scheduledServiceDischarge.createMany({
       data: input.discharges.map((discharge) => ({
         scheduledServiceResultId: result.id,
+        organizationId: input.organizationId,
+        consecutive:
+          previousConsecutives.get(discharge.wasteTypeId) ?? nextConsecutive++,
         wasteTypeId: discharge.wasteTypeId,
         quantity: discharge.quantity,
         measurementUnitId:

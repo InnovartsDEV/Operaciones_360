@@ -103,6 +103,11 @@ export class DisposalTripExportService {
           )
         : ({} as Record<string, string>);
 
+    const consecutives = await this.disposalTrips.findDischargeConsecutives(
+      organizationId,
+      distinctIds(entries.map((entry) => entry.scheduledServiceId)),
+    );
+
     return trips.flatMap((trip) => {
       const entry = formatExportDateParts(trip.entryAt);
       const exit = formatExportDateParts(trip.exitAt);
@@ -130,6 +135,9 @@ export class DisposalTripExportService {
         peso_salida: trip.exitWeight,
         peso_neto: trip.netWeight,
         observaciones: trip.observations ?? '',
+        consecutivo_manual:
+          consecutives[`${item.scheduledServiceId}:${item.wasteTypeId}`] ??
+          null,
       }));
     });
   }

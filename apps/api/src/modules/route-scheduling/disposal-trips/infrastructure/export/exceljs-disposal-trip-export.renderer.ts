@@ -5,11 +5,13 @@ import type { DisposalTripExportRendererPort } from '../../domain/ports/disposal
 
 const SHEET_NAME = 'Pesaje';
 const WEIGHT_FORMAT = '#,##0.00';
+const INTEGER_FORMAT = '0';
 
 interface ExportColumn {
   key: keyof DisposalTripExportRow;
   width: number;
   numeric?: boolean;
+  integer?: boolean;
 }
 
 const EXPORT_COLUMNS: ExportColumn[] = [
@@ -31,12 +33,11 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'peso_salida', width: 16, numeric: true },
   { key: 'peso_neto', width: 16, numeric: true },
   { key: 'observaciones', width: 40 },
+  { key: 'consecutivo_manual', width: 20, integer: true },
 ];
 
 @Injectable()
-export class ExceljsDisposalTripExportRenderer
-  implements DisposalTripExportRendererPort
-{
+export class ExceljsDisposalTripExportRenderer implements DisposalTripExportRendererPort {
   async render(rows: DisposalTripExportRow[]): Promise<Buffer> {
     const workbook = new Workbook();
     const sheet = workbook.addWorksheet(SHEET_NAME, {
@@ -46,14 +47,16 @@ export class ExceljsDisposalTripExportRenderer
       header: column.key,
       key: column.key,
       width: column.width,
-      style: column.numeric ? { numFmt: WEIGHT_FORMAT } : {},
+      style: column.numeric
+        ? { numFmt: WEIGHT_FORMAT }
+        : column.integer
+          ? { numFmt: INTEGER_FORMAT }
+          : {},
     }));
     sheet.getRow(1).font = { bold: true };
 
     for (const row of rows) {
-      sheet.addRow(
-        EXPORT_COLUMNS.map((column) => row[column.key] ?? null),
-      );
+      sheet.addRow(EXPORT_COLUMNS.map((column) => row[column.key] ?? null));
     }
 
     sheet.autoFilter = {

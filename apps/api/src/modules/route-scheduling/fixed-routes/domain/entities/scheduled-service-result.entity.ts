@@ -5,6 +5,7 @@ export type ScheduledServiceExecutionResult =
 
 export interface ScheduledServiceDischarge {
   id: string;
+  consecutive: number;
   wasteTypeId: string;
   quantity: number;
   measurementUnitId: string | null;

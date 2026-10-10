@@ -1160,14 +1160,25 @@ model ScheduledServiceDischarge {
   scheduledServiceResultId String                 @map("scheduled_service_result_id") @db.Uuid
   scheduledServiceResult   ScheduledServiceResult @relation(fields: [scheduledServiceResultId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
+  organizationId    String  @map("organization_id")
+  consecutive       Int
   wasteTypeId       String  @map("waste_type_id")
   quantity          Decimal @db.Decimal(10, 2)
   measurementUnitId String? @map("measurement_unit_id")
 
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@unique([organizationId, consecutive])
   @@index([scheduledServiceResultId])
   @@map("scheduled_service_discharges")
+}
+
+model ScheduledServiceDischargeCounter {
+  organizationId String   @id @map("organization_id")
+  lastNumber     Int      @default(0) @map("last_number")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("scheduled_service_discharge_counters")
 }
 
 enum DisposalTripStatus {

@@ -102,6 +102,7 @@ function toScheduledService(
       })),
       discharges: row.result.discharges.map((discharge) => ({
         id: discharge.id,
+        consecutive: discharge.consecutive,
         wasteTypeId: discharge.wasteTypeId,
         quantity: discharge.quantity.toNumber(),
         measurementUnitId: discharge.measurementUnitId,
