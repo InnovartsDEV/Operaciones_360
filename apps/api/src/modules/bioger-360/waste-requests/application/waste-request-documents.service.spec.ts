@@ -15,6 +15,10 @@ import { WasteRequestDocumentsService } from './waste-request-documents.service'
 import type { WasteRequestDraftsService } from './waste-request-drafts.service';
 import type { WasteRequestsService } from './waste-requests.service';
 
+jest.mock('../../../../common/storage/file-signature', () => ({
+  assertFileContentMatchesMimeType: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock('./waste-requests.service', () => ({
   WasteRequestsService: class {},
 }));

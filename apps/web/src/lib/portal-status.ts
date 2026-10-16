@@ -36,7 +36,7 @@ export type PortalDetailViewProps = {
 
 export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
     neutral: 'bg-muted text-muted-foreground',
-    amber: 'bg-secondary/15 text-amber-700 dark:text-amber-400',
+    amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
     primary: 'bg-primary/15 text-primary',
     destructive: 'bg-destructive/12 text-destructive',
 };

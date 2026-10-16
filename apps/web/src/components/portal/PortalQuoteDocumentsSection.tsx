@@ -3,7 +3,7 @@ import type { PublicQuoteRequiredDocument, QuoteAuthorizationDocuments } from '@
 import { Skeleton } from '../ui/skeleton';
 import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
 import { QuoteDocumentRow } from '../quote/QuoteDocumentRow';
-import { groupByKind } from '../../lib/quote-documents';
+import { groupByKind, requiredQuoteDocumentsHint } from '../../lib/quote-documents';
 import { Section } from './PortalDetailParts';
 
 export function PortalQuoteDocumentsSection({
@@ -39,12 +39,11 @@ export function PortalQuoteDocumentsSection({
     const viewing = uploaded.find((doc) => doc.id === viewingId) ?? null;
     const busy = uploadingKind !== null;
 
-    const renderRow = (doc: PublicQuoteRequiredDocument, uploadLabel: string) => (
+    const renderRow = (doc: PublicQuoteRequiredDocument) => (
         <QuoteDocumentRow
             key={doc.code}
             doc={doc}
             uploaded={uploadedByCode.get(doc.code) ?? []}
-            uploadLabel={uploadLabel}
             pending={uploadingKind === doc.code}
             disabled={busy}
             onView={setViewingId}
@@ -58,10 +57,9 @@ export function PortalQuoteDocumentsSection({
                 {hasRequired && (
                     <>
                         <p className="text-sm text-muted-foreground">
-                            Descarga el documento, fírmalo y cárgalo aquí para reemplazarlo por la versión
-                            firmada.
+                            {requiredQuoteDocumentsHint(quoteDocuments.quoteDocumentCatalog)}
                         </p>
-                        {quoteDocuments.quoteDocumentCatalog.map((doc) => renderRow(doc, 'Cargar firmado'))}
+                        {quoteDocuments.quoteDocumentCatalog.map(renderRow)}
                     </>
                 )}
                 {hasOptional && (
@@ -69,7 +67,7 @@ export function PortalQuoteDocumentsSection({
                         <p className="pt-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                             Documentos adicionales
                         </p>
-                        {quoteDocuments.optionalDocumentCatalog.map((doc) => renderRow(doc, 'Cargar'))}
+                        {quoteDocuments.optionalDocumentCatalog.map(renderRow)}
                     </>
                 )}
             </Section>

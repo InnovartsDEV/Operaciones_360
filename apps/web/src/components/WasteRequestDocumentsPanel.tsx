@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    CUANDO,
     isSupportDocument,
+    type Cuando,
     type Parameter,
     type WasteRequestDocument,
 } from '@repo/shared';
@@ -35,13 +37,29 @@ function isIntakeDocument(parameter: Parameter) {
     );
 }
 
+function cuandoOf(parameter: Parameter): Cuando | undefined {
+    return (parameter.attributes as { cuando?: Cuando }).cuando;
+}
+
+const CLIENT_INTAKE_CUANDO: Cuando[] = [
+    CUANDO.SOLICITUD_OBLIGATORIO,
+    CUANDO.SOLICITUD_OPCIONAL,
+    CUANDO.AMBOS_OPCIONAL,
+];
+const QUOTE_OPTIONAL_CUANDO: Cuando[] = [CUANDO.COTIZACION_OPCIONAL, CUANDO.AMBOS_OPCIONAL];
+
+function isClientIntakeDocument(parameter: Parameter) {
+    if (parameter.code === QUOTE_DOCUMENT_CODE) return false;
+    const cuando = cuandoOf(parameter);
+    return cuando ? CLIENT_INTAKE_CUANDO.includes(cuando) : isIntakeDocument(parameter);
+}
+
 function isQuoteOptionalDocument(parameter: Parameter) {
-    return (
-        !isIntakeDocument(parameter) &&
-        parameter.code !== QUOTE_DOCUMENT_CODE &&
-        !isSupportDocument(parameter.attributes) &&
-        (parameter.attributes as { visibleInQuote?: boolean }).visibleInQuote === true
-    );
+    if (parameter.code === QUOTE_DOCUMENT_CODE) return false;
+    const cuando = cuandoOf(parameter);
+    return cuando
+        ? QUOTE_OPTIONAL_CUANDO.includes(cuando)
+        : (parameter.attributes as { visibleInQuote?: boolean }).visibleInQuote === true;
 }
 
 function itemMaxFiles(item: Parameter) {
@@ -117,7 +135,7 @@ function DocumentGroup({
 
 function UploadedRow({
     document,
-    label,
+    kindLabel,
     wasteRequestId,
     canManage,
     isRemoving,
@@ -125,7 +143,7 @@ function UploadedRow({
     onRemove,
 }: {
     document: WasteRequestDocument;
-    label: string;
+    kindLabel?: string;
     wasteRequestId: string;
     canManage: boolean;
     isRemoving: boolean;
@@ -140,10 +158,15 @@ function UploadedRow({
             <button
                 type="button"
                 onClick={onView}
-                className="min-w-0 flex-1 truncate text-left text-sm text-foreground hover:underline"
+                className="group flex min-w-0 flex-1 flex-col text-left"
                 title={document.originalName}
             >
-                {label}
+                <span className="truncate text-sm text-foreground group-hover:underline">
+                    {document.originalName}
+                </span>
+                {kindLabel && (
+                    <span className="truncate text-xs text-muted-foreground">{kindLabel}</span>
+                )}
             </button>
             <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
                 {documentDate.format(uploadedAt)} · {documentTime.format(uploadedAt)}
@@ -356,7 +379,7 @@ export function WasteRequestDocumentsPanel({
     });
 
     const intakeItems = catalogItems.filter(isIntakeDocument);
-    const intakeCodes = new Set(intakeItems.map((p) => p.code));
+    const clientIntakeCodes = new Set(catalogItems.filter(isClientIntakeDocument).map((p) => p.code));
     const quoteOptionalItems = catalogItems.filter(isQuoteOptionalDocument);
     const quoteProvidedItems = [...quoteRequiredItems, ...quoteOptionalItems];
     const quoteProvidedCodes = new Set(quoteProvidedItems.map((p) => p.code));
@@ -365,7 +388,7 @@ export function WasteRequestDocumentsPanel({
             .filter(
                 (p) =>
                     p.code !== QUOTE_DOCUMENT_CODE &&
-                    !intakeCodes.has(p.code) &&
+                    !clientIntakeCodes.has(p.code) &&
                     !quoteProvidedCodes.has(p.code),
             )
             .map((p) => p.code),
@@ -378,9 +401,20 @@ export function WasteRequestDocumentsPanel({
     ]);
 
     const all = documents ?? [];
-    const clientDocuments = all.filter((d) => intakeCodes.has(d.documentKind));
     const quoteDocuments = all.filter((d) => d.documentKind === QUOTE_DOCUMENT_CODE);
-    const quoteProvidedDocuments = all.filter((d) => quoteProvidedCodes.has(d.documentKind));
+    const quoteIssuedAt = quoteDocuments.reduce<number | null>((earliest, d) => {
+        const at = new Date(d.uploadedAt).getTime();
+        return earliest === null || at < earliest ? at : earliest;
+    }, null);
+    const providedDuringQuote = (d: WasteRequestDocument) => {
+        if (!quoteProvidedCodes.has(d.documentKind)) return false;
+        if (!clientIntakeCodes.has(d.documentKind)) return true;
+        return quoteIssuedAt !== null && new Date(d.uploadedAt).getTime() > quoteIssuedAt;
+    };
+    const quoteProvidedDocuments = all.filter(providedDuringQuote);
+    const clientDocuments = all.filter(
+        (d) => clientIntakeCodes.has(d.documentKind) && !providedDuringQuote(d),
+    );
     const supportDocuments = all.filter((d) => supportCodes.has(d.documentKind));
     const signableDocuments = all.filter((d) => signableCodes.has(d.documentKind));
     const otherDocuments = all.filter((d) => !catalogCodes.has(d.documentKind));
@@ -393,12 +427,12 @@ export function WasteRequestDocumentsPanel({
             : intakeItems.filter((p) => p.code === 'RUT');
     const pendingItems = requiredItems.filter((p) => !uploadedCodes.has(p.code));
 
-    const renderUploaded = (items: WasteRequestDocument[]) =>
+    const renderUploaded = (items: WasteRequestDocument[], showKind = true) =>
         items.map((document) => (
             <UploadedRow
                 key={document.id}
                 document={document}
-                label={nameByCode(document.documentKind)}
+                kindLabel={showKind ? nameByCode(document.documentKind) : undefined}
                 wasteRequestId={wasteRequestId}
                 canManage={canManage}
                 isRemoving={removingId === document.id}
@@ -412,8 +446,9 @@ export function WasteRequestDocumentsPanel({
     const renderItemSection = (
         item: Parameter,
         options: { maxFiles: number; accept: string; tag?: string },
+        pool: WasteRequestDocument[] = all,
     ) => {
-        const itemDocuments = all.filter((d) => d.documentKind === item.code);
+        const itemDocuments = pool.filter((d) => d.documentKind === item.code);
         return (
             <CatalogItemSection
                 key={item.id}
@@ -426,7 +461,7 @@ export function WasteRequestDocumentsPanel({
                 documentCount={itemDocuments.length}
                 onSelectFile={(file) => upload.mutate({ documentKind: item.code, file })}
             >
-                {renderUploaded(itemDocuments)}
+                {renderUploaded(itemDocuments, false)}
             </CatalogItemSection>
         );
     };
@@ -513,7 +548,7 @@ export function WasteRequestDocumentsPanel({
                     }
                 >
                     {quoteDocuments.length > 0 ? (
-                        renderUploaded(quoteDocuments)
+                        renderUploaded(quoteDocuments, false)
                     ) : (
                         <p className="px-4 py-3 text-sm text-muted-foreground">
                             Aún no se ha cargado la cotización.
@@ -532,16 +567,16 @@ export function WasteRequestDocumentsPanel({
                 >
                     {quoteProvidedItems.map((item) =>
                         quoteRequiredCodes.has(item.code)
-                            ? renderItemSection(item, {
-                                  maxFiles: itemMaxFiles(item),
-                                  accept: QUOTE_ACCEPT,
-                                  tag: 'Obligatorio',
-                              })
-                            : renderItemSection(item, {
-                                  maxFiles: 1,
-                                  accept: INTAKE_ACCEPT,
-                                  tag: 'Opcional',
-                              }),
+                            ? renderItemSection(
+                                  item,
+                                  { maxFiles: itemMaxFiles(item), accept: QUOTE_ACCEPT, tag: 'Obligatorio' },
+                                  quoteProvidedDocuments,
+                              )
+                            : renderItemSection(
+                                  item,
+                                  { maxFiles: 1, accept: INTAKE_ACCEPT, tag: 'Opcional' },
+                                  quoteProvidedDocuments,
+                              ),
                     )}
                 </DocumentGroup>
             )}

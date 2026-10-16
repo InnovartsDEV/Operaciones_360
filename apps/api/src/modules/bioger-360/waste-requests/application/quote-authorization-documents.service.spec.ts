@@ -1,5 +1,6 @@
 import { unlink } from 'fs/promises';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { assertFileContentMatchesMimeType } from '../../../../common/storage/file-signature';
 import type { ConfigService } from '@nestjs/config';
 import type { FileStorageService } from '../../../../common/storage/file-storage.service';
 import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
@@ -10,6 +11,10 @@ import type { WasteRequestDocumentRepositoryPort } from '../domain/ports/waste-r
 import { deriveDocumentCatalogs } from './document-catalogs';
 import { QuoteAuthorizationDocumentsService } from './quote-authorization-documents.service';
 import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
+
+jest.mock('../../../../common/storage/file-signature', () => ({
+  assertFileContentMatchesMimeType: jest.fn().mockResolvedValue(undefined),
+}));
 
 jest.mock('fs/promises', () => ({
   unlink: jest.fn().mockResolvedValue(undefined),
@@ -183,6 +188,18 @@ describe('QuoteAuthorizationDocumentsService', () => {
           'CONTRATO_FIRMADO',
           file('application/x-msdownload'),
         ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(unlink).toHaveBeenCalledWith('/tmp/up-1.pdf');
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a file whose content does not match its MIME type and removes the temp file', async () => {
+      (assertFileContentMatchesMimeType as jest.Mock).mockRejectedValueOnce(
+        new BadRequestException('contenido'),
+      );
+      const { service, repo } = build([]);
+      await expect(
+        service.upload(baseRequest, 'CONTRATO_FIRMADO', file()),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(unlink).toHaveBeenCalledWith('/tmp/up-1.pdf');
       expect(repo.create).not.toHaveBeenCalled();

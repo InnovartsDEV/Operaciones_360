@@ -1,11 +1,11 @@
 import type { PublicQuoteDocument, PublicQuoteRequiredDocument } from '@repo/shared';
 import { Download, Eye, FileCheck2, FileUp } from 'lucide-react';
 import { Button } from '../ui/button';
+import { quoteDocumentUploadLabel } from '../../lib/quote-documents';
 
 export function QuoteDocumentRow({
     doc,
     uploaded,
-    uploadLabel,
     pending,
     disabled,
     onView,
@@ -13,7 +13,6 @@ export function QuoteDocumentRow({
 }: {
     doc: PublicQuoteRequiredDocument;
     uploaded: PublicQuoteDocument[];
-    uploadLabel: string;
     pending: boolean;
     disabled: boolean;
     onView: (documentId: string) => void;
@@ -26,7 +25,7 @@ export function QuoteDocumentRow({
     const actionLabel = pending
         ? 'Cargando…'
         : !hasUploaded
-          ? uploadLabel
+          ? quoteDocumentUploadLabel(doc)
           : replaces
             ? 'Reemplazar'
             : 'Agregar otro';

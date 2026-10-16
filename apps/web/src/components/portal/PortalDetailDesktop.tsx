@@ -11,7 +11,14 @@ import { PortalRequestBrowser } from './PortalRequestBrowser';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
-import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
+import {
+    AcceptBlockedNotice,
+    DocumentLink,
+    ExternalDocumentLink,
+    Row,
+    Section,
+    StatusIcon,
+} from './PortalDetailParts';
 
 export function PortalDetailDesktop({
     wasteRequest,
@@ -166,9 +173,7 @@ export function PortalDetailDesktop({
                     )}
 
                     {awaitingResponse && acceptBlockedNotice && (
-                        <p className="rounded-lg bg-secondary/15 px-4 py-3 text-[13px] text-amber-700 dark:text-amber-400">
-                            {acceptBlockedNotice}
-                        </p>
+                        <AcceptBlockedNotice message={acceptBlockedNotice} />
                     )}
 
                     {awaitingResponse && (

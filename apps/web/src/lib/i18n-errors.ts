@@ -230,6 +230,35 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
         es: 'El texto supera el máximo de caracteres permitido.',
     },
     { test: /^Debe adjuntar un archivo\.?$/i, es: 'Adjunta un archivo para continuar.' },
+    {
+        test: /^Formato de archivo no permitido: .*Solo se aceptan PDF, JPG, PNG, Word o Excel\.?$/i,
+        es: 'Formato de archivo no permitido. Solo se aceptan PDF, JPG, PNG, Word o Excel.',
+    },
+    {
+        test: /^Formato de archivo no permitido: .*Solo se aceptan PDF, JPG o PNG\.?$/i,
+        es: 'Formato de archivo no permitido. Solo se aceptan PDF, JPG o PNG.',
+    },
+    {
+        test: /^El contenido del archivo no corresponde a su formato/i,
+        es: 'El contenido del archivo no corresponde a su formato. Verifica que no esté dañado o renombrado.',
+    },
+    {
+        test: /^Ya cargaste el máximo de \d+ documentos para este tipo/i,
+        es: 'Ya cargaste el máximo de documentos permitido para este tipo. Si necesitas cambiar alguno, comunícate con tu asesor comercial.',
+    },
+    {
+        test: /^Ya alcanzaste el máximo de \d+ documentos para esta solicitud/i,
+        es: 'Ya alcanzaste el máximo de documentos para este tipo. Elimina uno para cargar otro.',
+    },
+    {
+        test: /^Solo se pueden adjuntar documentos mientras la cotización está pendiente de respuesta\.?$/i,
+        es: 'Solo puedes adjuntar documentos mientras la cotización está pendiente de respuesta.',
+    },
+    {
+        test: /^Debe adjuntar todos los documentos requeridos antes de autorizar la cotización\.?$/i,
+        es: 'Adjunta todos los documentos requeridos antes de autorizar la cotización.',
+    },
+    { test: /^Tipo de documento no válido: /i, es: 'El tipo de documento seleccionado no es válido.' },
     { test: /^An area cannot be its own parent$/i, es: 'Un área no puede ser su propio padre.' },
     { test: /^A zone cannot be its own parent$/i, es: 'Una zona no puede ser su propio padre.' },
     { test: /^Cyclic (area|zone) hierarchy not allowed$/i, es: 'La jerarquía no puede contener ciclos.' },

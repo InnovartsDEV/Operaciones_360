@@ -11,6 +11,7 @@ import {
   ALLOWED_QUOTE_DOCUMENT_MIME_TYPES,
   FileStorageService,
 } from '../../../../common/storage/file-storage.service';
+import { assertFileContentMatchesMimeType } from '../../../../common/storage/file-signature';
 import {
   WASTE_REQUEST_DOCUMENT_REPOSITORY,
   type WasteRequestDocumentRepositoryPort,
@@ -80,6 +81,7 @@ export class WasteRequestDocumentsService {
             : `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
         );
       }
+      await assertFileContentMatchesMimeType(file);
 
       const existing =
         await this.documentRepository.findByWasteRequest(wasteRequestId);
@@ -177,6 +179,7 @@ export class WasteRequestDocumentsService {
           `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG o PNG.`,
         );
       }
+      await assertFileContentMatchesMimeType(file);
     } catch (error) {
       await unlink(file.path).catch(() => undefined);
       throw error;

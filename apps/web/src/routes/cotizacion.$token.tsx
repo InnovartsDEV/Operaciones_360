@@ -20,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Separator } from '../components/ui/separator';
 import { DocumentViewerDialog } from '../components/DocumentViewerDialogLazy';
 import { QuoteDocumentRow } from '../components/quote/QuoteDocumentRow';
-import { groupByKind } from '../lib/quote-documents';
+import { groupByKind, requiredQuoteDocumentsHint } from '../lib/quote-documents';
 import { PublicQuoteRespondDialog } from '../components/quote/PublicQuoteRespondDialog';
 
 export const Route = createFileRoute('/cotizacion/$token')({
@@ -67,12 +67,11 @@ function QuoteDocumentUploader({
 
     const uploadedByCode = groupByKind([...quote.uploadedQuoteDocuments, ...quote.uploadedOptionalDocuments]);
 
-    const renderDocRow = (doc: PublicQuoteRequiredDocument, uploadLabel: string) => (
+    const renderDocRow = (doc: PublicQuoteRequiredDocument) => (
         <QuoteDocumentRow
             key={doc.code}
             doc={doc}
             uploaded={uploadedByCode.get(doc.code) ?? []}
-            uploadLabel={uploadLabel}
             pending={pendingCode === doc.code}
             disabled={upload.isPending}
             onView={onView}
@@ -90,9 +89,9 @@ function QuoteDocumentUploader({
                             Documentos para autorizar
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            Descarga el documento, fírmalo y cárgalo aquí para reemplazarlo por la versión firmada.
+                            {requiredQuoteDocumentsHint(quote.quoteDocumentCatalog)}
                         </p>
-                        {quote.quoteDocumentCatalog.map((doc) => renderDocRow(doc, 'Cargar firmado'))}
+                        {quote.quoteDocumentCatalog.map(renderDocRow)}
                     </div>
                 </>
             )}
@@ -103,7 +102,7 @@ function QuoteDocumentUploader({
                         <p className="text-xs uppercase text-muted-foreground">
                             Documentos adicionales
                         </p>
-                        {quote.optionalDocumentCatalog.map((doc) => renderDocRow(doc, 'Cargar'))}
+                        {quote.optionalDocumentCatalog.map(renderDocRow)}
                     </div>
                 </>
             )}

@@ -1,4 +1,4 @@
-import { NestFactory, Reflector } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory, Reflector } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { BadRequestException, Logger } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import { createZodValidationPipe } from 'nestjs-zod';
 import { ZodError } from 'zod';
 import { HttpExceptionFilter } from './common/filters/http-exeption.filter';
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.filter';
 
 const ZodValidationPipe = createZodValidationPipe({
@@ -40,7 +41,10 @@ async function bootstrap() {
   app.useStaticAssets(join(process.cwd(), 'public'), { prefix: '/public' });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ZodValidationPipe());
-  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalFilters(
+    new HttpExceptionFilter(),
+    new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter),
+  );
   app.useGlobalInterceptors(new ResponseInterceptor(app.get(Reflector)));
 
   logger.log('AuthModule API initialized');

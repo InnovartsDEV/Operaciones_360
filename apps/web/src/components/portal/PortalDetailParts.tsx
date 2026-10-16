@@ -1,10 +1,25 @@
 import { useState, type ReactNode } from 'react';
 import type { WasteRequestDocument } from '@repo/shared';
-import { Download } from 'lucide-react';
+import { AlertTriangle, Download } from 'lucide-react';
 import { statusToneClasses, type StatusPresentation } from '../../lib/portal-status';
 import { cn } from '../../lib/utils';
 import { Card, CardContent } from '../ui/card';
 import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
+
+export function AcceptBlockedNotice({ message, className }: { message: string; className?: string }) {
+    return (
+        <div
+            role="status"
+            className={cn(
+                'flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[13px] text-foreground',
+                className,
+            )}
+        >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>{message}</span>
+        </div>
+    );
+}
 
 export function StatusIcon({ presentation }: { presentation: StatusPresentation }) {
     const Icon = presentation.icon;

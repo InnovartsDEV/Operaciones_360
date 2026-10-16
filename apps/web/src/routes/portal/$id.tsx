@@ -18,6 +18,16 @@ import { PortalDetailDesktop } from '../../components/portal/PortalDetailDesktop
 import { PortalDetailMobile } from '../../components/portal/PortalDetailMobile';
 import type { LabeledRow } from '../../lib/portal-status';
 import { Alert, AlertDescription } from '../../components/ui/alert';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../../components/ui/alert-dialog';
 import { Skeleton } from '../../components/ui/skeleton';
 
 type Catalogs = {
@@ -86,6 +96,7 @@ function PortalDetailPage() {
     });
 
     const [uploadingKind, setUploadingKind] = useState<string | null>(null);
+    const [confirmingAccept, setConfirmingAccept] = useState(false);
 
     const uploadQuoteDocument = useMutation({
         mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) => {
@@ -226,9 +237,36 @@ function PortalDetailPage() {
             uploadQuoteDocument.mutate({ documentKind, file }),
         acceptBlockedNotice,
         responding: respond.isPending,
-        onAccept: () => respond.mutate({ decision: 'ACEPTADA_CLIENTE' }),
+        onAccept: () => setConfirmingAccept(true),
         onReject: (reason: string) => respond.mutate({ decision: 'RECHAZADA_CLIENTE', reason }),
     };
 
-    return isDesktop ? <PortalDetailDesktop {...viewProps} /> : <PortalDetailMobile {...viewProps} />;
+    return (
+        <>
+            {isDesktop ? <PortalDetailDesktop {...viewProps} /> : <PortalDetailMobile {...viewProps} />}
+            <AlertDialog open={confirmingAccept} onOpenChange={setConfirmingAccept}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Aceptar la cotización?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Vas a aceptar la cotización de la solicitud {wasteRequest.folio}
+                            {wasteRequest.quotedValue !== null
+                                ? ` por ${portalCurrency.format(wasteRequest.quotedValue)}`
+                                : ''}
+                            . Una vez aceptada no podrás cambiar tu respuesta.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={respond.isPending}>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={respond.isPending || acceptBlockedNotice !== null}
+                            onClick={() => respond.mutate({ decision: 'ACEPTADA_CLIENTE' })}
+                        >
+                            Sí, aceptar cotización
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
+    );
 }

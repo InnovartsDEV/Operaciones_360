@@ -11,7 +11,14 @@ import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
-import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
+import {
+    AcceptBlockedNotice,
+    DocumentLink,
+    ExternalDocumentLink,
+    Row,
+    Section,
+    StatusIcon,
+} from './PortalDetailParts';
 
 export function PortalDetailMobile({
     wasteRequest,
@@ -171,9 +178,7 @@ export function PortalDetailMobile({
             {awaitingResponse && (
                 <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     {!rejecting && acceptBlockedNotice && (
-                        <p className="pb-2 text-xs text-amber-700 dark:text-amber-400">
-                            {acceptBlockedNotice}
-                        </p>
+                        <AcceptBlockedNotice message={acceptBlockedNotice} className="mb-2 px-3 py-2 text-xs" />
                     )}
                     {!rejecting && (
                         <div className="flex gap-2">
