@@ -35,3 +35,13 @@ export type PublicQuote = {
     optionalDocumentCatalog: PublicQuoteRequiredDocument[];
     uploadedOptionalDocuments: PublicQuoteDocument[];
 };
+
+export type QuoteAuthorizationDocuments = Pick<
+    PublicQuote,
+    | 'quoteDocumentCatalog'
+    | 'uploadedQuoteDocuments'
+    | 'missingQuoteDocumentCodes'
+    | 'signableDocuments'
+    | 'optionalDocumentCatalog'
+    | 'uploadedOptionalDocuments'
+>;

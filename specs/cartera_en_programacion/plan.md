@@ -16,5 +16,5 @@ Spec: [spec.md](./spec.md)
 - [x] 3.1 Pruebas unitarias del método de servicio.
 
 ## Fase 4 — Verificación
-- [ ] 4.1 `pnpm check-types`, `pnpm lint` y `pnpm --filter api test` sin errores.
-- [ ] 4.2 Revisión manual del usuario: criterios de aceptación 1–10.
+- [x] 4.1 `pnpm check-types`, `pnpm lint` y `pnpm --filter api test` sin errores.
+- [x] 4.2 Revisión manual del usuario: criterios de aceptación 1–10.

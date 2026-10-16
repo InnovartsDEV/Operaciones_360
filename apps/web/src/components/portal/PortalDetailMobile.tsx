@@ -10,6 +10,7 @@ import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
+import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
 
 export function PortalDetailMobile({
@@ -19,6 +20,10 @@ export function PortalDetailMobile({
     itemRows,
     pickupRows,
     quoteRows,
+    quoteDocuments,
+    uploadingQuoteDocumentKind,
+    onUploadQuoteDocument,
+    acceptBlockedNotice,
     responding,
     onAccept,
     onReject,
@@ -98,6 +103,15 @@ export function PortalDetailMobile({
                     </Card>
                 )}
 
+                {awaitingResponse && (
+                    <PortalQuoteDocumentsSection
+                        wasteRequestId={wasteRequest.id}
+                        quoteDocuments={quoteDocuments}
+                        uploadingKind={uploadingQuoteDocumentKind}
+                        onUpload={onUploadQuoteDocument}
+                    />
+                )}
+
                 <Section title="Residuos">
                     {itemRows.map((row, index) => (
                         <Row key={index} label={row.label} value={row.value} emphasis="label" />
@@ -156,13 +170,18 @@ export function PortalDetailMobile({
 
             {awaitingResponse && (
                 <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                    {!rejecting && acceptBlockedNotice && (
+                        <p className="pb-2 text-xs text-amber-700 dark:text-amber-400">
+                            {acceptBlockedNotice}
+                        </p>
+                    )}
                     {!rejecting && (
                         <div className="flex gap-2">
                             <Button
                                 size="lg"
                                 className="h-11 flex-1"
                                 onClick={onAccept}
-                                disabled={responding}
+                                disabled={responding || acceptBlockedNotice !== null}
                             >
                                 Aceptar cotización
                             </Button>

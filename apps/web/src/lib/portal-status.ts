@@ -1,4 +1,9 @@
-import type { WasteRequest, WasteRequestDocument, WasteRequestStatus } from '@repo/shared';
+import type {
+    QuoteAuthorizationDocuments,
+    WasteRequest,
+    WasteRequestDocument,
+    WasteRequestStatus,
+} from '@repo/shared';
 import { AlertTriangle, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
 import type { WasteTypeNames } from './portal';
 
@@ -21,6 +26,10 @@ export type PortalDetailViewProps = {
     pickupRows: LabeledRow[];
     quoteRows: LabeledRow[];
     responding: boolean;
+    quoteDocuments?: QuoteAuthorizationDocuments;
+    uploadingQuoteDocumentKind: string | null;
+    onUploadQuoteDocument: (documentKind: string, file: File) => void;
+    acceptBlockedNotice: string | null;
     onAccept: () => void;
     onReject: (reason: string) => void;
 };

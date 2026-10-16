@@ -114,6 +114,10 @@ export class AppModule implements NestModule {
           method: RequestMethod.POST,
         },
         {
+          path: 'client-portal/waste-requests/:id/documents',
+          method: RequestMethod.POST,
+        },
+        {
           path: 'parameters/attribute-files',
           method: RequestMethod.POST,
         },

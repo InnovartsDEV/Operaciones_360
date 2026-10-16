@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
     ClientRespondWasteRequest,
     Parameter,
+    QuoteAuthorizationDocuments,
     WasteRequest,
     WasteRequestDocument,
 } from '@repo/shared';
@@ -70,6 +72,40 @@ function PortalDetailPage() {
         queryKey: ['client-portal-waste-type-names'],
         queryFn: () => apiClient.get<WasteTypeNames>('/api/client-portal/waste-type-names'),
         enabled: isDesktop,
+    });
+
+    const awaitingQuoteResponse = wasteRequest?.status === 'COTIZADA' && !wasteRequest.quoteRespondedAt;
+
+    const { data: quoteDocuments, isError: quoteDocumentsFailed } = useQuery({
+        queryKey: ['client-portal-quote-documents', id],
+        queryFn: () =>
+            apiClient.get<QuoteAuthorizationDocuments>(
+                `/api/client-portal/waste-requests/${id}/quote-documents`,
+            ),
+        enabled: awaitingQuoteResponse,
+    });
+
+    const [uploadingKind, setUploadingKind] = useState<string | null>(null);
+
+    const uploadQuoteDocument = useMutation({
+        mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) => {
+            const formData = new FormData();
+            formData.append('documentKind', documentKind);
+            formData.append('file', file);
+            return apiClient.postForm<WasteRequestDocument>(
+                `/api/client-portal/waste-requests/${id}/documents`,
+                formData,
+            );
+        },
+        onMutate: ({ documentKind }) => setUploadingKind(documentKind),
+        onError: (err) => toast.error((err as ApiError).message ?? 'No se pudo cargar el documento.'),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['client-portal-quote-documents', id] });
+            await queryClient.invalidateQueries({
+                queryKey: ['client-portal-waste-request-documents', id],
+            });
+        },
+        onSettled: () => setUploadingKind(null),
     });
 
     const respond = useMutation({
@@ -162,6 +198,19 @@ function PortalDetailPage() {
         }))
         .filter((d): d is { label: string; url: string } => !!d.url);
 
+    const missingDocumentNames = (quoteDocuments?.missingQuoteDocumentCodes ?? []).map(
+        (code) => quoteDocuments?.quoteDocumentCatalog.find((doc) => doc.code === code)?.name ?? code,
+    );
+    const acceptBlockedNotice = !awaitingQuoteResponse
+        ? null
+        : quoteDocumentsFailed
+          ? 'No se pudieron cargar los documentos requeridos. Recarga la página.'
+          : !quoteDocuments
+            ? 'Cargando documentos requeridos…'
+            : missingDocumentNames.length > 0
+              ? `Carga los documentos requeridos para autorizar: ${missingDocumentNames.join(', ')}.`
+              : null;
+
     const viewProps = {
         wasteRequest,
         requests: requests ?? [],
@@ -171,6 +220,11 @@ function PortalDetailPage() {
         itemRows,
         pickupRows,
         quoteRows,
+        quoteDocuments: awaitingQuoteResponse ? quoteDocuments : undefined,
+        uploadingQuoteDocumentKind: uploadingKind,
+        onUploadQuoteDocument: (documentKind: string, file: File) =>
+            uploadQuoteDocument.mutate({ documentKind, file }),
+        acceptBlockedNotice,
         responding: respond.isPending,
         onAccept: () => respond.mutate({ decision: 'ACEPTADA_CLIENTE' }),
         onReject: (reason: string) => respond.mutate({ decision: 'RECHAZADA_CLIENTE', reason }),

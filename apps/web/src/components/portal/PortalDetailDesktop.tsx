@@ -10,6 +10,7 @@ import { Textarea } from '../ui/textarea';
 import { PortalRequestBrowser } from './PortalRequestBrowser';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
+import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
 
 export function PortalDetailDesktop({
@@ -21,6 +22,10 @@ export function PortalDetailDesktop({
     itemRows,
     pickupRows,
     quoteRows,
+    quoteDocuments,
+    uploadingQuoteDocumentKind,
+    onUploadQuoteDocument,
+    acceptBlockedNotice,
     responding,
     onAccept,
     onReject,
@@ -107,7 +112,7 @@ export function PortalDetailDesktop({
                                             size="lg"
                                             className="h-11 px-5"
                                             onClick={onAccept}
-                                            disabled={responding}
+                                            disabled={responding || acceptBlockedNotice !== null}
                                         >
                                             Aceptar cotización
                                         </Button>
@@ -158,6 +163,21 @@ export function PortalDetailDesktop({
                                 )}
                             </CardContent>
                         </Card>
+                    )}
+
+                    {awaitingResponse && acceptBlockedNotice && (
+                        <p className="rounded-lg bg-secondary/15 px-4 py-3 text-[13px] text-amber-700 dark:text-amber-400">
+                            {acceptBlockedNotice}
+                        </p>
+                    )}
+
+                    {awaitingResponse && (
+                        <PortalQuoteDocumentsSection
+                            wasteRequestId={wasteRequest.id}
+                            quoteDocuments={quoteDocuments}
+                            uploadingKind={uploadingQuoteDocumentKind}
+                            onUpload={onUploadQuoteDocument}
+                        />
                     )}
 
                     {wasteRequest.quoteObservations && (

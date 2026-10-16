@@ -7,7 +7,10 @@ import {
   Post,
   Res,
   StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
@@ -45,6 +48,28 @@ export class ClientPortalController {
   @Get('waste-requests/:id/catalogs')
   catalogs(@Session() session: UserSession, @Param('id') id: string) {
     return this.service.getMyRequestCatalogs(session.user.id, id);
+  }
+
+  @Get('waste-requests/:id/quote-documents')
+  quoteDocuments(@Session() session: UserSession, @Param('id') id: string) {
+    return this.service.getMyQuoteDocuments(session.user.id, id);
+  }
+
+  @Audited('WasteRequestDocument')
+  @Post('waste-requests/:id/documents')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadDocument(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('documentKind') documentKind?: string,
+  ) {
+    return this.service.uploadMyQuoteDocument(
+      session.user.id,
+      id,
+      documentKind,
+      file,
+    );
   }
 
   @Get('waste-requests/:id/documents')

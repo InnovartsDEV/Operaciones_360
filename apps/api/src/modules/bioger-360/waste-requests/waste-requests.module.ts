@@ -30,6 +30,7 @@ import { WasteRequestCatalogsService } from './application/waste-request-catalog
 import { WasteRequestDraftsService } from './application/waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './application/waste-request-notifications.service';
 import { PublicQuotesService } from './application/public-quotes.service';
+import { QuoteAuthorizationDocumentsService } from './application/quote-authorization-documents.service';
 import { FolioService } from './application/folio.service';
 import { WASTE_REQUEST_REPOSITORY } from './domain/ports/waste-request.repository.port';
 import { WASTE_REQUEST_DOCUMENT_REPOSITORY } from './domain/ports/waste-request-document.repository.port';
@@ -75,6 +76,7 @@ import { ClientPortalProvisioningModule } from '../client-portal/client-portal-p
     WasteRequestDraftsService,
     WasteRequestNotificationsService,
     PublicQuotesService,
+    QuoteAuthorizationDocumentsService,
     FolioService,
     {
       provide: WASTE_REQUEST_REPOSITORY,
@@ -94,6 +96,7 @@ import { ClientPortalProvisioningModule } from '../client-portal/client-portal-p
     WasteRequestsService,
     WasteRequestDocumentsService,
     WasteRequestCatalogsService,
+    QuoteAuthorizationDocumentsService,
     WASTE_REQUEST_REVALIDATION_PORT,
   ],
 })

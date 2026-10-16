@@ -11,6 +11,7 @@ import type { WasteRequestDocument } from '../domain/entities/waste-request-docu
 import type { WasteRequestDocumentRepositoryPort } from '../domain/ports/waste-request-document.repository.port';
 import { deriveDocumentCatalogs } from './document-catalogs';
 import { PublicQuotesService } from './public-quotes.service';
+import { QuoteAuthorizationDocumentsService } from './quote-authorization-documents.service';
 import { WasteRequestCatalogsService } from './waste-request-catalogs.service';
 import type { WasteRequestsService } from './waste-requests.service';
 
@@ -97,6 +98,14 @@ function build(uploaded: WasteRequestDocument[]) {
     findOne: jest.fn().mockResolvedValue(wasteRequest),
     applyClientDecision: jest.fn().mockResolvedValue({ id: 'wr-1' }),
   };
+  const repo = {
+    findByWasteRequest: jest.fn().mockResolvedValue(uploaded),
+  } as unknown as WasteRequestDocumentRepositoryPort;
+  const quoteAuthorizationDocuments = new QuoteAuthorizationDocumentsService(
+    {} as FileStorageService,
+    catalogsService,
+    repo,
+  );
   const service = new PublicQuotesService(
     prisma as unknown as PrismaService,
     {} as FileStorageService,
@@ -105,9 +114,8 @@ function build(uploaded: WasteRequestDocument[]) {
     } as unknown as AuditLogService,
     wasteRequestsService as unknown as WasteRequestsService,
     catalogsService,
-    {
-      findByWasteRequest: jest.fn().mockResolvedValue(uploaded),
-    } as unknown as WasteRequestDocumentRepositoryPort,
+    repo,
+    quoteAuthorizationDocuments,
   );
   return { service, wasteRequestsService };
 }

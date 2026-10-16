@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { parseBranding, type ClientRespondWasteRequest } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
+import { QuoteAuthorizationDocumentsService } from '../../waste-requests/application/quote-authorization-documents.service';
 
 @Injectable()
 export class ClientPortalService {
@@ -12,6 +13,7 @@ export class ClientPortalService {
     private readonly wasteRequestsService: WasteRequestsService,
     private readonly documentsService: WasteRequestDocumentsService,
     private readonly catalogsService: WasteRequestCatalogsService,
+    private readonly quoteAuthorizationDocuments: QuoteAuthorizationDocumentsService,
   ) {}
 
   private async myAccounts(userId: string) {
@@ -100,6 +102,33 @@ export class ClientPortalService {
     );
   }
 
+  async getMyQuoteDocuments(userId: string, id: string) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    return this.quoteAuthorizationDocuments.state(wasteRequest);
+  }
+
+  async uploadMyQuoteDocument(
+    userId: string,
+    id: string,
+    documentKind: string | undefined,
+    file: Express.Multer.File | undefined,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Debe adjuntar un archivo.');
+    }
+    const wasteRequest = await this.getMyRequest(userId, id).catch(
+      async (error: unknown) => {
+        await this.quoteAuthorizationDocuments.discard(file);
+        throw error;
+      },
+    );
+    return this.quoteAuthorizationDocuments.upload(
+      wasteRequest,
+      documentKind,
+      file,
+    );
+  }
+
   async respond(
     userId: string,
     id: string,
@@ -107,6 +136,15 @@ export class ClientPortalService {
     reason: string | null,
   ) {
     const accounts = await this.myAccounts(userId);
+    if (decision === 'ACEPTADA_CLIENTE') {
+      const wasteRequest =
+        await this.wasteRequestsService.findOneForClientPortal(id, accounts);
+      if (wasteRequest.status === 'COTIZADA') {
+        await this.quoteAuthorizationDocuments.assertRequiredUploaded(
+          wasteRequest,
+        );
+      }
+    }
     return this.wasteRequestsService.respondAsClient(
       id,
       accounts,
