@@ -420,7 +420,7 @@ export class DriverPortalService {
           order: stop.order,
           clientId: stop.clientId,
           clientName: located.clientNames.get(stop.clientId) ?? null,
-          address: location?.address ?? null,
+          address: located.addresses.get(stop.id) ?? location?.address ?? null,
           lat: location?.lat ?? null,
           lng: location?.lng ?? null,
           locationSource:

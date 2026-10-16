@@ -16,6 +16,7 @@ import { FixedRoutesService } from './application/fixed-routes.service';
 import { RouteScheduleService } from './application/route-schedule.service';
 import { PlannedRouteService } from './application/planned-route.service';
 import { ScheduleServicesService } from './application/schedule-services.service';
+import { ServiceAddressResolver } from './application/service-address.resolver';
 import { ScheduledServiceNumberService } from './application/scheduled-service-number.service';
 import { FIXED_ROUTE_REPOSITORY } from './domain/ports/fixed-route.repository.port';
 import { SCHEDULED_SERVICE_REPOSITORY } from './domain/ports/scheduled-service.repository.port';
@@ -38,6 +39,7 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
     RouteScheduleService,
     PlannedRouteService,
     ScheduleServicesService,
+    ServiceAddressResolver,
     ScheduledServiceNumberService,
     { provide: FIXED_ROUTE_REPOSITORY, useClass: PrismaFixedRouteRepository },
     {

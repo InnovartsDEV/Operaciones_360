@@ -2,6 +2,7 @@ export type FixedRouteStop = {
     id: string;
     fixedRouteId: string;
     clientId: string;
+    address: string | null;
     lat: number | null;
     lng: number | null;
     order: number;
@@ -42,6 +43,7 @@ export type ClientRecurringReference = {
     address: string | null;
     lat: number | null;
     lng: number | null;
+    clientAddress: string | null;
 };
 
 export type RouteExclusion = {

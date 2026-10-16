@@ -154,6 +154,7 @@ export class FixedRouteTools implements AiToolCollection {
             clientId: p.clienteId,
             lat: p.latitud ?? null,
             lng: p.longitud ?? null,
+            address: null,
           })),
           crew: [],
         });
@@ -217,6 +218,16 @@ export class FixedRouteTools implements AiToolCollection {
         await this.permissionGate.require(ctx.headers, {
           fixedRoute: ['update'],
         });
+        const addressByClientId = new Map<string, string | null>();
+        if (args.paradas !== undefined) {
+          const current = await this.fixedRoutesService.findOne(
+            args.id,
+            ctx.organizationId,
+          );
+          for (const stop of current.stops) {
+            addressByClientId.set(stop.clientId, stop.address);
+          }
+        }
         return this.fixedRoutesService.update(args.id, ctx.organizationId, {
           ...(args.vehiculoId !== undefined && { vehicleId: args.vehiculoId }),
           ...(args.conductorId !== undefined && { driverId: args.conductorId }),
@@ -228,6 +239,7 @@ export class FixedRouteTools implements AiToolCollection {
               clientId: p.clienteId,
               lat: p.latitud ?? null,
               lng: p.longitud ?? null,
+              address: addressByClientId.get(p.clienteId) ?? null,
             })),
           }),
         });

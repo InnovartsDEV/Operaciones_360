@@ -105,17 +105,6 @@ export function formatWeighingTime(value: string | null | undefined): string {
 
 const EXPORT_FALLBACK_ERROR = 'No se pudo generar el archivo de Excel.';
 
-const bogotaDateFormatter = new Intl.DateTimeFormat('en-CA', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    timeZone: 'America/Bogota',
-});
-
-export function todayInBogota(): string {
-    return bogotaDateFormatter.format(new Date());
-}
-
 async function exportErrorFromResponse(response: Response): Promise<ApiError> {
     try {
         const body = (await response.json()) as { message?: string; statusCode?: number };

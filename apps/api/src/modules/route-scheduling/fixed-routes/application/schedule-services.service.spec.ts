@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { ScheduleServicesQuery } from '@repo/shared';
 import type { ScheduledService } from '../domain/entities/scheduled-service.entity';
 import { ScheduleServicesService } from './schedule-services.service';
+import { ServiceAddressResolver } from './service-address.resolver';
 
 const ORG = 'org-1';
 const START = '2026-09-28';
@@ -80,8 +81,13 @@ function build(
       zoneId: 'zone-1',
       disposalSiteId: 'site-1',
       weekdays: ['MON', 'WED'],
-      stops: [{ id: 'stop-1', lat: 4.5, lng: -74.1 }],
+      stops: [{ id: 'stop-1', lat: 4.5, lng: -74.1, address: null }],
     }),
+    findStopsByIds: jest
+      .fn()
+      .mockResolvedValue([
+        { id: 'stop-1', lat: 4.5, lng: -74.1, address: null },
+      ]),
   };
   const routeSchedule = {
     materializeForDate: jest.fn().mockResolvedValue(undefined),
@@ -136,15 +142,20 @@ function build(
       'req-1': { lat: 4.6, lng: -74.2, address: 'Calle 1 # 2-3' },
     }),
   };
+  const reference = {
+    weekdays: [],
+    startDate: null,
+    frequencyLabel: null,
+    address: 'Carrera 9 # 8-7',
+    lat: 4.7,
+    lng: -74.3,
+    clientAddress: null as string | null,
+  };
   const recurringDemand = {
-    findClientRecurringReference: jest.fn().mockResolvedValue({
-      weekdays: [],
-      startDate: null,
-      frequencyLabel: null,
-      address: 'Carrera 9 # 8-7',
-      lat: 4.7,
-      lng: -74.3,
-    }),
+    findClientRecurringReference: jest.fn().mockResolvedValue(reference),
+    findClientRecurringReferences: jest
+      .fn()
+      .mockResolvedValue({ 'client-1': reference }),
   };
   const wasteDetail = {
     findExpectedWaste: jest.fn().mockResolvedValue([
@@ -169,6 +180,11 @@ function build(
     options.withPorts === false ? undefined : (serviceLocation as never),
     options.withPorts === false ? undefined : (recurringDemand as never),
     options.withPorts === false ? undefined : (wasteDetail as never),
+    new ServiceAddressResolver(
+      fixedRoutes as never,
+      options.withPorts === false ? undefined : (serviceLocation as never),
+      options.withPorts === false ? undefined : (recurringDemand as never),
+    ),
   );
   return {
     service,
@@ -177,6 +193,7 @@ function build(
     routeSchedule,
     serviceLocation,
     recurringDemand,
+    reference,
     wasteDetail,
   };
 }
@@ -227,7 +244,27 @@ describe('ScheduleServicesService.list', () => {
       driverDisplayName: 'Ana Pérez',
       fixedRouteName: 'Ruta Norte',
       clientName: 'Acme SAS',
+      address: 'Carrera 9 # 8-7',
     });
+  });
+
+  it('resolves the addresses of the whole page with a constant number of port calls', async () => {
+    const services = Array.from({ length: 10 }, (_, index) =>
+      makeService({ id: `ss-${index}`, clientId: `client-${index}` }),
+    );
+    const { service, fixedRoutes, recurringDemand, serviceLocation } = build({
+      services,
+      total: 10,
+    });
+
+    await service.list(ORG, makeQuery());
+
+    expect(fixedRoutes.findStopsByIds).toHaveBeenCalledTimes(1);
+    expect(recurringDemand.findClientRecurringReferences).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(recurringDemand.findClientRecurringReference).not.toHaveBeenCalled();
+    expect(serviceLocation.findServiceLocations).not.toHaveBeenCalled();
   });
 
   it('falls back to the typed driver name and null route for ad hoc services', async () => {
@@ -373,6 +410,27 @@ describe('ScheduleServicesService.detail', () => {
       expectedWaste: [],
     });
     expect(wasteDetail.findExpectedWaste).not.toHaveBeenCalled();
+  });
+
+  it('prefers the stop address over the client address for a fixed route service', async () => {
+    const { service, fixedRoutes, reference } = build();
+    fixedRoutes.findStopsByIds.mockResolvedValue([
+      { id: 'stop-1', lat: 4.5, lng: -74.1, address: 'Parada 1' },
+    ]);
+    reference.clientAddress = 'Cliente 1';
+
+    const detail = await service.detail(ORG, 'ss-1');
+
+    expect(detail.address).toBe('Parada 1');
+  });
+
+  it('falls back to the client address when the stop has none', async () => {
+    const { service, reference } = build();
+    reference.clientAddress = 'Cliente 1';
+
+    const detail = await service.detail(ORG, 'ss-1');
+
+    expect(detail.address).toBe('Cliente 1');
   });
 
   it('uses the request location and expected waste for an ad hoc service', async () => {

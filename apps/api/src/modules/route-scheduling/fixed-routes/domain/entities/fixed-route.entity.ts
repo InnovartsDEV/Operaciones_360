@@ -4,6 +4,7 @@ export interface FixedRouteStop {
   clientId: string;
   lat: number | null;
   lng: number | null;
+  address: string | null;
   order: number;
   createdAt: Date;
 }

@@ -376,6 +376,18 @@ function RouteSchedulePage() {
                 ),
             },
             {
+                id: 'address',
+                header: 'Dirección',
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <TruncatedText
+                        value={row.original.address ?? '—'}
+                        width="max-w-60"
+                        className="text-muted-foreground"
+                    />
+                ),
+            },
+            {
                 id: 'wasteTypes',
                 header: 'Residuo',
                 enableSorting: false,

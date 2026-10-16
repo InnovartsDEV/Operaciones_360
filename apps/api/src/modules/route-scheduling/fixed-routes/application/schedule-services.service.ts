@@ -44,6 +44,7 @@ import type { VehicleAssignment } from '../../fleets/vehicle-assignments/domain/
 import { ZonesService } from '../../../parameters/zones/application/zones.service';
 import { DisposalSitesService } from '../../../parameters/disposal-sites/application/disposal-sites.service';
 import { RouteScheduleService } from './route-schedule.service';
+import { ServiceAddressResolver } from './service-address.resolver';
 
 const MATERIALIZE_TTL_MS = 30_000;
 const DAYS_IN_WEEK = 7;
@@ -54,6 +55,7 @@ export type ScheduleServiceRowResult = ScheduledService & {
   vehicleTypeId: string | null;
   driverDisplayName: string | null;
   fixedRouteName: string | null;
+  address: string | null;
 };
 
 export type ScheduleServicesPageResult = {
@@ -108,6 +110,8 @@ export class ScheduleServicesService {
     @Optional()
     @Inject(SERVICE_WASTE_DETAIL_PORT)
     private readonly wasteDetail?: ServiceWasteDetailPort,
+    @Optional()
+    private readonly addressResolver?: ServiceAddressResolver,
   ) {}
 
   async list(
@@ -167,20 +171,20 @@ export class ScheduleServicesService {
       (candidate) => candidate.id === service.fixedRouteStopId,
     );
 
-    const [zoneName, disposalSite, location, expectedWaste] = await Promise.all(
-      [
+    const [zoneName, disposalSite, location, expectedWaste, addresses] =
+      await Promise.all([
         route?.zoneId ? this.zoneName(organizationId, route.zoneId) : null,
         route?.disposalSiteId
           ? this.findDisposalSite(organizationId, route.disposalSiteId)
           : null,
         this.locate(organizationId, service),
         this.expectedWaste(organizationId, service),
-      ],
-    );
+        this.resolveAddresses(organizationId, [service]),
+      ]);
 
     return {
       serviceId: service.id,
-      address: location.address,
+      address: addresses.get(service.id) ?? null,
       lat: location.lat ?? stop?.lat ?? null,
       lng: location.lng ?? stop?.lng ?? null,
       zoneName,
@@ -223,7 +227,7 @@ export class ScheduleServicesService {
         !service.driverId &&
         !service.driverName,
     );
-    const [vehicles, drivers, assignments, routes, clientNames] =
+    const [vehicles, drivers, assignments, routes, clientNames, addresses] =
       await Promise.all([
         this.vehiclesService.findAll(organizationId),
         this.driversService.findAll(organizationId),
@@ -238,6 +242,7 @@ export class ScheduleServicesService {
         clientIds.length > 0
           ? this.clientDirectory.findClientNames(clientIds)
           : ({} as Record<string, string>),
+        this.resolveAddresses(organizationId, services),
       ]);
     const vehicleById = new Map(
       vehicles.map((vehicle) => [vehicle.id, vehicle]),
@@ -282,8 +287,18 @@ export class ScheduleServicesService {
         fixedRouteName: service.fixedRouteId
           ? (routeById.get(service.fixedRouteId)?.name ?? null)
           : null,
+        address: addresses.get(service.id) ?? null,
       };
     });
+  }
+
+  private resolveAddresses(
+    organizationId: string,
+    services: ScheduledService[],
+  ): Promise<Map<string, string | null>> {
+    if (!this.addressResolver)
+      return Promise.resolve(new Map<string, string | null>());
+    return this.addressResolver.resolve(organizationId, services);
   }
 
   private async zoneName(

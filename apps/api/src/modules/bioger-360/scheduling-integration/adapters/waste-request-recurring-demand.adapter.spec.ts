@@ -2,41 +2,73 @@ import { WasteRequestRecurringDemandAdapter } from './waste-request-recurring-de
 import type { PrismaService } from '../../../prisma/prisma.service';
 
 function makeAdapter(overrides: {
-  findFirst?: jest.Mock;
-  findUnique?: jest.Mock;
+  clients?: unknown[];
+  requests?: unknown[];
+  parameters?: unknown[];
 }) {
+  const clientFindMany = jest.fn().mockResolvedValue(overrides.clients ?? []);
+  const requestFindMany = jest.fn().mockResolvedValue(overrides.requests ?? []);
+  const parameterFindMany = jest
+    .fn()
+    .mockResolvedValue(overrides.parameters ?? []);
   const prisma = {
-    wasteRequest: {
-      findFirst: overrides.findFirst ?? jest.fn().mockResolvedValue(null),
-    },
-    parameter: {
-      findUnique: overrides.findUnique ?? jest.fn().mockResolvedValue(null),
-    },
+    client: { findMany: clientFindMany },
+    wasteRequest: { findMany: requestFindMany },
+    parameter: { findMany: parameterFindMany },
   } as unknown as PrismaService;
 
-  return new WasteRequestRecurringDemandAdapter(prisma);
+  return {
+    adapter: new WasteRequestRecurringDemandAdapter(prisma),
+    clientFindMany,
+    requestFindMany,
+    parameterFindMany,
+  };
 }
 
 describe('WasteRequestRecurringDemandAdapter', () => {
-  it('returns null when the client has no waste requests', async () => {
-    const adapter = makeAdapter({});
+  it('returns null when the client does not exist in the organization', async () => {
+    const { adapter } = makeAdapter({});
 
     await expect(
       adapter.findClientRecurringReference('org-1', 'client-1'),
     ).resolves.toBeNull();
   });
 
-  it('maps the latest request into an ISO date and a resolved frequency label', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
-      pickupWeekdays: ['Lun', 'Mié'],
-      pickupStartDate: new Date('2026-09-01T00:00:00.000Z'),
-      pickupFrequencyId: 'param-1',
-      pickupAddress: 'Cra 7 #1-2',
-      pickupLat: 4.6,
-      pickupLng: -74.1,
+  it('returns the client address with empty request fields when the client has no waste requests', async () => {
+    const { adapter, parameterFindMany } = makeAdapter({
+      clients: [{ id: 'client-1', address: 'Calle 1 #2-3' }],
     });
-    const findUnique = jest.fn().mockResolvedValue({ name: 'Semanal' });
-    const adapter = makeAdapter({ findFirst, findUnique });
+
+    await expect(
+      adapter.findClientRecurringReference('org-1', 'client-1'),
+    ).resolves.toEqual({
+      weekdays: [],
+      startDate: null,
+      frequencyLabel: null,
+      address: null,
+      lat: null,
+      lng: null,
+      clientAddress: 'Calle 1 #2-3',
+    });
+    expect(parameterFindMany).not.toHaveBeenCalled();
+  });
+
+  it('maps the latest request into an ISO date, a frequency label and the client address', async () => {
+    const { adapter, requestFindMany, clientFindMany } = makeAdapter({
+      clients: [{ id: 'client-1', address: 'Calle 1 #2-3' }],
+      requests: [
+        {
+          clientId: 'client-1',
+          pickupWeekdays: ['Lun', 'Mié'],
+          pickupStartDate: new Date('2026-09-01T00:00:00.000Z'),
+          pickupFrequencyId: 'param-1',
+          pickupAddress: 'Cra 7 #1-2',
+          pickupLat: 4.6,
+          pickupLng: -74.1,
+        },
+      ],
+      parameters: [{ id: 'param-1', name: 'Semanal' }],
+    });
 
     const result = await adapter.findClientRecurringReference(
       'org-1',
@@ -50,30 +82,44 @@ describe('WasteRequestRecurringDemandAdapter', () => {
       address: 'Cra 7 #1-2',
       lat: 4.6,
       lng: -74.1,
+      clientAddress: 'Calle 1 #2-3',
     });
-    expect(findFirst).toHaveBeenCalledWith(
+    expect(clientFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: { in: ['client-1'] },
+          organizationId: 'org-1',
+          deletedAt: null,
+        },
+      }),
+    );
+    expect(requestFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           organizationId: 'org-1',
-          clientId: 'client-1',
+          clientId: { in: ['client-1'] },
           deletedAt: null,
         },
-        orderBy: { submittedAt: 'desc' },
+        distinct: ['clientId'],
       }),
     );
   });
 
   it('leaves the frequency label null when the request has no frequency', async () => {
-    const findFirst = jest.fn().mockResolvedValue({
-      pickupWeekdays: [],
-      pickupStartDate: null,
-      pickupFrequencyId: null,
-      pickupAddress: null,
-      pickupLat: null,
-      pickupLng: null,
+    const { adapter, parameterFindMany } = makeAdapter({
+      clients: [{ id: 'client-1', address: null }],
+      requests: [
+        {
+          clientId: 'client-1',
+          pickupWeekdays: [],
+          pickupStartDate: null,
+          pickupFrequencyId: null,
+          pickupAddress: null,
+          pickupLat: null,
+          pickupLng: null,
+        },
+      ],
     });
-    const findUnique = jest.fn();
-    const adapter = makeAdapter({ findFirst, findUnique });
 
     const result = await adapter.findClientRecurringReference(
       'org-1',
@@ -82,6 +128,44 @@ describe('WasteRequestRecurringDemandAdapter', () => {
 
     expect(result?.frequencyLabel).toBeNull();
     expect(result?.startDate).toBeNull();
-    expect(findUnique).not.toHaveBeenCalled();
+    expect(parameterFindMany).not.toHaveBeenCalled();
+  });
+
+  it('resolves many clients with a constant number of queries', async () => {
+    const { adapter, clientFindMany, requestFindMany, parameterFindMany } =
+      makeAdapter({
+        clients: [
+          { id: 'c1', address: 'A1' },
+          { id: 'c2', address: 'A2' },
+          { id: 'c3', address: null },
+        ],
+        requests: [
+          {
+            clientId: 'c2',
+            pickupWeekdays: ['Lun'],
+            pickupStartDate: null,
+            pickupFrequencyId: 'p1',
+            pickupAddress: 'R2',
+            pickupLat: null,
+            pickupLng: null,
+          },
+        ],
+        parameters: [{ id: 'p1', name: 'Semanal' }],
+      });
+
+    const result = await adapter.findClientRecurringReferences('org-1', [
+      'c1',
+      'c2',
+      'c3',
+      'c1',
+      'missing',
+    ]);
+
+    expect(Object.keys(result).sort()).toEqual(['c1', 'c2', 'c3']);
+    expect(result.c2.address).toBe('R2');
+    expect(result.c1.clientAddress).toBe('A1');
+    expect(clientFindMany).toHaveBeenCalledTimes(1);
+    expect(requestFindMany).toHaveBeenCalledTimes(1);
+    expect(parameterFindMany).toHaveBeenCalledTimes(1);
   });
 });

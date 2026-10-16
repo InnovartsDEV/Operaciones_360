@@ -1,11 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import {
+  bogotaDayStart,
+  bogotaNextDayStart,
+} from '../../../../common/date/bogota-date';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   EmailLogPage,
   EmailLogPort,
   EmailLogQuery,
 } from '../../domain/ports/email-log.port';
+
+function parseRangeStart(value: string): Date {
+  return value.includes('T') ? new Date(value) : bogotaDayStart(value);
+}
+
+function parseRangeEnd(value: string): { lt: Date } | { lte: Date } {
+  return value.includes('T')
+    ? { lte: new Date(value) }
+    : { lt: bogotaNextDayStart(value) };
+}
 
 @Injectable()
 export class PrismaEmailLogRepository implements EmailLogPort {
@@ -20,8 +34,10 @@ export class PrismaEmailLogRepository implements EmailLogPort {
       ...(query.dateFrom || query.dateTo
         ? {
             queuedAt: {
-              ...(query.dateFrom ? { gte: new Date(query.dateFrom) } : {}),
-              ...(query.dateTo ? { lte: new Date(query.dateTo) } : {}),
+              ...(query.dateFrom
+                ? { gte: parseRangeStart(query.dateFrom) }
+                : {}),
+              ...(query.dateTo ? parseRangeEnd(query.dateTo) : {}),
             },
           }
         : {}),

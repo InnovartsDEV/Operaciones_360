@@ -7,6 +7,7 @@ import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
+import { formatDateOnly } from '../lib/date-only';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useParametersForType } from '../lib/waste-request-catalogs';
@@ -179,7 +180,7 @@ function TariffsPage() {
                 header: 'Vence',
                 cell: ({ row }) =>
                     row.original.expiresAt
-                        ? new Date(row.original.expiresAt).toLocaleDateString('es-CO')
+                        ? formatDateOnly(row.original.expiresAt)
                         : '—',
             },
             {

@@ -6,6 +6,12 @@ export type WeekdayCode = (typeof WEEKDAY_CODES)[number];
 
 export const fixedRouteStopSchema = z.object({
     clientId: z.string().min(1),
+    address: z
+        .string()
+        .trim()
+        .max(300, 'La dirección no puede superar 300 caracteres.')
+        .nullish()
+        .transform((value) => (value ? value : null)),
     lat: z.number().nullish(),
     lng: z.number().nullish(),
 });

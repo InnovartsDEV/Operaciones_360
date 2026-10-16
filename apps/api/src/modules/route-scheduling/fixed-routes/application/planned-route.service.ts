@@ -6,6 +6,7 @@ import type {
   UnplottedStop,
   UnplottedStopReason,
 } from '@repo/shared';
+import { pickServiceAddress } from './service-address.resolver';
 import { RouteScheduleService } from './route-schedule.service';
 import { parseServiceDate } from '../domain/parse-service-date';
 import {
@@ -222,51 +223,57 @@ export class PlannedRouteService {
     route: FixedRoute,
   ): Promise<{
     locations: Map<string, ResolvedLocation>;
+    addresses: Map<string, string | null>;
     clientNames: Map<string, string>;
   }> {
     const locations = new Map<string, ResolvedLocation>();
-    const needEstimate: FixedRouteStop[] = [];
+    const addresses = new Map<string, string | null>();
+    const needReference = route.stops.filter(
+      (stop) => stop.lat === null || stop.lng === null || !stop.address,
+    );
+
+    const referenceClientIds = distinct(needReference.map((s) => s.clientId));
+    const estimateClientIds = new Set(
+      distinct(
+        needReference
+          .filter((stop) => stop.lat === null || stop.lng === null)
+          .map((s) => s.clientId),
+      ).slice(0, MAX_CLIENT_ESTIMATE_LOOKUPS),
+    );
+    const referenceByClientId =
+      this.recurringDemand && referenceClientIds.length > 0
+        ? await this.recurringDemand.findClientRecurringReferences(
+            organizationId,
+            referenceClientIds,
+          )
+        : {};
+
     for (const stop of route.stops) {
+      const ref = referenceByClientId[stop.clientId];
+      const address = pickServiceAddress({
+        stopAddress: stop.address,
+        reference: ref,
+      });
+      addresses.set(stop.id, address);
       if (stop.lat !== null && stop.lng !== null) {
         locations.set(stop.id, {
           lat: stop.lat,
           lng: stop.lng,
           locationSource: 'stop',
-          address: null,
+          address,
         });
-      } else {
-        needEstimate.push(stop);
-      }
-    }
-
-    if (this.recurringDemand && needEstimate.length > 0) {
-      const clientIds = distinct(needEstimate.map((s) => s.clientId)).slice(
-        0,
-        MAX_CLIENT_ESTIMATE_LOOKUPS,
-      );
-      const entries = await Promise.all(
-        clientIds.map(
-          async (clientId) =>
-            [
-              clientId,
-              await this.recurringDemand!.findClientRecurringReference(
-                organizationId,
-                clientId,
-              ),
-            ] as const,
-        ),
-      );
-      const byClientId = new Map(entries);
-      for (const stop of needEstimate) {
-        const ref = byClientId.get(stop.clientId);
-        if (ref && ref.lat !== null && ref.lng !== null) {
-          locations.set(stop.id, {
-            lat: ref.lat,
-            lng: ref.lng,
-            locationSource: 'client_estimate',
-            address: ref.address,
-          });
-        }
+      } else if (
+        ref &&
+        ref.lat !== null &&
+        ref.lng !== null &&
+        estimateClientIds.has(stop.clientId)
+      ) {
+        locations.set(stop.id, {
+          lat: ref.lat,
+          lng: ref.lng,
+          locationSource: 'client_estimate',
+          address,
+        });
       }
     }
 
@@ -279,7 +286,7 @@ export class PlannedRouteService {
       }
     }
 
-    return { locations, clientNames };
+    return { locations, addresses, clientNames };
   }
 
   async locateServices(
@@ -326,27 +333,30 @@ export class PlannedRouteService {
         ? routesById.get(service.fixedRouteId)
         : undefined;
 
-      if (stop && stop.lat !== null && stop.lng !== null) {
-        return {
-          service,
-          stop,
-          route,
-          provisionalAddress: null,
-          located: {
-            lat: stop.lat,
-            lng: stop.lng,
-            locationSource: 'stop',
-            address: null,
-          },
-        };
-      }
-
       const location =
         service.externalRequestId &&
         !isNativeExternalRequestId(service.externalRequestId)
           ? locations[service.externalRequestId]
           : undefined;
-      const provisionalAddress = location?.address ?? null;
+      const provisionalAddress = pickServiceAddress({
+        requestAddress: location?.address,
+        stopAddress: stop?.address,
+      });
+
+      if (stop && stop.lat !== null && stop.lng !== null) {
+        return {
+          service,
+          stop,
+          route,
+          provisionalAddress,
+          located: {
+            lat: stop.lat,
+            lng: stop.lng,
+            locationSource: 'stop',
+            address: provisionalAddress,
+          },
+        };
+      }
 
       if (location && location.lat !== null && location.lng !== null) {
         return {
@@ -358,7 +368,7 @@ export class PlannedRouteService {
             lat: location.lat,
             lng: location.lng,
             locationSource: 'request',
-            address: location.address,
+            address: provisionalAddress,
           },
         };
       }
@@ -389,38 +399,42 @@ export class PlannedRouteService {
       estimateCandidateClientIds.slice(MAX_CLIENT_ESTIMATE_LOOKUPS),
     );
 
-    const estimateEntries = this.recurringDemand
-      ? await Promise.all(
-          lookupClientIds.map(
-            async (clientId) =>
-              [
-                clientId,
-                await this.recurringDemand!.findClientRecurringReference(
-                  organizationId,
-                  clientId,
-                ),
-              ] as const,
-          ),
-        )
-      : [];
-    const estimateByClientId = new Map(estimateEntries);
+    const referenceClientIds = distinct([
+      ...lookupClientIds,
+      ...candidates
+        .filter((c) => c.service.clientId && !c.provisionalAddress)
+        .map((c) => c.service.clientId as string),
+    ]);
+    const referenceByClientId =
+      this.recurringDemand && referenceClientIds.length > 0
+        ? await this.recurringDemand.findClientRecurringReferences(
+            organizationId,
+            referenceClientIds,
+          )
+        : {};
 
     for (const candidate of candidates) {
-      if (candidate.located || candidate.unplottedReason) continue;
-      const clientId = candidate.service.clientId as string;
+      const clientId = candidate.service.clientId;
+      const ref = clientId ? referenceByClientId[clientId] : undefined;
+      if (ref && !candidate.provisionalAddress) {
+        const address = pickServiceAddress({ reference: ref });
+        candidate.provisionalAddress = address;
+        if (candidate.located) candidate.located.address = address;
+      }
 
-      if (overLimitClientIds.has(clientId)) {
+      if (candidate.located || candidate.unplottedReason) continue;
+
+      if (overLimitClientIds.has(clientId as string)) {
         candidate.unplottedReason = 'estimate_limit';
         continue;
       }
 
-      const ref = estimateByClientId.get(clientId);
       if (ref && ref.lat !== null && ref.lng !== null) {
         candidate.located = {
           lat: ref.lat,
           lng: ref.lng,
           locationSource: 'client_estimate',
-          address: candidate.provisionalAddress ?? ref.address,
+          address: candidate.provisionalAddress,
         };
         continue;
       }

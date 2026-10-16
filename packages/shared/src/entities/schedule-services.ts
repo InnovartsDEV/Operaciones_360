@@ -25,6 +25,7 @@ export type ScheduleServiceRow = ScheduledService & {
     vehicleTypeId: string | null;
     driverDisplayName: string | null;
     fixedRouteName: string | null;
+    address: string | null;
 };
 
 export type ScheduleServicesPage = {

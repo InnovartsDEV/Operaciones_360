@@ -8,14 +8,11 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { todayInBogota } from '@/lib/date-only';
 import { useVehicleAvailability } from '../api/hooks';
 
-function today(): string {
-    return new Date().toISOString().slice(0, 10);
-}
-
 export function VehicleAvailabilityDialog({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
-    const [date, setDate] = useState(today);
+    const [date, setDate] = useState(todayInBogota);
 
     const { data: availability, isFetching } = useVehicleAvailability(vehicle.id, { date });
 

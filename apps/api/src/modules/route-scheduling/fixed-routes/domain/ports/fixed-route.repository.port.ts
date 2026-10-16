@@ -15,6 +15,7 @@ export interface FixedRouteStopInput {
   clientId: string;
   lat?: number | null;
   lng?: number | null;
+  address?: string | null;
 }
 
 export interface CrewMemberInput {

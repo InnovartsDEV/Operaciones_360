@@ -11,7 +11,12 @@ import type {
   SelectableTariff,
   UpdateTariff,
 } from '@repo/shared';
+import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import {
+  isClientTariffInRange,
+  isTariffExpired,
+} from '../../domain/tariff-validity';
 import {
   ClientTariffAssignment,
   Tariff,
@@ -28,9 +33,7 @@ type PrismaClientTariffWithTariff = PrismaClientTariff & {
 
 function toTariff(row: PrismaTariff): Tariff {
   const status: TariffStatus =
-    row.status === 'ACTIVA' &&
-    row.expiresAt &&
-    row.expiresAt.getTime() < Date.now()
+    row.status === 'ACTIVA' && isTariffExpired(row.expiresAt, bogotaTodayDate())
       ? 'VENCIDA'
       : row.status;
   return {
@@ -192,7 +195,7 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
     treatmentIds: string[],
   ): Promise<SelectableTariff[]> {
     if (treatmentIds.length === 0) return [];
-    const now = new Date();
+    const today = bogotaTodayDate();
 
     if (clientId) {
       const assignments = await this.prisma.clientTariff.findMany({
@@ -208,13 +211,7 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
         include: { tariff: true },
       });
       const result = assignments
-        .filter((row) => {
-          if (row.validFrom && row.validFrom.getTime() > now.getTime())
-            return false;
-          if (row.validUntil && row.validUntil.getTime() < now.getTime())
-            return false;
-          return true;
-        })
+        .filter((row) => isClientTariffInRange(row, today))
         .map((row) => {
           const tariff = toTariff(row.tariff);
           return {
@@ -264,7 +261,7 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
     clientId: string | null,
     wasteTypeId: string | null,
   ): Promise<SelectableTariff[]> {
-    const now = new Date();
+    const today = bogotaTodayDate();
     const filterByWasteType = wasteTypeId !== null;
 
     if (clientId) {
@@ -274,9 +271,7 @@ export class PrismaTariffRepository implements TariffRepositoryPort {
       });
       const result: SelectableTariff[] = [];
       for (const row of rows) {
-        if (row.validFrom && row.validFrom.getTime() > now.getTime()) continue;
-        if (row.validUntil && row.validUntil.getTime() < now.getTime())
-          continue;
+        if (!isClientTariffInRange(row, today)) continue;
         const tariff = toTariff(row.tariff);
         if (tariff.status !== 'ACTIVA') continue;
         if (filterByWasteType && tariff.wasteTypeId !== wasteTypeId) continue;

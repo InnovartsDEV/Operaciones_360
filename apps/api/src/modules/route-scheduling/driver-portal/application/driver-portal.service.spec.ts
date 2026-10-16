@@ -273,9 +273,11 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     { materializeForDate } as never,
     {
       locateServices: jest.fn().mockResolvedValue({ candidates: [] }),
-      locateRouteStops: jest
-        .fn()
-        .mockResolvedValue({ locations: new Map(), clientNames: new Map() }),
+      locateRouteStops: jest.fn().mockResolvedValue({
+        locations: new Map(),
+        addresses: new Map(),
+        clientNames: new Map(),
+      }),
     } as never,
     {
       findAll: jest.fn().mockResolvedValue(options.routes ?? []),

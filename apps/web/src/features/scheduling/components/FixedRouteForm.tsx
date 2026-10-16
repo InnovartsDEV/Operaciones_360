@@ -36,7 +36,68 @@ import { CreateDriverButton } from './CreateDriverButton';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 
 type ClientsResponse = { items: Client[]; total: number };
-type StopDraft = { clientId: string; lat: number | null; lng: number | null };
+type StopDraft = {
+    clientId: string;
+    lat: number | null;
+    lng: number | null;
+    address: string;
+    addressTouched: boolean;
+};
+
+function StopAddressField({
+    stop,
+    onChange,
+    onPrefill,
+}: {
+    stop: StopDraft;
+    onChange: (address: string) => void;
+    onPrefill: (address: string) => void;
+}) {
+    const { data: reference } = useClientReference(stop.clientId);
+    const suggestedAddress = (reference?.clientAddress?.trim() || reference?.address?.trim()) ?? '';
+
+    useEffect(() => {
+        if (!stop.addressTouched && stop.address === '' && suggestedAddress) {
+            onPrefill(suggestedAddress);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [suggestedAddress, stop.addressTouched, stop.address]);
+
+    const hasPin = stop.lat !== null && stop.lng !== null;
+    const hasEstimate = reference?.lat != null && reference?.lng != null;
+    const prefilledNote =
+        !stop.addressTouched && stop.address !== ''
+            ? stop.address === reference?.address?.trim() && stop.address !== reference?.clientAddress?.trim()
+                ? 'Precargada con la dirección de la última solicitud del cliente.'
+                : 'Precargada con la dirección del cliente.'
+            : null;
+
+    return (
+        <div className="grid gap-2 px-3 pb-3">
+            <Label htmlFor={`stop-address-${stop.clientId}`}>Dirección</Label>
+            <Input
+                id={`stop-address-${stop.clientId}`}
+                value={stop.address}
+                maxLength={300}
+                aria-describedby={`stop-address-${stop.clientId}-hint`}
+                onChange={(e) => onChange(e.target.value)}
+            />
+            <div id={`stop-address-${stop.clientId}-hint`} className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                {prefilledNote && <p>{prefilledNote}</p>}
+                {hasPin ? (
+                    <p>Ubicación en el mapa: fijada en esta parada.</p>
+                ) : hasEstimate ? (
+                    <p>Ubicación en el mapa: aproximada, tomada de la última solicitud. Abre «Ubicar» para fijarla.</p>
+                ) : (
+                    <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                        Ubicación en el mapa: sin ubicar. No aparecerá en el mapa hasta que la ubiques en «Ubicar».
+                    </p>
+                )}
+            </div>
+        </div>
+    );
+}
 
 function StopLocationEditor({
     stop,
@@ -49,6 +110,12 @@ function StopLocationEditor({
 }) {
     const { data: reference, error } = useClientReference(stop.clientId);
     const prefilled = reference?.lat != null && reference?.lng != null;
+    const hasRequestData =
+        !!reference &&
+        (reference.weekdays.length > 0 ||
+            !!reference.startDate ||
+            !!reference.frequencyLabel ||
+            !!reference.address);
 
     useEffect(() => {
         if (stop.lat === null && stop.lng === null && prefilled) {
@@ -64,10 +131,10 @@ function StopLocationEditor({
                     No se pudo cargar la referencia ({(error as ApiError).message ?? 'sin permiso'}).
                 </p>
             )}
-            {!error && !reference && (
+            {!error && !hasRequestData && (
                 <p className="text-xs text-muted-foreground">Sin recolecciones registradas para este cliente.</p>
             )}
-            {!error && reference && (
+            {!error && reference && hasRequestData && (
                 <div className="flex flex-wrap items-center gap-2">
                     <p className="flex-1 text-xs text-muted-foreground">
                         Referencia: {reference.address ?? 'sin dirección'}
@@ -90,7 +157,10 @@ function StopLocationEditor({
                 <LocationPinMap lat={stop.lat} lng={stop.lng} onChange={onChange} />
             </Suspense>
             <p className="text-xs text-muted-foreground">
-                Haz clic en el mapa para ubicar la parada, o arrastra el pin para ajustarla.
+                Haz clic en el mapa para ubicar la parada, o arrastra el pin para ajustarla. El pin define dónde
+                aparece la parada en el mapa de la ruta, en la ruta planeada y en el portal del conductor. Si la parada
+                no tenía pin, al abrir este panel se precarga con la ubicación de la última solicitud del cliente; al
+                guardar, queda fijada.
             </p>
         </div>
     );
@@ -125,6 +195,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     clientId: stop.clientId,
                     lat: stop.lat,
                     lng: stop.lng,
+                    address: stop.address ?? '',
+                    addressTouched: !!stop.address,
                 })),
                 crew: fixedRoute.crew.map((m) => ({
                     name: m.name,
@@ -196,7 +268,12 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 weekdays: form.weekdays,
                 startDate: form.startDate || null,
                 endDate: form.endDate || null,
-                stops: form.stops,
+                stops: form.stops.map((stop) => ({
+                    clientId: stop.clientId,
+                    lat: stop.lat,
+                    lng: stop.lng,
+                    address: stop.address.trim() || null,
+                })),
                 crew: form.crew,
             };
             if (fixedRoute) {
@@ -246,7 +323,16 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
             }
             return {
                 ...current,
-                stops: [...current.stops, { clientId: client.id, lat: null, lng: null }],
+                stops: [
+                    ...current.stops,
+                    {
+                        clientId: client.id,
+                        lat: null,
+                        lng: null,
+                        address: client.address?.trim() ?? '',
+                        addressTouched: false,
+                    },
+                ],
             };
         });
         setSelectedClientsById((current) => ({ ...current, [client.id]: client }));
@@ -273,6 +359,26 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         setForm((current) => ({
             ...current,
             stops: current.stops.map((stop) => (stop.clientId === clientId ? { ...stop, lat, lng } : stop)),
+        }));
+    }
+
+    function setStopAddress(clientId: string, address: string) {
+        setForm((current) => ({
+            ...current,
+            stops: current.stops.map((stop) =>
+                stop.clientId === clientId ? { ...stop, address, addressTouched: true } : stop,
+            ),
+        }));
+    }
+
+    function prefillStopAddress(clientId: string, address: string) {
+        setForm((current) => ({
+            ...current,
+            stops: current.stops.map((stop) =>
+                stop.clientId === clientId && !stop.addressTouched && stop.address === ''
+                    ? { ...stop, address }
+                    : stop,
+            ),
         }));
     }
 
@@ -474,6 +580,10 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
 
                 <div className="grid gap-2">
                     <Label>Paradas de la ruta ({form.stops.length})</Label>
+                    <p className="text-xs text-muted-foreground">
+                        La dirección de cada parada se muestra en la programación y al conductor; es solo texto y no
+                        mueve el pin. El pin, en «Ubicar», define dónde aparece la parada en el mapa.
+                    </p>
                     {overdueStopsCount > 0 && (
                         <Alert variant="warning">
                             <AlertTriangle />
@@ -541,6 +651,11 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                             </Button>
                                         </div>
                                         <ClientCarteraNotice clientId={stop.clientId} className="mx-3 mb-2" />
+                                        <StopAddressField
+                                            stop={stop}
+                                            onChange={(address) => setStopAddress(stop.clientId, address)}
+                                            onPrefill={(address) => prefillStopAddress(stop.clientId, address)}
+                                        />
                                         {expanded && (
                                             <StopLocationEditor
                                                 stop={stop}

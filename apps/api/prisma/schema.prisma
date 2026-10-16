@@ -973,6 +973,7 @@ model FixedRouteStop {
   fixedRouteId String     @map("fixed_route_id") @db.Uuid
   fixedRoute   FixedRoute @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   clientId     String     @map("client_id")
+  address      String?    @map("address")
   lat          Float?     @map("lat")
   lng          Float?     @map("lng")
   order        Int        @default(0) @map("order")

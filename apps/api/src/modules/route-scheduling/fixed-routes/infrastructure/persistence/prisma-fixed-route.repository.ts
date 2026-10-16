@@ -43,6 +43,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
             clientId: stop.clientId,
             lat: stop.lat ?? null,
             lng: stop.lng ?? null,
+            address: stop.address ?? null,
             order: index,
           })),
         },
@@ -164,6 +165,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         const data = {
           lat: stop.lat ?? null,
           lng: stop.lng ?? null,
+          address: stop.address ?? null,
           order: index,
         };
         return existing
