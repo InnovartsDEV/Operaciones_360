@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { Client, CrewMemberDraft, ScheduleServiceRow, UpdateScheduledService } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { formatDateOnly, todayInBogota } from '@/lib/date-only';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,7 +41,6 @@ function sameCrew(a: CrewMemberDraft[], b: CrewMemberDraft[]) {
 export function ScheduledServiceEditForm({ service, onDone }: { service: ScheduleServiceRow; onDone: () => void }) {
     const fixedRoute = isFixedRouteService(service);
     const requestLinked = isRequestLinkedService(service);
-    const dateLocked = fixedRoute;
     const clientLocked = fixedRoute || requestLinked;
     const detailLocked = requestLinked;
     const nativeAdHoc = !fixedRoute && !requestLinked;
@@ -48,6 +48,7 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
 
     const initialDate = service.serviceDate.slice(0, 10);
     const initialCrew = toCrewDrafts(service);
+    const [today] = useState(todayInBogota);
 
     const [vehicleId, setVehicleId] = useState(service.vehicleId);
     const [clientId, setClientId] = useState(service.clientId ?? '');
@@ -55,9 +56,6 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
     const [clientSearch, setClientSearch] = useState('');
     const [serviceDate, setServiceDate] = useState(initialDate);
     const [pickupTime, setPickupTime] = useState(service.pickupTime ?? '');
-    const [durationMinutes, setDurationMinutes] = useState(
-        service.durationMinutes !== null ? String(service.durationMinutes) : '',
-    );
     const [driverId, setDriverId] = useState(service.driverId ?? '');
     const [driverName, setDriverName] = useState(service.driverName ?? '');
     const [crew, setCrew] = useState<CrewMemberDraft[]>(initialCrew);
@@ -129,16 +127,13 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
         setWasteTypeSelection(ids);
     }
 
-    const timeMismatch = (!!pickupTime && !durationMinutes) || (!pickupTime && !!durationMinutes);
-    const durationNumber = Number(durationMinutes);
-    const durationInvalid = !!durationMinutes && (!Number.isInteger(durationNumber) || durationNumber < 15 || durationNumber > 480);
+    const dateChanged = serviceDate !== initialDate;
+    const rescheduling = fixedRoute && dateChanged;
+    const pastDate = rescheduling && serviceDate < today;
 
     const body: UpdateScheduledService = {};
-    if (!dateLocked && serviceDate && serviceDate !== initialDate) body.serviceDate = serviceDate;
+    if (serviceDate && dateChanged) body.serviceDate = serviceDate;
     if (pickupTime && pickupTime !== (service.pickupTime ?? '')) body.pickupTime = pickupTime;
-    if (durationMinutes && !durationInvalid && durationNumber !== service.durationMinutes) {
-        body.durationMinutes = durationNumber;
-    }
     const vehicleChanged = vehicleId !== service.vehicleId;
     if (vehicleChanged) body.vehicleId = vehicleId;
     if (vehicleChanged || driverId !== (service.driverId ?? '') || driverName !== (service.driverName ?? '')) {
@@ -159,7 +154,7 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
     }
 
     const hasChanges = Object.keys(body).length > 0;
-    const isValid = !!serviceDate && !!vehicleId && !timeMismatch && !durationInvalid && !wasteTypesMissing;
+    const isValid = !!serviceDate && !!vehicleId && !pastDate && !wasteTypesMissing;
 
     const save = useUpdateScheduledService(onDone);
 
@@ -169,8 +164,7 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
         save.mutate({ serviceId: service.id, body, linkedToWasteRequest: requestLinked });
     }
 
-    const timeErrorId = 'es-time-error';
-    const durationErrorId = 'es-duration-error';
+    const dateNoteId = 'es-date-note';
 
     return (
         <>
@@ -182,14 +176,6 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                {save.error && (
-                    <Alert variant="destructive">
-                        <AlertCircle />
-                        <AlertDescription>
-                            {save.error.message ?? 'No se pudo actualizar el servicio.'}
-                        </AlertDescription>
-                    </Alert>
-                )}
                 <div className="grid gap-2">
                     <Label htmlFor="es-vehicle">Vehículo</Label>
                     <Select value={vehicleId || undefined} onValueChange={handleVehicleChange}>
@@ -306,14 +292,16 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                         </p>
                     </div>
                 )}
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="es-date">Fecha</Label>
                         <DatePicker
                             id="es-date"
                             value={serviceDate}
-                            disabled={dateLocked}
+                            minDate={fixedRoute ? today : undefined}
                             onChange={(value) => setServiceDate(value ?? '')}
+                            aria-invalid={pastDate}
+                            aria-describedby={fixedRoute ? dateNoteId : undefined}
                         />
                     </div>
                     <div className="grid gap-2">
@@ -325,35 +313,17 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                             placeholder="Sin hora"
                         />
                     </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="es-duration">Duración (min)</Label>
-                        <Input
-                            id="es-duration"
-                            type="number"
-                            min={15}
-                            max={480}
-                            step={15}
-                            value={durationMinutes}
-                            onChange={(e) => setDurationMinutes(e.target.value)}
-                            aria-invalid={timeMismatch || durationInvalid}
-                            aria-describedby={durationInvalid ? durationErrorId : timeMismatch ? timeErrorId : undefined}
-                        />
-                    </div>
                 </div>
-                {dateLocked && (
-                    <p className="-mt-2 text-xs text-muted-foreground">
-                        La fecha de un servicio de ruta fija no se puede cambiar. Para moverlo de día, exclúyelo y
-                        registra un servicio puntual.
-                    </p>
-                )}
-                {timeMismatch && (
-                    <p id={timeErrorId} className="-mt-2 text-xs text-destructive">
-                        La hora y la duración deben definirse juntas.
-                    </p>
-                )}
-                {durationInvalid && (
-                    <p id={durationErrorId} className="-mt-2 text-xs text-destructive">
-                        La duración debe ser un número entero entre 15 y 480 minutos.
+                {fixedRoute && (
+                    <p
+                        id={dateNoteId}
+                        className={pastDate ? '-mt-2 text-xs text-destructive' : '-mt-2 text-xs text-muted-foreground'}
+                    >
+                        {pastDate
+                            ? 'Elige hoy o una fecha posterior.'
+                            : rescheduling
+                              ? `El día original (${formatDateOnly(initialDate)}) quedará excluido de la ruta.`
+                              : 'Puedes mover este servicio a hoy o a una fecha posterior; la ruta fija no cambia.'}
                     </p>
                 )}
                 <div className="grid gap-2">
@@ -419,6 +389,14 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                     <p className="-mt-2 text-xs text-muted-foreground">
                         El detalle y la carga estimada vienen de la solicitud de residuos.
                     </p>
+                )}
+                {save.error && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {save.error.message ?? 'No se pudo actualizar el servicio.'}
+                        </AlertDescription>
+                    </Alert>
                 )}
                 <DialogFooter>
                     <Button type="button" variant="ghost" onClick={onDone}>

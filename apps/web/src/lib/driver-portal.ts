@@ -311,17 +311,6 @@ export function useDriverPosition() {
     return position;
 }
 
-export function timeWindow(pickupTime: string | null, durationMinutes: number | null) {
-    if (!pickupTime) return null;
-    if (!durationMinutes) return pickupTime;
-    const [h, m] = pickupTime.split(':').map(Number);
-    if (Number.isNaN(h) || Number.isNaN(m)) return pickupTime;
-    const end = h * 60 + m + durationMinutes;
-    const hh = String(Math.floor(end / 60) % 24).padStart(2, '0');
-    const mm = String(end % 60).padStart(2, '0');
-    return `${pickupTime} – ${hh}:${mm}`;
-}
-
 const DATE_FORMATTER = new Intl.DateTimeFormat('es-CO', {
     weekday: 'short',
     day: 'numeric',

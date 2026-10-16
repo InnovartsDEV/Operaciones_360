@@ -7,7 +7,7 @@ export function ScheduleOverdueBadge({
     service,
     className,
 }: {
-    service: Pick<ScheduleServiceRow, 'status' | 'serviceDate' | 'pickupTime' | 'durationMinutes'>;
+    service: Pick<ScheduleServiceRow, 'status' | 'serviceDate'>;
     className?: string;
 }) {
     if (!isScheduledServiceOverdue(service, new Date())) return null;

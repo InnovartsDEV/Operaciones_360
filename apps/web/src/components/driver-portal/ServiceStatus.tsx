@@ -89,7 +89,7 @@ export function ServiceOverdueBadge({
     service,
     className,
 }: {
-    service: Pick<DriverServiceItem, 'status' | 'serviceDate' | 'pickupTime' | 'durationMinutes'>;
+    service: Pick<DriverServiceItem, 'status' | 'serviceDate'>;
     className?: string;
 }) {
     if (!isScheduledServiceOverdue(service, new Date())) return null;

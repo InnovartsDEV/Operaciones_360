@@ -30,6 +30,7 @@ export function buildLocalScheduleRows(
                 driverDisplayName: driver?.name ?? service.driverName ?? null,
                 fixedRouteName: service.fixedRouteId ? (routeById.get(service.fixedRouteId)?.name ?? null) : null,
                 address: service.fixedRouteStopId ? (stopAddressById.get(service.fixedRouteStopId) ?? null) : null,
+                rescheduledFrom: null,
             };
         }),
     );

@@ -95,4 +95,93 @@ Plantillas usadas:
 
 ### T4.2 Revisión manual
 
-- **T4.2-R1** (Evento) Cuando el usuario revise la funcionalidad, los criterios de aceptación 1–10 del spec deberán cumplirse.
+- Movida a T6.2, después de la mitigación.
+
+---
+
+## Fase 5 — Mitigación de hallazgos
+
+### T5.1 Lock por parada en materialización y reprogramación (hallazgo 3)
+
+- **T5.1-R1** (Ubicuo) El sistema deberá tener un único helper que tome `pg_advisory_xact_lock` con la clave derivada del id de la parada, usado por toda operación que cree o borre servicios o exclusiones de una parada de ruta fija.
+- **T5.1-R2** (Evento) Cuando la materialización vaya a crear el servicio de una parada en una fecha, el sistema deberá tomar el lock de la parada y volver a verificar la exclusión `(parada, fecha)` dentro de la misma transacción antes de crear.
+- **T5.1-R3** (No deseado) Si la exclusión `(parada, fecha)` existe después de tomar el lock, entonces el sistema no deberá crear el servicio y `materializeForDate` deberá continuar con la siguiente parada sin error.
+- **T5.1-R4** (Evento) Cuando se reprograme un servicio de ruta fija, el sistema deberá tomar el lock de su parada como primera operación de la transacción.
+- **T5.1-R5** (Estado) Mientras ya exista el servicio `(parada, fecha)`, el `upsert` de materialización deberá devolverlo sin modificarlo.
+- **T5.1-R6** (Ubicuo) El prefiltro `findExcludedStopIds` deberá conservarse.
+
+### T5.2 Exclusión transaccional (hallazgos 1, 3, 5)
+
+- **T5.2-R1** (Ubicuo) La exclusión de un servicio de ruta fija deberá ejecutarse en una sola transacción de repositorio (el lock de la parada se agrega con T5.1).
+- **T5.2-R2** (No deseado) Si el servicio `(parada, fecha)` está en estado completado o tiene un resultado guardado, entonces el sistema deberá responder 409 "No se puede excluir un servicio que ya tiene la recolección registrada." sin cambios.
+- **T5.2-R3** (Estado) Mientras ya exista una exclusión `(parada, fecha)` y exista el servicio `(parada, fecha)`, el sistema deberá borrar el servicio, conservar la exclusión sin modificarla y devolverla.
+- **T5.2-R4** (No deseado) Si ya existe la exclusión `(parada, fecha)` y no existe servicio, entonces el sistema deberá responder 409 "Este servicio ya está excluido para esa fecha.".
+- **T5.2-R5** (Evento) Cuando no exista exclusión, el sistema deberá crear la exclusión con el motivo enviado y borrar el servicio `(parada, fecha)`.
+- **T5.2-R6** (Ubicuo) Las validaciones de parada y organización de `excludeService` deberán conservarse.
+
+### T5.3 Bloqueo optimista y resultado en la reprogramación (hallazgos 4, 5)
+
+- **T5.3-R1** (Evento) Cuando se reprograme un servicio, el sistema deberá verificar, después del lock y antes de tocar exclusiones, que el servicio sigue en la fecha origen y en estado `PROGRAMADO`/`CONFIRMADO`.
+- **T5.3-R2** (No deseado) Si el servicio ya no está en la fecha origen, entonces el sistema deberá abortar sin cambios y responder 409 "El servicio cambió mientras lo editabas. Recarga e intenta de nuevo.".
+- **T5.3-R3** (No deseado) Si el servicio tiene un resultado guardado, entonces el sistema deberá abortar sin cambios y responder 409 "No se puede mover un servicio que ya tiene la recolección registrada.".
+- **T5.3-R4** (Estado) Mientras el estado no sea editable, el sistema deberá seguir respondiendo 409 "Solo se pueden editar servicios programados o confirmados.".
+- **T5.3-R5** (Evento) Cuando dos reprogramaciones del mismo servicio se ejecuten a la vez, el sistema deberá aplicar solo una y la otra deberá recibir el 409 de T5.3-R2, sin dejar exclusiones automáticas de la operación rechazada.
+
+### T5.4 Vuelta al día original (hallazgo 2)
+
+- **T5.4-R1** (Ubicuo) `rescheduledFrom` deberá ser la fecha de la exclusión automática más antigua vinculada al servicio.
+- **T5.4-R2** (Evento) Cuando se mueva un servicio a la fecha de su exclusión automática más antigua, el sistema deberá borrar esa exclusión y poner `rescheduledServiceId = null` en las demás exclusiones automáticas del servicio, conservando fecha y motivo.
+- **T5.4-R3** (Evento) Cuando se mueva un servicio a una fecha con una exclusión automática suya que no sea la más antigua, el sistema deberá borrar solo esa exclusión.
+- **T5.4-R4** (Estado) Mientras un servicio no tenga exclusiones automáticas vinculadas, `rescheduledFrom` deberá ser `null`.
+
+### T5.5 Mensaje de choque por parada (hallazgo 7)
+
+- **T5.5-R1** (No deseado) Si la ruta ya tiene programada la parada en la fecha nueva, entonces el sistema deberá responder 409 "La ruta ya tiene programada esta parada el {dd/mm/aaaa}. Exclúyela primero para mover este servicio.".
+- **T5.5-R2** (Ubicuo) El mensaje anterior "La ruta ya atiende a este cliente…" no deberá quedar en el código ni en las pruebas.
+
+### T5.6 Pruebas de la mitigación (hallazgos 10, 15)
+
+- **T5.6-R1** (Ubicuo) Las pruebas deberán cubrir: exclusión creada entre el prefiltro y el `upsert` (no crea), exclusión con exclusión manual existente y servicio, exclusión ya existente sin servicio, exclusión con resultado, movimiento con resultado, movimiento con fecha origen obsoleta, vuelta al original tras cadena (desvincula) y el mensaje de choque nuevo.
+- **T5.6-R2** (Evento) Cuando un servicio `PROGRAMADO` de una fecha pasada se mueva a hoy, la prueba deberá comprobar que se acepta, que se crea la exclusión en la fecha pasada y que la materialización de esa fecha no crea servicio.
+- **T5.6-R3** (Evento) Cuando la ruta pase a atender el día al que se movió un servicio y se materialice ese día, la prueba deberá comprobar que no se crea otro servicio y que el movido no cambia.
+- **T5.6-R4** (Ubicuo) `pnpm --filter api test` deberá pasar.
+
+### T5.7 Mensajes de negocio visibles (QA 2)
+
+- **T5.7-R1** (Ubicuo) Los mensajes de negocio de editar, reprogramar y excluir servicios deberán definirse una sola vez en `@repo/shared` y la API deberá usar esas constantes.
+- **T5.7-R2** (Evento) Cuando la API responda 400 o 409 con uno de esos mensajes, `translateApiMessage` deberá devolver el mensaje en lugar del genérico.
+- **T5.7-R3** (Ubicuo) Los mensajes con datos variables (fecha, etiqueta, hora) deberán reconocerse por un patrón de prefijo y mostrarse completos.
+- **T5.7-R4** (Ubicuo) La lista deberá cubrir: fecha pasada, fecha igual a la actual, servicio sin parada, choque con la parada, servicio cambiado, servicio con recolección al mover y al excluir, ya excluido, choque de horario del vehículo, estado no editable, cliente no editable en ruta fija y fecha inválida.
+- **T5.7-R5** (No deseado) Si llega un mensaje que no está en la lista, entonces el sistema deberá seguir mostrando el genérico según el estado.
+
+### T5.8 Fecha de calendario estricta (QA 3)
+
+- **T5.8-R1** (No deseado) Si `serviceDate` al crear o editar un servicio no tiene formato `AAAA-MM-DD` o no existe en el calendario, entonces el sistema deberá responder 400 sin cambios.
+- **T5.8-R2** (No deseado) Si `parseDateOnly` recibe una fecha que no coincide consigo misma tras convertirla (p. ej. `2026-11-31`), entonces deberá lanzar 400 "La fecha no es válida.".
+- **T5.8-R3** (Estado) Mientras la fecha sea válida, `parseDateOnly` deberá devolver la misma medianoche UTC que hoy, sin cambiar a los demás usos.
+- **T5.8-R4** (Ubicuo) Deberá haber prueba unitaria para `2026-11-31`, `2026-02-29`, `2028-02-29` y un texto no fecha.
+
+### T5.9 Reintento solo de errores transitorios (QA 4)
+
+- **T5.9-R1** (Ubicuo) Las mutaciones de programación (excluir, cancelar, reasignar, prioridad, activar ruta) deberán usar una sola función de reintento.
+- **T5.9-R2** (No deseado) Si la mutación falla con un `ApiError` 4xx, entonces el sistema no deberá reintentarla y deberá revertir el cambio optimista de inmediato.
+- **T5.9-R3** (Evento) Cuando la mutación falle sin conexión o con 5xx, el sistema deberá reintentarla hasta 3 veces.
+
+### T5.10 Error visible en el formulario de edición (QA 6)
+
+- **T5.10-R1** (Evento) Cuando falle el guardado del formulario de edición, el error deberá mostrarse justo encima de los botones del pie.
+- **T5.10-R2** (Ubicuo) El contenedor del error deberá tener `role="alert"`.
+
+---
+
+## Fase 6 — Verificación
+
+### T6.1 Chequeos automáticos
+
+- **T6.1-R1** (Ubicuo) `pnpm check-types` deberá terminar sin errores.
+- **T6.1-R2** (Ubicuo) `pnpm --filter web lint` y `pnpm --filter api lint` deberán terminar sin errores.
+- **T6.1-R3** (Ubicuo) `pnpm --filter api test` deberá pasar.
+
+### T6.2 Revisión manual
+
+- **T6.2-R1** (Evento) Cuando el usuario revise la funcionalidad, los criterios de aceptación 1–21 del spec y los 6 escenarios de QA deberán cumplirse.

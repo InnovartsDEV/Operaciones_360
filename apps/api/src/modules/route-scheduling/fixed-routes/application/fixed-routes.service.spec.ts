@@ -136,3 +136,70 @@ describe('FixedRoutesService.update notification', () => {
     expect(changes.sort()).toEqual(['ASIGNACION', 'DESASIGNACION']);
   });
 });
+
+describe('FixedRoutesService.update validity dates', () => {
+  it('persists the new start and end dates', async () => {
+    const update = jest.fn().mockResolvedValue(baseFixedRoute);
+    const service = makeService({ update });
+
+    await service.update('fr-1', 'org-1', {
+      startDate: '2026-11-01',
+      endDate: '2026-12-31',
+    });
+
+    expect(update).toHaveBeenCalledWith(
+      'fr-1',
+      expect.objectContaining({
+        startDate: '2026-11-01',
+        endDate: '2026-12-31',
+      }),
+    );
+  });
+
+  it('clears the validity when the dates are sent as null', async () => {
+    const update = jest.fn().mockResolvedValue(baseFixedRoute);
+    const service = makeService({
+      findById: jest.fn().mockResolvedValue({
+        ...baseFixedRoute,
+        startDate: new Date('2026-01-01T00:00:00.000Z'),
+        endDate: new Date('2026-06-30T00:00:00.000Z'),
+      }),
+      update,
+    });
+
+    await service.update('fr-1', 'org-1', { startDate: null, endDate: null });
+
+    expect(update).toHaveBeenCalledWith(
+      'fr-1',
+      expect.objectContaining({ startDate: null, endDate: null }),
+    );
+  });
+
+  it('leaves the dates untouched when they are not sent', async () => {
+    const update = jest.fn().mockResolvedValue(baseFixedRoute);
+    const service = makeService({ update });
+
+    await service.update('fr-1', 'org-1', { name: 'Otra' });
+
+    expect(update).toHaveBeenCalledWith(
+      'fr-1',
+      expect.objectContaining({ startDate: undefined, endDate: undefined }),
+    );
+  });
+
+  it('rejects an end date before the stored start date', async () => {
+    const update = jest.fn();
+    const service = makeService({
+      findById: jest.fn().mockResolvedValue({
+        ...baseFixedRoute,
+        startDate: new Date('2026-11-01T00:00:00.000Z'),
+      }),
+      update,
+    });
+
+    await expect(
+      service.update('fr-1', 'org-1', { endDate: '2026-10-01' }),
+    ).rejects.toThrow('La fecha de fin no puede ser anterior a la de inicio.');
+    expect(update).not.toHaveBeenCalled();
+  });
+});

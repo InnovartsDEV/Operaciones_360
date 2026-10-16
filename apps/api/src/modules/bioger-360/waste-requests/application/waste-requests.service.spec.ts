@@ -409,7 +409,6 @@ describe('WasteRequestsService scheduling cartera write-through', () => {
           driverName: 'Ana',
           pickupDate: '2026-03-01',
           pickupTime: '08:00',
-          durationMinutes: 60,
         } as never,
         'user-1',
       ),

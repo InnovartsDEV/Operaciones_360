@@ -15,7 +15,6 @@ describe('WasteRequestScheduleSyncAdapter', () => {
       driverName: 'Ana',
       serviceDate,
       pickupTime: '09:30',
-      durationMinutes: 60,
     });
 
     expect(updateMany).toHaveBeenCalledWith({
@@ -25,7 +24,6 @@ describe('WasteRequestScheduleSyncAdapter', () => {
         scheduledDriverName: 'Ana',
         scheduledPickupDate: serviceDate,
         scheduledPickupTime: '09:30',
-        scheduledDurationMinutes: 60,
       },
     });
   });

@@ -29,6 +29,7 @@ function DatePicker({
     onChange,
     placeholder = 'Selecciona una fecha',
     disabled = false,
+    minDate,
     size = 'default',
     className,
     'aria-describedby': ariaDescribedBy,
@@ -39,6 +40,7 @@ function DatePicker({
     onChange: (value: string | null) => void;
     placeholder?: string;
     disabled?: boolean;
+    minDate?: string;
     size?: 'default' | 'lg';
     className?: string;
     'aria-describedby'?: string;
@@ -71,6 +73,7 @@ function DatePicker({
                 <Calendar
                     mode="single"
                     selected={parseDateValue(value)}
+                    disabled={minDate ? { before: parseDateValue(minDate)! } : undefined}
                     onSelect={(date) => {
                         onChange(toDateValue(date));
                         setOpen(false);

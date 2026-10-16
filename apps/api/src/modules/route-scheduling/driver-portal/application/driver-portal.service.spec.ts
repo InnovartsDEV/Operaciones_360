@@ -99,7 +99,6 @@ function makeService(
     driverId: DRIVER.id,
     serviceDate: bogotaToday(new Date()),
     pickupTime: '08:00',
-    durationMinutes: 30,
     driverName: null,
     label: null,
     estimatedLoad: null,

@@ -208,24 +208,21 @@ export function usePlannedRoute(date: string, vehicleId: string | null, enabled:
 export type VehicleAvailabilityParams = {
     date: string;
     pickupTime?: string;
-    durationMinutes?: number;
     estimatedLoad?: number;
 };
 
 export function useVehicleAvailability(vehicleId: string, params: VehicleAvailabilityParams) {
-    const { date, pickupTime, durationMinutes, estimatedLoad } = params;
+    const { date, pickupTime, estimatedLoad } = params;
     return useQuery({
         queryKey: schedulingKeys.vehicleAvailability(
             vehicleId,
             date,
             pickupTime,
-            durationMinutes,
             estimatedLoad,
         ),
         queryFn: () => {
             const qs = [`date=${date}`];
             if (pickupTime) qs.push(`pickupTime=${pickupTime}`);
-            if (durationMinutes) qs.push(`durationMinutes=${durationMinutes}`);
             if (estimatedLoad) qs.push(`estimatedLoad=${estimatedLoad}`);
             return apiClient.get<VehicleAvailability>(
                 `/api/vehicles/${vehicleId}/availability?${qs.join('&')}`,

@@ -385,9 +385,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ...(data.scheduledPickupTime !== undefined
           ? { scheduledPickupTime: data.scheduledPickupTime }
           : {}),
-        ...(data.scheduledDurationMinutes !== undefined
-          ? { scheduledDurationMinutes: data.scheduledDurationMinutes }
-          : {}),
         ...(data.scheduledServiceId !== undefined
           ? { scheduledServiceId: data.scheduledServiceId }
           : {}),

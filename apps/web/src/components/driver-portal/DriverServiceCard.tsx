@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { DriverServiceItem } from '@repo/shared';
 import { Clock, MapPin, Navigation } from 'lucide-react';
-import { formatServiceDate, formatTime, timeWindow } from '../../lib/driver-portal';
+import { formatServiceDate, formatTime } from '../../lib/driver-portal';
 import { cn } from '../../lib/utils';
 import { ServiceOverdueBadge, ServiceStatusBadge, ServiceTimeline } from './ServiceStatus';
 
@@ -20,7 +20,7 @@ export function DriverServiceCard({
     distanceKm?: number | null;
 }) {
     const title = service.clientName ?? service.label ?? 'Servicio';
-    const slot = timeWindow(service.pickupTime, service.durationMinutes);
+    const slot = service.pickupTime;
 
     return (
         <article

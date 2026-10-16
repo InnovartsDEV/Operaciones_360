@@ -27,7 +27,6 @@ import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 
 type ClientsResponse = { items: Client[]; total: number };
 
-const DEFAULT_DURATION_MINUTES = 60;
 const NO_WASTE_TYPES_MESSAGE = 'El cliente no tiene tarifas con tipo de residuo vigentes';
 
 const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: string }[] = [
@@ -46,7 +45,6 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
     const [serviceDate, setServiceDate] = useState('');
     const [wasteTypeSelection, setWasteTypeSelection] = useState<string[]>([]);
     const [pickupTime, setPickupTime] = useState('');
-    const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
     const [driverId, setDriverId] = useState('');
     const [driverName, setDriverName] = useState('');
     const [crew, setCrew] = useState<CrewMemberDraft[]>([]);
@@ -111,7 +109,6 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                 wasteTypeIds,
                 serviceDate,
                 pickupTime,
-                durationMinutes,
                 driverId: driverId || undefined,
                 driverName: driverName.trim() || undefined,
                 label: label.trim() || undefined,
@@ -250,7 +247,7 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                                 : 'Elige primero el cliente y la fecha.'}
                     </p>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="ss-date">Fecha</Label>
                         <DatePicker
@@ -262,19 +259,6 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                     <div className="grid gap-2">
                         <Label htmlFor="ss-time">Hora</Label>
                         <TimePicker id="ss-time" value={pickupTime} onChange={setPickupTime} />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="ss-duration">Duración (min)</Label>
-                        <Input
-                            id="ss-duration"
-                            type="number"
-                            min={15}
-                            max={480}
-                            step={15}
-                            value={durationMinutes}
-                            onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                            required
-                        />
                     </div>
                 </div>
                 <div className="grid gap-2">

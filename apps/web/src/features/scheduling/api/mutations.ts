@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { FixedRoute, ScheduledService, ScheduleServicesPage } from '@repo/shared';
 import { apiClient } from '../../../lib/api-client';
+import { retryTransientErrors } from '../../../lib/retry-policy';
 import { schedulingKeys } from './query-keys';
 import type { ScheduleWeekDay } from './hooks';
 
@@ -95,7 +96,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     };
 
     queryClient.setMutationDefaults(schedulingMutationKeys.excludeService, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ExcludeServiceVariables) =>
             apiClient.post('/api/route-schedule/exclude', {
@@ -121,7 +122,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.cancelService, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: CancelServiceVariables) =>
             apiClient.delete(`/api/scheduled-services/${variables.serviceId}`),
@@ -143,7 +144,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.reassignVehicle, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ReassignVehicleVariables) =>
             apiClient.postWithMeta<ScheduledService[]>('/api/route-schedule/reassign-vehicle', {
@@ -190,7 +191,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.updatePriority, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: UpdatePriorityVariables) =>
             apiClient.patch(`/api/scheduled-services/${variables.serviceId}/priority`, {
@@ -216,7 +217,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.toggleFixedRouteActive, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ToggleFixedRouteActiveVariables) =>
             apiClient.patch<FixedRoute>(`/api/fixed-routes/${variables.id}/active`, {

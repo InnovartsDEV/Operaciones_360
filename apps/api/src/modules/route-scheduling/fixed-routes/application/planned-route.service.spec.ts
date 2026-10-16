@@ -27,7 +27,6 @@ function makeService(
     driverId: null,
     serviceDate: new Date('2026-08-27T00:00:00.000Z'),
     pickupTime: null,
-    durationMinutes: null,
     driverName: null,
     label: null,
     estimatedLoad: null,

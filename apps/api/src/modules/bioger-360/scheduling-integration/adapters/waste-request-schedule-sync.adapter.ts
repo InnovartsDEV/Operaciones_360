@@ -20,7 +20,6 @@ export class WasteRequestScheduleSyncAdapter implements ScheduledServiceChangePo
         scheduledDriverName: change.driverName,
         scheduledPickupDate: change.serviceDate,
         scheduledPickupTime: change.pickupTime,
-        scheduledDurationMinutes: change.durationMinutes,
       },
     });
   }

@@ -23,7 +23,6 @@ function makeService(
     driverId: 'drv-1',
     serviceDate: new Date('2026-09-28T00:00:00.000Z'),
     pickupTime: null,
-    durationMinutes: null,
     driverName: null,
     label: null,
     estimatedLoad: 5,
@@ -167,9 +166,13 @@ function build(
       },
     ]),
   };
+  const routeExclusions = {
+    findRescheduledOrigins: jest.fn().mockResolvedValue(new Map()),
+  };
   const service = new ScheduleServicesService(
     scheduledServices as never,
     fixedRoutes as never,
+    routeExclusions as never,
     routeSchedule as never,
     vehiclesService as never,
     driversService as never,
@@ -190,6 +193,7 @@ function build(
     service,
     scheduledServices,
     fixedRoutes,
+    routeExclusions,
     routeSchedule,
     serviceLocation,
     recurringDemand,
@@ -345,6 +349,36 @@ describe('ScheduleServicesService.list', () => {
     expect(routeSchedule.materializeForDate).toHaveBeenCalledTimes(7);
   });
 
+  it('resolves the rescheduled origin of fixed route rows in one lookup', async () => {
+    const services = [
+      makeService({ id: 'ss-1' }),
+      makeService({ id: 'ss-2', fixedRouteStopId: 'stop-2' }),
+      makeService({
+        id: 'ss-3',
+        sourceType: 'AD_HOC',
+        fixedRouteId: null,
+        fixedRouteStopId: null,
+      }),
+    ];
+    const { service, routeExclusions } = build({ services, total: 3 });
+    routeExclusions.findRescheduledOrigins.mockResolvedValue(
+      new Map([['ss-1', new Date('2026-09-28T00:00:00.000Z')]]),
+    );
+
+    const page = await service.list(ORG, makeQuery());
+
+    expect(routeExclusions.findRescheduledOrigins).toHaveBeenCalledTimes(1);
+    expect(routeExclusions.findRescheduledOrigins).toHaveBeenCalledWith([
+      'ss-1',
+      'ss-2',
+    ]);
+    expect(page.items.map((item) => item.rescheduledFrom)).toEqual([
+      '2026-09-28',
+      null,
+      null,
+    ]);
+  });
+
   it('returns an empty page without looking up catalogs', async () => {
     const { service, fixedRoutes } = build({ services: [], total: 0 });
 
@@ -408,8 +442,20 @@ describe('ScheduleServicesService.detail', () => {
       fixedRouteName: 'Ruta Norte',
       weekdays: ['MON', 'WED'],
       expectedWaste: [],
+      rescheduledFrom: null,
     });
     expect(wasteDetail.findExpectedWaste).not.toHaveBeenCalled();
+  });
+
+  it('reports the original date of a rescheduled fixed route service', async () => {
+    const { service, routeExclusions } = build();
+    routeExclusions.findRescheduledOrigins.mockResolvedValue(
+      new Map([['ss-1', new Date('2026-09-28T00:00:00.000Z')]]),
+    );
+
+    const detail = await service.detail(ORG, 'ss-1');
+
+    expect(detail.rescheduledFrom).toBe('2026-09-28');
   });
 
   it('prefers the stop address over the client address for a fixed route service', async () => {

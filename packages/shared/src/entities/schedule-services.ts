@@ -26,6 +26,7 @@ export type ScheduleServiceRow = ScheduledService & {
     driverDisplayName: string | null;
     fixedRouteName: string | null;
     address: string | null;
+    rescheduledFrom: string | null;
 };
 
 export type ScheduleServicesPage = {
@@ -61,4 +62,5 @@ export type ScheduleServiceDetail = {
     fixedRouteName: string | null;
     weekdays: string[];
     expectedWaste: ScheduleExpectedWaste[];
+    rescheduledFrom: string | null;
 };

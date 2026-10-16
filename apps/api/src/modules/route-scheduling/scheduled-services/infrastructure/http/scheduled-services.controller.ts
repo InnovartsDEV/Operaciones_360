@@ -61,7 +61,6 @@ export class ScheduledServicesController {
         clientId: dto.clientId ?? null,
         serviceDate: dto.serviceDate,
         pickupTime: dto.pickupTime,
-        durationMinutes: dto.durationMinutes,
         driverId: dto.driverId ?? null,
         driverName: dto.driverName ?? null,
         label: dto.label ?? null,

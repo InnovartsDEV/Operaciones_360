@@ -9,7 +9,10 @@ import type { VehicleAvailabilityService } from '../../availability/application/
 import type { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
 import type { DriversService } from '../../fleets/drivers/application/drivers.service';
 import {
+  FixedRouteRescheduleConflictError,
+  ScheduledServiceHasResultError,
   ScheduledServiceLockedError,
+  ScheduledServiceStaleError,
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import type {
@@ -34,7 +37,6 @@ const existingService = {
   driverName: 'Juan',
   serviceDate: new Date('2026-08-27T00:00:00.000Z'),
   pickupTime: '09:00',
-  durationMinutes: 60,
   label: 'Puntual',
   estimatedLoad: 10,
   serviceNumber: 'SVC-1',
@@ -99,7 +101,6 @@ function makeService(overrides: {
     findByDate: jest.fn(),
     findByVehicleAndDate: jest.fn(),
     upsert: jest.fn(),
-    deleteByStopAndDate: jest.fn(),
     findById:
       overrides.findById ??
       jest.fn().mockResolvedValue({
@@ -222,7 +223,6 @@ const baseInput = {
   clientId: 'client-1',
   serviceDate: '2026-08-27',
   pickupTime: '09:00',
-  durationMinutes: 60,
   driverName: 'Juan',
   label: 'RCH-00001',
   estimatedLoad: 10,
@@ -247,7 +247,6 @@ describe('ScheduledServicesService', () => {
         id: 'wr-2',
         label: 'RCH-00002',
         pickupTime: '09:00',
-        durationMinutes: 60,
       }),
     });
 
@@ -274,7 +273,6 @@ describe('ScheduledServicesService', () => {
       clientId: 'client-1',
       serviceDate: new Date('2026-08-27'),
       pickupTime: '09:00',
-      durationMinutes: 60,
       driverId: null,
       driverName: 'Juan',
       label: 'RCH-00001',
@@ -524,7 +522,6 @@ describe('ScheduledServicesService', () => {
       'veh-1',
       '2026-08-27',
       '09:00',
-      60,
       'wr-1',
     );
   });
@@ -939,25 +936,241 @@ describe('ScheduledServicesService', () => {
       expect(updateService).not.toHaveBeenCalled();
     });
 
-    it.each(['serviceDate', 'clientId'] as const)(
-      'rejects %s on fixed route services',
-      async (field) => {
-        const service = makeService({
-          findById: findExisting({
-            sourceType: 'FIXED_ROUTE',
-            externalRequestId: null,
-          }),
+    it('rejects clientId on fixed route services', async () => {
+      const service = makeService({
+        findById: findExisting({
+          sourceType: 'FIXED_ROUTE',
+          externalRequestId: null,
+        }),
+      });
+
+      await expect(
+        service.update('ss-1', 'org-1', { clientId: 'client-2' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    describe('fixed route reschedule', () => {
+      const fixedRoute = {
+        sourceType: 'FIXED_ROUTE',
+        externalRequestId: null,
+        fixedRouteId: 'route-1',
+        fixedRouteStopId: 'stop-1',
+        pickupTime: null,
+      };
+
+      const echoFixedRouteUpdate = (
+        id: string,
+        data: Record<string, unknown>,
+      ) =>
+        Promise.resolve({
+          ...existingService,
+          ...fixedRoute,
+          id,
+          ...Object.fromEntries(
+            Object.entries(data).filter(([, value]) => value !== undefined),
+          ),
+          crew: [],
         });
-        const dto =
-          field === 'serviceDate'
-            ? { serviceDate: '2026-08-28' }
-            : { clientId: 'client-2' };
+
+      beforeEach(() => {
+        jest.useFakeTimers({
+          doNotFake: [
+            'nextTick',
+            'setImmediate',
+            'setTimeout',
+            'setInterval',
+            'queueMicrotask',
+          ],
+        });
+        jest.setSystemTime(new Date('2026-08-26T15:00:00.000Z'));
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('moves the same service and asks the repository to exclude the original day', async () => {
+        const updateService = jest
+          .fn()
+          .mockImplementation(echoFixedRouteUpdate);
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService,
+        });
+
+        await service.update('ss-1', 'org-1', { serviceDate: '2026-08-29' });
+
+        expect(updateService).toHaveBeenCalledWith(
+          'ss-1',
+          expect.objectContaining({
+            serviceDate: new Date('2026-08-29T00:00:00.000Z'),
+          }),
+          {
+            organizationId: 'org-1',
+            fixedRouteStopId: 'stop-1',
+            fromDate: new Date('2026-08-27T00:00:00.000Z'),
+            toDate: new Date('2026-08-29T00:00:00.000Z'),
+            reason: 'Reprogramado al 29/08/2026',
+          },
+        );
+      });
+
+      it('accepts today as the new date', async () => {
+        const updateService = jest.fn().mockResolvedValue({
+          ...existingService,
+          ...fixedRoute,
+          serviceDate: new Date('2026-08-26T00:00:00.000Z'),
+        });
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService,
+        });
+
+        await service.update('ss-1', 'org-1', { serviceDate: '2026-08-26' });
+
+        expect(updateService).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([
+        ['a past date', '2026-08-25'],
+        ['the current date', '2026-08-27'],
+      ])('rejects %s without saving', async (_label, serviceDate) => {
+        const updateService = jest.fn();
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService,
+        });
 
         await expect(
-          service.update('ss-1', 'org-1', dto),
+          service.update('ss-1', 'org-1', { serviceDate }),
         ).rejects.toBeInstanceOf(BadRequestException);
-      },
-    );
+        expect(updateService).not.toHaveBeenCalled();
+      });
+
+      it('maps a clash with the route to ConflictException naming the date', async () => {
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService: jest
+            .fn()
+            .mockRejectedValue(new FixedRouteRescheduleConflictError()),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { serviceDate: '2026-08-31' }),
+        ).rejects.toThrow(
+          'La ruta ya atiende a este cliente el 31/08/2026. Exclúyelo primero para mover este servicio.',
+        );
+      });
+
+      it('maps a stale service to ConflictException asking to reload', async () => {
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService: jest
+            .fn()
+            .mockRejectedValue(new ScheduledServiceStaleError()),
+        });
+
+        const promise = service.update('ss-1', 'org-1', {
+          serviceDate: '2026-08-31',
+        });
+
+        await expect(promise).rejects.toBeInstanceOf(ConflictException);
+        await expect(promise).rejects.toThrow(
+          'El servicio cambió mientras lo editabas. Recarga e intenta de nuevo.',
+        );
+      });
+
+      it('maps a service that already has a result to ConflictException', async () => {
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService: jest
+            .fn()
+            .mockRejectedValue(new ScheduledServiceHasResultError()),
+        });
+
+        const promise = service.update('ss-1', 'org-1', {
+          serviceDate: '2026-08-31',
+        });
+
+        await expect(promise).rejects.toBeInstanceOf(ConflictException);
+        await expect(promise).rejects.toThrow(
+          'No se puede mover un servicio que ya tiene la recolección registrada.',
+        );
+      });
+
+      it('rejects a vehicle time clash on the new date without saving', async () => {
+        const updateService = jest.fn();
+        const findTimeConflict = jest.fn().mockResolvedValue({
+          id: 'ss-2',
+          label: 'Otro',
+          pickupTime: '10:00',
+        });
+        const service = makeService({
+          findById: findExisting({
+            ...fixedRoute,
+            pickupTime: '10:00',
+          }),
+          updateService,
+          findTimeConflict,
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { serviceDate: '2026-08-29' }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(findTimeConflict).toHaveBeenCalledWith(
+          'org-1',
+          'veh-1',
+          '2026-08-29',
+          '10:00',
+          undefined,
+          'ss-1',
+        );
+        expect(updateService).not.toHaveBeenCalled();
+      });
+
+      it('notifies the modification with the new date', async () => {
+        const notify = jest.fn().mockResolvedValue({
+          notified: 1,
+          failed: 0,
+          skipped: [],
+          recipients: [],
+        });
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService: jest.fn().mockImplementation(echoFixedRouteUpdate),
+          notify,
+          findActiveByVehicleId: jest
+            .fn()
+            .mockResolvedValue([{ driverId: 'drv-1' }]),
+        });
+
+        await service.update('ss-1', 'org-1', { serviceDate: '2026-08-29' });
+
+        expect(notifyCalls(notify)[0][2]).toMatchObject({
+          change: 'MODIFICACION',
+          serviceDate: new Date('2026-08-29T00:00:00.000Z'),
+        });
+      });
+
+      it('does not reschedule when the date is not sent', async () => {
+        const updateService = jest.fn().mockResolvedValue({
+          ...existingService,
+          ...fixedRoute,
+        });
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService,
+        });
+
+        await service.update('ss-1', 'org-1', { label: 'Otro' });
+
+        expect(updateService).toHaveBeenCalledWith(
+          'ss-1',
+          expect.anything(),
+          undefined,
+        );
+      });
+    });
 
     it.each([
       { clientId: 'client-2' },
@@ -998,17 +1211,25 @@ describe('ScheduledServicesService', () => {
           label: 'Otro',
           estimatedLoad: 5,
         }),
+        undefined,
       );
     });
 
-    it('rejects a pickup time without duration', async () => {
+    it('names the clashing pickup time in the conflict message', async () => {
       const service = makeService({
-        findById: findExisting({ pickupTime: null, durationMinutes: null }),
+        findById: findExisting(),
+        findTimeConflict: jest.fn().mockResolvedValue({
+          id: 'ss-2',
+          label: 'Otro',
+          pickupTime: '10:00',
+        }),
       });
 
       await expect(
         service.update('ss-1', 'org-1', { pickupTime: '10:00' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toThrow(
+        'El vehículo ya tiene la recolección Otro programada a las 10:00. Elige otra hora o vehículo.',
+      );
     });
 
     it('excludes the service itself when checking time conflicts', async () => {
@@ -1025,7 +1246,6 @@ describe('ScheduledServicesService', () => {
         'veh-1',
         '2026-08-27',
         '10:00',
-        60,
         undefined,
         'ss-1',
       );
@@ -1040,7 +1260,6 @@ describe('ScheduledServicesService', () => {
           id: 'ss-2',
           label: 'Otro',
           pickupTime: '10:00',
-          durationMinutes: 30,
         }),
       });
 
@@ -1277,6 +1496,7 @@ describe('ScheduledServicesService', () => {
         expect(updateService).toHaveBeenCalledWith(
           'ss-1',
           expect.objectContaining({ wasteTypeIds: ['wt-2'] }),
+          undefined,
         );
       });
 

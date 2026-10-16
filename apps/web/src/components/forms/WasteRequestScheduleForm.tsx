@@ -33,8 +33,6 @@ import {
 } from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
-const DEFAULT_DURATION_MINUTES = 60;
-
 function toISODate(value: string): string {
     return value.slice(0, 10);
 }
@@ -42,12 +40,6 @@ function toISODate(value: string): string {
 function todayISODate(): string {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
-function addMinutesToTime(hhmm: string, minutes: number): string {
-    const [h, m] = hhmm.split(':').map(Number);
-    const total = (h * 60 + m + minutes) % (24 * 60);
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
 export function WasteRequestScheduleForm({
@@ -69,7 +61,6 @@ export function WasteRequestScheduleForm({
     const requestedDateIsPast = !!requestedDate && requestedDate < today;
     const [pickupDate, setPickupDate] = useState(requestedDate);
     const [pickupTime, setPickupTime] = useState('');
-    const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
     const [notificationEmail, setNotificationEmail] = useState('');
 
     const { data: activeVehicles } = useActiveVehicles();
@@ -97,11 +88,10 @@ export function WasteRequestScheduleForm({
             vehicleId,
             pickupDate,
             pickupTime,
-            durationMinutes,
         ],
         queryFn: () =>
             apiClient.get<VehicleAvailability>(
-                `/api/waste-requests/${wasteRequest.id}/vehicle-availability?vehicleId=${vehicleId}&date=${pickupDate}&pickupTime=${pickupTime}&durationMinutes=${durationMinutes}`,
+                `/api/waste-requests/${wasteRequest.id}/vehicle-availability?vehicleId=${vehicleId}&date=${pickupDate}&pickupTime=${pickupTime}`,
             ),
         enabled: !!vehicleId && !!pickupDate && !!pickupTime,
     });
@@ -141,7 +131,6 @@ export function WasteRequestScheduleForm({
                 driverName: driverName.trim(),
                 pickupDate,
                 pickupTime,
-                durationMinutes,
                 notificationEmail: notificationEmail.trim() || undefined,
             };
             return apiClient.patchWithMeta<WasteRequest>(
@@ -246,7 +235,7 @@ export function WasteRequestScheduleForm({
                         />
                     )}
                 </div>
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="wr-schedule-date">Fecha</Label>
                         <Input
@@ -265,19 +254,6 @@ export function WasteRequestScheduleForm({
                             type="time"
                             value={pickupTime}
                             onChange={(e) => setPickupTime(e.target.value)}
-                            required
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="wr-schedule-duration">Duración (min)</Label>
-                        <Input
-                            id="wr-schedule-duration"
-                            type="number"
-                            min={15}
-                            max={480}
-                            step={15}
-                            value={durationMinutes}
-                            onChange={(e) => setDurationMinutes(Number(e.target.value))}
                             required
                         />
                     </div>
@@ -343,10 +319,8 @@ export function WasteRequestScheduleForm({
                             <Alert variant="destructive">
                                 <AlertTriangle />
                                 <AlertDescription>
-                                    Choque de horario: el vehículo ya tiene {timeConflict.label} de{' '}
-                                    {timeConflict.pickupTime} a{' '}
-                                    {addMinutesToTime(timeConflict.pickupTime, timeConflict.durationMinutes)}.
-                                    Elige otra hora o vehículo.
+                                    Choque de horario: el vehículo ya tiene {timeConflict.label} a las{' '}
+                                    {timeConflict.pickupTime}. Elige otra hora o vehículo.
                                 </AlertDescription>
                             </Alert>
                         )}

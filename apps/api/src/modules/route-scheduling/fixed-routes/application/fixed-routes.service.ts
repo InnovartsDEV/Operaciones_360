@@ -184,6 +184,7 @@ export class FixedRoutesService {
     if (dto.zoneId) {
       await this.assertZoneOwned(organizationId, dto.zoneId);
     }
+    this.assertValidityRange(before, dto);
 
     let fixedRoute = await this.fixedRouteRepository.update(id, {
       vehicleId: dto.vehicleId,
@@ -192,6 +193,8 @@ export class FixedRoutesService {
       zoneId: dto.zoneId,
       name: dto.name,
       weekdays: dto.weekdays,
+      startDate: dto.startDate,
+      endDate: dto.endDate,
     });
 
     if (dto.stops) {
@@ -211,6 +214,22 @@ export class FixedRoutesService {
     );
 
     return { fixedRoute, notification };
+  }
+
+  private assertValidityRange(before: FixedRoute, dto: UpdateFixedRoute) {
+    const startDate =
+      dto.startDate !== undefined
+        ? dto.startDate
+        : (before.startDate?.toISOString().slice(0, 10) ?? null);
+    const endDate =
+      dto.endDate !== undefined
+        ? dto.endDate
+        : (before.endDate?.toISOString().slice(0, 10) ?? null);
+    if (startDate && endDate && endDate < startDate) {
+      throw new BadRequestException(
+        'La fecha de fin no puede ser anterior a la de inicio.',
+      );
+    }
   }
 
   private async notifyUpdate(

@@ -112,7 +112,6 @@ export type ScheduledService = {
     driverId: string | null;
     serviceDate: string;
     pickupTime: string | null;
-    durationMinutes: number | null;
     driverName: string | null;
     label: string | null;
     estimatedLoad: number | null;

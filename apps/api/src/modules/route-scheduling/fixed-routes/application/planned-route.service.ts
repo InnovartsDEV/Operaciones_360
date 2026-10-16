@@ -179,7 +179,6 @@ export class PlannedRouteService {
       label: candidate.service.label,
       serviceNumber: candidate.service.serviceNumber,
       pickupTime: candidate.service.pickupTime,
-      durationMinutes: candidate.service.durationMinutes,
       estimatedLoad: candidate.service.estimatedLoad,
       address: candidate.located!.address,
       lat: candidate.located!.lat,

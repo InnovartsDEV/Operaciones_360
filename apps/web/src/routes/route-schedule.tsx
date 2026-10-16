@@ -44,6 +44,7 @@ import {
     ServiceTypeBadge,
     WasteTypeChips,
     ScheduleOverdueBadge,
+    RescheduledBadge,
     STATUS_BADGE_CLASS,
     STATUS_LABEL,
     STATUS_OPTIONS,
@@ -418,6 +419,7 @@ function RouteSchedulePage() {
                             {STATUS_LABEL[row.original.status]}
                         </Badge>
                         <ScheduleOverdueBadge service={row.original} />
+                        <RescheduledBadge from={row.original.rescheduledFrom} />
                         {(row.original.priority === 'ALTA' || row.original.priority === 'URGENTE') && (
                             <Badge
                                 variant="outline"

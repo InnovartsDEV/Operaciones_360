@@ -34,7 +34,6 @@ export interface ScheduledService {
   driverId: string | null;
   serviceDate: Date;
   pickupTime: string | null;
-  durationMinutes: number | null;
   driverName: string | null;
   label: string | null;
   estimatedLoad: number | null;
@@ -59,5 +58,6 @@ export interface RouteExclusion {
   fixedRouteStopId: string;
   date: Date;
   reason: string | null;
+  rescheduledServiceId: string | null;
   createdAt: Date;
 }

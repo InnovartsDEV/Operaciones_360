@@ -45,7 +45,6 @@ function makeScheduledService(
     driverId: 'drv-1',
     serviceDate: TODAY,
     pickupTime: '08:00',
-    durationMinutes: 60,
     driverName: null,
     label: null,
     estimatedLoad: 10,

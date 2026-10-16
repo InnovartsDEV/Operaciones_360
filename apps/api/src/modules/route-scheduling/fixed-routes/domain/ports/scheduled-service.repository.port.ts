@@ -1,4 +1,12 @@
+import {
+  SCHEDULED_SERVICE_ALREADY_EXCLUDED_MESSAGE,
+  SCHEDULED_SERVICE_EXCLUDE_HAS_COLLECTION_MESSAGE,
+  SCHEDULED_SERVICE_HAS_RESULT_MESSAGE,
+  SCHEDULED_SERVICE_LOCKED_MESSAGE,
+  SCHEDULED_SERVICE_STALE_MESSAGE,
+} from '@repo/shared';
 import type {
+  RouteExclusion,
   ScheduledService,
   ScheduledServicePriority,
   ScheduledServiceSource,
@@ -53,7 +61,6 @@ export interface AdHocScheduledServiceToUpsert {
   clientId: string | null;
   serviceDate: Date;
   pickupTime: string;
-  durationMinutes: number;
   driverId: string | null;
   driverName: string | null;
   label: string | null;
@@ -70,7 +77,6 @@ export interface ScheduledServiceUpdateData {
   clientId?: string | null;
   serviceDate?: Date;
   pickupTime?: string | null;
-  durationMinutes?: number | null;
   driverId?: string | null;
   driverName?: string | null;
   label?: string | null;
@@ -78,6 +84,21 @@ export interface ScheduledServiceUpdateData {
   notificationEmail?: string | null;
   crew?: CrewMemberInput[];
   wasteTypeIds?: string[];
+}
+
+export interface FixedRouteReschedule {
+  organizationId: string;
+  fixedRouteStopId: string;
+  fromDate: Date;
+  toDate: Date;
+  reason: string;
+}
+
+export interface ExcludeStopOnDateInput {
+  organizationId: string;
+  fixedRouteStopId: string;
+  date: Date;
+  reason?: string | null;
 }
 
 export interface ScheduledServicePageFilter {
@@ -110,9 +131,37 @@ export interface ScheduleSummaryRow {
 
 export class ScheduledServiceLockedError extends Error {
   constructor() {
-    super(
-      'El servicio ya tiene la recolección registrada y no se puede modificar ni eliminar.',
-    );
+    super(SCHEDULED_SERVICE_LOCKED_MESSAGE);
+  }
+}
+
+export class ScheduledServiceStaleError extends Error {
+  constructor() {
+    super(SCHEDULED_SERVICE_STALE_MESSAGE);
+  }
+}
+
+export class ScheduledServiceHasResultError extends Error {
+  constructor() {
+    super(SCHEDULED_SERVICE_HAS_RESULT_MESSAGE);
+  }
+}
+
+export class FixedRouteRescheduleConflictError extends Error {
+  constructor() {
+    super('La ruta ya atiende a este cliente en la fecha elegida.');
+  }
+}
+
+export class ScheduledServiceHasCollectionError extends Error {
+  constructor() {
+    super(SCHEDULED_SERVICE_EXCLUDE_HAS_COLLECTION_MESSAGE);
+  }
+}
+
+export class RouteStopAlreadyExcludedError extends Error {
+  constructor() {
+    super(SCHEDULED_SERVICE_ALREADY_EXCLUDED_MESSAGE);
   }
 }
 
@@ -133,11 +182,7 @@ export interface ScheduledServiceRepositoryPort {
     date: Date,
   ): Promise<ScheduledService[]>;
   upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService>;
-  deleteByStopAndDate(fixedRouteStopId: string, date: Date): Promise<void>;
-  hasCompletedForStopAndDate(
-    fixedRouteStopId: string,
-    date: Date,
-  ): Promise<boolean>;
+  excludeStopOnDate(input: ExcludeStopOnDateInput): Promise<RouteExclusion>;
   upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService>;
   deleteByExternalRequestId(externalRequestId: string): Promise<void>;
   findByExternalRequestId(
@@ -190,5 +235,6 @@ export interface ScheduledServiceRepositoryPort {
   updateService(
     id: string,
     data: ScheduledServiceUpdateData,
+    reschedule?: FixedRouteReschedule,
   ): Promise<ScheduledService>;
 }

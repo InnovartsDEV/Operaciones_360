@@ -32,8 +32,7 @@ export type ScheduleRowLike = Pick<
     | 'serviceNumber'
     | 'vehiclePlate'
     | 'driverDisplayName'
-> &
-    Partial<Pick<ScheduleServiceRow, 'durationMinutes'>>;
+>;
 
 export function normalizeScheduleSearch(value: string): string {
     return value

@@ -999,7 +999,6 @@ export class WasteRequestsService {
         clientId: wasteRequest.clientId,
         serviceDate: dto.pickupDate,
         pickupTime: dto.pickupTime,
-        durationMinutes: dto.durationMinutes,
         driverId: dto.driverId ?? null,
         driverName,
         label: wasteRequest.folio,
@@ -1024,7 +1023,6 @@ export class WasteRequestsService {
       scheduledDriverName: driverName,
       scheduledPickupDate: parseDateOnly(dto.pickupDate),
       scheduledPickupTime: dto.pickupTime,
-      scheduledDurationMinutes: dto.durationMinutes,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
@@ -1038,7 +1036,6 @@ export class WasteRequestsService {
     vehicleId: string,
     date: string,
     pickupTime?: string,
-    durationMinutes?: number,
   ): Promise<VehicleAvailability> {
     const wasteRequest = await this.findOne(id, organizationId);
     const estimatedNewLoad = await this.resolveEstimatedLoad(
@@ -1053,7 +1050,6 @@ export class WasteRequestsService {
       estimatedNewLoad,
       excludeRequestId: id,
       pickupTime,
-      durationMinutes,
     });
   }
 

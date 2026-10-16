@@ -9,9 +9,30 @@ import {
 } from '@nestjs/common';
 import {
   isScheduledServiceCompleted,
+  SCHEDULED_SERVICE_CLIENT_REQUIRED_FOR_WASTE_TYPES_MESSAGE,
+  SCHEDULED_SERVICE_FIXED_ROUTE_CLIENT_LOCKED_MESSAGE,
+  SCHEDULED_SERVICE_FIXED_ROUTE_NO_WASTE_TYPES_MESSAGE,
+  SCHEDULED_SERVICE_HAS_RESULT_MESSAGE,
+  SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE,
+  SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE,
+  SCHEDULED_SERVICE_NOT_EDITABLE_MESSAGE,
+  SCHEDULED_SERVICE_REQUEST_FIELDS_LOCKED_MESSAGE,
+  SCHEDULED_SERVICE_REQUEST_WASTE_TYPES_LOCKED_MESSAGE,
+  SCHEDULED_SERVICE_RESCHEDULE_NO_STOP_MESSAGE,
+  SCHEDULED_SERVICE_RESCHEDULE_PAST_DATE_MESSAGE,
+  SCHEDULED_SERVICE_RESCHEDULE_SAME_DATE_MESSAGE,
+  SCHEDULED_SERVICE_STALE_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_NOT_ALLOWED_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_OUTDATED_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+  scheduledServiceRescheduleReason,
+  scheduledServiceRouteConflictMessage,
+  scheduledServiceTimeConflictMessage,
   type AssignmentNotificationSummary,
   type ScheduledServiceStatus,
   type UpdateScheduledService,
+  type VehicleTimeConflict,
 } from '@repo/shared';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
@@ -19,7 +40,6 @@ import { VehicleAvailabilityService } from '../../availability/application/vehic
 import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
 import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity';
-import { addMinutesToTime } from '../../domain/time-window';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
 import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
 import {
@@ -30,10 +50,15 @@ import {
   type AssignmentRecipient,
 } from '../../notifications/domain/recipients';
 import {
+  FixedRouteRescheduleConflictError,
   SCHEDULED_SERVICE_REPOSITORY,
+  ScheduledServiceHasResultError,
   ScheduledServiceLockedError,
+  ScheduledServiceStaleError,
+  type FixedRouteReschedule,
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
   SCHEDULED_SERVICE_CHANGE_PORT,
@@ -80,6 +105,18 @@ const DRIVER_OPERATED_STATUSES: ScheduledServiceStatus[] = [
   'RECOLECTANDO',
 ];
 
+function timeConflictMessage(conflict: VehicleTimeConflict): string {
+  return scheduledServiceTimeConflictMessage(
+    conflict.label,
+    conflict.pickupTime,
+  );
+}
+
+function formatServiceDay(date: Date): string {
+  const [year, month, day] = date.toISOString().slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+}
+
 export type ScheduleAdHocInput = {
   organizationId: string;
   externalRequestId: string;
@@ -87,7 +124,6 @@ export type ScheduleAdHocInput = {
   clientId: string | null;
   serviceDate: string;
   pickupTime: string;
-  durationMinutes: number;
   driverId?: string | null;
   driverName: string | null;
   label: string | null;
@@ -135,9 +171,7 @@ export class ScheduledServicesService {
         input.organizationId,
       );
     } catch {
-      throw new BadRequestException(
-        'Vehículo no válido para esta organización.',
-      );
+      throw new BadRequestException(SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE);
     }
 
     if (isNativeExternalRequestId(input.externalRequestId)) {
@@ -157,9 +191,7 @@ export class ScheduledServicesService {
           input.organizationId,
         );
       } catch {
-        throw new BadRequestException(
-          'Conductor no válido para esta organización.',
-        );
+        throw new BadRequestException(SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE);
       }
     }
 
@@ -185,13 +217,10 @@ export class ScheduledServicesService {
       input.vehicleId,
       input.serviceDate,
       input.pickupTime,
-      input.durationMinutes,
       input.externalRequestId,
     );
     if (conflict) {
-      throw new ConflictException(
-        `El vehículo ya tiene la recolección ${conflict.label} programada de ${conflict.pickupTime} a ${addMinutesToTime(conflict.pickupTime, conflict.durationMinutes)}. Elige otra hora o vehículo.`,
-      );
+      throw new ConflictException(timeConflictMessage(conflict));
     }
 
     let service: ScheduledService;
@@ -202,7 +231,6 @@ export class ScheduledServicesService {
         clientId: input.clientId,
         serviceDate: parseServiceDate(input.serviceDate),
         pickupTime: input.pickupTime,
-        durationMinutes: input.durationMinutes,
         driverId: input.driverId ?? assignedDriver?.id ?? namedDriverId,
         driverName: input.driverName ?? assignedDriver?.name ?? null,
         label: input.label,
@@ -246,9 +274,7 @@ export class ScheduledServicesService {
       throw new NotFoundException('Servicio no encontrado.');
     }
     if (!EDITABLE_STATUSES.includes(existing.status)) {
-      throw new ConflictException(
-        'Solo se pueden editar servicios programados o confirmados.',
-      );
+      throw new ConflictException(SCHEDULED_SERVICE_NOT_EDITABLE_MESSAGE);
     }
 
     const isFixedRoute = existing.sourceType === 'FIXED_ROUTE';
@@ -256,12 +282,9 @@ export class ScheduledServicesService {
       existing.sourceType === 'AD_HOC' &&
       !!existing.externalRequestId &&
       !isNativeExternalRequestId(existing.externalRequestId);
-    if (
-      isFixedRoute &&
-      (dto.serviceDate !== undefined || dto.clientId !== undefined)
-    ) {
+    if (isFixedRoute && dto.clientId !== undefined) {
       throw new BadRequestException(
-        'La fecha y el cliente no se pueden editar en servicios de ruta fija.',
+        SCHEDULED_SERVICE_FIXED_ROUTE_CLIENT_LOCKED_MESSAGE,
       );
     }
     if (
@@ -271,15 +294,15 @@ export class ScheduledServicesService {
         dto.estimatedLoad !== undefined)
     ) {
       throw new BadRequestException(
-        'El cliente, la etiqueta y la carga provienen de la solicitud y no se pueden editar.',
+        SCHEDULED_SERVICE_REQUEST_FIELDS_LOCKED_MESSAGE,
       );
     }
 
     if (dto.wasteTypeIds !== undefined && (isRequestLinked || isFixedRoute)) {
       throw new BadRequestException(
         isFixedRoute
-          ? 'Los servicios de ruta fija no admiten tipos de residuo.'
-          : 'Los tipos de residuo provienen de la solicitud y no se pueden editar.',
+          ? SCHEDULED_SERVICE_FIXED_ROUTE_NO_WASTE_TYPES_MESSAGE
+          : SCHEDULED_SERVICE_REQUEST_WASTE_TYPES_LOCKED_MESSAGE,
       );
     }
 
@@ -289,31 +312,22 @@ export class ScheduledServicesService {
     try {
       vehicle = await this.vehiclesService.findOne(vehicleId, organizationId);
     } catch {
-      throw new BadRequestException(
-        'Vehículo no válido para esta organización.',
-      );
+      throw new BadRequestException(SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE);
     }
 
     const pickupTime =
       dto.pickupTime !== undefined ? dto.pickupTime : existing.pickupTime;
-    const durationMinutes =
-      dto.durationMinutes !== undefined
-        ? dto.durationMinutes
-        : existing.durationMinutes;
-    if ((pickupTime === null) !== (durationMinutes === null)) {
-      throw new BadRequestException(
-        'La hora y la duración deben definirse juntas.',
-      );
-    }
     const serviceDate = dto.serviceDate
       ? parseServiceDate(dto.serviceDate)
       : existing.serviceDate;
     const dateKey = serviceDate.toISOString().slice(0, 10);
     const dateChanged =
       dateKey !== existing.serviceDate.toISOString().slice(0, 10);
-    const timeChanged =
-      pickupTime !== existing.pickupTime ||
-      durationMinutes !== existing.durationMinutes;
+    const timeChanged = pickupTime !== existing.pickupTime;
+    const reschedule =
+      isFixedRoute && dto.serviceDate !== undefined
+        ? this.buildFixedRouteReschedule(existing, serviceDate, dateChanged)
+        : undefined;
 
     const clientId =
       dto.clientId !== undefined ? dto.clientId : existing.clientId;
@@ -339,7 +353,7 @@ export class ScheduledServicesService {
         );
         if (!stillValid) {
           throw new BadRequestException(
-            'Los tipos de residuo ya no son válidos para el cliente o la fecha. Vuelve a elegirlos.',
+            SCHEDULED_SERVICE_WASTE_TYPES_OUTDATED_MESSAGE,
           );
         }
       }
@@ -359,7 +373,7 @@ export class ScheduledServicesService {
           );
         } catch {
           throw new BadRequestException(
-            'Conductor no válido para esta organización.',
+            SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE,
           );
         }
         driverId = driver.id;
@@ -389,14 +403,11 @@ export class ScheduledServicesService {
         vehicleId,
         dateKey,
         pickupTime ?? undefined,
-        durationMinutes ?? undefined,
         undefined,
         id,
       );
       if (conflict) {
-        throw new ConflictException(
-          `El vehículo ya tiene la recolección ${conflict.label} programada de ${conflict.pickupTime} a ${addMinutesToTime(conflict.pickupTime, conflict.durationMinutes)}. Elige otra hora o vehículo.`,
-        );
+        throw new ConflictException(timeConflictMessage(conflict));
       }
     }
 
@@ -408,24 +419,36 @@ export class ScheduledServicesService {
 
     let service: ScheduledService;
     try {
-      service = await this.scheduledServiceRepository.updateService(id, {
-        vehicleId,
-        serviceDate,
-        pickupTime,
-        durationMinutes,
-        driverId,
-        driverName,
-        clientId: dto.clientId,
-        label: dto.label,
-        estimatedLoad: dto.estimatedLoad,
-        notificationEmail: dto.notificationEmail,
-        crew: dto.crew,
-        wasteTypeIds: dto.wasteTypeIds,
-      });
+      service = await this.scheduledServiceRepository.updateService(
+        id,
+        {
+          vehicleId,
+          serviceDate,
+          pickupTime,
+          driverId,
+          driverName,
+          clientId: dto.clientId,
+          label: dto.label,
+          estimatedLoad: dto.estimatedLoad,
+          notificationEmail: dto.notificationEmail,
+          crew: dto.crew,
+          wasteTypeIds: dto.wasteTypeIds,
+        },
+        reschedule,
+      );
     } catch (error) {
       if (error instanceof ScheduledServiceLockedError) {
+        throw new ConflictException(SCHEDULED_SERVICE_NOT_EDITABLE_MESSAGE);
+      }
+      if (error instanceof ScheduledServiceStaleError) {
+        throw new ConflictException(SCHEDULED_SERVICE_STALE_MESSAGE);
+      }
+      if (error instanceof ScheduledServiceHasResultError) {
+        throw new ConflictException(SCHEDULED_SERVICE_HAS_RESULT_MESSAGE);
+      }
+      if (error instanceof FixedRouteRescheduleConflictError) {
         throw new ConflictException(
-          'Solo se pueden editar servicios programados o confirmados.',
+          scheduledServiceRouteConflictMessage(formatServiceDay(serviceDate)),
         );
       }
       throw error;
@@ -449,6 +472,35 @@ export class ScheduledServicesService {
     return { service, notification };
   }
 
+  private buildFixedRouteReschedule(
+    existing: ScheduledService,
+    serviceDate: Date,
+    dateChanged: boolean,
+  ): FixedRouteReschedule {
+    if (!dateChanged) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_RESCHEDULE_SAME_DATE_MESSAGE,
+      );
+    }
+    if (serviceDate.getTime() < bogotaTodayDate().getTime()) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_RESCHEDULE_PAST_DATE_MESSAGE,
+      );
+    }
+    if (!existing.fixedRouteStopId) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_RESCHEDULE_NO_STOP_MESSAGE,
+      );
+    }
+    return {
+      organizationId: existing.organizationId,
+      fixedRouteStopId: existing.fixedRouteStopId,
+      fromDate: existing.serviceDate,
+      toDate: serviceDate,
+      reason: scheduledServiceRescheduleReason(formatServiceDay(serviceDate)),
+    };
+  }
+
   findClientWasteTypes(
     organizationId: string,
     clientId: string,
@@ -468,13 +520,19 @@ export class ScheduledServicesService {
     wasteTypeIds: string[],
   ): Promise<void> {
     if (!clientId) {
-      throw new BadRequestException('Se requiere cliente para elegir residuo.');
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_CLIENT_REQUIRED_FOR_WASTE_TYPES_MESSAGE,
+      );
     }
     if (wasteTypeIds.length === 0) {
-      throw new BadRequestException('Selecciona al menos un tipo de residuo.');
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+      );
     }
     if (new Set(wasteTypeIds).size !== wasteTypeIds.length) {
-      throw new BadRequestException('Hay tipos de residuo duplicados.');
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+      );
     }
     const allowed = new Set(
       (
@@ -487,7 +545,7 @@ export class ScheduledServicesService {
     );
     if (wasteTypeIds.some((id) => !allowed.has(id))) {
       throw new BadRequestException(
-        'Alguno de los tipos de residuo no pertenece al cliente para la fecha del servicio.',
+        SCHEDULED_SERVICE_WASTE_TYPES_NOT_ALLOWED_MESSAGE,
       );
     }
   }
@@ -521,7 +579,6 @@ export class ScheduledServicesService {
         driverName: service.driverName,
         serviceDate: service.serviceDate,
         pickupTime: service.pickupTime,
-        durationMinutes: service.durationMinutes,
       });
     } catch (error) {
       this.logger.error(

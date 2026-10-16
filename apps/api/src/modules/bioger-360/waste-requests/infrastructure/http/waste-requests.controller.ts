@@ -307,7 +307,6 @@ export class WasteRequestsController {
     @Query('vehicleId') vehicleId: string,
     @Query('date') date: string,
     @Query('pickupTime') pickupTime?: string,
-    @Query('durationMinutes') durationMinutes?: string,
   ) {
     return this.wasteRequestsService.checkVehicleAvailability(
       id,
@@ -315,7 +314,6 @@ export class WasteRequestsController {
       vehicleId,
       date,
       pickupTime,
-      durationMinutes ? Number(durationMinutes) : undefined,
     );
   }
 

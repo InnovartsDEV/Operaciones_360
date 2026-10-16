@@ -14,6 +14,7 @@ import type {
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
+  RouteExclusion,
   ScheduledService,
   ScheduledServicePriority,
   ScheduledServiceStatus,
@@ -22,16 +23,25 @@ import {
   AdHocScheduledServiceToUpsert,
   CompleteWithResultInput,
   DriverServiceScope,
+  ExcludeStopOnDateInput,
+  FixedRouteReschedule,
+  FixedRouteRescheduleConflictError,
+  RouteStopAlreadyExcludedError,
+  ScheduledServiceHasCollectionError,
+  ScheduledServiceHasResultError,
   ScheduledServiceLockedError,
   ScheduledServicePage,
   ScheduledServicePageFilter,
   ScheduledServiceRepositoryPort,
+  ScheduledServiceStaleError,
   ScheduledServiceToUpsert,
   ScheduledServiceUpdateData,
   ScheduleSummaryRow,
 } from '../../domain/ports/scheduled-service.repository.port';
 import { upsertResultInTx } from './prisma-scheduled-service-result.repository';
 import { ScheduledServiceNumberService } from '../../application/scheduled-service-number.service';
+import { isUniqueViolation } from '../../../domain/unique-violation';
+import { routeServesStopOn } from './fixed-route-active.where';
 
 const STAGE_TIMESTAMP: Partial<
   Record<ScheduledServiceStatus, 'confirmedAt' | 'startedAt' | 'arrivedAt'>
@@ -149,6 +159,73 @@ async function replaceWasteTypes(
   }
 }
 
+async function lockAndVerifyForReschedule(
+  tx: Prisma.TransactionClient,
+  serviceId: string,
+  reschedule: FixedRouteReschedule,
+): Promise<void> {
+  const rows = await tx.$queryRaw<{ service_date: Date; status: string }[]>(
+    Prisma.sql`SELECT service_date, status::text AS status FROM scheduled_services WHERE id = ${serviceId}::uuid FOR UPDATE`,
+  );
+  const current = rows[0];
+  if (
+    !current ||
+    current.service_date.getTime() !== reschedule.fromDate.getTime()
+  ) {
+    throw new ScheduledServiceStaleError();
+  }
+  if (!EDITABLE_STATUSES.includes(current.status as ScheduledServiceStatus)) {
+    throw new ScheduledServiceLockedError();
+  }
+  const results = await tx.scheduledServiceResult.count({
+    where: { scheduledServiceId: serviceId },
+  });
+  if (results > 0) throw new ScheduledServiceHasResultError();
+}
+
+async function applyFixedRouteReschedule(
+  tx: Prisma.TransactionClient,
+  serviceId: string,
+  reschedule: FixedRouteReschedule,
+): Promise<void> {
+  const { organizationId, fixedRouteStopId, fromDate, toDate, reason } =
+    reschedule;
+  const occupied = await tx.scheduledService.count({
+    where: { fixedRouteStopId, serviceDate: toDate, id: { not: serviceId } },
+  });
+  if (occupied > 0) throw new FixedRouteRescheduleConflictError();
+
+  const targetExclusion = await tx.routeExclusion.findUnique({
+    where: { fixedRouteStopId_date: { fixedRouteStopId, date: toDate } },
+  });
+  if (targetExclusion?.rescheduledServiceId === serviceId) {
+    await tx.routeExclusion.delete({ where: { id: targetExclusion.id } });
+  } else if (
+    !targetExclusion &&
+    (await routeServesStopOn(tx, organizationId, fixedRouteStopId, toDate))
+  ) {
+    throw new FixedRouteRescheduleConflictError();
+  }
+
+  const originExclusion = await tx.routeExclusion.findUnique({
+    where: { fixedRouteStopId_date: { fixedRouteStopId, date: fromDate } },
+  });
+  if (
+    !originExclusion &&
+    (await routeServesStopOn(tx, organizationId, fixedRouteStopId, fromDate))
+  ) {
+    await tx.routeExclusion.create({
+      data: {
+        organizationId,
+        fixedRouteStopId,
+        date: fromDate,
+        reason,
+        rescheduledServiceId: serviceId,
+      },
+    });
+  }
+}
+
 function driverScopeWhere(scope: DriverServiceScope) {
   return {
     organizationId: scope.organizationId,
@@ -260,7 +337,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         Prisma.sql`ss.status::text NOT IN ('PENDIENTE_INGRESO', 'EJECUTADO', 'CANCELADO')`,
       );
       conditions.push(
-        Prisma.sql`(ss.service_date::timestamp + CASE WHEN ss.pickup_time ~ '^[0-9]{1,2}:[0-9]{2}$' THEN ss.pickup_time::interval + make_interval(mins => COALESCE(ss.duration_minutes, 0)) ELSE interval '1 day' END) < (now() AT TIME ZONE 'America/Bogota')`,
+        Prisma.sql`(ss.service_date::timestamp + interval '1 day') < (now() AT TIME ZONE 'America/Bogota')`,
       );
     }
     const needle = normalizeScheduleSearch(filter.search ?? '');
@@ -369,31 +446,56 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return this.toEntity(row);
   }
 
-  async deleteByStopAndDate(
-    fixedRouteStopId: string,
-    date: Date,
-  ): Promise<void> {
-    await this.prisma.scheduledService.deleteMany({
-      where: {
-        fixedRouteStopId,
-        serviceDate: date,
-        status: { notIn: COMPLETED_STATUSES },
-      },
-    });
-  }
-
-  async hasCompletedForStopAndDate(
-    fixedRouteStopId: string,
-    date: Date,
-  ): Promise<boolean> {
-    const count = await this.prisma.scheduledService.count({
-      where: {
-        fixedRouteStopId,
-        serviceDate: date,
-        status: { in: COMPLETED_STATUSES },
-      },
-    });
-    return count > 0;
+  async excludeStopOnDate(
+    input: ExcludeStopOnDateInput,
+  ): Promise<RouteExclusion> {
+    const { organizationId, fixedRouteStopId, date } = input;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const service = await tx.scheduledService.findUnique({
+          where: {
+            fixedRouteStopId_serviceDate: {
+              fixedRouteStopId,
+              serviceDate: date,
+            },
+          },
+          include: { result: true },
+        });
+        if (
+          service &&
+          (COMPLETED_STATUSES.includes(service.status) || service.result)
+        ) {
+          throw new ScheduledServiceHasCollectionError();
+        }
+        const existing = await tx.routeExclusion.findUnique({
+          where: { fixedRouteStopId_date: { fixedRouteStopId, date } },
+        });
+        if (existing) {
+          if (!service) throw new RouteStopAlreadyExcludedError();
+          await tx.scheduledService.deleteMany({
+            where: { fixedRouteStopId, serviceDate: date },
+          });
+          return existing;
+        }
+        const created = await tx.routeExclusion.create({
+          data: {
+            organizationId,
+            fixedRouteStopId,
+            date,
+            reason: input.reason ?? null,
+          },
+        });
+        if (service) {
+          await tx.scheduledService.deleteMany({
+            where: { fixedRouteStopId, serviceDate: date },
+          });
+        }
+        return created;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new RouteStopAlreadyExcludedError();
+      throw error;
+    }
   }
 
   async upsertAdHoc(
@@ -415,7 +517,6 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
             clientId: rest.clientId,
             serviceDate: rest.serviceDate,
             pickupTime: rest.pickupTime,
-            durationMinutes: rest.durationMinutes,
             driverId: rest.driverId,
             driverName: rest.driverName,
             label: rest.label,
@@ -678,11 +779,20 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
   async updateService(
     id: string,
     data: ScheduledServiceUpdateData,
+    reschedule?: FixedRouteReschedule,
   ): Promise<ScheduledService> {
     const { crew, wasteTypeIds, ...fields } = data;
-    const row = await this.prisma.$transaction(async (tx) => {
+    const transaction = this.prisma.$transaction(async (tx) => {
+      if (reschedule) {
+        await lockAndVerifyForReschedule(tx, id, reschedule);
+        await applyFixedRouteReschedule(tx, id, reschedule);
+      }
       const { count } = await tx.scheduledService.updateMany({
-        where: { id, status: { in: EDITABLE_STATUSES } },
+        where: {
+          id,
+          status: { in: EDITABLE_STATUSES },
+          ...(reschedule ? { serviceDate: reschedule.fromDate } : {}),
+        },
         data: fields,
       });
       if (count === 0) throw new ScheduledServiceLockedError();
@@ -711,6 +821,15 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         include: FULL_INCLUDE,
       });
     });
+    let row: PrismaScheduledServiceWithResult;
+    try {
+      row = await transaction;
+    } catch (error) {
+      if (reschedule && isUniqueViolation(error)) {
+        throw new FixedRouteRescheduleConflictError();
+      }
+      throw error;
+    }
     return this.toEntity(row);
   }
 

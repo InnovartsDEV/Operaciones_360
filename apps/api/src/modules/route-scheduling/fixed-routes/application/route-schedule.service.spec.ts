@@ -1,4 +1,8 @@
 import { ConflictException } from '@nestjs/common';
+import {
+  RouteStopAlreadyExcludedError,
+  ScheduledServiceHasCollectionError,
+} from '../domain/ports/scheduled-service.repository.port';
 import { RouteScheduleService } from './route-schedule.service';
 import type { FixedRouteRepositoryPort } from '../domain/ports/fixed-route.repository.port';
 import type { ScheduledServiceRepositoryPort } from '../domain/ports/scheduled-service.repository.port';
@@ -9,9 +13,7 @@ function makeService(overrides: {
   findByDate?: jest.Mock;
   upsert?: jest.Mock;
   findExcludedStopIds?: jest.Mock;
-  hasCompletedForStopAndDate?: jest.Mock;
-  deleteByStopAndDate?: jest.Mock;
-  createExclusion?: jest.Mock;
+  excludeStopOnDate?: jest.Mock;
 }) {
   const fixedRouteRepository = {
     findActiveByWeekday:
@@ -26,11 +28,9 @@ function makeService(overrides: {
   const scheduledServiceRepository = {
     findByDate: overrides.findByDate ?? jest.fn().mockResolvedValue([]),
     upsert: overrides.upsert ?? jest.fn().mockResolvedValue({}),
-    deleteByStopAndDate:
-      overrides.deleteByStopAndDate ?? jest.fn().mockResolvedValue(undefined),
-    hasCompletedForStopAndDate:
-      overrides.hasCompletedForStopAndDate ??
-      jest.fn().mockResolvedValue(false),
+    excludeStopOnDate:
+      overrides.excludeStopOnDate ??
+      jest.fn().mockResolvedValue({ id: 'exclusion-1' }),
     findByVehicleAndDate: jest.fn(),
     upsertAdHoc: jest.fn(),
     deleteByExternalRequestId: jest.fn(),
@@ -39,10 +39,6 @@ function makeService(overrides: {
   const routeExclusionRepository = {
     findExcludedStopIds:
       overrides.findExcludedStopIds ?? jest.fn().mockResolvedValue([]),
-    existsForStopAndDate: jest.fn().mockResolvedValue(false),
-    create:
-      overrides.createExclusion ??
-      jest.fn().mockResolvedValue({ id: 'exclusion-1' }),
   } as unknown as RouteExclusionRepositoryPort;
 
   const clientDirectory = {
@@ -149,36 +145,60 @@ describe('RouteScheduleService', () => {
       reason: 'Cliente cerrado',
     };
 
-    it('creates the exclusion and removes the scheduled service', async () => {
-      const createExclusion = jest
+    it('delegates the exclusion to the repository and returns it', async () => {
+      const excludeStopOnDate = jest
         .fn()
         .mockResolvedValue({ id: 'exclusion-1' });
-      const deleteByStopAndDate = jest.fn().mockResolvedValue(undefined);
-      const service = makeService({ createExclusion, deleteByStopAndDate });
+      const service = makeService({ excludeStopOnDate });
 
-      await service.excludeService('org-1', dto);
+      const result = await service.excludeService('org-1', dto);
 
-      expect(createExclusion).toHaveBeenCalled();
-      expect(deleteByStopAndDate).toHaveBeenCalledWith(
-        'stop-1',
-        new Date('2026-08-27T00:00:00.000Z'),
+      expect(result).toEqual({ id: 'exclusion-1' });
+      expect(excludeStopOnDate).toHaveBeenCalledWith({
+        organizationId: 'org-1',
+        fixedRouteStopId: 'stop-1',
+        date: new Date('2026-08-27T00:00:00.000Z'),
+        reason: 'Cliente cerrado',
+      });
+    });
+
+    it('maps a recorded collection to a 409 conflict', async () => {
+      const service = makeService({
+        excludeStopOnDate: jest
+          .fn()
+          .mockRejectedValue(new ScheduledServiceHasCollectionError()),
+      });
+
+      const promise = service.excludeService('org-1', dto);
+
+      await expect(promise).rejects.toBeInstanceOf(ConflictException);
+      await expect(promise).rejects.toThrow(
+        'No se puede excluir un servicio que ya tiene la recolección registrada.',
       );
     });
 
-    it('rejects excluding a service whose collection was already recorded', async () => {
-      const createExclusion = jest.fn();
-      const deleteByStopAndDate = jest.fn();
+    it('maps an already excluded stop to a 409 conflict', async () => {
       const service = makeService({
-        hasCompletedForStopAndDate: jest.fn().mockResolvedValue(true),
-        createExclusion,
-        deleteByStopAndDate,
+        excludeStopOnDate: jest
+          .fn()
+          .mockRejectedValue(new RouteStopAlreadyExcludedError()),
       });
 
-      await expect(service.excludeService('org-1', dto)).rejects.toBeInstanceOf(
-        ConflictException,
+      const promise = service.excludeService('org-1', dto);
+
+      await expect(promise).rejects.toBeInstanceOf(ConflictException);
+      await expect(promise).rejects.toThrow(
+        'Este servicio ya está excluido para esa fecha.',
       );
-      expect(createExclusion).not.toHaveBeenCalled();
-      expect(deleteByStopAndDate).not.toHaveBeenCalled();
+    });
+
+    it('rethrows unexpected errors untouched', async () => {
+      const boom = new Error('boom');
+      const service = makeService({
+        excludeStopOnDate: jest.fn().mockRejectedValue(boom),
+      });
+
+      await expect(service.excludeService('org-1', dto)).rejects.toBe(boom);
     });
   });
 });

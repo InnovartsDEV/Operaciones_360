@@ -22,8 +22,7 @@ export const schedulingKeys = {
         vehicleId: string,
         date: string,
         pickupTime?: string,
-        durationMinutes?: number,
         estimatedLoad?: number,
     ) =>
-        ['vehicles', vehicleId, 'availability', date, pickupTime, durationMinutes, estimatedLoad] as const,
+        ['vehicles', vehicleId, 'availability', date, pickupTime, estimatedLoad] as const,
 };

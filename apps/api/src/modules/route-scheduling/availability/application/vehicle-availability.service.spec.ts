@@ -33,7 +33,6 @@ function makeService(overrides: {
       overrides.findByVehicleAndDate ?? jest.fn().mockResolvedValue([]),
     findByDate: jest.fn(),
     upsert: jest.fn(),
-    deleteByStopAndDate: jest.fn(),
     upsertAdHoc: jest.fn(),
     deleteByExternalRequestId: jest.fn(),
     findByExternalRequestId: jest.fn(),
@@ -210,7 +209,17 @@ describe('VehicleAvailabilityService', () => {
   });
 
   describe('findTimeConflict', () => {
-    it('returns null without querying when no pickupTime/durationMinutes is given', async () => {
+    const booking = (overrides: Record<string, unknown> = {}) => ({
+      id: 'wr-1',
+      label: 'RCH-1',
+      estimatedLoad: 10,
+      sourceType: 'AD_HOC',
+      externalRequestId: 'wr-1',
+      pickupTime: '09:00',
+      ...overrides,
+    });
+
+    it('returns null without querying when no pickupTime is given', async () => {
       const findByVehicleAndDate = jest.fn();
       const service = makeService({ findByVehicleAndDate });
 
@@ -219,26 +228,17 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-08-27',
         undefined,
-        undefined,
       );
 
       expect(result).toBeNull();
       expect(findByVehicleAndDate).not.toHaveBeenCalled();
     });
 
-    it('returns null when no existing booking overlaps', async () => {
+    it('returns null when the other booking is at a different time', async () => {
       const service = makeService({
-        findByVehicleAndDate: jest.fn().mockResolvedValue([
-          {
-            id: 'wr-1',
-            label: 'RCH-1',
-            estimatedLoad: 10,
-            sourceType: 'AD_HOC',
-            externalRequestId: 'wr-1',
-            pickupTime: '14:00',
-            durationMinutes: 30,
-          },
-        ]),
+        findByVehicleAndDate: jest
+          .fn()
+          .mockResolvedValue([booking({ pickupTime: '09:30' })]),
       });
 
       const result = await service.findTimeConflict(
@@ -246,25 +246,14 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-08-27',
         '09:00',
-        60,
       );
 
       expect(result).toBeNull();
     });
 
-    it('returns the conflicting booking when time windows overlap', async () => {
+    it('returns the conflicting booking when it has the same pickup time', async () => {
       const service = makeService({
-        findByVehicleAndDate: jest.fn().mockResolvedValue([
-          {
-            id: 'wr-1',
-            label: 'RCH-1',
-            estimatedLoad: 10,
-            sourceType: 'AD_HOC',
-            externalRequestId: 'wr-1',
-            pickupTime: '09:30',
-            durationMinutes: 60,
-          },
-        ]),
+        findByVehicleAndDate: jest.fn().mockResolvedValue([booking()]),
       });
 
       const result = await service.findTimeConflict(
@@ -272,30 +261,20 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-08-27',
         '09:00',
-        60,
       );
 
       expect(result).toEqual({
         id: 'wr-1',
         label: 'RCH-1',
-        pickupTime: '09:30',
-        durationMinutes: 60,
+        pickupTime: '09:00',
       });
     });
 
     it('excludes the booking matching excludeRequestId', async () => {
       const service = makeService({
-        findByVehicleAndDate: jest.fn().mockResolvedValue([
-          {
-            id: 'wr-1',
-            label: 'RCH-1',
-            estimatedLoad: 10,
-            sourceType: 'AD_HOC',
-            externalRequestId: 'wr-self',
-            pickupTime: '09:30',
-            durationMinutes: 60,
-          },
-        ]),
+        findByVehicleAndDate: jest
+          .fn()
+          .mockResolvedValue([booking({ externalRequestId: 'wr-self' })]),
       });
 
       const result = await service.findTimeConflict(
@@ -303,26 +282,15 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-08-27',
         '09:00',
-        60,
         'wr-self',
       );
 
       expect(result).toBeNull();
     });
 
-    it('ignores bookings without a time slot (legacy data)', async () => {
+    it('excludes the booking matching excludeServiceId', async () => {
       const service = makeService({
-        findByVehicleAndDate: jest.fn().mockResolvedValue([
-          {
-            id: 'wr-1',
-            label: 'RCH-1',
-            estimatedLoad: 10,
-            sourceType: 'AD_HOC',
-            externalRequestId: 'wr-1',
-            pickupTime: null,
-            durationMinutes: null,
-          },
-        ]),
+        findByVehicleAndDate: jest.fn().mockResolvedValue([booking()]),
       });
 
       const result = await service.findTimeConflict(
@@ -330,7 +298,25 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-08-27',
         '09:00',
-        60,
+        undefined,
+        'wr-1',
+      );
+
+      expect(result).toBeNull();
+    });
+
+    it('ignores bookings without a pickup time', async () => {
+      const service = makeService({
+        findByVehicleAndDate: jest
+          .fn()
+          .mockResolvedValue([booking({ pickupTime: null })]),
+      });
+
+      const result = await service.findTimeConflict(
+        'org-1',
+        'veh-1',
+        '2026-08-27',
+        '09:00',
       );
 
       expect(result).toBeNull();
@@ -338,20 +324,40 @@ describe('VehicleAvailabilityService', () => {
   });
 
   describe('checkAvailability time conflict', () => {
-    it('surfaces timeConflict in the result when the new window overlaps an ad-hoc booking', async () => {
+    const adHocBooking = {
+      id: 'wr-1',
+      label: 'RCH-1',
+      estimatedLoad: 10,
+      sourceType: 'AD_HOC',
+      externalRequestId: 'wr-1',
+      pickupTime: '09:00',
+    };
+
+    it('surfaces timeConflict when an ad-hoc booking has the same pickup time', async () => {
       const service = makeService({
         getMaxCapacity: jest.fn().mockResolvedValue(null),
-        findByVehicleAndDate: jest.fn().mockResolvedValue([
-          {
-            id: 'wr-1',
-            label: 'RCH-1',
-            estimatedLoad: 10,
-            sourceType: 'AD_HOC',
-            externalRequestId: 'wr-1',
-            pickupTime: '09:00',
-            durationMinutes: 60,
-          },
-        ]),
+        findByVehicleAndDate: jest.fn().mockResolvedValue([adHocBooking]),
+      });
+
+      const result = await service.checkAvailability({
+        organizationId: 'org-1',
+        vehicleId: 'veh-1',
+        date: '2026-08-27',
+        estimatedNewLoad: 5,
+        pickupTime: '09:00',
+      });
+
+      expect(result.timeConflict).toEqual({
+        id: 'wr-1',
+        label: 'RCH-1',
+        pickupTime: '09:00',
+      });
+    });
+
+    it('leaves timeConflict null for a different pickup time', async () => {
+      const service = makeService({
+        getMaxCapacity: jest.fn().mockResolvedValue(null),
+        findByVehicleAndDate: jest.fn().mockResolvedValue([adHocBooking]),
       });
 
       const result = await service.checkAvailability({
@@ -360,31 +366,15 @@ describe('VehicleAvailabilityService', () => {
         date: '2026-08-27',
         estimatedNewLoad: 5,
         pickupTime: '09:30',
-        durationMinutes: 30,
       });
 
-      expect(result.timeConflict).toEqual({
-        id: 'wr-1',
-        label: 'RCH-1',
-        pickupTime: '09:00',
-        durationMinutes: 60,
-      });
+      expect(result.timeConflict).toBeNull();
     });
 
     it('leaves timeConflict null when no pickupTime is given', async () => {
       const service = makeService({
         getMaxCapacity: jest.fn().mockResolvedValue(null),
-        findByVehicleAndDate: jest.fn().mockResolvedValue([
-          {
-            id: 'wr-1',
-            label: 'RCH-1',
-            estimatedLoad: 10,
-            sourceType: 'AD_HOC',
-            externalRequestId: 'wr-1',
-            pickupTime: '09:00',
-            durationMinutes: 60,
-          },
-        ]),
+        findByVehicleAndDate: jest.fn().mockResolvedValue([adHocBooking]),
       });
 
       const result = await service.checkAvailability({

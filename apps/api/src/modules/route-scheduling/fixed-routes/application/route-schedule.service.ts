@@ -5,11 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  WEEKDAY_CODES,
-  type AssignmentNotificationSummary,
-  type ExcludeService,
-  type ReassignVehicle,
+import type {
+  AssignmentNotificationSummary,
+  ExcludeService,
+  ReassignVehicle,
 } from '@repo/shared';
 import type { ScheduledService } from '../domain/entities/scheduled-service.entity';
 import {
@@ -17,7 +16,9 @@ import {
   type FixedRouteRepositoryPort,
 } from '../domain/ports/fixed-route.repository.port';
 import {
+  RouteStopAlreadyExcludedError,
   SCHEDULED_SERVICE_REPOSITORY,
+  ScheduledServiceHasCollectionError,
   type ScheduledServiceRepositoryPort,
 } from '../domain/ports/scheduled-service.repository.port';
 import {
@@ -25,6 +26,7 @@ import {
   type RouteExclusionRepositoryPort,
 } from '../domain/ports/route-exclusion.repository.port';
 import { parseServiceDate } from '../domain/parse-service-date';
+import { weekdayCodeFor } from '../domain/weekday-code';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
@@ -125,7 +127,7 @@ export class RouteScheduleService {
   }
 
   async materializeForDate(organizationId: string, date: Date) {
-    const weekday = this.weekdayCodeFor(date);
+    const weekday = weekdayCodeFor(date);
     const routes = await this.fixedRouteRepository.findActiveByWeekday(
       organizationId,
       weekday,
@@ -169,41 +171,22 @@ export class RouteScheduleService {
     }
 
     const date = parseServiceDate(dto.date);
-    const alreadyExcluded =
-      await this.routeExclusionRepository.existsForStopAndDate(
-        dto.fixedRouteStopId,
+    try {
+      return await this.scheduledServiceRepository.excludeStopOnDate({
+        organizationId,
+        fixedRouteStopId: dto.fixedRouteStopId,
         date,
-      );
-    if (alreadyExcluded) {
-      throw new ConflictException(
-        'This service is already excluded for the given date',
-      );
+        reason: dto.reason,
+      });
+    } catch (error) {
+      if (
+        error instanceof ScheduledServiceHasCollectionError ||
+        error instanceof RouteStopAlreadyExcludedError
+      ) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
     }
-
-    const completed =
-      await this.scheduledServiceRepository.hasCompletedForStopAndDate(
-        dto.fixedRouteStopId,
-        date,
-      );
-    if (completed) {
-      throw new ConflictException(
-        'No se puede excluir un servicio que ya tiene la recolección registrada.',
-      );
-    }
-
-    const exclusion = await this.routeExclusionRepository.create({
-      organizationId,
-      fixedRouteStopId: dto.fixedRouteStopId,
-      date,
-      reason: dto.reason,
-    });
-
-    await this.scheduledServiceRepository.deleteByStopAndDate(
-      dto.fixedRouteStopId,
-      date,
-    );
-
-    return exclusion;
   }
 
   async reassignVehicle(
@@ -372,11 +355,5 @@ export class RouteScheduleService {
     }
 
     return mergeNotificationSummaries(summaries);
-  }
-
-  private weekdayCodeFor(date: Date) {
-    const jsDay = date.getUTCDay();
-    const index = jsDay === 0 ? 6 : jsDay - 1;
-    return WEEKDAY_CODES[index];
   }
 }

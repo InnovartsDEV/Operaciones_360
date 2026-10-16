@@ -1248,7 +1248,6 @@ export class DriverPortalService {
         serviceNumber: s.serviceNumber,
         serviceDate: toIsoDate(s.serviceDate),
         pickupTime: s.pickupTime,
-        durationMinutes: s.durationMinutes,
         status: s.status,
         sourceType: s.sourceType,
         clientName: s.clientId ? (names[s.clientId] ?? null) : null,

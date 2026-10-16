@@ -9,7 +9,6 @@ export type VehicleTimeConflict = {
     id: string;
     label: string;
     pickupTime: string;
-    durationMinutes: number;
 };
 
 export type VehicleAvailability = {

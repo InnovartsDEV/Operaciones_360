@@ -80,7 +80,6 @@ export type WasteRequestStatusUpdate = {
   scheduledDriverName?: string | null;
   scheduledPickupDate?: Date | null;
   scheduledPickupTime?: string | null;
-  scheduledDurationMinutes?: number | null;
   scheduledServiceId?: string | null;
 };
 

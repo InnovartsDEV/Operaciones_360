@@ -1713,13 +1713,7 @@ function WasteRequestDetail({
                                                       <DetailRow
                                                           label="Hora de recolección"
                                                           value={
-                                                              wasteRequest.scheduledPickupTime
-                                                                  ? `${wasteRequest.scheduledPickupTime}${
-                                                                        wasteRequest.scheduledDurationMinutes
-                                                                            ? ` (${wasteRequest.scheduledDurationMinutes} min)`
-                                                                            : ''
-                                                                    }`
-                                                                  : '—'
+                                                              wasteRequest.scheduledPickupTime ?? '—'
                                                           }
                                                       />
                                                   </DetailSection>

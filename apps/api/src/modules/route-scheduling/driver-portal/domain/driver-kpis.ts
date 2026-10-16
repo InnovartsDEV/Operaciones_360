@@ -13,26 +13,15 @@ export type KpiService = {
   id: string;
   status: ScheduledServiceStatus;
   serviceDate: Date;
-  pickupTime: string | null;
-  durationMinutes: number | null;
   completedAt: Date | null;
 };
 
 export type Coordinates = { lat: number; lng: number };
 
-function pickupMinutes(pickupTime: string | null): number | null {
-  if (!pickupTime) return null;
-  const match = /^(\d{1,2}):(\d{2})$/.exec(pickupTime);
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
-}
-
 export function serviceDeadline(service: KpiService): Date {
-  const localMidnight = service.serviceDate.getTime() + BOGOTA_UTC_OFFSET_MS;
-  const minutes = pickupMinutes(service.pickupTime);
-  if (minutes === null) return new Date(localMidnight + DAY_MS);
-  const windowEndMinutes = minutes + (service.durationMinutes ?? 0);
-  return new Date(localMidnight + windowEndMinutes * 60 * 1000);
+  return new Date(
+    service.serviceDate.getTime() + BOGOTA_UTC_OFFSET_MS + DAY_MS,
+  );
 }
 
 export function isCompletedOnTime(service: KpiService): boolean {

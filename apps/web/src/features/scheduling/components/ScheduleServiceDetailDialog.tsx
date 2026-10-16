@@ -5,6 +5,7 @@ import { es } from "date-fns/locale";
 import { AlertCircle, Factory, MapPin, WifiOff, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useParametersByIds } from "@/lib/parameters-search";
+import { formatDateOnly } from "@/lib/date-only";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import {
 } from "../lib/schedule-labels";
 import { loadRatio } from "../lib/schedule-local";
 import { ScheduleOverdueBadge } from "./OverdueBadge";
+import { RescheduledBadge } from "./RescheduledBadge";
 import { ServiceTypeBadge } from "./ServiceTypeBadge";
 import { WasteTypeChips } from "./WasteTypeChips";
 import type { MapPoint } from "./ServiceLocationMap";
@@ -146,6 +148,8 @@ export function ScheduleServiceDetailDialog({
           label: data.disposalSiteName ?? "Sitio de disposición",
         }
       : null;
+  const rescheduledFrom =
+    service.rescheduledFrom ?? data?.rescheduledFrom ?? null;
   const crew =
     service.crew.length > 0
       ? service.crew
@@ -172,6 +176,7 @@ export function ScheduleServiceDetailDialog({
               {STATUS_LABEL[service.status]}
             </Badge>
             <ScheduleOverdueBadge service={service} />
+            <RescheduledBadge from={rescheduledFrom} />
             <Badge
               variant="outline"
               className={cn(
@@ -184,7 +189,6 @@ export function ScheduleServiceDetailDialog({
           </DialogTitle>
           <DialogDescription className="capitalize">
             {day} · {service.pickupTime ?? "sin hora"}
-            {service.durationMinutes ? ` · ${service.durationMinutes} min` : ""}
             {service.serviceNumber ? ` · ${service.serviceNumber}` : ""}
           </DialogDescription>
         </DialogHeader>
@@ -216,6 +220,16 @@ export function ScheduleServiceDetailDialog({
                 {service.driverDisplayName ?? "—"}
               </Field>
               <Field label="Ruta fija">{service.fixedRouteName ?? "—"}</Field>
+              {rescheduledFrom && (
+                <Field label="Fecha original">
+                  <span className="capitalize">
+                    {formatDateOnly(rescheduledFrom)}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Excluida de la ruta
+                  </span>
+                </Field>
+              )}
               <Field label="Tipo de residuo" className="col-span-2 sm:col-span-3">
                 <WasteTypeChips wasteTypes={service.wasteTypes} />
               </Field>

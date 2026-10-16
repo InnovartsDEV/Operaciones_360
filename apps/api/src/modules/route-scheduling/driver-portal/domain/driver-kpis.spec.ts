@@ -13,8 +13,6 @@ function makeService(overrides: Partial<KpiService> = {}): KpiService {
     id: 'ss-1',
     status: 'PROGRAMADO',
     serviceDate: new Date(`${DATE}T00:00:00.000Z`),
-    pickupTime: null,
-    durationMinutes: null,
     completedAt: null,
     ...overrides,
   };
@@ -48,16 +46,12 @@ describe('computeDriverDailyKpis', () => {
         makeService({
           id: 'on-time',
           status: 'EJECUTADO',
-          pickupTime: '08:00',
-          durationMinutes: 30,
-          completedAt: new Date(`${DATE}T13:20:00.000Z`),
+          completedAt: new Date(`${DATE}T22:20:00.000Z`),
         }),
         makeService({
           id: 'late',
           status: 'EJECUTADO',
-          pickupTime: '08:00',
-          durationMinutes: 30,
-          completedAt: new Date(`${DATE}T13:45:00.000Z`),
+          completedAt: new Date('2026-09-25T05:30:00.000Z'),
         }),
         makeService({ id: 'pending' }),
         makeService({ id: 'pending-2' }),
@@ -89,15 +83,11 @@ describe('computeDriverDailyKpis', () => {
         makeService({
           id: 'pending-entry',
           status: 'PENDIENTE_INGRESO',
-          pickupTime: '08:00',
-          durationMinutes: 30,
           completedAt: new Date(`${DATE}T13:20:00.000Z`),
         }),
         makeService({
           id: 'executed',
           status: 'EJECUTADO',
-          pickupTime: '08:00',
-          durationMinutes: 30,
           completedAt: new Date(`${DATE}T13:25:00.000Z`),
         }),
         makeService({ id: 'collecting', status: 'RECOLECTANDO' }),
@@ -168,7 +158,7 @@ describe('computeDriverDailyKpis', () => {
 });
 
 describe('isCompletedOnTime', () => {
-  it('uses the end of the Bogota day when there is no pickup time', () => {
+  it('counts a service completed before the end of the Bogota day as on time', () => {
     const service = makeService({
       status: 'EJECUTADO',
       completedAt: new Date('2026-09-25T04:59:00.000Z'),

@@ -35,7 +35,6 @@ export type DriverServiceItem = {
     serviceNumber: string | null;
     serviceDate: string;
     pickupTime: string | null;
-    durationMinutes: number | null;
     status: ScheduledServiceStatus;
     sourceType: ScheduledServiceSource;
     clientName: string | null;

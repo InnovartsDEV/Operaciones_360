@@ -2,6 +2,8 @@ import {
     DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE,
     DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
     DRIVER_SERVICE_STALE_STATUS_MESSAGE,
+    SCHEDULED_SERVICE_FIXED_MESSAGES,
+    SCHEDULED_SERVICE_MESSAGE_PREFIXES,
 } from '@repo/shared';
 
 type ErrorContext = {
@@ -84,6 +86,7 @@ const FIELD_LABELS: Record<string, string> = {
     value: 'Valor',
     driverName: 'Nombre del conductor',
     pickupDate: 'Fecha de recolección',
+    serviceDate: 'Fecha',
     documentNumber: 'Número de documento',
     documentKind: 'Tipo de documento',
     expiresAt: 'Fecha de vencimiento',
@@ -97,9 +100,23 @@ const FIELD_LABELS: Record<string, string> = {
     lng: 'Ubicación',
 };
 
-type PatternRule = { test: RegExp; es: string };
+type PatternRule = { test: RegExp; es?: string };
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const SCHEDULED_SERVICE_PASS_THROUGH_RULES: PatternRule[] = [
+    ...SCHEDULED_SERVICE_FIXED_MESSAGES.map((message) => ({
+        test: new RegExp(`^${escapeRegExp(message)}$`),
+    })),
+    ...SCHEDULED_SERVICE_MESSAGE_PREFIXES.map((prefix) => ({
+        test: new RegExp(`^${escapeRegExp(prefix)}`),
+    })),
+];
 
 const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
+    ...SCHEDULED_SERVICE_PASS_THROUGH_RULES,
     { test: /^El servicio ya cambió de estado/i, es: DRIVER_SERVICE_STALE_STATUS_MESSAGE },
     { test: /^Los servicios de ruta fija se confirman al iniciar la ruta/i, es: DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE },
     { test: /^Selecciona la unidad de medida de cada residuo/i, es: DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE },
@@ -349,7 +366,9 @@ function validationFallback(status?: number | null): string {
 }
 
 function matchPattern(raw: string, rules: PatternRule[]): string | null {
-    return rules.find((rule) => rule.test.test(raw))?.es ?? null;
+    const rule = rules.find((candidate) => candidate.test.test(raw));
+    if (!rule) return null;
+    return rule.es ?? raw;
 }
 
 /** Traduce errores de API sin mostrar mensajes internos o datos sensibles. */

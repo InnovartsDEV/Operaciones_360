@@ -12,6 +12,7 @@ import {
   FixedRouteToCreate,
   FixedRouteToUpdate,
 } from '../../domain/ports/fixed-route.repository.port';
+import { fixedRouteActiveOnWhere } from './fixed-route-active.where';
 
 const STOPS_ORDER_BY = { orderBy: { order: 'asc' as const } };
 const CREW_ORDER_BY = { orderBy: { createdAt: 'asc' as const } };
@@ -90,16 +91,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     date: Date,
   ): Promise<FixedRoute[]> {
     return this.prisma.fixedRoute.findMany({
-      where: {
-        organizationId,
-        deletedAt: null,
-        isActive: true,
-        weekdays: { has: weekday },
-        AND: [
-          { OR: [{ startDate: null }, { startDate: { lte: date } }] },
-          { OR: [{ endDate: null }, { endDate: { gte: date } }] },
-        ],
-      },
+      where: fixedRouteActiveOnWhere(organizationId, weekday, date),
       include: FULL_INCLUDE,
     });
   }

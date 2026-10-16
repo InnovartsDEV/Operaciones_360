@@ -2,7 +2,6 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { VehicleAvailability, VehicleTimeConflict } from '@repo/shared';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
-import { timeWindowsOverlap } from '../../domain/time-window';
 import {
   VEHICLE_CAPACITY_PORT,
   type VehicleCapacityPort,
@@ -28,7 +27,6 @@ export type CheckAvailabilityParams = {
   estimatedNewLoad: number;
   excludeRequestId?: string;
   pickupTime?: string;
-  durationMinutes?: number;
 };
 
 @Injectable()
@@ -68,43 +66,28 @@ export class VehicleAvailabilityService {
   private findConflictAmong(
     services: ScheduledService[],
     pickupTime: string | undefined,
-    durationMinutes: number | undefined,
   ): VehicleTimeConflict | null {
-    if (!pickupTime || !durationMinutes) return null;
+    if (!pickupTime) return null;
     const conflict = services.find(
-      (s) =>
-        s.pickupTime !== null &&
-        s.durationMinutes !== null &&
-        timeWindowsOverlap(
-          { pickupTime, durationMinutes },
-          { pickupTime: s.pickupTime, durationMinutes: s.durationMinutes },
-        ),
+      (service) => service.pickupTime === pickupTime,
     );
     if (!conflict) return null;
     return {
       id: conflict.id,
       label: conflict.label ?? conflict.id,
-      pickupTime: conflict.pickupTime!,
-      durationMinutes: conflict.durationMinutes!,
+      pickupTime,
     };
   }
 
-  /**
-   * Finds another ad-hoc booking on the same vehicle/date whose
-   * start-time + duration overlaps the given window. Returns null when no
-   * pickupTime is given (legacy bookings without a time slot are never
-   * checked) or when nothing overlaps. Used to block confirmScheduling.
-   */
   async findTimeConflict(
     organizationId: string,
     vehicleId: string,
     date: string,
     pickupTime: string | undefined,
-    durationMinutes: number | undefined,
     excludeRequestId?: string,
     excludeServiceId?: string,
   ): Promise<VehicleTimeConflict | null> {
-    if (!pickupTime || !durationMinutes) return null;
+    if (!pickupTime) return null;
     const services = await this.findAdHocServices(
       organizationId,
       vehicleId,
@@ -112,7 +95,7 @@ export class VehicleAvailabilityService {
       excludeRequestId,
       excludeServiceId,
     );
-    return this.findConflictAmong(services, pickupTime, durationMinutes);
+    return this.findConflictAmong(services, pickupTime);
   }
 
   async checkAvailability(
@@ -125,7 +108,6 @@ export class VehicleAvailabilityService {
       estimatedNewLoad,
       excludeRequestId,
       pickupTime,
-      durationMinutes,
     } = params;
 
     let vehicle: Vehicle;
@@ -198,11 +180,7 @@ export class VehicleAvailabilityService {
     const hasCapacity =
       remainingCapacity === null || remainingCapacity >= estimatedNewLoad;
 
-    const timeConflict = this.findConflictAmong(
-      adHocServices,
-      pickupTime,
-      durationMinutes,
-    );
+    const timeConflict = this.findConflictAmong(adHocServices, pickupTime);
 
     return {
       timeConflict,

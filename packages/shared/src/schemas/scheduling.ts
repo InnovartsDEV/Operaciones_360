@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { crewMemberSchema } from './crew-member';
+import { calendarDateSchema } from './calendar-date';
 
 export const vehicleAvailabilityQuerySchema = z.object({
     date: z.string().min(1),
     pickupTime: z.string().optional(),
-    durationMinutes: z.coerce.number().int().positive().optional(),
     estimatedLoad: z.coerce.number().nonnegative().default(0),
 });
 export type VehicleAvailabilityQuery = z.infer<typeof vehicleAvailabilityQuerySchema>;
@@ -25,9 +25,8 @@ export type ClientWasteTypeOption = z.infer<typeof clientWasteTypeOptionSchema>;
 export const createScheduledServiceSchema = z.object({
     vehicleId: z.string().min(1),
     clientId: z.string().min(1).optional(),
-    serviceDate: z.string().min(1),
+    serviceDate: calendarDateSchema,
     pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (HH:mm).'),
-    durationMinutes: z.number().int().min(15).max(480),
     driverId: z.string().min(1).nullish(),
     driverName: z.string().trim().min(1).optional(),
     label: z.string().trim().max(200).optional(),
@@ -41,9 +40,8 @@ export type CreateScheduledService = z.infer<typeof createScheduledServiceSchema
 
 export const updateScheduledServiceSchema = z
     .object({
-        serviceDate: z.string().min(1),
+        serviceDate: calendarDateSchema,
         pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (HH:mm).'),
-        durationMinutes: z.number().int().min(15).max(480),
         vehicleId: z.string().min(1),
         driverId: z.string().min(1).nullable(),
         driverName: z.string().trim().min(1).nullable(),

@@ -894,6 +894,7 @@ model Vehicle {
   routeDepartures  RouteDeparture[]
   disposalTrips    DisposalTrip[]
 
+  @@unique([organizationId, plate], where: { deletedAt: null }, map: "vehicles_organization_id_plate_key")
   @@index([organizationId])
   @@map("vehicles")
 }
@@ -996,8 +997,12 @@ model RouteExclusion {
   reason           String?        @map("reason")
   createdAt        DateTime       @default(now()) @map("created_at")
 
+  rescheduledServiceId String?           @map("rescheduled_service_id") @db.Uuid
+  rescheduledService   ScheduledService? @relation(fields: [rescheduledServiceId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
   @@unique([fixedRouteStopId, date])
   @@index([organizationId])
+  @@index([rescheduledServiceId])
   @@map("route_exclusions")
 }
 
@@ -1069,11 +1074,12 @@ model ScheduledService {
 
   createdAt DateTime @default(now()) @map("created_at")
 
-  wasteRequests       WasteRequest[]
-  result              ScheduledServiceResult?
-  crew                ScheduledServiceCrewMember[]
-  wasteTypes          ScheduledServiceWasteType[]
-  disposalTripEntries DisposalTripEntry[]
+  wasteRequests         WasteRequest[]
+  result                ScheduledServiceResult?
+  crew                  ScheduledServiceCrewMember[]
+  wasteTypes            ScheduledServiceWasteType[]
+  disposalTripEntries   DisposalTripEntry[]
+  rescheduledExclusions RouteExclusion[]
 
   @@unique([fixedRouteStopId, serviceDate])
   @@index([organizationId])
@@ -1144,7 +1150,7 @@ model ScheduledServiceResult {
 model ScheduledServiceResultPhoto {
   id                       String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
   scheduledServiceResultId String                 @map("scheduled_service_result_id") @db.Uuid
-  scheduledServiceResult   ScheduledServiceResult @relation(fields: [scheduledServiceResultId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  scheduledServiceResult   ScheduledServiceResult @relation(fields: [scheduledServiceResultId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "scheduled_service_result_photos_scheduled_service_result_id_fke")
 
   storagePath String @map("storage_path")
   mimeType    String @map("mime_type")
@@ -1288,6 +1294,7 @@ model Drivers {
   disposalTrips         DisposalTrip[]
 
   @@unique([organizationId, userId])
+  @@unique([organizationId, typeDocument, numberDocument], where: { deletedAt: null }, map: "drivers_organization_id_type_document_number_document_key")
   @@index([organizationId])
   @@index([companyId])
   @@index([userId])
@@ -1307,6 +1314,7 @@ model DriverCrewMember {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@unique([organizationId, documentNumber], map: "driver_crew_members_organization_id_document_number_key")
   @@index([organizationId])
   @@index([driverId])
   @@map("driver_crew_members")
@@ -1331,6 +1339,7 @@ model TransportationCompany {
   phones  TransportationCompanyPhone[]
   emails  TransportationCompanyEmail[]
 
+  @@unique([organizationId, typeDocument, numberDocument], where: { deletedAt: null }, map: "transportation_companies_org_id_type_doc_number_doc_key")
   @@index([organizationId])
   @@map("transportation_companies")
 }

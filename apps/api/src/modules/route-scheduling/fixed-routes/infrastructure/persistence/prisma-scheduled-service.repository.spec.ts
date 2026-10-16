@@ -52,7 +52,6 @@ const adHocInput = {
   clientId: 'client-1',
   serviceDate: new Date('2026-09-29T00:00:00.000Z'),
   pickupTime: '10:00',
-  durationMinutes: 60,
   driverId: null,
   driverName: 'Juan',
   label: 'RCH-1',
@@ -86,36 +85,6 @@ describe('PrismaScheduledServiceRepository', () => {
         repository.deleteByExternalRequestId('wr-1'),
       ).rejects.toBeInstanceOf(ScheduledServiceLockedError);
       expect(scheduledService.deleteMany).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('deleteByStopAndDate', () => {
-    it('never deletes services whose collection was recorded', async () => {
-      const { repository, scheduledService } = makePrisma();
-      const date = new Date('2026-09-28T00:00:00.000Z');
-
-      await repository.deleteByStopAndDate('stop-1', date);
-
-      expect(scheduledService.deleteMany).toHaveBeenCalledWith({
-        where: {
-          fixedRouteStopId: 'stop-1',
-          serviceDate: date,
-          status: { notIn: COMPLETED },
-        },
-      });
-    });
-  });
-
-  describe('hasCompletedForStopAndDate', () => {
-    it.each([
-      [0, false],
-      [1, true],
-    ])('with %i collected services returns %s', async (count, expected) => {
-      const { repository } = makePrisma(count);
-
-      await expect(
-        repository.hasCompletedForStopAndDate('stop-1', new Date()),
-      ).resolves.toBe(expected);
     });
   });
 

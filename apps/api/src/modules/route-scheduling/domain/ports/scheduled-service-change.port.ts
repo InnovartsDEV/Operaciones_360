@@ -9,7 +9,6 @@ export interface ScheduledServiceChange {
   driverName: string | null;
   serviceDate: Date;
   pickupTime: string | null;
-  durationMinutes: number | null;
 }
 
 export interface ScheduledServiceChangePort {

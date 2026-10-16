@@ -19,6 +19,10 @@ import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
 } from '../domain/ports/scheduled-service.repository.port';
+import {
+  ROUTE_EXCLUSION_REPOSITORY,
+  type RouteExclusionRepositoryPort,
+} from '../domain/ports/route-exclusion.repository.port';
 import { parseServiceDate } from '../domain/parse-service-date';
 import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
@@ -56,6 +60,7 @@ export type ScheduleServiceRowResult = ScheduledService & {
   driverDisplayName: string | null;
   fixedRouteName: string | null;
   address: string | null;
+  rescheduledFrom: string | null;
 };
 
 export type ScheduleServicesPageResult = {
@@ -93,6 +98,8 @@ export class ScheduleServicesService {
     private readonly scheduledServices: ScheduledServiceRepositoryPort,
     @Inject(FIXED_ROUTE_REPOSITORY)
     private readonly fixedRoutes: FixedRouteRepositoryPort,
+    @Inject(ROUTE_EXCLUSION_REPOSITORY)
+    private readonly routeExclusions: RouteExclusionRepositoryPort,
     private readonly routeSchedule: RouteScheduleService,
     private readonly vehiclesService: VehiclesService,
     private readonly driversService: DriversService,
@@ -171,16 +178,24 @@ export class ScheduleServicesService {
       (candidate) => candidate.id === service.fixedRouteStopId,
     );
 
-    const [zoneName, disposalSite, location, expectedWaste, addresses] =
-      await Promise.all([
-        route?.zoneId ? this.zoneName(organizationId, route.zoneId) : null,
-        route?.disposalSiteId
-          ? this.findDisposalSite(organizationId, route.disposalSiteId)
-          : null,
-        this.locate(organizationId, service),
-        this.expectedWaste(organizationId, service),
-        this.resolveAddresses(organizationId, [service]),
-      ]);
+    const [
+      zoneName,
+      disposalSite,
+      location,
+      expectedWaste,
+      addresses,
+      rescheduledOrigins,
+    ] = await Promise.all([
+      route?.zoneId ? this.zoneName(organizationId, route.zoneId) : null,
+      route?.disposalSiteId
+        ? this.findDisposalSite(organizationId, route.disposalSiteId)
+        : null,
+      this.locate(organizationId, service),
+      this.expectedWaste(organizationId, service),
+      this.resolveAddresses(organizationId, [service]),
+      this.findRescheduledOrigins([service]),
+    ]);
+    const rescheduledFrom = rescheduledOrigins.get(service.id);
 
     return {
       serviceId: service.id,
@@ -195,7 +210,19 @@ export class ScheduleServicesService {
       fixedRouteName: route?.name ?? null,
       weekdays: route?.weekdays ?? [],
       expectedWaste,
+      rescheduledFrom: rescheduledFrom ? isoDate(rescheduledFrom) : null,
     };
+  }
+
+  private findRescheduledOrigins(
+    services: ScheduledService[],
+  ): Promise<Map<string, Date>> {
+    const ids = services
+      .filter((service) => service.sourceType === 'FIXED_ROUTE')
+      .map((service) => service.id);
+    return ids.length > 0
+      ? this.routeExclusions.findRescheduledOrigins(ids)
+      : Promise.resolve(new Map<string, Date>());
   }
 
   private async ensureMaterialized(
@@ -227,23 +254,31 @@ export class ScheduleServicesService {
         !service.driverId &&
         !service.driverName,
     );
-    const [vehicles, drivers, assignments, routes, clientNames, addresses] =
-      await Promise.all([
-        this.vehiclesService.findAll(organizationId),
-        this.driversService.findAll(organizationId),
-        needsAssignedDriver
-          ? this.vehicleAssignmentsService.findAll(organizationId)
-          : Promise.resolve<VehicleAssignment[]>([]),
-        routeIds.length > 0
-          ? this.fixedRoutes.findByIds(routeIds)
-          : Promise.resolve<
-              Awaited<ReturnType<FixedRouteRepositoryPort['findByIds']>>
-            >([]),
-        clientIds.length > 0
-          ? this.clientDirectory.findClientNames(clientIds)
-          : ({} as Record<string, string>),
-        this.resolveAddresses(organizationId, services),
-      ]);
+    const [
+      vehicles,
+      drivers,
+      assignments,
+      routes,
+      clientNames,
+      addresses,
+      rescheduledOrigins,
+    ] = await Promise.all([
+      this.vehiclesService.findAll(organizationId),
+      this.driversService.findAll(organizationId),
+      needsAssignedDriver
+        ? this.vehicleAssignmentsService.findAll(organizationId)
+        : Promise.resolve<VehicleAssignment[]>([]),
+      routeIds.length > 0
+        ? this.fixedRoutes.findByIds(routeIds)
+        : Promise.resolve<
+            Awaited<ReturnType<FixedRouteRepositoryPort['findByIds']>>
+          >([]),
+      clientIds.length > 0
+        ? this.clientDirectory.findClientNames(clientIds)
+        : ({} as Record<string, string>),
+      this.resolveAddresses(organizationId, services),
+      this.findRescheduledOrigins(services),
+    ]);
     const vehicleById = new Map(
       vehicles.map((vehicle) => [vehicle.id, vehicle]),
     );
@@ -271,6 +306,7 @@ export class ScheduleServicesService {
       const clientName = service.clientId
         ? clientNames[service.clientId]
         : undefined;
+      const origin = rescheduledOrigins.get(service.id);
       return {
         ...service,
         ...(clientName ? { clientName } : {}),
@@ -288,6 +324,7 @@ export class ScheduleServicesService {
           ? (routeById.get(service.fixedRouteId)?.name ?? null)
           : null,
         address: addresses.get(service.id) ?? null,
+        rescheduledFrom: origin ? isoDate(origin) : null,
       };
     });
   }
