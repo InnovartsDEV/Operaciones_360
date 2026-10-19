@@ -39,7 +39,7 @@ Si existen varias solicitudes o servicios asociados, el operador deberá selecci
 - `GET /api/weighing/plate-lookup?plate=…` (`weighing:read`), placa normalizada. Respuesta:
   - `vehicle`: id, placa, nombre, tipo de vehículo (nombre + capacidad y unidad), `requiresWeighing`, `isActive`, conductor asignado.
   - `openTrip`: viaje abierto (id, estado, ticket) o `null`.
-  - `pendingServices`: servicios del vehículo `PENDIENTE_INGRESO` del día (zona Bogotá). Por cada uno: número de servicio, origen (ruta fija con nombre / puntual / solicitud con folio / en planta), cliente (nombre y NIT/documento), generador (de la solicitud si `isWasteGenerator`; si no, el cliente), residuos declarados por el conductor o planeados, y `wasteOptions` con tratamientos permitidos (catálogo de `validacion_residuo_cliente`), manifiesto registrado por el conductor.
+  - `pendingServices`: servicios del vehículo `PENDIENTE_INGRESO` del día (zona Bogotá). Por cada uno: número de servicio, origen (ruta fija con nombre / puntual / solicitud con folio / en planta), cliente (nombre y NIT/documento), generador (de la solicitud si `isWasteGenerator`; si no, el cliente), residuos declarados por el conductor o planeados, y residuos habilitados del cliente (catálogo de `validacion_residuo_cliente`: tarifas vigentes, sin ordinarios si no es domiciliario), manifiesto registrado por el conductor.
   - `upcomingServices`: servicios del vehículo hoy aún no recolectados (`PROGRAMADO`…`RECOLECTANDO`), solo informativos, no seleccionables.
   - `lastWeighing`: último viaje `FINALIZADO` del vehículo: tara (`exitWeight`), peso lleno, neto, fecha de salida, ticket, básculas.
   - `history`: últimos 10 viajes del vehículo (fecha, ticket, estado, pesos, clientes, residuos), más enlace a la tabla filtrada por placa.
@@ -54,7 +54,7 @@ Si existen varias solicitudes o servicios asociados, el operador deberá selecci
 
 ### Ingreso en planta (servicio sin solicitud previa)
 - Disponible desde la consulta cuando el vehículo no tiene servicios pendientes ni viaje abierto (`weighing:registerEntry`).
-- El operador elige: cliente (buscador), generador (precargado con el cliente, editable), conductor (asignado al vehículo por defecto), y una o más opciones de residuo del catálogo del cliente (con el filtro de ordinarios).
+- El operador elige: cliente (buscador), generador (precargado con el cliente, editable), conductor (asignado al vehículo por defecto), y uno o más residuos del catálogo del cliente (tarifas vigentes, con el filtro de ordinarios).
 - El sistema crea un `ScheduledService` con nuevo origen `PLANTA` (enum `ScheduledServiceSource`), fecha hoy, `externalRequestId` con prefijo nativo, estado `PENDIENTE_INGRESO`, residuos planeados = los elegidos; luego `ensureOpenTrip` y abre el formulario de pesaje lleno con ese servicio.
 - Se audita (`ScheduledService` / `disposalTrip.plantServiceCreated`).
 - Se revisan los `switch`/condiciones sobre `sourceType` (badge "En planta" en programación, edición bloqueada, sin notificación de asignación).
@@ -106,6 +106,5 @@ Si existen varias solicitudes o servicios asociados, el operador deberá selecci
 - `apps/web/src/features/scheduling/components/ServiceTypeBadge.tsx`
 
 ## Pruebas esperadas
-- Unit: consulta (placa inexistente, inactiva, sin pendientes, varios pendientes, último pesaje e historial), `registerEntry` con subconjunto de servicios, reapertura tras salida, creación de servicio en planta con validación de catálogo.
 - `pnpm check-types`, lint web/api, `pnpm --filter api test`.
 - Revisión manual del usuario.
