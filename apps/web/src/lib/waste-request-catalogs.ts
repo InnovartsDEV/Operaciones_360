@@ -15,7 +15,7 @@ function useParameterType(code: string) {
     return types?.find((type) => type.code === code);
 }
 
-export function useParametersForType(code: string) {
+export function useParametersForType(code: string, options?: { includeInactive?: boolean }) {
     const type = useParameterType(code);
     const query = useQuery({
         queryKey: ['parameters', type?.id],
@@ -23,7 +23,12 @@ export function useParametersForType(code: string) {
         enabled: !!type,
         staleTime: STALE.reference,
     });
-    return { ...query, data: query.data?.filter((parameter) => parameter.active) };
+    return {
+        ...query,
+        data: options?.includeInactive
+            ? query.data
+            : query.data?.filter((parameter) => parameter.active),
+    };
 }
 
 export const wasteRequestCatalogsQueryKey = ['waste-request-catalogs'] as const;

@@ -41,3 +41,4 @@ yarn-error.log*
 apps/api/uploads
 schema_dump.sql
 schema.sql
+AGENTS-FRONT.md
