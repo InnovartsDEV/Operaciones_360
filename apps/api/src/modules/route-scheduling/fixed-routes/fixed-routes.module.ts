@@ -62,6 +62,7 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
     FixedRoutesService,
     RouteScheduleService,
     PlannedRouteService,
+    ServiceAddressResolver,
   ],
 })
 export class FixedRoutesModule {}

@@ -382,6 +382,19 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       .map((row) => row.id);
   }
 
+  async findWasteTypeAttributes(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, unknown>> {
+    const uuids = [...new Set(ids)].filter(isUuid);
+    if (uuids.length === 0) return {};
+    const rows = await this.prisma.parameter.findMany({
+      where: { organizationId, id: { in: uuids } },
+      select: { id: true, attributes: true },
+    });
+    return Object.fromEntries(rows.map((row) => [row.id, row.attributes]));
+  }
+
   async findVehiclesAwaitingTrip(): Promise<AwaitingTripVehicle[]> {
     const groups = await this.prisma.scheduledService.groupBy({
       by: ['organizationId', 'vehicleId', 'serviceDate'],

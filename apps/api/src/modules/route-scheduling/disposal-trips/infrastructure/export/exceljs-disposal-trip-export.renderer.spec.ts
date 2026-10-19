@@ -13,8 +13,10 @@ const HEADERS = [
   'conductor',
   'cliente',
   'generador',
+  'direccion',
   'residuo',
-  'corriente',
+  'corriente_peligrosidad',
+  'origen',
   'Manifiesto',
   'tratamiento',
   'peso_entrada',
@@ -39,7 +41,9 @@ function makeRow(
     cliente: 'Servicios Industriales SAS',
     generador: 'DISTRISERVICES SA',
     residuo: 'Hormigón',
-    corriente: 'Obra',
+    direccion: 'Calle 1 # 2-3',
+    corriente_peligrosidad: 'Y8.7',
+    origen: 'Obra',
     Manifiesto: 'MAN-1',
     tratamiento: 'Relleno',
     peso_entrada: 29100,
@@ -60,7 +64,7 @@ async function loadSheet(buffer: Buffer) {
 describe('ExceljsDisposalTripExportRenderer', () => {
   const renderer = new ExceljsDisposalTripExportRenderer();
 
-  it('writes the Pesaje sheet with the 19 headers in order', async () => {
+  it('writes the Pesaje sheet with the 21 headers in order', async () => {
     const workbook = await loadSheet(await renderer.render([makeRow()]));
 
     expect(workbook.worksheets).toHaveLength(1);
@@ -71,7 +75,7 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     );
     expect(headerValues).toEqual(HEADERS);
     expect(sheet.getRow(1).getCell(1).font?.bold).toBe(true);
-    expect(sheet.getRow(1).getCell(19).font?.bold).toBe(true);
+    expect(sheet.getRow(1).getCell(21).font?.bold).toBe(true);
   });
 
   it('freezes the header row and filters every column', async () => {
@@ -79,7 +83,7 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     const sheet = workbook.getWorksheet('Pesaje')!;
 
     expect(sheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
-    expect(sheet.autoFilter).toBe('A1:S1');
+    expect(sheet.autoFilter).toBe('A1:U1');
   });
 
   it('writes the manual consecutive as an integer cell and leaves it empty when absent', async () => {
@@ -91,9 +95,9 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     );
     const sheet = workbook.getWorksheet('Pesaje')!;
 
-    expect(sheet.getRow(2).getCell(19).value).toBe(12);
-    expect(sheet.getRow(2).getCell(19).numFmt).toBe('0');
-    expect(sheet.getRow(3).getCell(19).value).toBeNull();
+    expect(sheet.getRow(2).getCell(21).value).toBe(12);
+    expect(sheet.getRow(2).getCell(21).numFmt).toBe('0');
+    expect(sheet.getRow(3).getCell(21).value).toBeNull();
   });
 
   it('writes weights as numeric cells with the thousands format', async () => {
@@ -101,16 +105,16 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     const row = workbook.getWorksheet('Pesaje')!.getRow(2);
 
     for (const [column, value] of [
-      [15, 29100],
-      [16, 10970.5],
-      [17, 18129.5],
+      [17, 29100],
+      [18, 10970.5],
+      [19, 18129.5],
     ] as const) {
       expect(row.getCell(column).value).toBe(value);
       expect(row.getCell(column).numFmt).toBe('#,##0.00');
     }
     expect(row.getCell(1).value).toBe('e-1');
-    expect(row.getCell(13).value).toBe('MAN-1');
-    expect(row.getCell(18).value).toBe('Sin novedad');
+    expect(row.getCell(15).value).toBe('MAN-1');
+    expect(row.getCell(20).value).toBe('Sin novedad');
   });
 
   it('leaves null weights empty', async () => {
@@ -119,9 +123,9 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     );
     const row = workbook.getWorksheet('Pesaje')!.getRow(2);
 
-    expect(row.getCell(15).value).toBe(29100);
-    expect(row.getCell(16).value).toBeNull();
-    expect(row.getCell(17).value).toBeNull();
+    expect(row.getCell(17).value).toBe(29100);
+    expect(row.getCell(18).value).toBeNull();
+    expect(row.getCell(19).value).toBeNull();
   });
 
   it('produces a valid file with only headers when there are no rows', async () => {
@@ -130,6 +134,6 @@ describe('ExceljsDisposalTripExportRenderer', () => {
 
     expect(buffer.subarray(0, 2).toString('latin1')).toBe('PK');
     expect(sheet.actualRowCount).toBe(1);
-    expect(sheet.getRow(1).getCell(18).value).toBe('observaciones');
+    expect(sheet.getRow(1).getCell(20).value).toBe('observaciones');
   });
 });

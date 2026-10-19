@@ -195,6 +195,7 @@ export interface ScheduledServiceRepositoryPort {
     externalRequestId: string,
   ): Promise<ScheduledService | null>;
   findById(id: string): Promise<ScheduledService | null>;
+  findByIds(organizationId: string, ids: string[]): Promise<ScheduledService[]>;
   deleteById(id: string): Promise<void>;
   findAllByDateWithNotificationPending(date: Date): Promise<ScheduledService[]>;
   markNotificationSent(id: string): Promise<void>;

@@ -9,8 +9,10 @@ export interface DisposalTripExportRow {
   conductor: string;
   cliente: string;
   generador: string;
+  direccion: string;
   residuo: string;
-  corriente: string;
+  corriente_peligrosidad: string;
+  origen: string;
   Manifiesto: string;
   tratamiento: string;
   peso_entrada: number | null;

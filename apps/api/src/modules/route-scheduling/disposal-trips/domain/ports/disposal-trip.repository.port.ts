@@ -150,6 +150,10 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     ids: string[],
   ): Promise<string[]>;
+  findWasteTypeAttributes(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Record<string, unknown>>;
   takeOpenTrip(input: TakeOpenTripInput): Promise<DisposalTrip | null>;
   findScale(
     organizationId: string,
