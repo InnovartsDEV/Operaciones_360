@@ -249,6 +249,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
   const materializeForDate = jest.fn();
   const prisma = {
     drivers: { findFirst: jest.fn().mockResolvedValue(DRIVER) },
+    vehicleAssigned: { findMany: jest.fn().mockResolvedValue([]) },
     parameter: {
       findMany: jest.fn(findCatalogParameters),
     },
@@ -266,6 +267,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     disposalTripEntry: { findFirst: jest.fn().mockResolvedValue(null) },
     disposalTrip: { findFirst: jest.fn().mockResolvedValue(null) },
     disposalSite: { findMany: jest.fn().mockResolvedValue([]) },
+    wasteRequest: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const service = new DriverPortalService(
     prisma as never,
@@ -366,6 +368,7 @@ describe('DriverPortalService stages', () => {
       'CONFIRMADO',
       expect.any(Date),
       DRIVER.id,
+      [],
     );
     await expect(
       service.recordCollection('u', 's-1', validInput, [photo]),

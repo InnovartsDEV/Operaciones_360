@@ -896,6 +896,7 @@ export class DriverPortalService {
       next,
       new Date(),
       driver.id,
+      scope.vehicleIds,
     );
     if (!updated) {
       throw new BadRequestException(
@@ -1175,7 +1176,8 @@ export class DriverPortalService {
       (service.driverId === driver.id ||
         (service.driverId === null &&
           !!service.fixedRouteId &&
-          scope.fixedRouteIds.includes(service.fixedRouteId)));
+          scope.fixedRouteIds.includes(service.fixedRouteId)) ||
+        scope.vehicleIds.includes(service.vehicleId));
     if (!service || !inScope) {
       throw new NotFoundException('Servicio no encontrado.');
     }
@@ -1223,6 +1225,21 @@ export class DriverPortalService {
       driver.organizationId,
       { driverId: driver.id },
     );
+    const assignments = await this.prisma.vehicleAssigned.findMany({
+      where: {
+        organizationId: driver.organizationId,
+        driverId: driver.id,
+        isActive: true,
+        deletedAt: null,
+      },
+      select: { vehicleId: true },
+    });
+    const vehicleIds = [
+      ...new Set([
+        ...assignments.map((a) => a.vehicleId),
+        ...routes.map((r) => r.vehicleId),
+      ]),
+    ];
     return {
       driver,
       routes,
@@ -1230,6 +1247,7 @@ export class DriverPortalService {
         organizationId: driver.organizationId,
         driverId: driver.id,
         fixedRouteIds: routes.map((r) => r.id),
+        vehicleIds,
       },
     };
   }
@@ -1286,6 +1304,16 @@ export class DriverPortalService {
       this.clientDirectory && clientIds.length > 0
         ? await this.clientDirectory.findClientNames(clientIds)
         : {};
+    const linkedRequests =
+      services.length > 0
+        ? await this.prisma.wasteRequest.findMany({
+            where: { scheduledServiceId: { in: services.map((s) => s.id) } },
+            select: { scheduledServiceId: true },
+          })
+        : [];
+    const wasteRequestServiceIds = new Set(
+      linkedRequests.map((r) => r.scheduledServiceId),
+    );
     return services.map((s) => {
       const location = locations?.get(s.id);
       return {
@@ -1295,6 +1323,9 @@ export class DriverPortalService {
         pickupTime: s.pickupTime,
         status: s.status,
         sourceType: s.sourceType,
+        origin: wasteRequestServiceIds.has(s.id)
+          ? ('WASTE_REQUEST' as const)
+          : s.sourceType,
         clientName: s.clientId ? (names[s.clientId] ?? null) : null,
         label: s.label,
         address: location?.address ?? null,

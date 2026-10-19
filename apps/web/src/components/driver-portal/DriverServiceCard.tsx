@@ -1,10 +1,29 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { DriverServiceItem } from '@repo/shared';
-import { Clock, MapPin, Navigation } from 'lucide-react';
+import { Clock, FileText, MapPin, Navigation, Route, Zap, type LucideIcon } from 'lucide-react';
 import { formatServiceDate, formatTime } from '../../lib/driver-portal';
 import { cn } from '../../lib/utils';
+import { Badge } from '../ui/badge';
 import { ServiceOverdueBadge, ServiceStatusBadge, ServiceTimeline } from './ServiceStatus';
+
+const ORIGIN_META: Record<DriverServiceItem['origin'], { label: string; icon: LucideIcon; className: string }> = {
+    FIXED_ROUTE: {
+        label: 'Ruta fija',
+        icon: Route,
+        className: 'border-border bg-background text-foreground',
+    },
+    AD_HOC: {
+        label: 'Puntual',
+        icon: Zap,
+        className: 'border-transparent bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300',
+    },
+    WASTE_REQUEST: {
+        label: 'Solicitud',
+        icon: FileText,
+        className: 'border-transparent bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+    },
+};
 
 export function DriverServiceCard({
     service,
@@ -21,6 +40,8 @@ export function DriverServiceCard({
 }) {
     const title = service.clientName ?? service.label ?? 'Servicio';
     const slot = service.pickupTime;
+    const originMeta = ORIGIN_META[service.origin];
+    const OriginIcon = originMeta.icon;
 
     return (
         <article
@@ -49,13 +70,16 @@ export function DriverServiceCard({
                             {[
                                 service.serviceNumber,
                                 showDate ? formatServiceDate(service.serviceDate) : null,
-                                service.sourceType === 'FIXED_ROUTE' ? 'Ruta fija' : 'Servicio puntual',
                             ]
                                 .filter(Boolean)
                                 .join(' · ')}
                         </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                        <Badge className={cn('shrink-0', originMeta.className)}>
+                            <OriginIcon aria-hidden="true" />
+                            {originMeta.label}
+                        </Badge>
                         <ServiceOverdueBadge service={service} />
                         <ServiceStatusBadge status={service.status} />
                     </div>

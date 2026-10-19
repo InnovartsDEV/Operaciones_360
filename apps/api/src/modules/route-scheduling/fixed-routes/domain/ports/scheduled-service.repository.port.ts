@@ -53,6 +53,7 @@ export interface DriverServiceScope {
   organizationId: string;
   driverId: string;
   fixedRouteIds: string[];
+  vehicleIds: string[];
 }
 
 export interface AdHocScheduledServiceToUpsert {
@@ -224,6 +225,7 @@ export interface ScheduledServiceRepositoryPort {
     to: ScheduledServiceStatus,
     at: Date,
     driverId?: string,
+    vehicleIds?: string[],
   ): Promise<ScheduledService | null>;
   completeWithResult(
     input: CompleteWithResultInput,

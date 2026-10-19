@@ -248,6 +248,9 @@ function driverScopeWhere(scope: DriverServiceScope) {
       ...(scope.fixedRouteIds.length > 0
         ? [{ driverId: null, fixedRouteId: { in: scope.fixedRouteIds } }]
         : []),
+      ...(scope.vehicleIds.length > 0
+        ? [{ vehicleId: { in: scope.vehicleIds } }]
+        : []),
     ],
   };
 }
@@ -719,7 +722,12 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     const rows = await this.prisma.scheduledService.findMany({
       where: {
         organizationId: scope.organizationId,
-        driverId: scope.driverId,
+        OR: [
+          { driverId: scope.driverId },
+          ...(scope.vehicleIds.length > 0
+            ? [{ vehicleId: { in: scope.vehicleIds } }]
+            : []),
+        ],
         sourceType: 'AD_HOC',
         serviceDate: { gte: from },
         status: { not: 'CANCELADO' },
@@ -760,13 +768,24 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     to: ScheduledServiceStatus,
     at: Date,
     driverId?: string,
+    vehicleIds?: string[],
   ): Promise<ScheduledService | null> {
     const timestamp = STAGE_TIMESTAMP[to];
     const { count } = await this.prisma.scheduledService.updateMany({
       where: {
         id,
         status: from,
-        ...(driverId ? { OR: [{ driverId }, { driverId: null }] } : {}),
+        ...(driverId
+          ? {
+              OR: [
+                { driverId },
+                { driverId: null },
+                ...(vehicleIds && vehicleIds.length > 0
+                  ? [{ vehicleId: { in: vehicleIds } }]
+                  : []),
+              ],
+            }
+          : {}),
       },
       data: { status: to, ...(timestamp ? { [timestamp]: at } : {}) },
     });

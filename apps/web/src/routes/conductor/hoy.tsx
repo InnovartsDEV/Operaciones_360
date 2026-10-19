@@ -80,7 +80,7 @@ function DriverTodayPage() {
             {services && services.length === 0 && (
                 <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-12 text-center">
                     <CalendarCheck className="size-8 text-muted-foreground" aria-hidden="true" />
-                    <p className="text-sm text-muted-foreground">No tienes servicios asignados para hoy.</p>
+                    <p className="text-sm text-muted-foreground">No hay servicios programados para tu vehículo hoy.</p>
                 </div>
             )}
 

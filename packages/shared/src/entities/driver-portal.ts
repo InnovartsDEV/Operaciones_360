@@ -30,6 +30,8 @@ export type DriverProfile = {
     kpis: DriverDailyKpis;
 };
 
+export type DriverServiceOrigin = 'FIXED_ROUTE' | 'AD_HOC' | 'WASTE_REQUEST';
+
 export type DriverServiceItem = {
     id: string;
     serviceNumber: string | null;
@@ -37,6 +39,7 @@ export type DriverServiceItem = {
     pickupTime: string | null;
     status: ScheduledServiceStatus;
     sourceType: ScheduledServiceSource;
+    origin: DriverServiceOrigin;
     clientName: string | null;
     label: string | null;
     address: string | null;
