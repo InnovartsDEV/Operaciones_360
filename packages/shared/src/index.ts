@@ -37,6 +37,7 @@ export * from './const/vehicle-documents';
 export * from './lib/document-number';
 export * from './lib/safe-text';
 export * from './lib/weighing';
+export * from './lib/measurement-units';
 export * from './lib/schedule-services';
 export * from './lib/scheduled-service-overdue';
 export * from './lib/scheduled-service-messages';

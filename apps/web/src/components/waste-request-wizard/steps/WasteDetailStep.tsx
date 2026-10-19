@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useMemo } from "react";
 import {
   COLOMBIA_DEPARTMENTS,
+  convertQuantity,
   getCitiesByDepartment,
   type SelectableTariff,
   type WasteTypeCatalog,
@@ -121,11 +122,11 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     const raw = vehicleTypeParam?.attributes?.capacidad_maxima;
     if (typeof raw !== "number") return null;
     const unitId = vehicleTypeParam?.attributes?.capacidadMaximaUnidadId;
-    const unit =
+    const unitParam =
       typeof unitId === "string" && unitId
-        ? (catalogs.measurementUnit.find((u) => u.id === unitId)?.name ?? null)
-        : null;
-    return { value: raw, unit };
+        ? catalogs.measurementUnit.find((u) => u.id === unitId)
+        : undefined;
+    return { value: raw, unit: unitParam?.name ?? null, unitParam };
   };
 
   const isMeasurementUnitLocked = (wasteTypeId: string) =>
@@ -192,11 +193,23 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     );
   };
 
-  const totalQuantity = form.items.reduce(
-    (sum, item) => sum + (item.approximateQuantity || 0),
-    0,
-  );
   const vehicleCapacityInfo = vehicleCapacity(form.vehicleTypeId);
+  const capacityUnit = vehicleCapacityInfo?.unitParam;
+  const totalQuantity =
+    Math.round(
+      form.items.reduce((sum, item) => {
+        const quantity = item.approximateQuantity || 0;
+        const from = catalogs.measurementUnit.find(
+          (u) => u.id === item.measurementUnitId,
+        );
+        if (!capacityUnit || !from) return sum + quantity;
+        try {
+          return sum + convertQuantity(quantity, from, capacityUnit);
+        } catch {
+          return sum + quantity;
+        }
+      }, 0) * 1e6,
+    ) / 1e6;
   const capacity = vehicleCapacityInfo?.value ?? null;
   const autoTrips =
     form.requiresTransport && capacity

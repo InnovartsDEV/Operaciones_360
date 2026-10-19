@@ -17,6 +17,8 @@ import {
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
+  MeasurementUnitConversionError,
+  sumInUnit,
   resolveGrantedPermissions,
   type AssignWasteRequestMember,
   type CarteraDecision,
@@ -477,17 +479,20 @@ export class WasteRequestsService {
   ): Promise<{ tariffValue: number | null; tripsCount: number | null }> {
     let tripsCount: number | null = dto.manualTrips ?? null;
     if (tripsCount === null && dto.requiresTransport && dto.vehicleTypeId) {
-      const totalQuantity = dto.items.reduce(
-        (sum, item) => sum + item.approximateQuantity,
-        0,
-      );
       const capacity = await this.resolveVehicleTypeCapacity(dto.vehicleTypeId);
-      if (!capacity || capacity <= 0) {
+      if (!capacity || capacity.value <= 0) {
         throw new BadRequestException(
           'El tipo de vehículo seleccionado no tiene capacidad máxima configurada en Parámetros.',
         );
       }
-      tripsCount = Math.ceil(totalQuantity / capacity);
+      const totalQuantity = await this.sumQuantitiesInUnit(
+        items.map((item) => ({
+          quantity: item.approximateQuantity,
+          measurementUnitId: item.measurementUnitId,
+        })),
+        capacity.unitId,
+      );
+      tripsCount = Math.ceil(totalQuantity / capacity.value);
     }
 
     const ratesSum = items.reduce(
@@ -552,13 +557,73 @@ export class WasteRequestsService {
 
   private async resolveVehicleTypeCapacity(
     vehicleTypeParameterId: string,
-  ): Promise<number | null> {
+  ): Promise<{ value: number; unitId: string | null } | null> {
     const parameter = await this.prisma.parameter.findUnique({
       where: { id: vehicleTypeParameterId },
     });
-    const raw = (parameter?.attributes as Record<string, unknown> | undefined)
-      ?.capacidad_maxima;
-    return typeof raw === 'number' ? raw : null;
+    const attrs = parameter?.attributes as Record<string, unknown> | undefined;
+    const raw = attrs?.capacidad_maxima;
+    if (typeof raw !== 'number') return null;
+    const unitId = attrs?.capacidadMaximaUnidadId;
+    return {
+      value: raw,
+      unitId: typeof unitId === 'string' && unitId ? unitId : null,
+    };
+  }
+
+  private async sumQuantitiesInUnit(
+    quantities: { quantity: number; measurementUnitId: string }[],
+    targetUnitId: string | null,
+  ): Promise<number> {
+    if (!targetUnitId) {
+      return quantities.reduce((sum, item) => sum + item.quantity, 0);
+    }
+    const unitIds = [
+      ...new Set([targetUnitId, ...quantities.map((q) => q.measurementUnitId)]),
+    ];
+    const units = await this.prisma.parameter.findMany({
+      where: { id: { in: unitIds } },
+      select: { id: true, attributes: true },
+    });
+    const unitsById = new Map(
+      units.map((unit) => [
+        unit.id,
+        {
+          id: unit.id,
+          attributes: unit.attributes as Record<string, unknown>,
+        },
+      ]),
+    );
+    const target = unitsById.get(targetUnitId);
+    if (!target) {
+      throw new BadRequestException(
+        'La unidad de capacidad del vehículo no existe.',
+      );
+    }
+    try {
+      return sumInUnit(quantities, target, unitsById);
+    } catch (error) {
+      if (error instanceof MeasurementUnitConversionError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  private async resolveVehicleCapacityUnitId(
+    organizationId: string,
+    vehicleId: string | null | undefined,
+  ): Promise<string | null> {
+    if (!vehicleId) return null;
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, organizationId },
+      select: { vehicleTypeId: true },
+    });
+    if (!vehicle?.vehicleTypeId) return null;
+    const capacity = await this.resolveVehicleTypeCapacity(
+      vehicle.vehicleTypeId,
+    );
+    return capacity?.unitId ?? null;
   }
 
   private resolveStatus(
@@ -875,10 +940,18 @@ export class WasteRequestsService {
   private async resolveEstimatedLoad(
     organizationId: string,
     wasteRequest: WasteRequest,
+    vehicleId?: string | null,
   ): Promise<number> {
-    const fromItems = wasteRequest.items.reduce(
-      (sum, item) => sum + Number(item.approximateQuantity),
-      0,
+    const targetUnitId = await this.resolveVehicleCapacityUnitId(
+      organizationId,
+      vehicleId,
+    );
+    const fromItems = await this.sumQuantitiesInUnit(
+      wasteRequest.items.map((item) => ({
+        quantity: Number(item.approximateQuantity),
+        measurementUnitId: item.measurementUnitId,
+      })),
+      targetUnitId,
     );
     if (fromItems > 0) return fromItems;
     return (
@@ -886,6 +959,7 @@ export class WasteRequestsService {
         organizationId,
         wasteRequest.clientId,
         wasteRequest.id,
+        targetUnitId,
       )) ?? 0
     );
   }
@@ -989,6 +1063,7 @@ export class WasteRequestsService {
     const estimatedLoad = await this.resolveEstimatedLoad(
       organizationId,
       wasteRequest,
+      dto.vehicleId,
     );
     const driverName = dto.driverName.trim();
     const { service: scheduledService, notification } =
@@ -1041,6 +1116,7 @@ export class WasteRequestsService {
     const estimatedNewLoad = await this.resolveEstimatedLoad(
       organizationId,
       wasteRequest,
+      vehicleId,
     );
 
     return this.vehicleAvailabilityService.checkAvailability({
