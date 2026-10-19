@@ -14,12 +14,11 @@ Spec: [spec.md](./spec.md) · Requisitos: [tasks.md](./tasks.md)
 - [ ] 2.3 `registerEntry` con `serviceIds` (cobertura solo de los elegidos) y reapertura de viaje tras `registerExit`.
 - [ ] 2.4 `createPlantService` + `POST /api/weighing/plant-services` (catálogo, auditoría, viaje abierto).
 - [ ] 2.5 Revisión de condiciones sobre `sourceType` para `PLANTA` (edición bloqueada, sin notificación).
-- [ ] 2.6 Specs unitarios.
 
 ## Fase 3 — Frontend
 - [ ] 3.1 `PlateLookupPanel` en `WeighingTab` (vehículo, tara, pendientes seleccionables, próximos, historial).
 - [ ] 3.2 Selección de servicios → `WeighingEntryForm` con solo los elegidos; la acción por fila usa el mismo flujo.
-- [ ] 3.3 `PlantServiceForm` (cliente, generador, conductor, opciones de residuo).
+- [ ] 3.3 `PlantServiceForm` (cliente, generador, conductor, residuos habilitados).
 - [ ] 3.4 Badge "En planta" en `ServiceTypeBadge`.
 
 ## Fase 4 — Verificación

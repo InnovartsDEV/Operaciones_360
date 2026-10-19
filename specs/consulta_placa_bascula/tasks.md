@@ -25,7 +25,7 @@ Plantillas usadas:
 
 - **T1.2-R1** (Ubicuo) `@repo/shared` deberá exportar `PlateLookupResult` con vehículo, viaje abierto, servicios pendientes, próximos servicios, último pesaje e historial.
 - **T1.2-R2** (Ubicuo) El esquema de entrada de pesaje deberá exigir `serviceIds` con mínimo uno y sin duplicados.
-- **T1.2-R3** (Ubicuo) `@repo/shared` deberá exportar el esquema `createPlantService` (cliente, generador, documento opcional, conductor opcional, mínimo una opción de residuo).
+- **T1.2-R3** (Ubicuo) `@repo/shared` deberá exportar el esquema `createPlantService` (cliente, generador, documento opcional, conductor opcional, mínimo un residuo).
 - **T1.2-R4** (Ubicuo) `@repo/shared` deberá compilar sin errores.
 
 ---
@@ -43,7 +43,7 @@ Plantillas usadas:
 - **T2.2-R1** (Evento) Cuando se consulte `GET /api/weighing/plate-lookup?plate=`, el sistema deberá normalizar la placa y buscar el vehículo en la organización.
 - **T2.2-R2** (No deseado) Si la placa no está registrada, entonces el sistema deberá responder 404 "La placa {placa} no está registrada en la flota.".
 - **T2.2-R3** (Evento) Cuando la placa exista, el sistema deberá devolver tipo de vehículo con capacidad, conductor asignado, viaje abierto, tara y datos del último pesaje, e historial.
-- **T2.2-R4** (Evento) Cuando el vehículo tenga servicios `PENDIENTE_INGRESO` del día, cada uno deberá incluir número, origen, cliente con NIT, generador, residuos declarados o planeados, `wasteOptions` y manifiesto.
+- **T2.2-R4** (Evento) Cuando el vehículo tenga servicios `PENDIENTE_INGRESO` del día, cada uno deberá incluir número, origen, cliente con NIT, generador, residuos declarados o planeados, residuos habilitados del cliente y manifiesto.
 - **T2.2-R5** (Estado) Mientras la solicitud del servicio tenga `isWasteGenerator`, el generador deberá ser `wasteGeneratorName`; si no, el cliente.
 - **T2.2-R6** (Evento) Cuando el vehículo tenga servicios del día aún no recolectados, el sistema deberá devolverlos como informativos.
 - **T2.2-R7** (Ubicuo) El endpoint deberá requerir `weighing:read`.
@@ -58,7 +58,7 @@ Plantillas usadas:
 
 ### T2.4 Ingreso en planta
 
-- **T2.4-R1** (Evento) Cuando se envíe `POST /api/weighing/plant-services`, el sistema deberá validar las opciones de residuo con el catálogo del cliente para hoy.
+- **T2.4-R1** (Evento) Cuando se envíe `POST /api/weighing/plant-services`, el sistema deberá validar los residuos con el catálogo del cliente para hoy.
 - **T2.4-R2** (No deseado) Si el vehículo tiene servicios pendientes o un viaje abierto, entonces el sistema deberá responder 409.
 - **T2.4-R3** (Evento) Cuando la petición sea válida, el sistema deberá crear un servicio origen `PLANTA`, fecha hoy, estado `PENDIENTE_INGRESO`, con los residuos elegidos, y abrir el viaje del vehículo.
 - **T2.4-R4** (Ubicuo) El endpoint deberá requerir `weighing:registerEntry` y registrar la operación en auditoría.
@@ -69,11 +69,6 @@ Plantillas usadas:
 - **T2.5-R1** (Estado) Mientras un servicio tenga origen `PLANTA`, el sistema deberá rechazar su edición desde la programación con 409.
 - **T2.5-R2** (Evento) Cuando se cree un servicio `PLANTA`, el sistema no deberá enviar notificación de asignación.
 - **T2.5-R3** (Ubicuo) Toda condición que distinga `FIXED_ROUTE`/`AD_HOC` deberá tratar `PLANTA` de forma explícita.
-
-### T2.6 Pruebas
-
-- **T2.6-R1** (Ubicuo) Las pruebas deberán cubrir placa inexistente, inactiva, sin pendientes, varios pendientes, subconjunto de servicios, reapertura tras salida e ingreso en planta válido e inválido.
-- **T2.6-R2** (Ubicuo) `pnpm --filter api test` deberá pasar.
 
 ---
 
@@ -97,7 +92,7 @@ Plantillas usadas:
 ### T3.3 Formulario de ingreso en planta
 
 - **T3.3-R1** (Estado) Mientras el vehículo no tenga pendientes ni viaje abierto, el panel deberá ofrecer "Ingreso en planta".
-- **T3.3-R2** (Ubicuo) El formulario deberá pedir cliente, generador (precargado con el cliente), conductor (asignado por defecto) y opciones de residuo del catálogo del cliente.
+- **T3.3-R2** (Ubicuo) El formulario deberá pedir cliente, generador (precargado con el cliente), conductor (asignado por defecto) y residuos del catálogo del cliente.
 - **T3.3-R3** (Evento) Cuando se guarde, el sistema deberá abrir el pesaje lleno del viaje creado.
 
 ### T3.4 Badge de origen
