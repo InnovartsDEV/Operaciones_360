@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isSupportDocument, type Parameter, type WasteRequestDocument } from '@repo/shared';
-import { Eye, FileUp, Trash2 } from 'lucide-react';
+import { Download, Eye, FileUp, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
@@ -20,6 +20,7 @@ function formatBytes(bytes: number) {
 
 function DocumentRow({
     label,
+    templateUrl,
     uploaded,
     canManage,
     isPending,
@@ -29,6 +30,7 @@ function DocumentRow({
     onView,
 }: {
     label: string;
+    templateUrl?: string | null;
     uploaded: WasteRequestDocument | undefined;
     canManage: boolean;
     isPending: boolean;
@@ -51,6 +53,14 @@ function DocumentRow({
                 </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+                {templateUrl && (
+                    <Button asChild variant="outline" size="sm">
+                        <a href={templateUrl} target="_blank" rel="noreferrer">
+                            <Download />
+                            Plantilla
+                        </a>
+                    </Button>
+                )}
                 {uploaded && (
                     <Button type="button" variant="ghost" size="icon-sm" onClick={onView}>
                         <Eye />
@@ -186,6 +196,9 @@ export function WasteRequestEditDocuments({
                         <DocumentRow
                             key={item.id}
                             label={item.name}
+                            templateUrl={
+                                typeof item.attributes.url === 'string' ? item.attributes.url : null
+                            }
                             uploaded={uploadedByKind[item.code]}
                             canManage={canManage}
                             isPending={pendingKind === item.code}
