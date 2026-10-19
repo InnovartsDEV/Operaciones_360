@@ -76,7 +76,7 @@ import {
   type ExclusiveDemandPort,
 } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
 
-const MAX_LIMIT = 100;
+const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
 const EXPORT_LIMIT = 5000;
 

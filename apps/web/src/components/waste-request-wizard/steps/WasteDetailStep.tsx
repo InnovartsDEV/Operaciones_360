@@ -32,6 +32,7 @@ import type { StepProps } from "../types";
 import type { PickupLocationGuess } from "../PickupLocationMap";
 import { WizardSection } from "../WizardSection";
 import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
+import { RowActions } from "../../row-actions";
 
 const PickupLocationMap = lazy(() =>
   import("../PickupLocationMap").then((mod) => ({
@@ -215,13 +216,13 @@ export const WasteDetailStep = memo(function WasteDetailStep({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="min-w-32.5">Tipo de residuo</TableHead>
-                <TableHead className="min-w-52">Cantidad</TableHead>
-                <TableHead className="min-w-32.5">Tratamiento</TableHead>
+                <TableHead>Acciones</TableHead>
+                <TableHead>Tipo de residuo</TableHead>
+                <TableHead>Cantidad</TableHead>
+                <TableHead>Tratamiento</TableHead>
                 {showPricing && (
-                  <TableHead className="min-w-37.5">Tarifa</TableHead>
+                  <TableHead>Tarifa</TableHead>
                 )}
-                <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -416,18 +417,19 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                         )}
                       </TableCell>
                     )}
-                    <TableCell className="text-right align-top">
+                    <TableCell className="align-top">
                       {form.items.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => removeItem(index)}
-                        >
-                          <Trash2 className="size-4" />
-                          <span className="sr-only">Quitar</span>
-                        </Button>
+                        <RowActions
+                          label="Acciones del residuo"
+                          items={[
+                            {
+                              label: 'Quitar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => removeItem(index),
+                            },
+                          ]}
+                        />
                       )}
                     </TableCell>
                   </TableRow>

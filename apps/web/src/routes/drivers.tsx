@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Driver, DriverCrewMember, TransportationCompany } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle, MoreVertical, Mail, KeyRound } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, Mail, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -28,12 +28,6 @@ import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu';
-import {
     AlertDialog,
     AlertDialogAction,
     AlertDialogCancel,
@@ -44,6 +38,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/drivers')({
@@ -183,69 +178,73 @@ function DriversPage() {
         );
 
     const renderDriverActions = (driver: Driver) => (
-        <>
-            {can('driver', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(driver)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('driver', 'invitePortal') && driver.isActive && (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" disabled={!isOnline}>
-                            <MoreVertical />
-                            <span className="sr-only">Acceso a la app</span>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className='w-[100px]' align="end">
-                        <DropdownMenuItem onClick={() => setInviteTarget(driver)}>
-                            <Mail />
-                            {driver.userId
-                                ? 'Restablecer'
-                                : 'Invitación'}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setAccessTarget(driver)}>
-                            <KeyRound />
-                            {driver.userId ? 'Cambiar contraseña' : 'Usuario y contraseña'}
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            )}
-            {can('driver', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(driver)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del conductor"
+            items={[
+                ...(can('driver', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEdit(driver),
+                          },
+                      ]
+                    : []),
+                ...(can('driver', 'invitePortal') && driver.isActive
+                    ? [
+                          {
+                              label: driver.userId ? 'Restablecer acceso a la app' : 'Invitación a la app',
+                              icon: Mail,
+                              disabled: !isOnline,
+                              onSelect: () => setInviteTarget(driver),
+                          },
+                          {
+                              label: driver.userId ? 'Cambiar contraseña' : 'Usuario y contraseña',
+                              icon: KeyRound,
+                              disabled: !isOnline,
+                              onSelect: () => setAccessTarget(driver),
+                          },
+                      ]
+                    : []),
+                ...(can('driver', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(driver),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     const renderCrewMemberActions = (member: DriverCrewMember) => (
-        <>
-            {can('driver', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEditCrewMember(member)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('driver', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteCrewMemberTarget(member)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del tripulante"
+            items={[
+                ...(can('driver', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEditCrewMember(member),
+                          },
+                      ]
+                    : []),
+                ...(can('driver', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteCrewMemberTarget(member),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -345,18 +344,19 @@ function DriversPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Acciones</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Documento</TableHead>
                                         <TableHead>Contacto</TableHead>
                                         <TableHead>Empresa</TableHead>
                                         <TableHead>App</TableHead>
                                         <TableHead>Estado</TableHead>
-                                        <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                     {drivers.map((driver) => (
                                         <MotionTableRow variants={rowFade} key={driver.id}>
+                                            <TableCell>{renderDriverActions(driver)}</TableCell>
                                             <TableCell>
                                                 <TruncatedText value={driver.name} width="max-w-48" />
                                             </TableCell>
@@ -389,7 +389,6 @@ function DriversPage() {
                                                 </Badge>
                                             </TableCell>
                                             <TableCell>{renderDriverStatus(driver)}</TableCell>
-                                            <TableCell className="text-right">{renderDriverActions(driver)}</TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>
@@ -511,17 +510,18 @@ function DriversPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Acciones</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Cédula</TableHead>
                                         <TableHead>Rol</TableHead>
                                         <TableHead>Email</TableHead>
                                         <TableHead>Conductor asignado</TableHead>
-                                        <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                     {crewMembers.map((member) => (
                                         <MotionTableRow variants={rowFade} key={member.id}>
+                                            <TableCell>{renderCrewMemberActions(member)}</TableCell>
                                             <TableCell>
                                                 <TruncatedText value={member.name} width="max-w-48" />
                                             </TableCell>
@@ -556,9 +556,6 @@ function DriversPage() {
                                                     width="max-w-45"
                                                     className="text-muted-foreground"
                                                 />
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {renderCrewMemberActions(member)}
                                             </TableCell>
                                         </MotionTableRow>
                                     ))}

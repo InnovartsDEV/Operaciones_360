@@ -8,12 +8,12 @@ import { requirePermission } from '../lib/route-guards';
 import { AppLayout } from '../components/AppLayout';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Skeleton } from '../components/ui/skeleton';
-import { Button } from '../components/ui/button';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../components/ui/table';
 import { DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { formsQueryKey } from '../components/forms/FormForm';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 
 type FormDetail = Form & { editingVersion: FormVersion | null };
 
@@ -119,20 +119,26 @@ function FormSubmissionsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Acciones</TableHead>
                                 <TableHead>Fecha</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {submissions.map((submission) => (
                                 <TableRow key={submission.id}>
-                                    <TableCell>{formatDate(submission.createdAt)}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon-sm" onClick={() => setViewing(submission)}>
-                                            <Eye />
-                                            <span className="sr-only">Ver respuesta</span>
-                                        </Button>
+                                    <TableCell>
+                                        <RowActions
+                                            label="Acciones de la respuesta"
+                                            items={[
+                                                {
+                                                    label: 'Ver respuesta',
+                                                    icon: Eye,
+                                                    onSelect: () => setViewing(submission),
+                                                },
+                                            ]}
+                                        />
                                     </TableCell>
+                                    <TableCell>{formatDate(submission.createdAt)}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

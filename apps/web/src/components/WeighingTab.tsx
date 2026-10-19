@@ -10,7 +10,7 @@ import {
     type TreatmentWithWasteTypes,
     type WeighingTripDetail,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Eye, FileSpreadsheet, LogIn, LogOut, MoreHorizontal, Printer, Search } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Eye, FileSpreadsheet, LogIn, LogOut, Printer, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
@@ -52,14 +52,7 @@ import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Skeleton } from './ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from './ui/dropdown-menu';
+import { RowActions } from './row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 const ALL_STATUSES = 'all';
@@ -207,53 +200,58 @@ export function WeighingTab() {
         const showEntryTicket = canPrintTicket && trip.status !== 'PENDIENTE_INGRESO';
         const showExitTicket = canPrintTicket && trip.status === 'FINALIZADO';
         return (
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm">
-                        <MoreHorizontal />
-                        <span className="sr-only">Acciones del viaje {trip.plate}</span>
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-auto min-w-56">
-                    <DropdownMenuItem onClick={() => setDetailTrip(trip)}>
-                        <Eye />
-                        Ver detalle
-                    </DropdownMenuItem>
-                    {showEntry && (
-                        <DropdownMenuItem disabled={!isOnline || lookup.isPending} onClick={() => startEntry(trip)}>
-                            <LogIn />
-                            Registrar pesaje lleno
-                        </DropdownMenuItem>
-                    )}
-                    {showExit && (
-                        <DropdownMenuItem
-                            disabled={!isOnline || lookup.isPending}
-                            onClick={() => setExitTrip(trip)}
-                        >
-                            <LogOut />
-                            Registrar pesaje vacío
-                        </DropdownMenuItem>
-                    )}
-                    {(showEntryTicket || showExitTicket) && (
-                        <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuLabel className="text-xs text-muted-foreground">Tiquete</DropdownMenuLabel>
-                        </>
-                    )}
-                    {showEntryTicket && (
-                        <DropdownMenuItem disabled={!isOnline} onClick={() => void presentTicket(trip.id, 'entry')}>
-                            <Printer />
-                            Regenerar tiquete de entrada
-                        </DropdownMenuItem>
-                    )}
-                    {showExitTicket && (
-                        <DropdownMenuItem disabled={!isOnline} onClick={() => void presentTicket(trip.id, 'exit')}>
-                            <Printer />
-                            Regenerar tiquete de salida
-                        </DropdownMenuItem>
-                    )}
-                </DropdownMenuContent>
-            </DropdownMenu>
+            <RowActions
+                label={`Acciones del viaje ${trip.plate}`}
+                items={[
+                    {
+                        label: 'Ver detalle',
+                        icon: Eye,
+                        onSelect: () => setDetailTrip(trip),
+                    },
+                    ...(showEntry
+                        ? [
+                              {
+                                  label: 'Registrar pesaje lleno',
+                                  icon: LogIn,
+                                  disabled: !isOnline || lookup.isPending,
+                                  onSelect: () => startEntry(trip),
+                              },
+                          ]
+                        : []),
+                    ...(showExit
+                        ? [
+                              {
+                                  label: 'Registrar pesaje vacío',
+                                  icon: LogOut,
+                                  disabled: !isOnline || lookup.isPending,
+                                  onSelect: () => setExitTrip(trip),
+                              },
+                          ]
+                        : []),
+                    ...(showEntryTicket
+                        ? [
+                              {
+                                  label: 'Regenerar tiquete de entrada',
+                                  icon: Printer,
+                                  disabled: !isOnline,
+                                  separatorBefore: showEntryTicket || showExitTicket,
+                                  onSelect: () => void presentTicket(trip.id, 'entry'),
+                              },
+                          ]
+                        : []),
+                    ...(showExitTicket
+                        ? [
+                              {
+                                  label: 'Regenerar tiquete de salida',
+                                  icon: Printer,
+                                  disabled: !isOnline,
+                                  separatorBefore: !showEntryTicket,
+                                  onSelect: () => void presentTicket(trip.id, 'exit'),
+                              },
+                          ]
+                        : []),
+                ]}
+            />
         );
     };
 

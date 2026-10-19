@@ -105,7 +105,7 @@ describe('scheduleServicesQuerySchema', () => {
 
     expect(parsed.status).toEqual(['PROGRAMADO', 'EN_RUTA']);
     expect(parsed.priority).toEqual(['ALTA']);
-    expect(parsed.limit).toBe(25);
+    expect(parsed.limit).toBe(50);
     expect(parsed.offset).toBe(0);
   });
 
@@ -125,7 +125,7 @@ describe('scheduleServicesQuerySchema', () => {
     expect(
       scheduleServicesQuerySchema.safeParse({
         start: '2026-09-28',
-        limit: '500',
+        limit: '501',
       }).success,
     ).toBe(false);
   });

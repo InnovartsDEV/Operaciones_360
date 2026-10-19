@@ -33,6 +33,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/disposal-sites')({
@@ -124,43 +125,39 @@ function DisposalSitesPage() {
         );
 
     const renderSiteActions = (site: DisposalSite) => (
-        <>
-            <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Residuos y tratamientos"
-                onClick={() => setTreatmentsTarget(site)}
-            >
-                <Layers />
-                <span className="sr-only">Residuos y tratamientos</span>
-            </Button>
-            {can('disposalSite', 'update') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() =>
-                        navigate({
-                            to: '/disposal-sites/$disposalSiteId/edit',
-                            params: { disposalSiteId: site.id },
-                        })
-                    }
-                >
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('disposalSite', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(site)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones de la celda"
+            items={[
+                {
+                    label: 'Residuos y tratamientos',
+                    icon: Layers,
+                    onSelect: () => setTreatmentsTarget(site),
+                },
+                ...(can('disposalSite', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () =>
+                                  navigate({
+                                      to: '/disposal-sites/$disposalSiteId/edit',
+                                      params: { disposalSiteId: site.id },
+                                  }),
+                          },
+                      ]
+                    : []),
+                ...(can('disposalSite', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(site),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -237,18 +234,19 @@ function DisposalSitesPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Acciones</TableHead>
                                 <TableHead>Código</TableHead>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Dirección</TableHead>
                                 <TableHead>Horario</TableHead>
                                 <TableHead>Capacidad</TableHead>
                                 <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                             {sites.map((site) => (
                                 <MotionTableRow variants={rowFade} key={site.id}>
+                                    <TableCell>{renderSiteActions(site)}</TableCell>
                                     <TableCell className="font-mono text-xs">{site.code}</TableCell>
                                     <TableCell>{site.name}</TableCell>
                                     <TableCell className="text-muted-foreground">{site.address ?? '—'}</TableCell>
@@ -257,7 +255,6 @@ function DisposalSitesPage() {
                                         {site.capacity ?? '—'}
                                     </TableCell>
                                     <TableCell>{renderSiteStatus(site)}</TableCell>
-                                    <TableCell className="text-right">{renderSiteActions(site)}</TableCell>
                                 </MotionTableRow>
                             ))}
                         </MotionTableBody>

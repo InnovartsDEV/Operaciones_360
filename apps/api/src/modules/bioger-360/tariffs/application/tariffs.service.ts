@@ -21,7 +21,7 @@ import {
   type TariffRepositoryPort,
 } from '../domain/ports/tariff.repository.port';
 
-const MAX_LIMIT = 100;
+const MAX_LIMIT = 500;
 
 @Injectable()
 export class TariffsService {

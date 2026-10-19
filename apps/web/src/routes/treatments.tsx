@@ -30,6 +30,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/treatments')({
@@ -209,25 +210,30 @@ function TreatmentsPage() {
                 id: 'actions',
                 header: () => <span className="sr-only">Acciones</span>,
                 cell: ({ row }) => (
-                    <div className="flex items-center justify-end gap-1">
-                        {can('treatment', 'update') && (
-                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(row.original)}>
-                                <Pencil />
-                                <span className="sr-only">Editar</span>
-                            </Button>
-                        )}
-                        {can('treatment', 'delete') && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => setDeleteTarget(row.original)}
-                            >
-                                <Trash2 />
-                                <span className="sr-only">Eliminar</span>
-                            </Button>
-                        )}
-                    </div>
+                    <RowActions
+                        label="Acciones del tratamiento"
+                        items={[
+                            ...(can('treatment', 'update')
+                                ? [
+                                      {
+                                          label: 'Editar',
+                                          icon: Pencil,
+                                          onSelect: () => startEdit(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('treatment', 'delete')
+                                ? [
+                                      {
+                                          label: 'Eliminar',
+                                          icon: Trash2,
+                                          destructive: true,
+                                          onSelect: () => setDeleteTarget(row.original),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 ),
             },
         ];

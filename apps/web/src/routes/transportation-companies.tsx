@@ -31,6 +31,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/transportation-companies')({
@@ -121,25 +122,30 @@ function TransportationCompaniesPage() {
         );
 
     const renderCompanyActions = (company: TransportationCompany) => (
-        <>
-            {can('transportationCompany', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(company)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('transportationCompany', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(company)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones de la empresa"
+            items={[
+                ...(can('transportationCompany', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEdit(company),
+                          },
+                      ]
+                    : []),
+                ...(can('transportationCompany', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(company),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -223,17 +229,18 @@ function TransportationCompaniesPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Acciones</TableHead>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Documento</TableHead>
                                 <TableHead>Ciudad</TableHead>
                                 <TableHead>Contacto</TableHead>
                                 <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                             {companies.map((company) => (
                                 <MotionTableRow variants={rowFade} key={company.id}>
+                                    <TableCell>{renderCompanyActions(company)}</TableCell>
                                     <TableCell>
                                         <TruncatedText value={company.name} width="max-w-48" />
                                     </TableCell>
@@ -261,7 +268,6 @@ function TransportationCompaniesPage() {
                                         />
                                     </TableCell>
                                     <TableCell>{renderCompanyStatus(company)}</TableCell>
-                                    <TableCell className="text-right">{renderCompanyActions(company)}</TableCell>
                                 </MotionTableRow>
                             ))}
                         </MotionTableBody>

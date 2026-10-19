@@ -1,5 +1,4 @@
 import {
-    LayoutGrid,
     Users,
     Server,
     Sparkles,
@@ -26,6 +25,8 @@ import {
     FileText,
     BarChart3,
     Mail,
+    Store,
+    Cog,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -47,20 +48,23 @@ export type NavGroup = {
 
 export const NAV_GROUPS: NavGroup[] = [
     {
-        label: 'Operación',
-        icon: LayoutGrid,
+        label: 'COMERCIAL',
+        icon: Store,
         defaultOpen: true,
         items: [
-            { to: '/scales', label: 'Básculas y pesaje', icon: Scale, resource: ['scale', 'weighing'] },
-            { to: '/assistant', label: 'Asistente IA', icon: Sparkles, superadminOnly: true },
-            { to: '/areas', label: 'Áreas', icon: LandPlot, resource: 'area' },
-            { to: '/zones', label: 'Zonas', icon: Map, resource: 'zone' },
-            { to: '/disposal-sites', label: 'Celdas de disposición', icon: Warehouse, resource: 'disposalSite' },
+            { to: '/waste-requests', label: 'Solicitudes', icon: ClipboardList, resource: 'wasteRequest' },
             { to: '/clients', label: 'Clientes', icon: Building2, resource: 'client' },
             { to: '/tariffs', label: 'Tarifas', icon: Tag, resource: 'tariff' },
-            { to: '/treatments', label: 'Tratamientos', icon: Beaker, resource: 'treatment' },
-            { to: '/waste-requests', label: 'Solicitudes', icon: ClipboardList, resource: 'wasteRequest' },
-            { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
+        ],
+    },
+    {
+        label: 'RUTAS',
+        icon: RouteIcon,
+        defaultOpen: true,
+        items: [
+            { to: '/assistant', label: 'Asistente IA', icon: Sparkles, superadminOnly: true },
+            { to: '/route-schedule', label: 'Programación', icon: CalendarDays, resource: 'fixedRoute' },
+            { to: '/fixed-routes', label: 'Rutas fijas', icon: RouteIcon, resource: 'fixedRoute' },
             { to: '/vehicles', label: 'Vehículos', icon: Truck, resource: 'vehicle' },
             { to: '/drivers', label: 'Conductores', icon: IdCard, resource: 'driver' },
             {
@@ -69,13 +73,17 @@ export const NAV_GROUPS: NavGroup[] = [
                 icon: Factory,
                 resource: 'transportationCompany',
             },
-            { to: '/fixed-routes', label: 'Rutas fijas', icon: RouteIcon, resource: 'fixedRoute' },
-            { to: '/route-schedule', label: 'Programación', icon: CalendarDays, resource: 'fixedRoute' },
             { to: '/forms', label: 'Formularios', icon: FileText, resource: ['form', 'formSubmission'] },
         ],
     },
     {
-        label: 'Administración',
+        label: 'BÁSCULA',
+        icon: Scale,
+        defaultOpen: true,
+        items: [{ to: '/scales', label: 'Básculas y pesaje', icon: Scale, resource: ['scale', 'weighing'] }],
+    },
+    {
+        label: 'ADMINISTRACIÓN',
         icon: Users,
         defaultOpen: true,
         items: [
@@ -88,12 +96,24 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
     },
     {
-        label: 'Plataforma',
+        label: 'PLATAFORMA',
         icon: Server,
         defaultOpen: false,
         items: [
             { to: '/users', label: 'Usuarios', icon: UserCog, superadminOnly: true },
             { to: '/system-settings', label: 'Parámetros del sistema', icon: Settings, superadminOnly: true },
+        ],
+    },
+    {
+        label: 'CONFIGURACIONES',
+        icon: Cog,
+        defaultOpen: true,
+        items: [
+            { to: '/disposal-sites', label: 'Celdas de disposición', icon: Warehouse, resource: 'disposalSite' },
+            { to: '/areas', label: 'Áreas', icon: LandPlot, resource: 'area' },
+            { to: '/zones', label: 'Zonas', icon: Map, resource: 'zone' },
+            { to: '/parameters', label: 'Parámetros', icon: SlidersHorizontal, resource: 'parameter' },
+            { to: '/treatments', label: 'Tratamientos', icon: Beaker, resource: 'treatment' },
         ],
     },
 ];

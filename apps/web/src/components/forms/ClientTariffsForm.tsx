@@ -15,6 +15,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { useParametersForType } from '../../lib/waste-request-catalogs';
 import { TARIFF_STATUS_LABEL, TARIFF_STATUS_VARIANT, tariffCurrency } from '../../lib/tariffs';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../lib/page-size';
 import { tariffsQueryKey } from './TariffForm';
 import { treatmentsQueryKey } from './TreatmentForm';
 import { CurrencyInput } from '../CurrencyInput';
@@ -305,8 +306,8 @@ export function ClientTariffsForm({ client }: { client: Client }) {
                         data={filteredRows}
                         getRowId={(row) => row.id}
                         enableColumnFilters={false}
-                        defaultPageSize={20}
-                        pageSizeOptions={[10, 20, 50, 100]}
+                        defaultPageSize={DEFAULT_PAGE_SIZE}
+                        pageSizeOptions={PAGE_SIZE_OPTIONS}
                         toolbar={
                             <div className="w-full max-w-sm">
                                 <Input

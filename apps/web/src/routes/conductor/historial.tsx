@@ -10,6 +10,8 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
 import { OfflineOrSkeleton } from '../../components/pwa/OfflineOrSkeleton';
+import { PageSizeSelect } from '../../components/page-size-select';
+import { DEFAULT_PAGE_SIZE } from '../../lib/page-size';
 
 export const Route = createFileRoute('/conductor/historial')({
     component: DriverHistoryPage,
@@ -17,8 +19,9 @@ export const Route = createFileRoute('/conductor/historial')({
 
 function DriverHistoryPage() {
     const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const { data, isPending, isFetching, error } = useQuery({
-        ...driverHistoryQueryOptions(page),
+        ...driverHistoryQueryOptions(page, pageSize),
         placeholderData: keepPreviousData,
     });
 
@@ -84,6 +87,20 @@ function DriverHistoryPage() {
                     >
                         Siguiente
                     </Button>
+                </div>
+            )}
+
+            {data && (
+                <div className="flex items-center justify-end gap-2">
+                    <span className="text-sm text-muted-foreground">Por página</span>
+                    <PageSizeSelect
+                        id="driver-history-page-size"
+                        value={pageSize}
+                        onChange={(value) => {
+                            setPageSize(value);
+                            setPage(1);
+                        }}
+                    />
                 </div>
             )}
         </>

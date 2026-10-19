@@ -52,6 +52,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 const NO_ROUTES: FixedRoute[] = [];
@@ -247,37 +248,45 @@ function VehiclesPage() {
     };
 
     const renderVehicleActions = (vehicle: Vehicle) => (
-        <>
-            <Button variant="ghost" size="icon-sm" onClick={() => setDetailVehicle(vehicle)}>
-                <FileText />
-                <span className="sr-only">Detalle y documentos</span>
-            </Button>
-            <Button variant="ghost" size="icon-sm" onClick={() => setCheckingAvailability(vehicle)}>
-                <Gauge />
-                <span className="sr-only">Disponibilidad</span>
-            </Button>
-            <Button variant="ghost" size="icon-sm" onClick={() => setAssigningVehicle(vehicle)}>
-                <IdCard />
-                <span className="sr-only">Conductores asignados</span>
-            </Button>
-            {can('vehicle', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(vehicle)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('vehicle', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(vehicle)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del vehículo"
+            items={[
+                {
+                    label: 'Detalle y documentos',
+                    icon: FileText,
+                    onSelect: () => setDetailVehicle(vehicle),
+                },
+                {
+                    label: 'Disponibilidad',
+                    icon: Gauge,
+                    onSelect: () => setCheckingAvailability(vehicle),
+                },
+                {
+                    label: 'Conductores asignados',
+                    icon: IdCard,
+                    onSelect: () => setAssigningVehicle(vehicle),
+                },
+                ...(can('vehicle', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEdit(vehicle),
+                          },
+                      ]
+                    : []),
+                ...(can('vehicle', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(vehicle),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -381,23 +390,23 @@ function VehiclesPage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
+                                            <TableHead>Acciones</TableHead>
                                             <TableHead>Placa</TableHead>
                                             <TableHead>Nombre</TableHead>
                                             <TableHead>Tipo</TableHead>
                                             <TableHead>Documentos</TableHead>
                                             <TableHead>Estado</TableHead>
-                                            <TableHead className="text-right">Acciones</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                         {filteredVehicles.map((vehicle) => (
                                             <MotionTableRow variants={rowFade} key={vehicle.id}>
+                                                <TableCell>{renderVehicleActions(vehicle)}</TableCell>
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
                                                 <TableCell>{vehicle.name ?? '—'}</TableCell>
                                                 <TableCell>{vehicleTypeName(vehicle.vehicleTypeId)}</TableCell>
                                                 <TableCell>{renderDocumentsSummary(vehicle)}</TableCell>
                                                 <TableCell>{renderVehicleStatus(vehicle)}</TableCell>
-                                                <TableCell className="text-right">{renderVehicleActions(vehicle)}</TableCell>
                                             </MotionTableRow>
                                         ))}
                                     </MotionTableBody>

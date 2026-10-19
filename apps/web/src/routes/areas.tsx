@@ -33,6 +33,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/areas')({
@@ -130,25 +131,30 @@ function AreasPage() {
         );
 
     const renderAreaActions = (area: Area) => (
-        <>
-            {can('area', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(area)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('area', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(area)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del área"
+            items={[
+                ...(can('area', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEdit(area),
+                          },
+                      ]
+                    : []),
+                ...(can('area', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(area),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -247,23 +253,23 @@ function AreasPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Acciones</TableHead>
                                         <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Descripción</TableHead>
                                         <TableHead>Estado</TableHead>
-                                        <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                     {areas.map((area) => (
                                         <MotionTableRow variants={rowFade} key={area.id}>
+                                            <TableCell>{renderAreaActions(area)}</TableCell>
                                             <TableCell className="font-mono text-xs">{area.code}</TableCell>
                                             <TableCell>{area.name}</TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {area.description ?? '—'}
                                             </TableCell>
                                             <TableCell>{renderAreaStatus(area)}</TableCell>
-                                            <TableCell className="text-right">{renderAreaActions(area)}</TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>

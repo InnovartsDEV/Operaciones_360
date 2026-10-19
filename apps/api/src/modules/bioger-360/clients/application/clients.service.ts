@@ -34,7 +34,7 @@ import type {
   ClientStatusFilter,
 } from '../domain/entities/client-list-filter.entity';
 
-const MAX_LIMIT = 100;
+const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
 
 @Injectable()

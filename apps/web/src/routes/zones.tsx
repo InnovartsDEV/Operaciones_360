@@ -32,6 +32,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/zones')({
@@ -115,25 +116,30 @@ function ZonesPage() {
         );
 
     const renderZoneActions = (zone: Zone) => (
-        <>
-            {can('zone', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(zone)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('zone', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(zone)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones de la zona"
+            items={[
+                ...(can('zone', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEdit(zone),
+                          },
+                      ]
+                    : []),
+                ...(can('zone', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(zone),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -209,23 +215,23 @@ function ZonesPage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
+                                            <TableHead>Acciones</TableHead>
                                             <TableHead>Código</TableHead>
                                             <TableHead>Nombre</TableHead>
                                             <TableHead>Descripción</TableHead>
                                             <TableHead>Estado</TableHead>
-                                            <TableHead className="text-right">Acciones</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                         {zones.map((zone) => (
                                             <MotionTableRow variants={rowFade} key={zone.id}>
+                                                <TableCell>{renderZoneActions(zone)}</TableCell>
                                                 <TableCell className="font-mono text-xs">{zone.code}</TableCell>
                                                 <TableCell>{zone.name}</TableCell>
                                                 <TableCell className="text-muted-foreground">
                                                     {zone.description ?? '—'}
                                                 </TableCell>
                                                 <TableCell>{renderZoneStatus(zone)}</TableCell>
-                                                <TableCell className="text-right">{renderZoneActions(zone)}</TableCell>
                                             </MotionTableRow>
                                         ))}
                                     </MotionTableBody>

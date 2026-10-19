@@ -1,1 +1,1 @@
-export const SCHEDULE_PAGE_SIZES = [25, 50, 100];
+export const SCHEDULE_PAGE_SIZES = [50, 100, 200, 300, 500];

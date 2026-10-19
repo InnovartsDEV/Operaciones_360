@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
@@ -16,6 +16,7 @@ import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
 import { ClientAccountStatement } from '../components/ClientAccountStatement';
 import { ColumnMultiFilterHeader } from '../components/column-multi-filter-header';
+import { RowActions } from '../components/row-actions';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -54,7 +55,7 @@ type ClientFilterFacets = {
     checkedAt: string | null;
 };
 
-const CLIENTS_PAGE_SIZE = 20;
+const CLIENTS_PAGE_SIZE = 50;
 const CLIENT_FILTERS_QUERY_KEY = ['client-filters'] as const;
 
 const CARTERA_OPTIONS: { value: ClientCarteraValue; label: string }[] = [
@@ -87,6 +88,7 @@ function buildClientsPath(
 function ClientsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const navigate = useNavigate();
     const isOnline = useOnlineStatus();
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search);
@@ -342,71 +344,65 @@ function ClientsPage() {
                 id: 'actions',
                 header: () => <span className="sr-only">Acciones</span>,
                 cell: ({ row }) => (
-                    <div className="flex items-center justify-end gap-1">
-                        {can('siesa', 'read') && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => setAccountStatementTarget(row.original)}
-                            >
-                                <Receipt />
-                                <span className="sr-only">Estado de cuenta</span>
-                            </Button>
-                        )}
-                        {can('tariff', 'assign') && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => setTariffsTarget(row.original)}
-                            >
-                                <Tag />
-                                <span className="sr-only">Tarifas</span>
-                            </Button>
-                        )}
-                        {can('client', 'update') && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => startEdit(row.original)}
-                            >
-                                <Pencil />
-                                <span className="sr-only">Editar</span>
-                            </Button>
-                        )}
-                        {can('client', 'invitePortal') && row.original.email && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => setInviteTarget(row.original)}
-                            >
-                                <Send />
-                                <span className="sr-only">Dar acceso al portal</span>
-                            </Button>
-                        )}
-                        {can('notification', 'read') && (
-                            <Button variant="ghost" size="icon-sm" asChild>
-                                <Link to="/notifications" search={{ clientId: row.original.id }}>
-                                    <Mail />
-                                    <span className="sr-only">Historial de notificaciones</span>
-                                </Link>
-                            </Button>
-                        )}
-                        {/* {can('client', 'delete') && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => setDeleteTarget(row.original)}
-                            >
-                                <Trash2 />
-                                <span className="sr-only">Eliminar</span>
-                            </Button>
-                        )} */}
-                    </div>
+                    <RowActions
+                        label="Acciones del cliente"
+                        items={[
+                            ...(can('siesa', 'read')
+                                ? [
+                                      {
+                                          label: 'Estado de cuenta',
+                                          icon: Receipt,
+                                          onSelect: () => setAccountStatementTarget(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('tariff', 'assign')
+                                ? [
+                                      {
+                                          label: 'Tarifas',
+                                          icon: Tag,
+                                          onSelect: () => setTariffsTarget(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('client', 'update')
+                                ? [
+                                      {
+                                          label: 'Editar',
+                                          icon: Pencil,
+                                          onSelect: () => startEdit(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('client', 'invitePortal') && row.original.email
+                                ? [
+                                      {
+                                          label: 'Dar acceso al portal',
+                                          icon: Send,
+                                          onSelect: () => setInviteTarget(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('notification', 'read')
+                                ? [
+                                      {
+                                          label: 'Historial de notificaciones',
+                                          icon: Mail,
+                                          onSelect: () => {
+                                              navigate({
+                                                  to: '/notifications',
+                                                  search: { clientId: row.original.id },
+                                              });
+                                          },
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 ),
             },
         ];
-    }, [can, memberNameById, toggleActive, carteraOptions, statusOptions, carteraFilter, statusFilter]);
+    }, [can, memberNameById, toggleActive, carteraOptions, statusOptions, carteraFilter, statusFilter, navigate]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>

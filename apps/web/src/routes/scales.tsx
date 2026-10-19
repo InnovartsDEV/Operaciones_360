@@ -32,6 +32,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 type ScalesSearch = { tab?: 'scales' | 'weighing' };
@@ -125,25 +126,30 @@ function ScalesPage() {
         );
 
     const renderScaleActions = (scale: Scale) => (
-        <>
-            {can('scale', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(scale)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('scale', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(scale)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones de la báscula"
+            items={[
+                ...(can('scale', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEdit(scale),
+                          },
+                      ]
+                    : []),
+                ...(can('scale', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(scale),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     // When only one section is accessible, skip the tab chrome entirely
@@ -322,23 +328,23 @@ function ScalesContent({
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Acciones</TableHead>
                                         <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Capacidad máx.</TableHead>
                                         <TableHead>Estado</TableHead>
-                                        <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                     {scales.map((scale) => (
                                         <MotionTableRow variants={rowFade} key={scale.id}>
+                                            <TableCell>{renderScaleActions(scale)}</TableCell>
                                             <TableCell className="font-mono text-xs">{scale.code}</TableCell>
                                             <TableCell>{scale.name}</TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {scale.maxCapacity ?? '—'}
                                             </TableCell>
                                             <TableCell>{renderScaleStatus(scale)}</TableCell>
-                                            <TableCell className="text-right">{renderScaleActions(scale)}</TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>

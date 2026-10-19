@@ -397,7 +397,7 @@ function StepChrome({
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
                 {stepper && <div className="py-2">{stepper}</div>}
-                <div className="flex max-h-[60vh] flex-col gap-6 overflow-y-auto pr-1">{children}</div>
+                <div className="flex max-h-[60vh] flex-col gap-6 overflow-y-auto pr-1 [&_th]:static">{children}</div>
                 {footer && <DialogFooter>{footer}</DialogFooter>}
             </>
         );

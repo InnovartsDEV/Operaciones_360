@@ -18,7 +18,8 @@ import {
   type ParameterTypeRepositoryPort,
 } from '../domain/ports/parameter-type.repository.port';
 
-const DEFAULT_LIMIT = 20;
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 500;
 
 @Injectable()
 export class ParametersService {
@@ -73,7 +74,7 @@ export class ParametersService {
     }
     return this.parameterRepository.findAllPage(organizationId, {
       ...filter,
-      limit: query.limit ?? DEFAULT_LIMIT,
+      limit: Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT),
       offset: query.offset ?? 0,
     });
   }

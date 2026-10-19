@@ -20,6 +20,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 export const PARAMETER_LIST_MAX_LIMIT = 100;
 
+export const PARAMETER_LIST_MAX_PAGE_SIZE = 500;
+
 const parameterIdsSchema = z
     .string()
     .transform((value) =>
@@ -41,7 +43,7 @@ export const parameterListQuerySchema = z
         search: z.string().trim().max(100).optional(),
         ids: parameterIdsSchema.optional(),
         sort: z.enum(['createdAt', 'name']).optional(),
-        limit: z.coerce.number().int().min(1).max(PARAMETER_LIST_MAX_LIMIT).optional(),
+        limit: z.coerce.number().int().min(1).max(PARAMETER_LIST_MAX_PAGE_SIZE).optional(),
         offset: z.coerce.number().int().min(0).optional(),
     })
     .refine((query) => !(query.parameterTypeId && query.parameterTypeCode), {

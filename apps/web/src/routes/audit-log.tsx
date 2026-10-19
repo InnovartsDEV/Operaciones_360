@@ -25,6 +25,9 @@ import {
     entityLabel,
 } from '../lib/audit-log';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { PageSizeSelect } from '../components/page-size-select';
+import { RowActions } from '../components/row-actions';
+import { DEFAULT_PAGE_SIZE } from '../lib/page-size';
 
 export const Route = createFileRoute('/audit-log')({
     beforeLoad: async ({ context }) => {
@@ -34,7 +37,6 @@ export const Route = createFileRoute('/audit-log')({
 });
 
 const ALL_ENTITIES = 'all';
-const PAGE_SIZE = 50;
 
 type EntityTypeCount = { entityType: string; count: number };
 
@@ -44,12 +46,13 @@ function AuditLogPage() {
     const [entityType, setEntityType] = useState('');
     const [detailTarget, setDetailTarget] = useState<AuditLog | null>(null);
     const [offset, setOffset] = useState(0);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
     const { data, isPending, error } = useQuery({
-        queryKey: ['audit-logs', entityType, offset],
+        queryKey: ['audit-logs', entityType, offset, pageSize],
         queryFn: () =>
             apiClient.get<AuditLogResponse>(
-                `/api/audit-logs?limit=${PAGE_SIZE}&offset=${offset}${entityType ? `&entityType=${entityType}` : ''}`,
+                `/api/audit-logs?limit=${pageSize}&offset=${offset}${entityType ? `&entityType=${entityType}` : ''}`,
             ),
     });
 
@@ -62,7 +65,7 @@ function AuditLogPage() {
 
     const total = data?.total ?? 0;
     const from = total === 0 ? 0 : offset + 1;
-    const to = Math.min(offset + PAGE_SIZE, total);
+    const to = Math.min(offset + pageSize, total);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Auditoría' }]}>
@@ -151,15 +154,16 @@ function AuditLogPage() {
                                         { label: 'Resumen', value: summary || undefined },
                                     ]}
                                     actions={
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            title="Ver detalle"
-                                            onClick={() => setDetailTarget(entry)}
-                                        >
-                                            <Eye />
-                                            <span className="sr-only">Ver detalle</span>
-                                        </Button>
+                                        <RowActions
+                                            label="Acciones del registro"
+                                            items={[
+                                                {
+                                                    label: 'Ver detalle',
+                                                    icon: Eye,
+                                                    onSelect: () => setDetailTarget(entry),
+                                                },
+                                            ]}
+                                        />
                                     }
                                 />
                             );
@@ -169,11 +173,12 @@ function AuditLogPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead>Acciones</TableHead>
                                     <TableHead>Fecha</TableHead>
                                     <TableHead>Acción</TableHead>
                                     <TableHead>Entidad</TableHead>
                                     <TableHead>Actor</TableHead>
-                                    <TableHead className="text-right">Detalle</TableHead>
+                                    <TableHead>Resumen</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <MotionTableBody
@@ -188,6 +193,18 @@ function AuditLogPage() {
                                     const summary = auditChangeSummary(entry);
                                     return (
                                         <MotionTableRow variants={rowFade} key={entry.id}>
+                                            <TableCell>
+                                                <RowActions
+                                                    label="Acciones del registro"
+                                                    items={[
+                                                        {
+                                                            label: 'Ver detalle',
+                                                            icon: Eye,
+                                                            onSelect: () => setDetailTarget(entry),
+                                                        },
+                                                    ]}
+                                                />
+                                            </TableCell>
                                             <TableCell className="whitespace-nowrap text-muted-foreground">
                                                 {new Date(entry.createdAt).toLocaleDateString('es-CO')}
                                                 <span className="ml-1">{new Date(entry.createdAt).toLocaleTimeString('es-CO')}</span>
@@ -215,22 +232,9 @@ function AuditLogPage() {
                                                 )}
                                             </TableCell>
                                             <TableCell>
-                                                <div className="flex items-center justify-end gap-2">
-                                                    {summary && (
-                                                        <span className="text-sm text-muted-foreground">
-                                                            {summary}
-                                                        </span>
-                                                    )}
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        title="Ver detalle"
-                                                        onClick={() => setDetailTarget(entry)}
-                                                    >
-                                                        <Eye />
-                                                        <span className="sr-only">Ver detalle</span>
-                                                    </Button>
-                                                </div>
+                                                {summary && (
+                                                    <span className="text-sm text-muted-foreground">{summary}</span>
+                                                )}
                                             </TableCell>
                                         </MotionTableRow>
                                     );
@@ -240,23 +244,33 @@ function AuditLogPage() {
                     </DesktopOnly>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                        <span>
-                            {from}–{to} de {total}
-                        </span>
+                        <div className="flex items-center gap-2">
+                            <span>
+                                {from}–{to} de {total}
+                            </span>
+                            <PageSizeSelect
+                                id="audit-log-page-size"
+                                value={pageSize}
+                                onChange={(value) => {
+                                    setPageSize(value);
+                                    setOffset(0);
+                                }}
+                            />
+                        </div>
                         <div className="flex gap-2">
                             <Button
                                 variant="outline"
                                 size="sm"
                                 disabled={offset === 0}
-                                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                                onClick={() => setOffset(Math.max(0, offset - pageSize))}
                             >
                                 Anterior
                             </Button>
                             <Button
                                 variant="outline"
                                 size="sm"
-                                disabled={offset + PAGE_SIZE >= total}
-                                onClick={() => setOffset(offset + PAGE_SIZE)}
+                                disabled={offset + pageSize >= total}
+                                onClick={() => setOffset(offset + pageSize)}
                             >
                                 Siguiente
                             </Button>

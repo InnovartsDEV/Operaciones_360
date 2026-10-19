@@ -1,14 +1,7 @@
 import { isScheduledServiceCompleted, type ScheduleServiceRow, type ScheduledService } from '@repo/shared';
-import { ArrowRightLeft, Ban, CheckCircle2, Eye, Flag, MoreHorizontal, Pencil } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowRightLeft, Ban, CheckCircle2, Eye, Flag, Pencil } from 'lucide-react';
+import { RowActions, type RowAction } from '@/components/row-actions';
 import { isServiceEditable } from '../lib/service-origin';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 
 export type ScheduleRowCapabilities = {
     canExclude: boolean;
@@ -51,58 +44,73 @@ export function ScheduleRowActions({
     const hasEditActions = showEdit || showPriority || showReassign || showResult;
     const hasDestructive = showExclude || showCancel;
 
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm">
-                    <MoreHorizontal />
-                    <span className="sr-only">Acciones del servicio</span>
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="right" align="start" className="w-56">
-                <DropdownMenuItem onClick={() => handlers.onOpenDetail(service)}>
-                    <Eye />
-                    Ver detalle
-                </DropdownMenuItem>
-                {hasEditActions && <DropdownMenuSeparator />}
-                {showEdit && (
-                    <DropdownMenuItem disabled={!isOnline} onClick={() => handlers.onEdit(service)}>
-                        <Pencil />
-                        Editar servicio
-                    </DropdownMenuItem>
-                )}
-                {showPriority && (
-                    <DropdownMenuItem onClick={() => handlers.onOpenPriority(service)}>
-                        <Flag />
-                        Cambiar prioridad
-                    </DropdownMenuItem>
-                )}
-                {showReassign && (
-                    <DropdownMenuItem onClick={() => handlers.onReassignVehicle(service)}>
-                        <ArrowRightLeft />
-                        Cambiar vehículo
-                    </DropdownMenuItem>
-                )}
-                {showResult && (
-                    <DropdownMenuItem onClick={() => handlers.onOpenResult(service)}>
-                        <CheckCircle2 />
-                        {service.result ? 'Editar resultado' : 'Registrar resultado'}
-                    </DropdownMenuItem>
-                )}
-                {hasDestructive && <DropdownMenuSeparator />}
-                {showExclude && (
-                    <DropdownMenuItem variant="destructive" onClick={() => handlers.onExclude(service)}>
-                        <Ban />
-                        Excluir para esta fecha
-                    </DropdownMenuItem>
-                )}
-                {showCancel && (
-                    <DropdownMenuItem variant="destructive" onClick={() => handlers.onCancel(service)}>
-                        <Ban />
-                        Cancelar servicio
-                    </DropdownMenuItem>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
+    const items: RowAction[] = [
+        {
+            label: 'Ver detalle',
+            icon: Eye,
+            onSelect: () => handlers.onOpenDetail(service),
+        },
+        ...(hasEditActions
+            ? [
+                  {
+                      label: 'Editar servicio',
+                      icon: Pencil,
+                      disabled: !isOnline,
+                      separatorBefore: true,
+                      onSelect: () => handlers.onEdit(service),
+                  },
+              ]
+            : []),
+        ...(showPriority
+            ? [
+                  {
+                      label: 'Cambiar prioridad',
+                      icon: Flag,
+                      onSelect: () => handlers.onOpenPriority(service),
+                  },
+              ]
+            : []),
+        ...(showReassign
+            ? [
+                  {
+                      label: 'Cambiar vehículo',
+                      icon: ArrowRightLeft,
+                      onSelect: () => handlers.onReassignVehicle(service),
+                  },
+              ]
+            : []),
+        ...(showResult
+            ? [
+                  {
+                      label: service.result ? 'Editar resultado' : 'Registrar resultado',
+                      icon: CheckCircle2,
+                      onSelect: () => handlers.onOpenResult(service),
+                  },
+              ]
+            : []),
+        ...(showExclude
+            ? [
+                  {
+                      label: 'Excluir para esta fecha',
+                      icon: Ban,
+                      destructive: true,
+                      separatorBefore: hasDestructive,
+                      onSelect: () => handlers.onExclude(service),
+                  },
+              ]
+            : []),
+        ...(showCancel
+            ? [
+                  {
+                      label: 'Cancelar servicio',
+                      icon: Ban,
+                      destructive: true,
+                      separatorBefore: hasDestructive && !showExclude,
+                      onSelect: () => handlers.onCancel(service),
+                  },
+              ]
+            : []),
+    ];
+
+    return <RowActions items={items} label="Acciones del servicio" />;
 }

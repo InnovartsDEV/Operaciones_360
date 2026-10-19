@@ -103,15 +103,18 @@ describe('ParametersService.list', () => {
 
     expect(repository.findAllPage).toHaveBeenCalledWith(
       ORG,
-      expect.objectContaining({ limit: 20, offset: 0 }),
+      expect.objectContaining({ limit: 50, offset: 0 }),
     );
   });
 });
 
 describe('parameterListQuerySchema', () => {
   it('rejects a limit above the maximum and invalid ids', () => {
-    expect(parameterListQuerySchema.safeParse({ limit: '101' }).success).toBe(
+    expect(parameterListQuerySchema.safeParse({ limit: '501' }).success).toBe(
       false,
+    );
+    expect(parameterListQuerySchema.safeParse({ limit: '500' }).success).toBe(
+      true,
     );
     expect(
       parameterListQuerySchema.safeParse({ ids: 'not-a-uuid' }).success,

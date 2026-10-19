@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Plus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Plus } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { switchOrganization } from '../lib/organization';
 import { usePermissions } from '../lib/permissions';
@@ -19,6 +19,7 @@ import { MotionTableBody, MotionTableRow } from '../components/motion-table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
+import { RowActions } from '../components/row-actions';
 
 export const Route = createFileRoute('/organizations')({
     beforeLoad: async ({ context }) => {
@@ -108,14 +109,17 @@ function OrganizationsPage() {
                                         }
                                         actions={
                                             !isActive ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    disabled={setActive.isPending}
-                                                    onClick={() => setActive.mutate(org.id)}
-                                                >
-                                                    Activar
-                                                </Button>
+                                                <RowActions
+                                                    label="Acciones de la organización"
+                                                    items={[
+                                                        {
+                                                            label: 'Activar',
+                                                            icon: CheckCircle2,
+                                                            disabled: setActive.isPending,
+                                                            onSelect: () => setActive.mutate(org.id),
+                                                        },
+                                                    ]}
+                                                />
                                             ) : undefined
                                         }
                                     />
@@ -129,11 +133,11 @@ function OrganizationsPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Acciones</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Slug</TableHead>
                                         <TableHead>NIT</TableHead>
                                         <TableHead>Estado</TableHead>
-                                        <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
@@ -141,6 +145,21 @@ function OrganizationsPage() {
                                         const isActive = org.id === activeOrganization?.id;
                                         return (
                                             <MotionTableRow variants={rowFade} key={org.id}>
+                                                <TableCell>
+                                                    {!isActive && (
+                                                        <RowActions
+                                                            label="Acciones de la organización"
+                                                            items={[
+                                                                {
+                                                                    label: 'Activar',
+                                                                    icon: CheckCircle2,
+                                                                    disabled: setActive.isPending,
+                                                                    onSelect: () => setActive.mutate(org.id),
+                                                                },
+                                                            ]}
+                                                        />
+                                                    )}
+                                                </TableCell>
                                                 <TableCell>{org.name}</TableCell>
                                                 <TableCell className="font-mono text-xs text-muted-foreground">
                                                     {org.slug}
@@ -152,18 +171,6 @@ function OrganizationsPage() {
                                                     <Badge variant={isActive ? 'default' : 'outline'}>
                                                         {isActive ? 'Activa' : 'Inactiva'}
                                                     </Badge>
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    {!isActive && (
-                                                        <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            disabled={setActive.isPending}
-                                                            onClick={() => setActive.mutate(org.id)}
-                                                        >
-                                                            Activar
-                                                        </Button>
-                                                    )}
                                                 </TableCell>
                                             </MotionTableRow>
                                         );

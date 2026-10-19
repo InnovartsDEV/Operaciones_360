@@ -59,7 +59,7 @@ export function AppLayout({
             }
             return true;
         }),
-    })).filter((group) => group.items.length > 0), [canAny, isSuperAdmin, isOrgAdmin]);
+    })), [canAny, isSuperAdmin, isOrgAdmin]);
 
     return (
         <SidebarProvider>

@@ -7,8 +7,8 @@ import {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const SCHEDULE_SERVICES_MAX_LIMIT = 100;
-export const SCHEDULE_SERVICES_DEFAULT_LIMIT = 25;
+export const SCHEDULE_SERVICES_MAX_LIMIT = 500;
+export const SCHEDULE_SERVICES_DEFAULT_LIMIT = 50;
 
 const isoDate = z.string().regex(DATE_PATTERN, 'Usa el formato AAAA-MM-DD');
 

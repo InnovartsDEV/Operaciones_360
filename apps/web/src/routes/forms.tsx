@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Form } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, LayoutList, ListChecks, SquarePen } from 'lucide-react';
@@ -29,6 +29,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/forms')({
@@ -41,6 +42,7 @@ export const Route = createFileRoute('/forms')({
 function FormsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
+    const navigate = useNavigate();
     const isOnline = useOnlineStatus();
 
     const {
@@ -102,49 +104,63 @@ function FormsPage() {
         );
 
     const renderFormActions = (form: Form) => (
-        <>
-            {can('formSubmission', 'create') && form.active && (
-                <Button variant="ghost" size="icon-sm" asChild>
-                    <Link to="/forms/$formId/fill" params={{ formId: form.id }}>
-                        <SquarePen />
-                        <span className="sr-only">Responder</span>
-                    </Link>
-                </Button>
-            )}
-            {can('form', 'manageFields') && (
-                <Button variant="ghost" size="icon-sm" asChild>
-                    <Link to="/forms/$formId/builder" params={{ formId: form.id }}>
-                        <LayoutList />
-                        <span className="sr-only">Diseñar</span>
-                    </Link>
-                </Button>
-            )}
-            {can('formSubmission', 'read') && (
-                <Button variant="ghost" size="icon-sm" asChild>
-                    <Link to="/forms/$formId/submissions" params={{ formId: form.id }}>
-                        <ListChecks />
-                        <span className="sr-only">Respuestas</span>
-                    </Link>
-                </Button>
-            )}
-            {can('form', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startEdit(form)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('form', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTarget(form)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del formulario"
+            items={[
+                ...(can('formSubmission', 'create') && form.active
+                    ? [
+                          {
+                              label: 'Responder',
+                              icon: SquarePen,
+                              onSelect: () =>
+                                  navigate({ to: '/forms/$formId/fill', params: { formId: form.id } }),
+                          },
+                      ]
+                    : []),
+                ...(can('form', 'manageFields')
+                    ? [
+                          {
+                              label: 'Diseñar',
+                              icon: LayoutList,
+                              onSelect: () =>
+                                  navigate({ to: '/forms/$formId/builder', params: { formId: form.id } }),
+                          },
+                      ]
+                    : []),
+                ...(can('formSubmission', 'read')
+                    ? [
+                          {
+                              label: 'Respuestas',
+                              icon: ListChecks,
+                              onSelect: () =>
+                                  navigate({
+                                      to: '/forms/$formId/submissions',
+                                      params: { formId: form.id },
+                                  }),
+                          },
+                      ]
+                    : []),
+                ...(can('form', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startEdit(form),
+                          },
+                      ]
+                    : []),
+                ...(can('form', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTarget(form),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -208,23 +224,23 @@ function FormsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Acciones</TableHead>
                                 <TableHead>Código</TableHead>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Descripción</TableHead>
                                 <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                             {forms.map((form) => (
                                 <MotionTableRow variants={rowFade} key={form.id}>
+                                    <TableCell>{renderFormActions(form)}</TableCell>
                                     <TableCell className="font-mono text-xs">{form.code}</TableCell>
                                     <TableCell>{form.name}</TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {form.description ?? '—'}
                                     </TableCell>
                                     <TableCell>{renderFormStatus(form)}</TableCell>
-                                    <TableCell className="text-right">{renderFormActions(form)}</TableCell>
                                 </MotionTableRow>
                             ))}
                         </MotionTableBody>

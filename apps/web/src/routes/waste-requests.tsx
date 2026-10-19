@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { motion } from 'motion/react';
@@ -110,6 +110,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
+import { RowActions } from '../components/row-actions';
 
 
 export const Route = createFileRoute('/waste-requests')({
@@ -136,7 +137,7 @@ function loadHiddenColumns(): Set<WasteRequestDisplayStatus> {
     }
 }
 
-const BOARD_LIMIT = 200;
+const BOARD_LIMIT = 500;
 
 const STATUS_FILTER_ALL = '__ALL__';
 
@@ -899,6 +900,7 @@ function WasteRequestsTable({
     emptyMessage: string;
 }) {
     const { can, role, memberId } = usePermissions();
+    const navigate = useNavigate();
     const [selectionMode, setSelectionMode] = useState(false);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
@@ -925,53 +927,61 @@ function WasteRequestsTable({
                 id: 'actions',
                 header: 'Acciones',
                 cell: ({ row }) => (
-                    <div className="flex justify-center">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-sm">
-                                    <MoreHorizontal />
-                                    <span className="sr-only">Acciones</span>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                {canConfirmScheduling(row.original) && (
-                                    <DropdownMenuItem onSelect={() => onSchedule(row.original)}>
-                                        <CalendarCheck />
-                                        Programar
-                                    </DropdownMenuItem>
-                                )}
-                                {can('wasteRequest', 'read') && (
-                                    <DropdownMenuItem onSelect={() => onOpenDetail(row.original)}>
-                                        <Eye />
-                                        Detalles
-                                    </DropdownMenuItem>
-                                )}
-                                {can('wasteRequest', 'assignMember') && (
-                                    <DropdownMenuItem onSelect={() => onAssign(row.original)}>
-                                        <UserRound />
-                                        Asignar
-                                    </DropdownMenuItem>
-                                )}
-                                {canChangeStatus(row.original) && (
-                                    <DropdownMenuItem onSelect={() => onChangeStatus(row.original)}>
-                                        <CheckCircle2 />
-                                        Estado
-                                    </DropdownMenuItem>
-                                )}
-                                {canEditWasteRequest(row.original) && (
-                                    <DropdownMenuItem asChild>
-                                        <Link
-                                            to="/waste-requests/$id/edit"
-                                            params={{ id: row.original.id }}
-                                        >
-                                            <Pencil />
-                                            Editar
-                                        </Link>
-                                    </DropdownMenuItem>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
+                    <RowActions
+                        label="Acciones de la solicitud"
+                        items={[
+                            ...(canConfirmScheduling(row.original)
+                                ? [
+                                      {
+                                          label: 'Programar',
+                                          icon: CalendarCheck,
+                                          onSelect: () => onSchedule(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('wasteRequest', 'read')
+                                ? [
+                                      {
+                                          label: 'Detalles',
+                                          icon: Eye,
+                                          onSelect: () => onOpenDetail(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('wasteRequest', 'assignMember')
+                                ? [
+                                      {
+                                          label: 'Asignar',
+                                          icon: UserRound,
+                                          onSelect: () => onAssign(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(canChangeStatus(row.original)
+                                ? [
+                                      {
+                                          label: 'Estado',
+                                          icon: CheckCircle2,
+                                          onSelect: () => onChangeStatus(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(canEditWasteRequest(row.original)
+                                ? [
+                                      {
+                                          label: 'Editar',
+                                          icon: Pencil,
+                                          onSelect: () => {
+                                              navigate({
+                                                  to: '/waste-requests/$id/edit',
+                                                  params: { id: row.original.id },
+                                              });
+                                          },
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 ),
             },
             {
@@ -1092,6 +1102,7 @@ function WasteRequestsTable({
         onAssign,
         onChangeStatus,
         onSchedule,
+        navigate,
     ]);
 
     const canBulkAssign = can('wasteRequest', 'assignMember');

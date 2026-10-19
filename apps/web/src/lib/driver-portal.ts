@@ -31,7 +31,8 @@ export const driverPortalKeys = {
     profile: () => [...driverPortalKeys.all, 'profile'] as const,
     today: () => [...driverPortalKeys.all, 'today'] as const,
     upcoming: () => [...driverPortalKeys.all, 'upcoming'] as const,
-    history: (page: number) => [...driverPortalKeys.all, 'history', page] as const,
+    history: (page: number, pageSize: number) =>
+        [...driverPortalKeys.all, 'history', page, pageSize] as const,
     notifications: () => [...driverPortalKeys.all, 'notifications'] as const,
     support: () => [...driverPortalKeys.all, 'support'] as const,
     routes: () => [...driverPortalKeys.all, 'routes'] as const,
@@ -72,10 +73,13 @@ export const driverTodayQueryOptions = () =>
         refetchOnWindowFocus: true,
     });
 
-export const driverHistoryQueryOptions = (page: number) =>
+export const driverHistoryQueryOptions = (page: number, pageSize: number) =>
     queryOptions({
-        queryKey: driverPortalKeys.history(page),
-        queryFn: () => apiClient.get<DriverHistoryPage>(`/api/driver-portal/history?page=${page}`),
+        queryKey: driverPortalKeys.history(page, pageSize),
+        queryFn: () =>
+            apiClient.get<DriverHistoryPage>(
+                `/api/driver-portal/history?page=${page}&pageSize=${pageSize}`,
+            ),
     });
 
 export const driverNotificationsQueryOptions = () =>

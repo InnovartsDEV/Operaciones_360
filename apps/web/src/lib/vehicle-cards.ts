@@ -14,9 +14,9 @@ export const VEHICLE_SORT_OPTIONS: readonly { value: VehicleSortKey; label: stri
     { value: 'documents', label: 'Documentos' },
 ];
 
-export const VEHICLE_PAGE_SIZES = [24, 48, 96] as const;
+export const VEHICLE_PAGE_SIZES = [50, 100, 200, 300, 500] as const;
 
-export const DEFAULT_VEHICLE_PAGE_SIZE = 48;
+export const DEFAULT_VEHICLE_PAGE_SIZE = 50;
 
 export const NO_VEHICLE_TYPE = '__none__';
 

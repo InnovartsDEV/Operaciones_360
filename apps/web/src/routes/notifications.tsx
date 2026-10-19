@@ -17,6 +17,8 @@ import { rowFade, rowStagger } from '../lib/motion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { PageSizeSelect } from '../components/page-size-select';
+import { DEFAULT_PAGE_SIZE } from '../lib/page-size';
 
 type NotificationsSearch = {
     clientId?: string;
@@ -33,7 +35,6 @@ export const Route = createFileRoute('/notifications')({
 });
 
 const ALL_STATUSES = 'all';
-const PAGE_SIZE = 50;
 
 const STATUS_LABELS: Record<EmailLogStatus, string> = {
     QUEUED: 'En cola',
@@ -62,12 +63,13 @@ function NotificationsPage() {
     const { clientId } = Route.useSearch();
     const [status, setStatus] = useState<EmailLogStatus | ''>('');
     const [offset, setOffset] = useState(0);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
     const { data, isPending, error } = useQuery({
-        queryKey: ['email-logs', clientId, status, offset],
+        queryKey: ['email-logs', clientId, status, offset, pageSize],
         queryFn: () => {
             const params = new URLSearchParams();
-            params.set('limit', String(PAGE_SIZE));
+            params.set('limit', String(pageSize));
             params.set('offset', String(offset));
             if (clientId) params.set('clientId', clientId);
             if (status) params.set('status', status);
@@ -77,7 +79,7 @@ function NotificationsPage() {
 
     const total = data?.total ?? 0;
     const from = total === 0 ? 0 : offset + 1;
-    const to = Math.min(offset + PAGE_SIZE, total);
+    const to = Math.min(offset + pageSize, total);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Notificaciones' }]}>
@@ -205,23 +207,33 @@ function NotificationsPage() {
                     </DesktopOnly>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                        <span>
-                            {from}–{to} de {total}
-                        </span>
+                        <div className="flex items-center gap-2">
+                            <span>
+                                {from}–{to} de {total}
+                            </span>
+                            <PageSizeSelect
+                                id="email-logs-page-size"
+                                value={pageSize}
+                                onChange={(value) => {
+                                    setPageSize(value);
+                                    setOffset(0);
+                                }}
+                            />
+                        </div>
                         <div className="flex gap-2">
                             <Button
                                 variant="outline"
                                 size="sm"
                                 disabled={offset === 0}
-                                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                                onClick={() => setOffset(Math.max(0, offset - pageSize))}
                             >
                                 Anterior
                             </Button>
                             <Button
                                 variant="outline"
                                 size="sm"
-                                disabled={offset + PAGE_SIZE >= total}
-                                onClick={() => setOffset(offset + PAGE_SIZE)}
+                                disabled={offset + pageSize >= total}
+                                onClick={() => setOffset(offset + pageSize)}
                             >
                                 Siguiente
                             </Button>

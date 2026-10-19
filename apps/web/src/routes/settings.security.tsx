@@ -31,6 +31,7 @@ import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '.
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { fadeUp } from '../lib/motion';
+import { RowActions } from '../components/row-actions';
 
 export const Route = createFileRoute('/settings/security')({
     beforeLoad: async ({ context }) => {
@@ -303,16 +304,18 @@ function SessionsCard() {
                                     ]}
                                     actions={
                                         !isCurrent ? (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="text-destructive hover:text-destructive"
-                                                disabled={revoke.isPending}
-                                                onClick={() => revoke.mutate(item.token)}
-                                            >
-                                                <Trash2 />
-                                                Cerrar sesión
-                                            </Button>
+                                            <RowActions
+                                                label="Acciones de la sesión"
+                                                items={[
+                                                    {
+                                                        label: 'Cerrar sesión',
+                                                        icon: Trash2,
+                                                        destructive: true,
+                                                        disabled: revoke.isPending,
+                                                        onSelect: () => revoke.mutate(item.token),
+                                                    },
+                                                ]}
+                                            />
                                         ) : undefined
                                     }
                                 />
@@ -326,10 +329,10 @@ function SessionsCard() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead>Acciones</TableHead>
                                     <TableHead>Dispositivo</TableHead>
                                     <TableHead>IP</TableHead>
                                     <TableHead>Última actividad</TableHead>
-                                    <TableHead className="text-right">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -339,6 +342,22 @@ function SessionsCard() {
                                     const DeviceIcon = device.mobile ? Smartphone : Monitor;
                                     return (
                                         <TableRow key={item.token}>
+                                            <TableCell>
+                                                {!isCurrent && (
+                                                    <RowActions
+                                                        label="Acciones de la sesión"
+                                                        items={[
+                                                            {
+                                                                label: 'Cerrar sesión',
+                                                                icon: Trash2,
+                                                                destructive: true,
+                                                                disabled: revoke.isPending,
+                                                                onSelect: () => revoke.mutate(item.token),
+                                                            },
+                                                        ]}
+                                                    />
+                                                )}
+                                            </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-3">
                                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -364,20 +383,6 @@ function SessionsCard() {
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {new Date(item.updatedAt).toLocaleString('es-CO')}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {!isCurrent && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="text-destructive hover:text-destructive"
-                                                        disabled={revoke.isPending}
-                                                        onClick={() => revoke.mutate(item.token)}
-                                                    >
-                                                        <Trash2 />
-                                                        <span className="sr-only">Cerrar sesión</span>
-                                                    </Button>
-                                                )}
                                             </TableCell>
                                         </TableRow>
                                     );

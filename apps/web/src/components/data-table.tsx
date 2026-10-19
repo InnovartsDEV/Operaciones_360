@@ -53,9 +53,7 @@ import {
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MotionTableBody, MotionTableRow } from '@/components/motion-table';
 import { rowFade, rowStagger } from '@/lib/motion';
-
-const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 15, 20];
-const DEFAULT_PAGE_SIZE = 5;
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/page-size';
 
 export type DataTableFilterOption = { label: string; value: string };
 
@@ -72,7 +70,7 @@ const CLEAR_FILTER_VALUE = '__all__';
 type DataTableProps<TData, TV> = {
     columns: ColumnDef<TData, TV>[];
     data: TData[];
-    pageSizeOptions?: number[];
+    pageSizeOptions?: readonly number[];
     defaultPageSize?: number;
     enableColumnFilters?: boolean;
     toolbar?: React.ReactNode;
@@ -224,7 +222,7 @@ function DefaultMobileCard<TData>({
 export function DataTable<TData, TV = unknown>({
     columns,
     data,
-    pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+    pageSizeOptions = PAGE_SIZE_OPTIONS,
     defaultPageSize = DEFAULT_PAGE_SIZE,
     enableColumnFilters = true,
     toolbar,
@@ -276,7 +274,13 @@ export function DataTable<TData, TV = unknown>({
             enableSorting: false,
             enableColumnFilter: false,
         };
-        return [selectColumn, ...columns];
+        const base = enableRowSelection ? [selectColumn, ...columns] : columns;
+        const actionsIndex = base.findIndex((column) => column.id === 'actions');
+        if (actionsIndex < 0) return base;
+        const actionsColumn = base[actionsIndex];
+        const rest = base.filter((_, index) => index !== actionsIndex);
+        const insertAt = enableRowSelection ? 1 : 0;
+        return [...rest.slice(0, insertAt), actionsColumn, ...rest.slice(insertAt)];
     }, [columns, enableRowSelection]);
 
     const table = useReactTable({
@@ -448,11 +452,11 @@ export function DataTable<TData, TV = unknown>({
                                             ))}
                                         </TableRow>
                                         {hasFilterRow && (
-                                            <TableRow className="border-border bg-muted/40 hover:bg-muted/40">
+                                            <TableRow className="border-border bg-muted hover:bg-muted">
                                                 {headerGroup.headers.map((header) => (
                                                     <TableHead
                                                         key={`${header.id}-filter`}
-                                                        className="h-auto py-1.5 font-normal"
+                                                        className="top-24 h-auto bg-muted py-1.5 font-normal"
                                                     >
                                                         {isFilterableColumn(
                                                             header.column,
