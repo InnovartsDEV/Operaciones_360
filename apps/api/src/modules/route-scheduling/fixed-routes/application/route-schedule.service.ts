@@ -77,7 +77,10 @@ export class RouteScheduleService {
       date,
     );
     const day = { date: date.toISOString().slice(0, 10), services };
-    await this.attachClientNames([day]);
+    await Promise.all([
+      this.attachClientNames([day]),
+      this.attachRescheduledOrigins([day]),
+    ]);
     return day;
   }
 
@@ -103,8 +106,26 @@ export class RouteScheduleService {
       }),
     );
 
-    await this.attachClientNames(days);
+    await Promise.all([
+      this.attachClientNames(days),
+      this.attachRescheduledOrigins(days),
+    ]);
     return days;
+  }
+
+  private async attachRescheduledOrigins(days: DaySchedule[]) {
+    const services = days.flatMap((day) => day.services);
+    const origins = await this.routeExclusionRepository.findRescheduledOrigins(
+      services
+        .filter((service) => service.sourceType === 'FIXED_ROUTE')
+        .map((service) => service.id),
+    );
+    for (const service of services) {
+      const origin = origins.get(service.id);
+      service.rescheduledFrom = origin
+        ? origin.toISOString().slice(0, 10)
+        : null;
+    }
   }
 
   private async attachClientNames(days: DaySchedule[]) {

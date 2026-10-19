@@ -43,7 +43,7 @@ export class VehicleAvailabilityService {
     private readonly scheduledServiceRepository: ScheduledServiceRepositoryPort,
   ) {}
 
-  private async findAdHocServices(
+  private async findTimedServices(
     organizationId: string,
     vehicleId: string,
     date: Date,
@@ -57,7 +57,6 @@ export class VehicleAvailabilityService {
     );
     return services.filter(
       (s) =>
-        s.sourceType === 'AD_HOC' &&
         (!excludeRequestId || s.externalRequestId !== excludeRequestId) &&
         (!excludeServiceId || s.id !== excludeServiceId),
     );
@@ -74,7 +73,7 @@ export class VehicleAvailabilityService {
     if (!conflict) return null;
     return {
       id: conflict.id,
-      label: conflict.label ?? conflict.id,
+      label: conflict.serviceNumber ?? conflict.label ?? 'sin número',
       pickupTime,
     };
   }
@@ -88,7 +87,7 @@ export class VehicleAvailabilityService {
     excludeServiceId?: string,
   ): Promise<VehicleTimeConflict | null> {
     if (!pickupTime) return null;
-    const services = await this.findAdHocServices(
+    const services = await this.findTimedServices(
       organizationId,
       vehicleId,
       new Date(date),
@@ -180,7 +179,12 @@ export class VehicleAvailabilityService {
     const hasCapacity =
       remainingCapacity === null || remainingCapacity >= estimatedNewLoad;
 
-    const timeConflict = this.findConflictAmong(adHocServices, pickupTime);
+    const timeConflict = this.findConflictAmong(
+      services.filter(
+        (s) => !excludeRequestId || s.externalRequestId !== excludeRequestId,
+      ),
+      pickupTime,
+    );
 
     return {
       timeConflict,

@@ -54,14 +54,21 @@ export const SCHEDULED_SERVICE_EXCLUDE_HAS_COLLECTION_MESSAGE =
 
 export const SCHEDULED_SERVICE_ALREADY_EXCLUDED_MESSAGE = 'Este servicio ya está excluido para esa fecha.';
 
-export const SCHEDULED_SERVICE_ROUTE_CONFLICT_PREFIX = 'La ruta ya atiende a este cliente el ';
+export const SCHEDULED_SERVICE_ROUTE_CONFLICT_PREFIX = 'La ruta ya tiene programada esta parada el ';
+
+export const SCHEDULED_SERVICE_STOP_OCCUPIED_PREFIX = 'Ya hay otro servicio de esta parada el ';
 
 export const SCHEDULED_SERVICE_RESCHEDULE_REASON_PREFIX = 'Reprogramado al ';
 
 export const SCHEDULED_SERVICE_TIME_CONFLICT_PREFIX = 'El vehículo ya tiene la recolección ';
 
 export function scheduledServiceRouteConflictMessage(formattedDay: string): string {
-    return `${SCHEDULED_SERVICE_ROUTE_CONFLICT_PREFIX}${formattedDay}. Exclúyelo primero para mover este servicio.`;
+    return `${SCHEDULED_SERVICE_ROUTE_CONFLICT_PREFIX}${formattedDay}. Exclúyela primero para mover este servicio.`;
+}
+
+export function scheduledServiceStopOccupiedMessage(formattedDay: string, serviceNumber: string | null): string {
+    const reference = serviceNumber ? ` (${serviceNumber})` : '';
+    return `${SCHEDULED_SERVICE_STOP_OCCUPIED_PREFIX}${formattedDay}${reference}. Muévelo o exclúyelo primero.`;
 }
 
 export function scheduledServiceRescheduleReason(formattedDay: string): string {
@@ -98,5 +105,6 @@ export const SCHEDULED_SERVICE_FIXED_MESSAGES: readonly string[] = [
 
 export const SCHEDULED_SERVICE_MESSAGE_PREFIXES: readonly string[] = [
     SCHEDULED_SERVICE_ROUTE_CONFLICT_PREFIX,
+    SCHEDULED_SERVICE_STOP_OCCUPIED_PREFIX,
     SCHEDULED_SERVICE_TIME_CONFLICT_PREFIX,
 ];

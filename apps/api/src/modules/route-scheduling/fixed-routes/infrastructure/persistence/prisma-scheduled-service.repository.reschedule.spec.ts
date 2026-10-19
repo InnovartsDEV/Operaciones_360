@@ -1,5 +1,6 @@
 import {
   FixedRouteRescheduleConflictError,
+  FixedRouteStopOccupiedError,
   ScheduledServiceHasResultError,
   ScheduledServiceLockedError,
   ScheduledServiceStaleError,
@@ -56,6 +57,7 @@ function makeDb() {
     exclusions: [] as ExclusionRow[],
     results: [] as string[],
     calls: [] as string[],
+    weekdays: [...ROUTE_WEEKDAYS],
   };
   let sequence = 0;
   const withRelations = (row: ServiceRow) => ({
@@ -73,6 +75,10 @@ function makeDb() {
     );
 
   const client = {
+    $executeRaw: jest.fn(() => {
+      state.calls.push('stop-lock');
+      return 0;
+    }),
     $queryRaw: jest.fn((query: { values: unknown[] }) => {
       state.calls.push('lock');
       const row = state.services.find(
@@ -87,7 +93,7 @@ function makeDb() {
       ),
     },
     scheduledService: {
-      count: jest.fn(
+      findFirst: jest.fn(
         ({
           where,
         }: {
@@ -96,13 +102,29 @@ function makeDb() {
             serviceDate: Date;
             id: { not: string };
           };
-        }) =>
-          state.services.filter(
+        }) => {
+          const row = state.services.find(
             (service) =>
               service.fixedRouteStopId === where.fixedRouteStopId &&
               sameDay(service.serviceDate, where.serviceDate) &&
               service.id !== where.id.not,
-          ).length,
+          );
+          return row ? { serviceNumber: row.serviceNumber } : null;
+        },
+      ),
+      deleteMany: jest.fn(
+        ({
+          where,
+        }: {
+          where: { fixedRouteStopId: string; serviceDate: Date };
+        }) => {
+          state.calls.push('service-delete');
+          state.services = state.services.filter(
+            (service) =>
+              service.fixedRouteStopId !== where.fixedRouteStopId ||
+              !sameDay(service.serviceDate, where.serviceDate),
+          );
+        },
       ),
       findUnique: jest.fn(
         ({
@@ -177,6 +199,48 @@ function makeDb() {
               sameDay(exclusion.date, where.fixedRouteStopId_date.date),
           ) ?? null,
       ),
+      findFirst: jest.fn(
+        ({ where }: { where: { rescheduledServiceId: string } }) =>
+          [...state.exclusions]
+            .filter(
+              (exclusion) =>
+                exclusion.rescheduledServiceId === where.rescheduledServiceId,
+            )
+            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0] ??
+          null,
+      ),
+      updateMany: jest.fn(
+        ({
+          where,
+          data,
+        }: {
+          where: { rescheduledServiceId: string };
+          data: { rescheduledServiceId: null };
+        }) => {
+          state.calls.push('unlink');
+          for (const exclusion of state.exclusions) {
+            if (exclusion.rescheduledServiceId === where.rescheduledServiceId) {
+              exclusion.rescheduledServiceId = data.rescheduledServiceId;
+            }
+          }
+        },
+      ),
+      update: jest.fn(
+        ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: Partial<ExclusionRow>;
+        }) => {
+          const row = state.exclusions.find(
+            (exclusion) => exclusion.id === where.id,
+          );
+          if (!row) throw new Error('not found');
+          Object.assign(row, data);
+          return row;
+        },
+      ),
       delete: jest.fn(({ where }: { where: { id: string } }) => {
         state.calls.push('delete');
         state.exclusions = state.exclusions.filter(
@@ -234,7 +298,7 @@ function makeDb() {
           };
         }) =>
           where.organizationId === 'org-1' &&
-          ROUTE_WEEKDAYS.includes(where.weekdays.has) &&
+          state.weekdays.includes(where.weekdays.has) &&
           where.stops.some.id === 'stop-1'
             ? 1
             : 0,
@@ -267,7 +331,7 @@ function makeDb() {
   const routeExclusions = new PrismaRouteExclusionRepository(prisma as never);
   const fixedRoutes = {
     findActiveByWeekday: jest.fn((_org: string, weekday: string) =>
-      ROUTE_WEEKDAYS.includes(weekday)
+      state.weekdays.includes(weekday)
         ? [
             {
               id: 'route-1',
@@ -354,6 +418,7 @@ function makeDb() {
   return {
     client,
     state,
+    scheduledServices,
     materialize,
     move,
     seedService,
@@ -372,28 +437,28 @@ async function materializedMonday() {
 }
 
 describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
-  it('locks the service row before any other statement', async () => {
+  it('locks the stop and then the service row before any other statement', async () => {
     const { db, serviceId } = await materializedMonday();
     db.state.calls.length = 0;
 
     await db.move(serviceId, TUESDAY);
 
-    expect(db.state.calls[0]).toBe('lock');
+    expect(db.state.calls.slice(0, 2)).toEqual(['stop-lock', 'lock']);
     expect(db.client.$queryRaw).toHaveBeenCalledTimes(1);
-    expect(db.client.scheduledService.count).toHaveBeenCalledTimes(1);
+    expect(db.client.scheduledService.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a stale origin date without touching exclusions', async () => {
     const { db, serviceId } = await materializedMonday();
-    db.client.scheduledService.count.mockClear();
+    db.client.scheduledService.findFirst.mockClear();
     db.state.calls.length = 0;
 
     await expect(
       db.move(serviceId, THURSDAY, day(TUESDAY)),
     ).rejects.toBeInstanceOf(ScheduledServiceStaleError);
 
-    expect(db.state.calls).toEqual(['lock']);
-    expect(db.client.scheduledService.count).not.toHaveBeenCalled();
+    expect(db.state.calls).toEqual(['stop-lock', 'lock']);
+    expect(db.client.scheduledService.findFirst).not.toHaveBeenCalled();
     expect(db.client.scheduledService.updateMany).not.toHaveBeenCalled();
     expect(db.servicesOn()[0]).toMatchObject({ date: MONDAY });
     expect(db.exclusionsOn()).toEqual([]);
@@ -408,7 +473,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
       ScheduledServiceHasResultError,
     );
 
-    expect(db.state.calls).toEqual(['lock']);
+    expect(db.state.calls).toEqual(['stop-lock', 'lock']);
     expect(db.client.scheduledService.updateMany).not.toHaveBeenCalled();
     expect(db.servicesOn()[0]).toMatchObject({ date: MONDAY });
     expect(db.exclusionsOn()).toEqual([]);
@@ -479,7 +544,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
     db.seedService(THURSDAY, 'other');
 
     await expect(db.move(serviceId, THURSDAY)).rejects.toBeInstanceOf(
-      FixedRouteRescheduleConflictError,
+      FixedRouteStopOccupiedError,
     );
 
     expect(db.servicesOn().map((service) => service.date)).toEqual([
@@ -549,7 +614,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
   it('maps a concurrent unique violation to a reschedule conflict and rolls back', async () => {
     const { db, serviceId } = await materializedMonday();
     db.seedService(THURSDAY, 'other');
-    db.client.scheduledService.count.mockReturnValueOnce(0);
+    db.client.scheduledService.findFirst.mockReturnValueOnce(null);
 
     await expect(db.move(serviceId, THURSDAY)).rejects.toBeInstanceOf(
       FixedRouteRescheduleConflictError,
@@ -569,5 +634,164 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
 
     expect(db.servicesOn()[0]).toMatchObject({ date: MONDAY });
     expect(db.exclusionsOn()).toEqual([]);
+  });
+  it('does not create the service when an exclusion appears between the prefilter and the upsert', async () => {
+    const db = makeDb();
+    db.seedManualExclusion(MONDAY);
+    jest
+      .spyOn(db.routeExclusions, 'findExcludedStopIds')
+      .mockResolvedValueOnce([]);
+
+    await db.materialize(MONDAY);
+
+    expect(db.state.calls).toEqual(['stop-lock']);
+    expect(db.client.scheduledService.create).not.toHaveBeenCalled();
+    expect(db.servicesOn()).toEqual([]);
+  });
+
+  it('moving back to the original day after a chain unlinks the other automatic exclusions', async () => {
+    const { db, serviceId } = await materializedMonday();
+    await db.move(serviceId, TUESDAY);
+    db.state.weekdays.push('Mar');
+    await db.move(serviceId, THURSDAY);
+    expect(db.exclusionsOn()).toEqual([
+      { date: MONDAY, rescheduledServiceId: serviceId },
+      { date: TUESDAY, rescheduledServiceId: serviceId },
+    ]);
+
+    await db.move(serviceId, MONDAY);
+    await db.materialize(TUESDAY);
+
+    expect(db.servicesOn()).toEqual([
+      expect.objectContaining({ id: serviceId, date: MONDAY }),
+    ]);
+    expect(db.exclusionsOn()).toEqual([
+      { date: TUESDAY, rescheduledServiceId: null },
+    ]);
+    expect(
+      (await db.routeExclusions.findRescheduledOrigins([serviceId])).size,
+    ).toBe(0);
+  });
+
+  it('moving to a later automatic exclusion removes only that one', async () => {
+    const { db, serviceId } = await materializedMonday();
+    await db.move(serviceId, TUESDAY);
+    db.state.weekdays.push('Mar');
+    await db.move(serviceId, THURSDAY);
+
+    await db.move(serviceId, TUESDAY);
+
+    expect(db.servicesOn()[0]).toMatchObject({ date: TUESDAY });
+    expect(db.exclusionsOn()).toEqual([
+      { date: MONDAY, rescheduledServiceId: serviceId },
+    ]);
+    expect(db.client.routeExclusion.updateMany).not.toHaveBeenCalled();
+    expect(
+      (await db.routeExclusions.findRescheduledOrigins([serviceId])).get(
+        serviceId,
+      ),
+    ).toEqual(day(MONDAY));
+  });
+
+  it('moves an overdue service and keeps its past day from being regenerated', async () => {
+    const db = makeDb();
+    db.seedService(MONDAY, 'late');
+
+    await db.move('late', TUESDAY);
+    await db.materialize(MONDAY);
+
+    expect(db.servicesOn()).toEqual([
+      { id: 'late', date: TUESDAY, serviceNumber: 'SVC-late' },
+    ]);
+    expect(db.exclusionsOn()).toEqual([
+      { date: MONDAY, rescheduledServiceId: 'late' },
+    ]);
+  });
+
+  it('absorbs a moved service when the route starts serving the new day', async () => {
+    const { db, serviceId, serviceNumber } = await materializedMonday();
+    await db.move(serviceId, TUESDAY);
+    db.state.weekdays.push('Mar');
+    db.client.scheduledService.create.mockClear();
+    db.client.scheduledService.updateMany.mockClear();
+
+    await db.materialize(TUESDAY);
+
+    expect(db.client.scheduledService.create).not.toHaveBeenCalled();
+    expect(db.client.scheduledService.updateMany).not.toHaveBeenCalled();
+    expect(db.servicesOn()).toEqual([
+      { id: serviceId, date: TUESDAY, serviceNumber },
+    ]);
+  });
+  it('rejects a day held by another moved service with the occupant number', async () => {
+    const { db, serviceId } = await materializedMonday();
+    await db.move(serviceId, TUESDAY);
+    db.seedService(THURSDAY, 'b');
+    await db.move('b', MONDAY);
+
+    const error = await db.move(serviceId, MONDAY).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(FixedRouteStopOccupiedError);
+    expect((error as FixedRouteStopOccupiedError).serviceNumber).toBe('SVC-b');
+    expect(db.servicesOn().map((service) => service.date)).toEqual([
+      TUESDAY,
+      MONDAY,
+    ]);
+  });
+
+  it('turns the automatic exclusion of another service into a manual one when excluding on that day', async () => {
+    const { db, serviceId } = await materializedMonday();
+    await db.move(serviceId, TUESDAY);
+    db.seedService(THURSDAY, 'b');
+    await db.move('b', MONDAY);
+
+    await db.scheduledServices.excludeStopOnDate({
+      organizationId: 'org-1',
+      fixedRouteStopId: 'stop-1',
+      date: day(MONDAY),
+      reason: 'Cliente cerrado',
+    });
+
+    expect(db.servicesOn()).toEqual([
+      expect.objectContaining({ id: serviceId, date: TUESDAY }),
+    ]);
+    expect(db.state.exclusions).toEqual([
+      expect.objectContaining({
+        date: day(MONDAY),
+        reason: 'Cliente cerrado',
+        rescheduledServiceId: null,
+      }),
+    ]);
+    expect(
+      (await db.routeExclusions.findRescheduledOrigins([serviceId])).size,
+    ).toBe(0);
+
+    await db.move(serviceId, MONDAY);
+    await db.materialize(MONDAY);
+
+    expect(db.servicesOn()).toEqual([
+      expect.objectContaining({ id: serviceId, date: MONDAY }),
+    ]);
+    expect(db.exclusionsOn()).toEqual([
+      { date: MONDAY, rescheduledServiceId: null },
+    ]);
+  });
+
+  it('keeps the current reason when the exclusion is turned manual without a reason', async () => {
+    const { db, serviceId } = await materializedMonday();
+    await db.move(serviceId, TUESDAY);
+    db.seedService(THURSDAY, 'b');
+    await db.move('b', MONDAY);
+
+    await db.scheduledServices.excludeStopOnDate({
+      organizationId: 'org-1',
+      fixedRouteStopId: 'stop-1',
+      date: day(MONDAY),
+    });
+
+    expect(db.state.exclusions[0]).toMatchObject({
+      reason: `Reprogramado al ${TUESDAY}`,
+      rescheduledServiceId: null,
+    });
   });
 });

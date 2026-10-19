@@ -26,6 +26,7 @@ import {
   ExcludeStopOnDateInput,
   FixedRouteReschedule,
   FixedRouteRescheduleConflictError,
+  FixedRouteStopOccupiedError,
   RouteStopAlreadyExcludedError,
   ScheduledServiceHasCollectionError,
   ScheduledServiceHasResultError,
@@ -42,6 +43,7 @@ import { upsertResultInTx } from './prisma-scheduled-service-result.repository';
 import { ScheduledServiceNumberService } from '../../application/scheduled-service-number.service';
 import { isUniqueViolation } from '../../../domain/unique-violation';
 import { routeServesStopOn } from './fixed-route-active.where';
+import { lockFixedRouteStop } from './fixed-route-stop-lock';
 
 const STAGE_TIMESTAMP: Partial<
   Record<ScheduledServiceStatus, 'confirmedAt' | 'startedAt' | 'arrivedAt'>
@@ -190,16 +192,28 @@ async function applyFixedRouteReschedule(
 ): Promise<void> {
   const { organizationId, fixedRouteStopId, fromDate, toDate, reason } =
     reschedule;
-  const occupied = await tx.scheduledService.count({
+  const occupant = await tx.scheduledService.findFirst({
     where: { fixedRouteStopId, serviceDate: toDate, id: { not: serviceId } },
+    select: { serviceNumber: true },
   });
-  if (occupied > 0) throw new FixedRouteRescheduleConflictError();
+  if (occupant) throw new FixedRouteStopOccupiedError(occupant.serviceNumber);
 
   const targetExclusion = await tx.routeExclusion.findUnique({
     where: { fixedRouteStopId_date: { fixedRouteStopId, date: toDate } },
   });
   if (targetExclusion?.rescheduledServiceId === serviceId) {
+    const oldest = await tx.routeExclusion.findFirst({
+      where: { rescheduledServiceId: serviceId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
     await tx.routeExclusion.delete({ where: { id: targetExclusion.id } });
+    if (oldest?.id === targetExclusion.id) {
+      await tx.routeExclusion.updateMany({
+        where: { rescheduledServiceId: serviceId },
+        data: { rescheduledServiceId: null },
+      });
+    }
   } else if (
     !targetExclusion &&
     (await routeServesStopOn(tx, organizationId, fixedRouteStopId, toDate))
@@ -421,8 +435,11 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return this.toEntities(rows);
   }
 
-  async upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService> {
+  async upsert(
+    data: ScheduledServiceToUpsert,
+  ): Promise<ScheduledService | null> {
     const row = await this.prisma.$transaction(async (tx) => {
+      await lockFixedRouteStop(tx, data.fixedRouteStopId);
       const existing = await tx.scheduledService.findUnique({
         where: {
           fixedRouteStopId_serviceDate: {
@@ -434,6 +451,17 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
       });
       if (existing) return existing;
 
+      const exclusion = await tx.routeExclusion.findUnique({
+        where: {
+          fixedRouteStopId_date: {
+            fixedRouteStopId: data.fixedRouteStopId,
+            date: data.serviceDate,
+          },
+        },
+        select: { id: true },
+      });
+      if (exclusion) return null;
+
       const serviceNumber = await this.scheduledServiceNumberService.next(
         tx,
         data.organizationId,
@@ -443,7 +471,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         include: FULL_INCLUDE,
       });
     });
-    return this.toEntity(row);
+    return row ? this.toEntity(row) : null;
   }
 
   async excludeStopOnDate(
@@ -452,6 +480,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     const { organizationId, fixedRouteStopId, date } = input;
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await lockFixedRouteStop(tx, fixedRouteStopId);
         const service = await tx.scheduledService.findUnique({
           where: {
             fixedRouteStopId_serviceDate: {
@@ -475,7 +504,14 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
           await tx.scheduledService.deleteMany({
             where: { fixedRouteStopId, serviceDate: date },
           });
-          return existing;
+          if (!existing.rescheduledServiceId) return existing;
+          return tx.routeExclusion.update({
+            where: { id: existing.id },
+            data: {
+              rescheduledServiceId: null,
+              reason: input.reason ?? existing.reason,
+            },
+          });
         }
         const created = await tx.routeExclusion.create({
           data: {
@@ -784,6 +820,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     const { crew, wasteTypeIds, ...fields } = data;
     const transaction = this.prisma.$transaction(async (tx) => {
       if (reschedule) {
+        await lockFixedRouteStop(tx, reschedule.fixedRouteStopId);
         await lockAndVerifyForReschedule(tx, id, reschedule);
         await applyFixedRouteReschedule(tx, id, reschedule);
       }

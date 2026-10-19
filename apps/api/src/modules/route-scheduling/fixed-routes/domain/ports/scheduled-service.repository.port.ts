@@ -149,7 +149,13 @@ export class ScheduledServiceHasResultError extends Error {
 
 export class FixedRouteRescheduleConflictError extends Error {
   constructor() {
-    super('La ruta ya atiende a este cliente en la fecha elegida.');
+    super('La ruta ya tiene programada esta parada en la fecha elegida.');
+  }
+}
+
+export class FixedRouteStopOccupiedError extends Error {
+  constructor(readonly serviceNumber: string | null) {
+    super('Ya hay otro servicio de esta parada en la fecha elegida.');
   }
 }
 
@@ -181,7 +187,7 @@ export interface ScheduledServiceRepositoryPort {
     vehicleId: string,
     date: Date,
   ): Promise<ScheduledService[]>;
-  upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService>;
+  upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService | null>;
   excludeStopOnDate(input: ExcludeStopOnDateInput): Promise<RouteExclusion>;
   upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService>;
   deleteByExternalRequestId(externalRequestId: string): Promise<void>;

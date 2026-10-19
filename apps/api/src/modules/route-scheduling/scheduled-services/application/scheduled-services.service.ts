@@ -28,6 +28,7 @@ import {
   SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
   scheduledServiceRescheduleReason,
   scheduledServiceRouteConflictMessage,
+  scheduledServiceStopOccupiedMessage,
   scheduledServiceTimeConflictMessage,
   type AssignmentNotificationSummary,
   type ScheduledServiceStatus,
@@ -51,6 +52,7 @@ import {
 } from '../../notifications/domain/recipients';
 import {
   FixedRouteRescheduleConflictError,
+  FixedRouteStopOccupiedError,
   SCHEDULED_SERVICE_REPOSITORY,
   ScheduledServiceHasResultError,
   ScheduledServiceLockedError,
@@ -445,6 +447,14 @@ export class ScheduledServicesService {
       }
       if (error instanceof ScheduledServiceHasResultError) {
         throw new ConflictException(SCHEDULED_SERVICE_HAS_RESULT_MESSAGE);
+      }
+      if (error instanceof FixedRouteStopOccupiedError) {
+        throw new ConflictException(
+          scheduledServiceStopOccupiedMessage(
+            formatServiceDay(serviceDate),
+            error.serviceNumber,
+          ),
+        );
       }
       if (error instanceof FixedRouteRescheduleConflictError) {
         throw new ConflictException(

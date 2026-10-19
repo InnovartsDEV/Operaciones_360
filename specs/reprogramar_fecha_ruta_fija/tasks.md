@@ -185,3 +185,58 @@ Plantillas usadas:
 ### T6.2 Revisión manual
 
 - **T6.2-R1** (Evento) Cuando el usuario revise la funcionalidad, los criterios de aceptación 1–21 del spec y los 6 escenarios de QA deberán cumplirse.
+
+---
+
+## Fase 7 — Bugs QA 2026-10-19
+
+### T7.1 Choque de horario contra servicios de ruta fija (QA 7)
+
+- **T7.1-R1** (Ubicuo) El choque de horario del vehículo deberá considerar todos los servicios del vehículo en la fecha con `pickupTime`, sin importar si son puntuales o de ruta fija.
+- **T7.1-R2** (Estado) Mientras se edite un servicio, el choque deberá excluir el propio servicio; mientras se programe una solicitud, deberá excluir los servicios de esa misma solicitud.
+- **T7.1-R3** (No deseado) Si un servicio de ruta fija del mismo vehículo tiene la misma `pickupTime` en la fecha, entonces crear, editar o reprogramar deberá responder 409 sin guardar.
+- **T7.1-R4** (Ubicuo) `checkAvailability` deberá reportar `timeConflict` con la misma regla.
+
+### T7.2 Número de servicio en el mensaje de choque (QA 8)
+
+- **T7.2-R1** (Ubicuo) El mensaje de choque de horario deberá nombrar el `serviceNumber` del servicio en conflicto.
+- **T7.2-R2** (No deseado) Si el servicio en conflicto no tiene `serviceNumber`, entonces el mensaje deberá usar su etiqueta y nunca su id.
+
+### T7.3 Fecha inválida y regla de choque documentada (QA 9-10)
+
+- **T7.3-R1** (No deseado) Si `serviceDate` llega con un valor que no es texto, entonces la validación deberá responder 400 con el issue "serviceDate: La fecha no es válida.".
+- **T7.3-R2** (Ubicuo) El formato `campo: mensaje` del pipe global de validación no deberá cambiar.
+- **T7.3-R3** (Ubicuo) El choque de horario deberá seguir siendo por misma hora exacta y `durationMinutes` no deberá aceptarse en crear/editar servicio.
+
+### T7.4 Exclusión sobre exclusión automática (QA 11)
+
+- **T7.4-R1** (Evento) Cuando se excluya un servicio en un día cuya exclusión tiene `rescheduledServiceId`, el sistema deberá poner `rescheduledServiceId = null` en esa exclusión y borrar el servicio.
+- **T7.4-R2** (Estado) Mientras se indique un motivo, la exclusión convertida deberá tomar ese motivo; si no se indica, deberá conservar el actual.
+- **T7.4-R3** (Evento) Cuando el servicio que era dueño de esa exclusión se mueva a ese día, el sistema deberá permitirlo y conservar la exclusión.
+
+### T7.5 Choque con otro servicio de la parada (QA 12)
+
+- **T7.5-R1** (No deseado) Si en la fecha nueva ya hay otro servicio de la misma parada, entonces el sistema deberá responder 409 "Ya hay otro servicio de esta parada el {dd/mm/aaaa} ({serviceNumber}). Muévelo o exclúyelo primero.".
+- **T7.5-R2** (No deseado) Si la fecha nueva es un día que la ruta materializaría sin exclusión, entonces el sistema deberá responder 409 con el mensaje de M5.
+- **T7.5-R3** (Ubicuo) El mensaje nuevo deberá estar en `@repo/shared` y pasar por `SAFE_MESSAGE_PATTERNS`.
+
+### T7.6 `rescheduledFrom` en la vista semanal (QA 13)
+
+- **T7.6-R1** (Ubicuo) Cada servicio de `GET /route-schedule/week` y `GET /route-schedule` deberá incluir `rescheduledFrom` (`AAAA-MM-DD` o `null`).
+- **T7.6-R2** (Ubicuo) `rescheduledFrom` deberá calcularse con una sola consulta por respuesta.
+
+### T7.7 Pruebas
+
+- **T7.7-R1** (Ubicuo) Deberá haber pruebas unitarias para T7.1–T7.6 y `pnpm --filter api test` deberá pasar.
+
+---
+
+## Fase 8 — Verificación
+
+### T8.1 Chequeos automáticos
+
+- **T8.1-R1** (Ubicuo) `pnpm check-types`, lint web/api y `pnpm --filter api test` deberán terminar sin errores nuevos.
+
+### T8.2 Revisión manual
+
+- **T8.2-R1** (Evento) Cuando el usuario revise la funcionalidad, los criterios 1–26 y los escenarios QA 7–13 deberán cumplirse.

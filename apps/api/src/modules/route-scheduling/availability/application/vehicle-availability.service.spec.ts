@@ -305,6 +305,74 @@ describe('VehicleAvailabilityService', () => {
       expect(result).toBeNull();
     });
 
+    it('detects a fixed route service at the same pickup time', async () => {
+      const service = makeService({
+        findByVehicleAndDate: jest.fn().mockResolvedValue([
+          booking({
+            id: 'ss-route',
+            sourceType: 'FIXED_ROUTE',
+            externalRequestId: null,
+            label: null,
+            serviceNumber: 'SRV-000005',
+            pickupTime: '08:00',
+          }),
+        ]),
+      });
+
+      const result = await service.findTimeConflict(
+        'org-1',
+        'veh-1',
+        '2026-10-29',
+        '08:00',
+        undefined,
+        'ss-moved',
+      );
+
+      expect(result).toEqual({
+        id: 'ss-route',
+        label: 'SRV-000005',
+        pickupTime: '08:00',
+      });
+    });
+
+    it('names the conflict by service number before the label', async () => {
+      const service = makeService({
+        findByVehicleAndDate: jest
+          .fn()
+          .mockResolvedValue([booking({ serviceNumber: 'SRV-000035' })]),
+      });
+
+      const result = await service.findTimeConflict(
+        'org-1',
+        'veh-1',
+        '2026-08-27',
+        '09:00',
+      );
+
+      expect(result?.label).toBe('SRV-000035');
+    });
+
+    it('never names the conflict by its id', async () => {
+      const service = makeService({
+        findByVehicleAndDate: jest.fn().mockResolvedValue([
+          booking({
+            id: '01a1545f-2f8a-4c1e-9d2b-000000000000',
+            label: null,
+            serviceNumber: null,
+          }),
+        ]),
+      });
+
+      const result = await service.findTimeConflict(
+        'org-1',
+        'veh-1',
+        '2026-08-27',
+        '09:00',
+      );
+
+      expect(result?.label).toBe('sin número');
+    });
+
     it('ignores bookings without a pickup time', async () => {
       const service = makeService({
         findByVehicleAndDate: jest
@@ -350,6 +418,36 @@ describe('VehicleAvailabilityService', () => {
       expect(result.timeConflict).toEqual({
         id: 'wr-1',
         label: 'RCH-1',
+        pickupTime: '09:00',
+      });
+    });
+
+    it('surfaces timeConflict when a fixed route service has the same pickup time', async () => {
+      const service = makeService({
+        getMaxCapacity: jest.fn().mockResolvedValue(null),
+        findByVehicleAndDate: jest.fn().mockResolvedValue([
+          {
+            ...adHocBooking,
+            id: 'ss-route',
+            sourceType: 'FIXED_ROUTE',
+            externalRequestId: null,
+            clientId: null,
+            serviceNumber: 'SRV-000005',
+          },
+        ]),
+      });
+
+      const result = await service.checkAvailability({
+        organizationId: 'org-1',
+        vehicleId: 'veh-1',
+        date: '2026-08-27',
+        estimatedNewLoad: 5,
+        pickupTime: '09:00',
+      });
+
+      expect(result.timeConflict).toEqual({
+        id: 'ss-route',
+        label: 'SRV-000005',
         pickupTime: '09:00',
       });
     });

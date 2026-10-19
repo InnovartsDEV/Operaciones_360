@@ -32,7 +32,7 @@ Si solo se cambia `serviceDate` de D1 a D2:
 
 - **Vínculo de exclusión automática**: `RouteExclusion` gana `rescheduledServiceId String? @db.Uuid` (FK a `ScheduledService`, `onDelete: SetNull`). Distingue exclusiones automáticas de manuales y permite deshacer.
 - **Fecha nueva válida**: distinta de la actual y mayor o igual a hoy (zona Bogotá). No se exige que sea día de la ruta ni que esté dentro de la vigencia de la ruta (es un ajuste puntual).
-- **Choque con la ruta en la fecha nueva** (409 "La ruta ya atiende a este cliente el {fecha}. Exclúyelo primero para mover este servicio."):
+- **Choque con la ruta en la fecha nueva** (409, mensaje de M5; si es otro servicio de la parada, mensaje de M16):
   - existe un `ScheduledService` con `(parada, fecha nueva)`, en cualquier estado; o
   - la ruta está activa ese día de la semana, dentro de su vigencia, y la parada no tiene exclusión para esa fecha (se materializaría).
 - **Volver al día original**: si la fecha nueva tiene una exclusión automática con `rescheduledServiceId` = este servicio, se borra esa exclusión y no hay choque. Si tiene una exclusión **manual**, se permite el movimiento y la exclusión se conserva (impide que la ruta regenere otro servicio).
@@ -125,13 +125,39 @@ Revisión del código sin commit contra 15 hallazgos reportados. Resultado:
 - **Hora (hallazgo 9)**: al mover se conserva `pickupTime`; el usuario puede cambiarla en el mismo formulario. El choque de horario del vehículo se valida con la fecha y hora finales.
 - **Deshacer (hallazgo 12)**: volver al día original solo es posible mientras sea hoy o futuro. Si ya pasó, el servicio se queda donde está; no se ofrece "deshacer" en la UI.
 
+### Bugs confirmados en pruebas (QA 2026-10-19)
+
+| QA | Sev. | Bug | Causa | Mitigación |
+|---|---|---|---|---|
+| 7 | Media | El choque de horario del vehículo ignora los servicios de ruta fija: SRV-000016 (ruta fija) movido al 29/10 08:00 con SRV-000005 (ruta fija, DEMO123, 08:00) → 200 | `VehicleAvailabilityService.findTimeConflict` (y `checkAvailability`) solo compara contra servicios `AD_HOC` | M11 |
+| 8 | Media-baja | El mensaje de choque del vehículo muestra el UUID ("la recolección 01a1545f-…") en vez de SRV-000035 | `findConflictAmong` usa `label ?? id`; los puntuales sin etiqueta caen al id | M12 |
+| 9 | Baja | Solo hay choque con hora exacta (08:00 vs 08:15 pasa); `durationMinutes` se envía pero vuelve `null` | Regla actual por igualdad de `pickupTime`; `durationMinutes` no está en los esquemas y Zod lo descarta | Decisión (M13) |
+| 10 | Baja | Fecha inválida responde "serviceDate: La fecha no es válida."; con `serviceDate: null` el mensaje sale en inglés | El pipe global de Zod antepone la ruta a cada issue (formato que la web ya traduce); `calendarDateSchema` no define mensaje para tipo inválido | M14 |
+| 11 | Baja | Excluir B en un día con la exclusión automática de A reutiliza esa exclusión: se pierde el motivo y, cuando A vuelve a su día, la exclusión se borra y el cliente recupera el servicio | `excludeStopOnDate` devuelve la exclusión existente sin convertirla en manual | M15 |
+| 12 | Baja | Con B en el día original de A, A recibe "La ruta ya tiene programada esta parada el 26/10…" aunque lo que hay es otro servicio movido | El choque por servicio existente usa el mismo mensaje que el choque con la ruta | M16 |
+| 13 | Baja | `GET /route-schedule/week` no devuelve `rescheduledFrom`; la lista y el detalle sí | `getWeek` devuelve servicios del repositorio sin el enriquecimiento de `schedule-services.service.ts` | M17 |
+
+### Decisiones de la mitigación (QA 2026-10-19)
+
+- **Choque con ruta fija (M11)**: el choque de horario del vehículo compara contra todos los servicios del vehículo en la fecha (puntuales y de ruta fija) que tengan `pickupTime`, excluyendo el propio servicio y, en solicitudes, los de la misma solicitud. Aplica a crear y editar servicios y a `checkAvailability`.
+- **Nombre del servicio en el choque (M12)**: el mensaje nombra el `serviceNumber` (`SRV-000035`); si no tiene, la etiqueta; nunca el UUID.
+- **Regla de choque (M13)**: se mantiene el choque por **misma hora exacta**. El solapamiento por duración queda fuera de alcance (spec aparte); `durationMinutes` no se acepta en crear/editar servicio.
+- **Fecha inválida (M14)**: se conserva el formato de errores de validación `campo: mensaje` del pipe global (la web lo traduce a la etiqueta del campo). `calendarDateSchema` usa "La fecha no es válida." también cuando el valor no es texto (`null`, número), sin mensajes en inglés.
+- **Exclusión sobre exclusión automática ajena (M15)**: al excluir un servicio en un día cuya exclusión es automática (de este u otro servicio), la exclusión se vuelve **manual**: `rescheduledServiceId = null` y toma el motivo indicado (si no hay motivo, conserva el actual). El servicio dueño pierde el badge si era su exclusión más antigua. Si ese servicio vuelve después a ese día, se permite como con cualquier exclusión manual y la exclusión se conserva.
+- **Mensaje de choque con otro servicio (M16)**: si en la fecha nueva ya hay otro servicio de la misma parada → 409 "Ya hay otro servicio de esta parada el {dd/mm/aaaa} ({SRV-…}). Muévelo o exclúyelo primero." El mensaje de M5 queda solo para el día que la ruta materializaría.
+- **`rescheduledFrom` en la semana (M17)**: cada servicio de `GET /route-schedule/week` (y del día, `GET /route-schedule`) incluye `rescheduledFrom` calculado en lote, igual que la lista.
+
+### Pregunta: ¿el conductor ve lo editado?
+
+Sí, el portal del conductor lee `ScheduledService` directamente (sin copia): fecha, hora, vehículo, conductor, tripulación, etiqueta y carga se ven al recargar o volver a la pestaña (`refetchOnWindowFocus`, sin sondeo periódico en "Hoy"/"Próximos"). Solo los cambios operativos (fecha, hora, vehículo, conductor) envían notificación `MODIFICACION`; si cambia el conductor, el anterior recibe la desasignación. Limitación conocida: "Próximos" solo lista puntuales (`findDriverUpcomingAdHoc`), así que un servicio de ruta fija movido aparece al conductor el día nuevo en "Hoy", no antes.
+
 ## Criterios de aceptación
 1. Un servicio de ruta fija `PROGRAMADO`/`CONFIRMADO` permite cambiar la fecha a hoy o una fecha futura.
 2. Tras moverlo de D1 a D2 y recargar ambas semanas, el servicio aparece solo en D2, con el mismo número de servicio, y D1 no se regenera.
 3. Si la ruta ya tiene programada esa parada en D2 (servicio existente o día de ruta sin exclusión), responde 409 con el mensaje de M5 y no cambia nada.
 4. Mover un servicio de vuelta a su día original elimina la exclusión automática y no genera duplicados.
 5. Una fecha anterior a hoy (zona Bogotá) o igual a la fecha que el servicio tiene actualmente se rechaza con 400.
-6. Si el vehículo tiene choque de horario en D2, responde 409 con el mensaje de choque.
+6. Si el vehículo tiene otro servicio (puntual o de ruta fija) a la misma hora exacta en D2, responde 409 con el mensaje de choque, que nombra el número de servicio.
 7. El conductor y la tripulación reciben notificación de modificación con la nueva fecha.
 8. El portal del conductor y la báscula ven el servicio en D2.
 9. La fila y el detalle del servicio muestran "Reprogramado desde D1".
@@ -144,9 +170,14 @@ Revisión del código sin commit contra 15 hallazgos reportados. Resultado:
 16. Un servicio atrasado (D1 ya pasó, sigue `PROGRAMADO`) se puede mover a hoy: deja de figurar como atrasado y D1 no se regenera.
 17. Si la ruta pasa a atender el día al que se movió un servicio, la materialización no crea duplicado ni modifica el servicio movido.
 18. Los mensajes de negocio de editar, reprogramar y excluir (400 y 409) se ven tal cual en la UI, no los genéricos.
-19. Una fecha inexistente (`2026-11-31`) se rechaza con 400 "La fecha no es válida." sin cambios.
+19. Una fecha inexistente (`2026-11-31`) o que no sea texto se rechaza con 400 y el issue "serviceDate: La fecha no es válida." sin cambios.
 20. Un 4xx al excluir, cancelar, reasignar, cambiar prioridad o activar una ruta se muestra de inmediato, sin reintentos, y la tarjeta vuelve a su estado.
 21. El error de guardado del formulario de edición queda visible junto a los botones.
+22. Crear o editar un servicio (puntual o de ruta fija) a la misma hora y vehículo que un servicio de ruta fija responde 409.
+23. El mensaje de choque de horario nunca muestra un UUID.
+24. Excluir un servicio en un día con la exclusión automática de otro servicio deja esa exclusión como manual con el motivo indicado; si el otro servicio vuelve a ese día, la exclusión se conserva.
+25. Mover un servicio a un día donde está otro servicio de la misma parada responde 409 con el mensaje de M16.
+26. La vista semanal muestra el badge "Reprogramado desde …" igual que la lista.
 
 ## Archivos impactados (referencia)
 - `apps/api/prisma/schema.prisma` + migración

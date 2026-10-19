@@ -13,6 +13,7 @@ function makeService(overrides: {
   findByDate?: jest.Mock;
   upsert?: jest.Mock;
   findExcludedStopIds?: jest.Mock;
+  findRescheduledOrigins?: jest.Mock;
   excludeStopOnDate?: jest.Mock;
 }) {
   const fixedRouteRepository = {
@@ -39,6 +40,9 @@ function makeService(overrides: {
   const routeExclusionRepository = {
     findExcludedStopIds:
       overrides.findExcludedStopIds ?? jest.fn().mockResolvedValue([]),
+    findRescheduledOrigins:
+      overrides.findRescheduledOrigins ??
+      jest.fn().mockResolvedValue(new Map()),
   } as unknown as RouteExclusionRepositoryPort;
 
   const clientDirectory = {
@@ -75,8 +79,18 @@ describe('RouteScheduleService', () => {
 
       expect(result.date).toBe('2026-08-27');
       expect(result.services).toEqual([
-        { id: 'ss-1', clientId: 'c-1', sourceType: 'FIXED_ROUTE' },
-        { id: 'ss-2', clientId: null, sourceType: 'AD_HOC' },
+        {
+          id: 'ss-1',
+          clientId: 'c-1',
+          sourceType: 'FIXED_ROUTE',
+          rescheduledFrom: null,
+        },
+        {
+          id: 'ss-2',
+          clientId: null,
+          sourceType: 'AD_HOC',
+          rescheduledFrom: null,
+        },
       ]);
     });
   });
@@ -122,6 +136,75 @@ describe('RouteScheduleService', () => {
       expect(upsert).toHaveBeenCalledWith(
         expect.objectContaining({ fixedRouteStopId: 'stop-1' }),
       );
+    });
+
+    it('continues with the next stop when the upsert finds a late exclusion', async () => {
+      const upsert = jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({});
+      const findActiveByWeekday = jest.fn().mockResolvedValue([
+        {
+          id: 'route-1',
+          vehicleId: 'veh-1',
+          stops: [
+            { id: 'stop-1', fixedRouteId: 'route-1', clientId: 'c-1' },
+            { id: 'stop-2', fixedRouteId: 'route-1', clientId: 'c-2' },
+          ],
+        },
+      ]);
+      const service = makeService({ findActiveByWeekday, upsert });
+
+      await expect(
+        service.getSchedule('org-1', '2026-08-27'),
+      ).resolves.toBeDefined();
+
+      expect(upsert).toHaveBeenCalledTimes(2);
+      expect(upsert).toHaveBeenLastCalledWith(
+        expect.objectContaining({ fixedRouteStopId: 'stop-2' }),
+      );
+    });
+
+    it('adds rescheduledFrom to every service of the week in one query', async () => {
+      const findByDate = jest
+        .fn()
+        .mockResolvedValueOnce([
+          { id: 'ss-moved', sourceType: 'FIXED_ROUTE', clientId: null },
+        ])
+        .mockResolvedValue([
+          { id: 'ss-adhoc', sourceType: 'AD_HOC', clientId: null },
+        ]);
+      const findRescheduledOrigins = jest
+        .fn()
+        .mockResolvedValue(
+          new Map([['ss-moved', new Date('2026-10-26T00:00:00.000Z')]]),
+        );
+      const service = makeService({ findByDate, findRescheduledOrigins });
+
+      const days = await service.getWeek('org-1', '2026-10-26');
+
+      expect(findRescheduledOrigins).toHaveBeenCalledTimes(1);
+      expect(findRescheduledOrigins).toHaveBeenCalledWith(['ss-moved']);
+      expect(days[0].services[0].rescheduledFrom).toBe('2026-10-26');
+      expect(days[1].services[0].rescheduledFrom).toBeNull();
+    });
+
+    it('adds rescheduledFrom to the services of a single day', async () => {
+      const findByDate = jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'ss-moved', sourceType: 'FIXED_ROUTE', clientId: null },
+        ]);
+      const findRescheduledOrigins = jest
+        .fn()
+        .mockResolvedValue(
+          new Map([['ss-moved', new Date('2026-10-26T00:00:00.000Z')]]),
+        );
+      const service = makeService({ findByDate, findRescheduledOrigins });
+
+      const day = await service.getSchedule('org-1', '2026-10-27');
+
+      expect(day.services[0].rescheduledFrom).toBe('2026-10-26');
     });
 
     it('asks the repository for routes in effect on the requested date', async () => {

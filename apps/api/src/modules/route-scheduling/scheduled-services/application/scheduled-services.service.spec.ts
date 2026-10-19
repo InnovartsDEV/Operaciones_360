@@ -10,6 +10,7 @@ import type { VehicleAssignmentsService } from '../../fleets/vehicle-assignments
 import type { DriversService } from '../../fleets/drivers/application/drivers.service';
 import {
   FixedRouteRescheduleConflictError,
+  FixedRouteStopOccupiedError,
   ScheduledServiceHasResultError,
   ScheduledServiceLockedError,
   ScheduledServiceStaleError,
@@ -1031,6 +1032,32 @@ describe('ScheduledServicesService', () => {
         expect(updateService).toHaveBeenCalledTimes(1);
       });
 
+      it('moves an overdue service to today and excludes its past day', async () => {
+        const updateService = jest
+          .fn()
+          .mockImplementation(echoFixedRouteUpdate);
+        const service = makeService({
+          findById: findExisting({
+            ...fixedRoute,
+            serviceDate: new Date('2026-08-20T00:00:00.000Z'),
+          }),
+          updateService,
+        });
+
+        await service.update('ss-1', 'org-1', { serviceDate: '2026-08-26' });
+
+        expect(updateService).toHaveBeenCalledWith(
+          'ss-1',
+          expect.objectContaining({
+            serviceDate: new Date('2026-08-26T00:00:00.000Z'),
+          }),
+          expect.objectContaining({
+            fromDate: new Date('2026-08-20T00:00:00.000Z'),
+            toDate: new Date('2026-08-26T00:00:00.000Z'),
+          }),
+        );
+      });
+
       it.each([
         ['a past date', '2026-08-25'],
         ['the current date', '2026-08-27'],
@@ -1058,7 +1085,22 @@ describe('ScheduledServicesService', () => {
         await expect(
           service.update('ss-1', 'org-1', { serviceDate: '2026-08-31' }),
         ).rejects.toThrow(
-          'La ruta ya atiende a este cliente el 31/08/2026. Exclúyelo primero para mover este servicio.',
+          'La ruta ya tiene programada esta parada el 31/08/2026. Exclúyela primero para mover este servicio.',
+        );
+      });
+
+      it('maps another service on the stop to ConflictException naming it', async () => {
+        const service = makeService({
+          findById: findExisting(fixedRoute),
+          updateService: jest
+            .fn()
+            .mockRejectedValue(new FixedRouteStopOccupiedError('SRV-000021')),
+        });
+
+        await expect(
+          service.update('ss-1', 'org-1', { serviceDate: '2026-08-31' }),
+        ).rejects.toThrow(
+          'Ya hay otro servicio de esta parada el 31/08/2026 (SRV-000021). Muévelo o exclúyelo primero.',
         );
       });
 

@@ -10,5 +10,5 @@ export function isCalendarDate(value: string): boolean {
 }
 
 export const calendarDateSchema = z
-    .string()
+    .string({ error: SCHEDULED_SERVICE_INVALID_DATE_MESSAGE })
     .refine(isCalendarDate, { message: SCHEDULED_SERVICE_INVALID_DATE_MESSAGE });
