@@ -191,7 +191,7 @@ export function PortalDetailMobile({
                                 Aceptar cotización
                             </Button>
                             <Button
-                                variant="outline"
+                                variant="destructive"
                                 size="lg"
                                 className="h-11 px-4"
                                 onClick={() => setRejecting(true)}

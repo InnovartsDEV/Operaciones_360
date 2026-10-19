@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 
 type PortalFilter = 'accion' | 'curso' | 'todas';
 
-const triggerClasses = 'text-xs data-active:shadow-none data-active:ring-1 data-active:ring-foreground/10';
+const triggerClasses = 'text-xs data-active:shadow-none data-active:ring-1 data-active:ring-foreground/10 px-2';
 
 export function PortalRequestBrowser({
     requests,
@@ -29,7 +29,7 @@ export function PortalRequestBrowser({
     return (
         <div className="flex flex-col gap-3.5">
             <Tabs value={activeFilter} onValueChange={(value) => setFilter(value as PortalFilter)}>
-                <TabsList className="w-full">
+                <TabsList className="flex items-center gap-2">
                     <TabsTrigger value="accion" className={triggerClasses}>
                         Acción · {awaiting.length}
                     </TabsTrigger>

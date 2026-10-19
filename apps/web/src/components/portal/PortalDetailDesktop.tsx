@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { WasteRequestStatusBadge } from '../waste-request-status-badge';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
 import { portalCurrency, portalDate, requestsSummaryLine, showsRail } from '../../lib/portal';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '../ui/dialog';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { PortalRequestBrowser } from './PortalRequestBrowser';
@@ -40,13 +47,33 @@ export function PortalDetailDesktop({
     const [rejecting, setRejecting] = useState(false);
     const [reason, setReason] = useState('');
     const [requesterOpen, setRequesterOpen] = useState(false);
+    const [quoteDetailOpen, setQuoteDetailOpen] = useState(false);
 
     const presentation = statusPresentation(wasteRequest);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
 
+    function openRejectDialog() {
+        setRejecting(true);
+        setQuoteDetailOpen(true);
+    }
+
+    function closeQuoteDetail() {
+        setRejecting(false);
+        setReason('');
+        setQuoteDetailOpen(false);
+    }
+
+    function handleQuoteDetailOpenChange(open: boolean) {
+        setQuoteDetailOpen(open);
+        if (!open) {
+            setRejecting(false);
+            setReason('');
+        }
+    }
+
     return (
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3.5">
-            <div className="grid grid-cols-[340px_minmax(0,1fr)] items-start gap-6">
+        <div className="mx-auto flex w-full flex-col gap-3.5">
+            <div className="grid grid-cols-[380px_minmax(0,1fr)] items-start gap-6">
                 <aside className="flex flex-col gap-3.5">
                     <div className="flex flex-col gap-0.5">
                         <h1 className="text-2xl font-semibold text-foreground">Mis solicitudes</h1>
@@ -91,8 +118,8 @@ export function PortalDetailDesktop({
 
                     {wasteRequest.quotedValue !== null && (
                         <Card className="rounded-lg">
-                            <CardContent className="flex items-end justify-between gap-6">
-                                <div className="flex flex-col gap-2.5">
+                            <CardContent className="grid grid-cols-1 gap-3">
+                                <div className="w-full flex flex-row flex-wrap items-start justify-between">
                                     <div className="flex flex-col gap-0.5">
                                         <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                                             Valor cotizado
@@ -101,76 +128,111 @@ export function PortalDetailDesktop({
                                             {portalCurrency.format(wasteRequest.quotedValue)}
                                         </span>
                                     </div>
-                                    <div className="flex gap-5 text-[13px]">
-                                        {quoteRows.map((row) => (
-                                            <span key={row.label} className="flex items-baseline gap-1.5">
-                                                <span className="text-muted-foreground">{row.label}</span>
-                                                <span className="font-medium text-foreground">
-                                                    {row.value}
-                                                </span>
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {awaitingResponse && !rejecting && (
-                                    <div className="flex gap-2">
-                                        <Button
-                                            size="lg"
-                                            className="h-11 px-5"
-                                            onClick={onAccept}
-                                            disabled={responding || acceptBlockedNotice !== null}
-                                        >
-                                            Aceptar cotización
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="lg"
-                                            className="h-11 px-4"
-                                            onClick={() => setRejecting(true)}
-                                            disabled={responding}
-                                        >
-                                            Rechazar
-                                        </Button>
-                                    </div>
-                                )}
-
-                                {awaitingResponse && rejecting && (
-                                    <div className="flex w-80 flex-col gap-2">
-                                        <Label htmlFor="reject-reason">Motivo del rechazo</Label>
-                                        <Textarea
-                                            id="reject-reason"
-                                            value={reason}
-                                            onChange={(e) => setReason(e.target.value)}
-                                            maxLength={500}
-                                            rows={2}
-                                            required
-                                            placeholder="Cuéntanos por qué no aceptas la cotización"
-                                            className="bg-background"
-                                        />
-                                        <div className="flex flex-wrap justify-end gap-2">
+                                    {awaitingResponse && (
+                                        <div className="flex gap-2">
                                             <Button
-                                                variant="ghost"
-                                                onClick={() => {
-                                                    setRejecting(false);
-                                                    setReason('');
-                                                }}
+                                                size="lg"
+                                                className="h-11 px-5"
+                                                onClick={onAccept}
+                                                disabled={responding || acceptBlockedNotice !== null}
                                             >
-                                                Cancelar
+                                                Aceptar cotización
                                             </Button>
                                             <Button
                                                 variant="destructive"
-                                                disabled={!reason.trim() || responding}
-                                                onClick={() => onReject(reason.trim())}
+                                                size="lg"
+                                                className="h-11 px-4"
+                                                onClick={openRejectDialog}
+                                                disabled={responding}
                                             >
-                                                Confirmar rechazo
+                                                Rechazar
                                             </Button>
                                         </div>
+                                    )}
+                                </div>
+
+                                {!!quoteRows.length && (
+                                    <div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setQuoteDetailOpen(true)}
+                                        >
+                                            <Info className="size-4" />
+                                            Detalle de la cotización
+                                        </Button>
                                     </div>
                                 )}
                             </CardContent>
                         </Card>
                     )}
+
+                    <Dialog
+                        open={quoteDetailOpen}
+                        onOpenChange={handleQuoteDetailOpenChange}
+                    >
+                        <DialogContent className="sm:max-w-sm">
+                            <DialogHeader>
+                                <DialogTitle>
+                                    {rejecting
+                                        ? 'Rechazar cotización'
+                                        : 'Detalle de la cotización'}
+                                </DialogTitle>
+                                <DialogDescription>
+                                    Solicitud {wasteRequest.folio}
+                                    {rejecting
+                                        ? ' · Indica el motivo por el que rechazas la cotización.'
+                                        : ''}
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            {!!quoteRows.length && (
+                                <div className="flex flex-col gap-2">
+                                    {quoteRows.map((row) => (
+                                        <Row
+                                            key={row.label}
+                                            label={row.label}
+                                            value={row.value}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+
+                            {rejecting && (
+                                <div className="flex flex-col gap-2">
+                                    <Label htmlFor="reject-reason">Motivo del rechazo</Label>
+                                    <Textarea
+                                        id="reject-reason"
+                                        value={reason}
+                                        onChange={(e) => setReason(e.target.value)}
+                                        maxLength={500}
+                                        rows={3}
+                                        required
+                                        placeholder="Cuéntanos por qué no aceptas la cotización"
+                                        className="bg-background"
+                                    />
+                                    <div className="flex flex-wrap justify-end gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={closeQuoteDetail}
+                                        >
+                                            Cancelar
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            disabled={!reason.trim() || responding}
+                                            onClick={() => onReject(reason.trim())}
+                                        >
+                                            Confirmar rechazo
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+                        </DialogContent>
+                    </Dialog>
 
                     {awaitingResponse && acceptBlockedNotice && (
                         <AcceptBlockedNotice message={acceptBlockedNotice} />

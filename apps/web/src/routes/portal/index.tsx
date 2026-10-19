@@ -41,7 +41,7 @@ function PortalListPage() {
     const awaiting = requests.filter(needsClientResponse);
 
     return (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+        <div className="mx-auto flex w-full flex-col gap-5">
             <div className="flex items-end justify-between gap-3">
                 <div className="flex flex-col gap-1">
                     <h1 className="text-2xl font-semibold text-foreground">Mis solicitudes</h1>

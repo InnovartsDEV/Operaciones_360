@@ -55,7 +55,6 @@ import { Route as ConductorSoporteRouteImport } from './routes/conductor/soporte
 import { Route as ConductorVehiculoRouteImport } from './routes/conductor/vehiculo'
 import { Route as CotizacionTokenRouteImport } from './routes/cotizacion.$token'
 import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.new'
-import { Route as FixedRoutesNewRouteImport } from './routes/fixed-routes_.new'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PortalIdRouteImport } from './routes/portal/$id'
 import { Route as PortalCertificadosRouteImport } from './routes/portal/certificados'
@@ -304,11 +303,6 @@ const DisposalSitesNewRoute = DisposalSitesNewRouteImport.update({
   path: '/disposal-sites/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FixedRoutesNewRoute = FixedRoutesNewRouteImport.update({
-  id: '/fixed-routes_/new',
-  path: '/fixed-routes/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -443,7 +437,6 @@ export interface FileRoutesByFullPath {
   '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
-  '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/informes': typeof PortalInformesRoute
@@ -507,7 +500,6 @@ export interface FileRoutesByTo {
   '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
-  '/fixed-routes/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/informes': typeof PortalInformesRoute
@@ -574,7 +566,6 @@ export interface FileRoutesById {
   '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/cotizacion/$token': typeof CotizacionTokenRoute
   '/disposal-sites_/new': typeof DisposalSitesNewRoute
-  '/fixed-routes_/new': typeof FixedRoutesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/informes': typeof PortalInformesRoute
@@ -642,7 +633,6 @@ export interface FileRouteTypes {
     | '/conductor/vehiculo'
     | '/cotizacion/$token'
     | '/disposal-sites/new'
-    | '/fixed-routes/new'
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/informes'
@@ -706,7 +696,6 @@ export interface FileRouteTypes {
     | '/conductor/vehiculo'
     | '/cotizacion/$token'
     | '/disposal-sites/new'
-    | '/fixed-routes/new'
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/informes'
@@ -772,7 +761,6 @@ export interface FileRouteTypes {
     | '/conductor/vehiculo'
     | '/cotizacion/$token'
     | '/disposal-sites_/new'
-    | '/fixed-routes_/new'
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/informes'
@@ -833,7 +821,6 @@ export interface RootRouteChildren {
   ZonesRoute: typeof ZonesRoute
   CotizacionTokenRoute: typeof CotizacionTokenRoute
   DisposalSitesNewRoute: typeof DisposalSitesNewRoute
-  FixedRoutesNewRoute: typeof FixedRoutesNewRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
   SolicitudOrgSlugRoute: typeof SolicitudOrgSlugRoute
   WasteRequestsNewRoute: typeof WasteRequestsNewRoute
@@ -1170,13 +1157,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DisposalSitesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/fixed-routes_/new': {
-      id: '/fixed-routes_/new'
-      path: '/fixed-routes/new'
-      fullPath: '/fixed-routes/new'
-      preLoaderRoute: typeof FixedRoutesNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -1386,7 +1366,6 @@ const rootRouteChildren: RootRouteChildren = {
   ZonesRoute: ZonesRoute,
   CotizacionTokenRoute: CotizacionTokenRoute,
   DisposalSitesNewRoute: DisposalSitesNewRoute,
-  FixedRoutesNewRoute: FixedRoutesNewRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
   SolicitudOrgSlugRoute: SolicitudOrgSlugRoute,
   WasteRequestsNewRoute: WasteRequestsNewRoute,

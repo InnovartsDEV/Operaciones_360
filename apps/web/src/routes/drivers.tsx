@@ -198,16 +198,16 @@ function DriversPage() {
                             <span className="sr-only">Acceso a la app</span>
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent className='w-[100px]' align="end">
                         <DropdownMenuItem onClick={() => setInviteTarget(driver)}>
                             <Mail />
                             {driver.userId
-                                ? 'Reenviar enlace para restablecer contraseña'
-                                : 'Enviar invitación por correo'}
+                                ? 'Restablecer'
+                                : 'Invitación'}
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => setAccessTarget(driver)}>
                             <KeyRound />
-                            {driver.userId ? 'Cambiar contraseña' : 'Crear usuario y contraseña'}
+                            {driver.userId ? 'Cambiar contraseña' : 'Usuario y contraseña'}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

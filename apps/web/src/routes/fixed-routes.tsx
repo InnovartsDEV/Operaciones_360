@@ -19,6 +19,7 @@ const FixedRoutesMap = lazy(() =>
 );
 import {
     FixedRouteCard,
+    FixedRouteForm,
     routeColor,
     routeStrokeClass,
     schedulingKeys,
@@ -30,6 +31,8 @@ import {
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
+import { ResponsiveDialog, ResponsiveDialogContent } from '../components/responsive-dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
@@ -77,6 +80,7 @@ function FixedRoutesPage() {
     const [showPlannedRoute, setShowPlannedRoute] = useState(false);
     const [plannedDate, setPlannedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
     const [deleteTarget, setDeleteTarget] = useState<FixedRoute | null>(null);
+    const [showForm, setShowForm] = useState(false);
 
     const { data: vehicles } = useQuery({
         queryKey: schedulingKeys.vehicles(),
@@ -199,7 +203,7 @@ function FixedRoutesPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
                 {can('fixedRoute', 'create') && (
-                    <Button disabled={!isOnline} onClick={() => navigate({ to: '/fixed-routes/new' })}>
+                    <Button disabled={!isOnline} onClick={() => setShowForm(true)}>
                         <Plus />
                         Crear ruta fija
                     </Button>
@@ -423,6 +427,18 @@ function FixedRoutesPage() {
                     </div>
                 </div>
             )}
+
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className='2xl:max-h-[90vh]' size="wide">
+                    <DialogHeader>
+                        <DialogTitle>Crear ruta fija</DialogTitle>
+                        <DialogDescription>
+                            Configura el vehículo, los días de la semana y los clientes de la ruta.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <FixedRouteForm onDone={() => setShowForm(false)} />
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>
