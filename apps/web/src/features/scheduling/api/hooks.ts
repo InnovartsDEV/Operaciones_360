@@ -10,6 +10,7 @@ import type {
     ScheduledServicePriority,
     ScheduledServiceSource,
     ScheduledServiceStatus,
+    ScheduledServiceWeighingInfo,
     ScheduleServiceDetail,
     ScheduleServicesPage,
     TransportationCompany,
@@ -229,6 +230,18 @@ export function useVehicleAvailability(vehicleId: string, params: VehicleAvailab
             );
         },
         enabled: !!vehicleId && !!date,
+    });
+}
+
+export function useServiceWeighingInfo(serviceId: string, enabled = true) {
+    return useQuery({
+        queryKey: schedulingKeys.serviceWeighingInfo(serviceId),
+        queryFn: () =>
+            apiClient.get<ScheduledServiceWeighingInfo | null>(
+                `/api/weighing/services/${encodeURIComponent(serviceId)}/weighing-info`,
+            ),
+        enabled: enabled && !!serviceId,
+        staleTime: 0,
     });
 }
 

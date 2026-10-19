@@ -16,6 +16,8 @@ export const schedulingKeys = {
     routeScheduleDetail: (serviceId: string) => ['route-schedule', 'detail', serviceId] as const,
     plannedRoute: (date: string, vehicleId: string) =>
         ['route-schedule', 'planned-stops', date, vehicleId] as const,
+    serviceWeighingInfo: (serviceId: string) =>
+        ['scheduled-services', 'weighing-info', serviceId] as const,
     clientWasteTypes: (clientId: string, serviceDate: string) =>
         ['scheduled-services', 'client-waste-types', clientId, serviceDate] as const,
     vehicleAvailability: (

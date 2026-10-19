@@ -207,6 +207,22 @@ export type WeighingTripDetail = {
     origins: WeighingCatalogItem[];
 };
 
+export type ScheduledServiceWeighingInfo = {
+    tripId: string;
+    tripNumber: number;
+    ticketNumber: number | null;
+    plate: string;
+    entryWeight: number | null;
+    exitWeight: number | null;
+    netWeight: number | null;
+    entryAt: string | null;
+    exitAt: string | null;
+    servedRequestsCount: number;
+    tripServicesCount: number;
+    manifestNumber: string | null;
+    wasteTypeIds: string[];
+};
+
 export type ScaleReading = {
     weight: number;
     readAt: string;

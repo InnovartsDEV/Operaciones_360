@@ -107,6 +107,20 @@ export class WeighingController {
     );
   }
 
+  @MemberHasPermission({
+    permissions: { scheduledService: ['recordResult'] },
+  })
+  @Get('services/:scheduledServiceId/weighing-info')
+  weighingInfo(
+    @Session() session: UserSession,
+    @Param('scheduledServiceId') scheduledServiceId: string,
+  ) {
+    return this.disposalTripsService.getWeighingInfoForService(
+      session.session.activeOrganizationId!,
+      scheduledServiceId,
+    );
+  }
+
   @MemberHasPermission({ permissions: { weighing: ['read'] } })
   @SkipApiResponse()
   @Get('trips/:id/ticket')

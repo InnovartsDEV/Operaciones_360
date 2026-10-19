@@ -18,6 +18,7 @@ import {
   type RegisterEntry,
   type RegisterExit,
   type ScaleReading,
+  type ScheduledServiceWeighingInfo,
   type WeighingTripDetail,
   type WeighingTripService,
   type WeighingVehicle,
@@ -281,6 +282,44 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     );
     if (!vehicle) throw new NotFoundException('Vehículo no encontrado.');
     return this.buildDetail(organizationId, trip, vehicle);
+  }
+
+  async getWeighingInfoForService(
+    organizationId: string,
+    scheduledServiceId: string,
+  ): Promise<ScheduledServiceWeighingInfo | null> {
+    const trip = await this.disposalTrips.findFinalizedByScheduledService(
+      organizationId,
+      scheduledServiceId,
+    );
+    if (!trip) return null;
+    const manifestNumber =
+      trip.entries.find(
+        (entry) =>
+          entry.scheduledServiceId === scheduledServiceId &&
+          entry.manifestNumber,
+      )?.manifestNumber ?? null;
+    return {
+      tripId: trip.id,
+      tripNumber: trip.tripNumber,
+      ticketNumber: trip.ticketNumber,
+      plate: trip.plate,
+      entryWeight: trip.entryWeight,
+      exitWeight: trip.exitWeight,
+      netWeight: trip.netWeight,
+      entryAt: trip.entryAt ? trip.entryAt.toISOString() : null,
+      exitAt: trip.exitAt ? trip.exitAt.toISOString() : null,
+      servedRequestsCount: trip.servedRequestsCount,
+      tripServicesCount: distinct(
+        trip.entries.map((entry) => entry.scheduledServiceId),
+      ).length,
+      manifestNumber,
+      wasteTypeIds: distinct(
+        trip.entries
+          .filter((entry) => entry.scheduledServiceId === scheduledServiceId)
+          .map((entry) => entry.wasteTypeId),
+      ),
+    };
   }
 
   async ensureOpenTrip(

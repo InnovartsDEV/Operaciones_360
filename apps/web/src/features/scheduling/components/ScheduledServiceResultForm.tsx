@@ -6,12 +6,14 @@ import {
     type RecordScheduledServiceResult,
     type ScheduledService,
     type ScheduledServiceResult,
+    type ScheduledServiceWeighingInfo,
 } from '@repo/shared';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { WASTE_REQUEST_CATALOG_CODES } from '@/lib/waste-request-catalogs';
 import { ParameterSelect } from '@/components/ParameterSelect';
+import { formatWeighingTime, formatWeightKg } from '@/lib/weighing';
 import { WasteTypeCombobox } from '@/components/driver-portal/WasteTypeCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,7 +27,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useClientWasteTypes } from '../api/hooks';
+import { useClientWasteTypes, useServiceWeighingInfo } from '../api/hooks';
 
 type DischargeRow = { wasteTypeId: string; quantity: string };
 
@@ -35,11 +37,88 @@ const EXECUTION_RESULT_OPTIONS: { value: ScheduledServiceResult['executionResult
     { value: 'NO_EJECUTADO', label: 'No ejecutado' },
 ];
 
+function initialAttendedCount(
+    existing: ScheduledServiceResult | null | undefined,
+    weighing: ScheduledServiceWeighingInfo | null,
+): string {
+    if (weighing && weighing.tripServicesCount === 1) return String(weighing.servedRequestsCount);
+    if (existing) return String(existing.servicesAttendedCount);
+    return weighing ? '1' : '0';
+}
+
+function initialDischarges(
+    service: ScheduledService,
+    weighing: ScheduledServiceWeighingInfo | null,
+): DischargeRow[] {
+    const existing = service.result;
+    if (existing) {
+        return existing.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) }));
+    }
+    if (weighing && weighing.wasteTypeIds.length > 0) {
+        return weighing.wasteTypeIds.map((wasteTypeId) => ({ wasteTypeId, quantity: '' }));
+    }
+    return service.wasteTypes.map((type) => ({ wasteTypeId: type.id, quantity: '' }));
+}
+
+function WeighingSummary({ weighing }: { weighing: ScheduledServiceWeighingInfo }) {
+    const items = [
+        { label: 'Tiquete', value: weighing.ticketNumber ? `#${weighing.ticketNumber}` : '—' },
+        { label: 'Placa', value: weighing.plate },
+        { label: 'Peso neto', value: formatWeightKg(weighing.netWeight) },
+        { label: 'Peso de entrada', value: formatWeightKg(weighing.entryWeight) },
+        { label: 'Peso de salida', value: formatWeightKg(weighing.exitWeight) },
+        { label: 'Salida de báscula', value: formatWeighingTime(weighing.exitAt) },
+    ];
+    return (
+        <div className="grid gap-2 rounded-md border bg-muted/40 p-3">
+            <p className="text-sm font-medium">Datos de la salida de báscula</p>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                {items.map((item) => (
+                    <div key={item.label} className="flex flex-col">
+                        <dt className="text-muted-foreground">{item.label}</dt>
+                        <dd className="font-medium">{item.value}</dd>
+                    </div>
+                ))}
+            </dl>
+            {weighing.tripServicesCount > 1 && (
+                <p className="text-xs text-muted-foreground">
+                    El peso corresponde a todo el viaje ({weighing.tripServicesCount} servicios).
+                </p>
+            )}
+        </div>
+    );
+}
+
 export function ScheduledServiceResultForm({
     service,
     onDone,
 }: {
     service: ScheduledService;
+    onDone: () => void;
+}) {
+    const weighingQuery = useServiceWeighingInfo(service.id);
+
+    if (weighingQuery.isPending) {
+        return (
+            <>
+                <DialogHeader>
+                    <DialogTitle>Registrar resultado del servicio</DialogTitle>
+                    <DialogDescription>Consultando datos de la báscula…</DialogDescription>
+                </DialogHeader>
+            </>
+        );
+    }
+
+    return <ResultFormBody service={service} weighing={weighingQuery.data ?? null} onDone={onDone} />;
+}
+
+function ResultFormBody({
+    service,
+    weighing,
+    onDone,
+}: {
+    service: ScheduledService;
+    weighing: ScheduledServiceWeighingInfo | null;
     onDone: () => void;
 }) {
     const queryClient = useQueryClient();
@@ -48,13 +127,9 @@ export function ScheduledServiceResultForm({
         existing?.executionResult ?? 'EJECUTADO',
     );
     const [servicesAttendedCount, setServicesAttendedCount] = useState(
-        String(existing?.servicesAttendedCount ?? 0),
+        initialAttendedCount(existing, weighing),
     );
-    const [discharges, setDischarges] = useState<DischargeRow[]>(
-        existing
-            ? existing.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) }))
-            : service.wasteTypes.map((type) => ({ wasteTypeId: type.id, quantity: '' })),
-    );
+    const [discharges, setDischarges] = useState<DischargeRow[]>(initialDischarges(service, weighing));
 
     const clientWasteTypes = useClientWasteTypes(service.clientId ?? '', service.serviceDate.slice(0, 10));
 
@@ -135,6 +210,7 @@ export function ScheduledServiceResultForm({
                         </AlertDescription>
                     </Alert>
                 )}
+                {weighing && <WeighingSummary weighing={weighing} />}
                 <div className="grid gap-2">
                     <Label htmlFor="ssr-result">Resultado</Label>
                     <Select

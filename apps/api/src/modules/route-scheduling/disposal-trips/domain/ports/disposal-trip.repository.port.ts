@@ -98,6 +98,10 @@ export interface DisposalTripListFilter {
 
 export interface DisposalTripRepositoryPort {
   findById(organizationId: string, id: string): Promise<DisposalTrip | null>;
+  findFinalizedByScheduledService(
+    organizationId: string,
+    scheduledServiceId: string,
+  ): Promise<DisposalTrip | null>;
   findMany(filter: DisposalTripListFilter): Promise<DisposalTrip[]>;
   findFinalizedInRange(
     organizationId: string,
