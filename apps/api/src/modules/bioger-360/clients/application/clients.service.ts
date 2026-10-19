@@ -19,9 +19,20 @@ import {
   type ClientPortalProvisioningPort,
 } from '../../waste-requests/domain/ports/client-portal-provisioning.port';
 import {
+  CLIENT_CARTERA_PORT,
+  type ClientCarteraPort,
+} from '../domain/ports/client-cartera.port';
+import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../domain/ports/client.repository.port';
+import type {
+  ClientCarteraValue,
+  ClientFilterFacets,
+  ClientListFilters,
+  ClientListItem,
+  ClientStatusFilter,
+} from '../domain/entities/client-list-filter.entity';
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
@@ -35,6 +46,8 @@ export class ClientsService {
     private readonly memberRepository: MemberRepositoryPort,
     @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
     private readonly clientPortalProvisioning: ClientPortalProvisioningPort,
+    @Inject(CLIENT_CARTERA_PORT)
+    private readonly clientCartera: ClientCarteraPort,
   ) {}
 
   async create(organizationId: string, dto: CreateClient) {
@@ -85,17 +98,83 @@ export class ClientsService {
     }
   }
 
-  findAll(
+  async findAll(
     organizationId: string,
     search?: string,
     limit?: number,
     offset?: number,
-  ) {
-    return this.clientRepository.findAll(organizationId, {
+    filters: ClientListFilters = {},
+  ): Promise<{ items: ClientListItem[]; total: number }> {
+    const cappedLimit = Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+    const status = filters.status?.length ? filters.status : undefined;
+    const cartera = filters.cartera?.length ? filters.cartera : undefined;
+
+    let ids: string[] | undefined;
+    if (cartera) {
+      const candidates =
+        await this.clientRepository.findBasicInfo(organizationId);
+      const snapshot = await this.clientCartera.getSnapshot(organizationId);
+      ids = candidates
+        .filter((candidate) =>
+          cartera.includes(snapshot.statuses.get(candidate.id) ?? 'unverified'),
+        )
+        .map((candidate) => candidate.id);
+      if (ids.length === 0) {
+        return { items: [], total: 0 };
+      }
+    }
+
+    const page = await this.clientRepository.findAll(organizationId, {
       search,
-      limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
+      limit: cappedLimit,
       offset: offset ?? 0,
+      status,
+      ids,
     });
+
+    const statuses = await this.clientCartera.resolveForClients(
+      organizationId,
+      page.items.map((item) => ({ id: item.id, code: item.code })),
+    );
+
+    return {
+      items: page.items.map((item) => ({
+        ...item,
+        cartera: statuses.get(item.id) ?? ('unverified' as ClientCarteraValue),
+      })),
+      total: page.total,
+    };
+  }
+
+  async getFilters(organizationId: string): Promise<ClientFilterFacets> {
+    const clients = await this.clientRepository.findBasicInfo(organizationId);
+    const snapshot = await this.clientCartera.getSnapshot(organizationId);
+
+    const statusCounts = new Map<ClientStatusFilter, number>([
+      ['active', 0],
+      ['inactive', 0],
+    ]);
+    const carteraCounts = new Map<ClientCarteraValue, number>([
+      ['overdue', 0],
+      ['current', 0],
+      ['unverified', 0],
+    ]);
+
+    for (const client of clients) {
+      const status: ClientStatusFilter = client.isActive
+        ? 'active'
+        : 'inactive';
+      statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1);
+      const cartera = snapshot.statuses.get(client.id) ?? 'unverified';
+      carteraCounts.set(cartera, (carteraCounts.get(cartera) ?? 0) + 1);
+    }
+
+    return {
+      status: [...statusCounts].map(([value, count]) => ({ value, count })),
+      cartera: [...carteraCounts].map(([value, count]) => ({ value, count })),
+      stale: snapshot.stale,
+      checkedAt: snapshot.checkedAt,
+    };
   }
 
   private async findOwned(id: string, organizationId: string) {

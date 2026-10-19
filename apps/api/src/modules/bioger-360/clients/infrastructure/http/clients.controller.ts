@@ -20,6 +20,7 @@ import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { SetClientActiveDto } from './dto/set-client-active.dto';
 import { RecordCreditStudyDto } from './dto/record-credit-study.dto';
+import { parseCarteraFilter, parseStatusFilter } from './client-list-query';
 
 @RequireActiveOrg()
 @Controller('clients')
@@ -42,12 +43,25 @@ export class ClientsController {
     @Query('search') search?: string,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
+    @Query('cartera') cartera?: string,
+    @Query('status') status?: string,
   ) {
     return this.clientsService.findAll(
       session.session.activeOrganizationId!,
       search,
       limit ? Number(limit) : undefined,
       offset ? Number(offset) : undefined,
+      {
+        cartera: parseCarteraFilter(cartera),
+        status: parseStatusFilter(status),
+      },
+    );
+  }
+
+  @Get('filters')
+  filters(@Session() session: UserSession) {
+    return this.clientsService.getFilters(
+      session.session.activeOrganizationId!,
     );
   }
 

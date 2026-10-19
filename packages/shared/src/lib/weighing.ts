@@ -25,10 +25,24 @@ export function roundWeight(value: number): number {
 export function parseWeightInput(raw: string): number | null {
     const trimmed = raw.trim();
     if (!trimmed) return null;
-    const normalized = trimmed.includes(',') && !trimmed.includes('.') ? trimmed.replace(',', '.') : trimmed;
+    const normalized = trimmed.replace(/\./g, '').replace(',', '.');
     if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
     const value = Number(normalized);
     return Number.isFinite(value) ? roundWeight(value) : null;
+}
+
+export function formatWeightInput(raw: string): string {
+    const cleaned = raw.replace(/[^\d.,]/g, '');
+    if (!cleaned) return '';
+    const lastComma = cleaned.lastIndexOf(',');
+    const hasComma = lastComma >= 0;
+    const integerDigits = (hasComma ? cleaned.slice(0, lastComma) : cleaned).replace(/\./g, '');
+    const decimalDigits = (hasComma ? cleaned.slice(lastComma + 1) : '').replace(/\D/g, '').slice(0, 2);
+    if (!integerDigits && !decimalDigits) return '';
+    const grouped = integerDigits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (decimalDigits) return `${grouped || '0'},${decimalDigits}`;
+    if (hasComma || cleaned.endsWith('.')) return `${grouped || '0'},`;
+    return grouped;
 }
 
 export function computeTripNetWeight(entryWeight: number, exitWeight: number): number {

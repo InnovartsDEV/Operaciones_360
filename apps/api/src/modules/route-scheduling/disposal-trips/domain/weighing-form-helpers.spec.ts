@@ -2,6 +2,7 @@ import {
   buildWeighingEntryDrafts,
   computeTripNetWeight,
   exitWeightError,
+  formatWeightInput,
   isExitBeforeEntry,
   missingEntryDraftField,
   parseWeightInput,
@@ -56,18 +57,47 @@ function discharge(
 }
 
 describe('parseWeightInput', () => {
-  it('parses dot and comma decimals rounding to two decimals', () => {
-    expect(parseWeightInput('1234.567')).toBe(1234.57);
+  it('parses comma decimals rounding to two decimals', () => {
+    expect(parseWeightInput('1234,56')).toBe(1234.56);
+    expect(parseWeightInput('850,567')).toBe(850.57);
     expect(parseWeightInput(' 850,5 ')).toBe(850.5);
     expect(parseWeightInput('12000')).toBe(12000);
+  });
+
+  it('parses grouped thousands with dot separators', () => {
+    expect(parseWeightInput('23.450')).toBe(23450);
+    expect(parseWeightInput('1.234.567')).toBe(1234567);
+    expect(parseWeightInput('1.234,5')).toBe(1234.5);
   });
 
   it('returns null for empty, negative or malformed values', () => {
     expect(parseWeightInput('')).toBeNull();
     expect(parseWeightInput('   ')).toBeNull();
     expect(parseWeightInput('-5')).toBeNull();
-    expect(parseWeightInput('1.234,5')).toBeNull();
     expect(parseWeightInput('12kg')).toBeNull();
+  });
+});
+
+describe('formatWeightInput', () => {
+  it('groups thousands with dots while typing', () => {
+    expect(formatWeightInput('23450')).toBe('23.450');
+    expect(formatWeightInput('23.450')).toBe('23.450');
+    expect(formatWeightInput('1234567')).toBe('1.234.567');
+    expect(formatWeightInput('23450123')).toBe('23.450.123');
+    expect(formatWeightInput('23.45')).toBe('2.345');
+  });
+
+  it('keeps at most two decimals behind a comma separator', () => {
+    expect(formatWeightInput('23450,5')).toBe('23.450,5');
+    expect(formatWeightInput('23450,56')).toBe('23.450,56');
+    expect(formatWeightInput('23450,567')).toBe('23.450,56');
+    expect(formatWeightInput('23450.')).toBe('23.450,');
+  });
+
+  it('is idempotent and strips non numeric characters', () => {
+    expect(formatWeightInput(formatWeightInput('23450,56'))).toBe('23.450,56');
+    expect(formatWeightInput('12kg')).toBe('12');
+    expect(formatWeightInput('')).toBe('');
   });
 });
 

@@ -9,13 +9,13 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
-import { clientsCarteraQueryKey, useClientsCartera } from '../hooks/use-clients-cartera';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TruncatedText } from '../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
 import { ClientAccountStatement } from '../components/ClientAccountStatement';
+import { ColumnMultiFilterHeader } from '../components/column-multi-filter-header';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -44,13 +44,41 @@ export const Route = createFileRoute('/clients')({
     component: ClientsPage,
 });
 
-type ClientsResponse = { items: Client[]; total: number };
+type ClientCarteraValue = 'overdue' | 'current' | 'unverified';
+type ClientListItem = Client & { cartera: ClientCarteraValue };
+type ClientsResponse = { items: ClientListItem[]; total: number };
+type ClientFilterFacets = {
+    status: { value: 'active' | 'inactive'; count: number }[];
+    cartera: { value: ClientCarteraValue; count: number }[];
+    stale: boolean;
+    checkedAt: string | null;
+};
 
 const CLIENTS_PAGE_SIZE = 20;
+const CLIENT_FILTERS_QUERY_KEY = ['client-filters'] as const;
 
-function buildClientsPath(search: string, limit: number, offset: number) {
+const CARTERA_OPTIONS: { value: ClientCarteraValue; label: string }[] = [
+    { value: 'current', label: 'Al día' },
+    { value: 'overdue', label: 'Vencida' },
+    { value: 'unverified', label: 'Sin verificar' },
+];
+
+const STATUS_OPTIONS: { value: 'active' | 'inactive'; label: string }[] = [
+    { value: 'active', label: 'Activo' },
+    { value: 'inactive', label: 'Inactivo' },
+];
+
+function buildClientsPath(
+    search: string,
+    limit: number,
+    offset: number,
+    cartera: string[],
+    status: string[],
+) {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
+    if (cartera.length) params.set('cartera', cartera.join(','));
+    if (status.length) params.set('status', status.join(','));
     params.set('limit', String(limit));
     params.set('offset', String(offset));
     return `/api/clients?${params.toString()}`;
@@ -62,6 +90,8 @@ function ClientsPage() {
     const isOnline = useOnlineStatus();
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search);
+    const [carteraFilter, setCarteraFilter] = useState<string[]>([]);
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: CLIENTS_PAGE_SIZE });
 
     function changeSearch(value: string) {
@@ -69,24 +99,66 @@ function ClientsPage() {
         setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
     }
 
+    function changeFilter(setter: (values: string[]) => void) {
+        return (values: string[]) => {
+            setter(values);
+            setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
+        };
+    }
+
+    const { data: facets } = useQuery({
+        queryKey: [...CLIENT_FILTERS_QUERY_KEY],
+        queryFn: () => apiClient.get<ClientFilterFacets>('/api/clients/filters'),
+        staleTime: 60_000,
+    });
+
     const {
         data,
         isPending,
         error,
     } = useQuery({
-        queryKey: [...clientsQueryKey, debouncedSearch, pagination.pageIndex, pagination.pageSize],
+        queryKey: [
+            ...clientsQueryKey,
+            debouncedSearch,
+            carteraFilter,
+            statusFilter,
+            pagination.pageIndex,
+            pagination.pageSize,
+        ],
         queryFn: () =>
             apiClient.get<ClientsResponse>(
-                buildClientsPath(debouncedSearch, pagination.pageSize, pagination.pageIndex * pagination.pageSize),
+                buildClientsPath(
+                    debouncedSearch,
+                    pagination.pageSize,
+                    pagination.pageIndex * pagination.pageSize,
+                    carteraFilter,
+                    statusFilter,
+                ),
             ),
         placeholderData: keepPreviousData,
     });
 
     const clients = data?.items;
     const total = data?.total ?? 0;
+    const hasActiveFilters = carteraFilter.length > 0 || statusFilter.length > 0;
 
-    const clientIds = useMemo(() => (clients ?? []).map((client) => client.id), [clients]);
-    const carteraByClientId = useClientsCartera(clientIds);
+    const carteraOptions = useMemo(
+        () =>
+            CARTERA_OPTIONS.map((option) => ({
+                ...option,
+                count: facets?.cartera.find((item) => item.value === option.value)?.count ?? 0,
+            })),
+        [facets],
+    );
+
+    const statusOptions = useMemo(
+        () =>
+            STATUS_OPTIONS.map((option) => ({
+                ...option,
+                count: facets?.status.find((item) => item.value === option.value)?.count ?? 0,
+            })),
+        [facets],
+    );
 
     const { data: members } = useQuery({
         queryKey: ['members'],
@@ -130,7 +202,7 @@ function ClientsPage() {
             toast.success(`Sincronizados ${synced.length} clientes desde Siesa.`);
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: clientsQueryKey }),
-                queryClient.invalidateQueries({ queryKey: clientsCarteraQueryKey }),
+                queryClient.invalidateQueries({ queryKey: CLIENT_FILTERS_QUERY_KEY }),
             ]);
         },
         onError: (error) => {
@@ -160,7 +232,7 @@ function ClientsPage() {
         },
     });
 
-    const columns = useMemo<ColumnDef<Client>[]>(() => {
+    const columns = useMemo<ColumnDef<ClientListItem>[]>(() => {
         return [
             {
                 accessorKey: 'code',
@@ -211,16 +283,22 @@ function ClientsPage() {
             },
             {
                 id: 'cartera',
-                header: 'Cartera',
+                header: () => (
+                    <ColumnMultiFilterHeader
+                        label="Cartera"
+                        options={carteraOptions}
+                        selected={carteraFilter}
+                        onChange={changeFilter(setCarteraFilter)}
+                    />
+                ),
+                meta: { mobileLabel: 'Cartera' },
+                enableSorting: false,
                 cell: ({ row }) => {
-                    const state = carteraByClientId.get(row.original.id);
-                    if (!state || state.status === 'loading') {
-                        return <Skeleton className="h-5 w-16" />;
-                    }
-                    if (state.status === 'overdue') {
+                    const cartera = row.original.cartera;
+                    if (cartera === 'overdue') {
                         return <Badge variant="destructive">Vencida</Badge>;
                     }
-                    if (state.status === 'unverified') {
+                    if (cartera === 'unverified') {
                         return <Badge variant="outline">Sin verificar</Badge>;
                     }
                     return <Badge variant="secondary">Al día</Badge>;
@@ -228,7 +306,16 @@ function ClientsPage() {
             },
             {
                 accessorKey: 'isActive',
-                header: 'Estado',
+                header: () => (
+                    <ColumnMultiFilterHeader
+                        label="Estado"
+                        options={statusOptions}
+                        selected={statusFilter}
+                        onChange={changeFilter(setStatusFilter)}
+                    />
+                ),
+                meta: { mobileLabel: 'Estado' },
+                enableSorting: false,
                 cell: ({ row }) =>
                     can('client', 'toggleActive') ? (
                         <Badge variant={row.original.isActive ? 'default' : 'outline'} asChild>
@@ -319,7 +406,7 @@ function ClientsPage() {
                 ),
             },
         ];
-    }, [can, memberNameById, toggleActive, carteraByClientId]);
+    }, [can, memberNameById, toggleActive, carteraOptions, statusOptions, carteraFilter, statusFilter]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
@@ -352,6 +439,27 @@ function ClientsPage() {
                     onChange={(e) => changeSearch(e.target.value)}
                     placeholder="Buscar por nombre: Ej. Daniela Cárdenas"
                 />
+                {facets?.stale && (
+                    <p className="text-xs text-muted-foreground">
+                        La cartera se está actualizando; algunos clientes pueden figurar como «Sin
+                        verificar».
+                    </p>
+                )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 md:hidden">
+                <ColumnMultiFilterHeader
+                    label="Cartera"
+                    options={carteraOptions}
+                    selected={carteraFilter}
+                    onChange={changeFilter(setCarteraFilter)}
+                />
+                <ColumnMultiFilterHeader
+                    label="Estado"
+                    options={statusOptions}
+                    selected={statusFilter}
+                    onChange={changeFilter(setStatusFilter)}
+                />
             </div>
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
@@ -383,23 +491,21 @@ function ClientsPage() {
                 </OfflineOrSkeleton>
             )}
 
-            {!isPending && (!clients || clients.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                    {search ? 'Ningún cliente coincide con la búsqueda.' : 'Todavía no hay clientes.'}
-                </p>
-            )}
-
-            {!!clients?.length && (
+            {!isPending && (
                 <DataTable
                     columns={columns}
-                    data={clients}
+                    data={clients ?? []}
                     enableColumnFilters={false}
                     manualPagination
                     rowCount={total}
                     pagination={pagination}
                     onPaginationChange={setPagination}
                     defaultPageSize={CLIENTS_PAGE_SIZE}
-                    emptyMessage={`No hay clientes para mostrar (${total} en total).`}
+                    emptyMessage={
+                        search || hasActiveFilters
+                            ? 'Ningún cliente coincide con los filtros aplicados. Ajusta el filtro para ver resultados.'
+                            : 'Todavía no hay clientes.'
+                    }
                 />
             )}
 

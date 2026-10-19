@@ -6,6 +6,7 @@ import {
     REQUIRED_FIELDS_MESSAGE,
     WASTE_REQUEST_CATALOG_CODES,
     buildWeighingEntryDrafts,
+    formatWeightInput,
     isHazardousWasteType,
     missingEntryDraftField,
     parseWeightInput,
@@ -48,6 +49,7 @@ import { ParameterSelect } from '../ParameterSelect';
 import { WasteTypeCombobox } from '../driver-portal/WasteTypeCombobox';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
+import { Badge } from '../ui/badge';
 
 type ClientChoice = { id: string; name: string; documentNumber: string | null };
 
@@ -201,7 +203,7 @@ export function WeighingEntryForm({
 
     const readScale = useMutation({
         mutationFn: () => readScaleWeight(scaleId),
-        onSuccess: (reading) => setWeightInput(String(reading.weight)),
+        onSuccess: (reading) => setWeightInput(formatWeightInput(String(reading.weight).replace(/\./g, ','))),
         onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo leer la báscula.'),
     });
 
@@ -334,7 +336,7 @@ export function WeighingEntryForm({
                     </Alert>
                 )}
 
-                <VehicleSummary vehicleId={vehicle.id} plate={trip.plate} name={vehicle.name} drivers={driverNames} />
+                <VehicleSummary vehicleId={vehicle.id} plate={trip.plate} drivers={driverNames} />
 
                 {services.map((service) => (
                     <fieldset key={service.id} className="flex flex-col gap-3 rounded-lg border border-border p-3">
@@ -387,12 +389,10 @@ export function WeighingEntryForm({
 function VehicleSummary({
     vehicleId,
     plate,
-    name,
     drivers,
 }: {
     vehicleId: string;
     plate: string;
-    name: string | null;
     drivers: string[];
 }) {
     const { data: vehicle } = useVehicle(vehicleId);
@@ -574,7 +574,7 @@ function EntryDraftFields({
                     <p className="text-sm font-medium text-foreground">
                         {discharge?.wasteTypeName ?? 'Residuo sin nombre'}
                     </p>
-                    {quantity && <p className="text-xs tabular-nums text-muted-foreground">Declarado: {quantity}</p>}
+                    {quantity && <Badge className="text-sm py-2.5! tabular-nums">Declarado: {quantity}</Badge>}
                 </div>
             ) : (
                 <p className="text-xs text-muted-foreground">

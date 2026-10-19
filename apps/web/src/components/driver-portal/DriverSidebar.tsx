@@ -59,7 +59,7 @@ export function DriverSidebar() {
                 <SidebarGroup>
                     <SidebarGroupLabel>Portal</SidebarGroupLabel>
                     <SidebarGroupContent>
-                        <SidebarMenu>
+                        <SidebarMenu className='gap-1'>
                             <SidebarMenuItem>
                                 <SidebarMenuButton
                                     asChild

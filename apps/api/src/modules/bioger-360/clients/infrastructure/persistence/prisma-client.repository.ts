@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { Client } from '../../domain/entities/client.entity';
 import {
+  ClientBasicInfo,
   ClientListQuery,
   ClientPage,
   ClientRepositoryPort,
@@ -83,6 +84,14 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     organizationId: string,
     query: ClientListQuery,
   ): Promise<ClientPage> {
+    const conditions: Prisma.ClientWhereInput[] = [];
+    if (query.status?.length === 1) {
+      conditions.push({ isActive: query.status[0] === 'active' });
+    }
+    if (query.ids?.length) {
+      conditions.push({ id: { in: query.ids } });
+    }
+
     const where: Prisma.ClientWhereInput = {
       organizationId,
       deletedAt: null,
@@ -94,6 +103,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
             ],
           }
         : {}),
+      ...(conditions.length > 0 ? { AND: conditions } : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -107,6 +117,13 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     ]);
 
     return { items: rows.map(toClient), total };
+  }
+
+  async findBasicInfo(organizationId: string): Promise<ClientBasicInfo[]> {
+    return this.prisma.client.findMany({
+      where: { organizationId, deletedAt: null },
+      select: { id: true, code: true, isActive: true },
+    });
   }
 
   async findById(id: string): Promise<Client | null> {

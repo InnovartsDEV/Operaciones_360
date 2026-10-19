@@ -4,6 +4,7 @@ import type {
   UpdateClient,
 } from '@repo/shared';
 import type { Client } from '../entities/client.entity';
+import type { ClientStatusFilter } from '../entities/client-list-filter.entity';
 
 export const CLIENT_REPOSITORY = Symbol('CLIENT_REPOSITORY');
 
@@ -11,6 +12,14 @@ export type ClientListQuery = {
   search?: string;
   limit?: number;
   offset?: number;
+  status?: ClientStatusFilter[];
+  ids?: string[];
+};
+
+export type ClientBasicInfo = {
+  id: string;
+  code: string;
+  isActive: boolean;
 };
 
 export type ClientPage = {
@@ -29,6 +38,7 @@ export type RecordCreditStudyData = {
 export interface ClientRepositoryPort {
   create(organizationId: string, dto: CreateClient): Promise<Client>;
   findAll(organizationId: string, query: ClientListQuery): Promise<ClientPage>;
+  findBasicInfo(organizationId: string): Promise<ClientBasicInfo[]>;
   findById(id: string): Promise<Client | null>;
   findNamesByIds(ids: string[]): Promise<Record<string, string>>;
   findByCode(organizationId: string, code: string): Promise<Client | null>;
