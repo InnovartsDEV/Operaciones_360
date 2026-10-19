@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import type { Scale } from '@repo/shared';
+import { useLayoutEffect, useMemo, useRef, type ChangeEvent } from 'react';
+import { formatWeightInput, type Scale } from '@repo/shared';
 import { Radio } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -86,22 +86,53 @@ export function WeightField({
     reading?: boolean;
     readDisabled?: boolean;
 }) {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const pendingCaret = useRef<number | null>(null);
     const hintId = `${id}-hint`;
     const errorId = `${id}-error`;
     const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
+
+    function handleChange(e: ChangeEvent<HTMLInputElement>) {
+        const input = e.target;
+        const caret = input.selectionStart;
+        const caretAtEnd = caret !== null && caret === input.value.length && input.selectionEnd === caret;
+        if (!caretAtEnd && caret !== null) {
+            pendingCaret.current = Array.from(input.value.slice(0, caret)).filter((char) => /[\d,]/.test(char)).length;
+        }
+        onChange(formatWeightInput(input.value));
+    }
+
+    useLayoutEffect(() => {
+        const input = inputRef.current;
+        if (!input || pendingCaret.current === null) return;
+        const target = pendingCaret.current;
+        pendingCaret.current = null;
+        let seen = 0;
+        let position = 0;
+        while (position < input.value.length && seen < target) {
+            if (/[\d,]/.test(input.value[position] ?? '')) seen += 1;
+            if (seen < target) position += 1;
+        }
+        if (seen === target) {
+            const next = seen === 0 ? 0 : position + 1;
+            input.setSelectionRange(next, next);
+        }
+    });
+
     return (
         <div className="grid gap-2">
             <Label htmlFor={id}>{label}</Label>
             <div className="flex gap-2">
             <div className="relative flex-1">
                 <Input
+                    ref={inputRef}
                     id={id}
                     inputMode="decimal"
                     autoComplete="off"
                     placeholder="0"
                     className="pr-10 text-right font-medium tabular-nums"
-                    value={value}
-                    onChange={(e) => onChange(e.target.value)}
+                    value={formatWeightInput(value)}
+                    onChange={handleChange}
                     aria-invalid={!!error}
                     aria-describedby={describedBy}
                 />

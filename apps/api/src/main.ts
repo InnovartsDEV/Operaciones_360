@@ -28,6 +28,8 @@ async function bootstrap() {
   });
   const logger = new Logger('AuthModule API');
 
+  app.enableShutdownHooks();
+
   app.enableCors({
     origin: process.env.TRUSTED_ORIGINS?.split(',') ?? [
       'http://localhost:5173',

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     computeTripNetWeight,
     exitWeightError,
+    formatWeightInput,
     isExitBeforeEntry,
     parseWeightInput,
     registerExitSchema,
@@ -96,7 +97,7 @@ export function WeighingExitForm({
 
     const readScale = useMutation({
         mutationFn: () => readScaleWeight(scaleId),
-        onSuccess: (reading) => setWeightInput(String(reading.weight)),
+        onSuccess: (reading) => setWeightInput(formatWeightInput(String(reading.weight).replace(/\./g, ','))),
         onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo leer la báscula.'),
     });
 

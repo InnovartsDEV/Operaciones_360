@@ -417,30 +417,32 @@ export function DataTable<TData, TV = unknown>({
                                         <TableRow>
                                             {headerGroup.headers.map((header) => (
                                                 <TableHead key={header.id} colSpan={header.colSpan}>
-                                                    {header.isPlaceholder ? null : (
+                                                    {header.isPlaceholder ? null : header.column.getCanSort() ? (
                                                         <button
                                                             type="button"
-                                                            className={cn(
-                                                                'flex items-center gap-1',
-                                                                header.column.getCanSort() &&
-                                                                    'cursor-pointer select-none',
-                                                            )}
+                                                            className="flex cursor-pointer select-none items-center gap-1"
                                                             onClick={header.column.getToggleSortingHandler()}
                                                         >
                                                             {flexRender(
                                                                 header.column.columnDef.header,
                                                                 header.getContext(),
                                                             )}
-                                                            {header.column.getCanSort() &&
-                                                                (header.column.getIsSorted() === 'asc' ? (
-                                                                    <ArrowUp className="size-3.5" />
-                                                                ) : header.column.getIsSorted() ===
-                                                                  'desc' ? (
-                                                                    <ArrowDown className="size-3.5" />
-                                                                ) : (
-                                                                    <ArrowUpDown className="size-3.5 opacity-50" />
-                                                                ))}
+                                                            {header.column.getIsSorted() === 'asc' ? (
+                                                                <ArrowUp className="size-3.5" />
+                                                            ) : header.column.getIsSorted() ===
+                                                              'desc' ? (
+                                                                <ArrowDown className="size-3.5" />
+                                                            ) : (
+                                                                <ArrowUpDown className="size-3.5 opacity-50" />
+                                                            )}
                                                         </button>
+                                                    ) : (
+                                                        <div className="flex items-center gap-1">
+                                                            {flexRender(
+                                                                header.column.columnDef.header,
+                                                                header.getContext(),
+                                                            )}
+                                                        </div>
                                                     )}
                                                 </TableHead>
                                             ))}

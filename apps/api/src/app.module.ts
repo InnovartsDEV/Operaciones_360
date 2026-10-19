@@ -10,6 +10,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { PrismaService } from './modules/prisma/prisma.service';
+import { RedisModule } from './modules/redis/redis.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MAIL_PORT } from './modules/mail/domain/ports/mail.port';
 import type { MailPort } from './modules/mail/domain/ports/mail.port';
@@ -54,6 +55,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
       }),
     }),
     PrismaModule,
+    RedisModule,
     MailModule,
     AuthModule.forRootAsync({
       imports: [MailModule],
