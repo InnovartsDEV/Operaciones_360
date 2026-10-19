@@ -120,6 +120,79 @@ export type WeighingTripService = {
     allowedWasteTypes: WeighingWasteTypeOption[] | null;
 };
 
+export type PlateServiceOrigin = 'RUTA_FIJA' | 'PUNTUAL' | 'SOLICITUD';
+
+export type PlateLookupVehicle = {
+    id: string;
+    plate: string;
+    name: string | null;
+    vehicleTypeName: string | null;
+    capacity: { value: number; unit: string | null } | null;
+    requiresWeighing: boolean;
+    isActive: boolean;
+    assignedDrivers: string[];
+};
+
+export type PlateLookupOpenTrip = {
+    id: string;
+    tripNumber: number;
+    status: DisposalTripStatus;
+    ticketNumber: number | null;
+    serviceDate: string;
+    driverName: string | null;
+};
+
+export type PlatePendingService = WeighingTripService & { origin: PlateServiceOrigin };
+
+export type PlateUpcomingService = {
+    id: string;
+    serviceNumber: string | null;
+    label: string | null;
+    pickupTime: string | null;
+    status: ScheduledServiceStatus;
+    clientName: string | null;
+};
+
+export type PlateLastWeighing = {
+    tripId: string;
+    serviceDate: string;
+    tripNumber: number;
+    ticketNumber: number | null;
+    tare: number | null;
+    entryWeight: number | null;
+    netWeight: number | null;
+    exitAt: string | null;
+};
+
+export type PlateHistoryEntry = {
+    clientName: string | null;
+    generatorName: string;
+    wasteTypeName: string | null;
+    manifestNumber: string | null;
+};
+
+export type PlateHistoryItem = {
+    id: string;
+    serviceDate: string;
+    tripNumber: number;
+    ticketNumber: number | null;
+    status: DisposalTripStatus;
+    entryWeight: number | null;
+    exitWeight: number | null;
+    netWeight: number | null;
+    exitAt: string | null;
+    entries: PlateHistoryEntry[];
+};
+
+export type PlateLookupResult = {
+    vehicle: PlateLookupVehicle;
+    openTrip: PlateLookupOpenTrip | null;
+    pendingServices: PlatePendingService[];
+    upcomingServices: PlateUpcomingService[];
+    lastWeighing: PlateLastWeighing | null;
+    history: PlateHistoryItem[];
+};
+
 export type WeighingVehicle = {
     id: string;
     plate: string;

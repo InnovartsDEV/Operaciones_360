@@ -20,6 +20,8 @@ import { contentDisposition } from '../../../../../common/http/content-dispositi
 import { DisposalTripExportService } from '../../application/disposal-trip-export.service';
 import { DisposalTripTicketService } from '../../application/disposal-trip-ticket.service';
 import { DisposalTripsService } from '../../application/disposal-trips.service';
+import { PlateLookupService } from '../../application/plate-lookup.service';
+import { PlateLookupQueryDto } from './dto/plate-lookup-query.dto';
 import { DisposalTripExportQueryDto } from './dto/disposal-trip-export-query.dto';
 import { DisposalTripListQueryDto } from './dto/disposal-trip-list-query.dto';
 import { DisposalTripTicketQueryDto } from './dto/disposal-trip-ticket-query.dto';
@@ -32,6 +34,7 @@ import { ClientWasteTypesQueryDto } from '../../../scheduled-services/infrastruc
 export class WeighingController {
   constructor(
     private readonly disposalTripsService: DisposalTripsService,
+    private readonly plateLookupService: PlateLookupService,
     private readonly ticketService: DisposalTripTicketService,
     private readonly exportService: DisposalTripExportService,
   ) {}
@@ -68,6 +71,18 @@ export class WeighingController {
       'X-Export-Rows': String(rowCount),
     });
     return new StreamableFile(buffer);
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['read'] } })
+  @Get('plate-lookup')
+  plateLookup(
+    @Session() session: UserSession,
+    @Query() query: PlateLookupQueryDto,
+  ) {
+    return this.plateLookupService.lookup(
+      session.session.activeOrganizationId!,
+      query.plate,
+    );
   }
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })

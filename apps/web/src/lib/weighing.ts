@@ -19,6 +19,7 @@ export type WeighingTripFilters = {
 export const weighingKeys = {
     all: () => ['weighing'] as const,
     trips: (filters: WeighingTripFilters) => ['weighing', 'trips', filters.status, filters.date] as const,
+    plateLookup: (plate: string) => ['weighing', 'plate-lookup', plate] as const,
 };
 
 export function weighingTripsQueryOptions(filters: WeighingTripFilters) {

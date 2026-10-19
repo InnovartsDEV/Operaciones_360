@@ -66,6 +66,11 @@ export const disposalTripListQuerySchema = z.object({
 });
 export type DisposalTripListQuery = z.infer<typeof disposalTripListQuerySchema>;
 
+export const plateLookupQuerySchema = z.object({
+    plate: z.string().trim().min(1, 'Indica la placa.').max(20),
+});
+export type PlateLookupQuery = z.infer<typeof plateLookupQuerySchema>;
+
 export const DISPOSAL_TRIP_TICKET_STAGES = ['entry', 'exit'] as const;
 export type DisposalTripTicketStage = (typeof DISPOSAL_TRIP_TICKET_STAGES)[number];
 

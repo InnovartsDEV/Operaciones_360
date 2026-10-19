@@ -25,6 +25,7 @@ describe('WeighingController export', () => {
     const controller = new WeighingController(
       {} as never,
       {} as never,
+      {} as never,
       exportService as never,
     );
     return { controller, exportService };

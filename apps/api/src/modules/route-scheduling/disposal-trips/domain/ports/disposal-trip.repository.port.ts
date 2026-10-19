@@ -15,6 +15,15 @@ export interface WeighingVehicleRecord {
   requiresWeighing: boolean;
 }
 
+export interface PlateVehicleRecord {
+  id: string;
+  plate: string;
+  name: string | null;
+  requiresWeighing: boolean;
+  isActive: boolean;
+  vehicleTypeId: string | null;
+}
+
 export interface WeighingScaleRecord {
   id: string;
   maxCapacity: number | null;
@@ -111,6 +120,27 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     vehicleId: string,
   ): Promise<WeighingVehicleRecord | null>;
+  findVehicleByPlate(
+    organizationId: string,
+    plate: string,
+  ): Promise<PlateVehicleRecord | null>;
+  findAssignedDriverIds(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<string[]>;
+  findOpenTripByVehicle(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<DisposalTrip | null>;
+  findLastFinalizedTrip(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<DisposalTrip | null>;
+  findRecentTripsByVehicle(
+    organizationId: string,
+    vehicleId: string,
+    take: number,
+  ): Promise<DisposalTrip[]>;
   findVehiclesAwaitingTrip(): Promise<AwaitingTripVehicle[]>;
   findHazardousWasteTypeIds(
     organizationId: string,

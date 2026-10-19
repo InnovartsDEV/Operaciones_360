@@ -31,6 +31,7 @@ import {
 import { rowFade, rowStagger } from '../lib/motion';
 import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
 import { presentTicket } from '../lib/weighing-ticket';
+import { PlateLookupPanel } from './PlateLookupPanel';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
 import { WeighingExportDialog } from './forms/WeighingExportDialog';
@@ -186,7 +187,7 @@ export function WeighingTab() {
     }
 
     const lookup = useMutation({
-        mutationFn: (trip: DisposalTrip) => fetchTripDetail(trip.id),
+        mutationFn: (trip: { id: string }) => fetchTripDetail(trip.id),
         onSuccess: async (detail) => {
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
             openFromDetail(detail);
@@ -299,6 +300,14 @@ export function WeighingTab() {
 
     return (
         <div className="flex flex-col gap-4">
+            <PlateLookupPanel
+                canEnter={canEnter}
+                canExit={canExit}
+                isOnline={isOnline}
+                opening={lookup.isPending}
+                onOpenTrip={(tripId) => lookup.mutate({ id: tripId })}
+                onShowInTable={setSearch}
+            />
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
                 <div className="flex flex-col gap-1.5 sm:w-80">
                     <Label htmlFor="weighing-search">Buscar registro</Label>

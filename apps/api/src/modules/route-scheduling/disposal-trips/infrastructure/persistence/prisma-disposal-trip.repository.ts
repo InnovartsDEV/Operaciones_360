@@ -26,6 +26,7 @@ import {
   type RegisterTripExitInput,
   type TakeOpenTripInput,
   type WeighingScaleRecord,
+  type PlateVehicleRecord,
   type WeighingVehicleRecord,
 } from '../../domain/ports/disposal-trip.repository.port';
 
@@ -277,6 +278,76 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       where: { id: vehicleId, organizationId, deletedAt: null },
       select: { id: true, plate: true, name: true, requiresWeighing: true },
     });
+  }
+
+  async findVehicleByPlate(
+    organizationId: string,
+    plate: string,
+  ): Promise<PlateVehicleRecord | null> {
+    return this.prisma.vehicle.findFirst({
+      where: { organizationId, plate, deletedAt: null },
+      select: {
+        id: true,
+        plate: true,
+        name: true,
+        requiresWeighing: true,
+        isActive: true,
+        vehicleTypeId: true,
+      },
+    });
+  }
+
+  async findAssignedDriverIds(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<string[]> {
+    const rows = await this.prisma.vehicleAssigned.findMany({
+      where: { organizationId, vehicleId, isActive: true, deletedAt: null },
+      select: { driverId: true },
+    });
+    return rows.map((row) => row.driverId);
+  }
+
+  async findOpenTripByVehicle(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<DisposalTrip | null> {
+    const row = await this.prisma.disposalTrip.findFirst({
+      where: { organizationId, vehicleId, status: { in: OPEN_STATUSES } },
+      orderBy: [{ serviceDate: 'desc' }, { createdAt: 'desc' }],
+      include: ENTRIES_INCLUDE,
+    });
+    return row ? toDisposalTrip(row) : null;
+  }
+
+  async findLastFinalizedTrip(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<DisposalTrip | null> {
+    const row = await this.prisma.disposalTrip.findFirst({
+      where: { organizationId, vehicleId, status: 'FINALIZADO' },
+      orderBy: [
+        { serviceDate: 'desc' },
+        { exitAt: 'desc' },
+        { tripNumber: 'desc' },
+      ],
+      include: ENTRIES_INCLUDE,
+    });
+    return row ? toDisposalTrip(row) : null;
+  }
+
+  async findRecentTripsByVehicle(
+    organizationId: string,
+    vehicleId: string,
+    take: number,
+  ): Promise<DisposalTrip[]> {
+    const rows = await this.prisma.disposalTrip.findMany({
+      where: { organizationId, vehicleId, status: 'FINALIZADO' },
+      orderBy: [{ serviceDate: 'desc' }, { createdAt: 'desc' }],
+      take,
+      include: ENTRIES_INCLUDE,
+    });
+    return rows.map(toDisposalTrip);
   }
 
   async findHazardousWasteTypeIds(

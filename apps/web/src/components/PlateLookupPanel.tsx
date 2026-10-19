@@ -1,0 +1,486 @@
+import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+    normalizePlate,
+    type PlateHistoryItem,
+    type PlateLookupResult,
+    type PlatePendingService,
+    type PlateServiceOrigin,
+    type PlateUpcomingService,
+} from '@repo/shared';
+import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, Search } from 'lucide-react';
+import { apiClient } from '../lib/api-client';
+import { formatDateOnly } from '../lib/date-only';
+import { formatWeighingTime, formatWeightKg, weighingKeys } from '../lib/weighing';
+import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
+import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
+import { Alert, AlertDescription } from './ui/alert';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
+import { DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { RadioGroup, RadioGroupItem } from './ui/radio-group';
+import { Skeleton } from './ui/skeleton';
+
+const ORIGIN_LABEL: Record<PlateServiceOrigin, string> = {
+    RUTA_FIJA: 'Ruta fija',
+    PUNTUAL: 'Servicio puntual',
+    SOLICITUD: 'Solicitud',
+};
+
+const UPCOMING_STATUS_LABEL: Partial<Record<PlateUpcomingService['status'], string>> = {
+    PROGRAMADO: 'Programado',
+    CONFIRMADO: 'Confirmado',
+    EN_RUTA: 'En ruta',
+    RECOLECTANDO: 'Recolectando',
+};
+
+const MAX_LISTED_WASTE_TYPES = 12;
+
+function serviceTitle(service: { serviceNumber: string | null; label: string | null }): string {
+    return [service.serviceNumber, service.label].filter(Boolean).join(' · ') || 'Servicio';
+}
+
+function PendingServiceDetail({ service }: { service: PlatePendingService }) {
+    const treatments = [
+        ...new Map(
+            service.discharges
+                .flatMap((discharge) => discharge.suggestedTreatments)
+                .map((treatment) => [treatment.id, treatment]),
+        ).values(),
+    ];
+    const allowed = service.allowedWasteTypes;
+    return (
+        <dl className="grid gap-3 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-2">
+            <div>
+                <dt className="text-xs text-muted-foreground">Cliente</dt>
+                <dd>{service.clientName ?? 'Sin cliente'}</dd>
+            </div>
+            <div>
+                <dt className="text-xs text-muted-foreground">NIT / documento</dt>
+                <dd>{service.clientDocumentNumber ?? '—'}</dd>
+            </div>
+            <div>
+                <dt className="text-xs text-muted-foreground">Conductor del servicio</dt>
+                <dd>{service.driverName ?? 'Sin conductor'}</dd>
+            </div>
+            <div>
+                <dt className="text-xs text-muted-foreground">Manifiesto</dt>
+                <dd>{service.manifestNumber ?? '—'}</dd>
+            </div>
+            <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Generador</dt>
+                <dd>
+                    {service.clientName ?? '—'}{' '}
+                    <span className="text-xs text-muted-foreground">
+                        (por defecto, el cliente; el generador real se confirma al registrar el pesaje)
+                    </span>
+                </dd>
+            </div>
+            <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Residuos declarados</dt>
+                <dd>
+                    {service.discharges.length === 0 ? (
+                        <span className="text-muted-foreground">El conductor no declaró residuos.</span>
+                    ) : (
+                        <ul className="flex flex-col gap-0.5">
+                            {service.discharges.map((discharge) => (
+                                <li key={discharge.wasteTypeId} className="flex flex-wrap items-center gap-2">
+                                    <span>{discharge.wasteTypeName ?? 'Residuo sin nombre'}</span>
+                                    <span className="tabular-nums text-muted-foreground">
+                                        {discharge.quantity} {discharge.measurementUnitName ?? ''}
+                                    </span>
+                                    {discharge.hazardous && <Badge variant="destructive">RESPEL</Badge>}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </dd>
+            </div>
+            <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Tratamientos permitidos</dt>
+                <dd>
+                    {treatments.length === 0 ? (
+                        <span className="text-muted-foreground">Sin tratamientos asociados.</span>
+                    ) : (
+                        treatments
+                            .map((treatment) =>
+                                treatment.disposalSite
+                                    ? `${treatment.name} (${treatment.disposalSite.name})`
+                                    : treatment.name,
+                            )
+                            .join(', ')
+                    )}
+                </dd>
+            </div>
+            {allowed && (
+                <div className="sm:col-span-2">
+                    <dt className="text-xs text-muted-foreground">Residuos habilitados para el cliente</dt>
+                    <dd>
+                        {allowed.length === 0 ? (
+                            <span className="text-destructive">El cliente no tiene residuos habilitados.</span>
+                        ) : (
+                            <>
+                                {allowed
+                                    .slice(0, MAX_LISTED_WASTE_TYPES)
+                                    .map((wasteType) => `${wasteType.code} ${wasteType.name}`)
+                                    .join(', ')}
+                                {allowed.length > MAX_LISTED_WASTE_TYPES && (
+                                    <span className="text-muted-foreground">
+                                        {' '}
+                                        y {allowed.length - MAX_LISTED_WASTE_TYPES} más
+                                    </span>
+                                )}
+                            </>
+                        )}
+                    </dd>
+                </div>
+            )}
+        </dl>
+    );
+}
+
+function UpcomingList({ services }: { services: PlateUpcomingService[] }) {
+    if (services.length === 0) return null;
+    return (
+        <section className="grid gap-1.5">
+            <h3 className="text-sm font-medium">Próximos servicios de hoy</h3>
+            <ul className="flex flex-col gap-1 text-sm">
+                {services.map((service) => (
+                    <li key={service.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <span className="font-medium">{serviceTitle(service)}</span>
+                        <span className="text-muted-foreground">{service.clientName ?? 'Sin cliente'}</span>
+                        <span className="tabular-nums text-muted-foreground">{service.pickupTime ?? 'Sin hora'}</span>
+                        <Badge variant="outline">{UPCOMING_STATUS_LABEL[service.status] ?? service.status}</Badge>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+function HistoryRows({ items }: { items: PlateHistoryItem[] }) {
+    if (items.length === 0) {
+        return <p className="text-sm text-muted-foreground">Sin pesajes registrados.</p>;
+    }
+    return (
+        <ul className="flex flex-col divide-y rounded-lg border">
+            {items.map((item) => (
+                <li key={item.id} className="grid gap-1 p-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-medium">{formatDateOnly(item.serviceDate)}</span>
+                        <span className="text-muted-foreground">Viaje {item.tripNumber}</span>
+                        {item.ticketNumber !== null && (
+                            <span className="text-muted-foreground">Tiquete {item.ticketNumber}</span>
+                        )}
+                        <span className="tabular-nums text-muted-foreground">
+                            Lleno {formatWeightKg(item.entryWeight)} · Tara {formatWeightKg(item.exitWeight)} · Neto{' '}
+                            {formatWeightKg(item.netWeight)}
+                        </span>
+                    </div>
+                    {item.entries.length > 0 && (
+                        <ul className="text-xs text-muted-foreground">
+                            {item.entries.map((entry, index) => (
+                                <li key={index}>
+                                    {[entry.clientName, entry.wasteTypeName, entry.generatorName]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function formatCapacity(capacity: { value: number; unit: string | null }): string {
+    return capacity.unit ? `${capacity.value} ${capacity.unit}` : `${capacity.value} (sin unidad configurada)`;
+}
+
+function LookupResult({
+    result,
+    canEnter,
+    canExit,
+    isOnline,
+    opening,
+    onOpenTrip,
+    onShowInTable,
+}: {
+    result: PlateLookupResult;
+    canEnter: boolean;
+    canExit: boolean;
+    isOnline: boolean;
+    opening: boolean;
+    onOpenTrip: (tripId: string) => void;
+    onShowInTable: (plate: string) => void;
+}) {
+    const { vehicle, openTrip, pendingServices, upcomingServices, lastWeighing, history } = result;
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const effectiveId =
+        pendingServices.length === 1
+            ? pendingServices[0].id
+            : pendingServices.some((service) => service.id === selectedId)
+              ? selectedId
+              : null;
+    const selected = pendingServices.find((service) => service.id === effectiveId) ?? null;
+
+    const showEntry = vehicle.isActive && canEnter && openTrip?.status === 'PENDIENTE_INGRESO';
+    const showExit = vehicle.isActive && canExit && openTrip?.status === 'EN_PLANTA';
+
+    return (
+        <div className="flex flex-col gap-5">
+            <div className="grid gap-0.5">
+                <p className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-lg font-semibold">{vehicle.plate}</span>
+                    {vehicle.name && <span className="text-sm text-muted-foreground">{vehicle.name}</span>}
+                    {!vehicle.requiresWeighing && <Badge variant="outline">No requiere pesaje</Badge>}
+                    {openTrip && <DisposalTripStatusBadge status={openTrip.status} />}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                    {vehicle.vehicleTypeName ?? 'Sin tipo de vehículo'}
+                    {vehicle.capacity && ` · Capacidad ${formatCapacity(vehicle.capacity)}`}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                    {openTrip?.driverName
+                        ? `Conductor del viaje: ${openTrip.driverName}`
+                        : 'Conductor del viaje: sin viaje abierto'}
+                    {' · '}
+                    Asignado al vehículo:{' '}
+                    {vehicle.assignedDrivers.length > 0 ? vehicle.assignedDrivers.join(', ') : 'ninguno'}
+                </p>
+            </div>
+
+            {!vehicle.isActive && (
+                <Alert variant="destructive">
+                    <AlertTriangle />
+                    <AlertDescription>
+                        El vehículo está inactivo. Se muestra la información, pero no se pueden registrar pesajes.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            <section className="grid gap-1 text-sm">
+                <h3 className="font-medium">Tara y último pesaje</h3>
+                {lastWeighing ? (
+                    <p className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                        <span>Tara: {formatWeightKg(lastWeighing.tare)}</span>
+                        <span>Lleno: {formatWeightKg(lastWeighing.entryWeight)}</span>
+                        <span>Neto: {formatWeightKg(lastWeighing.netWeight)}</span>
+                        <span className="text-muted-foreground">
+                            {formatDateOnly(lastWeighing.serviceDate)}
+                            {lastWeighing.exitAt && ` ${formatWeighingTime(lastWeighing.exitAt)}`}
+                            {lastWeighing.ticketNumber !== null && ` · Tiquete ${lastWeighing.ticketNumber}`}
+                        </span>
+                    </p>
+                ) : (
+                    <p className="text-muted-foreground">Sin pesajes registrados.</p>
+                )}
+            </section>
+
+            <section className="grid gap-2">
+                <h3 className="text-sm font-medium">Servicios pendientes de pesaje</h3>
+                {pendingServices.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                        {openTrip?.status === 'EN_PLANTA'
+                            ? 'El vehículo está en planta, pendiente de pesaje vacío.'
+                            : 'Sin servicios pendientes para esta placa hoy.'}
+                    </p>
+                ) : (
+                    <>
+                        <RadioGroup
+                            value={effectiveId ?? ''}
+                            onValueChange={setSelectedId}
+                            aria-label="Servicio pendiente"
+                            className="gap-2"
+                        >
+                            {pendingServices.map((service) => (
+                                <Label
+                                    key={service.id}
+                                    htmlFor={`plate-service-${service.id}`}
+                                    className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border p-2 font-normal"
+                                >
+                                    <RadioGroupItem value={service.id} id={`plate-service-${service.id}`} />
+                                    <span className="font-medium">{serviceTitle(service)}</span>
+                                    <Badge variant="outline">{ORIGIN_LABEL[service.origin]}</Badge>
+                                    <span className="text-muted-foreground">{service.clientName ?? 'Sin cliente'}</span>
+                                </Label>
+                            ))}
+                        </RadioGroup>
+                        {selected ? (
+                            <PendingServiceDetail service={selected} />
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                Marca un servicio para ver su información y habilitar el pesaje.
+                            </p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                            El pesaje cubre todos los servicios pendientes del vehículo.
+                        </p>
+                    </>
+                )}
+            </section>
+
+            <UpcomingList services={upcomingServices} />
+
+            <Collapsible>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CollapsibleTrigger asChild>
+                        <Button type="button" variant="ghost" size="sm" className="group">
+                            Historial de pesajes ({history.length})
+                            <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
+                        </Button>
+                    </CollapsibleTrigger>
+                    <Button type="button" variant="outline" size="sm" onClick={() => onShowInTable(vehicle.plate)}>
+                        <Search />
+                        Ver en la tabla
+                    </Button>
+                </div>
+                <CollapsibleContent className="pt-2">
+                    <HistoryRows items={history} />
+                </CollapsibleContent>
+            </Collapsible>
+
+            {(showEntry || showExit) && openTrip && (
+                <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                    {showEntry && (
+                        <Button
+                            type="button"
+                            disabled={!isOnline || opening || !selected}
+                            onClick={() => onOpenTrip(openTrip.id)}
+                        >
+                            <LogIn />
+                            Registrar pesaje lleno
+                        </Button>
+                    )}
+                    {showExit && (
+                        <Button type="button" disabled={!isOnline || opening} onClick={() => onOpenTrip(openTrip.id)}>
+                            <LogOut />
+                            Registrar pesaje vacío
+                        </Button>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+export function PlateLookupPanel({
+    canEnter,
+    canExit,
+    isOnline,
+    opening,
+    onOpenTrip,
+    onShowInTable,
+}: {
+    canEnter: boolean;
+    canExit: boolean;
+    isOnline: boolean;
+    opening: boolean;
+    onOpenTrip: (tripId: string) => void;
+    onShowInTable: (plate: string) => void;
+}) {
+    const [input, setInput] = useState('');
+    const [queriedPlate, setQueriedPlate] = useState('');
+    const [open, setOpen] = useState(false);
+
+    const lookup = useQuery({
+        queryKey: weighingKeys.plateLookup(queriedPlate),
+        queryFn: () =>
+            apiClient.get<PlateLookupResult>(`/api/weighing/plate-lookup?plate=${encodeURIComponent(queriedPlate)}`),
+        enabled: open && queriedPlate.length > 0 && isOnline,
+        retry: false,
+        staleTime: 0,
+    });
+
+    function handleSubmit(event: FormEvent) {
+        event.preventDefault();
+        const plate = normalizePlate(input);
+        if (!plate) return;
+        setInput(plate);
+        setQueriedPlate(plate);
+        setOpen(true);
+    }
+
+    function handleOpenChange(next: boolean) {
+        setOpen(next);
+        if (!next) setQueriedPlate('');
+    }
+
+    function closeThen(action: () => void) {
+        setOpen(false);
+        setQueriedPlate('');
+        action();
+    }
+
+    return (
+        <>
+            <form
+                onSubmit={handleSubmit}
+                className="flex flex-wrap items-end gap-2"
+                role="search"
+                aria-label="Consultar placa"
+            >
+                <div className="flex flex-col gap-1.5 sm:w-64">
+                    <Label htmlFor="plate-lookup-input">Consultar placa</Label>
+                    <Input
+                        id="plate-lookup-input"
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={20}
+                        placeholder="ABC123"
+                        className="font-mono uppercase"
+                        value={input}
+                        onChange={(event) => setInput(event.target.value.toUpperCase())}
+                    />
+                </div>
+                <Button type="submit" disabled={!isOnline || input.trim().length === 0}>
+                    <Search />
+                    Consultar
+                </Button>
+                {!isOnline && <p className="text-sm text-muted-foreground">La consulta requiere conexión.</p>}
+            </form>
+
+            <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
+                <ResponsiveDialogContent size="wide" fixedChrome>
+                    <DialogHeader className="shrink-0 gap-1 border-b px-4 pt-4 pr-12 pb-3">
+                        <DialogTitle>
+                            Consulta de placa <span className="font-mono">{queriedPlate}</span>
+                        </DialogTitle>
+                        <DialogDescription>
+                            Información del vehículo, sus servicios pendientes y su historial de pesajes.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+                        {lookup.isFetching && !lookup.data && <Skeleton className="h-48 w-full" />}
+                        {lookup.isError && (
+                            <Alert variant="destructive">
+                                <AlertCircle />
+                                <AlertDescription>
+                                    {lookup.error instanceof Error
+                                        ? lookup.error.message
+                                        : 'No se pudo consultar la placa.'}
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                        {lookup.data && !lookup.isError && (
+                            <LookupResult
+                                key={`${lookup.data.vehicle.id}:${lookup.dataUpdatedAt}`}
+                                result={lookup.data}
+                                canEnter={canEnter}
+                                canExit={canExit}
+                                isOnline={isOnline}
+                                opening={opening}
+                                onOpenTrip={(tripId) => closeThen(() => onOpenTrip(tripId))}
+                                onShowInTable={(plate) => closeThen(() => onShowInTable(plate))}
+                            />
+                        )}
+                    </div>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+        </>
+    );
+}

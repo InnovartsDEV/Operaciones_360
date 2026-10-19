@@ -1,0 +1,280 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  normalizePlate,
+  type PlateHistoryItem,
+  type PlateLastWeighing,
+  type PlateLookupOpenTrip,
+  type PlateLookupResult,
+  type PlateLookupVehicle,
+  type PlatePendingService,
+  type PlateServiceOrigin,
+  type PlateUpcomingService,
+  type ScheduledServiceStatus,
+} from '@repo/shared';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+  type DirectoryClient,
+} from '../../domain/ports/client-directory.port';
+import {
+  VEHICLE_CAPACITY_PORT,
+  type VehicleCapacityPort,
+} from '../../domain/ports/vehicle-capacity.port';
+import { isNativeExternalRequestId } from '../../domain/external-request-id';
+import {
+  SCHEDULED_SERVICE_REPOSITORY,
+  type ScheduledServiceRepositoryPort,
+} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
+import { bogotaToday } from '../../driver-portal/domain/driver-kpis';
+import { VehiclesService } from '../../vehicles/application/vehicles.service';
+import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
+import {
+  DISPOSAL_TRIP_REPOSITORY,
+  type DisposalTripRepositoryPort,
+} from '../domain/ports/disposal-trip.repository.port';
+import { DisposalTripsService } from './disposal-trips.service';
+
+const HISTORY_SIZE = 10;
+const UPCOMING_STATUSES: ScheduledServiceStatus[] = [
+  'PROGRAMADO',
+  'CONFIRMADO',
+  'EN_RUTA',
+  'RECOLECTANDO',
+];
+
+function toIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function distinct(values: (string | null | undefined)[]): string[] {
+  return [...new Set(values.filter((value): value is string => !!value))];
+}
+
+function originOf(service: ScheduledService): PlateServiceOrigin {
+  if (service.sourceType === 'FIXED_ROUTE') return 'RUTA_FIJA';
+  const requestLinked =
+    !!service.externalRequestId &&
+    !isNativeExternalRequestId(service.externalRequestId);
+  return requestLinked ? 'SOLICITUD' : 'PUNTUAL';
+}
+
+@Injectable()
+export class PlateLookupService {
+  constructor(
+    @Inject(DISPOSAL_TRIP_REPOSITORY)
+    private readonly disposalTrips: DisposalTripRepositoryPort,
+    @Inject(SCHEDULED_SERVICE_REPOSITORY)
+    private readonly scheduledServices: ScheduledServiceRepositoryPort,
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectory: ClientDirectoryPort,
+    @Inject(VEHICLE_CAPACITY_PORT)
+    private readonly vehicleCapacity: VehicleCapacityPort,
+    private readonly vehicles: VehiclesService,
+    private readonly disposalTripsService: DisposalTripsService,
+  ) {}
+
+  async lookup(
+    organizationId: string,
+    rawPlate: string,
+  ): Promise<PlateLookupResult> {
+    const plate = normalizePlate(rawPlate);
+    const record = plate
+      ? await this.disposalTrips.findVehicleByPlate(organizationId, plate)
+      : null;
+    if (!record) {
+      throw new NotFoundException(
+        `La placa ${plate || rawPlate.trim().toUpperCase()} no está registrada en la flota.`,
+      );
+    }
+
+    const today = bogotaToday(new Date());
+    const [
+      vehicleEntity,
+      driverIds,
+      openTrip,
+      lastFinalized,
+      recent,
+      todayServices,
+    ] = await Promise.all([
+      this.vehicles.findOne(record.id, organizationId),
+      this.disposalTrips.findAssignedDriverIds(organizationId, record.id),
+      this.disposalTrips.findOpenTripByVehicle(organizationId, record.id),
+      this.disposalTrips.findLastFinalizedTrip(organizationId, record.id),
+      this.disposalTrips.findRecentTripsByVehicle(
+        organizationId,
+        record.id,
+        HISTORY_SIZE,
+      ),
+      this.scheduledServices.findByVehicleAndDate(
+        organizationId,
+        record.id,
+        today,
+      ),
+    ]);
+
+    const [capacity, parameterNames, driverNames, openTripDrivers] =
+      await Promise.all([
+        this.vehicleCapacity.getMaxCapacity(vehicleEntity),
+        record.vehicleTypeId
+          ? this.disposalTrips.findParameterNames(organizationId, [
+              record.vehicleTypeId,
+            ])
+          : Promise.resolve({} as Record<string, string>),
+        driverIds.length > 0
+          ? this.disposalTrips.findDriverNames(organizationId, driverIds)
+          : Promise.resolve({} as Record<string, string>),
+        openTrip?.driverId
+          ? this.disposalTrips.findDriverNames(organizationId, [
+              openTrip.driverId,
+            ])
+          : Promise.resolve({} as Record<string, string>),
+      ]);
+
+    const vehicle: PlateLookupVehicle = {
+      id: record.id,
+      plate: record.plate,
+      name: record.name,
+      vehicleTypeName: record.vehicleTypeId
+        ? (parameterNames[record.vehicleTypeId] ?? null)
+        : null,
+      capacity: capacity
+        ? { value: capacity.value, unit: capacity.unit }
+        : null,
+      requiresWeighing: record.requiresWeighing,
+      isActive: record.isActive,
+      assignedDrivers: Object.values(driverNames),
+    };
+
+    const [pendingServices, upcomingServices, history] = await Promise.all([
+      this.pendingServices(organizationId, openTrip),
+      this.upcomingServices(organizationId, todayServices),
+      this.historyOf(organizationId, recent),
+    ]);
+
+    return {
+      vehicle,
+      openTrip: openTrip
+        ? this.toOpenTrip(
+            openTrip,
+            openTrip.driverId
+              ? (openTripDrivers[openTrip.driverId] ?? null)
+              : null,
+          )
+        : null,
+      pendingServices,
+      upcomingServices,
+      lastWeighing: lastFinalized ? this.toLastWeighing(lastFinalized) : null,
+      history,
+    };
+  }
+
+  private toOpenTrip(
+    trip: DisposalTrip,
+    driverName: string | null,
+  ): PlateLookupOpenTrip {
+    return {
+      id: trip.id,
+      tripNumber: trip.tripNumber,
+      status: trip.status,
+      ticketNumber: trip.ticketNumber,
+      serviceDate: toIsoDate(trip.serviceDate),
+      driverName,
+    };
+  }
+
+  private toLastWeighing(trip: DisposalTrip): PlateLastWeighing {
+    return {
+      tripId: trip.id,
+      serviceDate: toIsoDate(trip.serviceDate),
+      tripNumber: trip.tripNumber,
+      ticketNumber: trip.ticketNumber,
+      tare: trip.exitWeight,
+      entryWeight: trip.entryWeight,
+      netWeight: trip.netWeight,
+      exitAt: trip.exitAt ? trip.exitAt.toISOString() : null,
+    };
+  }
+
+  private async pendingServices(
+    organizationId: string,
+    openTrip: DisposalTrip | null,
+  ): Promise<PlatePendingService[]> {
+    if (!openTrip || openTrip.status !== 'PENDIENTE_INGRESO') return [];
+    const [detail, tripDayServices] = await Promise.all([
+      this.disposalTripsService.getDetail(organizationId, openTrip.id),
+      this.scheduledServices.findByVehicleAndDate(
+        organizationId,
+        openTrip.vehicleId,
+        openTrip.serviceDate,
+      ),
+    ]);
+    const originById = new Map(
+      tripDayServices.map((service) => [service.id, originOf(service)]),
+    );
+    return detail.services.map((service) => ({
+      ...service,
+      origin: originById.get(service.id) ?? 'PUNTUAL',
+    }));
+  }
+
+  private async upcomingServices(
+    organizationId: string,
+    todayServices: ScheduledService[],
+  ): Promise<PlateUpcomingService[]> {
+    const upcoming = todayServices.filter((service) =>
+      UPCOMING_STATUSES.includes(service.status),
+    );
+    const clientIds = distinct(upcoming.map((service) => service.clientId));
+    const clients =
+      clientIds.length > 0
+        ? await this.clientDirectory.findOrganizationClients(
+            organizationId,
+            clientIds,
+          )
+        : ({} as Record<string, DirectoryClient>);
+    return upcoming.map((service) => ({
+      id: service.id,
+      serviceNumber: service.serviceNumber,
+      label: service.label,
+      pickupTime: service.pickupTime,
+      status: service.status,
+      clientName: service.clientId
+        ? (clients[service.clientId]?.name ?? null)
+        : null,
+    }));
+  }
+
+  private async historyOf(
+    organizationId: string,
+    trips: DisposalTrip[],
+  ): Promise<PlateHistoryItem[]> {
+    if (trips.length === 0) return [];
+    const [views, wasteNames] = await Promise.all([
+      this.disposalTripsService.toViews(organizationId, trips),
+      this.disposalTrips.findParameterNames(
+        organizationId,
+        distinct(
+          trips.flatMap((trip) => trip.entries.map((e) => e.wasteTypeId)),
+        ),
+      ),
+    ]);
+    return views.map((view) => ({
+      id: view.id,
+      serviceDate: view.serviceDate,
+      tripNumber: view.tripNumber,
+      ticketNumber: view.ticketNumber,
+      status: view.status,
+      entryWeight: view.entryWeight,
+      exitWeight: view.exitWeight,
+      netWeight: view.netWeight,
+      exitAt: view.exitAt,
+      entries: view.entries.map((entry) => ({
+        clientName: entry.clientName,
+        generatorName: entry.generatorName,
+        wasteTypeName: wasteNames[entry.wasteTypeId] ?? null,
+        manifestNumber: entry.manifestNumber,
+      })),
+    }));
+  }
+}

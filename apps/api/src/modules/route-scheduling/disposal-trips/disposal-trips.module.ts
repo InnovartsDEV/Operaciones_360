@@ -5,6 +5,7 @@ import { VehiclesModule } from '../vehicles/vehicles.module';
 import { DisposalTripExportService } from './application/disposal-trip-export.service';
 import { DisposalTripTicketService } from './application/disposal-trip-ticket.service';
 import { DisposalTripsService } from './application/disposal-trips.service';
+import { PlateLookupService } from './application/plate-lookup.service';
 import { DISPOSAL_TRIP_EXPORT_RENDERER_PORT } from './domain/ports/disposal-trip-export-renderer.port';
 import { DISPOSAL_TRIP_REPOSITORY } from './domain/ports/disposal-trip.repository.port';
 import { TICKET_RENDERER_PORT } from './domain/ports/ticket-renderer.port';
@@ -18,6 +19,7 @@ import { PrismaDisposalTripRepository } from './infrastructure/persistence/prism
   controllers: [WeighingController],
   providers: [
     DisposalTripsService,
+    PlateLookupService,
     DisposalTripTicketService,
     DisposalTripExportService,
     { provide: TICKET_RENDERER_PORT, useClass: PdfkitTicketRenderer },

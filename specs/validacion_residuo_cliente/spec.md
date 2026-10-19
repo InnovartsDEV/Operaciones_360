@@ -8,7 +8,7 @@ Objetivo: impedir que se registren residuos que no correspondan al cliente o al 
 - Aplicar la restricción de residuos **ordinarios** a los clientes que no tienen habilitada la condición **domiciliario**.
 - Diferenciar residuos con nombres similares pero clasificación distinta.
 - Consultar la parametrización de tarifas y tratamientos antes de registrar el pesaje.
-- En servicios sin solicitud previa, identificar el residuo en planta mediante un flujo controlado (el flujo de ingreso en planta está en `specs/consulta_placa_bascula/`; usa el catálogo de este spec).
+- En servicios sin solicitud previa, identificar el residuo en planta mediante un flujo controlado: queda fuera de alcance (el "Ingreso en planta" se descartó en `specs/consulta_placa_bascula/`); la báscula valida el residuo contra el cliente elegido.
 
 > Alcance simplificado (revisión 2026-10-19): el catálogo se filtra por **tarifa vigente** del cliente reutilizando el puerto existente. Se descartan el catálogo "una opción por tarifa", `tariffId` en el pesaje, la tabla de residuos por parada de ruta fija y el validador con tres mensajes de la versión anterior.
 

@@ -239,7 +239,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     return this.toViews(organizationId, trips);
   }
 
-  private async toViews(
+  async toViews(
     organizationId: string,
     trips: DisposalTrip[],
   ): Promise<DisposalTripView[]> {
