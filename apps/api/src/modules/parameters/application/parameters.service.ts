@@ -1,13 +1,15 @@
 import {
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type {
-  CreateParameter,
-  ParameterListQuery,
-  UpdateParameter,
+import {
+  WASTE_REQUEST_CATALOG_CODES,
+  type CreateParameter,
+  type ParameterListQuery,
+  type UpdateParameter,
 } from '@repo/shared';
 import {
   PARAMETER_REPOSITORY,
@@ -30,7 +32,17 @@ export class ParametersService {
     private readonly parameterTypeRepository: ParameterTypeRepositoryPort,
   ) {}
 
+  private async assertNotMeasurementUnit(parameterTypeId: string) {
+    const type = await this.parameterTypeRepository.findById(parameterTypeId);
+    if (type?.code === WASTE_REQUEST_CATALOG_CODES.measurementUnit) {
+      throw new ForbiddenException(
+        'Las unidades de medida son estándar del sistema y no se pueden modificar.',
+      );
+    }
+  }
+
   async create(organizationId: string, dto: CreateParameter) {
+    await this.assertNotMeasurementUnit(dto.parameterTypeId);
     await this.assertUniqueCode(organizationId, dto.parameterTypeId, dto.code);
     return this.parameterRepository.create(organizationId, dto);
   }
@@ -120,6 +132,10 @@ export class ParametersService {
 
   async update(id: string, organizationId: string, dto: UpdateParameter) {
     const existing = await this.findOwned(id, organizationId);
+    await this.assertNotMeasurementUnit(existing.parameterTypeId);
+    if (dto.parameterTypeId) {
+      await this.assertNotMeasurementUnit(dto.parameterTypeId);
+    }
     if (dto.code) {
       const parameterTypeId = dto.parameterTypeId ?? existing.parameterTypeId;
       await this.assertUniqueCode(
@@ -133,12 +149,14 @@ export class ParametersService {
   }
 
   async remove(id: string, organizationId: string) {
-    await this.findOwned(id, organizationId);
+    const existing = await this.findOwned(id, organizationId);
+    await this.assertNotMeasurementUnit(existing.parameterTypeId);
     return this.parameterRepository.remove(id);
   }
 
   async setActive(id: string, organizationId: string, active: boolean) {
-    await this.findOwned(id, organizationId);
+    const existing = await this.findOwned(id, organizationId);
+    await this.assertNotMeasurementUnit(existing.parameterTypeId);
     return this.parameterRepository.update(id, { active });
   }
 }

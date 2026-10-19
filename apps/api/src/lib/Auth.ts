@@ -17,6 +17,7 @@ import {
   driverRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
+import { ensureStandardMeasurementUnits } from './measurement-units';
 import {
   MAX_SESSION_MINUTES,
   NIT_INVALID_MESSAGE,
@@ -328,6 +329,9 @@ export function createAuth(
           beforeCreateOrganization: async ({ organization: org }) => {
             const nit = await resolveOrganizationNit(prisma, org.nit);
             return { data: { ...org, nit } };
+          },
+          afterCreateOrganization: async ({ organization: org }) => {
+            await ensureStandardMeasurementUnits(prisma, org.id);
           },
           beforeUpdateOrganization: async ({ organization: org, member }) => {
             if (org.nit === undefined) return;

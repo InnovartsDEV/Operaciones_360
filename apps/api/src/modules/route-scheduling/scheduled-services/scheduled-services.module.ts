@@ -5,6 +5,8 @@ import { AvailabilityModule } from '../availability/availability.module';
 import { FleetsModule } from '../fleets/fleets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
+import { FileStorageModule } from '../../../common/storage/file-storage.module';
+import { CollectionEvidenceService } from './application/collection-evidence.service';
 import { ScheduledServicesService } from './application/scheduled-services.service';
 import { UpcomingServiceAlertsService } from './application/upcoming-service-alerts.service';
 import { ScheduledServicesController } from './infrastructure/http/scheduled-services.controller';
@@ -17,9 +19,14 @@ import { ScheduledServicesController } from './infrastructure/http/scheduled-ser
     FleetsModule,
     NotificationsModule,
     WeighingSettingsModule,
+    FileStorageModule,
   ],
   controllers: [ScheduledServicesController],
-  providers: [ScheduledServicesService, UpcomingServiceAlertsService],
-  exports: [ScheduledServicesService],
+  providers: [
+    ScheduledServicesService,
+    UpcomingServiceAlertsService,
+    CollectionEvidenceService,
+  ],
+  exports: [ScheduledServicesService, CollectionEvidenceService],
 })
 export class ScheduledServicesModule {}

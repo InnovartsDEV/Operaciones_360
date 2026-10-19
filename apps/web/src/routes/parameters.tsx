@@ -171,6 +171,7 @@ function ParametersPage() {
     const selectedFilterType = types?.find((type) => type.id === activeTypeId);
     const isVehicleTypeFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.vehicleType;
     const isWasteTypeFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.wasteType;
+    const isMeasurementUnitFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.measurementUnit;
     const dynamicAttrs = sortedAttributes(selectedFilterType).filter(
         (attr) => !isWasteTypeFilter || attr.name === RESPEL_CODE_PARAMETER_ATTRIBUTE,
     );
@@ -198,7 +199,7 @@ function ParametersPage() {
     }
 
     const renderParameterStatus = (parameter: Parameter) =>
-        can('parameter', 'toggleActive') ? (
+        can('parameter', 'toggleActive') && !isMeasurementUnitFilter ? (
             <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
                 <button
                     type="button"
@@ -220,30 +221,25 @@ function ParametersPage() {
         );
 
     const renderParameterActions = (parameter: Parameter) => (
-        <RowActions
-            label="Acciones del parámetro"
-            items={[
-                ...(can('parameter', 'update')
-                    ? [
-                          {
-                              label: 'Editar',
-                              icon: Pencil,
-                              onSelect: () => startParameterEdit(parameter),
-                          },
-                      ]
-                    : []),
-                ...(can('parameter', 'delete')
-                    ? [
-                          {
-                              label: 'Eliminar',
-                              icon: Trash2,
-                              destructive: true,
-                              onSelect: () => setDeleteParameterTarget(parameter),
-                          },
-                      ]
-                    : []),
-            ]}
-        />
+        <>
+            {!isMeasurementUnitFilter && can('parameter', 'update') && (
+                <Button variant="ghost" size="icon-sm" onClick={() => startParameterEdit(parameter)}>
+                    <Pencil />
+                    <span className="sr-only">Editar</span>
+                </Button>
+            )}
+            {!isMeasurementUnitFilter && can('parameter', 'delete') && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleteParameterTarget(parameter)}
+                >
+                    <Trash2 />
+                    <span className="sr-only">Eliminar</span>
+                </Button>
+            )}
+        </>
     );
 
     const renderTypeActions = (type: ParameterType) => (
@@ -317,8 +313,13 @@ function ParametersPage() {
                             {selectedFilterType?.description && (
                                 <p className="text-xs text-muted-foreground">{selectedFilterType.description}</p>
                             )}
+                            {isMeasurementUnitFilter && (
+                                <p className="text-xs text-muted-foreground">
+                                    Unidades estándar del sistema. El factor de conversión es relativo al kilogramo y no se puede modificar.
+                                </p>
+                            )}
                         </div>
-                        {can('parameter', 'create') && (
+                        {!isMeasurementUnitFilter && can('parameter', 'create') && (
                             <Button disabled={!isOnline} onClick={startParameterCreate}>
                                 <Plus />
                                 Crear parámetro

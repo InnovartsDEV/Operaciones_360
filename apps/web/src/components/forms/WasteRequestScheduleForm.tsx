@@ -21,6 +21,8 @@ import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
+import { DatePicker } from '../ui/date-picker';
+import { TimePicker } from '../ui/time-picker';
 import { Badge } from '../ui/badge';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -109,9 +111,7 @@ export function WasteRequestScheduleForm({
 
     useEffect(() => {
         if (carteraQuery.data?.hasOverdue) {
-            toast.warning(
-                'Cliente con cartera pendiente en Siesa. No se puede programar el servicio.',
-            );
+            toast.warning('Cliente con cartera pendiente en Siesa.');
         }
     }, [carteraQuery.data?.hasOverdue]);
 
@@ -120,8 +120,7 @@ export function WasteRequestScheduleForm({
         !!driverName.trim() &&
         !!pickupDate &&
         !!pickupTime &&
-        !timeConflict &&
-        !carteraHasOverdue;
+        !timeConflict;
 
     const save = useMutation({
         mutationFn: () => {
@@ -174,10 +173,11 @@ export function WasteRequestScheduleForm({
                     </Alert>
                 )}
                 {carteraHasOverdue && (
-                    <Alert variant="destructive">
+                    <Alert className="border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                         <AlertTriangle />
-                        <AlertDescription>
-                            Cliente con cartera pendiente en Siesa. No se puede programar el servicio.
+                        <AlertDescription className="text-amber-900 dark:text-amber-200">
+                            Cliente con cartera pendiente en Siesa. Puedes programar el servicio, pero
+                            revisa la situación antes de confirmar.
                         </AlertDescription>
                     </Alert>
                 )}
@@ -238,24 +238,16 @@ export function WasteRequestScheduleForm({
                 <div className="grid gap-2 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="wr-schedule-date">Fecha</Label>
-                        <Input
+                        <DatePicker
                             id="wr-schedule-date"
-                            type="date"
-                            min={today}
+                            minDate={today}
                             value={pickupDate}
-                            onChange={(e) => setPickupDate(e.target.value)}
-                            required
+                            onChange={(value) => setPickupDate(value ?? '')}
                         />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="wr-schedule-time">Hora</Label>
-                        <Input
-                            id="wr-schedule-time"
-                            type="time"
-                            value={pickupTime}
-                            onChange={(e) => setPickupTime(e.target.value)}
-                            required
-                        />
+                        <TimePicker id="wr-schedule-time" value={pickupTime} onChange={setPickupTime} />
                     </div>
                 </div>
                 {requestedDateIsPast && (

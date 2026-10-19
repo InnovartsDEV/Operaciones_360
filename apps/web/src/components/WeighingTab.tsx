@@ -31,6 +31,8 @@ import {
 import { rowFade, rowStagger } from '../lib/motion';
 import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
 import { presentTicket } from '../lib/weighing-ticket';
+import { tripEvidencePhotoUrl, useTripEvidence } from '../lib/collection-evidence';
+import { CollectionEvidenceDetails } from './CollectionEvidenceDetails';
 import { PlateLookupPanel } from './PlateLookupPanel';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
@@ -145,6 +147,8 @@ export function WeighingTab() {
         [drivers],
     );
     const { data: detailVehicle } = useVehicle(detailTrip?.vehicleId ?? '');
+    const canViewEvidence = can('scheduledService', 'viewEvidence');
+    const evidenceQuery = useTripEvidence(detailTrip?.id, canViewEvidence);
     const detailVehicleTypeName = detailVehicle?.vehicleTypeId
         ? (vehicleTypeNameById.get(detailVehicle.vehicleTypeId) ?? '—')
         : '—';
@@ -652,6 +656,44 @@ export function WeighingTab() {
                                         </div>
                                     ))}
                                 </div>
+                            )}
+
+                            {canViewEvidence && (
+                                <section className="flex flex-col gap-3">
+                                    <h3 className="text-sm font-semibold text-foreground">Evidencias de recolección</h3>
+                                    {evidenceQuery.isPending ? (
+                                        <Skeleton className="h-24 w-full rounded-lg" />
+                                    ) : evidenceQuery.isError ? (
+                                        <Alert variant="destructive">
+                                            <AlertCircle />
+                                            <AlertDescription>No se pudieron cargar las evidencias.</AlertDescription>
+                                        </Alert>
+                                    ) : (evidenceQuery.data ?? []).length === 0 ? (
+                                        <p className="text-sm text-muted-foreground">Sin evidencias registradas</p>
+                                    ) : (
+                                        (evidenceQuery.data ?? []).map((item) => (
+                                            <div key={item.scheduledServiceId} className="rounded-lg border border-border p-3">
+                                                <p className="mb-2 text-sm font-medium text-foreground">
+                                                    {item.clientName ?? 'Sin cliente'} ·{' '}
+                                                    {item.serviceNumber ?? item.label ?? item.scheduledServiceId.slice(0, 8)}
+                                                </p>
+                                                {item.collection ? (
+                                                    <CollectionEvidenceDetails
+                                                        evidence={item.collection}
+                                                        showClient={false}
+                                                        photoUrl={(photoId) =>
+                                                            tripEvidencePhotoUrl(detailTrip.id, item.scheduledServiceId, photoId)
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <p className="text-sm text-muted-foreground">
+                                                        Sin evidencias registradas
+                                                    </p>
+                                                )}
+                                            </div>
+                                        ))
+                                    )}
+                                </section>
                             )}
 
                             <DialogFooter>

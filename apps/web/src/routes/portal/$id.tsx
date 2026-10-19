@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+    ClientPortalWasteRequest,
     ClientRespondWasteRequest,
     Parameter,
     QuoteAuthorizationDocuments,
@@ -56,7 +57,7 @@ function PortalDetailPage() {
 
     const { data: wasteRequest, error } = useQuery({
         queryKey: requestQueryKey,
-        queryFn: () => apiClient.get<WasteRequest>(`/api/client-portal/waste-requests/${id}`),
+        queryFn: () => apiClient.get<ClientPortalWasteRequest>(`/api/client-portal/waste-requests/${id}`),
     });
 
     const { data: documents } = useQuery({
@@ -224,6 +225,7 @@ function PortalDetailPage() {
 
     const viewProps = {
         wasteRequest,
+        collectionEvidence: wasteRequest.collectionEvidence,
         requests: requests ?? [],
         wasteTypeNames,
         documents,

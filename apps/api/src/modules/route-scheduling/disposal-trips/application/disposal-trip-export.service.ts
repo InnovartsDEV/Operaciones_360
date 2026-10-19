@@ -1,11 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DisposalTripExportQuery } from '@repo/shared';
+import {
+  RESPEL_CODE_PARAMETER_ATTRIBUTE,
+  isHazardousWasteType,
+  type DisposalTripExportQuery,
+} from '@repo/shared';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
   type DirectoryClient,
 } from '../../domain/ports/client-directory.port';
+import {
+  SCHEDULED_SERVICE_REPOSITORY,
+  type ScheduledServiceRepositoryPort,
+} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import { ServiceAddressResolver } from '../../fixed-routes/application/service-address.resolver';
 import type { DisposalTripExportRow } from '../domain/entities/disposal-trip-export-row';
 import { formatExportDateParts } from '../domain/export/disposal-trip-export-format';
 import {
@@ -36,6 +45,9 @@ export class DisposalTripExportService {
     private readonly clientDirectory: ClientDirectoryPort,
     @Inject(DISPOSAL_TRIP_EXPORT_RENDERER_PORT)
     private readonly renderer: DisposalTripExportRendererPort,
+    @Inject(SCHEDULED_SERVICE_REPOSITORY)
+    private readonly scheduledServices: ScheduledServiceRepositoryPort,
+    private readonly addressResolver: ServiceAddressResolver,
   ) {}
 
   async generate(
@@ -103,10 +115,32 @@ export class DisposalTripExportService {
           )
         : ({} as Record<string, string>);
 
-    const consecutives = await this.disposalTrips.findDischargeConsecutives(
-      organizationId,
-      distinctIds(entries.map((entry) => entry.scheduledServiceId)),
+    const scheduledServiceIds = distinctIds(
+      entries.map((entry) => entry.scheduledServiceId),
     );
+    const [consecutives, wasteTypeAttributes, services] = await Promise.all([
+      this.disposalTrips.findDischargeConsecutives(
+        organizationId,
+        scheduledServiceIds,
+      ),
+      this.disposalTrips.findWasteTypeAttributes(
+        organizationId,
+        distinctIds(entries.map((entry) => entry.wasteTypeId)),
+      ),
+      this.scheduledServices.findByIds(organizationId, scheduledServiceIds),
+    ]);
+    const addresses = await this.addressResolver.resolve(
+      organizationId,
+      services,
+    );
+    const hazardStream = (wasteTypeId: string): string => {
+      const attributes = wasteTypeAttributes[wasteTypeId];
+      if (!isHazardousWasteType(attributes)) return '';
+      const code = (attributes as Record<string, unknown>)[
+        RESPEL_CODE_PARAMETER_ATTRIBUTE
+      ];
+      return typeof code === 'string' ? code.trim() : '';
+    };
 
     return trips.flatMap((trip) => {
       const entry = formatExportDateParts(trip.entryAt);
@@ -127,8 +161,10 @@ export class DisposalTripExportService {
         conductor: driver,
         cliente: item.clientId ? (clients[item.clientId]?.name ?? '') : '',
         generador: item.generatorName,
+        direccion: addresses.get(item.scheduledServiceId) ?? '',
         residuo: parameterNames[item.wasteTypeId] ?? '',
-        corriente: parameterNames[item.originId] ?? '',
+        corriente_peligrosidad: hazardStream(item.wasteTypeId),
+        origen: parameterNames[item.originId] ?? '',
         Manifiesto: item.manifestNumber ?? '',
         tratamiento: treatmentNames[item.treatmentId] ?? '',
         peso_entrada: trip.entryWeight,

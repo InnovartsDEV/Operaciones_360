@@ -152,6 +152,7 @@ export class VehicleAvailabilityService {
           organizationId,
           service.clientId,
           excludeRequestId,
+          capacity?.unitId ?? null,
         ),
         service.clientId
           ? this.clientDirectory.findClientName(service.clientId)

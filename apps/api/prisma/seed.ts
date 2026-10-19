@@ -15,6 +15,7 @@ import {
   type SelectOption,
 } from '@repo/shared';
 import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
+import { ensureStandardMeasurementUnits } from '../src/lib/measurement-units';
 
 const SUPERADMIN_EMAIL = 'superadmin@bioger.com';
 const SUPERADMIN_PASSWORD = 'Bioger#2026';
@@ -73,7 +74,7 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         name: 'factor_conversion',
         label: 'Factor de conversión',
         type: 'NUMBER',
-        required: false,
+        required: true,
         displayOrder: 0,
       },
     ],
@@ -369,6 +370,20 @@ async function main() {
             },
           });
           console.log(`  Atributo agregado a ${type.code}: ${def.name}`);
+        } else if (
+          existingAttr.label !== def.label ||
+          existingAttr.type !== def.type ||
+          existingAttr.required !== def.required
+        ) {
+          await prisma.parameterTypeAttribute.update({
+            where: { id: existingAttr.id },
+            data: {
+              label: def.label,
+              type: def.type,
+              required: def.required,
+            },
+          });
+          console.log(`  Atributo actualizado en ${type.code}: ${def.name}`);
         }
       }
     }
@@ -437,6 +452,21 @@ async function main() {
     ORIGEN_RESIDUO_DEFAULTS,
     'Origen del residuo',
   );
+
+  const organizations = await prisma.organization.findMany({
+    select: { id: true, name: true },
+  });
+  for (const organization of organizations) {
+    const units = await ensureStandardMeasurementUnits(prisma, organization.id);
+    console.log(
+      `Unidades de medida en ${organization.name}: ${units.created} creadas, ${units.updated} actualizadas`,
+    );
+    if (units.deactivated.length > 0) {
+      console.log(
+        `  Desactivadas (revisar remapeo): ${units.deactivated.join(', ')}`,
+      );
+    }
+  }
 
   await prisma.$disconnect();
 }

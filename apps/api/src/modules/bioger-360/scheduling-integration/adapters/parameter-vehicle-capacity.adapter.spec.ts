@@ -48,7 +48,7 @@ describe('ParameterVehicleCapacityAdapter', () => {
     );
 
     expect(findUnique).toHaveBeenCalledWith({ where: { id: 'param-1' } });
-    expect(result).toEqual({ value: 899, unit: null });
+    expect(result).toEqual({ value: 899, unit: null, unitId: null });
   });
 
   it('resolves the unit name when capacidadMaximaUnidadId is set', async () => {
@@ -75,7 +75,11 @@ describe('ParameterVehicleCapacityAdapter', () => {
     );
 
     expect(findUnique).toHaveBeenCalledWith({ where: { id: 'unit-1' } });
-    expect(result).toEqual({ value: 899, unit: 'Toneladas' });
+    expect(result).toEqual({
+      value: 899,
+      unit: 'Toneladas',
+      unitId: 'unit-1',
+    });
   });
 
   it('returns null when capacidad_maxima is missing or not a number', async () => {

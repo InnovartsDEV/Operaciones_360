@@ -75,6 +75,10 @@ function makeService(trips: DisposalTrip[]) {
     findDischargeConsecutives: jest.fn().mockResolvedValue({
       'ss-1:wt-1': 41,
     }),
+    findWasteTypeAttributes: jest.fn().mockResolvedValue({
+      'wt-1': { codigo_respel: 'Y8.7', peligroso: true },
+      'wt-2': { ordinario: true },
+    }),
   };
   const clientDirectory = {
     findOrganizationClients: jest.fn().mockResolvedValue({
@@ -88,10 +92,18 @@ function makeService(trips: DisposalTrip[]) {
   const renderer = {
     render: jest.fn().mockResolvedValue(Buffer.from('xlsx-bytes')),
   };
+  const scheduledServices = {
+    findByIds: jest.fn().mockResolvedValue([{ id: 'ss-1' }, { id: 'ss-2' }]),
+  };
+  const addressResolver = {
+    resolve: jest.fn().mockResolvedValue(new Map([['ss-1', 'Calle 1 # 2-3']])),
+  };
   const service = new DisposalTripExportService(
     disposalTrips as never,
     clientDirectory as never,
     renderer as never,
+    scheduledServices as never,
+    addressResolver as never,
   );
   return { service, disposalTrips, clientDirectory, renderer };
 }
@@ -99,7 +111,7 @@ function makeService(trips: DisposalTrip[]) {
 const QUERY = { from: '2026-08-24', to: '2026-08-26' };
 
 describe('DisposalTripExportService', () => {
-  it('maps and formats one entry into the 19 export fields', async () => {
+  it('maps and formats one entry into the 21 export fields', async () => {
     const { service } = makeService([makeTrip()]);
 
     const rows = await service.buildRows(ORG, QUERY);
@@ -116,8 +128,10 @@ describe('DisposalTripExportService', () => {
         conductor: 'Carlos Ramírez',
         cliente: 'Servicios Industriales SAS',
         generador: 'DISTRISERVICES SA',
+        direccion: 'Calle 1 # 2-3',
         residuo: 'Hormigón',
-        corriente: 'Obra',
+        corriente_peligrosidad: 'Y8.7',
+        origen: 'Obra',
         Manifiesto: 'MAN-1',
         tratamiento: 'Relleno',
         peso_entrada: 29100,
@@ -127,7 +141,7 @@ describe('DisposalTripExportService', () => {
         consecutivo_manual: 41,
       },
     ]);
-    expect(Object.keys(rows[0])).toHaveLength(19);
+    expect(Object.keys(rows[0])).toHaveLength(21);
   });
 
   it('leaves the manual consecutive null when the entry has no discharge', async () => {
@@ -180,7 +194,8 @@ describe('DisposalTripExportService', () => {
     expect(rows.map((row) => row.id_registro)).toEqual(['e-1', 'e-2']);
     expect(rows[1]).toMatchObject({
       residuo: 'Arenas',
-      corriente: 'Demolición',
+      corriente_peligrosidad: '',
+      origen: 'Demolición',
       tratamiento: 'Compostaje',
       placa: 'TMV690',
       peso_neto: 18129.5,
@@ -226,7 +241,7 @@ describe('DisposalTripExportService', () => {
     expect(row).toMatchObject({
       tipo_vehiculo: '',
       residuo: '',
-      corriente: '',
+      origen: '',
       tratamiento: '',
     });
   });

@@ -1,3 +1,4 @@
+import { createReadStream } from 'fs';
 import {
   Body,
   Controller,
@@ -21,6 +22,7 @@ import { DisposalTripExportService } from '../../application/disposal-trip-expor
 import { DisposalTripTicketService } from '../../application/disposal-trip-ticket.service';
 import { DisposalTripsService } from '../../application/disposal-trips.service';
 import { PlateLookupService } from '../../application/plate-lookup.service';
+import { TripEvidenceService } from '../../application/trip-evidence.service';
 import { PlateLookupQueryDto } from './dto/plate-lookup-query.dto';
 import { DisposalTripExportQueryDto } from './dto/disposal-trip-export-query.dto';
 import { DisposalTripListQueryDto } from './dto/disposal-trip-list-query.dto';
@@ -37,6 +39,7 @@ export class WeighingController {
     private readonly plateLookupService: PlateLookupService,
     private readonly ticketService: DisposalTripTicketService,
     private readonly exportService: DisposalTripExportService,
+    private readonly tripEvidenceService: TripEvidenceService,
   ) {}
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })
@@ -105,6 +108,38 @@ export class WeighingController {
       session.session.activeOrganizationId!,
       id,
     );
+  }
+
+  @MemberHasPermission({ permissions: { scheduledService: ['viewEvidence'] } })
+  @Get('trips/:tripId/evidence')
+  evidence(@Session() session: UserSession, @Param('tripId') tripId: string) {
+    return this.tripEvidenceService.list(
+      session.session.activeOrganizationId!,
+      tripId,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { scheduledService: ['viewEvidence'] } })
+  @SkipApiResponse()
+  @Get('trips/:tripId/evidence/:serviceId/photos/:photoId')
+  async evidencePhoto(
+    @Session() session: UserSession,
+    @Param('tripId') tripId: string,
+    @Param('serviceId') serviceId: string,
+    @Param('photoId') photoId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { absolutePath, mimeType } = await this.tripEvidenceService.getPhoto(
+      session.session.activeOrganizationId!,
+      tripId,
+      serviceId,
+      photoId,
+    );
+    res.set({
+      'Content-Type': mimeType,
+      'Cache-Control': 'private',
+    });
+    return new StreamableFile(createReadStream(absolutePath));
   }
 
   @MemberHasPermission({

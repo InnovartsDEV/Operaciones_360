@@ -638,6 +638,18 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return this.toEntityOrNull(row);
   }
 
+  async findByIds(
+    organizationId: string,
+    ids: string[],
+  ): Promise<ScheduledService[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.scheduledService.findMany({
+      where: { organizationId, id: { in: ids } },
+      include: FULL_INCLUDE,
+    });
+    return this.toEntities(rows);
+  }
+
   async deleteById(id: string): Promise<void> {
     await this.prisma.scheduledService.delete({ where: { id } });
   }

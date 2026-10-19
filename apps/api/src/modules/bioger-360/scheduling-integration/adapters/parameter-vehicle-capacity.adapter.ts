@@ -24,13 +24,15 @@ export class ParameterVehicleCapacityAdapter implements VehicleCapacityPort {
 
     const unitId = attrs?.[MAX_CAPACITY_UNIT_ATTRIBUTE_KEY];
     let unit: string | null = null;
+    let resolvedUnitId: string | null = null;
     if (typeof unitId === 'string' && unitId) {
       const unitParameter = await this.prisma.parameter.findUnique({
         where: { id: unitId },
       });
       unit = unitParameter?.name ?? null;
+      resolvedUnitId = unitParameter ? unitId : null;
     }
 
-    return { value: raw, unit };
+    return { value: raw, unit, unitId: resolvedUnitId };
   }
 }
