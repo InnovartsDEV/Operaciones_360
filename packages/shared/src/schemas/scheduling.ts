@@ -3,7 +3,7 @@ import { crewMemberSchema } from './crew-member';
 import { calendarDateSchema } from './calendar-date';
 
 export const vehicleAvailabilityQuerySchema = z.object({
-    date: z.string().min(1),
+    date: calendarDateSchema,
     pickupTime: z.string().optional(),
     estimatedLoad: z.coerce.number().nonnegative().default(0),
 });
@@ -18,7 +18,10 @@ const wasteTypeIdsSchema = z
 
 export const clientWasteTypeOptionSchema = z.object({
     id: z.string(),
+    code: z.string(),
     name: z.string(),
+    hazardous: z.boolean(),
+    ordinary: z.boolean(),
 });
 export type ClientWasteTypeOption = z.infer<typeof clientWasteTypeOptionSchema>;
 

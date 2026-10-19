@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
+import {
+    isHazardousWasteType,
+    isOrdinaryWasteType,
+    RESPEL_CODE_PARAMETER_ATTRIBUTE,
+    type Parameter,
+    type ParameterType,
+    type ParameterTypeAttribute,
+} from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -23,6 +30,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Table, TableHeader, TableRow, TableHead, TableCell } from '../components/ui/table';
 import { MotionTableBody, MotionTableRow } from '../components/motion-table';
+import { WasteClassificationBadges } from '../components/waste-classification-badges';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
 import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
@@ -159,8 +167,18 @@ function ParametersPage() {
     }
 
     const selectedFilterType = types?.find((type) => type.id === activeTypeId);
-    const dynamicAttrs = sortedAttributes(selectedFilterType);
     const isVehicleTypeFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.vehicleType;
+    const isWasteTypeFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.wasteType;
+    const dynamicAttrs = sortedAttributes(selectedFilterType).filter(
+        (attr) => !isWasteTypeFilter || attr.name === RESPEL_CODE_PARAMETER_ATTRIBUTE,
+    );
+
+    const renderWasteClassification = (parameter: Parameter) => (
+        <WasteClassificationBadges
+            hazardous={isHazardousWasteType(parameter.attributes)}
+            ordinary={isOrdinaryWasteType(parameter.attributes)}
+        />
+    );
 
     const { data: measurementUnits } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const measurementUnitNameById = new Map((measurementUnits ?? []).map((unit) => [unit.id, unit.name]));
@@ -337,11 +355,16 @@ function ParametersPage() {
                                     subtitle={<span className="font-mono text-xs">{parameter.code}</span>}
                                     badge={renderParameterStatus(parameter)}
                                     fields={[
-                                        { label: 'Tipo', value: typeName(parameter.parameterTypeId) },
+                                        ...(isWasteTypeFilter
+                                            ? []
+                                            : [{ label: 'Tipo', value: typeName(parameter.parameterTypeId) }]),
                                         ...dynamicAttrs.map((attr) => ({
                                             label: attr.label,
                                             value: attrDisplayValue(attr, parameter),
                                         })),
+                                        ...(isWasteTypeFilter
+                                            ? [{ label: 'Clasificación', value: renderWasteClassification(parameter) }]
+                                            : []),
                                     ]}
                                     actions={renderParameterActions(parameter)}
                                 />
@@ -356,10 +379,11 @@ function ParametersPage() {
                                     <TableRow>
                                         <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
-                                        <TableHead>Tipo</TableHead>
+                                        {!isWasteTypeFilter && <TableHead>Tipo</TableHead>}
                                         {dynamicAttrs.map((attr) => (
                                             <TableHead key={attr.id}>{attr.label}</TableHead>
                                         ))}
+                                        {isWasteTypeFilter && <TableHead>Clasificación</TableHead>}
                                         <TableHead>Estado</TableHead>
                                         <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
@@ -374,14 +398,19 @@ function ParametersPage() {
                                         <MotionTableRow variants={rowFade} key={parameter.id}>
                                             <TableCell className="font-mono text-xs">{parameter.code}</TableCell>
                                             <TableCell>{parameter.name}</TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {typeName(parameter.parameterTypeId)}
-                                            </TableCell>
+                                            {!isWasteTypeFilter && (
+                                                <TableCell className="text-muted-foreground">
+                                                    {typeName(parameter.parameterTypeId)}
+                                                </TableCell>
+                                            )}
                                             {dynamicAttrs.map((attr) => (
                                                 <TableCell key={attr.id} className="text-muted-foreground">
                                                     {attrDisplayValue(attr, parameter)}
                                                 </TableCell>
                                             ))}
+                                            {isWasteTypeFilter && (
+                                                <TableCell>{renderWasteClassification(parameter)}</TableCell>
+                                            )}
                                             <TableCell>{renderParameterStatus(parameter)}</TableCell>
                                             <TableCell className="text-right">
                                                 {renderParameterActions(parameter)}

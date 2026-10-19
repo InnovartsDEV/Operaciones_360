@@ -203,6 +203,11 @@ function makeService(overrides: {
     {
       findAllowedWasteTypes:
         overrides.findAllowedWasteTypes ?? jest.fn().mockResolvedValue([]),
+      describeRejection: jest.fn().mockResolvedValue({
+        clientName: 'Cliente',
+        wasteTypeName: 'Residuo',
+        blockedAsOrdinary: false,
+      }),
     } as unknown as ClientWasteTypesPort,
     assignmentNotifications,
     notificationPort,

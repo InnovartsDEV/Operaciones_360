@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+    CLIENT_WITHOUT_WASTE_TYPES_MESSAGE,
     isScheduledServiceCompleted,
     type RecordScheduledServiceResult,
     type ScheduledService,
@@ -11,6 +12,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { WASTE_REQUEST_CATALOG_CODES } from '@/lib/waste-request-catalogs';
 import { ParameterSelect } from '@/components/ParameterSelect';
+import { WasteTypeCombobox } from '@/components/driver-portal/WasteTypeCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
+import { useClientWasteTypes } from '../api/hooks';
 
 type DischargeRow = { wasteTypeId: string; quantity: string };
 
@@ -52,6 +55,8 @@ export function ScheduledServiceResultForm({
             ? existing.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) }))
             : service.wasteTypes.map((type) => ({ wasteTypeId: type.id, quantity: '' })),
     );
+
+    const clientWasteTypes = useClientWasteTypes(service.clientId ?? '', service.serviceDate.slice(0, 10));
 
     const isNoExecuted = executionResult === 'NO_EJECUTADO';
 
@@ -170,20 +175,34 @@ export function ScheduledServiceResultForm({
                                     Agregar descarga
                                 </Button>
                             </div>
+                            {service.clientId && clientWasteTypes.data?.length === 0 && (
+                                <p className="text-sm text-destructive">{CLIENT_WITHOUT_WASTE_TYPES_MESSAGE}</p>
+                            )}
                             {discharges.length === 0 && (
                                 <p className="text-sm text-muted-foreground">Sin descargas registradas.</p>
                             )}
                             {discharges.map((row, index) => (
                                 <div key={index} className="flex items-center gap-2 min-w-0">
-                                    <ParameterSelect
-                                        className="flex-1"
-                                        code={WASTE_REQUEST_CATALOG_CODES.wasteType}
-                                        value={row.wasteTypeId}
-                                        onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
-                                        placeholder="Tipo de residuo"
-                                        searchPlaceholder="Buscar tipo de residuo…"
-                                        aria-label="Tipo de residuo"
-                                    />
+                                    {service.clientId ? (
+                                        <div className="min-w-0 flex-1">
+                                            <WasteTypeCombobox
+                                                options={clientWasteTypes.data ?? []}
+                                                value={row.wasteTypeId}
+                                                onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
+                                                loading={clientWasteTypes.isPending}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <ParameterSelect
+                                            className="flex-1"
+                                            code={WASTE_REQUEST_CATALOG_CODES.wasteType}
+                                            value={row.wasteTypeId}
+                                            onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
+                                            placeholder="Tipo de residuo"
+                                            searchPlaceholder="Buscar tipo de residuo…"
+                                            aria-label="Tipo de residuo"
+                                        />
+                                    )}
                                     <Input
                                         type="number"
                                         min={0}

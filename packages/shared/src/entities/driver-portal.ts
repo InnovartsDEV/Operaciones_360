@@ -139,6 +139,9 @@ export type DriverDisposalSite = {
 export type DriverWasteType = {
     id: string;
     name: string;
+    code?: string;
+    hazardous?: boolean;
+    ordinary?: boolean;
 };
 
 export type DriverMeasurementUnit = {

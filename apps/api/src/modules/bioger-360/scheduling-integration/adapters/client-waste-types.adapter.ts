@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import {
+  WASTE_REQUEST_CATALOG_CODES,
+  isHazardousWasteType,
+  isOrdinaryWasteType,
+} from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type {
   ClientWasteType,
   ClientWasteTypesPort,
+  WasteTypeRejection,
 } from '../../../route-scheduling/domain/ports/client-waste-types.port';
 
 const UUID_PATTERN =
@@ -22,7 +28,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
 
     const client = await this.prisma.client.findFirst({
       where: { id: clientId, organizationId },
-      select: { id: true },
+      select: { id: true, domiciliary: true },
     });
     if (!client) return [];
 
@@ -37,12 +43,14 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
           organizationId,
           status: 'ACTIVA',
           deletedAt: null,
-          wasteTypeId: { not: null },
           OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
         },
       },
       select: { tariff: { select: { wasteTypeId: true } } },
     });
+    const coversAllWasteTypes = assignments.some(
+      (assignment) => assignment.tariff.wasteTypeId === null,
+    );
     const wasteTypeIds = [
       ...new Set(
         assignments
@@ -50,16 +58,58 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
           .filter((id): id is string => id !== null),
       ),
     ];
-    if (wasteTypeIds.length === 0) return [];
+    if (!coversAllWasteTypes && wasteTypeIds.length === 0) return [];
 
     const parameters = await this.prisma.parameter.findMany({
-      where: { id: { in: wasteTypeIds }, organizationId },
-      select: { id: true, name: true },
+      where: coversAllWasteTypes
+        ? {
+            organizationId,
+            active: true,
+            deletedAt: null,
+            parameterType: { code: WASTE_REQUEST_CATALOG_CODES.wasteType },
+          }
+        : { id: { in: wasteTypeIds }, organizationId },
+      select: { id: true, code: true, name: true, attributes: true },
       orderBy: { name: 'asc' },
     });
-    return parameters.map((parameter) => ({
-      id: parameter.id,
-      name: parameter.name,
-    }));
+    return parameters
+      .map((parameter) => ({
+        id: parameter.id,
+        code: parameter.code,
+        name: parameter.name,
+        hazardous: isHazardousWasteType(parameter.attributes),
+        ordinary: isOrdinaryWasteType(parameter.attributes),
+      }))
+      .filter((wasteType) => client.domiciliary || !wasteType.ordinary);
+  }
+
+  async describeRejection(
+    organizationId: string,
+    clientId: string,
+    wasteTypeId: string,
+  ): Promise<WasteTypeRejection> {
+    const [client, wasteType] = await Promise.all([
+      UUID_PATTERN.test(clientId)
+        ? this.prisma.client.findFirst({
+            where: { id: clientId, organizationId },
+            select: { name: true, domiciliary: true },
+          })
+        : null,
+      UUID_PATTERN.test(wasteTypeId)
+        ? this.prisma.parameter.findFirst({
+            where: { id: wasteTypeId, organizationId },
+            select: { name: true, attributes: true },
+          })
+        : null,
+    ]);
+    return {
+      clientName: client?.name ?? 'seleccionado',
+      wasteTypeName: wasteType?.name ?? 'seleccionado',
+      blockedAsOrdinary:
+        !!client &&
+        !client.domiciliary &&
+        !!wasteType &&
+        isOrdinaryWasteType(wasteType.attributes),
+    };
   }
 }

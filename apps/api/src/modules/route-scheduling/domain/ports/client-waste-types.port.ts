@@ -2,7 +2,16 @@ export const CLIENT_WASTE_TYPES_PORT = Symbol('CLIENT_WASTE_TYPES_PORT');
 
 export type ClientWasteType = {
   id: string;
+  code: string;
   name: string;
+  hazardous: boolean;
+  ordinary: boolean;
+};
+
+export type WasteTypeRejection = {
+  clientName: string;
+  wasteTypeName: string;
+  blockedAsOrdinary: boolean;
 };
 
 export interface ClientWasteTypesPort {
@@ -11,4 +20,9 @@ export interface ClientWasteTypesPort {
     clientId: string,
     serviceDate: string,
   ): Promise<ClientWasteType[]>;
+  describeRejection(
+    organizationId: string,
+    clientId: string,
+    wasteTypeId: string,
+  ): Promise<WasteTypeRejection>;
 }

@@ -19,8 +19,8 @@ Plantillas usadas:
 
 - **T1.1-R1** (Evento) Cuando se aplique la migración, el tipo `TIPO_RESIDUO` deberá tener el atributo BOOLEAN opcional `ordinario` con etiqueta "Residuo ordinario" y orden `codigo_respel` (0), `peligroso` (1), `ordinario` (2).
 - **T1.1-R2** (Evento) Cuando se aplique la migración, el sistema deberá borrar la definición `tipo_residuo` y la clave `tipo_residuo` del JSON `attributes` de los parámetros de ese tipo.
-- **T1.1-R3** (No deseado) Si algún parámetro de `TIPO_RESIDUO` tiene `tipo_residuo` con valor no vacío, entonces la migración deberá fallar sin aplicar cambios.
-- **T1.1-R4** (Ubicuo) `seed.ts` y `seed-data/tipo-residuo.ts` no deberán contener `tipo_residuo` y deberán sembrar `ordinario: false`.
+- **T1.1-R3** (Estado) Mientras un parámetro de `TIPO_RESIDUO` tenga `tipo_residuo` con valor, la migración deberá copiar ese texto a `description` (en una línea nueva si ya había descripción) antes de borrar la clave.
+- **T1.1-R4** (Ubicuo) `seed.ts` y `seed-data/tipo-residuo.ts` no deberán contener `tipo_residuo`, deberán sembrar `ordinario: false` y la descripción de los 8 residuos RCD.
 
 ### T1.2 Contrato compartido
 
@@ -82,12 +82,30 @@ Plantillas usadas:
 
 ---
 
-## Fase 4 — Verificación
+## Fase 4 — Ajustes de QA (2026-10-19)
 
-### T4.1 Chequeos automáticos
+### T4.1 Tarifa general
 
-- **T4.1-R1** (Ubicuo) `pnpm check-types`, lint web/api y `pnpm --filter api test` deberán terminar sin errores nuevos.
+- **T4.1-R1** (Estado) Mientras el cliente tenga una tarifa vigente sin `wasteTypeId`, el catálogo deberá incluir todos los residuos activos de la organización del tipo `TIPO_RESIDUO`, sin duplicados.
+- **T4.1-R2** (Estado) Mientras el cliente no sea domiciliario, el catálogo de tarifa general deberá excluir los residuos ordinarios.
 
-### T4.2 Revisión manual
+### T4.2 Peligroso
 
-- **T4.2-R1** (Evento) Cuando el usuario revise la funcionalidad, los criterios de aceptación 1–9 del spec deberán cumplirse.
+- **T4.2-R1** (Evento) Cuando se aplique la migración, todo residuo de sistema con `codigo_respel` no vacío deberá tener `peligroso = true`.
+- **T4.2-R2** (Ubicuo) `seed-data/tipo-residuo.ts` deberá sembrar `peligroso: true` en los residuos con código RESPEL.
+
+### T4.3 Fechas de consulta
+
+- **T4.3-R1** (No deseado) Si `serviceDate` de los endpoints de consulta de residuos o `date` de disponibilidad no es una fecha de calendario existente, entonces el sistema deberá responder 400 con "La fecha no es válida.".
+
+---
+
+## Fase 5 — Verificación
+
+### T5.1 Chequeos automáticos
+
+- **T5.1-R1** (Ubicuo) `pnpm check-types`, lint web/api y `pnpm --filter api test` deberán terminar sin errores nuevos.
+
+### T5.2 Revisión manual
+
+- **T5.2-R1** (Evento) Cuando el usuario revise la funcionalidad, los criterios de aceptación 1–12 del spec deberán cumplirse.

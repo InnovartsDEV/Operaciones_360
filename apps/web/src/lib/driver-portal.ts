@@ -37,7 +37,7 @@ export const driverPortalKeys = {
     routes: () => [...driverPortalKeys.all, 'routes'] as const,
     route: (id: string) => [...driverPortalKeys.all, 'routes', id] as const,
     service: (id: string) => [...driverPortalKeys.all, 'services', id] as const,
-    wasteTypes: () => [...driverPortalKeys.all, 'waste-types'] as const,
+    wasteTypes: (serviceId: string) => [...driverPortalKeys.all, 'services', serviceId, 'waste-types'] as const,
     measurementUnits: () => [...driverPortalKeys.all, 'measurement-units'] as const,
     vehicle: () => [...driverPortalKeys.all, 'vehicle'] as const,
     disposal: () => [...driverPortalKeys.all, 'disposal'] as const,
@@ -90,10 +90,10 @@ export const driverSupportQueryOptions = () =>
         queryFn: () => apiClient.get<DriverSupportInfo>('/api/driver-portal/support'),
     });
 
-export const driverWasteTypesQueryOptions = () =>
+export const driverWasteTypesQueryOptions = (serviceId: string) =>
     queryOptions({
-        queryKey: driverPortalKeys.wasteTypes(),
-        queryFn: () => apiClient.get<DriverWasteType[]>('/api/driver-portal/waste-types'),
+        queryKey: driverPortalKeys.wasteTypes(serviceId),
+        queryFn: () => apiClient.get<DriverWasteType[]>(`/api/driver-portal/services/${serviceId}/waste-types`),
         staleTime: 5 * 60_000,
     });
 

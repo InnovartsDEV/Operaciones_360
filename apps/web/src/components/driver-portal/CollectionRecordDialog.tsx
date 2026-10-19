@@ -1,6 +1,6 @@
 import { memo, useCallback, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { DRIVER_COLLECTION_PHOTO_MIN_COUNT } from '@repo/shared';
+import { CLIENT_WITHOUT_WASTE_TYPES_MESSAGE, DRIVER_COLLECTION_PHOTO_MIN_COUNT } from '@repo/shared';
 import type { DriverMeasurementUnit, DriverServiceItem, DriverWasteType } from '@repo/shared';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import {
@@ -147,7 +147,7 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
             ? service.wasteTypes.map((type) => ({ ...EMPTY_ROW, wasteTypeId: type.id }))
             : [EMPTY_ROW],
     );
-    const wasteTypes = useQuery(driverWasteTypesQueryOptions());
+    const wasteTypes = useQuery(driverWasteTypesQueryOptions(service.id));
     const measurementUnits = useQuery(driverMeasurementUnitsQueryOptions());
     const record = useRecordCollection();
 
@@ -228,6 +228,9 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                         <p className="text-xs text-destructive">
                             No se pudieron cargar las unidades de medida. Cierra y vuelve a abrir el registro.
                         </p>
+                    )}
+                    {wasteTypes.data?.length === 0 && (
+                        <p className="text-xs text-destructive">{CLIENT_WITHOUT_WASTE_TYPES_MESSAGE}</p>
                     )}
                     {wasteTypes.isError && (
                         <p className="text-xs text-destructive">

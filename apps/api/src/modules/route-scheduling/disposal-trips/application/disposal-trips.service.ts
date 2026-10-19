@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   type OnApplicationBootstrap,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
@@ -20,6 +21,7 @@ import {
   type WeighingTripDetail,
   type WeighingTripService,
   type WeighingVehicle,
+  type WeighingWasteTypeOption,
 } from '@repo/shared';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 import {
@@ -38,6 +40,11 @@ import {
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
+import {
+  CLIENT_WASTE_TYPES_PORT,
+  type ClientWasteTypesPort,
+} from '../../domain/ports/client-waste-types.port';
+import { findWasteEligibilityError } from '../../domain/waste-eligibility';
 import { bogotaToday } from '../../driver-portal/domain/driver-kpis';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
@@ -145,7 +152,71 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     @Inject(WASTE_TREATMENT_CATALOG_PORT)
     private readonly treatmentCatalog: WasteTreatmentCatalogPort,
     private readonly auditLogService: AuditLogService,
+    @Optional()
+    @Inject(CLIENT_WASTE_TYPES_PORT)
+    private readonly clientWasteTypes?: ClientWasteTypesPort,
   ) {}
+
+  async findClientWasteTypeOptions(
+    organizationId: string,
+    clientId: string,
+    serviceDate: string,
+  ): Promise<WeighingWasteTypeOption[]> {
+    if (!this.clientWasteTypes) return [];
+    const wasteTypes = await this.clientWasteTypes.findAllowedWasteTypes(
+      organizationId,
+      clientId,
+      serviceDate,
+    );
+    if (wasteTypes.length === 0) return [];
+    const treatments = await this.treatmentCatalog.findTreatmentsByWasteTypes(
+      organizationId,
+      wasteTypes.map((wasteType) => wasteType.id),
+    );
+    return wasteTypes.map((wasteType) => ({
+      ...wasteType,
+      treatments: treatments[wasteType.id] ?? [],
+    }));
+  }
+
+  private async assertEntriesEligible(
+    organizationId: string,
+    services: ScheduledService[],
+    entries: DisposalTripEntryToCreate[],
+  ): Promise<void> {
+    if (!this.clientWasteTypes) return;
+    const serviceById = new Map(
+      services.map((service) => [service.id, service]),
+    );
+    const groups = new Map<
+      string,
+      { clientId: string; serviceDate: string; wasteTypeIds: string[] }
+    >();
+    for (const entry of entries) {
+      if (!entry.clientId) continue;
+      const service = serviceById.get(entry.scheduledServiceId);
+      if (!service) continue;
+      const serviceDate = service.serviceDate.toISOString().slice(0, 10);
+      const key = `${entry.clientId}|${serviceDate}`;
+      const group = groups.get(key) ?? {
+        clientId: entry.clientId,
+        serviceDate,
+        wasteTypeIds: [],
+      };
+      group.wasteTypeIds.push(entry.wasteTypeId);
+      groups.set(key, group);
+    }
+    for (const group of groups.values()) {
+      const error = await findWasteEligibilityError(
+        this.clientWasteTypes,
+        organizationId,
+        group.clientId,
+        group.serviceDate,
+        distinct(group.wasteTypeIds),
+      );
+      if (error) throw new BadRequestException(error);
+    }
+  }
 
   async list(
     organizationId: string,
@@ -327,6 +398,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       services,
       input.entries,
     );
+    await this.assertEntriesEligible(organizationId, services, entries);
     const hazardousIds = new Set(
       await this.disposalTrips.findHazardousWasteTypeIds(
         organizationId,
@@ -680,6 +752,23 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         ),
       ]);
     const hazardousSet = new Set(hazardousIds);
+    const allowedByService = new Map(
+      await Promise.all(
+        services.map(
+          async (service) =>
+            [
+              service.id,
+              service.clientId
+                ? await this.findClientWasteTypeOptions(
+                    organizationId,
+                    service.clientId,
+                    service.serviceDate.toISOString().slice(0, 10),
+                  )
+                : null,
+            ] as const,
+        ),
+      ),
+    );
 
     const tripServices: WeighingTripService[] = services.map((service) => {
       const client = service.clientId ? clients[service.clientId] : undefined;
@@ -712,6 +801,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
             : null,
           suggestedTreatments: treatments[discharge.wasteTypeId] ?? [],
         })),
+        allowedWasteTypes: allowedByService.get(service.id) ?? null,
       };
     });
 

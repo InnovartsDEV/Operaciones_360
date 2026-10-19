@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    CLIENT_WITHOUT_WASTE_TYPES_MESSAGE,
     HAZARDOUS_MANIFEST_MESSAGE,
     REQUIRED_FIELDS_MESSAGE,
     WASTE_REQUEST_CATALOG_CODES,
@@ -9,6 +10,7 @@ import {
     missingEntryDraftField,
     parseWeightInput,
     registerEntrySchema,
+    wasteTypeNotAllowedMessage,
     weightInputError,
     type Client,
     type CodeNameRef,
@@ -21,6 +23,7 @@ import {
     type WeighingSuggestedTreatment,
     type WeighingTripDetail,
     type WeighingTripService,
+    type WeighingWasteTypeOption,
 } from '@repo/shared';
 import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -42,6 +45,7 @@ import { treatmentsQueryKey } from './TreatmentForm';
 import { cn } from '../../lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { ParameterSelect } from '../ParameterSelect';
+import { WasteTypeCombobox } from '../driver-portal/WasteTypeCombobox';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
 
@@ -354,6 +358,8 @@ export function WeighingEntryForm({
                                     idPrefix={`weighing-entry-${index}`}
                                     draft={draft}
                                     service={service}
+                                    chosenClient={clientByService[service.id] ?? null}
+                                    serviceDate={trip.serviceDate.slice(0, 10)}
                                     origins={origins}
                                     treatments={treatments ?? []}
                                     cell={draftCells[index]}
@@ -516,6 +522,8 @@ function EntryDraftFields({
     idPrefix,
     draft,
     service,
+    chosenClient,
+    serviceDate,
     origins,
     treatments,
     cell,
@@ -525,6 +533,8 @@ function EntryDraftFields({
     idPrefix: string;
     draft: WeighingEntryDraft;
     service: WeighingTripService;
+    chosenClient: ClientChoice | null;
+    serviceDate: string;
     origins: WeighingCatalogItem[];
     treatments: TreatmentWithWasteTypes[];
     cell: DraftCell;
@@ -533,6 +543,29 @@ function EntryDraftFields({
 }) {
     const discharge = service.discharges.find((item) => item.wasteTypeId === draft.wasteTypeId);
     const quantity = draft.wasteTypeLocked ? dischargeSummary(service, draft.wasteTypeId) : null;
+    const chosenClientId = service.clientId ? null : (chosenClient?.id ?? null);
+    const chosenClientWasteTypes = useQuery({
+        queryKey: [...weighingKeys.all(), 'client-waste-types', chosenClientId, serviceDate],
+        queryFn: () =>
+            apiClient.get<WeighingWasteTypeOption[]>(
+                `/api/weighing/client-waste-types?clientId=${encodeURIComponent(chosenClientId ?? '')}&serviceDate=${serviceDate}`,
+            ),
+        enabled: !!chosenClientId,
+        staleTime: STALE.operational,
+    });
+    const allowedWasteTypes = service.clientId
+        ? service.allowedWasteTypes
+        : chosenClientId
+          ? (chosenClientWasteTypes.data ?? null)
+          : null;
+    const clientName = service.clientName ?? chosenClient?.name ?? 'seleccionado';
+    const eligibilityIssue = !allowedWasteTypes
+        ? null
+        : allowedWasteTypes.length === 0
+          ? CLIENT_WITHOUT_WASTE_TYPES_MESSAGE
+          : draft.wasteTypeLocked && !allowedWasteTypes.some((option) => option.id === draft.wasteTypeId)
+            ? wasteTypeNotAllowedMessage(discharge?.wasteTypeName ?? 'declarado', clientName)
+            : null;
     const generatorError = submitted && !draft.generatorName.trim() ? DRAFT_FIELD_MESSAGE.generatorName : null;
     const originError = submitted && !draft.originId ? DRAFT_FIELD_MESSAGE.originId : null;
     const manifestError =
@@ -550,6 +583,11 @@ function EntryDraftFields({
             ) : (
                 <p className="text-xs text-muted-foreground">
                     El conductor no declaró residuos en este servicio. Selecciona el residuo que ingresa.
+                </p>
+            )}
+            {eligibilityIssue && (
+                <p role="alert" className="text-xs text-destructive">
+                    {eligibilityIssue}
                 </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
@@ -621,6 +659,7 @@ function EntryDraftFields({
                     <FreeWasteTypeFields
                         idPrefix={idPrefix}
                         draft={draft}
+                        allowedWasteTypes={allowedWasteTypes}
                         treatments={treatments}
                         cell={cell}
                         submitted={submitted}
@@ -661,6 +700,7 @@ function DisposalSiteNote({ cell }: { cell: DraftCell }) {
 function FreeWasteTypeFields({
     idPrefix,
     draft,
+    allowedWasteTypes,
     treatments,
     cell,
     submitted,
@@ -668,6 +708,7 @@ function FreeWasteTypeFields({
 }: {
     idPrefix: string;
     draft: WeighingEntryDraft;
+    allowedWasteTypes: WeighingWasteTypeOption[] | null;
     treatments: TreatmentWithWasteTypes[];
     cell: DraftCell;
     submitted: boolean;
@@ -675,7 +716,9 @@ function FreeWasteTypeFields({
 }) {
     const allowedTreatments = useMemo<TreatmentChoice[]>(
         () =>
-            draft.wasteTypeId
+            allowedWasteTypes
+                ? (allowedWasteTypes.find((option) => option.id === draft.wasteTypeId)?.treatments ?? [])
+                : draft.wasteTypeId
                 ? treatments
                       .filter((treatment) => treatment.active)
                       .flatMap((treatment) => {
@@ -683,28 +726,44 @@ function FreeWasteTypeFields({
                           return link ? [{ id: treatment.id, name: treatment.name, disposalSite: link.disposalSite }] : [];
                       })
                 : [],
-        [treatments, draft.wasteTypeId],
+        [allowedWasteTypes, treatments, draft.wasteTypeId],
     );
 
     return (
         <>
             <div className="grid gap-2">
                 <Label htmlFor={`${idPrefix}-waste-type`}>Residuo</Label>
-                <ParameterSelect
-                    id={`${idPrefix}-waste-type`}
-                    code={WASTE_REQUEST_CATALOG_CODES.wasteType}
-                    value={draft.wasteTypeId}
-                    onChange={(wasteTypeId, parameter) =>
-                        onChange({
-                            wasteTypeId,
-                            treatmentId: '',
-                            hazardous: parameter ? isHazardousWasteType(parameter.attributes) : false,
-                        })
-                    }
-                    placeholder="Selecciona el residuo"
-                    searchPlaceholder="Buscar residuo…"
-                    invalid={submitted && !draft.wasteTypeId}
-                />
+                {allowedWasteTypes ? (
+                    <WasteTypeCombobox
+                        options={allowedWasteTypes}
+                        value={draft.wasteTypeId}
+                        onChange={(wasteTypeId) =>
+                            onChange({
+                                wasteTypeId,
+                                treatmentId: '',
+                                hazardous:
+                                    allowedWasteTypes.find((option) => option.id === wasteTypeId)?.hazardous ?? false,
+                            })
+                        }
+                        invalid={submitted && !draft.wasteTypeId}
+                    />
+                ) : (
+                    <ParameterSelect
+                        id={`${idPrefix}-waste-type`}
+                        code={WASTE_REQUEST_CATALOG_CODES.wasteType}
+                        value={draft.wasteTypeId}
+                        onChange={(wasteTypeId, parameter) =>
+                            onChange({
+                                wasteTypeId,
+                                treatmentId: '',
+                                hazardous: parameter ? isHazardousWasteType(parameter.attributes) : false,
+                            })
+                        }
+                        placeholder="Selecciona el residuo"
+                        searchPlaceholder="Buscar residuo…"
+                        invalid={submitted && !draft.wasteTypeId}
+                    />
+                )}
                 <FieldError
                     id={`${idPrefix}-waste-type-error`}
                     message={submitted && !draft.wasteTypeId ? DRAFT_FIELD_MESSAGE.wasteTypeId : null}

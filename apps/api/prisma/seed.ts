@@ -50,15 +50,15 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         displayOrder: 0,
       },
       {
-        name: 'tipo_residuo',
-        label: 'Tipo de residuo',
-        type: 'STRING',
+        name: 'peligroso',
+        label: 'Residuo peligroso (RESPEL)',
+        type: 'BOOLEAN',
         required: false,
         displayOrder: 1,
       },
       {
-        name: 'peligroso',
-        label: 'Residuo peligroso (RESPEL)',
+        name: 'ordinario',
+        label: 'Residuo ordinario',
         type: 'BOOLEAN',
         required: false,
         displayOrder: 2,
@@ -382,6 +382,7 @@ async function main() {
     defaults: {
       code: string;
       name: string;
+      description?: string;
       attributes?: Record<string, unknown>;
     }[],
     label: string,
@@ -404,6 +405,7 @@ async function main() {
             organizationId: seededOrg.id,
             code: item.code,
             name: item.name,
+            description: item.description ?? null,
             active: true,
             attributes: (item.attributes ?? {}) as Prisma.InputJsonValue,
           },

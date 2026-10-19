@@ -31,6 +31,7 @@ function service(
     clientDocumentNumber: '900123456',
     manifestNumber: null,
     discharges: [],
+    allowedWasteTypes: null,
     ...overrides,
   };
 }

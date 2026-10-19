@@ -4,6 +4,7 @@ import {
     DRIVER_SERVICE_STALE_STATUS_MESSAGE,
     SCHEDULED_SERVICE_FIXED_MESSAGES,
     SCHEDULED_SERVICE_MESSAGE_PREFIXES,
+    WASTE_ELIGIBILITY_MESSAGE_PATTERNS,
 } from '@repo/shared';
 
 type ErrorContext = {
@@ -117,6 +118,7 @@ const SCHEDULED_SERVICE_PASS_THROUGH_RULES: PatternRule[] = [
 
 const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
     ...SCHEDULED_SERVICE_PASS_THROUGH_RULES,
+    ...WASTE_ELIGIBILITY_MESSAGE_PATTERNS.map((test) => ({ test })),
     { test: /^El servicio ya cambió de estado/i, es: DRIVER_SERVICE_STALE_STATUS_MESSAGE },
     { test: /^Los servicios de ruta fija se confirman al iniciar la ruta/i, es: DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE },
     { test: /^Selecciona la unidad de medida de cada residuo/i, es: DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE },

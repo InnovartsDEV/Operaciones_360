@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { WasteClassificationBadges } from '../waste-classification-badges';
 
 const MAX_VISIBLE = 40;
 
@@ -28,7 +29,7 @@ export const WasteTypeCombobox = memo(function WasteTypeCombobox({
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
 
-    const indexed = useMemo(() => options.map((option) => ({ option, key: normalize(option.name) })), [options]);
+    const indexed = useMemo(() => options.map((option) => ({ option, key: normalize(`${option.code ?? ''} ${option.name}`) })), [options]);
     const selected = useMemo(() => options.find((option) => option.id === value), [options, value]);
     const visible = useMemo(() => {
         const term = normalize(search.trim());
@@ -78,7 +79,21 @@ export const WasteTypeCombobox = memo(function WasteTypeCombobox({
                                     }}
                                 >
                                     <Check className={cn('shrink-0', option.id === value ? 'opacity-100' : 'opacity-0')} />
-                                    <span className="min-w-0 flex-1">{option.name}</span>
+                                    <span className="grid min-w-0 flex-1">
+                                        <span className="truncate">{option.name}</span>
+                                        {option.code && (
+                                            <span className="truncate font-mono text-xs text-muted-foreground">
+                                                {option.code}
+                                            </span>
+                                        )}
+                                    </span>
+                                    {(option.hazardous || option.ordinary) && (
+                                        <WasteClassificationBadges
+                                            hazardous={!!option.hazardous}
+                                            ordinary={!!option.ordinary}
+                                            className="shrink-0"
+                                        />
+                                    )}
                                 </CommandItem>
                             ))}
                         </CommandGroup>

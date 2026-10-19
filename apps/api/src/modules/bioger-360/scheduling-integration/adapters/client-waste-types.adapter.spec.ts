@@ -9,7 +9,12 @@ function build(
   options: {
     client?: { id: string } | null;
     assignments?: { tariff: { wasteTypeId: string | null } }[];
-    parameters?: { id: string; name: string }[];
+    parameters?: {
+      id: string;
+      code?: string;
+      name: string;
+      attributes?: Record<string, unknown>;
+    }[];
   } = {},
 ) {
   const prisma = {
@@ -52,7 +57,7 @@ describe('ClientWasteTypesAdapter', () => {
     ).resolves.toEqual([]);
     expect(prisma.client.findFirst).toHaveBeenCalledWith({
       where: { id: CLIENT, organizationId: ORG },
-      select: { id: true },
+      select: { id: true, domiciliary: true },
     });
     expect(prisma.clientTariff.findMany).not.toHaveBeenCalled();
   });
@@ -66,7 +71,7 @@ describe('ClientWasteTypesAdapter', () => {
     expect(prisma.parameter.findMany).not.toHaveBeenCalled();
   });
 
-  it('filters tariffs by organization, active status, deletion, waste type and expiry', async () => {
+  it('filters tariffs by organization, active status, deletion and expiry', async () => {
     const { adapter, prisma } = build();
     const date = new Date('2026-08-27T00:00:00.000Z');
 
@@ -86,7 +91,6 @@ describe('ClientWasteTypesAdapter', () => {
       organizationId: ORG,
       status: 'ACTIVA',
       deletedAt: null,
-      wasteTypeId: { not: null },
       OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
     });
   });
@@ -114,11 +118,10 @@ describe('ClientWasteTypesAdapter', () => {
         { tariff: { wasteTypeId: 'wt-2' } },
         { tariff: { wasteTypeId: 'wt-1' } },
         { tariff: { wasteTypeId: 'wt-2' } },
-        { tariff: { wasteTypeId: null } },
       ],
       parameters: [
-        { id: 'wt-1', name: 'Aceites' },
-        { id: 'wt-2', name: 'Lodos' },
+        { id: 'wt-1', code: 'ACE', name: 'Aceites', attributes: {} },
+        { id: 'wt-2', code: 'LOD', name: 'Lodos', attributes: {} },
       ],
     });
 
@@ -126,12 +129,24 @@ describe('ClientWasteTypesAdapter', () => {
 
     expect(prisma.parameter.findMany).toHaveBeenCalledWith({
       where: { id: { in: ['wt-2', 'wt-1'] }, organizationId: ORG },
-      select: { id: true, name: true },
+      select: { id: true, code: true, name: true, attributes: true },
       orderBy: { name: 'asc' },
     });
     expect(result).toEqual([
-      { id: 'wt-1', name: 'Aceites' },
-      { id: 'wt-2', name: 'Lodos' },
+      {
+        id: 'wt-1',
+        code: 'ACE',
+        name: 'Aceites',
+        hazardous: false,
+        ordinary: false,
+      },
+      {
+        id: 'wt-2',
+        code: 'LOD',
+        name: 'Lodos',
+        hazardous: false,
+        ordinary: false,
+      },
     ]);
   });
 

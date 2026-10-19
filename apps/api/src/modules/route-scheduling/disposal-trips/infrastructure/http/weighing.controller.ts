@@ -25,6 +25,7 @@ import { DisposalTripListQueryDto } from './dto/disposal-trip-list-query.dto';
 import { DisposalTripTicketQueryDto } from './dto/disposal-trip-ticket-query.dto';
 import { RegisterEntryDto } from './dto/register-entry.dto';
 import { RegisterExitDto } from './dto/register-exit.dto';
+import { ClientWasteTypesQueryDto } from '../../../scheduled-services/infrastructure/http/dto/client-waste-types-query.dto';
 
 @RequireActiveOrg()
 @Controller('weighing')
@@ -67,6 +68,19 @@ export class WeighingController {
       'X-Export-Rows': String(rowCount),
     });
     return new StreamableFile(buffer);
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['read'] } })
+  @Get('client-waste-types')
+  clientWasteTypes(
+    @Session() session: UserSession,
+    @Query() query: ClientWasteTypesQueryDto,
+  ) {
+    return this.disposalTripsService.findClientWasteTypeOptions(
+      session.session.activeOrganizationId!,
+      query.clientId,
+      query.serviceDate,
+    );
   }
 
   @MemberHasPermission({ permissions: { weighing: ['read'] } })

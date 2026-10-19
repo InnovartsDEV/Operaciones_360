@@ -5,8 +5,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { WasteClassificationBadges } from '@/components/waste-classification-badges';
 
-export type WasteTypeOption = { id: string; name: string };
+export type WasteTypeOption = {
+    id: string;
+    name: string;
+    code?: string;
+    hazardous?: boolean;
+    ordinary?: boolean;
+};
 
 export function WasteTypeMultiSelect({
     id,
@@ -67,11 +74,25 @@ export function WasteTypeMultiSelect({
                                 {options.map((option) => (
                                     <CommandItem
                                         key={option.id}
-                                        value={option.name}
+                                        value={`${option.code ?? ''} ${option.name}`}
                                         data-checked={value.includes(option.id)}
                                         onSelect={() => toggle(option.id)}
                                     >
-                                        <span className="min-w-0 flex-1">{option.name}</span>
+                                        <span className="grid min-w-0 flex-1">
+                                            <span className="truncate">{option.name}</span>
+                                            {option.code && (
+                                                <span className="truncate font-mono text-xs text-muted-foreground">
+                                                    {option.code}
+                                                </span>
+                                            )}
+                                        </span>
+                                        {(option.hazardous || option.ordinary) && (
+                                            <WasteClassificationBadges
+                                                hazardous={!!option.hazardous}
+                                                ordinary={!!option.ordinary}
+                                                className="shrink-0"
+                                            />
+                                        )}
                                     </CommandItem>
                                 ))}
                             </CommandGroup>

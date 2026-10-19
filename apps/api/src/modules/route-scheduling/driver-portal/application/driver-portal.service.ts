@@ -62,6 +62,11 @@ import {
 } from '../../domain/ports/client-final-destination.port';
 import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
+  CLIENT_WASTE_TYPES_PORT,
+  type ClientWasteTypesPort,
+} from '../../domain/ports/client-waste-types.port';
+import { findWasteEligibilityError } from '../../domain/waste-eligibility';
+import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
@@ -215,6 +220,9 @@ export class DriverPortalService {
     private readonly finalDestination?: ClientFinalDestinationPort,
     @Optional()
     private readonly disposalTrips?: DisposalTripsService,
+    @Optional()
+    @Inject(CLIENT_WASTE_TYPES_PORT)
+    private readonly clientWasteTypes?: ClientWasteTypesPort,
   ) {}
 
   async getProfile(userId: string): Promise<DriverProfile> {
@@ -942,6 +950,11 @@ export class DriverPortalService {
         driver.organizationId,
         parsed.data.discharges.map((d) => d.wasteTypeId),
       );
+      await this.assertClientWasteTypes(
+        driver.organizationId,
+        service,
+        parsed.data.discharges.map((d) => d.wasteTypeId),
+      );
       await this.assertValidMeasurementUnits(
         driver.organizationId,
         parsed.data.discharges.map((d) => d.measurementUnitId),
@@ -1005,6 +1018,38 @@ export class DriverPortalService {
   async getWasteTypes(userId: string): Promise<DriverWasteType[]> {
     const { driver } = await this.resolveContext(userId);
     return this.findOrganizationWasteTypes(driver.organizationId);
+  }
+
+  async getServiceWasteTypes(
+    userId: string,
+    serviceId: string,
+  ): Promise<DriverWasteType[]> {
+    const { driver, scope } = await this.resolveContext(userId);
+    const service = await this.findOwnService(driver, scope, serviceId);
+    if (!service.clientId || !this.clientWasteTypes) {
+      return this.findOrganizationWasteTypes(driver.organizationId);
+    }
+    return this.clientWasteTypes.findAllowedWasteTypes(
+      driver.organizationId,
+      service.clientId,
+      service.serviceDate.toISOString().slice(0, 10),
+    );
+  }
+
+  private async assertClientWasteTypes(
+    organizationId: string,
+    service: { clientId: string | null; serviceDate: Date },
+    wasteTypeIds: string[],
+  ): Promise<void> {
+    if (!service.clientId || !this.clientWasteTypes) return;
+    const error = await findWasteEligibilityError(
+      this.clientWasteTypes,
+      organizationId,
+      service.clientId,
+      service.serviceDate.toISOString().slice(0, 10),
+      wasteTypeIds,
+    );
+    if (error) throw new BadRequestException(error);
   }
 
   async getMeasurementUnits(userId: string): Promise<DriverMeasurementUnit[]> {

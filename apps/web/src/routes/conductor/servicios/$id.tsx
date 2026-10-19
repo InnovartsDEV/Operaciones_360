@@ -33,7 +33,7 @@ function DriverServiceDetailPage() {
     const [collecting, setCollecting] = useState(false);
     const { data: service, isPending, error } = useQuery(driverServiceQueryOptions(id));
     const prefetchCollectionCatalogs = service?.status === 'RECOLECTANDO';
-    useQuery({ ...driverWasteTypesQueryOptions(), enabled: prefetchCollectionCatalogs });
+    useQuery({ ...driverWasteTypesQueryOptions(id), enabled: prefetchCollectionCatalogs });
     useQuery({ ...driverMeasurementUnitsQueryOptions(), enabled: prefetchCollectionCatalogs });
     const advance = useAdvanceDriverService();
 

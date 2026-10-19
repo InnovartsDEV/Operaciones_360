@@ -30,6 +30,7 @@ export type DisposalTripEntry = {
 
 export const HAZARDOUS_PARAMETER_ATTRIBUTE = 'peligroso';
 export const RESPEL_CODE_PARAMETER_ATTRIBUTE = 'codigo_respel';
+export const ORDINARY_PARAMETER_ATTRIBUTE = 'ordinario';
 
 export function isHazardousWasteType(attributes: unknown): boolean {
     if (!attributes || typeof attributes !== 'object') return false;
@@ -37,6 +38,11 @@ export function isHazardousWasteType(attributes: unknown): boolean {
     if (record[HAZARDOUS_PARAMETER_ATTRIBUTE] === true) return true;
     const code = record[RESPEL_CODE_PARAMETER_ATTRIBUTE];
     return typeof code === 'string' && code.trim().length > 0;
+}
+
+export function isOrdinaryWasteType(attributes: unknown): boolean {
+    if (!attributes || typeof attributes !== 'object') return false;
+    return (attributes as Record<string, unknown>)[ORDINARY_PARAMETER_ATTRIBUTE] === true;
 }
 
 export type DisposalTrip = {
@@ -88,6 +94,15 @@ export type WeighingServiceDischarge = {
     suggestedTreatments: WeighingSuggestedTreatment[];
 };
 
+export type WeighingWasteTypeOption = {
+    id: string;
+    code: string;
+    name: string;
+    hazardous: boolean;
+    ordinary: boolean;
+    treatments: WeighingSuggestedTreatment[];
+};
+
 export type WeighingTripService = {
     id: string;
     serviceNumber: string | null;
@@ -102,6 +117,7 @@ export type WeighingTripService = {
     clientDocumentNumber: string | null;
     manifestNumber: string | null;
     discharges: WeighingServiceDischarge[];
+    allowedWasteTypes: WeighingWasteTypeOption[] | null;
 };
 
 export type WeighingVehicle = {

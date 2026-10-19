@@ -110,6 +110,11 @@ export class DriverPortalController {
     return this.service.getServiceDetail(session.user.id, id);
   }
 
+  @Get('services/:id/waste-types')
+  serviceWasteTypes(@Session() session: UserSession, @Param('id') id: string) {
+    return this.service.getServiceWasteTypes(session.user.id, id);
+  }
+
   @Post('services/:id/advance')
   advance(
     @Session() session: UserSession,

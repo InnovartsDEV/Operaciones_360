@@ -23,7 +23,6 @@ import {
   SCHEDULED_SERVICE_RESCHEDULE_SAME_DATE_MESSAGE,
   SCHEDULED_SERVICE_STALE_MESSAGE,
   SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
-  SCHEDULED_SERVICE_WASTE_TYPES_NOT_ALLOWED_MESSAGE,
   SCHEDULED_SERVICE_WASTE_TYPES_OUTDATED_MESSAGE,
   SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
   scheduledServiceRescheduleReason,
@@ -62,6 +61,7 @@ import {
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { isNativeExternalRequestId } from '../../domain/external-request-id';
+import { findWasteEligibilityError } from '../../domain/waste-eligibility';
 import {
   SCHEDULED_SERVICE_CHANGE_PORT,
   type ScheduledServiceChangePort,
@@ -544,20 +544,14 @@ export class ScheduledServicesService {
         SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
       );
     }
-    const allowed = new Set(
-      (
-        await this.clientWasteTypesPort.findAllowedWasteTypes(
-          organizationId,
-          clientId,
-          serviceDate,
-        )
-      ).map((wasteType) => wasteType.id),
+    const eligibilityError = await findWasteEligibilityError(
+      this.clientWasteTypesPort,
+      organizationId,
+      clientId,
+      serviceDate,
+      wasteTypeIds,
     );
-    if (wasteTypeIds.some((id) => !allowed.has(id))) {
-      throw new BadRequestException(
-        SCHEDULED_SERVICE_WASTE_TYPES_NOT_ALLOWED_MESSAGE,
-      );
-    }
+    if (eligibilityError) throw new BadRequestException(eligibilityError);
   }
 
   private async storedWasteTypesAreAllowed(
@@ -886,6 +880,16 @@ export class ScheduledServicesService {
     const service = await this.scheduledServiceRepository.findById(id);
     if (!service || service.organizationId !== organizationId) {
       throw new NotFoundException('Servicio no encontrado.');
+    }
+    if (service.clientId) {
+      const eligibilityError = await findWasteEligibilityError(
+        this.clientWasteTypesPort,
+        organizationId,
+        service.clientId,
+        service.serviceDate.toISOString().slice(0, 10),
+        input.discharges.map((discharge) => discharge.wasteTypeId),
+      );
+      if (eligibilityError) throw new BadRequestException(eligibilityError);
     }
     return this.scheduledServiceResultRepository.upsert({
       organizationId,
