@@ -96,7 +96,6 @@ export class CollectionEvidenceService {
         : null,
       executionResult: result.executionResult,
       recordedAt: result.recordedAt.toISOString(),
-      servicesAttendedCount: result.servicesAttendedCount,
       manifestNumber: result.manifestNumber,
       discharges: result.discharges.map((discharge) => ({
         wasteTypeName: parameterNames[discharge.wasteTypeId] ?? null,

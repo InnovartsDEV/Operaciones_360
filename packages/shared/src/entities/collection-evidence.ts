@@ -18,7 +18,6 @@ export type CollectionEvidence = {
     clientName: string | null;
     executionResult: ScheduledServiceExecutionResult;
     recordedAt: string;
-    servicesAttendedCount: number;
     manifestNumber: string | null;
     discharges: CollectionEvidenceDischarge[];
     photos: CollectionEvidencePhoto[];

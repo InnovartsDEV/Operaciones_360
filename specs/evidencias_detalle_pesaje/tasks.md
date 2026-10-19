@@ -25,7 +25,7 @@ Plantillas usadas:
 
 ### T1.2. Tipos compartidos
 
-- **T1.2-R1** (Ubicuo) `CollectionEvidence` deberá exponer `scheduledServiceId`, `serviceNumber`, `clientName`, `executionResult`, `recordedAt`, `servicesAttendedCount`, `manifestNumber`, `discharges` (residuo, cantidad, unidad) y `photos: { id; mimeType }[]`.
+- **T1.2-R1** (Ubicuo) `CollectionEvidence` deberá exponer `scheduledServiceId`, `serviceNumber`, `clientName`, `executionResult`, `recordedAt`, `manifestNumber`, `discharges` (residuo, cantidad, unidad) y `photos: { id; mimeType }[]`.
 - **T1.2-R2** (Ubicuo) `WeighingTripEvidence` deberá representar una entrada por servicio del viaje con `collection: CollectionEvidence | null`.
 - **T1.2-R3** (Ubicuo) El detalle de solicitud del portal deberá incluir `collectionEvidence: CollectionEvidence | null`.
 - **T1.2-R4** (Ubicuo) Los tipos del portal no deberán incluir miembro que registró ni rutas de almacenamiento.
@@ -86,7 +86,7 @@ Plantillas usadas:
 ### T3.3. `WeighingTab`
 
 - **T3.3-R1** (Estado) Mientras el usuario tenga `can('scheduledService','viewEvidence')`, el diálogo "Ver detalle" deberá mostrar la sección "Evidencias de recolección" con un bloque por servicio.
-- **T3.3-R2** (Ubicuo) Cada bloque deberá mostrar cliente, servicio, fecha/hora de recolección, manifiesto, servicios atendidos, descargas (residuo, cantidad, unidad) y la galería.
+- **T3.3-R2** (Ubicuo) Cada bloque deberá mostrar cliente, servicio, fecha/hora de recolección, manifiesto, descargas (residuo, cantidad, unidad) y la galería.
 - **T3.3-R3** (No deseado) Si el usuario no tiene el permiso, entonces el sistema no deberá renderizar la sección ni consultar el endpoint.
 - **T3.3-R4** (Evento) Cuando se abra el diálogo, el sistema deberá consultar la evidencia una sola vez y no en el listado de viajes.
 - **T3.3-R5** (No deseado) Si un servicio no tiene resultado o fotos, entonces el sistema deberá mostrar "Sin evidencias registradas" bajo ese servicio sin ocultarlo.

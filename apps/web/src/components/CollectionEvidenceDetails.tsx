@@ -37,10 +37,6 @@ export function CollectionEvidenceDetails({ evidence, photoUrl, showClient = tru
                     <dd className="text-foreground">{EXECUTION_RESULT_LABEL[evidence.executionResult]}</dd>
                 </div>
                 <div>
-                    <dt className="text-xs text-muted-foreground">Servicios atendidos</dt>
-                    <dd className="text-foreground">{evidence.servicesAttendedCount}</dd>
-                </div>
-                <div>
                     <dt className="text-xs text-muted-foreground">N.º de manifiesto</dt>
                     <dd className="text-foreground">{evidence.manifestNumber ?? '—'}</dd>
                 </div>

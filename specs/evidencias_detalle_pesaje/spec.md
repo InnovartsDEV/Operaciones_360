@@ -31,12 +31,12 @@ El conductor ya registra hasta 5 fotografías como evidencia de la recolección 
 - **Endpoints administración** (org-scoped, `@MemberHasPermission({ scheduledService: ['viewEvidence'] })`):
   - `GET /api/weighing/trips/:tripId/evidence` → una lista por entrada del viaje.
   - `GET /api/weighing/trips/:tripId/evidence/:serviceId/photos/:photoId` → binario de la imagen; valida que `serviceId` pertenezca a una entrada del viaje y la foto al resultado de ese servicio.
-- **Contrato de evidencia por servicio** (`CollectionEvidence`, en `@repo/shared`): `scheduledServiceId`, `serviceNumber`, `clientName`, `executionResult`, `recordedAt`, `servicesAttendedCount`, `manifestNumber`, `discharges` (residuo, cantidad, unidad) y `photos: { id; mimeType }[]`. Un servicio sin resultado devuelve `collection: null`.
+- **Contrato de evidencia por servicio** (`CollectionEvidence`, en `@repo/shared`): `scheduledServiceId`, `serviceNumber`, `clientName`, `executionResult`, `recordedAt`, `manifestNumber`, `discharges` (residuo, cantidad, unidad) y `photos: { id; mimeType }[]`. Un servicio sin resultado devuelve `collection: null`.
 - **Portal cliente**: `GET /api/client-portal/waste-requests/:id` incorpora `collectionEvidence: CollectionEvidence | null` (null si no hay servicio, resultado ni fotos) y se agrega `GET /api/client-portal/waste-requests/:id/collection-evidence/photos/:photoId`. El cliente solo ve fotos de solicitudes de su propio `clientId`; el contrato del portal omite datos internos (miembro que registró, rutas de disco).
 - **Servicio de lectura compartido**: una única función en el módulo de scheduling lee resultado + fotos + archivo (reutilizando `FileStorageService`), consumida por el endpoint admin y, vía puerto/adaptador de `scheduling-integration` o servicio exportado, por el portal del cliente, respetando que `route-scheduling` nunca importa `bioger-360`.
 - **Visor**: componente reutilizable `EvidenceGallery` (miniaturas + `Dialog` con imagen completa y botón "Descargar"), usado por el detalle de pesaje y por el portal del cliente. Imágenes cargadas con `credentials: 'include'` desde las URLs de los endpoints.
 - **Sin evidencia**: si el servicio no tiene fotos, se muestra "Sin evidencias registradas" bajo ese servicio (no oculta el servicio).
-- **Observaciones**: el resultado no guarda texto libre; "observaciones/cantidad" se cubre con resultado de ejecución, servicios atendidos, manifiesto y descargas (residuo + cantidad + unidad).
+- **Observaciones**: el resultado no guarda texto libre; "observaciones/cantidad" se cubre con resultado de ejecución, manifiesto y descargas (residuo + cantidad + unidad).
 
 ## Alcance funcional
 
