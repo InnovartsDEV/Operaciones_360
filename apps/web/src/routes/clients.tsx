@@ -22,6 +22,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Sheet, SheetContent } from '../components/ui/sheet';
+import { Dialog, DialogContent } from '../components/ui/dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -32,7 +33,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { Label } from '../components/ui/label';
 import { Input } from '../components/ui/input';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 import { useOnlineStatus } from '../hooks/use-online-status';
@@ -346,12 +346,11 @@ function ClientsPage() {
             </div>
 
             <div className="grid max-w-xs gap-2">
-                <Label htmlFor="filter-search-clients">Buscar por nombre</Label>
                 <Input
                     id="filter-search-clients"
                     value={search}
                     onChange={(e) => changeSearch(e.target.value)}
-                    placeholder="Ej. Daniela Cárdenas"
+                    placeholder="Buscar por nombre: Ej. Daniela Cárdenas"
                 />
             </div>
 
@@ -404,11 +403,11 @@ function ClientsPage() {
                 />
             )}
 
-            <Sheet open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
-                <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+            <Dialog open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
+                <DialogContent className="flex h-[90vh] max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden overflow-y-hidden p-0 sm:max-w-[90vw]">
                     {tariffsTarget && <ClientTariffsForm client={tariffsTarget} />}
-                </SheetContent>
-            </Sheet>
+                </DialogContent>
+            </Dialog>
 
             <Sheet
                 open={!!accountStatementTarget}
