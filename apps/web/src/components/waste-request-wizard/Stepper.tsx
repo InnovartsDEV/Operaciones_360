@@ -20,7 +20,7 @@ export const Stepper = memo(function Stepper({ steps }: { steps: StepperStep[] }
                     const filled = step.state === 'completed' || step.state === 'active';
                     const isDisabled = step.state === 'disabled';
                     const prevFilled = index > 0 && steps[index - 1].state === 'completed';
-                    const clickable = !!step.onClick && step.state === 'completed';
+                    const clickable = !!step.onClick && step.state !== 'disabled';
 
                     return (
                         <li

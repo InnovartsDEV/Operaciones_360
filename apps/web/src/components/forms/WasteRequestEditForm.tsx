@@ -235,6 +235,14 @@ export function WasteRequestEditForm({
   const canAdvance = missing.length === 0;
   const isLastStep = stepIndex === stepIds.length - 1;
 
+  const invalidSteps = stepIds
+    .filter((id) => id !== "documents")
+    .map((id) => ({
+      id,
+      errors: getWasteRequestStepErrors(id, form, catalogs),
+    }))
+    .filter((entry) => entry.errors.length > 0);
+
   const steps: StepperStep[] = stepIds.map((id, index) => ({
     label: STEP_META[id].label,
     state:
@@ -243,7 +251,10 @@ export function WasteRequestEditForm({
         : index === stepIndex
           ? "active"
           : "pending",
-    onClick: index < stepIndex ? () => setStepIndex(index) : undefined,
+    onClick: () => {
+      setShowValidation(false);
+      setStepIndex(index);
+    },
   }));
 
   const progress = Math.round(
@@ -265,8 +276,10 @@ export function WasteRequestEditForm({
   }
 
   function handleSubmit() {
-    if (!canAdvance) {
+    const firstInvalid = invalidSteps[0];
+    if (firstInvalid) {
       setShowValidation(true);
+      setStepIndex(stepIds.indexOf(firstInvalid.id));
       return;
     }
     update.mutate();

@@ -412,10 +412,6 @@ function VehicleSummary({
                     <dd className="font-mono font-medium text-foreground">{plate}</dd>
                 </div>
                 <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">Vehículo</dt>
-                    <dd className="break-words text-foreground">{name ?? '—'}</dd>
-                </div>
-                <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">Tipo de vehículo</dt>
                     <dd className="break-words text-foreground">{vehicleTypeName ?? '—'}</dd>
                 </div>
