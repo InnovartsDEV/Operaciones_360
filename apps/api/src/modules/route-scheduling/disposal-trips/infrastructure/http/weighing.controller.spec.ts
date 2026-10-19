@@ -27,6 +27,7 @@ describe('WeighingController export', () => {
       {} as never,
       {} as never,
       exportService as never,
+      {} as never,
     );
     return { controller, exportService };
   }

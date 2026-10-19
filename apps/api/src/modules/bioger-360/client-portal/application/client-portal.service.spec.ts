@@ -36,6 +36,7 @@ function build(status = 'COTIZADA') {
     {} as WasteRequestDocumentsService,
     {} as WasteRequestCatalogsService,
     quoteDocs as unknown as QuoteAuthorizationDocumentsService,
+    {} as never,
   );
   return { service, wasteRequestsService, quoteDocs };
 }

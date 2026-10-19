@@ -42,7 +42,24 @@ export class ClientPortalController {
 
   @Get('waste-requests/:id')
   one(@Session() session: UserSession, @Param('id') id: string) {
-    return this.service.getMyRequest(session.user.id, id);
+    return this.service.getMyRequestDetail(session.user.id, id);
+  }
+
+  @SkipApiResponse()
+  @Get('waste-requests/:id/collection-evidence/photos/:photoId')
+  async evidencePhoto(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('photoId') photoId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { absolutePath, mimeType } = await this.service.getMyEvidencePhoto(
+      session.user.id,
+      id,
+      photoId,
+    );
+    res.set({ 'Content-Type': mimeType, 'Cache-Control': 'private' });
+    return new StreamableFile(createReadStream(absolutePath));
   }
 
   @Get('waste-requests/:id/catalogs')

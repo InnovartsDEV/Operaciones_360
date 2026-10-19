@@ -1,6 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { parseBranding, type ClientRespondWasteRequest } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { CollectionEvidenceService } from '../../../route-scheduling/scheduled-services/application/collection-evidence.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
@@ -14,6 +19,7 @@ export class ClientPortalService {
     private readonly documentsService: WasteRequestDocumentsService,
     private readonly catalogsService: WasteRequestCatalogsService,
     private readonly quoteAuthorizationDocuments: QuoteAuthorizationDocumentsService,
+    private readonly collectionEvidence: CollectionEvidenceService,
   ) {}
 
   private async myAccounts(userId: string) {
@@ -77,6 +83,27 @@ export class ClientPortalService {
   async getMyRequest(userId: string, id: string) {
     const accounts = await this.myAccounts(userId);
     return this.wasteRequestsService.findOneForClientPortal(id, accounts);
+  }
+
+  async getMyRequestDetail(userId: string, id: string) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    const evidence = await this.collectionEvidence.findOne(
+      wasteRequest.organizationId,
+      wasteRequest.scheduledServiceId,
+    );
+    return { ...wasteRequest, collectionEvidence: evidence };
+  }
+
+  async getMyEvidencePhoto(userId: string, id: string, photoId: string) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    if (!wasteRequest.scheduledServiceId) {
+      throw new NotFoundException('Evidencia no encontrada.');
+    }
+    return this.collectionEvidence.getPhoto(
+      wasteRequest.organizationId,
+      wasteRequest.scheduledServiceId,
+      photoId,
+    );
   }
 
   async getMyRequestCatalogs(userId: string, id: string) {

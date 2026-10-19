@@ -28,6 +28,7 @@ export * from './entities/fixed-route';
 export * from './entities/schedule-services';
 export * from './entities/planned-route';
 export * from './entities/disposal-trip';
+export * from './entities/collection-evidence';
 export * from './entities/scheduling';
 export * from './entities/assignment-notification';
 export * from './entities/form';

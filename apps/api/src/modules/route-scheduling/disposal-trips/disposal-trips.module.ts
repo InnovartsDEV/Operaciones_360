@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '../../audit/audit.module';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
+import { ScheduledServicesModule } from '../scheduled-services/scheduled-services.module';
+import { TripEvidenceService } from './application/trip-evidence.service';
 import { DisposalTripExportService } from './application/disposal-trip-export.service';
 import { DisposalTripTicketService } from './application/disposal-trip-ticket.service';
 import { DisposalTripsService } from './application/disposal-trips.service';
@@ -15,10 +17,16 @@ import { PdfkitTicketRenderer } from './infrastructure/pdf/pdfkit-ticket.rendere
 import { PrismaDisposalTripRepository } from './infrastructure/persistence/prisma-disposal-trip.repository';
 
 @Module({
-  imports: [FixedRoutesModule, VehiclesModule, AuditModule],
+  imports: [
+    FixedRoutesModule,
+    VehiclesModule,
+    AuditModule,
+    ScheduledServicesModule,
+  ],
   controllers: [WeighingController],
   providers: [
     DisposalTripsService,
+    TripEvidenceService,
     PlateLookupService,
     DisposalTripTicketService,
     DisposalTripExportService,

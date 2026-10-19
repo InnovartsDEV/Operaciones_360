@@ -1,4 +1,5 @@
 import type {
+    CollectionEvidence,
     QuoteAuthorizationDocuments,
     WasteRequest,
     WasteRequestDocument,
@@ -18,6 +19,7 @@ export type StatusPresentation = {
 
 export type PortalDetailViewProps = {
     wasteRequest: WasteRequest;
+    collectionEvidence?: CollectionEvidence | null;
     requests: WasteRequest[];
     wasteTypeNames?: WasteTypeNames;
     documents?: WasteRequestDocument[];

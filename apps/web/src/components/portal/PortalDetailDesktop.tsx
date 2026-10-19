@@ -17,6 +17,7 @@ import { Textarea } from '../ui/textarea';
 import { PortalRequestBrowser } from './PortalRequestBrowser';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
+import { PortalEvidenceSection } from './PortalEvidenceSection';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import {
     AcceptBlockedNotice,
@@ -29,6 +30,7 @@ import {
 
 export function PortalDetailDesktop({
     wasteRequest,
+    collectionEvidence,
     requests,
     wasteTypeNames,
     documents,
@@ -252,6 +254,8 @@ export function PortalDetailDesktop({
                             {wasteRequest.quoteObservations}
                         </p>
                     )}
+
+                    <PortalEvidenceSection wasteRequestId={wasteRequest.id} evidence={collectionEvidence} />
 
                     <div className="grid grid-cols-2 gap-3.5">
                         <Section title="Residuos">
