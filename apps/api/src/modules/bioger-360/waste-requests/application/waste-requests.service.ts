@@ -1,7 +1,6 @@
 import { randomBytes } from 'crypto';
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -1053,12 +1052,7 @@ export class WasteRequestsService {
       );
     }
 
-    const cartera = await this.refreshCarteraSnapshot(wasteRequest);
-    if (cartera?.hasOverdue) {
-      throw new ConflictException(
-        'Cliente con cartera pendiente en Siesa. No se puede programar el servicio.',
-      );
-    }
+    await this.refreshCarteraSnapshot(wasteRequest);
 
     const estimatedLoad = await this.resolveEstimatedLoad(
       organizationId,

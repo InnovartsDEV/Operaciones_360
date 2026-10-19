@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { TreatmentsService } from '../../treatments/application/treatments.service';
 import type { TariffsService } from '../../tariffs/application/tariffs.service';
@@ -388,31 +388,6 @@ describe('WasteRequestsService scheduling cartera write-through', () => {
     await expect(
       service.checkCarteraForScheduling('wr-1', 'org-1'),
     ).resolves.toEqual({ hasOverdue: true, checkFailed: false });
-    expect(wasteRequestRepository.updateCartera).toHaveBeenCalledWith(
-      'wr-1',
-      expect.objectContaining({ carteraHasOverdue: true }),
-    );
-  });
-
-  it('confirmScheduling stores the snapshot before rejecting with 409', async () => {
-    const { service, wasteRequestRepository } = buildCartera({
-      status: 'PROGRAMADA',
-      pendienteDeProgramacion: true,
-    });
-
-    await expect(
-      service.confirmScheduling(
-        'wr-1',
-        'org-1',
-        {
-          vehicleId: 'v-1',
-          driverName: 'Ana',
-          pickupDate: '2026-03-01',
-          pickupTime: '08:00',
-        } as never,
-        'user-1',
-      ),
-    ).rejects.toBeInstanceOf(ConflictException);
     expect(wasteRequestRepository.updateCartera).toHaveBeenCalledWith(
       'wr-1',
       expect.objectContaining({ carteraHasOverdue: true }),
