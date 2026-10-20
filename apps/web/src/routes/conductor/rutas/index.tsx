@@ -20,8 +20,8 @@ function DriverRoutesPage() {
     return (
         <>
             <div className="flex flex-col gap-1">
-                <h1 className="text-2xl font-semibold text-foreground">Mis rutas</h1>
-                <p className="text-sm text-muted-foreground">Rutas fijas y servicios puntuales que tienes asignados.</p>
+                <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
+                <p className="text-sm text-muted-foreground">Rutas fijas y servicios que tienes asignados.</p>
             </div>
 
             {error && !routes && (
@@ -69,6 +69,14 @@ function DriverRoutesPage() {
                                         </Badge>
                                     )}
                                     {route.runsToday && <Badge>Hoy</Badge>}
+                                    {route.rescheduledToday && (
+                                        <Badge
+                                            variant="outline"
+                                            className="border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+                                        >
+                                            Reprogramada
+                                        </Badge>
+                                    )}
                                 </div>
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

@@ -10,7 +10,7 @@ import {
     type TreatmentWithWasteTypes,
     type WeighingTripDetail,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Eye, FileSpreadsheet, LogIn, LogOut, Printer, Search } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Eye, FileSpreadsheet, LogIn, LogOut, PackageCheck, Printer, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
@@ -29,7 +29,7 @@ import {
     type WeighingTripFilters,
 } from '../lib/weighing';
 import { rowFade, rowStagger } from '../lib/motion';
-import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
+import { DisposalTripStatusBadge, UnloadPendingBadge } from './disposal-trip-status-badge';
 import { presentTicket } from '../lib/weighing-ticket';
 import { tripEvidencePhotoUrl, useTripEvidence } from '../lib/collection-evidence';
 import { CollectionEvidenceDetails } from './CollectionEvidenceDetails';
@@ -37,6 +37,7 @@ import { PlateLookupPanel } from './PlateLookupPanel';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
 import { WeighingExportDialog } from './forms/WeighingExportDialog';
+import { WeighingUnloadConfirmDialog } from './forms/WeighingUnloadConfirmDialog';
 import { scalesQueryKey } from './forms/ScaleForm';
 import { treatmentsQueryKey } from './forms/TreatmentForm';
 import { MotionTableBody, MotionTableRow } from './motion-table';
@@ -70,6 +71,7 @@ function TripStatus({ trip }: { trip: DisposalTrip }) {
     return (
         <span className="flex flex-wrap items-center justify-center gap-1">
             <DisposalTripStatusBadge status={trip.status} />
+            <UnloadPendingBadge status={trip.status} unloadedAt={trip.unloadedAt} />
             {trip.dateReviewNeeded && (
                 <Badge variant="destructive">
                     <AlertTriangle />
@@ -107,6 +109,7 @@ export function WeighingTab() {
     const [search, setSearch] = useState('');
     const [entryDetail, setEntryDetail] = useState<WeighingTripDetail | null>(null);
     const [exitTrip, setExitTrip] = useState<DisposalTrip | null>(null);
+    const [unloadTrip, setUnloadTrip] = useState<DisposalTrip | null>(null);
     const [detailTrip, setDetailTrip] = useState<DisposalTrip | null>(null);
     const [showExport, setShowExport] = useState(false);
 
@@ -174,7 +177,8 @@ export function WeighingTab() {
         }
         if (status === 'EN_PLANTA') {
             if (canExit) {
-                setExitTrip(detail.trip);
+                if (detail.trip.unloadedAt) setExitTrip(detail.trip);
+                else setUnloadTrip(detail.trip);
             } else {
                 toast.info(`El vehículo ${detail.trip.plate} ya está en planta.`);
             }
@@ -200,7 +204,8 @@ export function WeighingTab() {
 
     const renderTripActions = (trip: DisposalTrip) => {
         const showEntry = trip.status === 'PENDIENTE_INGRESO' && canEnter;
-        const showExit = trip.status === 'EN_PLANTA' && canExit;
+        const showExit = trip.status === 'EN_PLANTA' && canExit && !!trip.unloadedAt;
+        const showUnload = trip.status === 'EN_PLANTA' && canExit && !trip.unloadedAt;
         const showEntryTicket = canPrintTicket && trip.status !== 'PENDIENTE_INGRESO';
         const showExitTicket = canPrintTicket && trip.status === 'FINALIZADO';
         return (
@@ -219,6 +224,16 @@ export function WeighingTab() {
                                   icon: LogIn,
                                   disabled: !isOnline || lookup.isPending,
                                   onSelect: () => startEntry(trip),
+                              },
+                          ]
+                        : []),
+                    ...(showUnload
+                        ? [
+                              {
+                                  label: 'Confirmar descarga',
+                                  icon: PackageCheck,
+                                  disabled: !isOnline,
+                                  onSelect: () => setUnloadTrip(trip),
                               },
                           ]
                         : []),
@@ -527,6 +542,8 @@ export function WeighingTab() {
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
+            <WeighingUnloadConfirmDialog trip={unloadTrip} onDone={() => setUnloadTrip(null)} />
+
             <ResponsiveDialog open={!!exitTrip} onOpenChange={(open) => !open && setExitTrip(null)}>
                 <ResponsiveDialogContent size="form" fixedChrome>
                     {exitTrip && (
@@ -548,6 +565,7 @@ export function WeighingTab() {
                                 <DialogTitle className="flex items-center gap-2">
                                     <span className="font-mono">{detailTrip.plate}</span>
                                     <DisposalTripStatusBadge status={detailTrip.status} />
+                                    <UnloadPendingBadge status={detailTrip.status} unloadedAt={detailTrip.unloadedAt} />
                                 </DialogTitle>
                                 <DialogDescription>
                                     Viaje {detailTrip.tripNumber} · {formatDateOnly(detailTrip.serviceDate)}
@@ -593,6 +611,18 @@ export function WeighingTab() {
                                     <dt className="text-xs text-muted-foreground">Entrada</dt>
                                     <dd className="text-foreground">
                                         {formatWeightKg(detailTrip.entryWeight)} · {formatWeighingTime(detailTrip.entryAt)}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-xs text-muted-foreground">Descarga</dt>
+                                    <dd className="text-foreground">
+                                        {detailTrip.unloadedAt
+                                            ? `Confirmada ${formatWeighingTime(detailTrip.unloadedAt)} · ${
+                                                  detailTrip.unloadedSource === 'BASCULA'
+                                                      ? 'por báscula'
+                                                      : 'por el conductor'
+                                              }`
+                                            : '—'}
                                     </dd>
                                 </div>
                                 <div>

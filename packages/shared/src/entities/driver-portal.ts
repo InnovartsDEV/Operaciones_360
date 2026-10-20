@@ -1,6 +1,7 @@
 import type { ScheduledServiceExecutionResult, ScheduledServiceSource, ScheduledServiceStatus } from './fixed-route';
 import type { OrganizationBranding } from './organization-branding';
 import type { DisposalTripStatus } from './disposal-trip';
+import type { DepartureChecklistKey } from '../const/vehicle-documents';
 
 export type DriverDailyKpis = {
     date: string;
@@ -86,6 +87,7 @@ export type DriverRouteSummary = {
     vehiclePlate: string | null;
     stopCount: number;
     runsToday: boolean;
+    rescheduledToday: boolean;
     startedToday: boolean;
 };
 
@@ -101,6 +103,12 @@ export type DriverRouteStopDetail = {
     todayStatus: ScheduledServiceStatus | null;
     todayScheduledServiceId: string | null;
     todayCompletedAt: string | null;
+    todayExclusion: DriverRouteStopExclusion | null;
+};
+
+export type DriverRouteStopExclusion = {
+    rescheduledTo: string | null;
+    reason: string | null;
 };
 
 export type DriverRouteDetail = {
@@ -113,6 +121,27 @@ export type DriverRouteDetail = {
     stops: DriverRouteStopDetail[];
     crew: DriverRouteCrewMember[];
     departure: DriverRouteDeparture | null;
+    vehicleDeparture: DriverRouteVehicleDeparture | null;
+};
+
+export type VehicleDepartureSource = 'VEHICULO' | 'RUTA_FIJA';
+
+export type DriverRouteVehicleDeparture = {
+    departedAt: string;
+    source: VehicleDepartureSource;
+};
+
+export type DriverVehicleDeparture = {
+    departedAt: string;
+    source: VehicleDepartureSource;
+    checklist: Record<DepartureChecklistKey, boolean>;
+};
+
+export type DriverVehicleDepartureStatus = {
+    vehicleId: string;
+    plate: string;
+    name: string | null;
+    departure: DriverVehicleDeparture | null;
 };
 
 export type DriverRouteCrewMember = {
@@ -173,6 +202,7 @@ export type DriverServiceCollection = {
 };
 
 export type DriverServiceDetail = DriverServiceItem & {
+    vehicleDeparted: boolean;
     collection: DriverServiceCollection | null;
     disposalSites: DriverDisposalSite[];
     fixedRouteId: string | null;
@@ -192,6 +222,7 @@ export type DriverDisposalTrip = {
     status: DisposalTripStatus;
     entryAt: string | null;
     exitAt: string | null;
+    unloadedAt: string | null;
 };
 
 export type DriverDisposalCellWasteType = {

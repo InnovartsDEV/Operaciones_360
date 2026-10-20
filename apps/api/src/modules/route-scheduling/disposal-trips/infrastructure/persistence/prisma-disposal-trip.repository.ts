@@ -23,6 +23,7 @@ import {
   type DisposalTripListFilter,
   type DisposalTripRepositoryPort,
   type RegisterTripEntryInput,
+  type ConfirmTripUnloadInput,
   type RegisterTripExitInput,
   type TakeOpenTripInput,
   type WeighingScaleRecord,
@@ -87,6 +88,10 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
     exitAt: row.exitAt,
     exitByMemberId: row.exitByMemberId,
     netWeight: decimalToNumber(row.netWeight),
+    unloadedAt: row.unloadedAt,
+    unloadedSource: row.unloadedSource,
+    unloadedByDriverId: row.unloadedByDriverId,
+    unloadedByMemberId: row.unloadedByMemberId,
     observations: row.observations,
     servedRequestsCount: row.servedRequestsCount,
     dateReviewNeeded: row.dateReviewNeeded,
@@ -676,6 +681,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           id: input.tripId,
           organizationId: input.organizationId,
           status: 'EN_PLANTA',
+          unloadedAt: { not: null },
         },
         data: {
           status: 'FINALIZADO',
@@ -697,6 +703,33 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         where: { id: input.tripId },
         include: ENTRIES_INCLUDE,
       });
+    });
+    return toDisposalTrip(row);
+  }
+
+  async confirmUnload(
+    input: ConfirmTripUnloadInput,
+  ): Promise<DisposalTrip | null> {
+    const updated = await this.prisma.disposalTrip.updateMany({
+      where: {
+        id: input.tripId,
+        organizationId: input.organizationId,
+        status: 'EN_PLANTA',
+        unloadedAt: null,
+      },
+      data: {
+        unloadedAt: input.unloadedAt,
+        unloadedSource: input.source,
+        unloadedByDriverId: input.driverId,
+        unloadedByMemberId: input.memberId,
+        unloadLat: input.lat,
+        unloadLng: input.lng,
+      },
+    });
+    if (updated.count === 0) return null;
+    const row = await this.prisma.disposalTrip.findUniqueOrThrow({
+      where: { id: input.tripId },
+      include: ENTRIES_INCLUDE,
     });
     return toDisposalTrip(row);
   }

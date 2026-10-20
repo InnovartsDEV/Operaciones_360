@@ -38,6 +38,7 @@ export interface StartRouteDepartureInput {
   crew: RouteDepartureCrewSnapshot[];
   checklist: RouteDepartureChecklist;
   serviceIdsToConfirm: string[];
+  registerVehicleDeparture: boolean;
 }
 
 export class RouteDepartureAlreadyExistsError extends Error {

@@ -53,6 +53,10 @@ export function fetchTripDetail(tripId: string) {
     return apiClient.get<WeighingTripDetail>(`/api/weighing/trips/${encodeURIComponent(tripId)}/detail`);
 }
 
+export function confirmTripUnload(tripId: string) {
+    return apiClient.post<DisposalTrip>(`/api/weighing/trips/${encodeURIComponent(tripId)}/unload`, {});
+}
+
 export function readScaleWeight(scaleId: string) {
     return apiClient.post<ScaleReading>(`/api/weighing/scales/${encodeURIComponent(scaleId)}/read`, {});
 }

@@ -8,11 +8,11 @@ import {
     type PlateServiceOrigin,
     type PlateUpcomingService,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, Search } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, PackageCheck, Search } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
 import { formatDateOnly } from '../lib/date-only';
 import { formatWeighingTime, formatWeightKg, weighingKeys } from '../lib/weighing';
-import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
+import { DisposalTripStatusBadge, UnloadPendingBadge } from './disposal-trip-status-badge';
 import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
 import { Alert, AlertDescription } from './ui/alert';
 import { Badge } from './ui/badge';
@@ -239,6 +239,7 @@ function LookupResult({
                     {vehicle.name && <span className="text-sm text-muted-foreground">{vehicle.name}</span>}
                     {!vehicle.requiresWeighing && <Badge variant="outline">No requiere pesaje</Badge>}
                     {openTrip && <DisposalTripStatusBadge status={openTrip.status} />}
+                    {openTrip && <UnloadPendingBadge status={openTrip.status} unloadedAt={openTrip.unloadedAt} />}
                 </p>
                 <p className="text-sm text-muted-foreground">
                     {vehicle.vehicleTypeName ?? 'Sin tipo de vehículo'}
@@ -286,7 +287,9 @@ function LookupResult({
                 {pendingServices.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                         {openTrip?.status === 'EN_PLANTA'
-                            ? 'El vehículo está en planta, pendiente de pesaje vacío.'
+                            ? openTrip.unloadedAt
+                                ? 'El vehículo está en planta, pendiente de pesaje vacío.'
+                                : 'El vehículo está en planta, esperando la confirmación de descarga en celda.'
                             : 'Sin servicios pendientes para esta placa hoy.'}
                     </p>
                 ) : (
@@ -358,8 +361,8 @@ function LookupResult({
                     )}
                     {showExit && (
                         <Button type="button" disabled={!isOnline || opening} onClick={() => onOpenTrip(openTrip.id)}>
-                            <LogOut />
-                            Registrar pesaje vacío
+                            {openTrip.unloadedAt ? <LogOut /> : <PackageCheck />}
+                            {openTrip.unloadedAt ? 'Registrar pesaje vacío' : 'Confirmar descarga'}
                         </Button>
                     )}
                 </div>

@@ -1,6 +1,6 @@
-import type { DisposalTripStatus } from '@repo/shared';
+import type { DisposalTripStatus, DisposalUnloadSource } from '@repo/shared';
 
-export type { DisposalTripStatus };
+export type { DisposalTripStatus, DisposalUnloadSource };
 
 export interface DisposalTripEntry {
   id: string;
@@ -37,6 +37,10 @@ export interface DisposalTrip {
   exitAt: Date | null;
   exitByMemberId: string | null;
   netWeight: number | null;
+  unloadedAt: Date | null;
+  unloadedSource: DisposalUnloadSource | null;
+  unloadedByDriverId: string | null;
+  unloadedByMemberId: string | null;
   observations: string | null;
   servedRequestsCount: number;
   dateReviewNeeded: boolean;

@@ -7,6 +7,7 @@ import type {
     DriverMeasurementUnit,
     DriverRouteDeparture,
     DriverVehicle,
+    DriverVehicleDepartureStatus,
     StartRoute,
     VehicleDocumentType,
     DriverNotification,
@@ -41,6 +42,7 @@ export const driverPortalKeys = {
     wasteTypes: (serviceId: string) => [...driverPortalKeys.all, 'services', serviceId, 'waste-types'] as const,
     measurementUnits: () => [...driverPortalKeys.all, 'measurement-units'] as const,
     vehicle: () => [...driverPortalKeys.all, 'vehicle'] as const,
+    vehicleDepartures: () => [...driverPortalKeys.all, 'vehicle', 'departures'] as const,
     disposal: () => [...driverPortalKeys.all, 'disposal'] as const,
 };
 
@@ -140,6 +142,36 @@ export const driverVehicleQueryOptions = () =>
         refetchOnWindowFocus: true,
     });
 
+export const driverVehicleDeparturesQueryOptions = () =>
+    queryOptions({
+        queryKey: driverPortalKeys.vehicleDepartures(),
+        queryFn: () => apiClient.get<DriverVehicleDepartureStatus[]>('/api/driver-portal/vehicle/departures'),
+        refetchOnWindowFocus: true,
+    });
+
+export function useRegisterVehicleDeparture() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (vehicleId: string) => {
+            const position = await getCurrentPositionOnce();
+            return apiClient.post<DriverVehicleDepartureStatus>(`/api/driver-portal/vehicle/${vehicleId}/departure`, {
+                checklist: { documents: true, maintenance: true, fuel: true, safetyKit: true },
+                ...(position ? { lat: position.lat, lng: position.lng } : {}),
+            });
+        },
+        onSuccess: async (status) => {
+            toast.success(`Salida del vehículo ${status.plate} registrada.`, {
+                description: 'Ya puedes iniciar ruta en tus servicios de hoy.',
+            });
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+        onError: async (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo registrar la salida.');
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+    });
+}
+
 export function driverVehicleDocumentUrl(type: VehicleDocumentType) {
     return `${import.meta.env.VITE_API_URL}/api/driver-portal/vehicle/documents/${type}/file`;
 }
@@ -187,6 +219,27 @@ export function useStartDriverRoute(routeId: string) {
         },
         onError: (err) => {
             toast.error((err as ApiError).message ?? 'No se pudo iniciar la ruta.');
+        },
+    });
+}
+
+export function useConfirmDriverUnload() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (tripId: string) => {
+            const position = await getCurrentPositionOnce();
+            return apiClient.post<DriverDisposal>(
+                `/api/driver-portal/disposal/${tripId}/unload`,
+                position ? { lat: position.lat, lng: position.lng } : {},
+            );
+        },
+        onSuccess: async () => {
+            toast.success('Descarga confirmada.', { description: 'Pasa por la báscula de salida.' });
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+        onError: async (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo confirmar la descarga.');
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
         },
     });
 }

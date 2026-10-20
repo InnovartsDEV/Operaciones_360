@@ -888,11 +888,12 @@ model Vehicle {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  fixedRoutes      FixedRoute[]
-  wasteRequests    WasteRequest[]
-  vehicleAssigneds VehicleAssigned[]
-  routeDepartures  RouteDeparture[]
-  disposalTrips    DisposalTrip[]
+  fixedRoutes       FixedRoute[]
+  wasteRequests     WasteRequest[]
+  vehicleAssigneds  VehicleAssigned[]
+  routeDepartures   RouteDeparture[]
+  vehicleDepartures VehicleDeparture[]
+  disposalTrips     DisposalTrip[]
 
   @@unique([organizationId, plate], where: { deletedAt: null }, map: "vehicles_organization_id_plate_key")
   @@index([organizationId])
@@ -944,6 +945,32 @@ model FixedRouteCrewMember {
 
   @@index([fixedRouteId])
   @@map("fixed_route_crew_members")
+}
+
+enum VehicleDepartureSource {
+  VEHICULO
+  RUTA_FIJA
+}
+
+model VehicleDeparture {
+  id             String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String                 @map("organization_id")
+  vehicleId      String                 @map("vehicle_id") @db.Uuid
+  vehicle        Vehicle                @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  driverId       String                 @map("driver_id") @db.Uuid
+  driver         Drivers                @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  serviceDate    DateTime               @map("service_date") @db.Date
+  departedAt     DateTime               @map("departed_at")
+  lat            Float?                 @map("lat")
+  lng            Float?                 @map("lng")
+  checklist      Json                   @map("checklist")
+  source         VehicleDepartureSource @map("source")
+  createdAt      DateTime               @default(now()) @map("created_at")
+
+  @@unique([vehicleId, serviceDate])
+  @@index([organizationId])
+  @@index([driverId])
+  @@map("vehicle_departures")
 }
 
 model RouteDeparture {
@@ -1209,34 +1236,46 @@ enum DisposalTripStatus {
   FINALIZADO
 }
 
+enum DisposalUnloadSource {
+  CONDUCTOR
+  BASCULA
+}
+
 model DisposalTrip {
-  id                  String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId      String             @map("organization_id")
-  vehicleId           String             @map("vehicle_id") @db.Uuid
-  vehicle             Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  plate               String             @map("plate")
-  driverId            String?            @map("driver_id") @db.Uuid
-  driver              Drivers?           @relation(fields: [driverId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  serviceDate         DateTime           @map("service_date") @db.Date
-  tripNumber          Int                @map("trip_number")
-  ticketNumber        Int?               @map("ticket_number")
-  status              DisposalTripStatus @default(PENDIENTE_INGRESO) @map("status")
-  entryScaleId        String?            @map("entry_scale_id") @db.Uuid
-  entryScale          Scale?             @relation("DisposalTripEntryScale", fields: [entryScaleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  entryWeight         Decimal?           @map("entry_weight") @db.Decimal(12, 2)
-  entryAt             DateTime?          @map("entry_at")
-  entryByMemberId     String?            @map("entry_by_member_id")
-  exitScaleId         String?            @map("exit_scale_id") @db.Uuid
-  exitScale           Scale?             @relation("DisposalTripExitScale", fields: [exitScaleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  exitWeight          Decimal?           @map("exit_weight") @db.Decimal(12, 2)
-  exitAt              DateTime?          @map("exit_at")
-  exitByMemberId      String?            @map("exit_by_member_id")
-  netWeight           Decimal?           @map("net_weight") @db.Decimal(12, 2)
-  observations        String?            @map("observations")
-  servedRequestsCount Int                @default(0) @map("served_requests_count")
-  dateReviewNeeded    Boolean            @default(false) @map("date_review_needed")
-  createdAt           DateTime           @default(now()) @map("created_at")
-  updatedAt           DateTime           @updatedAt @map("updated_at")
+  id                  String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId      String                @map("organization_id")
+  vehicleId           String                @map("vehicle_id") @db.Uuid
+  vehicle             Vehicle               @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  plate               String                @map("plate")
+  driverId            String?               @map("driver_id") @db.Uuid
+  driver              Drivers?              @relation("DisposalTripDriver", fields: [driverId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  serviceDate         DateTime              @map("service_date") @db.Date
+  tripNumber          Int                   @map("trip_number")
+  ticketNumber        Int?                  @map("ticket_number")
+  status              DisposalTripStatus    @default(PENDIENTE_INGRESO) @map("status")
+  entryScaleId        String?               @map("entry_scale_id") @db.Uuid
+  entryScale          Scale?                @relation("DisposalTripEntryScale", fields: [entryScaleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  entryWeight         Decimal?              @map("entry_weight") @db.Decimal(12, 2)
+  entryAt             DateTime?             @map("entry_at")
+  entryByMemberId     String?               @map("entry_by_member_id")
+  exitScaleId         String?               @map("exit_scale_id") @db.Uuid
+  exitScale           Scale?                @relation("DisposalTripExitScale", fields: [exitScaleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  exitWeight          Decimal?              @map("exit_weight") @db.Decimal(12, 2)
+  exitAt              DateTime?             @map("exit_at")
+  exitByMemberId      String?               @map("exit_by_member_id")
+  netWeight           Decimal?              @map("net_weight") @db.Decimal(12, 2)
+  unloadedAt          DateTime?             @map("unloaded_at")
+  unloadedSource      DisposalUnloadSource? @map("unloaded_source")
+  unloadedByDriverId  String?               @map("unloaded_by_driver_id") @db.Uuid
+  unloadedByDriver    Drivers?              @relation("DisposalTripUnloadDriver", fields: [unloadedByDriverId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  unloadedByMemberId  String?               @map("unloaded_by_member_id")
+  unloadLat           Float?                @map("unload_lat")
+  unloadLng           Float?                @map("unload_lng")
+  observations        String?               @map("observations")
+  servedRequestsCount Int                   @default(0) @map("served_requests_count")
+  dateReviewNeeded    Boolean               @default(false) @map("date_review_needed")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
 
   entries DisposalTripEntry[]
 
@@ -1306,7 +1345,9 @@ model Drivers {
   fixedRoutes           FixedRoute[]
   scheduledServices     ScheduledService[]
   routeDepartures       RouteDeparture[]
-  disposalTrips         DisposalTrip[]
+  vehicleDepartures     VehicleDeparture[]
+  disposalTrips         DisposalTrip[]         @relation("DisposalTripDriver")
+  unloadedTrips         DisposalTrip[]         @relation("DisposalTripUnloadDriver")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, typeDocument, numberDocument], where: { deletedAt: null }, map: "drivers_organization_id_type_document_number_document_key")

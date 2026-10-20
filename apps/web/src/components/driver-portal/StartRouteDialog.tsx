@@ -1,22 +1,19 @@
 import { useState } from 'react';
 import type { DriverRouteDetail } from '@repo/shared';
-import { DEPARTURE_CHECKLIST_KEYS, DEPARTURE_CHECKLIST_LABELS } from '@repo/shared';
 import { CheckCircle2, Loader2, MapPin, UsersRound } from 'lucide-react';
-import { getCurrentPositionOnce, initials, useStartDriverRoute } from '../../lib/driver-portal';
+import { formatTime, getCurrentPositionOnce, initials, useStartDriverRoute } from '../../lib/driver-portal';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-
-type ChecklistKey = (typeof DEPARTURE_CHECKLIST_KEYS)[number];
-
-const EMPTY_CHECKLIST = Object.fromEntries(DEPARTURE_CHECKLIST_KEYS.map((key) => [key, false])) as Record<
-    ChecklistKey,
-    boolean
->;
-
-const CHECKED_ROW = 'border-green-300 bg-green-50 dark:border-green-900 dark:bg-green-950/60';
-const CHECKED_BOX = 'data-checked:border-green-600 data-checked:bg-green-600 dark:data-checked:bg-green-600';
+import { DepartureChecklist } from './DepartureChecklist';
+import {
+    CHECKED_BOX_CLASS as CHECKED_BOX,
+    CHECKED_ROW_CLASS as CHECKED_ROW,
+    EMPTY_DEPARTURE_CHECKLIST,
+    FULL_DEPARTURE_CHECKLIST,
+    isDepartureChecklistComplete,
+} from '../../lib/departure-checklist';
 
 export function StartRouteDialog({
     route,
@@ -38,12 +35,12 @@ export function StartRouteDialog({
 
 function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: () => void }) {
     const [crewConfirmed, setCrewConfirmed] = useState(false);
-    const [checklist, setChecklist] = useState(EMPTY_CHECKLIST);
+    const vehicleDeparture = route.vehicleDeparture;
+    const [checklist, setChecklist] = useState(vehicleDeparture ? FULL_DEPARTURE_CHECKLIST : EMPTY_DEPARTURE_CHECKLIST);
     const [locating, setLocating] = useState(false);
     const start = useStartDriverRoute(route.id);
 
-    const allChecked = DEPARTURE_CHECKLIST_KEYS.every((key) => checklist[key]);
-    const ready = crewConfirmed && allChecked;
+    const ready = crewConfirmed && (!!vehicleDeparture || isDepartureChecklistComplete(checklist));
     const busy = locating || start.isPending;
 
     async function handleStart() {
@@ -54,7 +51,7 @@ function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: (
         start.mutate(
             {
                 crewConfirmed: true,
-                checklist: { documents: true, maintenance: true, fuel: true, safetyKit: true },
+                ...(vehicleDeparture ? {} : { checklist: { documents: true, maintenance: true, fuel: true, safetyKit: true } }),
                 ...(position ? { lat: position.lat, lng: position.lng } : {}),
             },
             { onSuccess: onDone },
@@ -122,37 +119,13 @@ function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: (
                 <h3 id="start-route-checklist" className="text-sm font-semibold text-foreground">
                     Revisión antes de salir
                 </h3>
-                <ul className="flex flex-col gap-2">
-                    {DEPARTURE_CHECKLIST_KEYS.map((key) => {
-                        const checked = checklist[key];
-                        return (
-                            <li key={key}>
-                                <label
-                                    className={cn(
-                                        'flex cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-3 transition-colors',
-                                        checked && CHECKED_ROW,
-                                    )}
-                                >
-                                    <Checkbox
-                                        checked={checked}
-                                        onCheckedChange={(value) =>
-                                            setChecklist((current) => ({ ...current, [key]: value === true }))
-                                        }
-                                        className={CHECKED_BOX}
-                                    />
-                                    <span
-                                        className={cn(
-                                            'text-sm text-foreground transition-colors',
-                                            checked && 'text-green-800 line-through decoration-green-700/60 dark:text-green-300',
-                                        )}
-                                    >
-                                        {DEPARTURE_CHECKLIST_LABELS[key]}
-                                    </span>
-                                </label>
-                            </li>
-                        );
-                    })}
-                </ul>
+                {vehicleDeparture && (
+                    <p className="text-xs text-muted-foreground">
+                        Revisión hecha a las {formatTime(vehicleDeparture.departedAt)}
+                        {vehicleDeparture.source === 'VEHICULO' ? ' en Mi vehículo' : ''}.
+                    </p>
+                )}
+                <DepartureChecklist value={checklist} onChange={setChecklist} disabled={!!vehicleDeparture} />
             </section>
 
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
