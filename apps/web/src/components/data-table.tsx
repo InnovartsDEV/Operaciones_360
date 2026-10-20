@@ -211,7 +211,7 @@ function DefaultMobileCard<TData>({
                 </CardContent>
             )}
             {actionsCell && (
-                <CardFooter className="justify-end gap-1 py-2">
+                <CardFooter className="justify-start gap-1 py-2">
                     {flexRender(actionsCell.column.columnDef.cell, actionsCell.getContext())}
                 </CardFooter>
             )}
@@ -250,7 +250,6 @@ export function DataTable<TData, TV = unknown>({
     const setPagination = onControlledPaginationChange ?? setInternalPagination;
 
     const tableColumns = React.useMemo<ColumnDef<TData, TV>[]>(() => {
-        if (!enableRowSelection) return columns;
         const selectColumn: ColumnDef<TData, TV> = {
             id: 'select',
             header: ({ table }) => (

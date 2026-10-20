@@ -53,7 +53,7 @@ export function RecordCard({
                 </CardContent>
             )}
             {actions && (
-                <CardFooter className={cn('flex-wrap justify-end gap-1 py-2')}>{actions}</CardFooter>
+                <CardFooter className={cn('flex-wrap justify-start gap-1 py-2')}>{actions}</CardFooter>
             )}
         </Card>
     );

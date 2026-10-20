@@ -656,7 +656,9 @@ function WasteRequestsPage() {
                         </Alert>
                     )}
 
-                    {mapQuery.isPending && <Skeleton className="h-128 w-full" />}
+                    {mapQuery.isPending && (
+                        <Skeleton className="h-[60svh] w-full lg:h-[calc(100dvh_-_270px)] lg:min-h-96" />
+                    )}
 
                     {!mapQuery.isPending && mapPins.length === 0 && (
                         <p className="py-8 text-center text-sm text-muted-foreground">
@@ -665,7 +667,11 @@ function WasteRequestsPage() {
                     )}
 
                     {mapPins.length > 0 && (
-                        <Suspense fallback={<Skeleton className="size-full min-h-96" />}>
+                        <Suspense
+                            fallback={
+                                <Skeleton className="h-[60svh] w-full lg:h-[calc(100dvh_-_270px)] lg:min-h-96" />
+                            }
+                        >
                             <PickupRequestsMap requests={mapPins} frequencyName={pickupFrequencyName} />
                         </Suspense>
                     )}

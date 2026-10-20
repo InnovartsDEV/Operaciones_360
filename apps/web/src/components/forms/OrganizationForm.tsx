@@ -13,6 +13,12 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
+export type OrganizationTarget = {
+    id: string;
+    name: string;
+    nit?: string | null;
+};
+
 function slugify(value: string) {
     return value
         .toLowerCase()
@@ -21,12 +27,19 @@ function slugify(value: string) {
         .replace(/(^-|-$)/g, '');
 }
 
-export function OrganizationForm({ onDone }: { onDone: () => void }) {
+export function OrganizationForm({
+    organization,
+    onDone,
+}: {
+    organization?: OrganizationTarget;
+    onDone: () => void;
+}) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const router = useRouter();
-    const [name, setName] = useState('');
-    const [nit, setNit] = useState('');
+    const isEditing = !!organization;
+    const [name, setName] = useState(organization?.name ?? '');
+    const [nit, setNit] = useState(organization?.nit ?? '');
     const nitInvalid = nit.trim() !== '' && !isValidNit(nit);
 
     const createOrganization = useMutation({
@@ -50,25 +63,49 @@ export function OrganizationForm({ onDone }: { onDone: () => void }) {
         },
     });
 
-    function handleCreate(e: FormEvent) {
-        e.preventDefault();
-        createOrganization.mutate();
-    }
+    const updateOrganization = useMutation({
+        mutationFn: async () => {
+            if (!organization) throw new Error('No hay organización seleccionada.');
+            const { data, error } = await authClient.organization.update({
+                organizationId: organization.id,
+                data: { name, nit: nit.trim() },
+            });
+            if (error) throw error;
+            return data;
+        },
+        onSuccess: () => {
+            toast.success('Organización actualizada.');
+            onDone();
+        },
+    });
 
-    const createError = createOrganization.error as { message?: string } | null;
+    const mutation = isEditing ? updateOrganization : createOrganization;
+    const error = mutation.error as { message?: string } | null;
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        mutation.mutate();
+    }
 
     return (
         <>
             <DialogHeader>
-                <DialogTitle>Crear organización</DialogTitle>
-                <DialogDescription>La nueva organización quedará activa al crearla.</DialogDescription>
+                <DialogTitle>{isEditing ? 'Editar organización' : 'Crear organización'}</DialogTitle>
+                <DialogDescription>
+                    {isEditing
+                        ? 'Actualizá el nombre y el NIT de la organización.'
+                        : 'La nueva organización quedará activa al crearla.'}
+                </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="flex flex-col gap-4">
-                {createError && (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                {error && (
                     <Alert variant="destructive">
                         <AlertCircle />
                         <AlertDescription>
-                            {createError.message ?? 'No se pudo crear la organización.'}
+                            {error.message ??
+                                (isEditing
+                                    ? 'No se pudo actualizar la organización.'
+                                    : 'No se pudo crear la organización.')}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -95,9 +132,15 @@ export function OrganizationForm({ onDone }: { onDone: () => void }) {
                     </Button>
                     <Button
                         type="submit"
-                        disabled={createOrganization.isPending || !name.trim() || !isValidNit(nit) || !isOnline}
+                        disabled={mutation.isPending || !name.trim() || !isValidNit(nit) || !isOnline}
                     >
-                        {createOrganization.isPending ? 'Creando…' : 'Crear'}
+                        {mutation.isPending
+                            ? isEditing
+                                ? 'Guardando…'
+                                : 'Creando…'
+                            : isEditing
+                              ? 'Guardar'
+                              : 'Crear'}
                     </Button>
                 </div>
             </form>

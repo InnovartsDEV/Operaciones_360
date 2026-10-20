@@ -29,7 +29,6 @@ import { Separator } from '../components/ui/separator';
 import { Skeleton } from '../components/ui/skeleton';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../components/ui/table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { fadeUp } from '../lib/motion';
 import { RowActions } from '../components/row-actions';
 
@@ -393,7 +392,7 @@ function SessionsCard() {
                 )}
 
                 {!isPending && !error && !!sessions && sessions.length > 1 && (
-                    <div className="flex justify-end">
+                    <div className="flex justify-end mb-4">
                         <Button
                             variant="outline"
                             size="sm"
@@ -639,32 +638,18 @@ function SecurityPage() {
                     <h1 className="text-2xl font-semibold text-foreground">Seguridad</h1>
                 </div>
 
-                <div className="w-full max-w-2xl">
-                    <Tabs defaultValue="password">
-                        <TabsList variant="line">
-                            <TabsTrigger value="password">Contraseña</TabsTrigger>
-                            <TabsTrigger value="sessions">Sesiones activas</TabsTrigger>
-                            <TabsTrigger value="2fa">Verificación en dos pasos</TabsTrigger>
-                        </TabsList>
-
-                        <motion.div
-                            variants={fadeUp}
-                            initial="hidden"
-                            animate="visible"
-                            className="flex flex-col gap-4 pt-4"
-                        >
-                            <TabsContent value="password">
-                                <ChangePasswordCard />
-                            </TabsContent>
-                            <TabsContent value="sessions">
-                                <SessionsCard />
-                            </TabsContent>
-                            <TabsContent value="2fa">
-                                <TwoFactorCard />
-                            </TabsContent>
-                        </motion.div>
-                    </Tabs>
-                </div>
+                <motion.div
+                    variants={fadeUp}
+                    initial="hidden"
+                    animate="visible"
+                    className="grid gap-6 md:grid-cols-2"
+                >
+                    <ChangePasswordCard />
+                    <TwoFactorCard />
+                    <div className="md:col-span-2">
+                        <SessionsCard />
+                    </div>
+                </motion.div>
             </div>
         </AppLayout>
     );
