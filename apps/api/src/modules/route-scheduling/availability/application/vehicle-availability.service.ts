@@ -135,12 +135,21 @@ export class VehicleAvailabilityService {
         (!excludeRequestId || s.externalRequestId !== excludeRequestId),
     );
     const adHocExistingServices: VehicleAvailability['existingServices'] =
-      adHocServices.map((s) => ({
-        id: s.id,
-        label: s.label ?? s.id,
-        estimatedLoad: s.estimatedLoad ?? 0,
-        source: 'AD_HOC',
-      }));
+      await Promise.all(
+        adHocServices.map(async (s) => ({
+          id: s.id,
+          label:
+            s.label?.trim() ||
+            (s.clientId
+              ? await this.clientDirectory.findClientName(s.clientId)
+              : null) ||
+            s.serviceNumber ||
+            'Servicio puntual sin nombre',
+          estimatedLoad: s.estimatedLoad ?? 0,
+          source: 'AD_HOC' as const,
+          pickupTime: s.pickupTime,
+        })),
+      );
 
     const routeServices = services.filter(
       (s) => s.sourceType === 'FIXED_ROUTE',
@@ -160,9 +169,10 @@ export class VehicleAvailabilityService {
       ]);
       routeServicesWithLoad.push({
         id: service.id,
-        label: clientName ?? service.clientId ?? service.id,
+        label: clientName ?? service.serviceNumber ?? 'Cliente de ruta fija',
         estimatedLoad: avg ?? 0,
         source: 'ROUTE',
+        pickupTime: service.pickupTime,
       });
     }
 

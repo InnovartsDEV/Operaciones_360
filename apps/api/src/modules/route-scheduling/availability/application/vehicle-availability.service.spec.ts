@@ -178,7 +178,7 @@ describe('VehicleAvailabilityService', () => {
     expect(result.hasCapacity).toBe(false);
   });
 
-  it('falls back to the loose clientId string when the client directory has no name', async () => {
+  it('shows a readable label instead of the clientId when the client directory has no name', async () => {
     const service = makeService({
       getMaxCapacity: jest.fn().mockResolvedValue(null),
       findByVehicleAndDate: jest.fn().mockResolvedValue([
@@ -202,7 +202,7 @@ describe('VehicleAvailabilityService', () => {
 
     expect(result.existingServices[0]).toEqual({
       id: 'ss-1',
-      label: 'client-unknown',
+      label: 'Cliente de ruta fija',
       estimatedLoad: 0,
       source: 'ROUTE',
     });

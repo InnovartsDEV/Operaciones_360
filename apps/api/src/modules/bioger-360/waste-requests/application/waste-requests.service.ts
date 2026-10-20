@@ -30,6 +30,7 @@ import {
   type WasteRequestDisplayStatus,
   type PortalClientProfile,
   type VehicleAvailability,
+  type VehicleAvailabilitySummary,
   type WasteRequestPrecheckResult,
   type WasteRequestReportsSummary,
   type WasteTypeCatalog,
@@ -1097,6 +1098,48 @@ export class WasteRequestsService {
     });
 
     return { wasteRequest: updated, notification };
+  }
+
+  async listVehicleAvailability(
+    id: string,
+    organizationId: string,
+    date: string,
+    pickupTime?: string,
+  ): Promise<VehicleAvailabilitySummary[]> {
+    const wasteRequest = await this.findOne(id, organizationId);
+    const vehicles = await this.prisma.vehicle.findMany({
+      where: { organizationId, isActive: true, deletedAt: null },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return Promise.all(
+      vehicles.map(async (vehicle) => {
+        const availability =
+          await this.vehicleAvailabilityService.checkAvailability({
+            organizationId,
+            vehicleId: vehicle.id,
+            date,
+            estimatedNewLoad: await this.resolveEstimatedLoad(
+              organizationId,
+              wasteRequest,
+              vehicle.id,
+            ),
+            excludeRequestId: id,
+            pickupTime,
+          });
+        return {
+          vehicleId: availability.vehicleId,
+          maxCapacity: availability.maxCapacity,
+          maxCapacityUnit: availability.maxCapacityUnit,
+          scheduledLoad: availability.scheduledLoad,
+          estimatedNewLoad: availability.estimatedNewLoad,
+          remainingCapacity: availability.remainingCapacity,
+          hasCapacity: availability.hasCapacity,
+          servicesCount: availability.existingServices.length,
+          timeConflict: availability.timeConflict,
+        };
+      }),
+    );
   }
 
   async checkVehicleAvailability(

@@ -40,6 +40,7 @@ import {
   UpdateWasteRequestStatusDto,
   WasteRequestPrecheckDto,
 } from './dto/create-waste-request.dto';
+import { VehiclesAvailabilityQueryDto } from './dto/vehicles-availability-query.dto';
 
 @RequireActiveOrg()
 @Controller('waste-requests')
@@ -297,6 +298,21 @@ export class WasteRequestsController {
         session.user.id,
       );
     return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Get(':id/vehicles-availability')
+  listVehicleAvailability(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Query() query: VehiclesAvailabilityQueryDto,
+  ) {
+    return this.wasteRequestsService.listVehicleAvailability(
+      id,
+      session.session.activeOrganizationId!,
+      query.date,
+      query.pickupTime,
+    );
   }
 
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
