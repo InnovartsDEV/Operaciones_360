@@ -18,6 +18,29 @@ const STATUS_DOT_CLASS: Record<DisposalTripStatus, string> = {
     FINALIZADO: 'bg-emerald-500',
 };
 
+export function UnloadPendingBadge({
+    status,
+    unloadedAt,
+    className,
+}: {
+    status: DisposalTripStatus;
+    unloadedAt: string | null;
+    className?: string;
+}) {
+    if (status !== 'EN_PLANTA' || unloadedAt) return null;
+    return (
+        <Badge
+            variant="outline"
+            className={cn(
+                'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300',
+                className,
+            )}
+        >
+            Esperando descarga
+        </Badge>
+    );
+}
+
 export function DisposalTripStatusBadge({ status, className }: { status: DisposalTripStatus; className?: string }) {
     return (
         <Badge variant="outline" className={cn(STATUS_BADGE_CLASS[status], className)}>

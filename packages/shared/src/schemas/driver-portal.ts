@@ -58,3 +58,9 @@ export const startRouteSchema = z.object({
     lng: z.number().min(-180).max(180).nullable().optional(),
 });
 export type StartRoute = z.infer<typeof startRouteSchema>;
+
+export const driverConfirmUnloadSchema = z.object({
+    lat: z.number().min(-90).max(90).nullable().optional(),
+    lng: z.number().min(-180).max(180).nullable().optional(),
+});
+export type DriverConfirmUnload = z.infer<typeof driverConfirmUnloadSchema>;

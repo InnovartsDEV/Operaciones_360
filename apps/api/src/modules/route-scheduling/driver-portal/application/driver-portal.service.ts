@@ -1,6 +1,7 @@
 import { unlink } from 'fs/promises';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -30,6 +31,7 @@ import type {
   DriverWasteType,
   ScheduledServiceStatus,
   StartRoute,
+  DriverConfirmUnload,
 } from '@repo/shared';
 import {
   DRIVER_COLLECTION_PHOTO_MAX_COUNT,
@@ -127,6 +129,7 @@ const DISPOSAL_TRIP_SELECT = {
   status: true,
   entryAt: true,
   exitAt: true,
+  unloadedAt: true,
   vehicleId: true,
   entries: { select: { disposalSiteId: true, wasteTypeId: true } },
 } as const;
@@ -137,6 +140,7 @@ type DisposalTripRow = {
   status: DriverDisposalTrip['status'];
   entryAt: Date | null;
   exitAt: Date | null;
+  unloadedAt: Date | null;
   vehicleId: string;
   entries: { disposalSiteId: string | null; wasteTypeId: string }[];
 };
@@ -148,6 +152,7 @@ function toDriverDisposalTrip(row: DisposalTripRow): DriverDisposalTrip {
     status: row.status,
     entryAt: row.entryAt ? row.entryAt.toISOString() : null,
     exitAt: row.exitAt ? row.exitAt.toISOString() : null,
+    unloadedAt: row.unloadedAt ? row.unloadedAt.toISOString() : null,
   };
 }
 
@@ -335,7 +340,10 @@ export class DriverPortalService {
         .filter((id): id is string => id !== null),
     );
     const vehicleIds = distinct(activeRoutes.map((r) => r.vehicleId));
-    const [zones, vehicles, departures] = await Promise.all([
+    const todayStopIds = activeRoutes
+      .filter((route) => routeRunsOnDate(route, today))
+      .flatMap((route) => route.stops.map((stop) => stop.id));
+    const [zones, vehicles, departures, exclusions] = await Promise.all([
       this.prisma.zone.findMany({
         where: { id: { in: zoneIds } },
         select: { id: true, name: true },
@@ -348,22 +356,39 @@ export class DriverPortalService {
         activeRoutes.map((r) => r.id),
         today,
       ),
+      todayStopIds.length > 0
+        ? this.prisma.routeExclusion.findMany({
+            where: { fixedRouteStopId: { in: todayStopIds }, date: today },
+            select: { fixedRouteStopId: true },
+          })
+        : Promise.resolve([]),
     ]);
+    const excludedStopIds = new Set(
+      exclusions.map((exclusion) => exclusion.fixedRouteStopId),
+    );
     const zoneById = new Map(zones.map((z) => [z.id, z]));
     const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
     const departedRouteIds = new Set(departures.map((d) => d.fixedRouteId));
 
     return activeRoutes
-      .map((route) => ({
-        id: route.id,
-        name: route.name,
-        weekdays: route.weekdays,
-        zone: route.zoneId ? (zoneById.get(route.zoneId) ?? null) : null,
-        vehiclePlate: vehicleById.get(route.vehicleId)?.plate ?? null,
-        stopCount: route.stops.length,
-        runsToday: routeRunsOnDate(route, today),
-        startedToday: departedRouteIds.has(route.id),
-      }))
+      .map((route) => {
+        const scheduledToday = routeRunsOnDate(route, today);
+        const rescheduledToday =
+          scheduledToday &&
+          route.stops.length > 0 &&
+          route.stops.every((stop) => excludedStopIds.has(stop.id));
+        return {
+          id: route.id,
+          name: route.name,
+          weekdays: route.weekdays,
+          zone: route.zoneId ? (zoneById.get(route.zoneId) ?? null) : null,
+          vehiclePlate: vehicleById.get(route.vehicleId)?.plate ?? null,
+          stopCount: route.stops.length,
+          runsToday: scheduledToday && !rescheduledToday,
+          rescheduledToday,
+          startedToday: departedRouteIds.has(route.id),
+        };
+      })
       .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
   }
 
@@ -380,41 +405,68 @@ export class DriverPortalService {
       context.driver.organizationId,
       today,
     );
-    const [zone, vehicle, disposalSite, todayServices, located, departures] =
-      await Promise.all([
-        route.zoneId
-          ? this.prisma.zone.findFirst({
-              where: { id: route.zoneId, deletedAt: null },
-              select: { id: true, name: true },
-            })
-          : Promise.resolve(null),
-        this.prisma.vehicle.findUnique({
-          where: { id: route.vehicleId },
-          select: { plate: true },
-        }),
-        route.disposalSiteId
-          ? this.prisma.disposalSite.findFirst({
-              where: { id: route.disposalSiteId, deletedAt: null },
-              select: {
-                id: true,
-                name: true,
-                address: true,
-                schedule: true,
-                lat: true,
-                lng: true,
-              },
-            })
-          : Promise.resolve(null),
-        this.scheduledServiceRepository.findForDriverOnDate(
-          context.scope,
-          today,
-        ),
-        this.plannedRouteService.locateRouteStops(
-          context.driver.organizationId,
-          route,
-        ),
-        this.routeDepartures.findForRoutesOnDate([route.id], today),
-      ]);
+    const [
+      zone,
+      vehicle,
+      disposalSite,
+      todayServices,
+      located,
+      departures,
+      exclusions,
+    ] = await Promise.all([
+      route.zoneId
+        ? this.prisma.zone.findFirst({
+            where: { id: route.zoneId, deletedAt: null },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve(null),
+      this.prisma.vehicle.findUnique({
+        where: { id: route.vehicleId },
+        select: { plate: true },
+      }),
+      route.disposalSiteId
+        ? this.prisma.disposalSite.findFirst({
+            where: { id: route.disposalSiteId, deletedAt: null },
+            select: {
+              id: true,
+              name: true,
+              address: true,
+              schedule: true,
+              lat: true,
+              lng: true,
+            },
+          })
+        : Promise.resolve(null),
+      this.scheduledServiceRepository.findForDriverOnDate(context.scope, today),
+      this.plannedRouteService.locateRouteStops(
+        context.driver.organizationId,
+        route,
+      ),
+      this.routeDepartures.findForRoutesOnDate([route.id], today),
+      this.prisma.routeExclusion.findMany({
+        where: {
+          fixedRouteStopId: { in: route.stops.map((stop) => stop.id) },
+          date: today,
+        },
+        select: {
+          fixedRouteStopId: true,
+          reason: true,
+          rescheduledService: { select: { serviceDate: true } },
+        },
+      }),
+    ]);
+
+    const exclusionByStopId = new Map(
+      exclusions.map((exclusion) => [
+        exclusion.fixedRouteStopId,
+        {
+          rescheduledTo: exclusion.rescheduledService
+            ? toIsoDate(exclusion.rescheduledService.serviceDate)
+            : null,
+          reason: exclusion.reason,
+        },
+      ]),
+    );
 
     const todayByStopId = new Map(
       todayServices
@@ -447,6 +499,9 @@ export class DriverPortalService {
           todayCompletedAt: todayService?.completedAt
             ? todayService.completedAt.toISOString()
             : null,
+          todayExclusion: todayService
+            ? null
+            : (exclusionByStopId.get(stop.id) ?? null),
         };
       });
 
@@ -703,6 +758,36 @@ export class DriverPortalService {
       trip: toDriverDisposalTrip(trip),
       pendingServiceCount: 0,
     };
+  }
+
+  async confirmUnload(
+    userId: string,
+    tripId: string,
+    input: DriverConfirmUnload,
+  ): Promise<DriverDisposal> {
+    const { driver, scope } = await this.resolveContext(userId);
+    const disposalTrips = this.disposalTrips;
+    const trip = disposalTrips
+      ? await disposalTrips.findTripById(driver.organizationId, tripId)
+      : null;
+    if (!disposalTrips || !trip || !scope.vehicleIds.includes(trip.vehicleId)) {
+      throw new NotFoundException('Viaje no encontrado.');
+    }
+    if (trip.status !== 'EN_PLANTA') {
+      throw new ConflictException(
+        'Solo puedes confirmar la descarga de un viaje en planta.',
+      );
+    }
+    await disposalTrips.confirmUnload({
+      trip,
+      source: 'CONDUCTOR',
+      driverId: driver.id,
+      memberId: null,
+      actorUserId: userId,
+      lat: input.lat ?? null,
+      lng: input.lng ?? null,
+    });
+    return this.getDisposal(userId);
   }
 
   private async buildDisposalCells(

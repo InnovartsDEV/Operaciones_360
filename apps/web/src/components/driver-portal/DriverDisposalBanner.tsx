@@ -1,9 +1,20 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import type { DriverDisposal, DriverDisposalCell, DriverDisposalSite } from '@repo/shared';
-import { CheckCircle2, Clock, Factory, MapPin, Recycle, Scale } from 'lucide-react';
+import { CheckCircle2, Clock, Factory, Loader2, MapPin, PackageCheck, Recycle, Scale } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
-import { formatTime } from '../../lib/driver-portal';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '../ui/alert-dialog';
+import { formatTime, useConfirmDriverUnload } from '../../lib/driver-portal';
 import { DisposalTripStatusBadge } from '../disposal-trip-status-badge';
 
 const DriverDisposalCellMap = lazy(() =>
@@ -35,6 +46,7 @@ function detail(disposal: ActiveDisposal) {
     const plate = disposal.vehicle?.plate;
     if (disposal.status === 'EN_PLANTA') {
         const entry = disposal.trip?.entryAt ? ` a las ${formatTime(disposal.trip.entryAt)}` : '';
+        if (disposal.trip?.unloadedAt) return `Ingreso a báscula registrado${entry}.`;
         return `Ingreso a báscula registrado${entry}. Descarga y pasa por la báscula de salida.`;
     }
     if (disposal.status === 'FINALIZADO') {
@@ -100,6 +112,53 @@ function DisposalCellList({ cells }: { cells: DriverDisposalCell[] }) {
     );
 }
 
+function UnloadConfirmation({ tripId, unloadedAt }: { tripId: string; unloadedAt: string | null }) {
+    const [confirming, setConfirming] = useState(false);
+    const confirm = useConfirmDriverUnload();
+
+    if (unloadedAt) {
+        return (
+            <p className="flex items-start gap-2 rounded-lg border border-green-300 bg-green-50 px-3 py-2.5 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/60 dark:text-green-300">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                Descarga confirmada a las {formatTime(unloadedAt)}. Pasa por la báscula de salida.
+            </p>
+        );
+    }
+
+    return (
+        <>
+            <Button
+                type="button"
+                className="h-11 w-full sm:w-fit"
+                disabled={confirm.isPending}
+                onClick={() => setConfirming(true)}
+            >
+                {confirm.isPending ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                ) : (
+                    <PackageCheck aria-hidden="true" />
+                )}
+                {confirm.isPending ? 'Confirmando…' : 'Confirmar descarga en celda'}
+            </Button>
+            <AlertDialog open={confirming} onOpenChange={(open) => !open && setConfirming(false)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Confirmas la descarga?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            ¿Ya descargaste todo el residuo en las celdas indicadas? Después de confirmar, pasa por la
+                            báscula de salida.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => confirm.mutate(tripId)}>Sí, confirmar</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
+    );
+}
+
 const ICON = {
     GO_TO_DISPOSAL: Factory,
     EN_PLANTA: Scale,
@@ -146,6 +205,10 @@ export function DriverDisposalBanner({ disposal }: { disposal: ActiveDisposal })
 
             {disposal.status === 'EN_PLANTA' && disposal.cells.length > 0 && (
                 <DisposalCellList cells={disposal.cells} />
+            )}
+
+            {disposal.status === 'EN_PLANTA' && disposal.trip && (
+                <UnloadConfirmation tripId={disposal.trip.id} unloadedAt={disposal.trip.unloadedAt} />
             )}
 
             {going && disposal.sites.length > 0 && (

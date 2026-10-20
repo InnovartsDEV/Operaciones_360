@@ -2,6 +2,7 @@ import type { CodeNameRef } from '@repo/shared';
 import type {
   DisposalTrip,
   DisposalTripStatus,
+  DisposalUnloadSource,
 } from '../entities/disposal-trip.entity';
 
 export const DISPOSAL_TRIP_REPOSITORY = Symbol('DISPOSAL_TRIP_REPOSITORY');
@@ -84,6 +85,17 @@ export interface RegisterTripExitInput {
   dateReviewNeeded: boolean;
   memberId: string | null;
   observations: string | null;
+}
+
+export interface ConfirmTripUnloadInput {
+  tripId: string;
+  organizationId: string;
+  unloadedAt: Date;
+  source: DisposalUnloadSource;
+  driverId: string | null;
+  memberId: string | null;
+  lat: number | null;
+  lng: number | null;
 }
 
 export interface DisposalTripListFilter {
@@ -175,5 +187,6 @@ export interface DisposalTripRepositoryPort {
   ): Promise<Record<string, string>>;
   registerEntry(input: RegisterTripEntryInput): Promise<DisposalTrip>;
   registerExit(input: RegisterTripExitInput): Promise<DisposalTrip>;
+  confirmUnload(input: ConfirmTripUnloadInput): Promise<DisposalTrip | null>;
   ensureTicketNumber(organizationId: string, tripId: string): Promise<number>;
 }

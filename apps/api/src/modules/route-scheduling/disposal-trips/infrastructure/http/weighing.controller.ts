@@ -203,6 +203,16 @@ export class WeighingController {
   }
 
   @MemberHasPermission({ permissions: { weighing: ['registerExit'] } })
+  @Post('trips/:id/unload')
+  confirmUnload(@Session() session: UserSession, @Param('id') id: string) {
+    return this.disposalTripsService.confirmUnloadByScale(
+      session.session.activeOrganizationId!,
+      id,
+      session.user.id,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['registerExit'] } })
   @Post('trips/:id/exit')
   registerExit(
     @Session() session: UserSession,

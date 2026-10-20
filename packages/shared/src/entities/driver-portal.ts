@@ -86,6 +86,7 @@ export type DriverRouteSummary = {
     vehiclePlate: string | null;
     stopCount: number;
     runsToday: boolean;
+    rescheduledToday: boolean;
     startedToday: boolean;
 };
 
@@ -101,6 +102,12 @@ export type DriverRouteStopDetail = {
     todayStatus: ScheduledServiceStatus | null;
     todayScheduledServiceId: string | null;
     todayCompletedAt: string | null;
+    todayExclusion: DriverRouteStopExclusion | null;
+};
+
+export type DriverRouteStopExclusion = {
+    rescheduledTo: string | null;
+    reason: string | null;
 };
 
 export type DriverRouteDetail = {
@@ -192,6 +199,7 @@ export type DriverDisposalTrip = {
     status: DisposalTripStatus;
     entryAt: string | null;
     exitAt: string | null;
+    unloadedAt: string | null;
 };
 
 export type DriverDisposalCellWasteType = {

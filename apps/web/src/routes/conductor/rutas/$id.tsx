@@ -1,11 +1,12 @@
 import { Suspense, lazy, useState, type ReactNode } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { DriverRouteDetail } from '@repo/shared';
+import type { DriverRouteDetail, DriverRouteStopExclusion } from '@repo/shared';
 import { AlertCircle, ChevronLeft, MapPin, MapPinOff, Play, Truck } from 'lucide-react';
 import { driverRouteQueryOptions, formatTime } from '../../../lib/driver-portal';
 import { ApiError } from '../../../lib/api-client';
 import { Alert, AlertDescription } from '../../../components/ui/alert';
+import { Badge } from '../../../components/ui/badge';
 import { ServiceStatusBadge } from '../../../components/driver-portal/ServiceStatus';
 import { DriverDestinationCard } from '../../../components/driver-portal/DriverDestinationCard';
 import { StartRouteDialog } from '../../../components/driver-portal/StartRouteDialog';
@@ -34,6 +35,20 @@ function StopRow({ serviceId, children }: { serviceId: string | null; children: 
             {children}
         </Link>
     );
+}
+
+function formatShortDate(isoDate: string) {
+    const [year, month, day] = isoDate.slice(0, 10).split('-');
+    return `${day}/${month}/${year}`;
+}
+
+function exclusionBadge(exclusion: DriverRouteStopExclusion) {
+    return exclusion.rescheduledTo || /^reprogramad/i.test(exclusion.reason ?? '') ? 'Reprogramada' : 'Sin servicio hoy';
+}
+
+function exclusionDetail(exclusion: DriverRouteStopExclusion) {
+    if (exclusion.rescheduledTo) return `Reprogramada al ${formatShortDate(exclusion.rescheduledTo)}`;
+    return exclusion.reason;
 }
 
 function canStartToday(route: DriverRouteDetail) {
@@ -163,7 +178,20 @@ function DriverRouteDetailPage() {
                                                           ? 'Ubicación estimada'
                                                           : 'Ubicación registrada')}
                                             </p>
+                                            {stop.todayExclusion && exclusionDetail(stop.todayExclusion) && (
+                                                <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                                                    {exclusionDetail(stop.todayExclusion)}
+                                                </p>
+                                            )}
                                         </div>
+                                        {stop.todayExclusion && (
+                                            <Badge
+                                                variant="outline"
+                                                className="shrink-0 border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+                                            >
+                                                {exclusionBadge(stop.todayExclusion)}
+                                            </Badge>
+                                        )}
                                         {stop.todayStatus && stop.todayStatus !== 'CANCELADO' && (
                                             <ServiceStatusBadge status={stop.todayStatus} />
                                         )}

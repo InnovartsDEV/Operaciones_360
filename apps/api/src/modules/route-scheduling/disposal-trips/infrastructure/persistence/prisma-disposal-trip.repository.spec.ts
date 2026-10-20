@@ -593,7 +593,12 @@ describe('PrismaDisposalTripRepository', () => {
       ).rejects.toBeInstanceOf(DisposalTripConflictError);
       expect(disposalTrip.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'trip-1', organizationId: 'org-1', status: 'EN_PLANTA' },
+          where: {
+            id: 'trip-1',
+            organizationId: 'org-1',
+            status: 'EN_PLANTA',
+            unloadedAt: { not: null },
+          },
           data: containing({
             status: 'FINALIZADO',
             netWeight: 4000,

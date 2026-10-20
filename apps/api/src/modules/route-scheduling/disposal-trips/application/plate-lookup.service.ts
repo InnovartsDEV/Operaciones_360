@@ -180,6 +180,8 @@ export class PlateLookupService {
       ticketNumber: trip.ticketNumber,
       serviceDate: toIsoDate(trip.serviceDate),
       driverName,
+      unloadedAt: trip.unloadedAt ? trip.unloadedAt.toISOString() : null,
+      unloadedSource: trip.unloadedSource,
     };
   }
 

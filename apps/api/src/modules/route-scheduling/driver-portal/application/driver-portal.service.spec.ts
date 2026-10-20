@@ -254,6 +254,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
       findMany: jest.fn(findCatalogParameters),
     },
     zone: { findMany: jest.fn().mockResolvedValue([]) },
+    routeExclusion: { findMany: jest.fn().mockResolvedValue([]) },
     vehicle: {
       findMany: jest.fn().mockResolvedValue([{ id: 'v-1', plate: 'ABC123' }]),
       findUnique: jest.fn().mockResolvedValue({
@@ -1123,6 +1124,7 @@ describe('DriverPortalService.getDisposal', () => {
         status: 'PENDIENTE_INGRESO',
         entryAt: null,
         exitAt: null,
+        unloadedAt: null,
       },
       pendingServiceCount: 2,
     });

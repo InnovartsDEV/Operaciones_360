@@ -10,7 +10,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE,
+  DISPOSAL_UNLOAD_PENDING_MESSAGE,
   HAZARDOUS_MANIFEST_MESSAGE,
+  type DisposalUnloadSource,
   type CodeNameRef,
   normalizePlate,
   type DisposalTrip as DisposalTripView,
@@ -122,6 +125,8 @@ export function toDisposalTripView(
     exitAt: trip.exitAt ? trip.exitAt.toISOString() : null,
     exitByMemberId: trip.exitByMemberId,
     netWeight: trip.netWeight,
+    unloadedAt: trip.unloadedAt ? trip.unloadedAt.toISOString() : null,
+    unloadedSource: trip.unloadedSource,
     observations: trip.observations,
     servedRequestsCount: trip.servedRequestsCount,
     dateReviewNeeded: trip.dateReviewNeeded,
@@ -537,6 +542,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         'Solo se puede registrar la salida de un viaje que está en planta.',
       );
     }
+    if (!trip.unloadedAt) {
+      throw new ConflictException(DISPOSAL_UNLOAD_PENDING_MESSAGE);
+    }
     const scale = await this.resolveScale(
       organizationId,
       input.scaleId,
@@ -605,6 +613,91 @@ export class DisposalTripsService implements OnApplicationBootstrap {
 
     const [view] = await this.toViews(organizationId, [updated]);
     return view;
+  }
+
+  async confirmUnloadByScale(
+    organizationId: string,
+    tripId: string,
+    actorUserId: string,
+  ): Promise<DisposalTripView> {
+    const trip = await this.findTrip(organizationId, tripId);
+    if (trip.status !== 'EN_PLANTA') {
+      throw new ConflictException(
+        'Solo se puede confirmar la descarga de un viaje en planta.',
+      );
+    }
+    const memberId = await this.disposalTrips.findMemberId(
+      organizationId,
+      actorUserId,
+    );
+    const updated = await this.confirmUnload({
+      trip,
+      source: 'BASCULA',
+      driverId: null,
+      memberId,
+      actorUserId,
+      lat: null,
+      lng: null,
+    });
+    const [view] = await this.toViews(organizationId, [updated]);
+    return view;
+  }
+
+  async confirmUnload(input: {
+    trip: DisposalTrip;
+    source: DisposalUnloadSource;
+    driverId: string | null;
+    memberId: string | null;
+    actorUserId: string;
+    lat: number | null;
+    lng: number | null;
+  }): Promise<DisposalTrip> {
+    const { trip } = input;
+    if (trip.unloadedAt) {
+      throw new ConflictException(DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE);
+    }
+    const unloadedAt = new Date();
+    const updated = await this.disposalTrips.confirmUnload({
+      tripId: trip.id,
+      organizationId: trip.organizationId,
+      unloadedAt,
+      source: input.source,
+      driverId: input.driverId,
+      memberId: input.memberId,
+      lat: input.lat,
+      lng: input.lng,
+    });
+    if (!updated) {
+      throw new ConflictException(DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE);
+    }
+    await this.auditLogService.record({
+      action: 'disposalTrip.unloadConfirmed',
+      entityType: 'DisposalTrip',
+      entityId: trip.id,
+      organizationId: trip.organizationId,
+      actorUserId: input.actorUserId,
+      requestId: null,
+      ipAddress: null,
+      userAgent: null,
+      metadata: {
+        body: {
+          plate: trip.plate,
+          source: input.source,
+          unloadedAt: unloadedAt.toISOString(),
+          ...(input.lat !== null && input.lng !== null
+            ? { lat: input.lat, lng: input.lng }
+            : {}),
+        },
+      },
+    });
+    return updated;
+  }
+
+  findTripById(
+    organizationId: string,
+    tripId: string,
+  ): Promise<DisposalTrip | null> {
+    return this.disposalTrips.findById(organizationId, tripId);
   }
 
   private async findTrip(

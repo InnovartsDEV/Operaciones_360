@@ -191,6 +191,27 @@ export function useStartDriverRoute(routeId: string) {
     });
 }
 
+export function useConfirmDriverUnload() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (tripId: string) => {
+            const position = await getCurrentPositionOnce();
+            return apiClient.post<DriverDisposal>(
+                `/api/driver-portal/disposal/${tripId}/unload`,
+                position ? { lat: position.lat, lng: position.lng } : {},
+            );
+        },
+        onSuccess: async () => {
+            toast.success('Descarga confirmada.', { description: 'Pasa por la báscula de salida.' });
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+        onError: async (err) => {
+            toast.error((err as ApiError).message ?? 'No se pudo confirmar la descarga.');
+            await queryClient.invalidateQueries({ queryKey: driverPortalKeys.all });
+        },
+    });
+}
+
 export type DriverNextAction = { label: string; action: 'advance' | 'collect' | 'none' | 'start-route' };
 
 export const NEXT_ACTION: Record<ServiceStatus, { label: string; action: 'advance' | 'collect' | 'none' }> = {

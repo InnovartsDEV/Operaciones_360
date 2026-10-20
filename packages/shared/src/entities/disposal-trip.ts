@@ -4,6 +4,12 @@ import type { CodeNameRef } from './treatment';
 export const DISPOSAL_TRIP_STATUSES = ['PENDIENTE_INGRESO', 'EN_PLANTA', 'FINALIZADO'] as const;
 export type DisposalTripStatus = (typeof DISPOSAL_TRIP_STATUSES)[number];
 
+export const DISPOSAL_UNLOAD_SOURCES = ['CONDUCTOR', 'BASCULA'] as const;
+export type DisposalUnloadSource = (typeof DISPOSAL_UNLOAD_SOURCES)[number];
+
+export const DISPOSAL_UNLOAD_PENDING_MESSAGE = 'El conductor aún no confirma la descarga en celda.';
+export const DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE = 'La descarga de este viaje ya fue confirmada.';
+
 export const DISPOSAL_TRIP_OPEN_STATUSES: readonly DisposalTripStatus[] = ['PENDIENTE_INGRESO', 'EN_PLANTA'];
 
 export const DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE = 'ORIGEN_RESIDUO';
@@ -65,6 +71,8 @@ export type DisposalTrip = {
     exitAt: string | null;
     exitByMemberId: string | null;
     netWeight: number | null;
+    unloadedAt: string | null;
+    unloadedSource: DisposalUnloadSource | null;
     observations: string | null;
     servedRequestsCount: number;
     dateReviewNeeded: boolean;
@@ -140,6 +148,8 @@ export type PlateLookupOpenTrip = {
     ticketNumber: number | null;
     serviceDate: string;
     driverName: string | null;
+    unloadedAt: string | null;
+    unloadedSource: DisposalUnloadSource | null;
 };
 
 export type PlatePendingService = WeighingTripService & { origin: PlateServiceOrigin };

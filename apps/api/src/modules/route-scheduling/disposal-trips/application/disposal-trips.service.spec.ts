@@ -103,6 +103,10 @@ function makeTrip(overrides: Partial<DisposalTrip> = {}): DisposalTrip {
     exitAt: null,
     exitByMemberId: null,
     netWeight: null,
+    unloadedAt: null,
+    unloadedSource: null,
+    unloadedByDriverId: null,
+    unloadedByMemberId: null,
     observations: null,
     servedRequestsCount: 0,
     dateReviewNeeded: false,
@@ -946,6 +950,8 @@ describe('DisposalTripsService', () => {
         entryScaleId: SCALE,
         entryWeight: 12000.5,
         entryAt: new Date('2026-09-28T14:00:00.000Z'),
+        unloadedAt: new Date('2026-09-28T14:30:00.000Z'),
+        unloadedSource: 'CONDUCTOR',
         entries: [
           {
             id: 'entry-1',
