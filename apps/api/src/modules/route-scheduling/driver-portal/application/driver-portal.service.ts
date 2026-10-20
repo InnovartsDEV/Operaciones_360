@@ -11,6 +11,7 @@ import type {
   DriverAdvanceService,
   DriverHistoryPage,
   DriverDisposal,
+  DriverDisposalCell,
   DriverDisposalSite,
   DriverDisposalTrip,
   DriverDisposalVehicle,
@@ -127,7 +128,7 @@ const DISPOSAL_TRIP_SELECT = {
   entryAt: true,
   exitAt: true,
   vehicleId: true,
-  entries: { select: { disposalSiteId: true } },
+  entries: { select: { disposalSiteId: true, wasteTypeId: true } },
 } as const;
 
 type DisposalTripRow = {
@@ -137,7 +138,7 @@ type DisposalTripRow = {
   entryAt: Date | null;
   exitAt: Date | null;
   vehicleId: string;
-  entries: { disposalSiteId: string | null }[];
+  entries: { disposalSiteId: string | null; wasteTypeId: string }[];
 };
 
 function toDriverDisposalTrip(row: DisposalTripRow): DriverDisposalTrip {
@@ -660,6 +661,7 @@ export class DriverPortalService {
       return {
         status: 'GO_TO_DISPOSAL',
         sites,
+        cells: [],
         vehicle,
         trip: trip ? toDriverDisposalTrip(trip) : null,
         pendingServiceCount: pending.length,
@@ -689,13 +691,43 @@ export class DriverPortalService {
       this.findDisposalVehicle(organizationId, trip.vehicleId),
       this.findDisposalSites(organizationId, tripSiteIds),
     ]);
+    const cells =
+      trip.status === 'EN_PLANTA'
+        ? await this.buildDisposalCells(organizationId, sites, trip.entries)
+        : [];
     return {
       status: trip.status,
       sites,
+      cells,
       vehicle,
       trip: toDriverDisposalTrip(trip),
       pendingServiceCount: 0,
     };
+  }
+
+  private async buildDisposalCells(
+    organizationId: string,
+    sites: DriverDisposalSite[],
+    entries: DisposalTripRow['entries'],
+  ): Promise<DriverDisposalCell[]> {
+    if (sites.length === 0) return [];
+    const names = await this.parameterNames(
+      organizationId,
+      entries.map((entry) => entry.wasteTypeId),
+    );
+    return sites.map((site) => {
+      const wasteTypes = distinct(
+        entries
+          .filter((entry) => entry.disposalSiteId === site.id)
+          .map((entry) => entry.wasteTypeId),
+      )
+        .flatMap((id) => {
+          const name = names.get(id);
+          return name ? [{ id, name }] : [];
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return { ...site, wasteTypes };
+    });
   }
 
   private findDisposalVehicle(

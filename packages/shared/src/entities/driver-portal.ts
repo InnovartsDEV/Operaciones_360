@@ -194,6 +194,15 @@ export type DriverDisposalTrip = {
     exitAt: string | null;
 };
 
+export type DriverDisposalCellWasteType = {
+    id: string;
+    name: string;
+};
+
+export type DriverDisposalCell = DriverDisposalSite & {
+    wasteTypes: DriverDisposalCellWasteType[];
+};
+
 export type DriverDisposalStatus = 'GO_TO_DISPOSAL' | 'EN_PLANTA' | 'FINALIZADO';
 
 export type DriverDisposal =
@@ -201,6 +210,7 @@ export type DriverDisposal =
     | {
           status: DriverDisposalStatus;
           sites: DriverDisposalSite[];
+          cells: DriverDisposalCell[];
           vehicle: DriverDisposalVehicle | null;
           trip: DriverDisposalTrip | null;
           pendingServiceCount: number;

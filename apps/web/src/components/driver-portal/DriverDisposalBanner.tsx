@@ -1,8 +1,14 @@
-import type { DriverDisposal, DriverDisposalSite } from '@repo/shared';
-import { CheckCircle2, Clock, Factory, MapPin, Scale } from 'lucide-react';
+import { Suspense, lazy } from 'react';
+import type { DriverDisposal, DriverDisposalCell, DriverDisposalSite } from '@repo/shared';
+import { CheckCircle2, Clock, Factory, MapPin, Recycle, Scale } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { Skeleton } from '../ui/skeleton';
 import { formatTime } from '../../lib/driver-portal';
 import { DisposalTripStatusBadge } from '../disposal-trip-status-badge';
+
+const DriverDisposalCellMap = lazy(() =>
+    import('./DriverDisposalCellMap').then((m) => ({ default: m.DriverDisposalCellMap })),
+);
 
 type ActiveDisposal = Exclude<DriverDisposal, { status: 'NONE' }>;
 
@@ -14,7 +20,11 @@ function joinSiteNames(sites: DriverDisposalSite[]) {
 
 function headline(disposal: ActiveDisposal) {
     const site = disposal.sites[0]?.name;
-    if (disposal.status === 'EN_PLANTA') return site ? `En planta: ${site}` : 'Vehículo en planta';
+    if (disposal.status === 'EN_PLANTA') {
+        if (disposal.cells.length === 1) return `Dirígete a la celda ${disposal.cells[0].name}`;
+        if (disposal.cells.length > 1) return `Descarga en ${disposal.cells.length} celdas`;
+        return site ? `En planta: ${site}` : 'Vehículo en planta';
+    }
     if (disposal.status === 'FINALIZADO') return site ? `Descarga finalizada en ${site}` : 'Descarga finalizada';
     return disposal.sites.length > 0
         ? `Dirígete a ${joinSiteNames(disposal.sites)}`
@@ -38,6 +48,56 @@ function detail(disposal: ActiveDisposal) {
     const vehicle = plate ? `Presenta el vehículo ${plate} en la báscula de entrada` : 'Preséntate en la báscula de entrada';
     const noSite = disposal.sites.length === 0 ? ' No tienes un sitio asignado; consulta con tu coordinación.' : '';
     return `${vehicle}: ${services}.${noSite}`;
+}
+
+function hasCoordinates(cell: DriverDisposalCell) {
+    return cell.lat !== null && cell.lng !== null;
+}
+
+function DisposalCellList({ cells }: { cells: DriverDisposalCell[] }) {
+    return (
+        <div className="flex flex-col gap-3 border-t border-border pt-3">
+            <ul className="flex flex-col gap-3">
+                {cells.map((cell) => (
+                    <li key={cell.id} className="flex flex-col gap-1">
+                        <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                            <Factory className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            {cell.name}
+                        </span>
+                        {cell.address && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                                {cell.address}
+                            </span>
+                        )}
+                        {cell.schedule && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                                {cell.schedule}
+                            </span>
+                        )}
+                        {cell.wasteTypes.length > 0 && (
+                            <span className="flex items-start gap-1 text-xs text-muted-foreground">
+                                <Recycle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                                <span>
+                                    Residuos:{' '}
+                                    <span className="font-medium text-foreground">
+                                        {cell.wasteTypes.map((type) => type.name).join(', ')}
+                                    </span>
+                                </span>
+                            </span>
+                        )}
+                        {!hasCoordinates(cell) && <span className="text-xs text-muted-foreground">Sin coordenadas.</span>}
+                    </li>
+                ))}
+            </ul>
+            {cells.some(hasCoordinates) && (
+                <Suspense fallback={<Skeleton className="h-56 w-full rounded-md" />}>
+                    <DriverDisposalCellMap cells={cells} />
+                </Suspense>
+            )}
+        </div>
+    );
 }
 
 const ICON = {
@@ -83,6 +143,10 @@ export function DriverDisposalBanner({ disposal }: { disposal: ActiveDisposal })
                     )}
                 </div>
             </div>
+
+            {disposal.status === 'EN_PLANTA' && disposal.cells.length > 0 && (
+                <DisposalCellList cells={disposal.cells} />
+            )}
 
             {going && disposal.sites.length > 0 && (
                 <ul className="flex flex-col gap-2 border-t border-primary/20 pt-3">

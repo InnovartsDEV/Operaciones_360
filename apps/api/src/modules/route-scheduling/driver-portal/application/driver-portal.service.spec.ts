@@ -1115,6 +1115,7 @@ describe('DriverPortalService.getDisposal', () => {
     expect(disposal).toEqual({
       status: 'GO_TO_DISPOSAL',
       sites: [SITE],
+      cells: [],
       vehicle: { id: 'v-1', plate: 'ABC123', name: 'Camión 1' },
       trip: {
         id: 'trip-1',
