@@ -22,4 +22,4 @@ Spec: [spec.md](./spec.md) · Requisitos: [tasks.md](./tasks.md)
 
 ## Fase 4 — Verificación
 - [x] 4.1 `pnpm check-types`, `pnpm --filter web lint`, `pnpm --filter api lint`, `pnpm --filter api test`.
-- [ ] 4.2 Revisión manual del usuario: criterios de aceptación 1–12.
+- [x] 4.2 Revisión manual del usuario: criterios de aceptación 1–12.

@@ -11,4 +11,4 @@ Spec: [spec.md](./spec.md) · Requisitos: [tasks.md](./tasks.md)
 
 ## Fase 3 — Verificación
 - [x] 3.1 `pnpm check-types`, lint api, `pnpm --filter api test`.
-- [ ] 3.2 Revisión manual del usuario: criterios 1–3.
+- [x] 3.2 Revisión manual del usuario: criterios 1–3.
