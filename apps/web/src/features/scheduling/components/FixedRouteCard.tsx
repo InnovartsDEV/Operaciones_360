@@ -1,8 +1,20 @@
 import type { DisposalSite, Driver, FixedRoute, Vehicle } from '@repo/shared';
-import { CalendarRange, Factory, MapPin, Pencil, Trash2, Truck, User, Users } from 'lucide-react';
+import {
+    AlertTriangle,
+    CalendarRange,
+    Factory,
+    MapPin,
+    Pencil,
+    Recycle,
+    Trash2,
+    Truck,
+    User,
+    Users,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { WasteTypeChips } from './WasteTypeChips';
 
 const dateFormatter = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -44,6 +56,12 @@ export function FixedRouteCard({
     onDelete: () => void;
 }) {
     const validity = formatValidity(route.startDate, route.endDate);
+    const routeWasteTypes = [
+        ...new Map(
+            route.stops.flatMap((stop) => stop.wasteTypes ?? []).map((wasteType) => [wasteType.id, wasteType]),
+        ).values(),
+    ].sort((a, b) => a.name.localeCompare(b.name));
+    const stopsWithoutWasteTypes = route.stops.filter((stop) => (stop.wasteTypes ?? []).length === 0).length;
 
     return (
         <div
@@ -126,6 +144,21 @@ export function FixedRouteCard({
                 <span>
                     {route.stops.length} {route.stops.length === 1 ? 'parada' : 'paradas'}
                 </span>
+            </div>
+
+            <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                <Recycle className="mt-0.5 size-3.5 shrink-0" />
+                <div className="flex min-w-0 flex-col gap-1">
+                    <WasteTypeChips wasteTypes={routeWasteTypes} max={3} />
+                    {stopsWithoutWasteTypes > 0 && (
+                        <span className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                            {stopsWithoutWasteTypes === 1
+                                ? '1 parada sin residuo'
+                                : `${stopsWithoutWasteTypes} paradas sin residuo`}
+                        </span>
+                    )}
+                </div>
             </div>
 
             <div className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1.5 text-xs">

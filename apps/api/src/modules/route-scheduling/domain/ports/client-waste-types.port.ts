@@ -20,6 +20,10 @@ export interface ClientWasteTypesPort {
     clientId: string,
     serviceDate: string,
   ): Promise<ClientWasteType[]>;
+  findCatalogWasteTypes(
+    organizationId: string,
+    clientId: string,
+  ): Promise<ClientWasteType[]>;
   describeRejection(
     organizationId: string,
     clientId: string,

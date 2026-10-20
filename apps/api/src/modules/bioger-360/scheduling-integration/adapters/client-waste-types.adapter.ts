@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import {
   WASTE_REQUEST_CATALOG_CODES,
   isHazardousWasteType,
@@ -60,15 +61,47 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     ];
     if (!coversAllWasteTypes && wasteTypeIds.length === 0) return [];
 
-    const parameters = await this.prisma.parameter.findMany({
-      where: coversAllWasteTypes
-        ? {
-            organizationId,
-            active: true,
-            deletedAt: null,
-            parameterType: { code: WASTE_REQUEST_CATALOG_CODES.wasteType },
-          }
+    return this.loadWasteTypes(
+      coversAllWasteTypes
+        ? this.activeCatalogWhere(organizationId)
         : { id: { in: wasteTypeIds }, organizationId },
+      client.domiciliary,
+    );
+  }
+
+  async findCatalogWasteTypes(
+    organizationId: string,
+    clientId: string,
+  ): Promise<ClientWasteType[]> {
+    if (!UUID_PATTERN.test(clientId)) return [];
+    const client = await this.prisma.client.findFirst({
+      where: { id: clientId, organizationId },
+      select: { domiciliary: true },
+    });
+    if (!client) return [];
+    return this.loadWasteTypes(
+      this.activeCatalogWhere(organizationId),
+      client.domiciliary,
+    );
+  }
+
+  private activeCatalogWhere(
+    organizationId: string,
+  ): Prisma.ParameterWhereInput {
+    return {
+      organizationId,
+      active: true,
+      deletedAt: null,
+      parameterType: { code: WASTE_REQUEST_CATALOG_CODES.wasteType },
+    };
+  }
+
+  private async loadWasteTypes(
+    where: Prisma.ParameterWhereInput,
+    domiciliary: boolean,
+  ): Promise<ClientWasteType[]> {
+    const parameters = await this.prisma.parameter.findMany({
+      where,
       select: { id: true, code: true, name: true, attributes: true },
       orderBy: { name: 'asc' },
     });
@@ -80,7 +113,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         hazardous: isHazardousWasteType(parameter.attributes),
         ordinary: isOrdinaryWasteType(parameter.attributes),
       }))
-      .filter((wasteType) => client.domiciliary || !wasteType.ordinary);
+      .filter((wasteType) => domiciliary || !wasteType.ordinary);
   }
 
   async describeRejection(

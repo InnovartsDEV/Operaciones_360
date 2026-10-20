@@ -5,6 +5,7 @@ import type {
     Driver,
     DriverCrewMember,
     FixedRoute,
+    FixedRouteWasteTypeOptions,
     PlannedRoute,
     ScheduledService,
     ScheduledServicePriority,
@@ -242,6 +243,18 @@ export function useServiceWeighingInfo(serviceId: string, enabled = true) {
             ),
         enabled: enabled && !!serviceId,
         staleTime: 0,
+    });
+}
+
+export function useFixedRouteWasteTypeOptions(clientId: string, date: string) {
+    return useQuery({
+        queryKey: schedulingKeys.fixedRouteWasteTypes(clientId, date),
+        queryFn: () =>
+            apiClient.get<FixedRouteWasteTypeOptions>(
+                `/api/fixed-routes/client-waste-types?clientId=${encodeURIComponent(clientId)}&date=${date}`,
+            ),
+        enabled: !!clientId && !!date,
+        staleTime: STALE.operational,
     });
 }
 

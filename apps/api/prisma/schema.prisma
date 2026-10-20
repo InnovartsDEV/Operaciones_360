@@ -982,10 +982,25 @@ model FixedRouteStop {
 
   exclusions        RouteExclusion[]
   scheduledServices ScheduledService[]
+  wasteTypes        FixedRouteStopWasteType[]
 
   @@unique([fixedRouteId, clientId])
   @@index([clientId])
   @@map("fixed_route_stops")
+}
+
+model FixedRouteStopWasteType {
+  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId   String         @map("organization_id")
+  fixedRouteStopId String         @map("fixed_route_stop_id") @db.Uuid
+  fixedRouteStop   FixedRouteStop @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  wasteTypeId      String         @map("waste_type_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([fixedRouteStopId, wasteTypeId])
+  @@index([organizationId])
+  @@map("fixed_route_stop_waste_types")
 }
 
 model RouteExclusion {

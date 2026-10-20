@@ -15,6 +15,9 @@ export const SCHEDULED_SERVICE_REQUEST_FIELDS_LOCKED_MESSAGE =
 export const SCHEDULED_SERVICE_FIXED_ROUTE_NO_WASTE_TYPES_MESSAGE =
     'Los servicios de ruta fija no admiten tipos de residuo.';
 
+export const FIXED_ROUTE_WASTE_TYPE_INVALID_MESSAGE =
+    'Alguno de los tipos de residuo de la parada no existe o está inactivo.';
+
 export const SCHEDULED_SERVICE_REQUEST_WASTE_TYPES_LOCKED_MESSAGE =
     'Los tipos de residuo provienen de la solicitud y no se pueden editar.';
 
@@ -62,6 +65,20 @@ export const SCHEDULED_SERVICE_RESCHEDULE_REASON_PREFIX = 'Reprogramado al ';
 
 export const SCHEDULED_SERVICE_TIME_CONFLICT_PREFIX = 'El vehículo ya tiene la recolección ';
 
+export const FIXED_ROUTE_STOP_HAS_HISTORY_PREFIX = 'No se puede quitar de la ruta ';
+
+export function fixedRouteStopHasHistoryMessage(clientNames: string[]): string {
+    const plural = clientNames.length > 1;
+    const who =
+        clientNames.length === 0
+            ? 'una parada'
+            : `a ${clientNames.length > 1 ? `${clientNames.slice(0, -1).join(', ')} y ${clientNames[clientNames.length - 1]}` : clientNames[0]}`;
+    return (
+        `${FIXED_ROUTE_STOP_HAS_HISTORY_PREFIX}${who}: ${plural ? 'ya tienen' : 'ya tiene'} servicios en la programación. ` +
+        'Agrega al nuevo cliente como otra parada.'
+    );
+}
+
 export function scheduledServiceRouteConflictMessage(formattedDay: string): string {
     return `${SCHEDULED_SERVICE_ROUTE_CONFLICT_PREFIX}${formattedDay}. Exclúyela primero para mover este servicio.`;
 }
@@ -85,6 +102,7 @@ export const SCHEDULED_SERVICE_FIXED_MESSAGES: readonly string[] = [
     SCHEDULED_SERVICE_FIXED_ROUTE_CLIENT_LOCKED_MESSAGE,
     SCHEDULED_SERVICE_REQUEST_FIELDS_LOCKED_MESSAGE,
     SCHEDULED_SERVICE_FIXED_ROUTE_NO_WASTE_TYPES_MESSAGE,
+    FIXED_ROUTE_WASTE_TYPE_INVALID_MESSAGE,
     SCHEDULED_SERVICE_REQUEST_WASTE_TYPES_LOCKED_MESSAGE,
     SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE,
     SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE,
@@ -107,4 +125,5 @@ export const SCHEDULED_SERVICE_MESSAGE_PREFIXES: readonly string[] = [
     SCHEDULED_SERVICE_ROUTE_CONFLICT_PREFIX,
     SCHEDULED_SERVICE_STOP_OCCUPIED_PREFIX,
     SCHEDULED_SERVICE_TIME_CONFLICT_PREFIX,
+    FIXED_ROUTE_STOP_HAS_HISTORY_PREFIX,
 ];

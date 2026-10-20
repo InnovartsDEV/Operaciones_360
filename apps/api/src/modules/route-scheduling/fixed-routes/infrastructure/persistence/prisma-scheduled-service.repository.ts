@@ -469,8 +469,19 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         tx,
         data.organizationId,
       );
+      const { wasteTypeIds, ...fields } = data;
       return tx.scheduledService.create({
-        data: { ...data, sourceType: 'FIXED_ROUTE', serviceNumber },
+        data: {
+          ...fields,
+          sourceType: 'FIXED_ROUTE',
+          serviceNumber,
+          wasteTypes: {
+            create: wasteTypeIds.map((wasteTypeId) => ({
+              organizationId: data.organizationId,
+              wasteTypeId,
+            })),
+          },
+        },
         include: FULL_INCLUDE,
       });
     });

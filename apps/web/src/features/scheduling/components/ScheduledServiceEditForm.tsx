@@ -20,6 +20,7 @@ import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
 import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
+import { WasteTypeChips } from './WasteTypeChips';
 
 type ClientsResponse = { items: Client[]; total: number };
 
@@ -257,6 +258,13 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                     )}
                     <ClientCarteraNotice clientId={clientId} />
                 </div>
+                {fixedRoute && (
+                    <div className="grid gap-2">
+                        <span className="text-sm font-medium leading-none">Tipo de residuo</span>
+                        <WasteTypeChips wasteTypes={storedWasteTypes} max={3} className="text-sm" />
+                        <p className="text-xs text-muted-foreground">Se definen en la ruta fija.</p>
+                    </div>
+                )}
                 {!fixedRoute && (
                     <div className="grid gap-2">
                         <Label htmlFor="es-waste-types">Tipo de residuo</Label>

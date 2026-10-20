@@ -16,6 +16,7 @@ export interface FixedRouteStopInput {
   lat?: number | null;
   lng?: number | null;
   address?: string | null;
+  wasteTypeIds: string[];
 }
 
 export interface CrewMemberInput {
@@ -49,7 +50,14 @@ export interface FixedRouteToUpdate {
   endDate?: string | null;
 }
 
+export class FixedRouteStopHasHistoryError extends Error {
+  constructor() {
+    super('La parada tiene historial y no se puede eliminar.');
+  }
+}
+
 export interface FixedRouteRepositoryPort {
+  findStopIdsWithHistory(stopIds: string[]): Promise<string[]>;
   create(organizationId: string, dto: FixedRouteToCreate): Promise<FixedRoute>;
   findAll(
     organizationId: string,

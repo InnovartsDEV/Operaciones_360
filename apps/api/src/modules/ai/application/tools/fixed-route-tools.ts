@@ -80,6 +80,7 @@ export class FixedRouteTools implements AiToolCollection {
             id: s.id,
             clienteId: s.clientId,
             orden: index + 1,
+            tiposResiduo: s.wasteTypes.map((wasteType) => wasteType.name),
           })),
         };
       },
@@ -120,6 +121,12 @@ export class FixedRouteTools implements AiToolCollection {
                 clienteId: { type: 'string', description: 'Id del cliente' },
                 latitud: { type: 'number' },
                 longitud: { type: 'number' },
+                tiposResiduoIds: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description:
+                    'Ids de los tipos de residuo de la parada. Si se omite, se usan los tipos de las tarifas vigentes del cliente; si el cliente no tiene tarifa con tipo de residuo es obligatorio.',
+                },
               },
               required: ['clienteId'],
               additionalProperties: false,
@@ -137,25 +144,39 @@ export class FixedRouteTools implements AiToolCollection {
           nombre?: string;
           parqueId?: string;
           diasSemana: WeekdayCode[];
-          paradas: { clienteId: string; latitud?: number; longitud?: number }[];
+          paradas: {
+            clienteId: string;
+            latitud?: number;
+            longitud?: number;
+            tiposResiduoIds?: string[];
+          }[];
         },
         ctx,
       ) => {
         await this.permissionGate.require(ctx.headers, {
           fixedRoute: ['create'],
         });
+        const stops = await Promise.all(
+          args.paradas.map(async (p) => ({
+            clientId: p.clienteId,
+            lat: p.latitud ?? null,
+            lng: p.longitud ?? null,
+            address: null,
+            wasteTypeIds:
+              p.tiposResiduoIds ??
+              (await this.fixedRoutesService.findTariffWasteTypeIds(
+                ctx.organizationId,
+                p.clienteId,
+              )),
+          })),
+        );
         return this.fixedRoutesService.create(ctx.organizationId, {
           vehicleId: args.vehiculoId,
           driverId: args.conductorId,
           name: args.nombre ?? null,
           disposalSiteId: args.parqueId ?? null,
           weekdays: args.diasSemana,
-          stops: args.paradas.map((p) => ({
-            clientId: p.clienteId,
-            lat: p.latitud ?? null,
-            lng: p.longitud ?? null,
-            address: null,
-          })),
+          stops,
           crew: [],
         });
       },
@@ -188,6 +209,12 @@ export class FixedRouteTools implements AiToolCollection {
                 clienteId: { type: 'string' },
                 latitud: { type: 'number' },
                 longitud: { type: 'number' },
+                tiposResiduoIds: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description:
+                    'Ids de los tipos de residuo de la parada. Si se omite, se conservan los que ya tenía la parada o, si es nueva, los de las tarifas vigentes del cliente.',
+                },
               },
               required: ['clienteId'],
               additionalProperties: false,
@@ -211,6 +238,7 @@ export class FixedRouteTools implements AiToolCollection {
             clienteId: string;
             latitud?: number;
             longitud?: number;
+            tiposResiduoIds?: string[];
           }[];
         },
         ctx,
@@ -218,30 +246,52 @@ export class FixedRouteTools implements AiToolCollection {
         await this.permissionGate.require(ctx.headers, {
           fixedRoute: ['update'],
         });
-        const addressByClientId = new Map<string, string | null>();
+        const currentByClientId = new Map<
+          string,
+          { address: string | null; wasteTypeIds: string[] }
+        >();
         if (args.paradas !== undefined) {
           const current = await this.fixedRoutesService.findOne(
             args.id,
             ctx.organizationId,
           );
           for (const stop of current.stops) {
-            addressByClientId.set(stop.clientId, stop.address);
+            currentByClientId.set(stop.clientId, {
+              address: stop.address,
+              wasteTypeIds: stop.wasteTypes.map((wasteType) => wasteType.id),
+            });
           }
         }
+        const stops =
+          args.paradas === undefined
+            ? undefined
+            : await Promise.all(
+                args.paradas.map(async (p) => {
+                  const current = currentByClientId.get(p.clienteId);
+                  const kept = current?.wasteTypeIds ?? [];
+                  return {
+                    clientId: p.clienteId,
+                    lat: p.latitud ?? null,
+                    lng: p.longitud ?? null,
+                    address: current?.address ?? null,
+                    wasteTypeIds:
+                      p.tiposResiduoIds ??
+                      (kept.length > 0
+                        ? kept
+                        : await this.fixedRoutesService.findTariffWasteTypeIds(
+                            ctx.organizationId,
+                            p.clienteId,
+                          )),
+                  };
+                }),
+              );
         return this.fixedRoutesService.update(args.id, ctx.organizationId, {
           ...(args.vehiculoId !== undefined && { vehicleId: args.vehiculoId }),
           ...(args.conductorId !== undefined && { driverId: args.conductorId }),
           ...(args.nombre !== undefined && { name: args.nombre }),
           ...(args.parqueId !== undefined && { disposalSiteId: args.parqueId }),
           ...(args.diasSemana !== undefined && { weekdays: args.diasSemana }),
-          ...(args.paradas !== undefined && {
-            stops: args.paradas.map((p) => ({
-              clientId: p.clienteId,
-              lat: p.latitud ?? null,
-              lng: p.longitud ?? null,
-              address: addressByClientId.get(p.clienteId) ?? null,
-            })),
-          }),
+          ...(stops !== undefined && { stops }),
         });
       },
     },

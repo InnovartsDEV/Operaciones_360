@@ -118,8 +118,18 @@ describe('RouteScheduleService', () => {
           id: 'route-1',
           vehicleId: 'veh-1',
           stops: [
-            { id: 'stop-1', fixedRouteId: 'route-1', clientId: 'c-1' },
-            { id: 'stop-2', fixedRouteId: 'route-1', clientId: 'c-2' },
+            {
+              id: 'stop-1',
+              fixedRouteId: 'route-1',
+              clientId: 'c-1',
+              wasteTypes: [],
+            },
+            {
+              id: 'stop-2',
+              fixedRouteId: 'route-1',
+              clientId: 'c-2',
+              wasteTypes: [],
+            },
           ],
         },
       ]);
@@ -148,8 +158,18 @@ describe('RouteScheduleService', () => {
           id: 'route-1',
           vehicleId: 'veh-1',
           stops: [
-            { id: 'stop-1', fixedRouteId: 'route-1', clientId: 'c-1' },
-            { id: 'stop-2', fixedRouteId: 'route-1', clientId: 'c-2' },
+            {
+              id: 'stop-1',
+              fixedRouteId: 'route-1',
+              clientId: 'c-1',
+              wasteTypes: [],
+            },
+            {
+              id: 'stop-2',
+              fixedRouteId: 'route-1',
+              clientId: 'c-2',
+              wasteTypes: [],
+            },
           ],
         },
       ]);

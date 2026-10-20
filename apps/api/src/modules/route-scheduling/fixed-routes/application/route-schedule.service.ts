@@ -173,6 +173,7 @@ export class RouteScheduleService {
           clientId: stop.clientId,
           driverId: route.driverId,
           serviceDate: date,
+          wasteTypeIds: stop.wasteTypes.map((wasteType) => wasteType.id),
         });
       }
     }

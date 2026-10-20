@@ -7,6 +7,7 @@ export interface FixedRouteStop {
   address: string | null;
   order: number;
   createdAt: Date;
+  wasteTypes: { id: string; name: string }[];
 }
 
 export interface FixedRouteCrewMember {

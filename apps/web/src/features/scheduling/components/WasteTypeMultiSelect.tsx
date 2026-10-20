@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { WasteClassificationBadges } from '@/components/waste-classification-badges';
+import { WasteTypeOverflowBadge } from './WasteTypeChips';
 
 export type WasteTypeOption = {
     id: string;
@@ -24,6 +25,7 @@ export function WasteTypeMultiSelect({
     loading,
     placeholder = 'Selecciona uno o varios tipos',
     describedBy,
+    maxVisibleChips,
 }: {
     id?: string;
     options: WasteTypeOption[];
@@ -33,6 +35,7 @@ export function WasteTypeMultiSelect({
     loading?: boolean;
     placeholder?: string;
     describedBy?: string;
+    maxVisibleChips?: number;
 }) {
     const [open, setOpen] = useState(false);
     const selected = options.filter((option) => value.includes(option.id));
@@ -102,13 +105,18 @@ export function WasteTypeMultiSelect({
             </Popover>
             {selected.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Tipos de residuo seleccionados">
-                    {selected.map((option) => (
+                    {(maxVisibleChips === undefined ? selected : selected.slice(0, maxVisibleChips)).map((option) => (
                         <li key={option.id} className="min-w-0 max-w-full">
                             <Badge variant="secondary" className="max-w-full">
                                 <span className="truncate">{option.name}</span>
                             </Badge>
                         </li>
                     ))}
+                    {maxVisibleChips !== undefined && selected.length > maxVisibleChips && (
+                        <li>
+                            <WasteTypeOverflowBadge hidden={selected.slice(maxVisibleChips)} />
+                        </li>
+                    )}
                 </ul>
             )}
         </div>

@@ -26,6 +26,7 @@ export interface ScheduledServiceToUpsert {
   clientId: string;
   driverId: string;
   serviceDate: Date;
+  wasteTypeIds: string[];
 }
 
 export type CollectionCompletionStatus = Extract<

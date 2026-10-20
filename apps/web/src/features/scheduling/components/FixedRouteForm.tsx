@@ -25,7 +25,9 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useDrivers, useVehicles } from '../api/hooks';
+import { useDrivers, useFixedRouteWasteTypeOptions, useVehicles } from '../api/hooks';
+import { todayInBogota } from '@/lib/date-only';
+import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 import { useClientReference } from '../integration/client-reference';
 import { useClientsOverdueCount } from '../integration/client-cartera';
 import { assignmentToast } from '../lib/assignment-toast';
@@ -42,7 +44,67 @@ type StopDraft = {
     lng: number | null;
     address: string;
     addressTouched: boolean;
+    wasteTypeIds: string[];
+    wasteTypesSynced: boolean;
 };
+
+function StopWasteTypesField({
+    stop,
+    date,
+    onChange,
+    onSync,
+}: {
+    stop: StopDraft;
+    date: string;
+    onChange: (wasteTypeIds: string[]) => void;
+    onSync: (wasteTypeIds: string[]) => void;
+}) {
+    const query = useFixedRouteWasteTypeOptions(stop.clientId, date);
+    const options = query.data?.items;
+    const source = query.data?.source;
+
+    useEffect(() => {
+        if (!options) return;
+        const valid = stop.wasteTypeIds.filter((id) => options.some((option) => option.id === id));
+        if (!stop.wasteTypesSynced && valid.length === 0 && source === 'TARIFA') {
+            onSync(options.map((option) => option.id));
+            return;
+        }
+        if (!stop.wasteTypesSynced || valid.length !== stop.wasteTypeIds.length) onSync(valid);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [options, source]);
+
+    const fieldId = `stop-waste-types-${stop.clientId}`;
+    const missing = !!options && stop.wasteTypeIds.length === 0;
+
+    return (
+        <div className="grid gap-2 px-3 pb-3">
+            <Label htmlFor={fieldId}>Tipos de residuo</Label>
+            <WasteTypeMultiSelect
+                id={fieldId}
+                options={options ?? []}
+                value={stop.wasteTypeIds}
+                onChange={onChange}
+                loading={query.isPending}
+                describedBy={`${fieldId}-hint`}
+                maxVisibleChips={3}
+            />
+            <div id={`${fieldId}-hint`} className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                {query.isError ? (
+                    <p className="text-destructive">No se pudieron cargar los tipos de residuo del cliente.</p>
+                ) : source === 'CATALOGO' ? (
+                    <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                        El cliente no tiene tarifas con tipo de residuo vigentes. Elige del catálogo general.
+                    </p>
+                ) : source === 'TARIFA' ? (
+                    <p>Solo se listan los tipos de las tarifas vigentes del cliente.</p>
+                ) : null}
+                {missing && <p className="text-destructive">Selecciona al menos un tipo de residuo.</p>}
+            </div>
+        </div>
+    );
+}
 
 function StopAddressField({
     stop,
@@ -197,6 +259,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     lng: stop.lng,
                     address: stop.address ?? '',
                     addressTouched: !!stop.address,
+                    wasteTypeIds: (stop.wasteTypes ?? []).map((wasteType) => wasteType.id),
+                    wasteTypesSynced: (stop.wasteTypes ?? []).length > 0,
                 })),
                 crew: fixedRoute.crew.map((m) => ({
                     name: m.name,
@@ -273,6 +337,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     lat: stop.lat,
                     lng: stop.lng,
                     address: stop.address.trim() || null,
+                    wasteTypeIds: stop.wasteTypeIds,
                 })),
                 crew: form.crew,
             };
@@ -285,6 +350,9 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
             assignmentToast(fixedRoute ? 'Ruta fija actualizada.' : 'Ruta fija creada.', meta?.notification);
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
             onDone();
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo guardar la ruta fija.');
         },
     });
 
@@ -331,6 +399,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                         lng: null,
                         address: client.address?.trim() ?? '',
                         addressTouched: false,
+                        wasteTypeIds: [],
+                        wasteTypesSynced: false,
                     },
                 ],
             };
@@ -382,7 +452,19 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         }));
     }
 
+    function setStopWasteTypes(clientId: string, wasteTypeIds: string[]) {
+        setForm((current) => ({
+            ...current,
+            stops: current.stops.map((stop) =>
+                stop.clientId === clientId ? { ...stop, wasteTypeIds, wasteTypesSynced: true } : stop,
+            ),
+        }));
+    }
+
     const overdueStopsCount = useClientsOverdueCount(form.stops.map((stop) => stop.clientId));
+    const today = todayInBogota();
+    const wasteTypesDate = form.startDate && form.startDate > today ? form.startDate : today;
+    const stopsMissingWasteTypes = form.stops.some((stop) => stop.wasteTypeIds.length === 0);
 
     const dateRangeInvalid = Boolean(form.startDate && form.endDate && form.endDate < form.startDate);
 
@@ -395,14 +477,6 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-2 overflow-hidden">
             <div className="flex flex-col gap-4">
-                {save.error && (
-                    <Alert variant="destructive">
-                        <AlertCircle />
-                        <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo guardar la ruta fija.'}
-                        </AlertDescription>
-                    </Alert>
-                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="route-vehicle">Vehículo</Label>
@@ -656,6 +730,12 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                             onChange={(address) => setStopAddress(stop.clientId, address)}
                                             onPrefill={(address) => prefillStopAddress(stop.clientId, address)}
                                         />
+                                        <StopWasteTypesField
+                                            stop={stop}
+                                            date={wasteTypesDate}
+                                            onChange={(ids) => setStopWasteTypes(stop.clientId, ids)}
+                                            onSync={(ids) => setStopWasteTypes(stop.clientId, ids)}
+                                        />
                                         {expanded && (
                                             <StopLocationEditor
                                                 stop={stop}
@@ -693,6 +773,14 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     </div>
                 </div>
             </div>
+            {save.error && (
+                <Alert variant="destructive" role="alert">
+                    <AlertCircle />
+                    <AlertDescription>
+                        {(save.error as ApiError).message ?? 'No se pudo guardar la ruta fija.'}
+                    </AlertDescription>
+                </Alert>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancelar
@@ -706,7 +794,8 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                         !form.vehicleId ||
                         !form.driverId ||
                         form.weekdays.length === 0 ||
-                        form.stops.length === 0
+                        form.stops.length === 0 ||
+                        stopsMissingWasteTypes
                     }
                 >
                     {save.isPending ? 'Guardando…' : 'Guardar'}

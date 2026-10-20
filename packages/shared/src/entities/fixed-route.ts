@@ -7,6 +7,18 @@ export type FixedRouteStop = {
     lng: number | null;
     order: number;
     createdAt: string;
+    wasteTypes: { id: string; name: string }[];
+};
+
+export type FixedRouteWasteTypeOptions = {
+    source: 'TARIFA' | 'CATALOGO';
+    items: {
+        id: string;
+        code: string;
+        name: string;
+        hazardous: boolean;
+        ordinary: boolean;
+    }[];
 };
 
 export type FixedRouteCrewMember = {

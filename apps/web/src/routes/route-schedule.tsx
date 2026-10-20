@@ -392,7 +392,7 @@ function RouteSchedulePage() {
                 id: 'wasteTypes',
                 header: 'Residuo',
                 enableSorting: false,
-                cell: ({ row }) => <WasteTypeChips wasteTypes={row.original.wasteTypes} className="max-w-56" />,
+                cell: ({ row }) => <WasteTypeChips wasteTypes={row.original.wasteTypes} max={3} className="max-w-56" />,
             },
             {
                 id: 'driver',

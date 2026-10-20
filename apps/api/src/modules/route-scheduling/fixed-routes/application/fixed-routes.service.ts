@@ -1,15 +1,28 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type {
-  AssignmentNotificationSummary,
-  CreateFixedRoute,
-  UpdateFixedRoute,
+import {
+  FIXED_ROUTE_WASTE_TYPE_INVALID_MESSAGE,
+  fixedRouteStopHasHistoryMessage,
+  SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+  ordinaryWasteBlockedMessage,
+  type AssignmentNotificationSummary,
+  type CreateFixedRoute,
+  type FixedRouteWasteTypeOptions,
+  type UpdateFixedRoute,
 } from '@repo/shared';
+import {
+  CLIENT_WASTE_TYPES_PORT,
+  type ClientWasteTypesPort,
+} from '../../domain/ports/client-waste-types.port';
+import { findWasteEligibilityError } from '../../domain/waste-eligibility';
+import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import {
   RECURRING_DEMAND_PORT,
   type ClientRecurringReference,
@@ -21,9 +34,14 @@ import {
 } from '../../domain/ports/client-final-destination.port';
 import {
   FIXED_ROUTE_REPOSITORY,
+  FixedRouteStopHasHistoryError,
   type FixedRouteFilters,
   type FixedRouteRepositoryPort,
 } from '../domain/ports/fixed-route.repository.port';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+} from '../../domain/ports/client-directory.port';
 import type { FixedRoute } from '../domain/entities/fixed-route.entity';
 import {
   VEHICLE_REPOSITORY,
@@ -72,7 +90,108 @@ export class FixedRoutesService {
     @Optional()
     @Inject(CLIENT_FINAL_DESTINATION_PORT)
     private readonly clientFinalDestination?: ClientFinalDestinationPort,
+    @Optional()
+    @Inject(CLIENT_WASTE_TYPES_PORT)
+    private readonly clientWasteTypes?: ClientWasteTypesPort,
+    @Optional()
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectory?: ClientDirectoryPort,
   ) {}
+
+  async findClientWasteTypeOptions(
+    organizationId: string,
+    clientId: string,
+    date: string,
+  ): Promise<FixedRouteWasteTypeOptions> {
+    if (!this.clientWasteTypes) return { source: 'CATALOGO', items: [] };
+    const tariff = await this.clientWasteTypes.findAllowedWasteTypes(
+      organizationId,
+      clientId,
+      date,
+    );
+    if (tariff.length > 0) return { source: 'TARIFA', items: tariff };
+    return {
+      source: 'CATALOGO',
+      items: await this.clientWasteTypes.findCatalogWasteTypes(
+        organizationId,
+        clientId,
+      ),
+    };
+  }
+
+  async findTariffWasteTypeIds(
+    organizationId: string,
+    clientId: string,
+  ): Promise<string[]> {
+    if (!this.clientWasteTypes) return [];
+    const wasteTypes = await this.clientWasteTypes.findAllowedWasteTypes(
+      organizationId,
+      clientId,
+      bogotaTodayDate().toISOString().slice(0, 10),
+    );
+    return wasteTypes.map((wasteType) => wasteType.id);
+  }
+
+  private async assertStopWasteTypes(
+    organizationId: string,
+    startDate: string | null | undefined,
+    stops: { clientId: string; wasteTypeIds: string[] }[],
+  ): Promise<void> {
+    for (const stop of stops) {
+      if (stop.wasteTypeIds.length === 0) {
+        throw new BadRequestException(
+          SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+        );
+      }
+      if (new Set(stop.wasteTypeIds).size !== stop.wasteTypeIds.length) {
+        throw new BadRequestException(
+          SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+        );
+      }
+    }
+    const port = this.clientWasteTypes;
+    if (!port) return;
+    const today = bogotaTodayDate().toISOString().slice(0, 10);
+    const date = startDate && startDate > today ? startDate : today;
+    for (const stop of stops) {
+      const tariff = await port.findAllowedWasteTypes(
+        organizationId,
+        stop.clientId,
+        date,
+      );
+      if (tariff.length > 0) {
+        const error = await findWasteEligibilityError(
+          port,
+          organizationId,
+          stop.clientId,
+          date,
+          stop.wasteTypeIds,
+        );
+        if (error) throw new BadRequestException(error);
+        continue;
+      }
+      const catalog = new Set(
+        (await port.findCatalogWasteTypes(organizationId, stop.clientId)).map(
+          (wasteType) => wasteType.id,
+        ),
+      );
+      const rejected = stop.wasteTypeIds.find((id) => !catalog.has(id));
+      if (!rejected) continue;
+      const rejection = await port.describeRejection(
+        organizationId,
+        stop.clientId,
+        rejected,
+      );
+      throw new BadRequestException(
+        rejection.blockedAsOrdinary
+          ? ordinaryWasteBlockedMessage(
+              rejection.clientName,
+              rejection.wasteTypeName,
+            )
+          : FIXED_ROUTE_WASTE_TYPE_INVALID_MESSAGE,
+      );
+    }
+  }
 
   findClientReference(
     organizationId: string,
@@ -114,6 +233,7 @@ export class FixedRoutesService {
     if (dto.zoneId) {
       await this.assertZoneOwned(organizationId, dto.zoneId);
     }
+    await this.assertStopWasteTypes(organizationId, dto.startDate, dto.stops);
     const fixedRoute = await this.fixedRouteRepository.create(
       organizationId,
       dto,
@@ -185,6 +305,16 @@ export class FixedRoutesService {
       await this.assertZoneOwned(organizationId, dto.zoneId);
     }
     this.assertValidityRange(before, dto);
+    if (dto.stops) {
+      await this.assertStopWasteTypes(
+        organizationId,
+        dto.startDate !== undefined
+          ? dto.startDate
+          : (before.startDate?.toISOString().slice(0, 10) ?? null),
+        dto.stops,
+      );
+      await this.assertRemovedStopsWithoutHistory(before, dto.stops);
+    }
 
     let fixedRoute = await this.fixedRouteRepository.update(id, {
       vehicleId: dto.vehicleId,
@@ -198,7 +328,17 @@ export class FixedRoutesService {
     });
 
     if (dto.stops) {
-      fixedRoute = await this.fixedRouteRepository.replaceStops(id, dto.stops);
+      try {
+        fixedRoute = await this.fixedRouteRepository.replaceStops(
+          id,
+          dto.stops,
+        );
+      } catch (error) {
+        if (error instanceof FixedRouteStopHasHistoryError) {
+          throw new ConflictException(fixedRouteStopHasHistoryMessage([]));
+        }
+        throw error;
+      }
     }
 
     if (dto.crew) {
@@ -214,6 +354,34 @@ export class FixedRoutesService {
     );
 
     return { fixedRoute, notification };
+  }
+
+  private async assertRemovedStopsWithoutHistory(
+    before: FixedRoute,
+    stops: { clientId: string }[],
+  ): Promise<void> {
+    const nextClientIds = new Set(stops.map((stop) => stop.clientId));
+    const removed = before.stops.filter(
+      (stop) => !nextClientIds.has(stop.clientId),
+    );
+    if (removed.length === 0) return;
+    const withHistory = new Set(
+      await this.fixedRouteRepository.findStopIdsWithHistory(
+        removed.map((stop) => stop.id),
+      ),
+    );
+    const blockedClientIds = removed
+      .filter((stop) => withHistory.has(stop.id))
+      .map((stop) => stop.clientId);
+    if (blockedClientIds.length === 0) return;
+    const names = this.clientDirectory
+      ? await this.clientDirectory.findClientNames(blockedClientIds)
+      : {};
+    throw new ConflictException(
+      fixedRouteStopHasHistoryMessage(
+        blockedClientIds.map((clientId) => names[clientId] ?? 'un cliente'),
+      ),
+    );
   }
 
   private assertValidityRange(before: FixedRoute, dto: UpdateFixedRoute) {

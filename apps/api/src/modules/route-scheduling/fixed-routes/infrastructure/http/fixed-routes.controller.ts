@@ -20,6 +20,7 @@ import { FixedRoutesService } from '../../application/fixed-routes.service';
 import { CreateFixedRouteDto } from './dto/create-fixed-route.dto';
 import { UpdateFixedRouteDto } from './dto/update-fixed-route.dto';
 import { SetFixedRouteActiveDto } from './dto/set-fixed-route-active.dto';
+import { FixedRouteWasteTypesQueryDto } from './dto/fixed-route-waste-types-query.dto';
 
 @RequireActiveOrg()
 @Controller('fixed-routes')
@@ -62,6 +63,19 @@ export class FixedRoutesController {
     return this.fixedRoutesService.findClientReference(
       session.session.activeOrganizationId!,
       clientId,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
+  @Get('client-waste-types')
+  findClientWasteTypes(
+    @Session() session: UserSession,
+    @Query() query: FixedRouteWasteTypesQueryDto,
+  ) {
+    return this.fixedRoutesService.findClientWasteTypeOptions(
+      session.session.activeOrganizationId!,
+      query.clientId,
+      query.date,
     );
   }
 

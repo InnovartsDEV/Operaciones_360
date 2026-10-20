@@ -6,6 +6,8 @@ export const schedulingKeys = {
     transportationCompanies: () => ['transportation-companies'] as const,
     vehicleAssignments: () => ['vehicle-assignments'] as const,
     fixedRoutes: () => ['fixed-routes'] as const,
+    fixedRouteWasteTypes: (clientId: string, date: string) =>
+        ['fixed-routes', 'client-waste-types', clientId, date] as const,
     clientFinalDestinations: (clientIds: string[]) =>
         ['fixed-routes', 'client-final-destinations', [...clientIds].sort()] as const,
     routeSchedule: () => ['route-schedule'] as const,

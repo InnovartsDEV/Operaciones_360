@@ -14,6 +14,10 @@ export const fixedRouteStopSchema = z.object({
         .transform((value) => (value ? value : null)),
     lat: z.number().nullish(),
     lng: z.number().nullish(),
+    wasteTypeIds: z
+        .array(z.string().min(1))
+        .min(1, 'Selecciona al menos un tipo de residuo por parada.')
+        .refine((ids) => new Set(ids).size === ids.length, { message: 'Hay tipos de residuo duplicados.' }),
 });
 export type FixedRouteStopInput = z.infer<typeof fixedRouteStopSchema>;
 

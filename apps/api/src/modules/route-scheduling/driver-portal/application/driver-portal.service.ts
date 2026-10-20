@@ -65,7 +65,11 @@ import {
   CLIENT_WASTE_TYPES_PORT,
   type ClientWasteTypesPort,
 } from '../../domain/ports/client-waste-types.port';
-import { findWasteEligibilityError } from '../../domain/waste-eligibility';
+import {
+  findServiceWasteTypes,
+  findWasteEligibilityError,
+  plannedWasteTypeIdsOf,
+} from '../../domain/waste-eligibility';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
@@ -1030,16 +1034,23 @@ export class DriverPortalService {
     if (!service.clientId || !this.clientWasteTypes) {
       return this.findOrganizationWasteTypes(driver.organizationId);
     }
-    return this.clientWasteTypes.findAllowedWasteTypes(
+    return findServiceWasteTypes(
+      this.clientWasteTypes,
       driver.organizationId,
       service.clientId,
       service.serviceDate.toISOString().slice(0, 10),
+      plannedWasteTypeIdsOf(service),
     );
   }
 
   private async assertClientWasteTypes(
     organizationId: string,
-    service: { clientId: string | null; serviceDate: Date },
+    service: {
+      clientId: string | null;
+      serviceDate: Date;
+      sourceType: string;
+      wasteTypes?: { id: string }[];
+    },
     wasteTypeIds: string[],
   ): Promise<void> {
     if (!service.clientId || !this.clientWasteTypes) return;
@@ -1049,6 +1060,7 @@ export class DriverPortalService {
       service.clientId,
       service.serviceDate.toISOString().slice(0, 10),
       wasteTypeIds,
+      plannedWasteTypeIdsOf(service),
     );
     if (error) throw new BadRequestException(error);
   }

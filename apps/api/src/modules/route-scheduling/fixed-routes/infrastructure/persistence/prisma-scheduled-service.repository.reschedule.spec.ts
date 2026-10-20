@@ -337,7 +337,7 @@ function makeDb() {
               id: 'route-1',
               vehicleId: 'v-1',
               driverId: 'd-1',
-              stops: [{ id: 'stop-1', clientId: 'c-1' }],
+              stops: [{ id: 'stop-1', clientId: 'c-1', wasteTypes: [] }],
             },
           ]
         : [],

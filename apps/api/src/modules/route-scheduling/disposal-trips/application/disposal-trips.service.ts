@@ -45,7 +45,11 @@ import {
   CLIENT_WASTE_TYPES_PORT,
   type ClientWasteTypesPort,
 } from '../../domain/ports/client-waste-types.port';
-import { findWasteEligibilityError } from '../../domain/waste-eligibility';
+import {
+  findServiceWasteTypes,
+  findWasteEligibilityError,
+  plannedWasteTypeIdsOf,
+} from '../../domain/waste-eligibility';
 import { bogotaToday } from '../../driver-portal/domain/driver-kpis';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
@@ -162,12 +166,15 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     organizationId: string,
     clientId: string,
     serviceDate: string,
+    plannedWasteTypeIds: string[] = [],
   ): Promise<WeighingWasteTypeOption[]> {
     if (!this.clientWasteTypes) return [];
-    const wasteTypes = await this.clientWasteTypes.findAllowedWasteTypes(
+    const wasteTypes = await findServiceWasteTypes(
+      this.clientWasteTypes,
       organizationId,
       clientId,
       serviceDate,
+      plannedWasteTypeIds,
     );
     if (wasteTypes.length === 0) return [];
     const treatments = await this.treatmentCatalog.findTreatmentsByWasteTypes(
@@ -191,7 +198,12 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     );
     const groups = new Map<
       string,
-      { clientId: string; serviceDate: string; wasteTypeIds: string[] }
+      {
+        clientId: string;
+        serviceDate: string;
+        wasteTypeIds: string[];
+        plannedWasteTypeIds: string[];
+      }
     >();
     for (const entry of entries) {
       if (!entry.clientId) continue;
@@ -203,8 +215,12 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         clientId: entry.clientId,
         serviceDate,
         wasteTypeIds: [],
+        plannedWasteTypeIds: [],
       };
       group.wasteTypeIds.push(entry.wasteTypeId);
+      if (service.clientId === entry.clientId) {
+        group.plannedWasteTypeIds.push(...plannedWasteTypeIdsOf(service));
+      }
       groups.set(key, group);
     }
     for (const group of groups.values()) {
@@ -214,6 +230,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         group.clientId,
         group.serviceDate,
         distinct(group.wasteTypeIds),
+        distinct(group.plannedWasteTypeIds),
       );
       if (error) throw new BadRequestException(error);
     }
@@ -802,6 +819,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
                     organizationId,
                     service.clientId,
                     service.serviceDate.toISOString().slice(0, 10),
+                    plannedWasteTypeIdsOf(service),
                   )
                 : null,
             ] as const,

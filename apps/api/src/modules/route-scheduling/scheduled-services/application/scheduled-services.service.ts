@@ -61,7 +61,10 @@ import {
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { isNativeExternalRequestId } from '../../domain/external-request-id';
-import { findWasteEligibilityError } from '../../domain/waste-eligibility';
+import {
+  findWasteEligibilityError,
+  plannedWasteTypeIdsOf,
+} from '../../domain/waste-eligibility';
 import {
   SCHEDULED_SERVICE_CHANGE_PORT,
   type ScheduledServiceChangePort,
@@ -888,6 +891,7 @@ export class ScheduledServicesService {
         service.clientId,
         service.serviceDate.toISOString().slice(0, 10),
         input.discharges.map((discharge) => discharge.wasteTypeId),
+        plannedWasteTypeIdsOf(service),
       );
       if (eligibilityError) throw new BadRequestException(eligibilityError);
     }
