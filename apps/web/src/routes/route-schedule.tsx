@@ -344,22 +344,18 @@ function RouteSchedulePage() {
                 id: 'date',
                 header: 'Fecha',
                 enableSorting: false,
+                meta: { mobile: 'subtitle' },
                 cell: ({ row }) => (
                     <span className="flex flex-col whitespace-nowrap">
                         <span className="capitalize">{rowDayLabel(row.original)}</span>
-                        <span className="font-mono text-xs text-muted-foreground">
-                            {row.original.pickupTime ?? 'sin hora'}
+                        <span className="text-xs text-muted-foreground">
+                            <span className="font-mono">{row.original.pickupTime ?? 'sin hora'}</span>
+                            {' · '}
+                            <span className="font-mono font-medium text-foreground">
+                                {row.original.vehiclePlate ?? '—'}
+                            </span>
                         </span>
                     </span>
-                ),
-            },
-            {
-                id: 'vehicle',
-                header: 'Vehículo',
-                enableSorting: false,
-                meta: { mobile: 'subtitle' },
-                cell: ({ row }) => (
-                    <span className="font-mono text-xs font-medium">{row.original.vehiclePlate ?? '—'}</span>
                 ),
             },
             {
@@ -369,30 +365,24 @@ function RouteSchedulePage() {
                 meta: { mobile: 'title' },
                 cell: ({ row }) => (
                     <span className="flex min-w-0 flex-col">
-                        <TruncatedText value={scheduleServiceTitle(row.original)} width="max-w-60" className="font-medium" />
-                        <span className="text-xs text-muted-foreground">
-                            {row.original.fixedRouteName ?? row.original.serviceNumber ?? '—'}
-                        </span>
+                        <TruncatedText value={scheduleServiceTitle(row.original)} width="max-w-56" className="font-medium" />
+                        <TruncatedText
+                            value={[row.original.address, row.original.fixedRouteName ?? row.original.serviceNumber]
+                                .filter((part) => !!part?.trim())
+                                .join(' · ')}
+                            width="max-w-56"
+                            className="text-xs text-muted-foreground"
+                        />
                     </span>
-                ),
-            },
-            {
-                id: 'address',
-                header: 'Dirección',
-                enableSorting: false,
-                cell: ({ row }) => (
-                    <TruncatedText
-                        value={row.original.address ?? '—'}
-                        width="max-w-60"
-                        className="text-muted-foreground"
-                    />
                 ),
             },
             {
                 id: 'wasteTypes',
                 header: 'Residuo',
                 enableSorting: false,
-                cell: ({ row }) => <WasteTypeChips wasteTypes={row.original.wasteTypes} max={3} className="max-w-56" />,
+                cell: ({ row }) => (
+                    <WasteTypeChips wasteTypes={row.original.wasteTypes} max={1} singleLine className="max-w-44" />
+                ),
             },
             {
                 id: 'driver',
@@ -401,7 +391,7 @@ function RouteSchedulePage() {
                 cell: ({ row }) => (
                     <TruncatedText
                         value={row.original.driverDisplayName ?? '—'}
-                        width="max-w-44"
+                        width="max-w-32"
                         className="text-muted-foreground"
                     />
                 ),
@@ -419,7 +409,7 @@ function RouteSchedulePage() {
                             {STATUS_LABEL[row.original.status]}
                         </Badge>
                         <ScheduleOverdueBadge service={row.original} />
-                        <RescheduledBadge from={row.original.rescheduledFrom} />
+                        <RescheduledBadge from={row.original.rescheduledFrom} compact />
                         {(row.original.priority === 'ALTA' || row.original.priority === 'URGENTE') && (
                             <Badge
                                 variant="outline"
