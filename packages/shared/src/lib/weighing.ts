@@ -41,7 +41,7 @@ export function formatWeightInput(raw: string): string {
     if (!integerDigits && !decimalDigits) return '';
     const grouped = integerDigits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     if (decimalDigits) return `${grouped || '0'},${decimalDigits}`;
-    if (hasComma || cleaned.endsWith('.')) return `${grouped || '0'},`;
+    if (hasComma) return `${grouped || '0'},`;
     return grouped;
 }
 

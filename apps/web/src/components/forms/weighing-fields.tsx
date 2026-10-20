@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type ChangeEvent } from 'react';
-import { formatWeightInput, type Scale } from '@repo/shared';
+import { formatWeightInput, parseWeightInput, type Scale } from '@repo/shared';
+import { formatWeightKg } from '../../lib/weighing';
 import { Radio } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -91,6 +92,7 @@ export function WeightField({
     const hintId = `${id}-hint`;
     const errorId = `${id}-error`;
     const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
+    const parsedWeight = parseWeightInput(value);
 
     function handleChange(e: ChangeEvent<HTMLInputElement>) {
         const input = e.target;
@@ -150,6 +152,11 @@ export function WeightField({
                     </Button>
                 )}
             </div>
+            {parsedWeight !== null && parsedWeight > 0 && (
+                <p className="text-xs font-medium text-foreground" aria-live="polite">
+                    Se registrará: {formatWeightKg(parsedWeight)}
+                </p>
+            )}
             {hint && (
                 <p id={hintId} className="text-xs text-muted-foreground">
                     {hint}

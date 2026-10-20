@@ -91,7 +91,8 @@ describe('formatWeightInput', () => {
     expect(formatWeightInput('23450,5')).toBe('23.450,5');
     expect(formatWeightInput('23450,56')).toBe('23.450,56');
     expect(formatWeightInput('23450,567')).toBe('23.450,56');
-    expect(formatWeightInput('23450.')).toBe('23.450,');
+    expect(formatWeightInput('23450.')).toBe('23.450');
+    expect(formatWeightInput('12.000')).toBe('12.000');
   });
 
   it('is idempotent and strips non numeric characters', () => {
