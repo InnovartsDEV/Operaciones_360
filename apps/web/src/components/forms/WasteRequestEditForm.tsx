@@ -400,7 +400,7 @@ export function WasteRequestEditForm({
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="visible">
-      <Card className="overflow-hidden">
+      <Card className="overflow-clip">
         <CardHeader className="border-b border-border">
           <div className="flex items-start gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

@@ -26,6 +26,13 @@ function supportsHover() {
     return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 }
 
+function isEditingTarget(element: Element | null) {
+    if (!element) return false;
+    const tag = element.tagName.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+    return 'isContentEditable' in element && element.isContentEditable;
+}
+
 export function RowActions({
     items,
     label = 'Acciones de la fila',
@@ -36,7 +43,6 @@ export function RowActions({
     const [open, setOpen] = useState(false);
     const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pointerInsideContent = useRef(false);
-    const openedByHover = useRef(false);
 
     const cancelClose = () => {
         if (closeTimer.current) {
@@ -51,7 +57,6 @@ export function RowActions({
             closeTimer.current = null;
             if (pointerInsideContent.current) return;
             pointerInsideContent.current = false;
-            openedByHover.current = false;
             setOpen(false);
         }, CLOSE_DELAY_MS);
     };
@@ -69,8 +74,8 @@ export function RowActions({
             className="inline-flex"
             onPointerEnter={() => {
                 if (!supportsHover()) return;
+                if (isEditingTarget(document.activeElement)) return;
                 cancelClose();
-                openedByHover.current = true;
                 setOpen(true);
             }}
             onPointerLeave={() => {
@@ -89,9 +94,6 @@ export function RowActions({
                     side="right"
                     align="start"
                     className="w-52"
-                    onOpenAutoFocus={(event) => {
-                        if (openedByHover.current) event.preventDefault();
-                    }}
                     onPointerEnter={() => {
                         pointerInsideContent.current = true;
                         cancelClose();

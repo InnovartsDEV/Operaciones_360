@@ -87,6 +87,7 @@
     --sidebar-accent-foreground: var(--primary-foreground);
     --sidebar-border: oklch(0.92 0.004 286.32);
     --sidebar-ring: oklch(0.705 0.213 47.604);
+    --table-header-bg: var(--background);
 }
 
 .dark {

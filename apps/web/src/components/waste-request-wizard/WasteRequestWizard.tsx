@@ -404,7 +404,7 @@ function StepChrome({
     }
     return (
         <motion.div variants={staggerContainer} initial="hidden" animate="visible">
-            <Card className="overflow-hidden">
+            <Card className="overflow-clip">
                 <CardHeader className="border-b border-border">
                     <div className="flex items-start gap-3">
                         {Icon && (
