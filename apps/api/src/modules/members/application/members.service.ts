@@ -23,6 +23,7 @@ import {
 import type { AreaRepositoryPort } from '../../areas/domain/ports/area.repository.port';
 import type { Auth } from '../../../lib/Auth';
 import { getSystemSettings } from '../../../lib/system-settings-cache';
+import { isExclusiveAccount } from '../../../lib/account-exclusivity';
 
 @Injectable()
 export class MembersService {
@@ -38,20 +39,6 @@ export class MembersService {
 
   findAll(organizationId: string, role?: string) {
     return this.memberRepository.findAll(organizationId, role);
-  }
-
-  searchUsers(q: string, organizationId: string) {
-    return this.memberRepository.searchUsers(q, organizationId);
-  }
-
-  createMember(userId: string, role: string, organizationId: string) {
-    return this.authService.api.addMember({
-      body: {
-        userId,
-        role: role as 'admin' | 'member',
-        organizationId,
-      },
-    });
   }
 
   async createMemberAccount(dto: CreateMemberAccount, organizationId: string) {
@@ -220,6 +207,12 @@ export class MembersService {
     if (globalRoles.includes('superadmin')) {
       throw new ForbiddenException(
         'No puedes modificar la cuenta de un superadministrador.',
+      );
+    }
+
+    if (!(await isExclusiveAccount(this.prisma, user.id, organizationId))) {
+      throw new ForbiddenException(
+        'Esta cuenta también pertenece a otra organización o portal. Solo su titular puede cambiar sus credenciales; envíale un enlace de restablecimiento.',
       );
     }
 

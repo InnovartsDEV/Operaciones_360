@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
+import { safeRedirect } from '../lib/safe-redirect';
 import { useAuthBranding } from '../lib/auth-branding';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
@@ -18,7 +19,7 @@ type RegisterSearch = {
 
 export const Route = createFileRoute('/register')({
     validateSearch: (search: Record<string, unknown>): RegisterSearch => ({
-        redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+        redirect: safeRedirect(search.redirect),
     }),
     component: RegisterPage,
 });

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { AlertCircle, MailCheck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
+import { safeRedirect } from '../lib/safe-redirect';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Button } from '../components/ui/button';
@@ -17,7 +18,7 @@ type VerifyEmailSearch = {
 export const Route = createFileRoute('/verify-email')({
     validateSearch: (search: Record<string, unknown>): VerifyEmailSearch => ({
         email: typeof search.email === 'string' ? search.email : undefined,
-        redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+        redirect: safeRedirect(search.redirect),
     }),
     component: VerifyEmailPage,
 });

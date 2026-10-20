@@ -43,16 +43,4 @@ export class PrismaMemberRepository implements MemberRepositoryPort {
       include: { user: { select: userSelect } },
     });
   }
-
-  searchUsers(q: string, organizationId: string) {
-    return this.prisma.user.findMany({
-      where: {
-        email: { contains: q, mode: 'insensitive' },
-        NOT: { members: { some: { organizationId } } },
-      },
-      select: { id: true, name: true, email: true },
-      take: 10,
-      orderBy: { email: 'asc' },
-    });
-  }
 }

@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -12,6 +13,7 @@ import { PrismaService } from '../../../../prisma/prisma.service';
 import type { Auth } from '../../../../../lib/Auth';
 import { createResetPasswordLink } from '../../../../../lib/reset-password-link';
 import { getSystemSettings } from '../../../../../lib/system-settings-cache';
+import { isExclusiveAccount } from '../../../../../lib/account-exclusivity';
 import {
   SCHEDULING_NOTIFICATION_PORT,
   type SchedulingNotificationPort,
@@ -97,8 +99,18 @@ export class DriverPortalProvisioningService {
 
     const email = driver.email.toLowerCase();
     const created = !driver.userId;
+    const existingUserId =
+      driver.userId ?? (await this.findExistingDriverUserId(email));
+    if (
+      existingUserId &&
+      !(await isExclusiveAccount(this.prisma, existingUserId, organizationId))
+    ) {
+      throw new ForbiddenException(
+        'Este conductor comparte su cuenta con otra organización. Envía un enlace de acceso para que el conductor defina su contraseña.',
+      );
+    }
     const userId =
-      driver.userId ?? (await this.resolveDriverUser(driver.name, email));
+      existingUserId ?? (await this.resolveDriverUser(driver.name, email));
 
     if (created) {
       await this.prisma.drivers.update({
@@ -128,6 +140,19 @@ export class DriverPortalProvisioningService {
     }
 
     return { userId, created };
+  }
+
+  private async findExistingDriverUserId(
+    email: string,
+  ): Promise<string | null> {
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, role: true },
+    });
+    if (!existing) return null;
+    return (existing.role ?? '').split(',').includes('driver')
+      ? existing.id
+      : null;
   }
 
   private async resolveDriverUser(

@@ -1,8 +1,7 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { ChevronsUpDown, Lock, LogOut } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
-import { queryClient } from '../lib/query-client';
-import { clearPersistedQueries } from '../lib/query-persister';
+import { signOutAndReload } from '../lib/sign-out';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import {
     DropdownMenu,
@@ -24,15 +23,7 @@ function initials(name: string | undefined, email: string | undefined) {
 
 export function NavUser() {
     const { isMobile } = useSidebar();
-    const navigate = useNavigate();
     const { data: session } = authClient.useSession();
-
-    async function handleSignOut() {
-        await authClient.signOut();
-        queryClient.clear();
-        await clearPersistedQueries();
-        await navigate({ to: '/login' });
-    }
 
     return (
         <SidebarMenu>
@@ -73,7 +64,7 @@ export function NavUser() {
                                 Seguridad
                             </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={handleSignOut}>
+                        <DropdownMenuItem onSelect={signOutAndReload}>
                             <LogOut />
                             Cerrar sesión
                         </DropdownMenuItem>

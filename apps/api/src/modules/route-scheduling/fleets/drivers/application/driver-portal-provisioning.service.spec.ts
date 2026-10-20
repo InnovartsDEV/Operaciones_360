@@ -31,7 +31,10 @@ function makeService(options: {
         .fn()
         .mockResolvedValue({ ...baseDriver, ...options.driver }),
       update: jest.fn().mockResolvedValue({}),
+      count: jest.fn().mockResolvedValue(0),
     },
+    member: { count: jest.fn().mockResolvedValue(0) },
+    clientPortalAccount: { count: jest.fn().mockResolvedValue(0) },
     user: {
       findUnique: jest.fn().mockResolvedValue(options.existingUser ?? null),
       update: jest.fn().mockResolvedValue({}),
@@ -163,7 +166,11 @@ describe('DriverPortalProvisioningService.setPassword', () => {
 
   it('links a credential account when an existing driver user has none', async () => {
     const { service, prisma, createUser, linkAccount, updateAccount } =
-      makeService({ driver: { userId: 'user-1' }, accounts: [] });
+      makeService({
+        driver: { userId: 'user-1' },
+        existingUser: { id: 'user-1', role: 'driver' },
+        accounts: [],
+      });
 
     const result = await service.setPassword('drv-1', 'org-1', 'S3cret123');
 

@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
     ChartColumn,
@@ -8,10 +8,8 @@ import {
     Inbox,
     LogOut,
 } from 'lucide-react';
-import { authClient } from '../../lib/auth-client';
 import { apiClient } from '../../lib/api-client';
-import { queryClient } from '../../lib/query-client';
-import { clearPersistedQueries } from '../../lib/query-persister';
+import { signOutAndReload } from '../../lib/sign-out';
 import { type ClientPortalOrganization } from '../../lib/portal';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 import {
@@ -31,7 +29,6 @@ import {
 } from '../ui/sidebar';
 
 export function PortalSidebar() {
-    const navigate = useNavigate();
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { data: organizations } = useQuery({
         queryKey: ['client-portal-organizations'],
@@ -46,13 +43,6 @@ export function PortalSidebar() {
         pathname.startsWith('/portal/') &&
         !pathname.startsWith('/portal/certificados') &&
         !pathname.startsWith('/portal/informes');
-
-    async function handleSignOut() {
-        await authClient.signOut();
-        queryClient.clear();
-        await clearPersistedQueries();
-        await navigate({ to: '/login' });
-    }
 
     return (
         <>
@@ -128,7 +118,7 @@ export function PortalSidebar() {
             <SidebarFooter>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton onClick={handleSignOut} tooltip="Cerrar sesión">
+                        <SidebarMenuButton onClick={signOutAndReload} tooltip="Cerrar sesión">
                             <LogOut />
                             <span>Cerrar sesión</span>
                         </SidebarMenuButton>

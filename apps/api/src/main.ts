@@ -4,6 +4,7 @@ import { BadRequestException, Logger } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import { createZodValidationPipe } from 'nestjs-zod';
 import { ZodError } from 'zod';
 import { HttpExceptionFilter } from './common/filters/http-exeption.filter';
@@ -40,6 +41,13 @@ async function bootstrap() {
   });
 
   app.use(cookieParser());
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Pragma', 'no-cache');
+    }
+    next();
+  });
   app.useStaticAssets(join(process.cwd(), 'public'), { prefix: '/public' });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ZodValidationPipe());

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
+import { safeRedirect } from '../lib/safe-redirect';
 import { sessionQueryKey, sessionQueryOptions } from '../lib/session';
 import { externalHomePath } from '../lib/roles';
 import { resolvePostLoginPath } from '../lib/organization';
@@ -20,7 +21,7 @@ type LoginSearch = {
 
 export const Route = createFileRoute('/login')({
     validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-        redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+        redirect: safeRedirect(search.redirect),
     }),
     component: LoginPage,
 });

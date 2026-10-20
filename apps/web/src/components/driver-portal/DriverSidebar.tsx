@@ -1,10 +1,8 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, CalendarCheck, ChevronDown, History, LifeBuoy, LogOut, Route, Truck, UserRound } from 'lucide-react';
-import { authClient } from '../../lib/auth-client';
 import { driverProfileQueryOptions } from '../../lib/driver-portal';
-import { queryClient } from '../../lib/query-client';
-import { clearPersistedQueries } from '../../lib/query-persister';
+import { signOutAndReload } from '../../lib/sign-out';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 import {
     SidebarContent,
@@ -25,20 +23,12 @@ import {
 const PROFILE_SUBSECTIONS = ['/conductor/historial', '/conductor/notificaciones', '/conductor/soporte'];
 
 export function DriverSidebar() {
-    const navigate = useNavigate();
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { data: profile } = useQuery(driverProfileQueryOptions());
 
     const logoUrl = profile?.organization.logoUrl || '/Logo-bioger.webp';
     const inProfile =
         pathname.startsWith('/conductor/perfil') || PROFILE_SUBSECTIONS.some((section) => pathname.startsWith(section));
-
-    async function handleSignOut() {
-        await authClient.signOut();
-        queryClient.clear();
-        await clearPersistedQueries();
-        await navigate({ to: '/login' });
-    }
 
     return (
         <>
@@ -162,7 +152,7 @@ export function DriverSidebar() {
             <SidebarFooter>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton onClick={handleSignOut} tooltip="Cerrar sesión">
+                        <SidebarMenuButton onClick={signOutAndReload} tooltip="Cerrar sesión">
                             <LogOut />
                             <span>Cerrar sesión</span>
                         </SidebarMenuButton>
