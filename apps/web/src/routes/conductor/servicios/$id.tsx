@@ -1,7 +1,16 @@
 import { Suspense, lazy, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Info, MapPin, Route as RouteIcon } from 'lucide-react';
+import {
+    AlertCircle,
+    CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
+    Info,
+    MapPin,
+    Route as RouteIcon,
+    Truck,
+} from 'lucide-react';
 import {
     driverMeasurementUnitsQueryOptions,
     driverServiceQueryOptions,
@@ -39,6 +48,7 @@ function DriverServiceDetailPage() {
 
     const disposalSites = service?.disposalSites ?? [];
     const nextAction = service ? nextActionFor(service) : null;
+    const needsVehicleDeparture = service?.status === 'CONFIRMADO' && !service.vehicleDeparted;
 
     return (
         <>
@@ -199,7 +209,28 @@ function DriverServiceDetailPage() {
                         </section>
                     )}
 
-                    {nextAction && nextAction.action !== 'start-route' && service.status !== 'CANCELADO' && (
+                    {needsVehicleDeparture && (
+                        <section
+                            aria-label="Salida del vehículo"
+                            className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                            <p className="flex items-start gap-2 text-sm text-foreground">
+                                <Truck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                                Confirma la salida del vehículo antes de iniciar ruta.
+                            </p>
+                            <Button asChild className="h-11 w-full sm:h-9 sm:w-fit">
+                                <Link to="/conductor/vehiculo">
+                                    Ir a Mi vehículo
+                                    <ChevronRight aria-hidden="true" />
+                                </Link>
+                            </Button>
+                        </section>
+                    )}
+
+                    {!needsVehicleDeparture &&
+                        nextAction &&
+                        nextAction.action !== 'start-route' &&
+                        service.status !== 'CANCELADO' && (
                         <Button
                             className="h-11 w-full sm:w-fit"
                             disabled={nextAction.action === 'none' || advance.isPending}

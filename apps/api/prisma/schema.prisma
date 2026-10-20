@@ -888,11 +888,12 @@ model Vehicle {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  fixedRoutes      FixedRoute[]
-  wasteRequests    WasteRequest[]
-  vehicleAssigneds VehicleAssigned[]
-  routeDepartures  RouteDeparture[]
-  disposalTrips    DisposalTrip[]
+  fixedRoutes       FixedRoute[]
+  wasteRequests     WasteRequest[]
+  vehicleAssigneds  VehicleAssigned[]
+  routeDepartures   RouteDeparture[]
+  vehicleDepartures VehicleDeparture[]
+  disposalTrips     DisposalTrip[]
 
   @@unique([organizationId, plate], where: { deletedAt: null }, map: "vehicles_organization_id_plate_key")
   @@index([organizationId])
@@ -944,6 +945,32 @@ model FixedRouteCrewMember {
 
   @@index([fixedRouteId])
   @@map("fixed_route_crew_members")
+}
+
+enum VehicleDepartureSource {
+  VEHICULO
+  RUTA_FIJA
+}
+
+model VehicleDeparture {
+  id             String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String                 @map("organization_id")
+  vehicleId      String                 @map("vehicle_id") @db.Uuid
+  vehicle        Vehicle                @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  driverId       String                 @map("driver_id") @db.Uuid
+  driver         Drivers                @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  serviceDate    DateTime               @map("service_date") @db.Date
+  departedAt     DateTime               @map("departed_at")
+  lat            Float?                 @map("lat")
+  lng            Float?                 @map("lng")
+  checklist      Json                   @map("checklist")
+  source         VehicleDepartureSource @map("source")
+  createdAt      DateTime               @default(now()) @map("created_at")
+
+  @@unique([vehicleId, serviceDate])
+  @@index([organizationId])
+  @@index([driverId])
+  @@map("vehicle_departures")
 }
 
 model RouteDeparture {
@@ -1318,6 +1345,7 @@ model Drivers {
   fixedRoutes           FixedRoute[]
   scheduledServices     ScheduledService[]
   routeDepartures       RouteDeparture[]
+  vehicleDepartures     VehicleDeparture[]
   disposalTrips         DisposalTrip[]         @relation("DisposalTripDriver")
   unloadedTrips         DisposalTrip[]         @relation("DisposalTripUnloadDriver")
 

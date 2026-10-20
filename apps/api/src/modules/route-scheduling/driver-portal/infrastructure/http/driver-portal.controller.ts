@@ -22,6 +22,7 @@ import { contentDisposition } from '../../../../../common/http/content-dispositi
 import { DriverPortalService } from '../../application/driver-portal.service';
 import { DriverAdvanceServiceDto } from './dto/driver-advance-service.dto';
 import { DriverConfirmUnloadDto } from './dto/driver-confirm-unload.dto';
+import { VehicleDepartureDto } from './dto/vehicle-departure.dto';
 import { DriverHistoryQueryDto } from './dto/driver-history-query.dto';
 import { StartRouteDto } from './dto/start-route.dto';
 
@@ -76,6 +77,24 @@ export class DriverPortalController {
     @Body() body: StartRouteDto,
   ) {
     return this.service.startRoute(session.user.id, id, body);
+  }
+
+  @Get('vehicle/departures')
+  vehicleDepartures(@Session() session: UserSession) {
+    return this.service.getVehicleDepartures(session.user.id);
+  }
+
+  @Post('vehicle/:vehicleId/departure')
+  registerVehicleDeparture(
+    @Session() session: UserSession,
+    @Param('vehicleId') vehicleId: string,
+    @Body() body: VehicleDepartureDto,
+  ) {
+    return this.service.registerVehicleDeparture(
+      session.user.id,
+      vehicleId,
+      body,
+    );
   }
 
   @Get('vehicle')

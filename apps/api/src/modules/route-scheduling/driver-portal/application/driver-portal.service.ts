@@ -32,6 +32,8 @@ import type {
   ScheduledServiceStatus,
   StartRoute,
   DriverConfirmUnload,
+  DriverVehicleDepartureStatus,
+  VehicleDepartureInput,
 } from '@repo/shared';
 import {
   DRIVER_COLLECTION_PHOTO_MAX_COUNT,
@@ -39,6 +41,9 @@ import {
   DRIVER_COLLECTION_PHOTO_MIN_COUNT,
   DRIVER_FIXED_ROUTE_CONFIRM_MESSAGE,
   DRIVER_SERVICE_STALE_STATUS_MESSAGE,
+  DEPARTURE_CHECKLIST_REQUIRED_MESSAGE,
+  VEHICLE_DEPARTURE_ALREADY_REGISTERED_MESSAGE,
+  VEHICLE_DEPARTURE_REQUIRED_MESSAGE,
   WASTE_REQUEST_CATALOG_CODES,
   driverCollectionInputSchema,
   isScheduledServiceCompleted,
@@ -99,6 +104,12 @@ import {
   type RouteDeparture,
   type RouteDepartureRepositoryPort,
 } from '../domain/ports/route-departure.repository.port';
+import {
+  VEHICLE_DEPARTURE_REPOSITORY,
+  VehicleDepartureAlreadyExistsError,
+  type VehicleDeparture,
+  type VehicleDepartureRepositoryPort,
+} from '../domain/ports/vehicle-departure.repository.port';
 
 const DRIVER_NOTIFICATION_TEMPLATES = [
   'sendAssignmentNotice',
@@ -221,6 +232,8 @@ export class DriverPortalService {
     private readonly fileStorage: FileStorageService,
     @Inject(ROUTE_DEPARTURE_REPOSITORY)
     private readonly routeDepartures: RouteDepartureRepositoryPort,
+    @Inject(VEHICLE_DEPARTURE_REPOSITORY)
+    private readonly vehicleDepartures: VehicleDepartureRepositoryPort,
     private readonly vehicleDocuments: VehicleDocumentsService,
     @Optional()
     @Inject(CLIENT_DIRECTORY_PORT)
@@ -361,7 +374,7 @@ export class DriverPortalService {
             where: { fixedRouteStopId: { in: todayStopIds }, date: today },
             select: { fixedRouteStopId: true },
           })
-        : Promise.resolve([]),
+        : Promise.resolve([] as { fixedRouteStopId: string }[]),
     ]);
     const excludedStopIds = new Set(
       exclusions.map((exclusion) => exclusion.fixedRouteStopId),
@@ -468,6 +481,12 @@ export class DriverPortalService {
       ]),
     );
 
+    const [vehicleDeparture] =
+      await this.vehicleDepartures.findForVehiclesOnDate(
+        [route.vehicleId],
+        today,
+      );
+
     const todayByStopId = new Map(
       todayServices
         .filter((s) => s.fixedRouteId === route.id && s.fixedRouteStopId)
@@ -519,6 +538,12 @@ export class DriverPortalService {
         role: member.role,
       })),
       departure: departures[0] ? toDriverRouteDeparture(departures[0]) : null,
+      vehicleDeparture: vehicleDeparture
+        ? {
+            departedAt: vehicleDeparture.departedAt.toISOString(),
+            source: vehicleDeparture.source,
+          }
+        : null,
     };
   }
 
@@ -539,6 +564,15 @@ export class DriverPortalService {
     );
     const blockReason = departureBlockReason(route, today, existing.length > 0);
     if (blockReason) throw new BadRequestException(blockReason);
+    const [vehicleDeparture] =
+      await this.vehicleDepartures.findForVehiclesOnDate(
+        [route.vehicleId],
+        today,
+      );
+    const checklist = input.checklist ?? vehicleDeparture?.checklist;
+    if (!checklist) {
+      throw new BadRequestException(DEPARTURE_CHECKLIST_REQUIRED_MESSAGE);
+    }
 
     const services = await this.servicesForDay(context, today);
     try {
@@ -557,7 +591,8 @@ export class DriverPortalService {
           documentNumber: member.documentNumber,
           role: member.role,
         })),
-        checklist: { ...input.checklist },
+        checklist: { ...checklist },
+        registerVehicleDeparture: !vehicleDeparture,
         serviceIdsToConfirm: servicesToConfirmOnDeparture(
           services,
           route.id,
@@ -570,6 +605,93 @@ export class DriverPortalService {
       }
       throw error;
     }
+  }
+
+  async getVehicleDepartures(
+    userId: string,
+  ): Promise<DriverVehicleDepartureStatus[]> {
+    const context = await this.resolveContext(userId);
+    const today = bogotaToday(new Date());
+    const services = await this.servicesForDay(context, today);
+    const vehicleIds = distinct([
+      ...services.map((service) => service.vehicleId),
+      ...context.routes
+        .filter((route) => routeRunsOnDate(route, today))
+        .map((route) => route.vehicleId),
+    ]).filter((id) => context.scope.vehicleIds.includes(id));
+    return this.departureStatuses(context, vehicleIds, today);
+  }
+
+  async registerVehicleDeparture(
+    userId: string,
+    vehicleId: string,
+    input: VehicleDepartureInput,
+  ): Promise<DriverVehicleDepartureStatus> {
+    const context = await this.resolveContext(userId);
+    if (!context.scope.vehicleIds.includes(vehicleId)) {
+      throw new NotFoundException('Vehículo no encontrado.');
+    }
+    const today = bogotaToday(new Date());
+    try {
+      await this.vehicleDepartures.create({
+        organizationId: context.driver.organizationId,
+        vehicleId,
+        driverId: context.driver.id,
+        serviceDate: today,
+        departedAt: new Date(),
+        lat: input.lat ?? null,
+        lng: input.lng ?? null,
+        checklist: { ...input.checklist },
+        source: 'VEHICULO',
+      });
+    } catch (error) {
+      if (error instanceof VehicleDepartureAlreadyExistsError) {
+        throw new ConflictException(
+          VEHICLE_DEPARTURE_ALREADY_REGISTERED_MESSAGE,
+        );
+      }
+      throw error;
+    }
+    const [status] = await this.departureStatuses(context, [vehicleId], today);
+    return status;
+  }
+
+  private async departureStatuses(
+    context: DriverContext,
+    vehicleIds: string[],
+    today: Date,
+  ): Promise<DriverVehicleDepartureStatus[]> {
+    if (vehicleIds.length === 0) return [];
+    const [vehicles, departures] = await Promise.all([
+      this.prisma.vehicle.findMany({
+        where: {
+          id: { in: vehicleIds },
+          organizationId: context.driver.organizationId,
+        },
+        select: { id: true, plate: true, name: true },
+      }),
+      this.vehicleDepartures.findForVehiclesOnDate(vehicleIds, today),
+    ]);
+    const departureByVehicle = new Map<string, VehicleDeparture>(
+      departures.map((departure) => [departure.vehicleId, departure]),
+    );
+    return vehicles
+      .map((vehicle) => {
+        const departure = departureByVehicle.get(vehicle.id);
+        return {
+          vehicleId: vehicle.id,
+          plate: vehicle.plate,
+          name: vehicle.name,
+          departure: departure
+            ? {
+                departedAt: departure.departedAt.toISOString(),
+                source: departure.source,
+                checklist: departure.checklist,
+              }
+            : null,
+        };
+      })
+      .sort((a, b) => a.plate.localeCompare(b.plate));
   }
 
   async getVehicle(userId: string): Promise<DriverVehicle> {
@@ -654,7 +776,7 @@ export class DriverPortalService {
       route?.disposalSiteId ?? null,
     );
 
-    const [parameterNames, entryAt] = await Promise.all([
+    const [parameterNames, entryAt, vehicleDepartures] = await Promise.all([
       this.parameterNames(
         driver.organizationId,
         (service.result?.discharges ?? []).flatMap((d) =>
@@ -664,10 +786,15 @@ export class DriverPortalService {
         ),
       ),
       this.scaleEntryAt(service),
+      this.vehicleDepartures.findForVehiclesOnDate(
+        [service.vehicleId],
+        bogotaToday(new Date()),
+      ),
     ]);
 
     return {
       ...item,
+      vehicleDeparted: vehicleDepartures.length > 0,
       collection: this.toCollection(service, parameterNames),
       disposalSites,
       lat: candidate?.located?.lat ?? null,
@@ -996,6 +1123,14 @@ export class DriverPortalService {
       );
     }
     if (next === 'EN_RUTA') {
+      const [vehicleDeparture] =
+        await this.vehicleDepartures.findForVehiclesOnDate(
+          [service.vehicleId],
+          bogotaToday(new Date()),
+        );
+      if (!vehicleDeparture) {
+        throw new BadRequestException(VEHICLE_DEPARTURE_REQUIRED_MESSAGE);
+      }
       const todayServices =
         await this.scheduledServiceRepository.findForDriverOnDate(
           scope,

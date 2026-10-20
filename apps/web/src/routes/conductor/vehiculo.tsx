@@ -9,6 +9,7 @@ import {
 import { ApiError } from '../../lib/api-client';
 import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../../lib/vehicle-documents';
 import { VehicleDocumentsList } from '../../components/vehicle/VehicleDocumentsList';
+import { VehicleDepartureSection } from '../../components/driver-portal/VehicleDepartureSection';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -28,8 +29,12 @@ function DriverVehiclePage() {
         <>
             <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-semibold text-foreground">Mi vehículo</h1>
-                <p className="text-sm text-muted-foreground">Documentos del vehículo que tienes asignado.</p>
+                <p className="text-sm text-muted-foreground">
+                    Salida del día y documentos del vehículo que tienes asignado.
+                </p>
             </div>
+
+            <VehicleDepartureSection />
 
             {error && !vehicle && !noVehicle && (
                 <Alert variant="destructive">

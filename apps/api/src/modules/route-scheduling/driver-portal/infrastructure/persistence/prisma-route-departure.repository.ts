@@ -98,6 +98,24 @@ export class PrismaRouteDepartureRepository implements RouteDepartureRepositoryP
             checklist: input.checklist as unknown as Prisma.InputJsonValue,
           },
         });
+        if (input.registerVehicleDeparture) {
+          await tx.vehicleDeparture.createMany({
+            data: [
+              {
+                organizationId: input.organizationId,
+                vehicleId: input.vehicleId,
+                driverId: input.driverId,
+                serviceDate: input.serviceDate,
+                departedAt: input.departedAt,
+                lat: input.lat,
+                lng: input.lng,
+                checklist: input.checklist as unknown as Prisma.InputJsonValue,
+                source: 'RUTA_FIJA',
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
         if (input.serviceIdsToConfirm.length > 0) {
           await tx.scheduledService.updateMany({
             where: {

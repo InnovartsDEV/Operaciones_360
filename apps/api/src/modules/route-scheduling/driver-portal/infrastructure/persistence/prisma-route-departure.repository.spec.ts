@@ -21,6 +21,7 @@ const input = {
     safetyKit: true,
   },
   serviceIdsToConfirm: ['s-1', 's-2'],
+  registerVehicleDeparture: false,
 };
 
 function build() {

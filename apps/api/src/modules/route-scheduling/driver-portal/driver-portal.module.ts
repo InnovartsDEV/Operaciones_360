@@ -13,6 +13,8 @@ import { DriverPortalController } from './infrastructure/http/driver-portal.cont
 import { DriverPortalService } from './application/driver-portal.service';
 import { ROUTE_DEPARTURE_REPOSITORY } from './domain/ports/route-departure.repository.port';
 import { PrismaRouteDepartureRepository } from './infrastructure/persistence/prisma-route-departure.repository';
+import { VEHICLE_DEPARTURE_REPOSITORY } from './domain/ports/vehicle-departure.repository.port';
+import { PrismaVehicleDepartureRepository } from './infrastructure/persistence/prisma-vehicle-departure.repository';
 
 @Module({
   imports: [
@@ -36,6 +38,10 @@ import { PrismaRouteDepartureRepository } from './infrastructure/persistence/pri
     {
       provide: ROUTE_DEPARTURE_REPOSITORY,
       useClass: PrismaRouteDepartureRepository,
+    },
+    {
+      provide: VEHICLE_DEPARTURE_REPOSITORY,
+      useClass: PrismaVehicleDepartureRepository,
     },
   ],
 })

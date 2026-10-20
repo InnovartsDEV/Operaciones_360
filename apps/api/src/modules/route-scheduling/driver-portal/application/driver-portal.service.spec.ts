@@ -232,6 +232,24 @@ function makeDepartures(
 function build(initial: ScheduledService[], options: BuildOptions = {}) {
   const { repo, store } = makeRepo(initial);
   const departures = makeDepartures(store, options.departures ?? []);
+  const vehicleDepartures = {
+    findForVehiclesOnDate: jest.fn((ids: string[]) =>
+      Promise.resolve(
+        ids.map((vehicleId) => ({
+          vehicleId,
+          departedAt: new Date(),
+          source: 'VEHICULO',
+          checklist: {
+            documents: true,
+            maintenance: true,
+            fuel: true,
+            safetyKit: true,
+          },
+        })),
+      ),
+    ),
+    create: jest.fn(),
+  };
   const vehicleRepo = {
     findById: jest.fn((id: string) =>
       Promise.resolve(
@@ -288,6 +306,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     repo as unknown as ScheduledServiceRepositoryPort,
     fileStorage as never,
     departures,
+    vehicleDepartures as never,
     vehicleDocuments,
     undefined,
     undefined,
@@ -1306,6 +1325,7 @@ describe('DriverPortalService.startRoute', () => {
       ],
       checklist: startInput.checklist,
       serviceIdsToConfirm: ['fr-1', 'fr-2'],
+      registerVehicleDeparture: false,
     });
     expect(store.get('fr-1')?.status).toBe('CONFIRMADO');
     expect(store.get('fr-1')?.confirmedAt).toBeInstanceOf(Date);
