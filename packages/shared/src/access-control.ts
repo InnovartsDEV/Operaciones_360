@@ -25,6 +25,12 @@ export const customStatement = {
     formSubmission: ['create', 'read'],
     reports: ['read'],
     notification: ['read'],
+    plantillas: ['read', 'create', 'update', 'approve', 'publish', 'manageAssets', 'delete'],
+    documentos: ['generate', 'read', 'void', 'manageSeries'],
+    fragmentos: ['read', 'create', 'publish'],
+    bloques: ['read', 'create', 'publish'],
+    cargos: ['read', 'create', 'update', 'delete'],
+    categorias: ['read', 'create', 'update', 'delete', 'associateTemplates'],
 } as const;
 
 export const adminPermissions = {
@@ -53,6 +59,12 @@ export const adminPermissions = {
     formSubmission: ['create', 'read'],
     reports: ['read'],
     notification: ['read'],
+    plantillas: ['read', 'create', 'update', 'approve', 'publish', 'manageAssets', 'delete'],
+    documentos: ['generate', 'read', 'void', 'manageSeries'],
+    fragmentos: ['read', 'create', 'publish'],
+    bloques: ['read', 'create', 'publish'],
+    cargos: ['read', 'create', 'update', 'delete'],
+    categorias: ['read', 'create', 'update', 'delete', 'associateTemplates'],
 } as const;
 
 export function resolveGrantedPermissions(

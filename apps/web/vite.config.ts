@@ -12,6 +12,14 @@ const pkg = JSON.parse(readFileSync(path.resolve(import.meta.dirname, 'package.j
 }
 const DAY = 60 * 60 * 24
 
+const plantillasProxy = {
+  '/plantillas-api': {
+    target: process.env.PLANTILLAS_PROXY_TARGET ?? 'http://localhost:3100',
+    changeOrigin: true,
+    rewrite: (p: string) => p.replace(/^\/plantillas-api/, ''),
+  },
+}
+
 export default defineConfig(() => ({
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(`${pkg.version}-${Date.now()}`),
@@ -78,7 +86,7 @@ export default defineConfig(() => ({
           }),
         ],
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/public\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/public\//, /^\/plantillas-api\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: false,
@@ -127,6 +135,9 @@ export default defineConfig(() => ({
     emptyOutDir: true,
     chunkSizeWarningLimit: 300,
   },
+  server: {
+    proxy: plantillasProxy,
+  },
   preview: {
     port: 4173,
     allowedHosts: ['saxophone-deflator-imprudent.ngrok-free.dev'],
@@ -135,6 +146,7 @@ export default defineConfig(() => ({
         target: 'http://localhost:3000',
         changeOrigin: false,
       },
+      ...plantillasProxy,
     },
   },
   resolve: {

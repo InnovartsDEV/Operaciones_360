@@ -92,6 +92,9 @@ services:
       - '5173:5173'
     environment:
       VITE_API_URL: http://localhost:3000
+      PLANTILLAS_PROXY_TARGET: http://host.docker.internal:3100
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     depends_on:
       - shared
       - api

@@ -3,6 +3,8 @@ import {
   COLOMBIA_DEPARTMENTS,
   convertQuantity,
   getCitiesByDepartment,
+  isHazardousWasteType,
+  isOrdinaryWasteType,
   type SelectableTariff,
   type WasteTypeCatalog,
 } from "@repo/shared";
@@ -34,6 +36,7 @@ import type { PickupLocationGuess } from "../PickupLocationMap";
 import { WizardSection } from "../WizardSection";
 import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
 import { RowActions } from "../../row-actions";
+import { WasteTypeCombobox } from "../../driver-portal/WasteTypeCombobox";
 
 const PickupLocationMap = lazy(() =>
   import("../PickupLocationMap").then((mod) => ({
@@ -95,6 +98,18 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   const pickupCities = useMemo(
     () => getCitiesByDepartment(form.pickupDepartment),
     [form.pickupDepartment],
+  );
+
+  const wasteTypeOptions = useMemo(
+    () =>
+      catalogs.wasteType.map((p) => ({
+        id: p.id,
+        name: p.name,
+        code: p.code,
+        hazardous: isHazardousWasteType(p.attributes),
+        ordinary: isOrdinaryWasteType(p.attributes),
+      })),
+    [catalogs.wasteType],
   );
 
   const handlePickupLocationChange = useCallback(
@@ -229,12 +244,12 @@ export const WasteDetailStep = memo(function WasteDetailStep({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Acciones</TableHead>
-                <TableHead>Tipo de residuo</TableHead>
-                <TableHead>Cantidad</TableHead>
-                <TableHead>Tratamiento</TableHead>
+                <TableHead className="static w-12">Acciones</TableHead>
+                <TableHead className="static">Tipo de residuo</TableHead>
+                <TableHead className="static">Cantidad</TableHead>
+                <TableHead className="static">Tratamiento</TableHead>
                 {showPricing && (
-                  <TableHead>Tarifa</TableHead>
+                  <TableHead className="static">Tarifa</TableHead>
                 )}
               </TableRow>
             </TableHeader>
@@ -251,9 +266,28 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 return (
                   <TableRow key={index}>
                     <TableCell className="align-top">
-                      <Select
-                        value={item.wasteTypeId || undefined}
-                        onValueChange={(value) => {
+                      {form.items.length > 1 && (
+                        <RowActions
+                          label="Acciones del residuo"
+                          items={[
+                            {
+                              label: 'Quitar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => removeItem(index),
+                            },
+                          ]}
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <WasteTypeCombobox
+                        id={`wrw-waste-type-${index}`}
+                        options={wasteTypeOptions}
+                        value={item.wasteTypeId}
+                        placeholder="Selecciona"
+                        onChange={(value) => {
+                          if (value === item.wasteTypeId) return;
                           const defaultUnit = catalogs.wasteType.find(
                             (p) => p.id === value,
                           )?.attributes?.defaultMeasurementUnitId;
@@ -267,21 +301,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                               : {}),
                           });
                         }}
-                      >
-                        <SelectTrigger
-                          id={`wrw-waste-type-${index}`}
-                          className="w-full"
-                        >
-                          <SelectValue placeholder="Selecciona" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {catalogs.wasteType.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      />
                     </TableCell>
                     <TableCell className="align-top">
                       <div className="flex gap-1.5">
@@ -430,21 +450,6 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                         )}
                       </TableCell>
                     )}
-                    <TableCell className="align-top">
-                      {form.items.length > 1 && (
-                        <RowActions
-                          label="Acciones del residuo"
-                          items={[
-                            {
-                              label: 'Quitar',
-                              icon: Trash2,
-                              destructive: true,
-                              onSelect: () => removeItem(index),
-                            },
-                          ]}
-                        />
-                      )}
-                    </TableCell>
                   </TableRow>
                 );
               })}

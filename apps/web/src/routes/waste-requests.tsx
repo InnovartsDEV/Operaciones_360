@@ -369,15 +369,15 @@ function WasteRequestsPage() {
                                 Exportar CSV
                             </Button>
                         ))}
-                    {can('wasteRequest', 'manageNotificationSettings') &&
+                    {(can('wasteRequest', 'manageNotificationSettings') || can('parameter', 'update')) &&
                         (isOnline ? (
                             <Button variant="outline" size="icon" asChild>
-                                <Link to="/waste-requests/settings" aria-label="Configuración de notificaciones">
+                                <Link to="/waste-requests/settings" aria-label="Configuración de solicitudes">
                                     <Settings />
                                 </Link>
                             </Button>
                         ) : (
-                            <Button variant="outline" size="icon" disabled aria-label="Configuración de notificaciones">
+                            <Button variant="outline" size="icon" disabled aria-label="Configuración de solicitudes">
                                 <Settings />
                             </Button>
                         ))}
