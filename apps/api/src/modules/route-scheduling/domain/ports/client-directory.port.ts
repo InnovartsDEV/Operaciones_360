@@ -12,6 +12,11 @@ export interface ClientDirectoryPort {
     organizationId: string,
     clientIds: string[],
   ): Promise<Record<string, DirectoryClient>>;
+  /** Ids de clientes cuyo nombre coincide con el término buscado. */
+  findClientIdsBySearch(
+    organizationId: string,
+    term: string,
+  ): Promise<string[]>;
 }
 
 export type DirectoryClient = {

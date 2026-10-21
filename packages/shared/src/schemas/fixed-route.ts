@@ -72,3 +72,13 @@ export const reassignVehicleSchema = z.object({
     reason: z.string().min(1, 'Indica el motivo del cambio de vehículo.'),
 });
 export type ReassignVehicle = z.infer<typeof reassignVehicleSchema>;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const fixedRoutesQuerySchema = z.object({
+    vehicleId: z.string().regex(UUID_PATTERN, 'Vehículo no válido.').optional(),
+    weekday: z.enum(WEEKDAY_CODES).optional(),
+    driverId: z.string().regex(UUID_PATTERN, 'Conductor no válido.').optional(),
+    search: z.string().trim().max(100, 'La búsqueda no puede superar 100 caracteres.').optional(),
+});
+export type FixedRoutesQuery = z.infer<typeof fixedRoutesQuerySchema>;

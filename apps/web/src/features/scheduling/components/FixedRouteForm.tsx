@@ -475,7 +475,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     }
 
     return (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-2 overflow-hidden">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-2">
             <div className="flex flex-col gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">

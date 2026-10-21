@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
+import { searchCondition } from '../../../../../common/sql/search-sql';
 import {
   FixedRoute,
   FixedRouteStop,
@@ -149,10 +150,17 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     organizationId: string,
     filters: FixedRouteFilters,
   ): Promise<FixedRoute[]> {
+    const search = filters.search?.trim();
+    const hasSearch = !!search || (filters.clientIds?.length ?? 0) > 0;
+    const matchedIds = hasSearch
+      ? await this.searchRouteIds(organizationId, search, filters.clientIds)
+      : null;
+    if (matchedIds && matchedIds.length === 0) return [];
     const rows = await this.prisma.fixedRoute.findMany({
       where: {
         organizationId,
         deletedAt: null,
+        id: matchedIds ? { in: matchedIds } : undefined,
         vehicleId: filters.vehicleId,
         weekdays: filters.weekday ? { has: filters.weekday } : undefined,
         driverId: filters.driverId,
@@ -161,6 +169,53 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       orderBy: { createdAt: 'asc' },
     });
     return this.toEntities(rows);
+  }
+
+  private async searchRouteIds(
+    organizationId: string,
+    search: string | undefined,
+    clientIds: string[] | undefined,
+  ): Promise<string[]> {
+    const conditions: Prisma.Sql[] = [
+      Prisma.sql`fr.organization_id = ${organizationId}`,
+      Prisma.sql`fr.deleted_at IS NULL`,
+    ];
+    if (search) {
+      const condition = searchCondition(
+        [
+          Prisma.sql`v.plate`,
+          Prisma.sql`v.name`,
+          Prisma.sql`d.name`,
+          Prisma.sql`fr.driver_id::text`,
+          Prisma.sql`fr.id::text`,
+          Prisma.sql`fr.name`,
+          Prisma.sql`ds.name`,
+          Prisma.sql`s.address`,
+          Prisma.sql`s.client_id`,
+          Prisma.sql`cm.name`,
+          Prisma.sql`cm.document_number`,
+          Prisma.sql`cm.role`,
+        ],
+        search,
+      );
+      if (condition) conditions.push(condition);
+    }
+    if (clientIds && clientIds.length > 0) {
+      conditions.push(
+        Prisma.sql`s.client_id IN (${Prisma.join(clientIds)})`,
+      );
+    }
+    const where = Prisma.join(conditions, ' AND ');
+    const from = Prisma.sql`fixed_routes fr
+      LEFT JOIN vehicles v ON v.id = fr.vehicle_id
+      LEFT JOIN drivers d ON d.id = fr.driver_id
+      LEFT JOIN disposal_sites ds ON ds.id = fr.disposal_site_id
+      LEFT JOIN fixed_route_stops s ON s.fixed_route_id = fr.id
+      LEFT JOIN fixed_route_crew_members cm ON cm.fixed_route_id = fr.id`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT DISTINCT fr.id FROM ${from} WHERE ${where}`,
+    );
+    return rows.map((row) => row.id);
   }
 
   async findById(id: string): Promise<FixedRoute | null> {

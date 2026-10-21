@@ -9,6 +9,8 @@ export interface FixedRouteFilters {
   vehicleId?: string;
   weekday?: string;
   driverId?: string;
+  search?: string;
+  clientIds?: string[];
 }
 
 export interface FixedRouteStopInput {
