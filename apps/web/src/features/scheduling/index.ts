@@ -13,6 +13,7 @@ export {
     useFixedRoutes,
     useAssignedDrivers,
     useRouteScheduleWeek,
+    useRouteScheduleWeeks,
     useScheduleServices,
     useServiceDetail,
     type ScheduleServicesParams,
@@ -51,7 +52,7 @@ export { ScheduleServiceDetailDialog } from './components/ScheduleServiceDetailD
 export { ScheduleOverdueBadge } from './components/OverdueBadge';
 export { RescheduledBadge } from './components/RescheduledBadge';
 export { SCHEDULE_PAGE_SIZES } from './lib/schedule-filters';
-export { buildLocalScheduleRows } from './lib/schedule-local';
+export { buildLocalScheduleRows, weeksForRange } from './lib/schedule-local';
 export {
     scheduleServiceTitle,
     PRIORITY_BADGE_CLASS,

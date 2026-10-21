@@ -27,11 +27,21 @@ function row(overrides: Partial<ScheduleRowLike> = {}): ScheduleRowLike {
 }
 
 describe('matchesScheduleFilters', () => {
-  it('filters by day, vehicle, driver, status, priority and source', () => {
+  it('filters by range, vehicle, driver, status, priority and source', () => {
     const target = row({ status: 'EN_RUTA', priority: 'ALTA' });
 
-    expect(matchesScheduleFilters(target, { date: '2026-09-28' })).toBe(true);
-    expect(matchesScheduleFilters(target, { date: '2026-09-29' })).toBe(false);
+    expect(
+      matchesScheduleFilters(target, { from: '2026-09-28', to: '2026-09-28' }),
+    ).toBe(true);
+    expect(
+      matchesScheduleFilters(target, { from: '2026-09-28', to: '2026-10-04' }),
+    ).toBe(true);
+    expect(
+      matchesScheduleFilters(target, { from: '2026-09-29', to: '2026-10-04' }),
+    ).toBe(false);
+    expect(
+      matchesScheduleFilters(target, { from: '2026-09-01', to: '2026-09-27' }),
+    ).toBe(false);
     expect(matchesScheduleFilters(target, { vehicleId: 'veh-2' })).toBe(false);
     expect(matchesScheduleFilters(target, { driverId: 'drv-1' })).toBe(true);
     expect(
@@ -98,33 +108,43 @@ describe('paginateScheduleRows', () => {
 describe('scheduleServicesQuerySchema', () => {
   it('parses csv filters and applies pagination defaults', () => {
     const parsed = scheduleServicesQuerySchema.parse({
-      start: '2026-09-28',
+      from: '2026-09-28',
+      end: '2026-10-04',
       status: 'PROGRAMADO,EN_RUTA',
       priority: 'ALTA',
     });
 
+    expect(parsed.from).toBe('2026-09-28');
+    expect(parsed.end).toBe('2026-10-04');
     expect(parsed.status).toEqual(['PROGRAMADO', 'EN_RUTA']);
     expect(parsed.priority).toEqual(['ALTA']);
     expect(parsed.limit).toBe(50);
     expect(parsed.offset).toBe(0);
   });
 
-  it('rejects a day outside the week, a bad status and a huge limit', () => {
+  it('rejects a day outside the range, an inverted range, a bad status and a huge limit', () => {
     expect(
       scheduleServicesQuerySchema.safeParse({
-        start: '2026-09-28',
+        from: '2026-09-28',
+        end: '2026-10-04',
         date: '2026-10-05',
       }).success,
     ).toBe(false);
     expect(
       scheduleServicesQuerySchema.safeParse({
-        start: '2026-09-28',
+        from: '2026-10-04',
+        end: '2026-09-28',
+      }).success,
+    ).toBe(false);
+    expect(
+      scheduleServicesQuerySchema.safeParse({
+        from: '2026-09-28',
         status: 'NOPE',
       }).success,
     ).toBe(false);
     expect(
       scheduleServicesQuerySchema.safeParse({
-        start: '2026-09-28',
+        from: '2026-09-28',
         limit: '501',
       }).success,
     ).toBe(false);

@@ -29,6 +29,7 @@ import {
     useDrivers,
     useFixedRoutes,
     useRouteScheduleWeek,
+    useRouteScheduleWeeks,
     useScheduleServices,
     useVehicles,
     ScheduledServiceForm,
@@ -49,6 +50,7 @@ import {
     STATUS_LABEL,
     STATUS_OPTIONS,
     buildLocalScheduleRows,
+    weeksForRange,
     assignmentToast,
 } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
@@ -67,6 +69,7 @@ import { useOnlineStatus } from '../hooks/use-online-status';
 import { InstallBanner } from '../components/pwa/InstallBanner';
 import { OfflineEmptyState } from '../components/pwa/OfflineEmptyState';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { DateRangePicker, formatDateRangeLabel, type DateRangeValue } from '../components/ui/date-range-picker';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 
@@ -83,10 +86,6 @@ function isoDate(date: Date) {
     return format(date, 'yyyy-MM-dd');
 }
 
-function weekRangeLabel(weekStart: Date, weekEnd: Date) {
-    return `${format(weekStart, "d 'de' MMMM", { locale: es })} – ${format(weekEnd, "d 'de' MMMM yyyy", { locale: es })}`;
-}
-
 function rowDayLabel(service: ScheduleServiceRow) {
     return format(parse(service.serviceDate.slice(0, 10), 'yyyy-MM-dd', new Date()), 'EEE d MMM', { locale: es });
 }
@@ -97,7 +96,10 @@ function RouteSchedulePage() {
     const isOnline = useOnlineStatus();
     const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
     const [searchInput, setSearchInput] = useState('');
-    const [dayFilter, setDayFilter] = useState<string | null>(null);
+    const [dateRange, setDateRange] = useState<DateRangeValue>(() => {
+        const today = isoDate(new Date());
+        return { from: today, to: today };
+    });
     const [vehicleFilter, setVehicleFilter] = useState<string | null>(null);
     const [statusFilter, setStatusFilter] = useState<ScheduledService['status'] | null>(null);
     const [overdueOnly, setOverdueOnly] = useState(false);
@@ -118,7 +120,6 @@ function RouteSchedulePage() {
 
     const weekStartIso = isoDate(weekStart);
     const nextWeekIso = isoDate(addDays(weekStart, 7));
-    const weekEnd = addDays(weekStart, 6);
     const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
     const hasCachedWeek = (iso: string) =>
         queryClient.getQueryData(schedulingKeys.routeScheduleWeek(iso)) !== undefined;
@@ -128,37 +129,61 @@ function RouteSchedulePage() {
     const resetPage = () => setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
     const goToWeek = (next: Date) => {
         setWeekStart(next);
-        setDayFilter(null);
+        setDateRange({ from: isoDate(next), to: isoDate(addDays(next, 6)) });
+        resetPage();
+    };
+    const applyDateRange = (range: DateRangeValue) => {
+        const from = range.from ?? isoDate(new Date());
+        const to = range.to ?? from;
+        setDateRange({ from, to });
+        setWeekStart(startOfWeek(parse(from, 'yyyy-MM-dd', new Date()), { weekStartsOn: 1 }));
         resetPage();
     };
 
     const { data: vehicles } = useVehicles();
     const { data: drivers } = useDrivers();
     const { data: routes } = useFixedRoutes();
-    const { data: week, isPending: weekPending, error: weekError, refetch: refetchWeek } = useRouteScheduleWeek(weekStartIso);
+    const { data: week, error: weekError, refetch: refetchWeek } = useRouteScheduleWeek(weekStartIso);
+
+    const rangeFrom = dateRange.from ?? isoDate(new Date());
+    const rangeTo = dateRange.to ?? rangeFrom;
 
     const scheduleFilters = useMemo(
         () => ({
-            date: dayFilter ?? undefined,
+            from: rangeFrom,
+            to: rangeTo,
             vehicleId: vehicleFilter ?? undefined,
             status: statusFilter ? [statusFilter] : undefined,
             search: search.trim() || undefined,
             overdue: overdueOnly || undefined,
         }),
-        [dayFilter, vehicleFilter, statusFilter, search, overdueOnly],
+        [rangeFrom, rangeTo, vehicleFilter, statusFilter, search, overdueOnly],
     );
     const params: ScheduleServicesParams = {
-        start: weekStartIso,
-        ...scheduleFilters,
+        from: rangeFrom,
+        end: rangeTo,
+        vehicleId: vehicleFilter ?? undefined,
+        status: statusFilter ? [statusFilter] : undefined,
+        search: search.trim() || undefined,
+        overdue: overdueOnly || undefined,
         limit: pagination.pageSize,
         offset: pagination.pageIndex * pagination.pageSize,
     };
     const apiPage = useScheduleServices(params, isOnline);
-    const fromCache = !isOnline || (apiPage.isError && !!week);
+
+    const rangeWeeks = useMemo(() => weeksForRange(rangeFrom, rangeTo), [rangeFrom, rangeTo]);
+    const fallbackWeeks = useRouteScheduleWeeks(rangeWeeks, !isOnline || apiPage.isError || rangeWeeks.length > 1);
+    const cachedWeeks = useMemo(() => fallbackWeeks.flatMap((entry) => entry.data ?? []), [fallbackWeeks]);
+    const scheduleDays = useMemo(() => {
+        const byDate = new Map<string, ScheduleWeekDay>();
+        for (const day of [...(week ?? []), ...cachedWeeks]) byDate.set(day.date, day);
+        return [...byDate.values()];
+    }, [week, cachedWeeks]);
+    const fromCache = !isOnline || (apiPage.isError && scheduleDays.length > 0);
 
     const localRows = useMemo(
-        () => (fromCache ? buildLocalScheduleRows(week, vehicles, drivers, routes) : []),
-        [fromCache, week, vehicles, drivers, routes],
+        () => (fromCache ? buildLocalScheduleRows(scheduleDays, vehicles, drivers, routes) : []),
+        [fromCache, scheduleDays, vehicles, drivers, routes],
     );
     const localFiltered = useMemo(
         () => filterAndSortScheduleRows(localRows, scheduleFilters),
@@ -167,9 +192,9 @@ function RouteSchedulePage() {
     const localPage = paginateScheduleRows(localFiltered, params.limit, params.offset);
     const rows = fromCache ? localPage.items : (apiPage.data?.items ?? []);
     const total = fromCache ? localPage.total : (apiPage.data?.total ?? 0);
-    const isLoading = fromCache ? weekPending : apiPage.isPending;
-    const showOfflineEmptyState = fromCache && weekPending && !week;
-    const hasFilters = !!(dayFilter || vehicleFilter || statusFilter || overdueOnly || search.trim());
+    const isLoading = fromCache ? fallbackWeeks.some((entry) => entry.fetchStatus === 'fetching') : apiPage.isPending;
+    const showOfflineEmptyState = fromCache && scheduleDays.length === 0;
+    const hasFilters = !!(vehicleFilter || statusFilter || overdueOnly || search.trim());
 
     useEffect(() => {
         if (!isOnline || !week) return;
@@ -429,8 +454,8 @@ function RouteSchedulePage() {
             <InstallBanner />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-semibold text-foreground">Programación semanal</h1>
-                    <p className="text-sm text-muted-foreground">{weekRangeLabel(weekStart, weekEnd)}</p>
+                    <h1 className="text-2xl font-semibold text-foreground">Programación</h1>
+                    <p className="text-sm text-muted-foreground">{formatDateRangeLabel({ from: rangeFrom, to: rangeTo })}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -478,27 +503,9 @@ function RouteSchedulePage() {
                         autoComplete="off"
                     />
                 </div>
-                <div className="grid w-full gap-2 sm:w-44">
-                    <Label htmlFor="schedule-day">Día</Label>
-                    <Select
-                        value={dayFilter ?? ALL}
-                        onValueChange={(value) => {
-                            setDayFilter(value === ALL ? null : value);
-                            resetPage();
-                        }}
-                    >
-                        <SelectTrigger id="schedule-day" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={ALL}>Toda la semana</SelectItem>
-                            {days.map((date) => (
-                                <SelectItem key={isoDate(date)} value={isoDate(date)}>
-                                    <span className="capitalize">{format(date, 'EEEE d', { locale: es })}</span>
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                <div className="grid w-full gap-2 sm:w-72">
+                    <Label htmlFor="schedule-range">Rango de fechas</Label>
+                    <DateRangePicker id="schedule-range" value={{ from: rangeFrom, to: rangeTo }} onChange={applyDateRange} />
                 </div>
                 <div className="grid w-full gap-2 sm:w-44">
                     <Label htmlFor="schedule-vehicle">Vehículo</Label>
@@ -577,15 +584,18 @@ function RouteSchedulePage() {
                 <Alert>
                     <WifiOff />
                     <AlertDescription>
-                        No se pudo consultar el servidor; se muestran los datos guardados de la semana.
+                        No se pudo consultar el servidor; se muestran los datos guardados del rango.
                     </AlertDescription>
                 </Alert>
             )}
 
             {showOfflineEmptyState && (
                 <OfflineEmptyState
-                    message="No hay programación guardada para esta semana. Conéctate a internet para cargarla."
-                    onRetry={() => void refetchWeek()}
+                    message="No hay programación guardada para este rango. Conéctate a internet para cargarla."
+                    onRetry={() => {
+                        void refetchWeek();
+                        for (const entry of fallbackWeeks) void entry.refetch();
+                    }}
                 />
             )}
 
@@ -601,7 +611,7 @@ function RouteSchedulePage() {
                 <p className="py-8 text-center text-sm text-muted-foreground">
                     {hasFilters
                         ? 'Ningún servicio coincide con los filtros.'
-                        : 'No hay servicios programados para esta semana.'}
+                        : 'No hay servicios programados en este rango.'}
                 </p>
             )}
 
@@ -663,7 +673,7 @@ function RouteSchedulePage() {
                         </DialogDescription>
                     </DialogHeader>
                     {(() => {
-                        const dayServices = (week ?? []).find((d) => d.date === reassignDate)?.services ?? [];
+                        const dayServices = scheduleDays.find((d) => d.date === reassignDate)?.services ?? [];
                         const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
                         const fromOptions = Array.from(new Set(dayServices.map((s) => s.vehicleId)))
                             .map((id) => vehicleById.get(id))

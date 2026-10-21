@@ -30,7 +30,8 @@ function daysBetween(start: string, date: string): number {
 
 export const scheduleServicesQuerySchema = z
     .object({
-        start: isoDate,
+        from: isoDate,
+        end: isoDate.optional(),
         date: isoDate.optional(),
         vehicleId: z.string().regex(UUID_PATTERN, 'Vehículo no válido.').optional(),
         driverId: z.string().regex(UUID_PATTERN, 'Conductor no válido.').optional(),
@@ -45,10 +46,21 @@ export const scheduleServicesQuerySchema = z
         limit: z.coerce.number().int().min(1).max(SCHEDULE_SERVICES_MAX_LIMIT).default(SCHEDULE_SERVICES_DEFAULT_LIMIT),
         offset: z.coerce.number().int().min(0).default(0),
     })
-    .refine((query) => !query.date || (daysBetween(query.start, query.date) >= 0 && daysBetween(query.start, query.date) <= 6), {
-        message: 'El día debe pertenecer a la semana indicada.',
-        path: ['date'],
-    });
+    .refine((query) => !query.end || daysBetween(query.from, query.end) >= 0, {
+        message: 'La fecha final debe ser igual o posterior a la inicial.',
+        path: ['end'],
+    })
+    .refine(
+        (query) =>
+            !query.date ||
+            (daysBetween(query.from, query.date) >= 0 &&
+                daysBetween(query.from, query.date) <=
+                    daysBetween(query.from, query.end ?? query.from)),
+        {
+            message: 'El día debe pertenecer al rango indicado.',
+            path: ['date'],
+        },
+    );
 export type ScheduleServicesQuery = z.infer<typeof scheduleServicesQuerySchema>;
 
 export const scheduleWeekSummaryQuerySchema = z.object({ start: isoDate });
