@@ -8,6 +8,10 @@ export const wasteTypesQueryKey = ['waste-types'] as const;
 
 export const WASTE_TYPE_SEARCH_PAGE_SIZE = 30;
 
+export function wasteTypesPath(orgSlug?: string): string {
+    return orgSlug ? `/api/public/waste-requests/${encodeURIComponent(orgSlug)}/waste-types` : '/api/waste-types';
+}
+
 export function wasteTypesPageQuery({
     search,
     active,
@@ -42,15 +46,17 @@ export function useWasteTypeSearch({
     active = true,
     pageSize = WASTE_TYPE_SEARCH_PAGE_SIZE,
     enabled = true,
+    orgSlug,
 }: {
     search: string;
     active?: boolean;
     pageSize?: number;
     enabled?: boolean;
+    orgSlug?: string;
 }) {
     const term = search.trim();
     const query = useInfiniteQuery({
-        queryKey: [...wasteTypesQueryKey, 'search', term, active, pageSize],
+        queryKey: [...wasteTypesQueryKey, 'search', orgSlug ?? 'internal', term, active, pageSize],
         queryFn: ({ pageParam }) => {
             const params = new URLSearchParams({
                 sort: 'name',
@@ -59,7 +65,7 @@ export function useWasteTypeSearch({
                 active: String(active),
             });
             if (term) params.set('search', term);
-            return apiClient.get<WasteTypePage>(`/api/waste-types?${params.toString()}`);
+            return apiClient.get<WasteTypePage>(`${wasteTypesPath(orgSlug)}?${params.toString()}`);
         },
         initialPageParam: 0,
         getNextPageParam: (lastPage, pages) => {
@@ -92,14 +98,14 @@ function chunk<T>(values: T[], size: number): T[][] {
     return chunks;
 }
 
-export function useWasteTypesByIds(ids: readonly (string | null | undefined)[]) {
+export function useWasteTypesByIds(ids: readonly (string | null | undefined)[], orgSlug?: string) {
     const unique = [...new Set(ids.filter((id): id is string => !!id))].sort();
     const query = useQuery({
-        queryKey: [...wasteTypesQueryKey, 'by-ids', unique.join(',')],
+        queryKey: [...wasteTypesQueryKey, 'by-ids', orgSlug ?? 'internal', unique.join(',')],
         queryFn: async () => {
             const pages = await Promise.all(
                 chunk(unique, PARAMETER_LIST_MAX_LIMIT).map((group) =>
-                    apiClient.get<WasteType[]>(`/api/waste-types?ids=${group.join(',')}`),
+                    apiClient.get<WasteType[]>(`${wasteTypesPath(orgSlug)}?ids=${group.join(',')}`),
                 ),
             );
             return pages.flat();

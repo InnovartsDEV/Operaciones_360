@@ -4,6 +4,7 @@ import { MembersModule } from '../members/members.module';
 import { AreasModule } from '../areas/areas.module';
 import { RolesModule } from '../roles/roles.module';
 import { ParametersModule } from '../parameters/parameters.module';
+import { WasteTypesModule } from '../parameters/waste-types/waste-types.module';
 import { ZonesModule } from '../parameters/zones/zones.module';
 import { ScalesModule } from '../parameters/scales/scales.module';
 import { DisposalSitesModule } from '../parameters/disposal-sites/disposal-sites.module';
@@ -37,6 +38,7 @@ import { ToolRegistry } from './application/tools/tool-registry';
     AreasModule,
     RolesModule,
     ParametersModule,
+    WasteTypesModule,
     ZonesModule,
     ScalesModule,
     DisposalSitesModule,

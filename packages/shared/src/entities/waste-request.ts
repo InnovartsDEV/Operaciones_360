@@ -20,6 +20,7 @@ export type WasteRequestItem = {
     id: string;
     wasteRequestId: string;
     wasteTypeId: string;
+    wasteType: { id: string; code: string; name: string } | null;
     approximateQuantity: number;
     measurementUnitId: string;
     tarifaResiduoId: string | null;

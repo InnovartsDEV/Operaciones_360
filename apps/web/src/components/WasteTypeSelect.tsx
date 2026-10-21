@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { WasteType } from '@repo/shared';
+import { isHazardousWasteType, isOrdinaryWasteType, type WasteType } from '@repo/shared';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { useWasteTypeSearch, useWasteTypesByIds } from '../lib/waste-types';
 import { Button } from './ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
+import { WasteClassificationBadges } from './waste-classification-badges';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 
 export function WasteTypeSelect({
@@ -21,6 +22,7 @@ export function WasteTypeSelect({
     className,
     'aria-label': ariaLabel,
     'aria-describedby': ariaDescribedBy,
+    orgSlug,
 }: {
     id?: string;
     value: string;
@@ -34,12 +36,13 @@ export function WasteTypeSelect({
     className?: string;
     'aria-label'?: string;
     'aria-describedby'?: string;
+    orgSlug?: string;
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search, 300);
-    const results = useWasteTypeSearch({ search: debouncedSearch, enabled: open });
-    const selected = useWasteTypesByIds([value]);
+    const results = useWasteTypeSearch({ search: debouncedSearch, enabled: open, orgSlug });
+    const selected = useWasteTypesByIds([value], orgSlug);
     const excluded = new Set(excludeIds ?? []);
     const options = results.items.filter((wasteType) => !excluded.has(wasteType.id));
     const showClear = !!clearLabel && !debouncedSearch.trim();
@@ -106,7 +109,19 @@ export function WasteTypeSelect({
                                     }}
                                 >
                                     <Check className={cn('shrink-0', wasteType.id === value ? 'opacity-100' : 'opacity-0')} />
-                                    <span className="min-w-0 flex-1">{wasteType.name}</span>
+                                    <span className="grid min-w-0 flex-1">
+                                        <span className="truncate">{wasteType.name}</span>
+                                        <span className="truncate font-mono text-xs text-muted-foreground">
+                                            {wasteType.code}
+                                        </span>
+                                    </span>
+                                    {(isHazardousWasteType(wasteType) || isOrdinaryWasteType(wasteType)) && (
+                                        <WasteClassificationBadges
+                                            hazardous={isHazardousWasteType(wasteType)}
+                                            ordinary={isOrdinaryWasteType(wasteType)}
+                                            className="shrink-0"
+                                        />
+                                    )}
                                 </CommandItem>
                             ))}
                         </CommandGroup>

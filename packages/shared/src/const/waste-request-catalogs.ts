@@ -1,5 +1,4 @@
 import type { Parameter } from '../entities/parameter';
-import type { WasteType } from '../entities/waste-type';
 import type { SelectOption } from '../schemas/common';
 
 export const DOCUMENT_CATALOG_CODES = {
@@ -85,7 +84,6 @@ export function isDondeSeVe(value: unknown): value is DondeSeVe {
 
 export type WasteRequestCatalogs<T = Parameter> = {
     documentType: T[];
-    wasteType: WasteType[];
     measurementUnit: T[];
     vehicleType: T[];
     pickupFrequency: T[];
@@ -101,7 +99,6 @@ export type WasteRequestCatalogKey = keyof WasteRequestCatalogs;
 
 export const WASTE_REQUEST_CATALOG_KEYS: readonly WasteRequestCatalogKey[] = [
     'documentType',
-    'wasteType',
     'measurementUnit',
     'vehicleType',
     'pickupFrequency',

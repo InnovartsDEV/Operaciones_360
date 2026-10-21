@@ -10,10 +10,10 @@ const nameOf = (catalog: NamedCatalog, id: string): string =>
 
 export function buildQuoteBreakdown(
   wasteRequest: WasteRequest,
-  catalogs: { wasteType: NamedCatalog; measurementUnit: NamedCatalog },
+  catalogs: { measurementUnit: NamedCatalog },
 ): QuoteBreakdown {
   const items = wasteRequest.items.map((item) => ({
-    wasteTypeName: nameOf(catalogs.wasteType, item.wasteTypeId),
+    wasteTypeName: item.wasteType?.name ?? item.wasteTypeId,
     treatmentName: item.treatment?.name ?? null,
     quantity: item.approximateQuantity,
     unitName: nameOf(catalogs.measurementUnit, item.measurementUnitId),

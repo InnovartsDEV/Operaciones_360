@@ -146,6 +146,7 @@ function PublicWasteRequestPage() {
                         showPricing={false}
                         initialValues={initialValues}
                         hidePrecheckNotices={!!initialValues}
+                        wasteTypeOrgSlug={orgSlug}
                     />
                 )}
             </div>

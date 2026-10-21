@@ -970,9 +970,7 @@ export class WasteRequestsService {
       wr.requesterName,
       wr.requesterEmail,
       wr.requesterPhone,
-      wr.items
-        .map((i) => nameById(catalogs.wasteType, i.wasteTypeId))
-        .join(', '),
+      wr.items.map((i) => i.wasteType?.name ?? i.wasteTypeId).join(', '),
       wr.items.map((i) => String(i.approximateQuantity)).join(', '),
       wr.items
         .map((i) => nameById(catalogs.measurementUnit, i.measurementUnitId))

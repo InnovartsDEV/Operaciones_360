@@ -7,6 +7,7 @@ import type {
 } from '../../domain/models/chat.types';
 import { WasteRequestsService } from '../../../bioger-360/waste-requests/application/waste-requests.service';
 import { WasteRequestCatalogsService } from '../../../bioger-360/waste-requests/application/waste-request-catalogs.service';
+import { WasteTypesService } from '../../../parameters/waste-types/application/waste-types.service';
 import { PermissionGate } from './permission-gate';
 
 const WASTE_REQUEST_STATUSES = [
@@ -26,6 +27,7 @@ export class WasteRequestTools implements AiToolCollection {
   constructor(
     private readonly wasteRequestsService: WasteRequestsService,
     private readonly catalogsService: WasteRequestCatalogsService,
+    private readonly wasteTypesService: WasteTypesService,
     private readonly permissionGate: PermissionGate,
   ) {}
 
@@ -152,6 +154,7 @@ export class WasteRequestTools implements AiToolCollection {
           clienteId: wr.clientId,
           residuos: wr.items.map((i) => ({
             tipoResiduoId: i.wasteTypeId,
+            tipoResiduo: i.wasteType?.name ?? null,
             cantidadAproximada: i.approximateQuantity,
             unidadMedidaId: i.measurementUnitId,
             tarifaResiduoId: i.tarifaResiduoId,
@@ -199,7 +202,7 @@ export class WasteRequestTools implements AiToolCollection {
     {
       name: 'listar_catalogos_solicitud',
       description:
-        'Devuelve los catálogos necesarios para crear o interpretar una solicitud de residuos: tipos de documento, tipos de residuo, unidades de medida, frecuencias de recolección, tipos de vehículo y documentos requeridos, cada uno con su id, código y nombre. Requiere el permiso wasteRequest:read.',
+        'Devuelve los catálogos necesarios para crear o interpretar una solicitud de residuos: tipos de documento, unidades de medida, frecuencias de recolección, tipos de vehículo y documentos requeridos, cada uno con su id, código y nombre. Los tipos de residuo no se incluyen porque son muchos: búscalos con buscar_tipos_residuo. Requiere el permiso wasteRequest:read.',
       parameters: null,
       execute: async (_args, ctx) => {
         await this.permissionGate.require(ctx.headers, {
@@ -223,9 +226,63 @@ export class WasteRequestTools implements AiToolCollection {
       },
     },
     {
+      name: 'buscar_tipos_residuo',
+      description:
+        'Busca tipos de residuo activos de la organización por texto en código o nombre y devuelve una página con id, código, nombre y total. Úsala para resolver el tipoResiduoId antes de crear una solicitud. Requiere el permiso wasteRequest:read. Parámetros opcionales: busqueda, limite y desplazamiento.',
+      parameters: {
+        type: 'object',
+        properties: {
+          busqueda: {
+            type: 'string',
+            description: 'Texto a buscar en el código o el nombre del residuo',
+          },
+          limite: {
+            type: 'number',
+            description: 'Cantidad máxima de resultados (por defecto 20)',
+          },
+          desplazamiento: {
+            type: 'number',
+            description: 'Cantidad de resultados a omitir para paginar',
+          },
+        },
+        additionalProperties: false,
+      },
+      execute: async (
+        args: { busqueda?: string; limite?: number; desplazamiento?: number },
+        ctx,
+      ) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['read'],
+        });
+        const limit = Math.min(Math.max(Math.trunc(args.limite ?? 20), 1), 50);
+        const offset = Math.max(Math.trunc(args.desplazamiento ?? 0), 0);
+        const result = await this.wasteTypesService.findAll(
+          ctx.organizationId,
+          {
+            search: args.busqueda?.trim() || undefined,
+            active: true,
+            sort: 'name',
+            limit,
+            offset,
+          },
+        );
+        const page = Array.isArray(result)
+          ? { items: result, total: result.length }
+          : result;
+        return {
+          total: page.total,
+          tiposResiduo: page.items.map((wasteType) => ({
+            id: wasteType.id,
+            codigo: wasteType.code,
+            nombre: wasteType.name,
+          })),
+        };
+      },
+    },
+    {
       name: 'crear_solicitud',
       description:
-        'Crea una solicitud interna de recolección de residuos para un cliente YA existente en Siesa. Requiere el permiso wasteRequest:create. Usa listar_catalogos_solicitud para resolver los ids de tipo de documento, tipo de residuo y unidad de medida antes de llamarla. No sirve para clientes nuevos ni cuando hay que adjuntar RUT: esos casos exigen el flujo de borrador con documentos desde la pantalla de solicitudes. Confirma todos los datos con el usuario antes de crearla.',
+        'Crea una solicitud interna de recolección de residuos para un cliente YA existente en Siesa. Requiere el permiso wasteRequest:create. Usa listar_catalogos_solicitud para resolver los ids de tipo de documento y unidad de medida, y buscar_tipos_residuo para el tipo de residuo, antes de llamarla. No sirve para clientes nuevos ni cuando hay que adjuntar RUT: esos casos exigen el flujo de borrador con documentos desde la pantalla de solicitudes. Confirma todos los datos con el usuario antes de crearla.',
       parameters: {
         type: 'object',
         properties: {
@@ -249,7 +306,7 @@ export class WasteRequestTools implements AiToolCollection {
                 tipoResiduoId: {
                   type: 'string',
                   description:
-                    'Id del tipo de residuo (usa listar_catalogos_solicitud)',
+                    'Id del tipo de residuo (usa buscar_tipos_residuo)',
                 },
                 cantidadAproximada: {
                   type: 'number',

@@ -32,7 +32,6 @@ export function PortalDetailDesktop({
     wasteRequest,
     collectionEvidence,
     requests,
-    wasteTypeNames,
     documents,
     approvalDocuments,
     itemRows,
@@ -83,7 +82,6 @@ export function PortalDetailDesktop({
                     </div>
                     <PortalRequestBrowser
                         requests={requests}
-                        wasteTypeNames={wasteTypeNames}
                         activeId={wasteRequest.id}
                     />
                 </aside>

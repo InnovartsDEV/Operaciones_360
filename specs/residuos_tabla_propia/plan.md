@@ -18,7 +18,7 @@ Spec: [`spec.md`](./spec.md) · Requisitos: [`tasks.md`](./tasks.md)
 - [x] **T2.5** Disposal sites y AI tools (`fixed-route`, `tariff`, `treatment`, `waste-request` y las de parámetros).
 - [x] **T2.6** Ajustar los specs existentes que mockean `TIPO_RESIDUO`/`parameter` para residuos, para que la suite pase.
 
-- [ ] **T2.7** Catálogo de solicitud sin residuos: quitar `wasteType` de `WasteRequestCatalogs`; los ítems de solicitud exponen `wasteType {id, code, name}` desde la relación; endpoint público `GET /api/public/waste-requests/:orgSlug/waste-types` paginado (solo activos, con `ids=`); consumidores de servidor (export, cotización, AI) usan la relación o búsqueda por ids; tool AI de búsqueda de residuos.
+- [x] **T2.7** Catálogo de solicitud sin residuos: quitar `wasteType` de `WasteRequestCatalogs`; los ítems de solicitud exponen `wasteType {id, code, name}` desde la relación; endpoint público `GET /api/public/waste-requests/:orgSlug/waste-types` paginado (solo activos, con `ids=`); consumidores de servidor (export, cotización, AI) usan la relación o búsqueda por ids; tool AI de búsqueda de residuos.
 
 ## Fase 3 — Frontend
 
@@ -27,7 +27,7 @@ Spec: [`spec.md`](./spec.md) · Requisitos: [`tasks.md`](./tasks.md)
 - [x] **T3.3** Wizard y formularios de solicitud, portal del cliente y formulario público consumen `WasteType` tipado.
 - [x] **T3.4** Tratamientos, celdas de disposición, scheduling (rutas fijas, servicios), pesaje, plate lookup y portal del conductor consumen `WasteType` tipado.
 
-- [ ] **T3.5** Wizard (interno y público) y portal del cliente: selector de residuo con búsqueda paginada (interno contra `/api/waste-types`, público contra el endpoint público); nombres desde `item.wasteType`; datos de unidad por defecto/bloqueo desde el residuo elegido o resuelto por `ids=`.
+- [x] **T3.5** Wizard (interno y público) y portal del cliente: selector de residuo con búsqueda paginada (interno contra `/api/waste-types`, público contra el endpoint público); nombres desde `item.wasteType`; datos de unidad por defecto/bloqueo desde el residuo elegido o resuelto por `ids=`.
 
 ## Fase 4 — Verificación
 

@@ -53,7 +53,7 @@ import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
-import { useWasteTypes } from '../lib/waste-types';
+import { WasteTypeSelect } from '../components/WasteTypeSelect';
 import { useVehicles } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
@@ -239,12 +239,6 @@ function WasteRequestsPage() {
         });
     }
 
-    const wasteTypes = useWasteTypes();
-    const wasteTypeName = (id: string) => wasteTypes.data?.find((p) => p.id === id)?.name ?? id;
-    const wasteTypesName = (wr: WasteRequest) =>
-        wr.items.map((item) => wasteTypeName(item.wasteTypeId)).join(', ') ||
-        'Sin residuos';
-
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const measurementUnitName = (id: string) =>
         measurementUnits.data?.find((p) => p.id === id)?.name ?? id;
@@ -300,6 +294,8 @@ function WasteRequestsPage() {
     const boardRequests = boardQuery.data?.items;
     const listRequests = listQuery.data?.items;
     const listTotal = listQuery.data?.total ?? 0;
+    const wasteTypesName = (wr: WasteRequest) =>
+        wr.items.map((item) => item.wasteType?.name ?? item.wasteTypeId).join(', ') || 'Sin residuos';
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
     const pickupFrequencyName = (id: string | null) =>
         id ? (pickupFrequencies.data?.find((p) => p.id === id)?.name ?? id) : 'Sin definir';
@@ -418,7 +414,6 @@ function WasteRequestsPage() {
                         treatments={treatmentsQuery.data}
                         wasteTypeFilter={wasteTypeFilter}
                         onWasteTypeFilterChange={setWasteTypeFilter}
-                        wasteTypeOptions={wasteTypes.data}
                         clientStatusFilter={clientStatusFilter}
                         onClientStatusFilterChange={setClientStatusFilter}
                         assignedMemberFilter={assignedMemberFilter}
@@ -752,7 +747,6 @@ function WasteRequestsListFilters({
     treatments,
     wasteTypeFilter,
     onWasteTypeFilterChange,
-    wasteTypeOptions,
     clientStatusFilter,
     onClientStatusFilterChange,
     assignedMemberFilter,
@@ -768,7 +762,6 @@ function WasteRequestsListFilters({
     treatments: TreatmentWithWasteTypes[] | undefined;
     wasteTypeFilter: string;
     onWasteTypeFilterChange: (value: string) => void;
-    wasteTypeOptions: { id: string; name: string }[] | undefined;
     clientStatusFilter: ClientStatusFilterValue;
     onClientStatusFilterChange: (value: ClientStatusFilterValue) => void;
     assignedMemberFilter: string;
@@ -823,19 +816,13 @@ function WasteRequestsListFilters({
             </div>
             <div className="grid gap-2 @sm:order-5 @sm:w-full @7xl:order-0 @7xl:w-56">
                 <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
-                <Select value={wasteTypeFilter} onValueChange={onWasteTypeFilterChange}>
-                    <SelectTrigger id="filter-waste-type" className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value={FILTER_ALL}>Todos los tipos de residuo</SelectItem>
-                        {wasteTypeOptions?.map((w) => (
-                            <SelectItem key={w.id} value={w.id}>
-                                {w.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <WasteTypeSelect
+                    id="filter-waste-type"
+                    value={wasteTypeFilter === FILTER_ALL ? '' : wasteTypeFilter}
+                    onChange={(id) => onWasteTypeFilterChange(id || FILTER_ALL)}
+                    clearLabel="Todos los tipos de residuo"
+                    searchPlaceholder="Buscar tipo de residuo…"
+                />
             </div>
             <div className="grid gap-2 @sm:order-3 @sm:w-full @7xl:order-0 @7xl:w-56">
                 <Label htmlFor="filter-client-status">Cliente</Label>
@@ -1306,7 +1293,6 @@ function WasteRequestDetail({
     });
 
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
-    const wasteTypes = useWasteTypes();
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
@@ -1645,7 +1631,7 @@ function WasteRequestDetail({
                                                 >
                                                     <div className="flex items-center justify-between gap-2">
                                                         <span className="text-sm font-medium text-foreground">
-                                                            {nameById(wasteTypes.data, item.wasteTypeId)}
+                                                            {item.wasteType?.name ?? item.wasteTypeId}
                                                         </span>
                                                         {item.lineValue !== null && (
                                                             <span className="text-sm font-semibold text-foreground">
@@ -2039,4 +2025,4 @@ function DetailRow({ label, value }: { label: string; value: string }) {
             <span className="text-right font-medium text-foreground">{value}</span>
         </div>
     );
-}
+}

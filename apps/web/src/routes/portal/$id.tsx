@@ -12,7 +12,7 @@ import type {
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { portalCurrency, type WasteTypeNames } from '../../lib/portal';
+import { portalCurrency } from '../../lib/portal';
 import { formatDateOnly } from '../../lib/date-only';
 import { useIsPortalDesktop } from '../../hooks/use-media-query';
 import { PortalDetailDesktop } from '../../components/portal/PortalDetailDesktop';
@@ -32,7 +32,6 @@ import {
 import { Skeleton } from '../../components/ui/skeleton';
 
 type Catalogs = {
-    wasteType: { id: string; name: string }[];
     measurementUnit: Parameter[];
     pickupFrequency: Parameter[];
     vehicleType: Parameter[];
@@ -76,12 +75,6 @@ function PortalDetailPage() {
     const { data: requests } = useQuery({
         queryKey: ['client-portal-waste-requests'],
         queryFn: () => apiClient.get<WasteRequest[]>('/api/client-portal/waste-requests'),
-        enabled: isDesktop,
-    });
-
-    const { data: wasteTypeNames } = useQuery({
-        queryKey: ['client-portal-waste-type-names'],
-        queryFn: () => apiClient.get<WasteTypeNames>('/api/client-portal/waste-type-names'),
         enabled: isDesktop,
     });
 
@@ -161,7 +154,7 @@ function PortalDetailPage() {
         rows.filter((row): row is LabeledRow => !!row.value);
 
     const itemRows: LabeledRow[] = wasteRequest.items.map((item) => ({
-        label: catalogName(catalogs?.wasteType, item.wasteTypeId) ?? 'Residuo',
+        label: item.wasteType?.name ?? 'Residuo',
         value: `${item.approximateQuantity} ${
             catalogName(catalogs?.measurementUnit, item.measurementUnitId) ?? ''
         }`.trim(),
@@ -195,7 +188,7 @@ function PortalDetailPage() {
         { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
         { label: 'Viajes', value: wasteRequest.tripsCount !== null ? String(wasteRequest.tripsCount) : null },
         ...wasteRequest.items.map((item) => ({
-            label: `Disposición · ${catalogName(catalogs?.wasteType, item.wasteTypeId) ?? 'Residuo'}`,
+            label: `Disposición · ${item.wasteType?.name ?? 'Residuo'}`,
             value: item.lineValue != null ? portalCurrency.format(item.lineValue) : null,
         })),
         {
@@ -238,7 +231,6 @@ function PortalDetailPage() {
         wasteRequest,
         collectionEvidence: wasteRequest.collectionEvidence,
         requests: requests ?? [],
-        wasteTypeNames,
         documents,
         approvalDocuments,
         itemRows,

@@ -8,6 +8,7 @@ import { TariffsModule } from '../tariffs/tariffs.module';
 import { TreatmentsModule } from '../treatments/treatments.module';
 import { OrganizationsModule } from '../../organizations/organizations.module';
 import { ParametersModule } from '../../parameters/parameters.module';
+import { WasteTypesModule } from '../../parameters/waste-types/waste-types.module';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { MailModule } from '../../mail/mail.module';
 import { AuditModule } from '../../audit/audit.module';
@@ -46,6 +47,7 @@ import { ClientPortalProvisioningModule } from '../client-portal/client-portal-p
     TreatmentsModule,
     OrganizationsModule,
     ParametersModule,
+    WasteTypesModule,
     PrismaModule,
     MailModule,
     FileStorageModule,

@@ -29,11 +29,13 @@ const wasteRequestInclude = {
   items: {
     include: {
       treatment: { select: { id: true, name: true, active: true } },
+      wasteType: { select: { id: true, code: true, name: true } },
     },
   },
 } as const;
 
 type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
+  wasteType: { id: string; code: string; name: string } | null;
   treatment: { id: string; name: string; active: boolean } | null;
 };
 

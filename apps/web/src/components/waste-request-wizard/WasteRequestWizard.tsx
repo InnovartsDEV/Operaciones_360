@@ -49,6 +49,7 @@ export function WasteRequestWizard({
     showPricing = true,
     initialValues,
     hidePrecheckNotices = false,
+    wasteTypeOrgSlug,
 }: {
     catalogs: Catalogs;
     onDone: () => void;
@@ -58,6 +59,7 @@ export function WasteRequestWizard({
     showPricing?: boolean;
     initialValues?: Partial<CreateWasteRequest>;
     hidePrecheckNotices?: boolean;
+    wasteTypeOrgSlug?: string;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
     const [form, setForm] = useState<CreateWasteRequest>(() => ({
@@ -361,6 +363,7 @@ export function WasteRequestWizard({
                         catalogsByWasteType={catalogsByWasteType}
                         isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}
+                        wasteTypeOrgSlug={wasteTypeOrgSlug}
                     />
                 )}
                 {stepId === 'authorizations' && (

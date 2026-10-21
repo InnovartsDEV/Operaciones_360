@@ -1,12 +1,11 @@
-import { lazy, memo, Suspense, useCallback, useMemo } from "react";
+import { lazy, memo, Suspense, useCallback, useMemo, useState } from "react";
 import {
   COLOMBIA_DEPARTMENTS,
   convertQuantity,
   getCitiesByDepartment,
-  isHazardousWasteType,
-  isOrdinaryWasteType,
   type SelectableTarifaResiduo,
   type SelectableTarifaVehiculo,
+  type WasteType,
   type WasteTypeCatalog,
 } from "@repo/shared";
 import { LandPlot, Loader2, Plus, Trash2, Truck } from "lucide-react";
@@ -37,7 +36,8 @@ import type { PickupLocationGuess } from "../PickupLocationMap";
 import { WizardSection } from "../WizardSection";
 import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
 import { RowActions } from "../../row-actions";
-import { WasteTypeCombobox } from "../../driver-portal/WasteTypeCombobox";
+import { WasteTypeSelect } from "../../WasteTypeSelect";
+import { useWasteTypesByIds } from "../../../lib/waste-types";
 
 const PickupLocationMap = lazy(() =>
   import("../PickupLocationMap").then((mod) => ({
@@ -91,29 +91,29 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   catalogsByWasteType,
   isCatalogLoading,
   showPricing = true,
+  wasteTypeOrgSlug,
 }: StepProps & {
   tariffs: SelectableTarifaResiduo[];
   vehicleTariffs: SelectableTarifaVehiculo[];
   catalogsByWasteType: Record<string, WasteTypeCatalog>;
   isCatalogLoading: boolean;
   showPricing?: boolean;
+  wasteTypeOrgSlug?: string;
 }) {
   const pickupCities = useMemo(
     () => getCitiesByDepartment(form.pickupDepartment),
     [form.pickupDepartment],
   );
 
-  const wasteTypeOptions = useMemo(
-    () =>
-      catalogs.wasteType.map((p) => ({
-        id: p.id,
-        name: p.name,
-        code: p.code,
-        hazardous: isHazardousWasteType(p),
-        ordinary: isOrdinaryWasteType(p),
-      })),
-    [catalogs.wasteType],
+  const [pickedWasteTypes, setPickedWasteTypes] = useState<
+    Record<string, WasteType>
+  >({});
+  const resolvedWasteTypes = useWasteTypesByIds(
+    form.items.map((item) => item.wasteTypeId),
+    wasteTypeOrgSlug,
   );
+  const wasteTypeOf = (id: string): WasteType | undefined =>
+    pickedWasteTypes[id] ?? resolvedWasteTypes.byId.get(id);
 
   const handlePickupLocationChange = useCallback(
     ({ lat, lng }: { lat: number; lng: number }) =>
@@ -149,7 +149,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   };
 
   const isMeasurementUnitLocked = (wasteTypeId: string) =>
-    catalogs.wasteType.find((p) => p.id === wasteTypeId)?.lockMeasurementUnit === true;
+    wasteTypeOf(wasteTypeId)?.lockMeasurementUnit === true;
 
   const setItem = (index: number, patch: Record<string, unknown>) =>
     setForm((prev) => ({
@@ -320,16 +320,22 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                       )}
                     </TableCell>
                     <TableCell className="align-top">
-                      <WasteTypeCombobox
+                      <WasteTypeSelect
                         id={`wrw-waste-type-${index}`}
-                        options={wasteTypeOptions}
+                        orgSlug={wasteTypeOrgSlug}
                         value={item.wasteTypeId}
                         placeholder="Selecciona"
-                        onChange={(value) => {
+                        searchPlaceholder="Buscar tipo de residuo…"
+                        aria-label="Tipo de residuo"
+                        onChange={(value, picked) => {
                           if (value === item.wasteTypeId) return;
-                          const defaultUnit = catalogs.wasteType.find(
-                            (p) => p.id === value,
-                          )?.defaultMeasurementUnitId;
+                          if (picked) {
+                            setPickedWasteTypes((prev) => ({
+                              ...prev,
+                              [picked.id]: picked,
+                            }));
+                          }
+                          const defaultUnit = picked?.defaultMeasurementUnitId;
                           setItem(index, {
                             wasteTypeId: value,
                             treatmentId: null,
@@ -518,9 +524,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             {form.items.map((item, index) => {
               const sub = itemSubtotals[index];
               if (!sub) return null;
-              const name =
-                catalogs.wasteType.find((p) => p.id === item.wasteTypeId)
-                  ?.name ?? "Residuo";
+              const name = wasteTypeOf(item.wasteTypeId)?.name ?? "Residuo";
               return (
                 <div
                   key={index}

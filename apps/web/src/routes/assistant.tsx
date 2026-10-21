@@ -105,6 +105,7 @@ const TOOL_LABELS: Record<string, string> = {
     listar_solicitudes: 'Consultando solicitudes…',
     detalle_solicitud: 'Consultando solicitud…',
     listar_catalogos_solicitud: 'Consultando catálogos de solicitudes…',
+    buscar_tipos_residuo: 'Buscando tipos de residuo…',
     crear_solicitud: 'Creando solicitud…',
     cambiar_estado_solicitud: 'Cambiando estado de la solicitud…',
     revalidar_cliente_solicitud: 'Revalidando cliente en Siesa…',

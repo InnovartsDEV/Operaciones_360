@@ -123,7 +123,7 @@ export function WeighingTab() {
 
     const scaleNameById = useMemo(() => new Map((scales ?? []).map((scale) => [scale.id, scale.name])), [scales]);
 
-    const detailWasteTypes = useWasteTypesByIds();
+    const detailWasteTypes = useWasteTypesByIds(detailTrip?.entries.map((entry) => entry.wasteTypeId) ?? []);
     const { data: origins } = useParametersForType(DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE);
     const { data: treatments } = useQuery({
         queryKey: treatmentsQueryKey,

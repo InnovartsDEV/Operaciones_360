@@ -8,7 +8,6 @@ import {
     portalCurrency,
     requestsSummaryLine,
     type ClientPortalOrganization,
-    type WasteTypeNames,
 } from '../../lib/portal';
 import { PortalRequestBrowser } from '../../components/portal/PortalRequestBrowser';
 import { NewRequestButton } from '../../components/portal/NewRequestButton';
@@ -25,11 +24,6 @@ function PortalListPage() {
     const { data, isPending, error } = useQuery({
         queryKey: ['client-portal-waste-requests'],
         queryFn: () => apiClient.get<WasteRequest[]>('/api/client-portal/waste-requests'),
-    });
-
-    const { data: wasteTypeNames } = useQuery({
-        queryKey: ['client-portal-waste-type-names'],
-        queryFn: () => apiClient.get<WasteTypeNames>('/api/client-portal/waste-type-names'),
     });
 
     const { data: organizations } = useQuery({
@@ -106,7 +100,7 @@ function PortalListPage() {
             )}
 
             {!isPending && !!requests.length && (
-                <PortalRequestBrowser requests={requests} wasteTypeNames={wasteTypeNames} />
+                <PortalRequestBrowser requests={requests} />
             )}
 
             {!isPending && !requests.length && (

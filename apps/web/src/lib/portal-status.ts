@@ -6,7 +6,6 @@ import type {
     WasteRequestStatus,
 } from '@repo/shared';
 import { AlertTriangle, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
-import type { WasteTypeNames } from './portal';
 
 export type LabeledRow = { label: string; value: string };
 
@@ -21,7 +20,6 @@ export type PortalDetailViewProps = {
     wasteRequest: WasteRequest;
     collectionEvidence?: CollectionEvidence | null;
     requests: WasteRequest[];
-    wasteTypeNames?: WasteTypeNames;
     documents?: WasteRequestDocument[];
     approvalDocuments?: { label: string; url: string }[];
     itemRows: LabeledRow[];

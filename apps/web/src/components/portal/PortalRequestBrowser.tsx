@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { WasteRequest } from '@repo/shared';
 import { Inbox } from 'lucide-react';
-import { isOpenRequest, needsClientResponse, type WasteTypeNames } from '../../lib/portal';
+import { isOpenRequest, needsClientResponse } from '../../lib/portal';
 import { PortalRequestList } from './PortalRequestList';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 
@@ -11,11 +11,9 @@ const triggerClasses = 'text-xs data-active:shadow-none data-active:ring-1 data-
 
 export function PortalRequestBrowser({
     requests,
-    wasteTypeNames,
     activeId,
 }: {
     requests: WasteRequest[];
-    wasteTypeNames?: WasteTypeNames;
     activeId?: string;
 }) {
     const [filter, setFilter] = useState<PortalFilter | null>(null);
@@ -45,7 +43,6 @@ export function PortalRequestBrowser({
             {!!visible.length && (
                 <PortalRequestList
                     requests={visible}
-                    wasteTypeNames={wasteTypeNames}
                     activeId={activeId}
                 />
             )}

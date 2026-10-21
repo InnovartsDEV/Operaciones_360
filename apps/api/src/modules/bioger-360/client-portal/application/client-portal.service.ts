@@ -63,23 +63,6 @@ export class ClientPortalService {
     });
   }
 
-  async myWasteTypeNames(userId: string) {
-    const accounts = await this.myAccounts(userId);
-    const organizationIds = [...new Set(accounts.map((a) => a.organizationId))];
-    const catalogs = await Promise.all(
-      organizationIds.map((organizationId) =>
-        this.catalogsService.forOrganization(organizationId),
-      ),
-    );
-    const names: Record<string, string> = {};
-    for (const catalog of catalogs) {
-      for (const parameter of catalog.wasteType) {
-        names[parameter.id] = parameter.name;
-      }
-    }
-    return names;
-  }
-
   async getMyRequest(userId: string, id: string) {
     const accounts = await this.myAccounts(userId);
     return this.wasteRequestsService.findOneForClientPortal(id, accounts);

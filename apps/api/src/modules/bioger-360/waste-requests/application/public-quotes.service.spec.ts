@@ -60,11 +60,9 @@ function build(uploaded: WasteRequestDocument[]) {
     {} as ParameterTypesService,
     {} as ParametersService,
     { get: () => undefined } as unknown as ConfigService,
-    {} as PrismaService,
   );
   jest.spyOn(catalogsService, 'forOrganization').mockResolvedValue({
     documentType: [],
-    wasteType: [],
     measurementUnit: [],
     vehicleType: [],
     pickupFrequency: [],

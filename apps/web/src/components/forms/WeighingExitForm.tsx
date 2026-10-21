@@ -55,7 +55,7 @@ export function WeighingExitForm({
     const [exitAtEdited, setExitAtEdited] = useState(false);
     const { data: vehicle } = useVehicle(trip.vehicleId);
     const { data: drivers } = useDrivers();
-    const wasteTypes = useWasteTypesByIds();
+    const wasteTypes = useWasteTypesByIds(trip.entries.map((entry) => entry.wasteTypeId));
     const selectedScale = activeScales.find((scale) => scale.id === scaleId) ?? null;
     const exitWeight = parseWeightInput(weightInput);
     const entryWeight = trip.entryWeight;

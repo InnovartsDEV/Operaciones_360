@@ -16,6 +16,8 @@ import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { AllowAnonymous, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { parseBranding } from '@repo/shared';
+import { WasteTypesService } from '../../../../parameters/waste-types/application/waste-types.service';
+import { WasteTypeListQueryDto } from '../../../../parameters/waste-types/infrastructure/http/dto/waste-type-list-query.dto';
 import { OrganizationsService } from '../../../../organizations/application/organizations.service';
 import { WasteRequestsService } from '../../application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
@@ -38,6 +40,7 @@ export class PublicWasteRequestsController {
     private readonly documentsService: WasteRequestDocumentsService,
     private readonly catalogsService: WasteRequestCatalogsService,
     private readonly draftsService: WasteRequestDraftsService,
+    private readonly wasteTypesService: WasteTypesService,
   ) {}
 
   @Get()
@@ -75,6 +78,21 @@ export class PublicWasteRequestsController {
   async catalogs(@Param('orgSlug') orgSlug: string) {
     const organization = await this.organizationsService.findBySlug(orgSlug);
     return this.catalogsService.forOrganization(organization.id);
+  }
+
+  @Get('waste-types')
+  async wasteTypes(
+    @Param('orgSlug') orgSlug: string,
+    @Query() query: WasteTypeListQueryDto,
+  ) {
+    const organization = await this.organizationsService.findBySlug(orgSlug);
+    const result = await this.wasteTypesService.findAll(organization.id, {
+      ...query,
+      active: true,
+    });
+    return Array.isArray(result)
+      ? result.filter((wasteType) => wasteType.active)
+      : result;
   }
 
   @Get('catalogs/by-waste-type')

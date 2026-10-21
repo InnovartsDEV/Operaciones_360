@@ -109,7 +109,7 @@ export function ScheduleServiceDetailDialog({
 }) {
   const { data, isPending, error } = useServiceDetail(service.id, isOnline);
   const discharges = service.result?.discharges ?? [];
-  const wasteTypes = useWasteTypesByIds();
+  const wasteTypes = useWasteTypesByIds(discharges.map((discharge) => discharge.wasteTypeId));
   const parameters = useParametersByIds(
     discharges.map((discharge) => discharge.measurementUnitId),
   );

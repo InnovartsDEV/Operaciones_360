@@ -1,5 +1,4 @@
 import type { ConfigService } from '@nestjs/config';
-import type { PrismaService } from '../../../prisma/prisma.service';
 import {
   CUANDO_VALUES,
   DONDE_SE_VE_VALUES,
@@ -81,7 +80,6 @@ const helpers = new WasteRequestCatalogsService(
   {} as ParameterTypesService,
   {} as ParametersService,
   { get: () => undefined } as unknown as ConfigService,
-  {} as PrismaService,
 );
 
 function asCatalogs(
@@ -89,7 +87,6 @@ function asCatalogs(
 ): WasteRequestCatalogs {
   const empty = {
     documentType: [],
-    wasteType: [],
     measurementUnit: [],
     vehicleType: [],
     pickupFrequency: [],
@@ -796,9 +793,6 @@ describe('WasteRequestCatalogsService.forOrganization', () => {
       } as unknown as ParameterTypesService,
       { findAllByTypeIds } as unknown as ParametersService,
       { get: () => 'http://api' } as unknown as ConfigService,
-      {
-        tipoResiduo: { findMany: jest.fn().mockResolvedValue([]) },
-      } as unknown as PrismaService,
     );
     return { service, findAllByTypeIds };
   }
@@ -859,6 +853,5 @@ describe('WasteRequestCatalogsService.forOrganization', () => {
     expect(service.requiredQuoteDocumentCodes(catalogs)).toEqual(['CONTRATO']);
     expect(service.quoteDocumentMaxFiles(catalogs, 'CONTRATO')).toBe(2);
     expect(service.signableDocumentMaxFiles(catalogs, 'FIRMA')).toBe(3);
-    expect(catalogs.wasteType).toEqual([]);
   });
 });
