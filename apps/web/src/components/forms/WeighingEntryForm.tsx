@@ -45,7 +45,7 @@ import { Textarea } from '../ui/textarea';
 import { treatmentsQueryKey } from './TreatmentForm';
 import { cn } from '../../lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { ParameterSelect } from '../ParameterSelect';
+import { WasteTypeSelect } from '../WasteTypeSelect';
 import { WasteTypeCombobox } from '../driver-portal/WasteTypeCombobox';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
@@ -744,15 +744,14 @@ function FreeWasteTypeFields({
                         invalid={submitted && !draft.wasteTypeId}
                     />
                 ) : (
-                    <ParameterSelect
+                    <WasteTypeSelect
                         id={`${idPrefix}-waste-type`}
-                        code={WASTE_REQUEST_CATALOG_CODES.wasteType}
                         value={draft.wasteTypeId}
-                        onChange={(wasteTypeId, parameter) =>
+                        onChange={(wasteTypeId, wasteType) =>
                             onChange({
                                 wasteTypeId,
                                 treatmentId: '',
-                                hazardous: parameter ? isHazardousWasteType(parameter.attributes) : false,
+                                hazardous: wasteType ? isHazardousWasteType(wasteType) : false,
                             })
                         }
                         placeholder="Selecciona el residuo"

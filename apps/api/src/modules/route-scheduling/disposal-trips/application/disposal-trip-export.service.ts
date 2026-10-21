@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  RESPEL_CODE_PARAMETER_ATTRIBUTE,
   isHazardousWasteType,
   type DisposalTripExportQuery,
 } from '@repo/shared';
@@ -118,12 +117,12 @@ export class DisposalTripExportService {
     const scheduledServiceIds = distinctIds(
       entries.map((entry) => entry.scheduledServiceId),
     );
-    const [consecutives, wasteTypeAttributes, services] = await Promise.all([
+    const [consecutives, wasteTypeFlags, services] = await Promise.all([
       this.disposalTrips.findDischargeConsecutives(
         organizationId,
         scheduledServiceIds,
       ),
-      this.disposalTrips.findWasteTypeAttributes(
+      this.disposalTrips.findWasteTypeFlags(
         organizationId,
         distinctIds(entries.map((entry) => entry.wasteTypeId)),
       ),
@@ -134,12 +133,9 @@ export class DisposalTripExportService {
       services,
     );
     const hazardStream = (wasteTypeId: string): string => {
-      const attributes = wasteTypeAttributes[wasteTypeId];
-      if (!isHazardousWasteType(attributes)) return '';
-      const code = (attributes as Record<string, unknown>)[
-        RESPEL_CODE_PARAMETER_ATTRIBUTE
-      ];
-      return typeof code === 'string' ? code.trim() : '';
+      const flags = wasteTypeFlags[wasteTypeId];
+      if (!isHazardousWasteType(flags)) return '';
+      return flags?.codigoRespel?.trim() ?? '';
     };
 
     return trips.flatMap((trip) => {

@@ -15,6 +15,25 @@ export type PublicQuoteRequiredDocument = {
     templateUrl: string | null;
 };
 
+export type QuoteBreakdownItem = {
+    wasteTypeName: string;
+    treatmentName: string | null;
+    quantity: number;
+    unitName: string;
+    unitValue: number | null;
+    lineValue: number | null;
+};
+
+export type QuoteBreakdown = {
+    items: QuoteBreakdownItem[];
+    disposalSubtotal: number | null;
+    tripsCount: number | null;
+    vehicleTariffValue: number | null;
+    transportValue: number | null;
+    total: number | null;
+    quotedValue: number | null;
+};
+
 export type PublicQuote = {
     folio: string;
     organizationName: string;
@@ -34,6 +53,7 @@ export type PublicQuote = {
     signableDocuments: PublicQuoteDocument[];
     optionalDocumentCatalog: PublicQuoteRequiredDocument[];
     uploadedOptionalDocuments: PublicQuoteDocument[];
+    breakdown: QuoteBreakdown;
 };
 
 export type QuoteAuthorizationDocuments = Pick<

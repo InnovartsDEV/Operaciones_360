@@ -27,12 +27,13 @@ export function applyCatalogDefaults(
             updated.treatmentId = preferredTreatmentId;
             changed = true;
         }
-        if (!updated.tariffId && preferredTreatmentId) {
-            const forTreatment = catalog.tariffs.filter(
-                (t) => t.tratamientoId === preferredTreatmentId,
+        if (!updated.tarifaResiduoId && preferredTreatmentId) {
+            const forPair = catalog.tariffs.filter(
+                (t) =>
+                    t.wasteTypeId === item.wasteTypeId && t.tratamientoId === preferredTreatmentId,
             );
-            if (forTreatment.length > 0) {
-                updated.tariffId = forTreatment[0].id;
+            if (forPair.length > 0) {
+                updated.tarifaResiduoId = forPair[0].id;
                 changed = true;
             }
         }

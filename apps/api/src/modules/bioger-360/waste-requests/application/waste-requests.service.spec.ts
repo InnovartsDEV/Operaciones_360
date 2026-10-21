@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { TreatmentsService } from '../../treatments/application/treatments.service';
-import type { TariffsService } from '../../tariffs/application/tariffs.service';
+import type { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
+import type { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';
 import type { CarteraCheckPort } from '../domain/ports/cartera-check.port';
 import { WasteRequestsService } from './waste-requests.service';
 
@@ -53,7 +54,10 @@ function build() {
   };
   const tariffs = [{ id: 'tar-1' }];
   const tariffsService = {
-    findSelectableByTreatments: jest.fn().mockResolvedValue(tariffs),
+    findSelectable: jest.fn().mockResolvedValue(tariffs),
+  };
+  const vehicleTariffsService = {
+    findSelectable: jest.fn().mockResolvedValue([]),
   };
   const carteraCheckPort = {
     check: jest.fn().mockResolvedValue({ clientId: 'client-1' }),
@@ -66,7 +70,8 @@ function build() {
     {} as never,
     {} as never,
     {} as never,
-    tariffsService as unknown as TariffsService,
+    tariffsService as unknown as TarifasResiduoService,
+    vehicleTariffsService as unknown as TarifasVehiculoService,
     treatmentsService as unknown as TreatmentsService,
     prisma as unknown as PrismaService,
     {} as never,
@@ -204,10 +209,10 @@ describe('WasteRequestsService.findCatalogByWasteType', () => {
       'org-1',
       'aceite',
     );
-    expect(tariffsService.findSelectableByTreatments).toHaveBeenCalledWith(
+    expect(tariffsService.findSelectable).toHaveBeenCalledWith(
       'org-1',
       'client-1',
-      ['T01', 'T02'],
+      { wasteTypeId: 'aceite' },
     );
     expect(result.treatments).toBe(treatments);
     expect(result.tariffs).toBe(tariffs);
@@ -262,6 +267,7 @@ function buildCartera(
     carteraCheckPort as unknown as CarteraCheckPort,
     {} as never,
     catalogsService as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,

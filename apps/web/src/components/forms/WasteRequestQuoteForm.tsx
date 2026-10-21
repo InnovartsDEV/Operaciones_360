@@ -18,6 +18,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { usePermissions } from '../../lib/permissions';
+import { tariffCurrency } from '../../lib/tariffs';
 
 export function WasteRequestQuoteForm({
     wasteRequest,
@@ -108,10 +109,36 @@ export function WasteRequestQuoteForm({
                         required
                     />
                     {wasteRequest.tariffValue != null && (
-                        <p className="text-xs text-muted-foreground">
-                            Calculado automáticamente a partir de las tarifas y cantidades de la
-                            solicitud. Podés ajustarlo antes de confirmar.
-                        </p>
+                        <div className="flex flex-col gap-1 rounded-md border border-border p-3 text-sm">
+                            {wasteRequest.items.map((item, index) =>
+                                item.lineValue != null ? (
+                                    <div key={index} className="flex items-baseline justify-between gap-4">
+                                        <span className="text-muted-foreground">Disposición · ítem {index + 1}</span>
+                                        <span className="font-medium text-foreground">
+                                            {tariffCurrency.format(item.lineValue)}
+                                        </span>
+                                    </div>
+                                ) : null,
+                            )}
+                            {wasteRequest.transportValue != null && (
+                                <div className="flex items-baseline justify-between gap-4">
+                                    <span className="text-muted-foreground">Transporte</span>
+                                    <span className="font-medium text-foreground">
+                                        {tariffCurrency.format(wasteRequest.transportValue)}
+                                    </span>
+                                </div>
+                            )}
+                            <div className="flex items-baseline justify-between gap-4 border-t border-border pt-1">
+                                <span className="font-medium text-foreground">Total tarifa</span>
+                                <span className="font-semibold text-foreground">
+                                    {tariffCurrency.format(wasteRequest.tariffValue)}
+                                </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Calculado automáticamente a partir de las tarifas y cantidades de la
+                                solicitud. Podés ajustarlo antes de confirmar.
+                            </p>
+                        </div>
                     )}
                 </div>
                 {isCredit && (

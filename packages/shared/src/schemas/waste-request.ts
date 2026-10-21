@@ -204,7 +204,7 @@ export const wasteRequestItemSchema = z.object({
     wasteTypeId: z.string().min(1),
     approximateQuantity: z.number().positive(),
     measurementUnitId: z.string().min(1),
-    tariffId: z.string().nullable().optional(),
+    tarifaResiduoId: z.string().nullable().optional(),
     treatmentId: z.string().nullable().optional(),
     disposalSiteId: z.string().nullable().optional(),
 });
@@ -223,6 +223,7 @@ const wasteRequestFieldsSchema = z.object({
     requiresTransport: z.boolean().default(false),
     vehicleTypeId: z.string().nullable().optional(),
     manualTrips: z.number().int().positive().nullable().optional(),
+    tarifaVehiculoId: z.string().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),
     pickupDepartment: z.string().min(1).nullable().optional(),
     pickupCity: z.string().min(1).nullable().optional(),

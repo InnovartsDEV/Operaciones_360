@@ -193,6 +193,45 @@ function PublicQuotePage() {
                                     </p>
                                 </div>
                             )}
+                            {quote.data.breakdown.items.some((item) => item.lineValue !== null) ||
+                            quote.data.breakdown.transportValue !== null ? (
+                                <div className="flex flex-col gap-1.5 text-sm">
+                                    <p className="text-xs uppercase text-muted-foreground">Desglose</p>
+                                    {quote.data.breakdown.items.map((item, index) => (
+                                        <div
+                                            key={`${item.wasteTypeName}-${index}`}
+                                            className="flex items-baseline justify-between gap-3"
+                                        >
+                                            <span className="min-w-0 text-muted-foreground">
+                                                {item.wasteTypeName} · {item.quantity} {item.unitName}
+                                            </span>
+                                            <span className="shrink-0 tabular-nums">
+                                                {item.lineValue !== null ? portalCurrency.format(item.lineValue) : '—'}
+                                            </span>
+                                        </div>
+                                    ))}
+                                    {quote.data.breakdown.transportValue !== null && (
+                                        <div className="flex items-baseline justify-between gap-3">
+                                            <span className="text-muted-foreground">
+                                                Transporte
+                                                {quote.data.breakdown.tripsCount !== null &&
+                                                    ` · ${quote.data.breakdown.tripsCount} viaje${quote.data.breakdown.tripsCount === 1 ? '' : 's'}`}
+                                            </span>
+                                            <span className="shrink-0 tabular-nums">
+                                                {portalCurrency.format(quote.data.breakdown.transportValue)}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {quote.data.breakdown.total !== null && (
+                                        <div className="flex items-baseline justify-between gap-3 border-t border-border pt-1.5 font-medium">
+                                            <span>Total tarifa</span>
+                                            <span className="shrink-0 tabular-nums">
+                                                {portalCurrency.format(quote.data.breakdown.total)}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : null}
                             {quote.data.quoteObservations && (
                                 <p className="text-sm text-muted-foreground">{quote.data.quoteObservations}</p>
                             )}

@@ -111,7 +111,16 @@ export class PublicQuotesService {
       wasteRequest.organizationId,
     );
 
+    const breakdown = await this.wasteRequestsService.buildQuoteBreakdownFor(
+      wasteRequest.organizationId,
+      await this.wasteRequestsService.findOne(
+        wasteRequest.id,
+        wasteRequest.organizationId,
+      ),
+    );
+
     return {
+      breakdown,
       folio: wasteRequest.folio,
       organizationName,
       branding,

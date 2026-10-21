@@ -50,23 +50,42 @@ function toItem(item: PrismaWasteRequestItemWithTreatment) {
     ...item,
     approximateQuantity: item.approximateQuantity.toNumber(),
     tariffValue: item.tariffValue === null ? null : item.tariffValue.toNumber(),
+    lineValue: item.lineValue === null ? null : item.lineValue.toNumber(),
   };
+}
+
+function decimalOrNull(value: { toNumber(): number } | null): number | null {
+  return value === null ? null : value.toNumber();
 }
 
 function toWasteRequest(row: PrismaWasteRequestWithItems): WasteRequest {
   const items = (row.items ?? []).map(toItem);
-  const ratesSum = items.reduce(
-    (sum, item) => sum + (item.tariffValue ?? 0),
-    0,
-  );
-  const tariffValue =
-    row.tripsCount !== null && ratesSum > 0
-      ? Math.round(row.tripsCount * ratesSum * 100) / 100
-      : null;
+  const transportValue = decimalOrNull(row.transportValue);
+  const pricedItems = items.filter((item) => item.lineValue !== null);
+  let tariffValue: number | null;
+  if (pricedItems.length > 0 || transportValue !== null) {
+    tariffValue =
+      Math.round(
+        (pricedItems.reduce((sum, item) => sum + (item.lineValue ?? 0), 0) +
+          (transportValue ?? 0)) *
+          100,
+      ) / 100;
+  } else {
+    const ratesSum = items.reduce(
+      (sum, item) => sum + (item.tariffValue ?? 0),
+      0,
+    );
+    tariffValue =
+      row.tripsCount !== null && ratesSum > 0
+        ? Math.round(row.tripsCount * ratesSum * 100) / 100
+        : null;
+  }
   return {
     ...row,
     items,
     assignedMember: row.assignedMember ?? null,
+    vehicleTariffValue: decimalOrNull(row.vehicleTariffValue),
+    transportValue,
     tariffValue,
     quotedValue: row.quotedValue === null ? null : row.quotedValue.toNumber(),
   };
@@ -121,6 +140,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               vehicleTypeId: data.vehicleTypeId,
               manualTrips: data.manualTrips,
               tripsCount: data.tripsCount,
+              tarifaVehiculoId: data.tarifaVehiculoId,
+              vehicleTariffValue: data.vehicleTariffValue,
+              transportValue: data.transportValue,
               pickupAddress: data.pickupAddress,
               pickupDepartment: data.pickupDepartment,
               pickupCity: data.pickupCity,
@@ -145,8 +167,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                   wasteTypeId: item.wasteTypeId,
                   approximateQuantity: item.approximateQuantity,
                   measurementUnitId: item.measurementUnitId,
-                  tariffId: item.tariffId,
+                  tarifaResiduoId: item.tarifaResiduoId,
                   tariffValue: item.tariffValue,
+                  lineValue: item.lineValue,
                   treatmentId: item.treatmentId,
                   disposalSiteId: item.disposalSiteId,
                 })),
@@ -296,6 +319,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           vehicleTypeId: data.vehicleTypeId,
           manualTrips: data.manualTrips,
           tripsCount: data.tripsCount,
+          tarifaVehiculoId: data.tarifaVehiculoId,
+          vehicleTariffValue: data.vehicleTariffValue,
+          transportValue: data.transportValue,
           pickupAddress: data.pickupAddress,
           pickupDepartment: data.pickupDepartment,
           pickupCity: data.pickupCity,
@@ -315,8 +341,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               wasteTypeId: item.wasteTypeId,
               approximateQuantity: item.approximateQuantity,
               measurementUnitId: item.measurementUnitId,
-              tariffId: item.tariffId,
+              tarifaResiduoId: item.tarifaResiduoId,
               tariffValue: item.tariffValue,
+              lineValue: item.lineValue,
               treatmentId: item.treatmentId,
               disposalSiteId: item.disposalSiteId,
             })),

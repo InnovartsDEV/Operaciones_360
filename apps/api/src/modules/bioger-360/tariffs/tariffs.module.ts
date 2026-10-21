@@ -1,20 +1,41 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule } from '../clients/clients.module';
-import { ParametersModule } from '../../parameters/parameters.module';
-import { TreatmentsModule } from '../treatments/treatments.module';
-import { TariffsController } from './infrastructure/http/tariffs.controller';
-import { ClientTariffsController } from './infrastructure/http/client-tariffs.controller';
-import { PrismaTariffRepository } from './infrastructure/persistence/prisma-tariff.repository';
-import { TariffsService } from './application/tariffs.service';
-import { TARIFF_REPOSITORY } from './domain/ports/tariff.repository.port';
+import { TarifasResiduoController } from './infrastructure/http/tarifas-residuo.controller';
+import { TarifasVehiculoController } from './infrastructure/http/tarifas-vehiculo.controller';
+import { ClientTarifasResiduoController } from './infrastructure/http/client-tarifas-residuo.controller';
+import { ClientTarifasVehiculoController } from './infrastructure/http/client-tarifas-vehiculo.controller';
+import { PrismaTarifaResiduoRepository } from './infrastructure/persistence/prisma-tarifa-residuo.repository';
+import { PrismaTarifaVehiculoRepository } from './infrastructure/persistence/prisma-tarifa-vehiculo.repository';
+import { TarifasResiduoService } from './application/tarifas-residuo.service';
+import { TarifasVehiculoService } from './application/tarifas-vehiculo.service';
+import { TARIFA_RESIDUO_REPOSITORY } from './domain/ports/tarifa-residuo.repository.port';
+import { TARIFA_VEHICULO_REPOSITORY } from './domain/ports/tarifa-vehiculo.repository.port';
 
 @Module({
-  imports: [ClientsModule, ParametersModule, TreatmentsModule],
-  controllers: [TariffsController, ClientTariffsController],
-  providers: [
-    TariffsService,
-    { provide: TARIFF_REPOSITORY, useClass: PrismaTariffRepository },
+  imports: [ClientsModule],
+  controllers: [
+    TarifasResiduoController,
+    TarifasVehiculoController,
+    ClientTarifasResiduoController,
+    ClientTarifasVehiculoController,
   ],
-  exports: [TARIFF_REPOSITORY, TariffsService],
+  providers: [
+    TarifasResiduoService,
+    TarifasVehiculoService,
+    {
+      provide: TARIFA_RESIDUO_REPOSITORY,
+      useClass: PrismaTarifaResiduoRepository,
+    },
+    {
+      provide: TARIFA_VEHICULO_REPOSITORY,
+      useClass: PrismaTarifaVehiculoRepository,
+    },
+  ],
+  exports: [
+    TARIFA_RESIDUO_REPOSITORY,
+    TARIFA_VEHICULO_REPOSITORY,
+    TarifasResiduoService,
+    TarifasVehiculoService,
+  ],
 })
 export class TariffsModule {}

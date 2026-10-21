@@ -154,12 +154,20 @@ export class WasteRequestTools implements AiToolCollection {
             tipoResiduoId: i.wasteTypeId,
             cantidadAproximada: i.approximateQuantity,
             unidadMedidaId: i.measurementUnitId,
-            tarifaId: i.tariffId,
-            valorTarifa: i.tariffValue,
+            tarifaResiduoId: i.tarifaResiduoId,
+            valorTarifaUnitario: i.tariffValue,
+            valorDisposicion: i.lineValue,
             tratamientoId: i.treatmentId,
             parqueDisposicionId: i.disposalSiteId,
           })),
           requiereTransporte: wr.requiresTransport,
+          transporte: {
+            tipoVehiculoId: wr.vehicleTypeId,
+            tarifaVehiculoId: wr.tarifaVehiculoId,
+            viajes: wr.tripsCount,
+            valorTarifaPorViaje: wr.vehicleTariffValue,
+            valorTransporte: wr.transportValue,
+          },
           recoleccion: {
             direccion: wr.pickupAddress,
             departamento: wr.pickupDepartment,
@@ -203,11 +211,13 @@ export class WasteRequestTools implements AiToolCollection {
         return Object.fromEntries(
           Object.entries(catalogs).map(([key, parameters]) => [
             key,
-            parameters.map((p) => ({
-              id: p.id,
-              codigo: p.code,
-              nombre: p.name,
-            })),
+            (parameters as { id: string; code: string; name: string }[]).map(
+              (p) => ({
+                id: p.id,
+                codigo: p.code,
+                nombre: p.name,
+              }),
+            ),
           ]),
         );
       },
@@ -238,7 +248,8 @@ export class WasteRequestTools implements AiToolCollection {
               properties: {
                 tipoResiduoId: {
                   type: 'string',
-                  description: 'Id del parámetro de tipo de residuo',
+                  description:
+                    'Id del tipo de residuo (usa listar_catalogos_solicitud)',
                 },
                 cantidadAproximada: {
                   type: 'number',
@@ -248,7 +259,11 @@ export class WasteRequestTools implements AiToolCollection {
                   type: 'string',
                   description: 'Id del parámetro de unidad de medida',
                 },
-                tarifaId: { type: 'string', description: 'Id de la tarifa' },
+                tarifaResiduoId: {
+                  type: 'string',
+                  description:
+                    'Id de la tarifa de residuo (usa listar_tarifas_residuo_cliente o listar_tarifas_residuo); debe corresponder al residuo y tratamiento',
+                },
                 tratamientoId: {
                   type: 'string',
                   description: 'Id del tratamiento',
@@ -298,6 +313,11 @@ export class WasteRequestTools implements AiToolCollection {
             type: 'string',
             description: 'Id del parámetro de tipo de vehículo, opcional',
           },
+          tarifaVehiculoId: {
+            type: 'string',
+            description:
+              'Id de la tarifa de vehículo para el transporte, opcional; requiere requiereTransporte y tipoVehiculoId, y debe corresponder al tipo de vehículo',
+          },
           observaciones: { type: 'string', description: 'Observaciones' },
           condicionPago: {
             type: 'string',
@@ -338,7 +358,7 @@ export class WasteRequestTools implements AiToolCollection {
             tipoResiduoId: string;
             cantidadAproximada: number;
             unidadMedidaId: string;
-            tarifaId?: string;
+            tarifaResiduoId?: string;
             tratamientoId?: string;
           }[];
           requiereTransporte?: boolean;
@@ -349,6 +369,7 @@ export class WasteRequestTools implements AiToolCollection {
           fechaInicio?: string;
           diasRecoleccion?: string[];
           tipoVehiculoId?: string;
+          tarifaVehiculoId?: string;
           observaciones?: string;
           condicionPago?: 'CONTADO' | 'CREDITO';
           autorizaEstudioCredito?: boolean;
@@ -384,12 +405,13 @@ export class WasteRequestTools implements AiToolCollection {
               wasteTypeId: r.tipoResiduoId,
               approximateQuantity: r.cantidadAproximada,
               measurementUnitId: r.unidadMedidaId,
-              tariffId: r.tarifaId ?? null,
+              tarifaResiduoId: r.tarifaResiduoId ?? null,
               treatmentId: r.tratamientoId ?? null,
               disposalSiteId: null,
             })),
             requiresTransport: args.requiereTransporte ?? false,
             vehicleTypeId: args.tipoVehiculoId ?? null,
+            tarifaVehiculoId: args.tarifaVehiculoId ?? null,
             pickupAddress: args.direccion ?? null,
             pickupDepartment: args.departamento ?? null,
             pickupCity: args.ciudad ?? null,

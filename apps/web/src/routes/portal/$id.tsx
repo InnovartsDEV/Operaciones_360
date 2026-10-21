@@ -32,7 +32,7 @@ import {
 import { Skeleton } from '../../components/ui/skeleton';
 
 type Catalogs = {
-    wasteType: Parameter[];
+    wasteType: { id: string; name: string }[];
     measurementUnit: Parameter[];
     pickupFrequency: Parameter[];
     vehicleType: Parameter[];
@@ -154,7 +154,7 @@ function PortalDetailPage() {
         );
     }
 
-    const catalogName = (list: Parameter[] | undefined, parameterId: string | null) =>
+    const catalogName = (list: { id: string; name: string }[] | undefined, parameterId: string | null) =>
         parameterId ? (list?.find((p) => p.id === parameterId)?.name ?? null) : null;
 
     const keepFilled = (rows: { label: string; value: string | null }[]): LabeledRow[] =>
@@ -194,8 +194,19 @@ function PortalDetailPage() {
         { label: 'Forma de pago', value: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms] },
         { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
         { label: 'Viajes', value: wasteRequest.tripsCount !== null ? String(wasteRequest.tripsCount) : null },
+        ...wasteRequest.items.map((item) => ({
+            label: `Disposición · ${catalogName(catalogs?.wasteType, item.wasteTypeId) ?? 'Residuo'}`,
+            value: item.lineValue != null ? portalCurrency.format(item.lineValue) : null,
+        })),
         {
-            label: 'Valor tarifa',
+            label: 'Transporte',
+            value:
+                wasteRequest.transportValue != null
+                    ? portalCurrency.format(wasteRequest.transportValue)
+                    : null,
+        },
+        {
+            label: 'Total tarifa',
             value:
                 wasteRequest.tariffValue !== null && wasteRequest.tariffValue !== wasteRequest.quotedValue
                     ? portalCurrency.format(wasteRequest.tariffValue)

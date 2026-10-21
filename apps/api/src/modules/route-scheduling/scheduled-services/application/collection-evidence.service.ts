@@ -144,10 +144,18 @@ export class CollectionEvidenceService {
     }
     const uuids = [...ids].filter((id) => UUID_PATTERN.test(id));
     if (uuids.length === 0) return {};
-    const rows = await this.prisma.parameter.findMany({
-      where: { organizationId, id: { in: uuids } },
-      select: { id: true, name: true },
-    });
-    return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+    const [parameters, wasteTypes] = await Promise.all([
+      this.prisma.parameter.findMany({
+        where: { organizationId, id: { in: uuids } },
+        select: { id: true, name: true },
+      }),
+      this.prisma.tipoResiduo.findMany({
+        where: { organizationId, id: { in: uuids } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    return Object.fromEntries(
+      [...parameters, ...wasteTypes].map((row) => [row.id, row.name]),
+    );
   }
 }

@@ -50,12 +50,32 @@ export type QuotationReadyCreditStudy = {
   reason: string | null;
 };
 
+export type QuotationReadyBreakdownItem = {
+  wasteTypeName: string;
+  treatmentName: string | null;
+  quantity: number;
+  unitName: string;
+  unitValue: number | null;
+  lineValue: number | null;
+};
+
+export type QuotationReadyBreakdown = {
+  items: QuotationReadyBreakdownItem[];
+  disposalSubtotal: number | null;
+  tripsCount: number | null;
+  vehicleTariffValue: number | null;
+  transportValue: number | null;
+  total: number | null;
+  quotedValue: number | null;
+};
+
 export type QuotationReadyDetails = {
   folio: string;
   organizationName: string;
   portalUrl: string;
   documents: QuotationReadyDocumentLink[];
   creditStudy?: QuotationReadyCreditStudy | null;
+  breakdown?: QuotationReadyBreakdown | null;
 };
 
 export type WasteRequestClientRejectionAlertDetails = {

@@ -2,6 +2,7 @@ import { unlink } from 'fs/promises';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { assertFileContentMatchesMimeType } from '../../../../common/storage/file-signature';
 import type { ConfigService } from '@nestjs/config';
+import type { PrismaService } from '../../../prisma/prisma.service';
 import type { FileStorageService } from '../../../../common/storage/file-storage.service';
 import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
 import type { ParametersService } from '../../../parameters/application/parameters.service';
@@ -75,6 +76,7 @@ function build(
     {} as ParameterTypesService,
     {} as ParametersService,
     { get: () => undefined } as unknown as ConfigService,
+    {} as PrismaService,
   );
   jest.spyOn(catalogsService, 'forOrganization').mockResolvedValue({
     documentType: [],

@@ -18,6 +18,7 @@ function build(account: unknown) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
     prisma as unknown as PrismaService,
     {} as never,
     {} as never,

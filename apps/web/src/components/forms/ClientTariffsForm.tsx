@@ -1,377 +1,448 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ColumnDef } from '@tanstack/react-table';
 import type {
     Client,
-    ClientTariffWithTariff,
-    Tariff,
-    TariffStatus,
-    TreatmentWithWasteTypes,
+    ClienteTarifaResiduoWithTarifa,
+    ClienteTarifaVehiculoWithTarifa,
+    TarifaResiduo,
+    TarifaVehiculo,
 } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { toast } from 'sonner';
-import { PencilIcon } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
-import { TARIFF_STATUS_LABEL, TARIFF_STATUS_VARIANT, tariffCurrency } from '../../lib/tariffs';
-import { useDebouncedValue } from '../../hooks/use-debounced-value';
-import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../lib/page-size';
-import { tariffsQueryKey } from './TariffForm';
-import { treatmentsQueryKey } from './TreatmentForm';
+import { formatDateOnly } from '../../lib/date-only';
+import {
+    TARIFF_STATUS_LABEL,
+    TARIFF_STATUS_VARIANT,
+    clienteTarifasResiduoQueryKey,
+    clienteTarifasVehiculoQueryKey,
+    tariffCurrency,
+    tarifasResiduoQueryKey,
+    tarifasVehiculoQueryKey,
+    type TarifasPage,
+} from '../../lib/tariffs';
 import { CurrencyInput } from '../CurrencyInput';
-import { DataTable } from '../data-table';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '../ui/dialog';
-import { Input } from '../ui/input';
+import { DatePicker } from '../ui/date-picker';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Label } from '../ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Skeleton } from '../ui/skeleton';
 
-type TariffRow = {
+type AssignmentLike = {
     id: string;
+    tarifaId: string;
     name: string;
+    detail: string;
     value: number;
-    annualIncreasePercent: number;
-    status: TariffStatus;
-    assigned: boolean;
+    status: TarifaResiduo['status'];
     negotiatedValue: number | null;
-    vehicleTypeName: string | null;
-    treatmentName: string | null;
+    validFrom: string | null;
+    validUntil: string | null;
 };
 
-function buildSearchText(row: TariffRow) {
-    return [
-        row.name,
-        String(row.value),
-        tariffCurrency.format(row.value),
-        row.negotiatedValue != null ? tariffCurrency.format(row.negotiatedValue) : '',
-        row.vehicleTypeName ?? '',
-        row.treatmentName ?? '',
-        TARIFF_STATUS_LABEL[row.status],
-        row.assigned ? 'asignado' : 'no asignado',
-    ]
-        .join(' ')
-        .toLowerCase();
+type CatalogOption = { id: string; name: string; detail: string; value: number };
+
+type SectionConfig = {
+    title: string;
+    description: string;
+    valueLabel: string;
+    basePath: string;
+    idField: 'tarifaResiduoId' | 'tarifaVehiculoId';
+    assignmentsKey: readonly unknown[];
+    catalogKey: readonly unknown[];
+    loadAssignments: () => Promise<AssignmentLike[]>;
+    loadCatalog: () => Promise<CatalogOption[]>;
+};
+
+type Draft = {
+    tarifaId: string;
+    negotiatedValue: number | null;
+    validFrom: string | null;
+    validUntil: string | null;
+};
+
+const emptyDraft: Draft = { tarifaId: '', negotiatedValue: null, validFrom: null, validUntil: null };
+
+function dateOnly(value: string | null) {
+    return value ? value.slice(0, 10) : null;
 }
 
-export function ClientTariffsForm({ client }: { client: Client }) {
+function residuoDetail(tarifa: TarifaResiduo) {
+    return [tarifa.wasteType?.name, tarifa.tratamiento?.name, tarifa.measurementUnit?.name]
+        .filter(Boolean)
+        .join(' · ');
+}
+
+function useResiduoConfig(clientId: string): SectionConfig {
+    return useMemo(
+        () => ({
+            title: 'Tarifas de residuo',
+            description: 'Valor por unidad según residuo, tratamiento y unidad de medida.',
+            valueLabel: 'Valor por unidad',
+            basePath: `/api/clients/${clientId}/tarifas-residuo`,
+            idField: 'tarifaResiduoId',
+            assignmentsKey: clienteTarifasResiduoQueryKey(clientId),
+            catalogKey: tarifasResiduoQueryKey,
+            loadAssignments: async () => {
+                const rows = await apiClient.get<ClienteTarifaResiduoWithTarifa[]>(
+                    `/api/clients/${clientId}/tarifas-residuo`,
+                );
+                return rows.map((row) => ({
+                    id: row.id,
+                    tarifaId: row.tarifaResiduoId,
+                    name: row.tarifaResiduo.name,
+                    detail: residuoDetail(row.tarifaResiduo),
+                    value: row.tarifaResiduo.value,
+                    status: row.tarifaResiduo.status,
+                    negotiatedValue: row.negotiatedValue,
+                    validFrom: row.validFrom,
+                    validUntil: row.validUntil,
+                }));
+            },
+            loadCatalog: async () => {
+                const page = await apiClient.get<TarifasPage<TarifaResiduo>>('/api/tarifas-residuo');
+                return page.items
+                    .filter((tarifa) => tarifa.status === 'ACTIVA')
+                    .map((tarifa) => ({
+                        id: tarifa.id,
+                        name: tarifa.name,
+                        detail: residuoDetail(tarifa),
+                        value: tarifa.value,
+                    }));
+            },
+        }),
+        [clientId],
+    );
+}
+
+function useVehiculoConfig(clientId: string): SectionConfig {
+    return useMemo(
+        () => ({
+            title: 'Tarifas de vehículo',
+            description: 'Valor por viaje según el tipo de vehículo.',
+            valueLabel: 'Valor por viaje',
+            basePath: `/api/clients/${clientId}/tarifas-vehiculo`,
+            idField: 'tarifaVehiculoId',
+            assignmentsKey: clienteTarifasVehiculoQueryKey(clientId),
+            catalogKey: tarifasVehiculoQueryKey,
+            loadAssignments: async () => {
+                const rows = await apiClient.get<ClienteTarifaVehiculoWithTarifa[]>(
+                    `/api/clients/${clientId}/tarifas-vehiculo`,
+                );
+                return rows.map((row) => ({
+                    id: row.id,
+                    tarifaId: row.tarifaVehiculoId,
+                    name: row.tarifaVehiculo.name,
+                    detail: row.tarifaVehiculo.vehicleType?.name ?? '',
+                    value: row.tarifaVehiculo.value,
+                    status: row.tarifaVehiculo.status,
+                    negotiatedValue: row.negotiatedValue,
+                    validFrom: row.validFrom,
+                    validUntil: row.validUntil,
+                }));
+            },
+            loadCatalog: async () => {
+                const page = await apiClient.get<TarifasPage<TarifaVehiculo>>('/api/tarifas-vehiculo');
+                return page.items
+                    .filter((tarifa) => tarifa.status === 'ACTIVA')
+                    .map((tarifa) => ({
+                        id: tarifa.id,
+                        name: tarifa.name,
+                        detail: tarifa.vehicleType?.name ?? '',
+                        value: tarifa.value,
+                    }));
+            },
+        }),
+        [clientId],
+    );
+}
+
+function vigencia(validFrom: string | null, validUntil: string | null) {
+    if (!validFrom && !validUntil) return 'Sin vigencia definida';
+    if (validFrom && validUntil) return `${formatDateOnly(validFrom)} – ${formatDateOnly(validUntil)}`;
+    if (validFrom) return `Desde ${formatDateOnly(validFrom)}`;
+    return `Hasta ${formatDateOnly(validUntil as string)}`;
+}
+
+function AssignmentsSection({ client, config }: { client: Client; config: SectionConfig }) {
     const queryClient = useQueryClient();
-    const assignmentsQueryKey = ['client-tariffs', client.id];
+    const [draft, setDraft] = useState<Draft | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
 
-    const { data: tariffsPage, isPending: tariffsPending } = useQuery({
-        queryKey: tariffsQueryKey,
-        queryFn: () => apiClient.get<{ items: Tariff[]; total: number }>('/api/tariffs'),
+    const assignments = useQuery({
+        queryKey: config.assignmentsKey,
+        queryFn: config.loadAssignments,
+    });
+    const catalog = useQuery({
+        queryKey: [...config.catalogKey, 'assignable'],
+        queryFn: config.loadCatalog,
     });
 
-    const { data: assignments, isPending: assignmentsPending } = useQuery({
-        queryKey: assignmentsQueryKey,
-        queryFn: () =>
-            apiClient.get<ClientTariffWithTariff[]>(`/api/clients/${client.id}/tariffs`),
-    });
-
-    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType, {
-        includeInactive: true,
-    });
-    const { data: treatments } = useQuery({
-        queryKey: [...treatmentsQueryKey, 'list', { includeInactive: true, wasteTypeId: '' }],
-        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments?includeInactive=true'),
-    });
-
-    const assignedByTariffId = useMemo(
-        () => new Map((assignments ?? []).map((assignment) => [assignment.tariffId, assignment])),
-        [assignments],
+    const assignedIds = useMemo(
+        () => new Set((assignments.data ?? []).map((assignment) => assignment.tarifaId)),
+        [assignments.data],
     );
-
-    const vehicleTypeNameById = useMemo(
-        () => new Map((vehicleTypes.data ?? []).map((parameter) => [parameter.id, parameter.name])),
-        [vehicleTypes.data],
+    const available = useMemo(
+        () => (catalog.data ?? []).filter((option) => !assignedIds.has(option.id)),
+        [catalog.data, assignedIds],
     );
+    const selectedOption = catalog.data?.find((option) => option.id === draft?.tarifaId);
 
-    const treatmentNameById = useMemo(
-        () => new Map((treatments ?? []).map((treatment) => [treatment.id, treatment.name])),
-        [treatments],
-    );
-
-    const [search, setSearch] = useState('');
-    const debouncedSearch = useDebouncedValue(search);
-    const [negotiatedTarget, setNegotiatedTarget] = useState<TariffRow | null>(null);
-    const [negotiatedDraft, setNegotiatedDraft] = useState<number | null>(null);
-
-    const assign = useMutation({
-        mutationFn: ({ tariffId, negotiatedValue }: { tariffId: string; negotiatedValue: number | null }) =>
-            apiClient.post(`/api/clients/${client.id}/tariffs`, { tariffId, negotiatedValue }),
+    const save = useMutation({
+        mutationFn: (values: Draft) =>
+            apiClient.post(config.basePath, {
+                [config.idField]: values.tarifaId,
+                negotiatedValue: values.negotiatedValue,
+                validFrom: values.validFrom,
+                validUntil: values.validUntil,
+            }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: assignmentsQueryKey });
-            toast.success('Tarifa asignada.');
+            await queryClient.invalidateQueries({ queryKey: config.assignmentsKey });
+            toast.success(editingId ? 'Asignación actualizada.' : 'Tarifa asignada.');
+            setDraft(null);
+            setEditingId(null);
         },
-        onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo asignar la tarifa.'),
+        onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo guardar la asignación.'),
     });
 
     const unassign = useMutation({
-        mutationFn: (tariffId: string) =>
-            apiClient.delete(`/api/clients/${client.id}/tariffs/${tariffId}`),
+        mutationFn: (tarifaId: string) => apiClient.delete(`${config.basePath}/${tarifaId}`),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: assignmentsQueryKey });
+            await queryClient.invalidateQueries({ queryKey: config.assignmentsKey });
             toast.success('Tarifa desasignada.');
         },
         onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo desasignar la tarifa.'),
     });
 
-    const saveNegotiated = useMutation({
-        mutationFn: ({ tariffId, negotiatedValue }: { tariffId: string; negotiatedValue: number | null }) =>
-            apiClient.post(`/api/clients/${client.id}/tariffs`, { tariffId, negotiatedValue }),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: assignmentsQueryKey });
-            setNegotiatedTarget(null);
-            toast.success('Valor negociado actualizado.');
-        },
-        onError: (error) =>
-            toast.error((error as ApiError).message ?? 'No se pudo guardar el valor negociado.'),
-    });
+    const rows = assignments.data ?? [];
 
-    const { mutate: assignTariff } = assign;
-    const { mutate: unassignTariff } = unassign;
+    function startAssign() {
+        setEditingId(null);
+        setDraft(emptyDraft);
+    }
 
-    const isPending = tariffsPending || assignmentsPending;
-    const isMutating = assign.isPending || unassign.isPending;
-
-    const rows = useMemo<TariffRow[]>(() => {
-        return (tariffsPage?.items ?? []).map((tariff) => {
-            const assignment = assignedByTariffId.get(tariff.id);
-            return {
-                id: tariff.id,
-                name: tariff.name,
-                value: tariff.value,
-                annualIncreasePercent: tariff.annualIncreasePercent,
-                status: tariff.status,
-                assigned: !!assignment,
-                negotiatedValue: assignment?.negotiatedValue ?? null,
-                vehicleTypeName: tariff.vehicleTypeId
-                    ? (vehicleTypeNameById.get(tariff.vehicleTypeId) ?? tariff.vehicleTypeId)
-                    : null,
-                treatmentName: tariff.tratamientoId
-                    ? (treatmentNameById.get(tariff.tratamientoId) ?? tariff.tratamientoId)
-                    : null,
-            };
+    function startEdit(row: AssignmentLike) {
+        setEditingId(row.id);
+        setDraft({
+            tarifaId: row.tarifaId,
+            negotiatedValue: row.negotiatedValue,
+            validFrom: dateOnly(row.validFrom),
+            validUntil: dateOnly(row.validUntil),
         });
-    }, [tariffsPage, assignedByTariffId, vehicleTypeNameById, treatmentNameById]);
+    }
 
-    const filteredRows = useMemo(() => {
-        const query = debouncedSearch.trim().toLowerCase();
-        if (!query) return rows;
-        return rows.filter((row) => buildSearchText(row).includes(query));
-    }, [rows, debouncedSearch]);
+    const editingRow = rows.find((row) => row.id === editingId);
+    const draftName = editingRow?.name ?? selectedOption?.name;
+    const catalogValue = editingRow?.value ?? selectedOption?.value;
 
-    const columns = useMemo<ColumnDef<TariffRow>[]>(
-        () => [
-            {
-                id: 'assigned',
-                accessorFn: (row) => row.assigned,
-                header: 'Asignado',
-                cell: ({ row }) => (
-                    <Checkbox
-                        checked={row.original.assigned}
-                        disabled={isMutating}
-                        onCheckedChange={(checked) => {
-                            if (checked) {
-                                assignTariff({
-                                    tariffId: row.original.id,
-                                    negotiatedValue: row.original.negotiatedValue,
-                                });
-                            } else {
-                                unassignTariff(row.original.id);
-                            }
-                        }}
-                        aria-label={`Asignar tarifa ${row.original.name}`}
-                    />
-                ),
-            },
-            {
-                accessorKey: 'name',
-                header: 'Servicio',
-                meta: { mobile: 'title' },
-                cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
-            },
-            {
-                accessorKey: 'value',
-                header: 'Valor',
-                meta: { mobile: 'subtitle' },
-                cell: ({ row }) => (
-                    <div className="flex items-center gap-2">
-                        <span>{tariffCurrency.format(row.original.value)}</span>
-                        {row.original.annualIncreasePercent > 0 && (
-                            <Badge variant="outline">+{row.original.annualIncreasePercent}% anual</Badge>
-                        )}
-                    </div>
-                ),
-            },
-            {
-                accessorKey: 'negotiatedValue',
-                header: 'Valor negociado',
-                sortingFn: (a, b) => {
-                    const left = a.original.negotiatedValue;
-                    const right = b.original.negotiatedValue;
-                    if (left == null && right == null) return 0;
-                    if (left == null) return 1;
-                    if (right == null) return -1;
-                    return left - right;
-                },
-                cell: ({ row }) =>
-                    row.original.assigned ? (
+    return (
+        <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h3 className="text-base font-semibold text-foreground">{config.title}</h3>
+                    <p className="text-sm text-muted-foreground">{config.description}</p>
+                </div>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={available.length === 0}
+                    onClick={startAssign}
+                >
+                    <Plus />
+                    Asignar
+                </Button>
+            </div>
+
+            {assignments.isPending && (
+                <div className="flex flex-col gap-2">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                </div>
+            )}
+
+            {!assignments.isPending && rows.length === 0 && (
+                <p className="rounded-md border border-dashed border-border py-6 text-center text-sm text-muted-foreground">
+                    Este cliente no tiene tarifas asignadas.
+                </p>
+            )}
+
+            {rows.length > 0 && (
+                <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+                    {rows.map((row) => (
+                        <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-medium">{row.name}</span>
+                                    <Badge variant={TARIFF_STATUS_VARIANT[row.status]}>
+                                        {TARIFF_STATUS_LABEL[row.status]}
+                                    </Badge>
+                                </div>
+                                {row.detail && <p className="text-sm text-muted-foreground">{row.detail}</p>}
+                                <p className="text-sm text-muted-foreground">
+                                    {vigencia(row.validFrom, row.validUntil)}
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <div className="text-right">
+                                    <p className="font-medium">
+                                        {tariffCurrency.format(row.negotiatedValue ?? row.value)}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {row.negotiatedValue != null
+                                            ? `Negociado (catálogo ${tariffCurrency.format(row.value)})`
+                                            : 'Valor de catálogo'}
+                                    </p>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Editar ${row.name}`}
+                                    onClick={() => startEdit(row)}
+                                >
+                                    <Pencil />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Quitar ${row.name}`}
+                                    disabled={unassign.isPending}
+                                    onClick={() => unassign.mutate(row.tarifaId)}
+                                >
+                                    <Trash2 />
+                                </Button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            <Dialog
+                open={!!draft}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDraft(null);
+                        setEditingId(null);
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{editingId ? 'Editar asignación' : 'Asignar tarifa'}</DialogTitle>
+                        <DialogDescription>
+                            {`Condiciones de ${config.title.toLowerCase()} para ${client.name}. Deja el valor vacío para usar el de catálogo.`}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {draft && (
+                        <div className="grid gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor={`${config.idField}-select`}>Tarifa</Label>
+                                {editingId ? (
+                                    <p className="text-sm font-medium">{draftName}</p>
+                                ) : (
+                                    <Select
+                                        value={draft.tarifaId || undefined}
+                                        onValueChange={(value) => setDraft({ ...draft, tarifaId: value })}
+                                    >
+                                        <SelectTrigger id={`${config.idField}-select`} className="w-full">
+                                            <SelectValue placeholder="Selecciona una tarifa" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {available.map((option) => (
+                                                <SelectItem key={option.id} value={option.id}>
+                                                    {option.name}
+                                                    {option.detail ? ` — ${option.detail}` : ''}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                                {catalogValue != null && (
+                                    <p className="text-xs text-muted-foreground">
+                                        {`Valor de catálogo: ${tariffCurrency.format(catalogValue)}`}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor={`${config.idField}-negotiated`}>
+                                    {`${config.valueLabel} negociado`}
+                                </Label>
+                                <CurrencyInput
+                                    id={`${config.idField}-negotiated`}
+                                    placeholder="Usar valor de catálogo"
+                                    value={draft.negotiatedValue}
+                                    onValueChange={(value) => setDraft({ ...draft, negotiatedValue: value })}
+                                />
+                            </div>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`${config.idField}-from`}>Vigente desde</Label>
+                                    <DatePicker
+                                        id={`${config.idField}-from`}
+                                        value={draft.validFrom}
+                                        onChange={(value) => setDraft({ ...draft, validFrom: value })}
+                                        placeholder="Sin fecha"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`${config.idField}-until`}>Vigente hasta</Label>
+                                    <DatePicker
+                                        id={`${config.idField}-until`}
+                                        value={draft.validUntil}
+                                        onChange={(value) => setDraft({ ...draft, validUntil: value })}
+                                        placeholder="Sin fecha"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <DialogFooter>
                         <Button
                             type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 px-2 font-normal"
+                            variant="outline"
                             onClick={() => {
-                                setNegotiatedDraft(row.original.negotiatedValue);
-                                setNegotiatedTarget(row.original);
+                                setDraft(null);
+                                setEditingId(null);
                             }}
                         >
-                            {row.original.negotiatedValue != null ? (
-                                tariffCurrency.format(row.original.negotiatedValue)
-                            ) : (
-                                <span className="text-muted-foreground">Valor de catálogo</span>
-                            )}
-                            <PencilIcon className="mb-0.5 ml-0.5 text-gray-600" />
+                            Cancelar
                         </Button>
-                    ) : (
-                        <span className="text-muted-foreground"></span>
-                    ),
-            },
-            {
-                id: 'vehicleTypeName',
-                accessorFn: (row) => row.vehicleTypeName ?? '',
-                header: 'Tipo de vehículo',
-                cell: ({ row }) => (
-                    <span className="text-muted-foreground">{row.original.vehicleTypeName ?? '—'}</span>
-                ),
-            },
-            {
-                id: 'treatmentName',
-                accessorFn: (row) => row.treatmentName ?? '',
-                header: 'Tratamiento',
-                cell: ({ row }) => (
-                    <span className="text-muted-foreground">{row.original.treatmentName ?? '—'}</span>
-                ),
-            },
-            {
-                accessorKey: 'status',
-                header: 'Estado',
-                cell: ({ row }) => (
-                    <Badge variant={TARIFF_STATUS_VARIANT[row.original.status]}>
-                        {TARIFF_STATUS_LABEL[row.original.status]}
-                    </Badge>
-                ),
-            },
-        ],
-        [isMutating, assignTariff, unassignTariff],
+                        <Button
+                            type="button"
+                            disabled={save.isPending || !draft?.tarifaId}
+                            onClick={() => draft && save.mutate(draft)}
+                        >
+                            {save.isPending ? 'Guardando…' : 'Guardar'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </section>
     );
+}
+
+export function ClientTariffsForm({ client }: { client: Client }) {
+    const residuoConfig = useResiduoConfig(client.id);
+    const vehiculoConfig = useVehiculoConfig(client.id);
 
     return (
         <div className="flex h-full min-h-0 flex-col">
             <DialogHeader className="shrink-0 space-y-1.5 border-b border-border p-6 pb-4">
                 <DialogTitle>Tarifas de {client.name}</DialogTitle>
                 <DialogDescription>
-                    Asigna las tarifas que este cliente puede seleccionar al crear una solicitud, con un
-                    valor negociado opcional.
+                    Asigna las tarifas que este cliente puede seleccionar al crear una solicitud, con valor
+                    negociado y vigencia opcionales.
                 </DialogDescription>
             </DialogHeader>
 
-            <div className="min-h-0 flex-1 overflow-auto p-6">
-                {isPending && (
-                    <div className="flex flex-col gap-2">
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                    </div>
-                )}
-
-                {!isPending && rows.length === 0 && (
-                    <p className="py-8 text-center text-sm text-muted-foreground">
-                        Todavía no hay tarifas creadas.
-                    </p>
-                )}
-
-                {!isPending && rows.length > 0 && (
-                    <DataTable
-                        columns={columns}
-                        data={filteredRows}
-                        getRowId={(row) => row.id}
-                        enableColumnFilters={false}
-                        defaultPageSize={DEFAULT_PAGE_SIZE}
-                        pageSizeOptions={PAGE_SIZE_OPTIONS}
-                        toolbar={
-                            <div className="w-full max-w-sm">
-                                <Input
-                                    id="filter-search-client-tariffs"
-                                    value={search}
-                                    onChange={(event) => setSearch(event.target.value)}
-                                    placeholder="Buscar por servicio, valor, tratamiento…"
-                                />
-                            </div>
-                        }
-                        emptyMessage={
-                            debouncedSearch.trim()
-                                ? 'Ninguna tarifa coincide con la búsqueda.'
-                                : 'Todavía no hay tarifas creadas.'
-                        }
-                    />
-                )}
+            <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-auto p-6">
+                <AssignmentsSection client={client} config={residuoConfig} />
+                <AssignmentsSection client={client} config={vehiculoConfig} />
             </div>
-
-            <Dialog
-                open={!!negotiatedTarget}
-                onOpenChange={(open) => !open && setNegotiatedTarget(null)}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Valor negociado</DialogTitle>
-                        <DialogDescription>
-                            {negotiatedTarget
-                                ? `Valor a cobrar a ${client.name} por el servicio "${negotiatedTarget.name}". Déjalo vacío para usar el valor de catálogo.`
-                                : ''}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-1.5">
-                        <CurrencyInput
-                            id="negotiated-value"
-                            placeholder="Usar valor de catálogo"
-                            value={negotiatedDraft}
-                            onValueChange={setNegotiatedDraft}
-                        />
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setNegotiatedTarget(null)}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            type="button"
-                            disabled={saveNegotiated.isPending}
-                            onClick={() =>
-                                negotiatedTarget &&
-                                saveNegotiated.mutate({
-                                    tariffId: negotiatedTarget.id,
-                                    negotiatedValue: negotiatedDraft,
-                                })
-                            }
-                        >
-                            {saveNegotiated.isPending ? 'Guardando…' : 'Guardar'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </div>
     );
 }

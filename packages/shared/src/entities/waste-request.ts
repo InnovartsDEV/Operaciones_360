@@ -1,4 +1,4 @@
-import type { SelectableTariff } from './tariff';
+import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa';
 import type { TreatmentWithDisposalSite } from './treatment';
 
 export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
@@ -22,8 +22,9 @@ export type WasteRequestItem = {
     wasteTypeId: string;
     approximateQuantity: number;
     measurementUnitId: string;
-    tariffId: string | null;
+    tarifaResiduoId: string | null;
     tariffValue: number | null;
+    lineValue: number | null;
     treatmentId: string | null;
     treatment?: { id: string; name: string; active: boolean } | null;
     disposalSiteId: string | null;
@@ -50,6 +51,9 @@ export type WasteRequest = {
     vehicleTypeId: string | null;
     manualTrips: number | null;
     tripsCount: number | null;
+    tarifaVehiculoId: string | null;
+    vehicleTariffValue: number | null;
+    transportValue: number | null;
     pickupAddress: string | null;
     pickupDepartment: string | null;
     pickupCity: string | null;
@@ -111,7 +115,8 @@ export type WasteRequestPrecheckResult = {
     hasOverdue: boolean;
     carteraCheckFailed: boolean;
     requiredDocumentCodes: string[];
-    tariffs: SelectableTariff[];
+    tariffs: SelectableTarifaResiduo[];
+    vehicleTariffs: SelectableTarifaVehiculo[];
     existingClient: {
         name: string;
         email: string | null;
@@ -139,7 +144,7 @@ export type WasteRequestDraftCreated = {
 
 export type WasteTypeCatalog = {
     treatments: TreatmentWithDisposalSite[];
-    tariffs: SelectableTariff[];
+    tariffs: SelectableTarifaResiduo[];
 };
 
 export type WasteRequestReportsSummary = {

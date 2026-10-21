@@ -1,4 +1,4 @@
-import type { CodeNameRef } from '@repo/shared';
+import type { CodeNameRef, WasteTypeFlags } from '@repo/shared';
 import type {
   DisposalTrip,
   DisposalTripStatus,
@@ -162,10 +162,10 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     ids: string[],
   ): Promise<string[]>;
-  findWasteTypeAttributes(
+  findWasteTypeFlags(
     organizationId: string,
     ids: string[],
-  ): Promise<Record<string, unknown>>;
+  ): Promise<Record<string, WasteTypeFlags>>;
   takeOpenTrip(input: TakeOpenTripInput): Promise<DisposalTrip | null>;
   findScale(
     organizationId: string,

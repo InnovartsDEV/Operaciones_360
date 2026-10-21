@@ -53,6 +53,7 @@ import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
+import { useWasteTypes } from '../lib/waste-types';
 import { useVehicles } from '../features/scheduling';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
@@ -238,7 +239,7 @@ function WasteRequestsPage() {
         });
     }
 
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const wasteTypes = useWasteTypes();
     const wasteTypeName = (id: string) => wasteTypes.data?.find((p) => p.id === id)?.name ?? id;
     const wasteTypesName = (wr: WasteRequest) =>
         wr.items.map((item) => wasteTypeName(item.wasteTypeId)).join(', ') ||
@@ -1305,12 +1306,12 @@ function WasteRequestDetail({
     });
 
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const wasteTypes = useWasteTypes();
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
 
-    const nameById = (list: typeof documentTypes.data, id: string | null) =>
+    const nameById = (list: { id: string; name: string }[] | undefined, id: string | null) =>
         id ? (list?.find((p) => p.id === id)?.name ?? id) : '—';
     const { data: documents } = useQuery({
         queryKey: documentsQueryKey,
@@ -1646,14 +1647,16 @@ function WasteRequestDetail({
                                                         <span className="text-sm font-medium text-foreground">
                                                             {nameById(wasteTypes.data, item.wasteTypeId)}
                                                         </span>
-                                                        {item.tariffValue !== null && (
+                                                        {item.lineValue !== null && (
                                                             <span className="text-sm font-semibold text-foreground">
-                                                                {currencyFormatter.format(item.tariffValue)}
+                                                                {currencyFormatter.format(item.lineValue)}
                                                             </span>
                                                         )}
                                                     </div>
                                                     <span className="text-xs text-muted-foreground">
                                                         {item.approximateQuantity} {nameById(measurementUnits.data, item.measurementUnitId)}
+                                                        {item.tariffValue !== null &&
+                                                            ` · ${currencyFormatter.format(item.tariffValue)} por unidad`}
                                                     </span>
                                                 </div>
                                             ))}
@@ -1667,6 +1670,24 @@ function WasteRequestDetail({
                                         <DetailSection title="Servicio" icon={Wallet}>
                                             {wasteRequest.tripsCount !== null && (
                                                 <DetailRow label="Viajes" value={String(wasteRequest.tripsCount)} />
+                                            )}
+                                            {wasteRequest.items.some((item) => item.lineValue !== null) && (
+                                                <DetailRow
+                                                    label="Disposición"
+                                                    value={currencyFormatter.format(
+                                                        wasteRequest.items.reduce((sum, item) => sum + (item.lineValue ?? 0), 0),
+                                                    )}
+                                                />
+                                            )}
+                                            {wasteRequest.transportValue !== null && (
+                                                <DetailRow
+                                                    label={
+                                                        wasteRequest.vehicleTariffValue !== null && wasteRequest.tripsCount !== null
+                                                            ? `Transporte (${wasteRequest.tripsCount} × ${currencyFormatter.format(wasteRequest.vehicleTariffValue)})`
+                                                            : 'Transporte'
+                                                    }
+                                                    value={currencyFormatter.format(wasteRequest.transportValue)}
+                                                />
                                             )}
                                             {wasteRequest.tariffValue !== null && (
                                                 <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />

@@ -1,4 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
+import type { PrismaService } from '../../../prisma/prisma.service';
 import {
   CUANDO_VALUES,
   DONDE_SE_VE_VALUES,
@@ -80,6 +81,7 @@ const helpers = new WasteRequestCatalogsService(
   {} as ParameterTypesService,
   {} as ParametersService,
   { get: () => undefined } as unknown as ConfigService,
+  {} as PrismaService,
 );
 
 function asCatalogs(
@@ -104,7 +106,7 @@ function asCatalogs(
       param(p.code, p.attributes),
     );
   }
-  return catalogs as WasteRequestCatalogs;
+  return catalogs as unknown as WasteRequestCatalogs;
 }
 
 function summarize(catalogs: WasteRequestCatalogs) {
@@ -794,6 +796,9 @@ describe('WasteRequestCatalogsService.forOrganization', () => {
       } as unknown as ParameterTypesService,
       { findAllByTypeIds } as unknown as ParametersService,
       { get: () => 'http://api' } as unknown as ConfigService,
+      {
+        tipoResiduo: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService,
     );
     return { service, findAllByTypeIds };
   }

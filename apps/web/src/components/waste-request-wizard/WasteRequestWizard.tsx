@@ -357,6 +357,7 @@ export function WasteRequestWizard({
                         setForm={setForm}
                         catalogs={catalogs}
                         tariffs={precheck.result?.tariffs ?? []}
+                        vehicleTariffs={precheck.result?.vehicleTariffs ?? []}
                         catalogsByWasteType={catalogsByWasteType}
                         isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}

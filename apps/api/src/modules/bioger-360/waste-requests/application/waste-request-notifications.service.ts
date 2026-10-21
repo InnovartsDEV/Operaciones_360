@@ -5,6 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import {
   MAIL_PORT,
   type MailPort,
+  type QuotationReadyBreakdown,
   type QuotationReadyCreditStudy,
   type QuotationReadyDocumentLink,
 } from '../../../mail/domain/ports/mail.port';
@@ -135,6 +136,7 @@ export class WasteRequestNotificationsService {
     quoteToken: string,
     documents: QuotationReadyDocumentLink[],
     creditStudy?: QuotationReadyCreditStudy | null,
+    breakdown?: QuotationReadyBreakdown | null,
   ): Promise<void> {
     const organization = await this.organizationName(organizationId);
     const webUrl =
@@ -147,6 +149,7 @@ export class WasteRequestNotificationsService {
         portalUrl: `${webUrl}/cotizacion/${quoteToken}`,
         documents,
         creditStudy: creditStudy ?? null,
+        breakdown: breakdown ?? null,
       },
       { organizationId, clientId: wasteRequest.clientId },
     );

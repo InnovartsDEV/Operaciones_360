@@ -31,8 +31,9 @@ export type WasteRequestItemToCreate = {
   wasteTypeId: string;
   approximateQuantity: number;
   measurementUnitId: string;
-  tariffId: string | null;
+  tarifaResiduoId: string | null;
   tariffValue: number | null;
+  lineValue: number | null;
   treatmentId: string | null;
   disposalSiteId: string | null;
 };
@@ -44,6 +45,9 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   clientId: string | null;
   tariffValue: number | null;
   tripsCount: number | null;
+  tarifaVehiculoId: string | null;
+  vehicleTariffValue: number | null;
+  transportValue: number | null;
   items: WasteRequestItemToCreate[];
   carteraHasOverdue: boolean | null;
   carteraCheckFailed: boolean | null;
@@ -87,6 +91,9 @@ export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {
   items: WasteRequestItemToCreate[];
   tariffValue: number | null;
   tripsCount: number | null;
+  tarifaVehiculoId: string | null;
+  vehicleTariffValue: number | null;
+  transportValue: number | null;
 };
 
 export type ClientPortalOwnership = {

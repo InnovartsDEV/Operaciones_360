@@ -17,7 +17,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { formatDateOnly } from '../../lib/date-only';
 import { formatWeighingTime, formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
 import { presentTicket } from '../../lib/weighing-ticket';
-import { useParametersByIds } from '../../lib/parameters-search';
+import { useWasteTypesByIds } from '../../lib/waste-types';
 import { useDrivers, useVehicle } from '../../features/scheduling';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { Button } from '../ui/button';
@@ -55,7 +55,7 @@ export function WeighingExitForm({
     const [exitAtEdited, setExitAtEdited] = useState(false);
     const { data: vehicle } = useVehicle(trip.vehicleId);
     const { data: drivers } = useDrivers();
-    const wasteTypes = useParametersByIds(trip.entries.map((entry) => entry.wasteTypeId));
+    const wasteTypes = useWasteTypesByIds();
     const selectedScale = activeScales.find((scale) => scale.id === scaleId) ?? null;
     const exitWeight = parseWeightInput(weightInput);
     const entryWeight = trip.entryWeight;

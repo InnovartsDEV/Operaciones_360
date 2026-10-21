@@ -79,9 +79,9 @@ function makeService(trips: DisposalTrip[]) {
     findDischargeConsecutives: jest.fn().mockResolvedValue({
       'ss-1:wt-1': 41,
     }),
-    findWasteTypeAttributes: jest.fn().mockResolvedValue({
-      'wt-1': { codigo_respel: 'Y8.7', peligroso: true },
-      'wt-2': { ordinario: true },
+    findWasteTypeFlags: jest.fn().mockResolvedValue({
+      'wt-1': { codigoRespel: 'Y8.7', peligroso: true },
+      'wt-2': { codigoRespel: null, peligroso: false },
     }),
   };
   const clientDirectory = {

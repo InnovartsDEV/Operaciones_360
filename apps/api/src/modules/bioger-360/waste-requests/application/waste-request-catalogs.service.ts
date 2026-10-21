@@ -4,11 +4,14 @@ import {
   DOCUMENT_CATALOG_CODES,
   WASTE_REQUEST_CATALOG_CODES,
   type WasteRequestCatalogs as SharedWasteRequestCatalogs,
+  type WasteType,
 } from '@repo/shared';
+import type { TipoResiduo } from '@prisma/client';
 import type { Parameter } from '../../../parameters/domain/entities/parameter.entity';
 import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { mimeTypeForPath } from '../../../../common/storage/mime-types';
 import {
   DOCUMENT_SOURCE_TYPE_CODES,
@@ -18,9 +21,17 @@ import {
 
 export type WasteRequestCatalogs = SharedWasteRequestCatalogs<Parameter>;
 
+function toWasteType(row: TipoResiduo): WasteType {
+  return {
+    ...row,
+    deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 const BASE_CATALOG_CODES = {
   documentType: WASTE_REQUEST_CATALOG_CODES.documentType,
-  wasteType: WASTE_REQUEST_CATALOG_CODES.wasteType,
   measurementUnit: WASTE_REQUEST_CATALOG_CODES.measurementUnit,
   vehicleType: WASTE_REQUEST_CATALOG_CODES.vehicleType,
   pickupFrequency: WASTE_REQUEST_CATALOG_CODES.pickupFrequency,
@@ -32,6 +43,7 @@ export class WasteRequestCatalogsService {
     private readonly parameterTypesService: ParameterTypesService,
     private readonly parametersService: ParametersService,
     private readonly config: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
   private resolveFileAttributes<
@@ -68,10 +80,13 @@ export class WasteRequestCatalogsService {
     ]
       .map((code) => typeByCode.get(code)?.id)
       .filter((id): id is string => !!id);
-    const parameters = await this.parametersService.findAllByTypeIds(
-      organizationId,
-      relevantTypeIds,
-    );
+    const [parameters, wasteTypes] = await Promise.all([
+      this.parametersService.findAllByTypeIds(organizationId, relevantTypeIds),
+      this.prisma.tipoResiduo.findMany({
+        where: { organizationId, active: true, deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
     const parametersByTypeId = new Map<string, Parameter[]>();
     for (const parameter of parameters) {
       const bucket = parametersByTypeId.get(parameter.parameterTypeId);
@@ -109,7 +124,7 @@ export class WasteRequestCatalogsService {
 
     return {
       documentType: activeFor(BASE_CATALOG_CODES.documentType),
-      wasteType: activeFor(BASE_CATALOG_CODES.wasteType),
+      wasteType: wasteTypes.map(toWasteType),
       measurementUnit: activeFor(BASE_CATALOG_CODES.measurementUnit),
       vehicleType: activeFor(BASE_CATALOG_CODES.vehicleType),
       pickupFrequency: activeFor(BASE_CATALOG_CODES.pickupFrequency),

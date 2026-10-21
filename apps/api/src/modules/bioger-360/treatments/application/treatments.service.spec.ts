@@ -1,18 +1,14 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   setTreatmentWasteTypesSchema,
-  WASTE_REQUEST_CATALOG_CODES,
   type TreatmentWasteTypeItem,
 } from '@repo/shared';
-import type { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
-import type { ParametersService } from '../../../parameters/application/parameters.service';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { TreatmentRepositoryPort } from '../domain/ports/treatment.repository.port';
 import { TreatmentsService } from './treatments.service';
 
 const ORG = 'org-1';
 const TREATMENT_ID = 'tr-1';
-const WASTE_TYPE_TYPE_ID = 'type-waste';
 const INVALID_WASTE_MESSAGE = 'Uno o más tipos de residuo no son válidos.';
 const INVALID_CELL_MESSAGE =
   'Una o más celdas de disposición no son válidas o están inactivas.';
@@ -37,31 +33,25 @@ function build(
     replaceWasteTypes: jest.fn().mockResolvedValue(undefined),
     findByIdWithWasteTypes: jest.fn().mockResolvedValue(reread),
   };
-  const parameterTypesService = {
-    findAll: jest.fn().mockResolvedValue([
-      { id: 'type-other', code: 'OTHER' },
-      { id: WASTE_TYPE_TYPE_ID, code: WASTE_REQUEST_CATALOG_CODES.wasteType },
-    ]),
-  };
-  const parametersService = {
-    findAll: jest.fn().mockResolvedValue(wasteTypeIds.map((id) => ({ id }))),
-  };
   const prisma = {
+    tipoResiduo: {
+      count: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(
+          where.id.in.filter((id) => wasteTypeIds.includes(id)).length,
+        ),
+      ),
+    },
     disposalSite: {
       count: jest.fn().mockResolvedValue(options.cellCount ?? 0),
     },
   };
   const service = new TreatmentsService(
     repository as unknown as TreatmentRepositoryPort,
-    parameterTypesService as unknown as ParameterTypesService,
-    parametersService as unknown as ParametersService,
     prisma as unknown as PrismaService,
   );
   return {
     service,
     repository,
-    parameterTypesService,
-    parametersService,
     prisma,
     reread,
   };
@@ -92,7 +82,7 @@ describe('TreatmentsService.setWasteTypes', () => {
   });
 
   it('rejects a waste type outside the catalog with 400 and writes nothing', async () => {
-    const { service, repository, parametersService, prisma } = build({
+    const { service, repository, prisma } = build({
       wasteTypeIds: ['aceite'],
     });
     const items: TreatmentWasteTypeItem[] = [
@@ -106,20 +96,13 @@ describe('TreatmentsService.setWasteTypes', () => {
     await expect(
       service.setWasteTypes(TREATMENT_ID, ORG, items),
     ).rejects.toThrow(INVALID_WASTE_MESSAGE);
-    expect(parametersService.findAll).toHaveBeenCalledWith(
-      ORG,
-      WASTE_TYPE_TYPE_ID,
-    );
+    expect(prisma.tipoResiduo.count).toHaveBeenCalled();
     expect(prisma.disposalSite.count).not.toHaveBeenCalled();
     expect(repository.replaceWasteTypes).not.toHaveBeenCalled();
   });
 
   it('rejects every waste type when the organization has no waste type catalog', async () => {
-    const { service, repository, parameterTypesService, parametersService } =
-      build();
-    parameterTypesService.findAll.mockResolvedValue([
-      { id: 'type-other', code: 'OTHER' },
-    ]);
+    const { service, repository } = build({ wasteTypeIds: [] });
 
     await expect(
       service.setWasteTypes(TREATMENT_ID, ORG, [
@@ -127,7 +110,6 @@ describe('TreatmentsService.setWasteTypes', () => {
       ]),
     ).rejects.toThrow(INVALID_WASTE_MESSAGE);
 
-    expect(parametersService.findAll).not.toHaveBeenCalled();
     expect(repository.replaceWasteTypes).not.toHaveBeenCalled();
   });
 
@@ -212,11 +194,11 @@ describe('TreatmentsService.setWasteTypes', () => {
   });
 
   it('with empty items skips validation queries and replaces with [] to remove everything', async () => {
-    const { service, repository, prisma, parameterTypesService } = build();
+    const { service, repository, prisma } = build();
 
     await service.setWasteTypes(TREATMENT_ID, ORG, []);
 
-    expect(parameterTypesService.findAll).not.toHaveBeenCalled();
+    expect(prisma.tipoResiduo.count).not.toHaveBeenCalled();
     expect(prisma.disposalSite.count).not.toHaveBeenCalled();
     expect(repository.replaceWasteTypes).toHaveBeenCalledWith(TREATMENT_ID, []);
   });

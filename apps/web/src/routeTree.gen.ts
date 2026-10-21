@@ -43,6 +43,7 @@ import { Route as VehiclesRouteImport } from './routes/vehicles'
 import { Route as Verify2faRouteImport } from './routes/verify-2fa'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WasteRequestsRouteImport } from './routes/waste-requests'
+import { Route as WasteTypesRouteImport } from './routes/waste-types'
 import { Route as WeighingRouteImport } from './routes/weighing'
 import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as ConductorIndexRouteImport } from './routes/conductor/index'
@@ -242,6 +243,11 @@ const WasteRequestsRoute = WasteRequestsRouteImport.update({
   path: '/waste-requests',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WasteTypesRoute = WasteTypesRouteImport.update({
+  id: '/waste-types',
+  path: '/waste-types',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WeighingRoute = WeighingRouteImport.update({
   id: '/weighing',
   path: '/weighing',
@@ -420,6 +426,7 @@ export interface FileRoutesByFullPath {
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
+  '/waste-types': typeof WasteTypesRoute
   '/weighing': typeof WeighingRoute
   '/zones': typeof ZonesRoute
   '/conductor/historial': typeof ConductorHistorialRoute
@@ -482,6 +489,7 @@ export interface FileRoutesByTo {
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
+  '/waste-types': typeof WasteTypesRoute
   '/weighing': typeof WeighingRoute
   '/zones': typeof ZonesRoute
   '/conductor/historial': typeof ConductorHistorialRoute
@@ -547,6 +555,7 @@ export interface FileRoutesById {
   '/verify-2fa': typeof Verify2faRoute
   '/verify-email': typeof VerifyEmailRoute
   '/waste-requests': typeof WasteRequestsRoute
+  '/waste-types': typeof WasteTypesRoute
   '/weighing': typeof WeighingRoute
   '/zones': typeof ZonesRoute
   '/conductor/historial': typeof ConductorHistorialRoute
@@ -613,6 +622,7 @@ export interface FileRouteTypes {
     | '/verify-2fa'
     | '/verify-email'
     | '/waste-requests'
+    | '/waste-types'
     | '/weighing'
     | '/zones'
     | '/conductor/historial'
@@ -675,6 +685,7 @@ export interface FileRouteTypes {
     | '/verify-2fa'
     | '/verify-email'
     | '/waste-requests'
+    | '/waste-types'
     | '/weighing'
     | '/zones'
     | '/conductor/historial'
@@ -739,6 +750,7 @@ export interface FileRouteTypes {
     | '/verify-2fa'
     | '/verify-email'
     | '/waste-requests'
+    | '/waste-types'
     | '/weighing'
     | '/zones'
     | '/conductor/historial'
@@ -804,6 +816,7 @@ export interface RootRouteChildren {
   Verify2faRoute: typeof Verify2faRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   WasteRequestsRoute: typeof WasteRequestsRoute
+  WasteTypesRoute: typeof WasteTypesRoute
   WeighingRoute: typeof WeighingRoute
   ZonesRoute: typeof ZonesRoute
   CotizacionTokenRoute: typeof CotizacionTokenRoute
@@ -1058,6 +1071,13 @@ declare module '@tanstack/react-router' {
       path: '/waste-requests'
       fullPath: '/waste-requests'
       preLoaderRoute: typeof WasteRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/waste-types': {
+      id: '/waste-types'
+      path: '/waste-types'
+      fullPath: '/waste-types'
+      preLoaderRoute: typeof WasteTypesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/weighing': {
@@ -1341,6 +1361,7 @@ const rootRouteChildren: RootRouteChildren = {
   Verify2faRoute: Verify2faRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   WasteRequestsRoute: WasteRequestsRoute,
+  WasteTypesRoute: WasteTypesRoute,
   WeighingRoute: WeighingRoute,
   ZonesRoute: ZonesRoute,
   CotizacionTokenRoute: CotizacionTokenRoute,

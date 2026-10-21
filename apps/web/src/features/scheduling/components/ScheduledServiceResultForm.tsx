@@ -11,8 +11,7 @@ import {
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { WASTE_REQUEST_CATALOG_CODES } from '@/lib/waste-request-catalogs';
-import { ParameterSelect } from '@/components/ParameterSelect';
+import { WasteTypeSelect } from '@/components/WasteTypeSelect';
 import { formatWeighingTime, formatWeightKg } from '@/lib/weighing';
 import { WasteTypeCombobox } from '@/components/driver-portal/WasteTypeCombobox';
 import { Button } from '@/components/ui/button';
@@ -269,9 +268,8 @@ function ResultFormBody({
                                             />
                                         </div>
                                     ) : (
-                                        <ParameterSelect
+                                        <WasteTypeSelect
                                             className="flex-1"
-                                            code={WASTE_REQUEST_CATALOG_CODES.wasteType}
                                             value={row.wasteTypeId}
                                             onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
                                             placeholder="Tipo de residuo"

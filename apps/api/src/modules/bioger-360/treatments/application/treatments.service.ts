@@ -13,10 +13,7 @@ import type {
   TreatmentWithWasteTypes,
   UpdateTreatment,
 } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { ParametersService } from '../../../parameters/application/parameters.service';
-import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
 import {
   TREATMENT_REPOSITORY,
   type TreatmentRepositoryPort,
@@ -27,8 +24,6 @@ export class TreatmentsService {
   constructor(
     @Inject(TREATMENT_REPOSITORY)
     private readonly treatmentRepository: TreatmentRepositoryPort,
-    private readonly parameterTypesService: ParameterTypesService,
-    private readonly parametersService: ParametersService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -144,15 +139,11 @@ export class TreatmentsService {
     wasteTypeIds: string[],
   ) {
     if (wasteTypeIds.length === 0) return;
-    const types = await this.parameterTypesService.findAll(organizationId);
-    const wasteType = types.find(
-      (t) => t.code === WASTE_REQUEST_CATALOG_CODES.wasteType,
-    );
-    const parameters = wasteType
-      ? await this.parametersService.findAll(organizationId, wasteType.id)
-      : [];
-    const valid = new Set(parameters.map((p) => p.id));
-    if (wasteTypeIds.some((wasteTypeId) => !valid.has(wasteTypeId))) {
+    const unique = [...new Set(wasteTypeIds)];
+    const count = await this.prisma.tipoResiduo.count({
+      where: { id: { in: unique }, organizationId, deletedAt: null },
+    });
+    if (count !== unique.length) {
       throw new BadRequestException(
         'Uno o más tipos de residuo no son válidos.',
       );

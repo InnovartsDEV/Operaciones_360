@@ -7,13 +7,13 @@ import type {
     TreatmentWasteTypeItem,
     TreatmentWithWasteTypes,
 } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES, setTreatmentWasteTypesSchema } from '@repo/shared';
+import { setTreatmentWasteTypesSchema } from '@repo/shared';
 import { AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { disposalSitesQueryKey } from '../../lib/disposal-sites';
 import { STALE } from '../../lib/query-config';
-import { ParameterSelect } from '../ParameterSelect';
+import { WasteTypeSelect } from '../WasteTypeSelect';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -208,8 +208,7 @@ export function TreatmentForm({
                                     key={index}
                                     className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] sm:items-start"
                                 >
-                                    <ParameterSelect
-                                        code={WASTE_REQUEST_CATALOG_CODES.wasteType}
+                                    <WasteTypeSelect
                                         value={row.wasteTypeId}
                                         onChange={(id) => updateRow(index, { wasteTypeId: id })}
                                         excludeIds={resolvedRows

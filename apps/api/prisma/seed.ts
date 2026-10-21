@@ -40,33 +40,6 @@ type SystemParameterTypeSeed = {
 
 const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
   {
-    code: 'TIPO_RESIDUO',
-    name: 'Tipo de Residuo',
-    attributeDefinitions: [
-      {
-        name: 'codigo_respel',
-        label: 'Código RESPEL',
-        type: 'STRING',
-        required: false,
-        displayOrder: 0,
-      },
-      {
-        name: 'peligroso',
-        label: 'Residuo peligroso (RESPEL)',
-        type: 'BOOLEAN',
-        required: false,
-        displayOrder: 1,
-      },
-      {
-        name: 'ordinario',
-        label: 'Residuo ordinario',
-        type: 'BOOLEAN',
-        required: false,
-        displayOrder: 2,
-      },
-    ],
-  },
-  {
     code: 'UNIDAD_MEDIDA',
     name: 'Unidad de Medida',
     attributeDefinitions: [
@@ -442,11 +415,30 @@ async function main() {
     TIPO_DOCUMENTO_DEFAULTS,
     'Tipo de documento',
   );
-  await seedOrgParameters(
-    'TIPO_RESIDUO',
-    TIPO_RESIDUO_DEFAULTS,
-    'Tipo de residuo',
-  );
+  for (const item of TIPO_RESIDUO_DEFAULTS) {
+    const existing = await prisma.tipoResiduo.findFirst({
+      where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
+    });
+    if (existing) {
+      console.log(`Tipo de residuo ya existe: ${item.code}, se omite`);
+      continue;
+    }
+    const respel = item.attributes.codigo_respel;
+    const codigoRespel =
+      typeof respel === 'string' && respel.trim() !== '' ? respel.trim() : null;
+    await prisma.tipoResiduo.create({
+      data: {
+        organizationId: seededOrg.id,
+        code: item.code,
+        name: item.name,
+        description: item.description ?? null,
+        codigoRespel,
+        peligroso: item.attributes.peligroso === true || codigoRespel !== null,
+        ordinario: item.attributes.ordinario === true,
+      },
+    });
+    console.log(`Tipo de residuo creado: ${item.code}`);
+  }
   await seedOrgParameters(
     DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
     ORIGEN_RESIDUO_DEFAULTS,
