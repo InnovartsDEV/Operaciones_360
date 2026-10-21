@@ -40,6 +40,12 @@ export const RESOURCE_LABELS: Record<string, string> = {
     formSubmission: 'Respuestas de formularios',
     reports: 'Reportes',
     notification: 'Notificaciones',
+    plantillas: 'Plantillas',
+    documentos: 'Documentos emitidos',
+    fragmentos: 'Fragmentos',
+    bloques: 'Encabezados y pies',
+    cargos: 'Cargos (firmas)',
+    categorias: 'Categorías de plantillas',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -69,6 +75,12 @@ export const ACTION_LABELS: Record<string, string> = {
     registerExit: 'Registrar salida',
     publish: 'Publicar',
     manageFields: 'Gestionar campos',
+    approve: 'Aprobar',
+    manageAssets: 'Gestionar imágenes',
+    generate: 'Generar',
+    void: 'Anular',
+    manageSeries: 'Gestionar series',
+    associateTemplates: 'Asociar plantillas',
 };
 
 function emptyPermissions(): Record<string, string[]> {

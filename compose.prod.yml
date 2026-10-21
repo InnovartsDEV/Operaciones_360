@@ -42,6 +42,11 @@ services:
       UPLOADS_DIR: /app/uploads
     ports:
       - '3000:3000'
+    networks:
+      default:
+      ops360-net:
+        aliases:
+          - ops360-api
     volumes:
       - /mnt/nas/uploads:/app/uploads
     healthcheck:
@@ -70,4 +75,11 @@ services:
         condition: service_healthy
     ports:
       - '8080:80'
+    networks:
+      - default
+      - ops360-net
+
+networks:
+  ops360-net:
+    external: true
 

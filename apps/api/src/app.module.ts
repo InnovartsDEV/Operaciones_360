@@ -42,6 +42,7 @@ import { SchedulingIntegrationModule } from './modules/bioger-360/scheduling-int
 import { UserPreferencesModule } from './modules/user-preferences/user-preferences.module';
 import { FormsModule } from './modules/forms/forms.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PermissionsModule } from './modules/permissions/permissions.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 
 @Module({
@@ -90,6 +91,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     UserPreferencesModule,
     FormsModule,
     NotificationsModule,
+    PermissionsModule,
   ],
   controllers: [MeController, HealthController],
   providers: [],

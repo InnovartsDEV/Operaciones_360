@@ -14,17 +14,21 @@ function normalize(text: string) {
 }
 
 export const WasteTypeCombobox = memo(function WasteTypeCombobox({
+    id,
     options,
     value,
     onChange,
     loading,
     invalid,
+    placeholder = 'Tipo de residuo',
 }: {
+    id?: string;
     options: DriverWasteType[];
     value: string;
     onChange: (id: string) => void;
     loading?: boolean;
     invalid?: boolean;
+    placeholder?: string;
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
@@ -47,6 +51,7 @@ export const WasteTypeCombobox = memo(function WasteTypeCombobox({
         >
             <PopoverTrigger asChild>
                 <Button
+                    id={id}
                     type="button"
                     variant="outline"
                     role="combobox"
@@ -57,7 +62,7 @@ export const WasteTypeCombobox = memo(function WasteTypeCombobox({
                     className="w-full min-w-0 justify-between font-normal"
                 >
                     <span className={cn('truncate', !selected && 'text-muted-foreground')}>
-                        {loading ? 'Cargando tipos de residuo…' : (selected?.name ?? 'Tipo de residuo')}
+                        {loading ? 'Cargando tipos de residuo…' : (selected?.name ?? placeholder)}
                     </span>
                     <ChevronsUpDown className="opacity-50" />
                 </Button>

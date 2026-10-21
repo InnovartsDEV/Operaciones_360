@@ -49,6 +49,7 @@ export * from './schemas/crew-member';
 export * from './schemas/parameter-type';
 export * from './schemas/parameter';
 export * from './schemas/area';
+export * from './schemas/permission-check';
 export * from './schemas/member';
 export * from './schemas/role';
 export * from './schemas/user';
