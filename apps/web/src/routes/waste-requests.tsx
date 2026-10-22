@@ -997,7 +997,7 @@ function WasteRequestsTable({
                     <WasteRequestStatusBadge
                         status={row.original.status}
                         pendienteDeProgramacion={row.original.pendienteDeProgramacion}
-                        clientId={row.original.clientId}
+                        clientSiesaVerified={row.original.clientSiesaVerified}
                         carteraCheckFailed={row.original.carteraCheckFailed}
                     />
                 ),
@@ -1174,12 +1174,12 @@ function WasteRequestFlags({
             <Badge
                 variant="outline"
                 className={
-                    wr.clientId
+                    wr.clientSiesaVerified
                         ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                         : 'border-primary/30 bg-primary/15 text-primary'
                 }
             >
-                {wr.clientId ? 'Existente' : 'Nuevo'}
+                {wr.clientSiesaVerified ? 'Existente' : 'Nuevo'}
             </Badge>
             {wr.carteraHasOverdue === true && <Badge variant="destructive">Cartera</Badge>}
             {wr.carteraOverdueApproved && (
@@ -1233,14 +1233,10 @@ function WasteRequestDetail({
     const revalidate = useMutation({
         mutationFn: () =>
             apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}/revalidate-client`, {}),
-        onSuccess: async (result) => {
+        onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
             await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequestId] });
-            if (result.clientId === null) {
-                toast.warning('Cliente aún no encontrado en SIESA.');
-            } else {
-                toast.success('Cliente validado, la solicitud avanzó.');
-            }
+            toast.success('Cliente validado, la solicitud avanzó.');
         },
         onError: (error) =>
             toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
@@ -1270,7 +1266,7 @@ function WasteRequestDetail({
     const carteraAutoRefreshedFor = useRef<string | null>(null);
     const canRefreshCartera =
         !!wasteRequest &&
-        !!wasteRequest.clientId &&
+        wasteRequest.clientSiesaVerified &&
         !CARTERA_FROZEN_STATUSES.includes(wasteRequest.status) &&
         can('wasteRequest', 'update');
     const { mutate: refreshCarteraMutate } = refreshCartera;
@@ -1308,7 +1304,7 @@ function WasteRequestDetail({
     const { data: creditClient } = useQuery({
         queryKey: ['client', wasteRequest?.clientId],
         queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest!.clientId}`),
-        enabled: !!wasteRequest?.clientId && wasteRequest?.paymentTerms === 'CREDITO',
+        enabled: !!wasteRequest && wasteRequest.paymentTerms === 'CREDITO',
     });
 
     const { data: vehicles } = useVehicles();
@@ -1341,7 +1337,8 @@ function WasteRequestDetail({
         canChangeWasteRequestStatus(wasteRequest.status);
     const canRevalidateClient =
         wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.clientId === null &&
+        wasteRequest.carteraHasOverdue !== true &&
+        wasteRequest.carteraCheckFailed !== true &&
         can('wasteRequest', 'validateClient');
     const canUploadQuote =
         wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'manageDocuments');
@@ -1374,7 +1371,7 @@ function WasteRequestDetail({
                         <WasteRequestStatusBadge
                             status={wasteRequest.status}
                             pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
-                            clientId={wasteRequest.clientId}
+                            clientSiesaVerified={wasteRequest.clientSiesaVerified}
                             carteraCheckFailed={wasteRequest.carteraCheckFailed}
                         />
                         <WasteRequestFlags
@@ -1578,7 +1575,7 @@ function WasteRequestDetail({
                             icon: User,
                             content: (
                                 <DetailSection title="Solicitante" icon={User}>
-                                    <DetailRow label="Tipo de cliente" value={wasteRequest.clientId ? 'Existente' : 'Nuevo'} />
+                                    <DetailRow label="Tipo de cliente" value={wasteRequest.clientSiesaVerified ? 'Existente' : 'Nuevo'} />
                                     <div className="flex items-center justify-between gap-4 text-sm">
                                         <div className="flex items-center gap-2">
                                             <span className="text-muted-foreground">Responsable</span>
@@ -1754,7 +1751,7 @@ function WasteRequestDetail({
                             content: (
                                 <WasteRequestDocumentsPanel
                                     wasteRequestId={wasteRequest.id}
-                                    clientId={wasteRequest.clientId}
+                                    clientSiesaVerified={wasteRequest.clientSiesaVerified}
                                     canManage={can('wasteRequest', 'manageDocuments')}
                                     canUploadQuote={canUploadQuote}
                                     onView={setViewingDocument}
@@ -1793,13 +1790,11 @@ function WasteRequestDetail({
                                                 <DetailRow
                                                     label="Estudio de crédito del cliente"
                                                     value={
-                                                        !wasteRequest.clientId
-                                                            ? 'Cliente sin validar en SIESA'
-                                                            : creditClient?.creditStudyStatus
-                                                              ? CLIENT_CREDIT_STUDY_STATUS_LABEL[
-                                                                    creditClient.creditStudyStatus
-                                                                ]
-                                                              : 'Sin estudio registrado'
+                                                        creditClient?.creditStudyStatus
+                                                            ? CLIENT_CREDIT_STUDY_STATUS_LABEL[
+                                                                  creditClient.creditStudyStatus
+                                                              ]
+                                                            : 'Sin estudio registrado'
                                                     }
                                                 />
                                             </div>

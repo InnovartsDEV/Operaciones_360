@@ -17,7 +17,7 @@ export * from './entities/client';
 export * from './entities/system-settings';
 export * from './entities/auth-branding';
 export * from './entities/waste-request';
-export * from './entities/public-quote';
+export * from './entities/quote';
 export * from './entities/tariff';
 export * from './entities/treatment';
 export * from './entities/vehicle';

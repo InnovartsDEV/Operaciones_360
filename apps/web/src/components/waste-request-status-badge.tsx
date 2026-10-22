@@ -36,13 +36,13 @@ const TONE_DOT_CLASS: Record<WasteRequestStatusTone, string> = {
 export function WasteRequestStatusBadge({
     status,
     pendienteDeProgramacion,
-    clientId,
+    clientSiesaVerified,
     carteraCheckFailed,
     className,
 }: {
     status: WasteRequestStatus | WasteRequestDisplayStatus;
     pendienteDeProgramacion?: boolean | null;
-    clientId?: string | null;
+    clientSiesaVerified?: boolean | null;
     carteraCheckFailed?: boolean | null;
     className?: string;
 }) {
@@ -52,7 +52,7 @@ export function WasteRequestStatusBadge({
             : resolveWasteRequestDisplayStatus({
                   status,
                   pendienteDeProgramacion,
-                  clientId,
+                  clientSiesaVerified,
                   carteraCheckFailed,
               });
     const tone = WASTE_REQUEST_STATUS_TONE[display];

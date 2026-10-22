@@ -42,7 +42,7 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   statusReason: string | null;
-  clientId: string | null;
+  clientId: string;
   tariffValue: number | null;
   tripsCount: number | null;
   tarifaVehiculoId: string | null;
@@ -68,7 +68,6 @@ export type WasteRequestStatusUpdate = {
   statusReason: string | null;
   statusChangedAt: Date;
   statusChangedBy: string | null;
-  clientId?: string | null;
   carteraHasOverdue?: boolean | null;
   carteraCheckFailed?: boolean | null;
   carteraCheckedAt?: Date | null;
@@ -77,8 +76,6 @@ export type WasteRequestStatusUpdate = {
   pendienteDeProgramacion?: boolean;
   quotedValue?: number | null;
   quoteObservations?: string | null;
-  quoteToken?: string | null;
-  quoteTokenExpiresAt?: Date | null;
   quoteRespondedAt?: Date | null;
   scheduledVehicleId?: string | null;
   scheduledDriverName?: string | null;

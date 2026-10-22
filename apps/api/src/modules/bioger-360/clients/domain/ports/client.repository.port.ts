@@ -14,12 +14,14 @@ export type ClientListQuery = {
   offset?: number;
   status?: ClientStatusFilter[];
   ids?: string[];
+  siesaVerified?: boolean;
 };
 
 export type ClientBasicInfo = {
   id: string;
   code: string;
   isActive: boolean;
+  siesaVerified: boolean;
 };
 
 export type ClientPage = {
@@ -36,7 +38,11 @@ export type RecordCreditStudyData = {
 };
 
 export interface ClientRepositoryPort {
-  create(organizationId: string, dto: CreateClient): Promise<Client>;
+  create(
+    organizationId: string,
+    dto: CreateClient,
+    options?: { siesaVerified?: boolean },
+  ): Promise<Client>;
   findAll(organizationId: string, query: ClientListQuery): Promise<ClientPage>;
   findBasicInfo(organizationId: string): Promise<ClientBasicInfo[]>;
   findById(id: string): Promise<Client | null>;
@@ -50,7 +56,11 @@ export interface ClientRepositoryPort {
     organizationId: string,
     documentNumber: string,
   ): Promise<Client | null>;
-  update(id: string, dto: UpdateClient): Promise<Client>;
+  update(
+    id: string,
+    dto: UpdateClient,
+    options?: { siesaVerified?: boolean },
+  ): Promise<Client>;
   recordCreditStudy(id: string, data: RecordCreditStudyData): Promise<Client>;
   remove(id: string): Promise<Client>;
 }

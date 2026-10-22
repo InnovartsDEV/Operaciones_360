@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import {
   FileStorageService,
@@ -7,12 +9,22 @@ import {
 } from '../../../common/storage/file-storage.service';
 import { RouteSchedulingModule } from '../../route-scheduling/route-scheduling.module';
 import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
+import { WasteTypesModule } from '../../parameters/waste-types/waste-types.module';
+import { PrismaModule } from '../../prisma/prisma.module';
+import { ClientPortalRequestsController } from './infrastructure/http/client-portal-requests.controller';
+import { ClientPortalRegistrationController } from './infrastructure/http/client-portal-registration.controller';
+import { ClientPortalRequestsService } from './application/client-portal-requests.service';
+import { ClientPortalRegistrationService } from './application/client-portal-registration.service';
 import { ClientPortalController } from './infrastructure/http/client-portal.controller';
 import { ClientPortalService } from './application/client-portal.service';
 
 @Module({
   imports: [
     WasteRequestsModule,
+    WasteTypesModule,
+    PrismaModule,
+    AuthModule,
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),
     RouteSchedulingModule,
     FileStorageModule,
     MulterModule.registerAsync({
@@ -24,7 +36,15 @@ import { ClientPortalService } from './application/client-portal.service';
       }),
     }),
   ],
-  controllers: [ClientPortalController],
-  providers: [ClientPortalService],
+  controllers: [
+    ClientPortalController,
+    ClientPortalRequestsController,
+    ClientPortalRegistrationController,
+  ],
+  providers: [
+    ClientPortalService,
+    ClientPortalRequestsService,
+    ClientPortalRegistrationService,
+  ],
 })
 export class ClientPortalModule {}

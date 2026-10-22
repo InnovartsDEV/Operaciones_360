@@ -62,7 +62,7 @@ export function withDerivedDisposalSites<T extends WasteRequestItemInput>(
 
 export function readCachedCatalogs(
     queryClient: QueryClient,
-    documentNumber: string,
+    subjectKey: string,
     items: WasteRequestItemInput[],
 ): Record<string, WasteTypeCatalog | undefined> {
     const map: Record<string, WasteTypeCatalog | undefined> = {};
@@ -70,7 +70,7 @@ export function readCachedCatalogs(
         if (!item.wasteTypeId || item.wasteTypeId in map) continue;
         map[item.wasteTypeId] = queryClient.getQueryData<WasteTypeCatalog>([
             'waste-type-catalog',
-            documentNumber,
+            subjectKey,
             item.wasteTypeId,
         ]);
     }

@@ -229,6 +229,17 @@ export function createAuth(
                 'Cuenta bloqueada temporalmente por demasiados intentos fallidos.',
             });
           }
+          if (
+            user &&
+            !user.emailVerified &&
+            (user.role ?? '').split(',').includes('client')
+          ) {
+            throw new APIError('FORBIDDEN', {
+              code: 'EMAIL_NOT_VERIFIED',
+              message:
+                'Debes verificar tu correo electrónico antes de ingresar. Revisa tu bandeja de entrada.',
+            });
+          }
           return;
         }
 

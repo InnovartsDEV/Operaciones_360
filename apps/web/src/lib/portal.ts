@@ -53,7 +53,7 @@ export const RAIL_STEPS: { status: WasteRequestStatus; label: string }[] = [
 function isNewClientPendingCreation(wasteRequest: WasteRequest): boolean {
     return (
         wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.clientId === null &&
+        !wasteRequest.clientSiesaVerified &&
         !!wasteRequest.quoteRespondedAt
     );
 }

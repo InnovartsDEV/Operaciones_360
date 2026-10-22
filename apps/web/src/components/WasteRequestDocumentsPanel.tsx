@@ -326,13 +326,13 @@ function CatalogItemSection({
 
 export function WasteRequestDocumentsPanel({
     wasteRequestId,
-    clientId,
+    clientSiesaVerified,
     canManage,
     canUploadQuote,
     onView,
 }: {
     wasteRequestId: string;
-    clientId: string | null;
+    clientSiesaVerified: boolean;
     canManage: boolean;
     canUploadQuote: boolean;
     onView: (document: WasteRequestDocument) => void;
@@ -442,7 +442,7 @@ export function WasteRequestDocumentsPanel({
 
     const uploadedCodes = new Set(all.map((d) => d.documentKind));
     const requiredItems =
-        clientId === null
+        !clientSiesaVerified
             ? intakeItems
             : intakeItems.filter((p) => p.code === 'RUT');
     const pendingItems = requiredItems.filter((p) => !uploadedCodes.has(p.code));

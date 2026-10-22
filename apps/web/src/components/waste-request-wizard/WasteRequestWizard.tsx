@@ -49,7 +49,8 @@ export function WasteRequestWizard({
     showPricing = true,
     initialValues,
     hidePrecheckNotices = false,
-    wasteTypeOrgSlug,
+    wasteTypePortalOrgId,
+    subjectKey,
 }: {
     catalogs: Catalogs;
     onDone: () => void;
@@ -59,7 +60,8 @@ export function WasteRequestWizard({
     showPricing?: boolean;
     initialValues?: Partial<CreateWasteRequest>;
     hidePrecheckNotices?: boolean;
-    wasteTypeOrgSlug?: string;
+    wasteTypePortalOrgId?: string;
+    subjectKey: string;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
     const [form, setForm] = useState<CreateWasteRequest>(() => ({
@@ -67,9 +69,7 @@ export function WasteRequestWizard({
         ...initialValues,
     }));
 
-    const documentNumber = form.requesterDocumentNumber;
-
-    const precheck = useWasteRequestPrecheck(documentNumber, transport.onPrecheck);
+    const precheck = useWasteRequestPrecheck(subjectKey, transport.onPrecheck);
 
     const {
         stepId,
@@ -96,17 +96,16 @@ export function WasteRequestWizard({
 
     const requestedWasteTypeIds = useMemo(
         () =>
-            stepId === 'wasteDetail' && !!documentNumber
+            stepId === 'wasteDetail' && !!subjectKey
                 ? [...new Set(form.items.map((i) => i.wasteTypeId).filter(Boolean))]
                 : [],
-        [stepId, documentNumber, form.items],
+        [stepId, subjectKey, form.items],
     );
 
     const { byWasteType: catalogsByWasteType, isPending: isCatalogLoading } = useQueries({
         queries: requestedWasteTypeIds.map((wasteTypeId) => ({
-            queryKey: ['waste-type-catalog', documentNumber, wasteTypeId],
-            queryFn: () =>
-                transport.onCatalogByWasteType(wasteTypeId, documentNumber),
+            queryKey: ['waste-type-catalog', subjectKey, wasteTypeId],
+            queryFn: () => transport.onCatalogByWasteType(wasteTypeId),
             staleTime: 60_000,
             refetchOnWindowFocus: false,
         })),
@@ -148,7 +147,7 @@ export function WasteRequestWizard({
     const draftEnabled = stepId === 'documents';
 
     const draft = useWasteRequestDraft(
-        documentNumber,
+        subjectKey,
         draftEnabled,
         transport.onCreateDraft,
         transport.onUploadDraftDocument,
@@ -169,13 +168,10 @@ export function WasteRequestWizard({
                     ...form,
                     items: withDerivedDisposalSites(
                         form.items,
-                        readCachedCatalogs(queryClient, documentNumber, form.items),
+                        readCachedCatalogs(queryClient, subjectKey, form.items),
                     ),
                 },
-                {
-                    draftId: draft.draft.id,
-                    token: draft.draft.token,
-                },
+                { draftId: draft.draft.id },
             );
         },
         onSuccess: (result) => {
@@ -363,7 +359,7 @@ export function WasteRequestWizard({
                         catalogsByWasteType={catalogsByWasteType}
                         isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}
-                        wasteTypeOrgSlug={wasteTypeOrgSlug}
+                        wasteTypePortalOrgId={wasteTypePortalOrgId}
                     />
                 )}
                 {stepId === 'authorizations' && (

@@ -22,7 +22,7 @@ export function WasteTypeSelect({
     className,
     'aria-label': ariaLabel,
     'aria-describedby': ariaDescribedBy,
-    orgSlug,
+    portalOrganizationId,
 }: {
     id?: string;
     value: string;
@@ -36,13 +36,13 @@ export function WasteTypeSelect({
     className?: string;
     'aria-label'?: string;
     'aria-describedby'?: string;
-    orgSlug?: string;
+    portalOrganizationId?: string;
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search, 300);
-    const results = useWasteTypeSearch({ search: debouncedSearch, enabled: open, orgSlug });
-    const selected = useWasteTypesByIds([value], orgSlug);
+    const results = useWasteTypeSearch({ search: debouncedSearch, enabled: open, portalOrganizationId });
+    const selected = useWasteTypesByIds([value], portalOrganizationId);
     const excluded = new Set(excludeIds ?? []);
     const options = results.items.filter((wasteType) => !excluded.has(wasteType.id));
     const showClear = !!clearLabel && !debouncedSearch.trim();

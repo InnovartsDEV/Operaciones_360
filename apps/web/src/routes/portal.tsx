@@ -17,8 +17,8 @@ import {
 } from '../components/ui/sidebar';
 
 export const Route = createFileRoute('/portal')({
-    beforeLoad: async ({ context }) => {
-        await requireClientSession(context.queryClient);
+    beforeLoad: async ({ context, location }) => {
+        await requireClientSession(context.queryClient, location.href);
     },
     component: PortalShell,
 });
@@ -34,7 +34,9 @@ function PortalShell() {
     const branding = organizations?.length === 1 ? organizations[0].branding : null;
     useApplyBrandingValue(branding);
 
-    const breadcrumbPart = pathname.startsWith('/portal/certificados')
+    const breadcrumbPart = pathname.startsWith('/portal/solicitudes/nueva')
+        ? 'Nueva solicitud'
+        : pathname.startsWith('/portal/certificados')
         ? 'Certificados'
         : pathname.startsWith('/portal/informes')
           ? 'Informes'

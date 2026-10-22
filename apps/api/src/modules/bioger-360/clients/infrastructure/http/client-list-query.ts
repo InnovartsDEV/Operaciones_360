@@ -47,3 +47,12 @@ export function parseStatusFilter(
   }
   return result.length > 0 ? result : undefined;
 }
+
+export function parseSiesaVerifiedFilter(raw?: string): boolean | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  throw new BadRequestException(
+    `Valor de filtro de verificación SIESA inválido: "${raw}".`,
+  );
+}

@@ -1,6 +1,6 @@
-import { randomBytes } from 'crypto';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -13,6 +13,7 @@ import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
   documentNumberError,
   isRutRequired,
+  normalizeDocumentNumber,
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
@@ -29,7 +30,6 @@ import {
   type UpdateWasteRequest,
   type UpdateWasteRequestStatus,
   type WasteRequestDisplayStatus,
-  type PortalClientProfile,
   type VehicleAvailability,
   type VehicleAvailabilitySummary,
   type WasteRequestPrecheckResult,
@@ -54,10 +54,6 @@ import {
   WASTE_REQUEST_DOCUMENT_REPOSITORY,
   type WasteRequestDocumentRepositoryPort,
 } from '../domain/ports/waste-request-document.repository.port';
-import {
-  CLIENT_PORTAL_PROVISIONING_PORT,
-  type ClientPortalProvisioningPort,
-} from '../domain/ports/client-portal-provisioning.port';
 import { toCsv } from '../../../../common/csv/to-csv';
 import { getEffectiveRoles } from '../../../../lib/role-permissions';
 import {
@@ -73,6 +69,7 @@ import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../../clients/domain/ports/client.repository.port';
+import type { Client } from '../../clients/domain/entities/client.entity';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { VehicleAvailabilityService } from '../../../route-scheduling/availability/application/vehicle-availability.service';
 import { ScheduledServicesService } from '../../../route-scheduling/scheduled-services/application/scheduled-services.service';
@@ -129,8 +126,6 @@ export class WasteRequestsService {
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
     @Inject(CARTERA_CHECK_PORT)
     private readonly carteraCheckPort: CarteraCheckPort,
-    @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
-    private readonly clientPortalProvisioning: ClientPortalProvisioningPort,
     private readonly catalogsService: WasteRequestCatalogsService,
     private readonly draftsService: WasteRequestDraftsService,
     private readonly notificationsService: WasteRequestNotificationsService,
@@ -146,51 +141,77 @@ export class WasteRequestsService {
     private readonly exclusiveDemand: ExclusiveDemandPort,
   ) {}
 
-  async findPortalClientProfile(
+  async requireClient(
     organizationId: string,
-    userId: string,
-  ): Promise<PortalClientProfile | null> {
-    const account = await this.prisma.clientPortalAccount.findFirst({
-      where: { organizationId, userId, client: { deletedAt: null } },
-      select: {
-        client: {
-          select: {
-            name: true,
-            documentNumber: true,
-            email: true,
-            phone: true,
-          },
-        },
-      },
-    });
-    return account?.client ?? null;
+    clientId: string,
+  ): Promise<Client> {
+    const client = await this.clientRepository.findById(clientId);
+    if (!client || client.organizationId !== organizationId) {
+      throw new NotFoundException('Cliente no encontrado.');
+    }
+    return client;
+  }
+
+  private async requireActiveClient(
+    organizationId: string,
+    clientId: string,
+  ): Promise<Client> {
+    const client = await this.requireClient(organizationId, clientId);
+    if (!client.isActive) {
+      throw new BadRequestException('El cliente está inactivo.');
+    }
+    return client;
+  }
+
+  private async checkClientCartera(
+    organizationId: string,
+    client: Client,
+    options?: { fresh?: boolean },
+  ): Promise<CarteraCheckResult> {
+    if (!client.siesaVerified) {
+      return {
+        found: false,
+        hasOverdue: false,
+        checkFailed: false,
+        clientId: client.id,
+      };
+    }
+    const cartera = await this.carteraCheckPort.check(
+      organizationId,
+      client.documentNumber ?? normalizeDocumentNumber(client.document),
+      options,
+    );
+    return { ...cartera, clientId: client.id };
+  }
+
+  private withClientRequester<T extends CreateWasteRequest>(
+    dto: T,
+    client: Client,
+  ): T {
+    return {
+      ...dto,
+      requesterDocumentNumber:
+        client.documentNumber ?? normalizeDocumentNumber(client.document),
+      requesterName: client.name,
+    };
   }
 
   async precheck(
     organizationId: string,
-    documentNumber: string,
-    channel: 'PUBLIC' | 'INTERNAL',
+    clientId: string,
   ): Promise<WasteRequestPrecheckResult> {
+    const client = await this.requireActiveClient(organizationId, clientId);
     const [cartera, catalogs] = await Promise.all([
-      this.carteraCheckPort.check(organizationId, documentNumber),
+      this.checkClientCartera(organizationId, client),
       this.catalogsService.forOrganization(organizationId),
     ]);
     const requiredDocumentCodes = this.resolveRequiredDocumentCodes(
       catalogs,
       cartera,
     );
-    const [tariffs, vehicleTariffs, existingClient] = await Promise.all([
-      this.tarifasResiduoService.findSelectable(
-        organizationId,
-        cartera.clientId,
-      ),
-      this.tarifasVehiculoService.findSelectable(
-        organizationId,
-        cartera.clientId,
-      ),
-      channel === 'INTERNAL' && cartera.clientId
-        ? this.clientRepository.findById(cartera.clientId)
-        : Promise.resolve(null),
+    const [tariffs, vehicleTariffs] = await Promise.all([
+      this.tarifasResiduoService.findSelectable(organizationId, client.id),
+      this.tarifasVehiculoService.findSelectable(organizationId, client.id),
     ]);
     return {
       isNewClient: !cartera.found,
@@ -199,13 +220,11 @@ export class WasteRequestsService {
       requiredDocumentCodes,
       tariffs,
       vehicleTariffs,
-      existingClient: existingClient
-        ? {
-            name: existingClient.name,
-            email: existingClient.email,
-            phone: existingClient.phone,
-          }
-        : null,
+      existingClient: {
+        name: client.name,
+        email: client.email,
+        phone: client.phone,
+      },
     };
   }
 
@@ -220,19 +239,16 @@ export class WasteRequestsService {
   async findCatalogByWasteType(
     organizationId: string,
     wasteTypeId: string,
-    documentNumber: string,
+    clientId: string,
   ): Promise<WasteTypeCatalog> {
-    const cartera = await this.carteraCheckPort.check(
-      organizationId,
-      documentNumber,
-    );
+    const client = await this.requireClient(organizationId, clientId);
     const treatments = await this.treatmentsService.findByWasteType(
       organizationId,
       wasteTypeId,
     );
     const tariffs = await this.tarifasResiduoService.findSelectable(
       organizationId,
-      cartera.clientId,
+      client.id,
       { wasteTypeId },
     );
     return { treatments, tariffs };
@@ -253,17 +269,21 @@ export class WasteRequestsService {
 
   async create(
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
-    dto: CreateWasteRequest,
+    channel: 'PORTAL' | 'INTERNAL',
+    clientId: string,
+    input: CreateWasteRequest,
     actorUserId: string | null = null,
   ) {
+    const client = await this.requireActiveClient(organizationId, clientId);
+    const dto = this.withClientRequester(input, client);
     const [cartera, catalogs, assignedMemberId] = await Promise.all([
-      this.carteraCheckPort.check(organizationId, dto.requesterDocumentNumber),
+      this.checkClientCartera(organizationId, client),
       this.catalogsService.forOrganization(organizationId),
-      this.resolveAutoAssignMemberId(organizationId, actorUserId),
+      channel === 'INTERNAL'
+        ? this.resolveAutoAssignMemberId(organizationId, actorUserId)
+        : Promise.resolve(client.idAssignedMember),
     ]);
     this.assertRutRule(catalogs, dto);
-    this.assertDocumentNumberRule(catalogs, dto);
     if (!cartera.found) {
       throw new BadRequestException(
         'Cliente nuevo: use el flujo de borrador con documentos obligatorios.',
@@ -278,6 +298,7 @@ export class WasteRequestsService {
       organizationId,
       channel,
       dto,
+      client.id,
       cartera,
       null,
       assignedMemberId,
@@ -286,26 +307,31 @@ export class WasteRequestsService {
 
   async submit(
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
+    channel: 'PORTAL' | 'INTERNAL',
     draftId: string,
-    dto: CreateWasteRequest,
-    token?: string | null,
-    actorUserId: string | null = null,
+    input: CreateWasteRequest,
+    actorUserId: string,
   ) {
     const draft = await this.draftsService.requireUsable(
       draftId,
       organizationId,
       channel,
-      token,
+      actorUserId,
     );
+    const client = await this.requireActiveClient(
+      organizationId,
+      draft.clientId,
+    );
+    const dto = this.withClientRequester(input, client);
 
     const [cartera, catalogs, assignedMemberId] = await Promise.all([
-      this.carteraCheckPort.check(organizationId, dto.requesterDocumentNumber),
+      this.checkClientCartera(organizationId, client),
       this.catalogsService.forOrganization(organizationId),
-      this.resolveAutoAssignMemberId(organizationId, actorUserId),
+      channel === 'INTERNAL'
+        ? this.resolveAutoAssignMemberId(organizationId, actorUserId)
+        : Promise.resolve(client.idAssignedMember),
     ]);
     this.assertRutRule(catalogs, dto);
-    this.assertDocumentNumberRule(catalogs, dto);
 
     const required = new Set<string>(
       this.resolveRequiredDocumentCodes(catalogs, cartera),
@@ -328,6 +354,7 @@ export class WasteRequestsService {
       organizationId,
       channel,
       dto,
+      client.id,
       cartera,
       draft.id,
       assignedMemberId,
@@ -392,8 +419,9 @@ export class WasteRequestsService {
 
   private async persist(
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
+    channel: 'PORTAL' | 'INTERNAL',
     dto: CreateWasteRequest,
+    clientId: string,
     cartera: CarteraCheckResult,
     draftId: string | null,
     assignedMemberId: string | null = null,
@@ -403,15 +431,11 @@ export class WasteRequestsService {
       cartera.hasOverdue,
       cartera.checkFailed,
     );
-    const items = await this.resolveItems(
-      organizationId,
-      cartera.clientId,
-      dto.items,
-    );
+    const items = await this.resolveItems(organizationId, clientId, dto.items);
 
     const aggregate = await this.resolveAggregate(
       organizationId,
-      cartera.clientId,
+      clientId,
       dto,
       items,
     );
@@ -421,7 +445,7 @@ export class WasteRequestsService {
       channel,
       status,
       statusReason: this.resolveCreationStatusReason(cartera),
-      clientId: cartera.clientId,
+      clientId,
       ...aggregate,
       items,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
@@ -904,7 +928,7 @@ export class WasteRequestsService {
     organizationId: string,
     requests: WasteRequest[],
   ): Promise<(WasteRequest & { docsPendientes: boolean })[]> {
-    const newClientRequests = requests.filter((r) => r.clientId === null);
+    const newClientRequests = requests.filter((r) => !r.clientSiesaVerified);
     if (newClientRequests.length === 0) {
       return requests.map((r) => ({ ...r, docsPendientes: false }));
     }
@@ -996,16 +1020,27 @@ export class WasteRequestsService {
     source: 'manual' | 'siesa-sync' = 'manual',
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'BLOQUEADA' || wasteRequest.clientId !== null) {
+    if (
+      wasteRequest.status !== 'BLOQUEADA' ||
+      wasteRequest.carteraHasOverdue === true ||
+      wasteRequest.carteraCheckFailed === true
+    ) {
       throw new BadRequestException(
         'Solo aplica a solicitudes pendientes de validación de cliente.',
       );
     }
-    const cartera = await this.carteraCheckPort.check(
+    const client = await this.requireClient(
       organizationId,
-      wasteRequest.requesterDocumentNumber,
-      { fresh: true },
+      wasteRequest.clientId,
     );
+    if (!client.siesaVerified) {
+      throw new BadRequestException(
+        'El cliente aún no está creado en Siesa. Sincroniza los clientes con Siesa y vuelve a intentarlo.',
+      );
+    }
+    const cartera = await this.checkClientCartera(organizationId, client, {
+      fresh: true,
+    });
 
     if (
       wasteRequest.quoteRespondedAt &&
@@ -1016,7 +1051,6 @@ export class WasteRequestsService {
       const scheduled = await this.wasteRequestRepository.updateStatus(id, {
         status: 'PROGRAMADA',
         pendienteDeProgramacion: true,
-        clientId: cartera.clientId,
         carteraHasOverdue: false,
         carteraCheckFailed: false,
         carteraCheckedAt: new Date(),
@@ -1027,20 +1061,6 @@ export class WasteRequestsService {
         statusChangedAt: new Date(),
         statusChangedBy: actorUserId,
       });
-
-      if (scheduled.clientId) {
-        try {
-          await this.clientPortalProvisioning.ensureAccountAndInvite(
-            organizationId,
-            scheduled.clientId,
-            scheduled.requesterEmail,
-            scheduled.requesterName,
-            'QUOTATION',
-          );
-        } catch {
-          void 0;
-        }
-      }
 
       return scheduled;
     }
@@ -1053,7 +1073,6 @@ export class WasteRequestsService {
 
     return this.wasteRequestRepository.updateStatus(id, {
       status: newStatus,
-      clientId: cartera.clientId,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckFailed: cartera.checkFailed,
       carteraCheckedAt: new Date(),
@@ -1095,14 +1114,11 @@ export class WasteRequestsService {
 
   private async resolveCartera(
     organizationId: string,
-    clientId: string | null,
+    clientId: string,
   ): Promise<CarteraCheckResult | null> {
-    if (!clientId) return null;
     const client = await this.clientRepository.findById(clientId);
-    if (!client?.documentNumber) return null;
-    return this.carteraCheckPort.check(organizationId, client.documentNumber, {
-      fresh: true,
-    });
+    if (!client?.siesaVerified) return null;
+    return this.checkClientCartera(organizationId, client, { fresh: true });
   }
 
   private async refreshCarteraSnapshot(
@@ -1142,7 +1158,7 @@ export class WasteRequestsService {
   async refreshCartera(id: string, organizationId: string) {
     const wasteRequest = await this.findOne(id, organizationId);
     if (
-      wasteRequest.clientId === null ||
+      !wasteRequest.clientSiesaVerified ||
       CARTERA_FROZEN_STATUSES.includes(wasteRequest.status)
     ) {
       return wasteRequest;
@@ -1366,12 +1382,14 @@ export class WasteRequestsService {
       );
     }
 
-    const quoteToken = randomBytes(32).toString('base64url');
-    const { quoteTokenTtlDays } =
-      await this.notificationsService.getSettings(organizationId);
-    const quoteTokenExpiresAt = new Date(
-      Date.now() + quoteTokenTtlDays * 24 * 60 * 60 * 1000,
-    );
+    const portalAccounts = await this.prisma.clientPortalAccount.count({
+      where: { organizationId, clientId: wasteRequest.clientId },
+    });
+    if (portalAccounts === 0) {
+      throw new ConflictException(
+        'El cliente no tiene acceso al portal; envíale la invitación antes de cotizar.',
+      );
+    }
 
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: 'COTIZADA',
@@ -1380,24 +1398,8 @@ export class WasteRequestsService {
       statusChangedBy: actorUserId,
       quotedValue: dto.value,
       quoteObservations: dto.observations?.trim() || null,
-      quoteToken,
-      quoteTokenExpiresAt,
       quoteRespondedAt: null,
     });
-
-    if (updated.clientId) {
-      try {
-        await this.clientPortalProvisioning.ensureAccountAndInvite(
-          organizationId,
-          updated.clientId,
-          updated.requesterEmail,
-          updated.requesterName,
-          'QUOTATION',
-        );
-      } catch {
-        void 0;
-      }
-    }
 
     try {
       const catalogs =
@@ -1408,9 +1410,7 @@ export class WasteRequestsService {
           url: typeof p.attributes?.url === 'string' ? p.attributes.url : null,
         }))
         .filter((d): d is { label: string; url: string } => !!d.url);
-      const client = updated.clientId
-        ? await this.clientRepository.findById(updated.clientId)
-        : null;
+      const client = await this.clientRepository.findById(updated.clientId);
       const creditStudy =
         updated.paymentTerms === 'CREDITO' && client?.creditStudyStatus
           ? {
@@ -1422,7 +1422,6 @@ export class WasteRequestsService {
       await this.notificationsService.notifyQuotationReady(
         organizationId,
         updated,
-        quoteToken,
         approvalDocuments,
         creditStudy,
         buildQuoteBreakdown(updated, catalogs),
@@ -1540,11 +1539,6 @@ export class WasteRequestsService {
     );
   }
 
-  /**
-   * Transición COTIZADA -> PROGRAMADA/RECHAZADA compartida por el portal
-   * autenticado (respondAsClient) y el enlace público de cotización
-   * (PublicQuotesService), que no tiene un actorUserId real.
-   */
   async applyClientDecision(
     wasteRequest: WasteRequest,
     decision: ClientRespondWasteRequest['decision'],
@@ -1560,7 +1554,7 @@ export class WasteRequestsService {
       throw new BadRequestException('Debe indicar un motivo de rechazo.');
     }
     if (decision === 'ACEPTADA_CLIENTE') {
-      if (wasteRequest.clientId === null) {
+      if (!wasteRequest.clientSiesaVerified) {
         const blocked = await this.wasteRequestRepository.updateStatus(
           wasteRequest.id,
           {

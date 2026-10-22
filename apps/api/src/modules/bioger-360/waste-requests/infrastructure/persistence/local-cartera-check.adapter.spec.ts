@@ -35,6 +35,7 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     validationType: 1,
     isHospital: false,
     creditStatus: 'AL_DIA',
+    siesaVerified: true,
     deletedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),

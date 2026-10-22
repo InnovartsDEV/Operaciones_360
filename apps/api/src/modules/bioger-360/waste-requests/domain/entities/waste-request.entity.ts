@@ -57,7 +57,8 @@ export interface WasteRequest {
   dataProcessingAccepted: boolean;
   paymentTerms: WasteRequestPaymentTerms;
   creditStudyAuthorized: boolean;
-  clientId: string | null;
+  clientId: string;
+  clientSiesaVerified: boolean;
   items: WasteRequestItem[];
   tariffValue: number | null;
   carteraHasOverdue: boolean | null;

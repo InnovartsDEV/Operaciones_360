@@ -36,3 +36,24 @@ export type UpdateClient = z.infer<typeof updateClientSchema>;
 
 export const setClientActiveSchema = z.object({ isActive: z.boolean() });
 export type SetClientActive = z.infer<typeof setClientActiveSchema>;
+
+export const clientPortalRegisterSchema = z
+    .object({
+        name: z.string().trim().min(1, 'Ingresa la razón social o nombre.').max(150),
+        documentNumber: z
+            .string()
+            .trim()
+            .min(3, 'Ingresa el número de documento.')
+            .max(20)
+            .regex(/^[0-9A-Za-z.\-\s]+$/, 'Número de documento inválido.'),
+        contact: z.string().trim().max(150).optional(),
+        email: z.email('Correo inválido.').trim().toLowerCase(),
+        phone: z.string().trim().min(7, 'Ingresa un teléfono válido.').max(20),
+        password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').max(128),
+        confirmPassword: z.string(),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+        message: 'Las contraseñas no coinciden.',
+        path: ['confirmPassword'],
+    });
+export type ClientPortalRegister = z.infer<typeof clientPortalRegisterSchema>;

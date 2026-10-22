@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import {
   assignWasteRequestMemberSchema,
   carteraDecisionSchema,
+  createInternalWasteRequestSchema,
   createWasteRequestDraftSchema,
   createWasteRequestSchema,
   generateQuoteSchema,
@@ -13,6 +14,10 @@ import {
 
 export class CreateWasteRequestDto extends createZodDto(
   createWasteRequestSchema,
+) {}
+
+export class CreateInternalWasteRequestDto extends createZodDto(
+  createInternalWasteRequestSchema,
 ) {}
 
 export class WasteRequestPrecheckDto extends createZodDto(

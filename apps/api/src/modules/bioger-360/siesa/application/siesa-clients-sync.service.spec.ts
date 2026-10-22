@@ -39,6 +39,7 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     validationType: 1,
     isHospital: false,
     creditStatus: 'AL_DIA',
+    siesaVerified: true,
     deletedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -71,7 +72,10 @@ describe('SiesaClientsSyncService', () => {
   ) {
     return new SiesaClientsSyncService(
       gateway as SiesaClientsGatewayPort,
-      repository as ClientRepositoryPort,
+      {
+        findByDocumentNumber: jest.fn().mockResolvedValue(null),
+        ...repository,
+      } as ClientRepositoryPort,
       {
         clientNitField: undefined,
         ...config,
@@ -109,6 +113,7 @@ describe('SiesaClientsSyncService', () => {
         city: 'CARTAGENA DE INDIAS',
         country: 'Colombia',
       }),
+      { siesaVerified: true },
     );
     expect(result).toHaveLength(1);
   });
@@ -145,6 +150,7 @@ describe('SiesaClientsSyncService', () => {
     expect(update).toHaveBeenCalledWith(
       existing.id,
       expect.objectContaining({ name: 'USUARIOS BOLIVAR' }),
+      { siesaVerified: true },
     );
   });
 
@@ -214,26 +220,34 @@ describe('SiesaClientsSyncService', () => {
     expect(result[0].code).toBe('2');
   });
 
-  it('revalidates blocked new-client requests whose document number now matches a synced client', async () => {
+  it('verifies an unverified local client matched by document number and revalidates its blocked requests', async () => {
     const findMany = jest
       .fn<Promise<Array<{ id: string }>>, unknown[]>()
       .mockResolvedValue([{ id: 'wr-1' }]);
     const revalidateClient = jest.fn().mockResolvedValue(undefined);
+    const update = jest.fn().mockResolvedValue(makeClient());
     const service = makeService(
       { pullClients: jest.fn().mockResolvedValue([payload]) },
       {
         findByCode: jest.fn().mockResolvedValue(null),
-        create: jest
+        findByDocumentNumber: jest
           .fn()
-          .mockResolvedValue(makeClient({ documentNumber: '1' })),
+          .mockResolvedValue(makeClient({ code: '900', siesaVerified: false })),
+        update,
       },
       {},
       {},
-      { wasteRequest: { findMany } },
+      { wasteRequest: { findMany } } as unknown as Partial<PrismaService>,
       { revalidateClient },
     );
 
     await service.pullClients('org-1');
+
+    expect(update).toHaveBeenCalledWith(
+      'client-1',
+      expect.objectContaining({ code: '1' }),
+      { siesaVerified: true },
+    );
 
     const [findManyArgs] = findMany.mock.calls[0];
     const where = (findManyArgs as { where: Record<string, unknown> }).where;
@@ -241,8 +255,7 @@ describe('SiesaClientsSyncService', () => {
       expect.objectContaining({
         organizationId: 'org-1',
         status: 'BLOQUEADA',
-        clientId: null,
-        requesterDocumentNumber: { in: ['1'] },
+        clientId: { in: ['client-1'] },
       }),
     );
     expect(revalidateClient).toHaveBeenCalledWith(
@@ -259,14 +272,14 @@ describe('SiesaClientsSyncService', () => {
     const service = makeService(
       { pullClients: jest.fn().mockResolvedValue([payload]) },
       {
-        findByCode: jest.fn().mockResolvedValue(null),
-        create: jest
+        findByCode: jest
           .fn()
-          .mockResolvedValue(makeClient({ documentNumber: '1' })),
+          .mockResolvedValue(makeClient({ siesaVerified: false })),
+        update: jest.fn().mockResolvedValue(makeClient()),
       },
       {},
       {},
-      { wasteRequest: { findMany } },
+      { wasteRequest: { findMany } } as unknown as Partial<PrismaService>,
       { revalidateClient },
     );
 

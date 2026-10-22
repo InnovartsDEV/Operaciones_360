@@ -51,6 +51,7 @@ type ClientsResponse = { items: ClientListItem[]; total: number };
 type ClientFilterFacets = {
     status: { value: 'active' | 'inactive'; count: number }[];
     cartera: { value: ClientCarteraValue; count: number }[];
+    siesaVerified: { value: 'true' | 'false'; count: number }[];
     stale: boolean;
     checkedAt: string | null;
 };
@@ -64,6 +65,11 @@ const CARTERA_OPTIONS: { value: ClientCarteraValue; label: string }[] = [
     { value: 'unverified', label: 'Sin verificar' },
 ];
 
+const SIESA_OPTIONS: { value: 'true' | 'false'; label: string }[] = [
+    { value: 'true', label: 'Verificado' },
+    { value: 'false', label: 'No verificado' },
+];
+
 const STATUS_OPTIONS: { value: 'active' | 'inactive'; label: string }[] = [
     { value: 'active', label: 'Activo' },
     { value: 'inactive', label: 'Inactivo' },
@@ -75,11 +81,13 @@ function buildClientsPath(
     offset: number,
     cartera: string[],
     status: string[],
+    siesa: string[],
 ) {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
     if (cartera.length) params.set('cartera', cartera.join(','));
     if (status.length) params.set('status', status.join(','));
+    if (siesa.length === 1) params.set('siesaVerified', siesa[0]);
     params.set('limit', String(limit));
     params.set('offset', String(offset));
     return `/api/clients?${params.toString()}`;
@@ -94,6 +102,7 @@ function ClientsPage() {
     const debouncedSearch = useDebouncedValue(search);
     const [carteraFilter, setCarteraFilter] = useState<string[]>([]);
     const [statusFilter, setStatusFilter] = useState<string[]>([]);
+    const [siesaFilter, setSiesaFilter] = useState<string[]>([]);
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: CLIENTS_PAGE_SIZE });
 
     function changeSearch(value: string) {
@@ -124,6 +133,7 @@ function ClientsPage() {
             debouncedSearch,
             carteraFilter,
             statusFilter,
+            siesaFilter,
             pagination.pageIndex,
             pagination.pageSize,
         ],
@@ -135,6 +145,7 @@ function ClientsPage() {
                     pagination.pageIndex * pagination.pageSize,
                     carteraFilter,
                     statusFilter,
+                    siesaFilter,
                 ),
             ),
         placeholderData: keepPreviousData,
@@ -142,13 +153,23 @@ function ClientsPage() {
 
     const clients = data?.items;
     const total = data?.total ?? 0;
-    const hasActiveFilters = carteraFilter.length > 0 || statusFilter.length > 0;
+    const hasActiveFilters =
+        carteraFilter.length > 0 || statusFilter.length > 0 || siesaFilter.length > 0;
 
     const carteraOptions = useMemo(
         () =>
             CARTERA_OPTIONS.map((option) => ({
                 ...option,
                 count: facets?.cartera.find((item) => item.value === option.value)?.count ?? 0,
+            })),
+        [facets],
+    );
+
+    const siesaOptions = useMemo(
+        () =>
+            SIESA_OPTIONS.map((option) => ({
+                ...option,
+                count: facets?.siesaVerified?.find((item) => item.value === option.value)?.count ?? 0,
             })),
         [facets],
     );
@@ -284,6 +305,25 @@ function ClientsPage() {
                 },
             },
             {
+                id: 'siesaVerified',
+                header: () => (
+                    <ColumnMultiFilterHeader
+                        label="SIESA"
+                        options={siesaOptions}
+                        selected={siesaFilter}
+                        onChange={changeFilter(setSiesaFilter)}
+                    />
+                ),
+                meta: { mobileLabel: 'SIESA' },
+                enableSorting: false,
+                cell: ({ row }) =>
+                    row.original.siesaVerified ? (
+                        <Badge variant="secondary">Verificado</Badge>
+                    ) : (
+                        <Badge variant="outline">No verificado</Badge>
+                    ),
+            },
+            {
                 id: 'cartera',
                 header: () => (
                     <ColumnMultiFilterHeader
@@ -402,7 +442,7 @@ function ClientsPage() {
                 ),
             },
         ];
-    }, [can, memberNameById, toggleActive, carteraOptions, statusOptions, carteraFilter, statusFilter, navigate]);
+    }, [can, memberNameById, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>
@@ -433,7 +473,7 @@ function ClientsPage() {
                     id="filter-search-clients"
                     value={search}
                     onChange={(e) => changeSearch(e.target.value)}
-                    placeholder="Buscar por nombre: Ej. Daniela Cárdenas"
+                    placeholder="Buscar por nombre, código o documento"
                 />
                 {facets?.stale && (
                     <p className="text-xs text-muted-foreground">
@@ -444,6 +484,12 @@ function ClientsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-4 md:hidden">
+                <ColumnMultiFilterHeader
+                    label="SIESA"
+                    options={siesaOptions}
+                    selected={siesaFilter}
+                    onChange={changeFilter(setSiesaFilter)}
+                />
                 <ColumnMultiFilterHeader
                     label="Cartera"
                     options={carteraOptions}

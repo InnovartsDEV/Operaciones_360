@@ -1,7 +1,7 @@
 import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa';
 import type { TreatmentWithDisposalSite } from './treatment';
 
-export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
+export type WasteRequestChannel = 'PORTAL' | 'INTERNAL';
 
 export type WasteRequestContractType = 'PUBLIC' | 'PRIVATE' | 'MIXTO';
 
@@ -67,7 +67,8 @@ export type WasteRequest = {
     dataProcessingAccepted: boolean;
     paymentTerms: WasteRequestPaymentTerms;
     creditStudyAuthorized: boolean;
-    clientId: string | null;
+    clientId: string;
+    clientSiesaVerified: boolean;
     items: WasteRequestItem[];
     tariffValue: number | null;
     carteraHasOverdue: boolean | null;
@@ -130,6 +131,7 @@ export type PortalClientProfile = {
     documentNumber: string | null;
     email: string | null;
     phone: string | null;
+    siesaVerified: boolean;
 };
 
 export type WasteRequestCarteraStatus = {
@@ -139,7 +141,6 @@ export type WasteRequestCarteraStatus = {
 
 export type WasteRequestDraftCreated = {
     id: string;
-    token: string;
     expiresAt: string;
 };
 

@@ -112,11 +112,7 @@ export class AppModule implements NestModule {
           method: RequestMethod.POST,
         },
         {
-          path: 'public/waste-requests/:orgSlug/drafts/:draftId/documents',
-          method: RequestMethod.POST,
-        },
-        {
-          path: 'public/quotes/:token/documents',
+          path: 'client-portal/organizations/:organizationId/drafts/:draftId/documents',
           method: RequestMethod.POST,
         },
         {

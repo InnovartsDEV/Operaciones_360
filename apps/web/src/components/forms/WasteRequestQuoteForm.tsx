@@ -37,7 +37,7 @@ export function WasteRequestQuoteForm({
     const [rejectionReason, setRejectionReason] = useState('');
 
     const isCredit = wasteRequest.paymentTerms === 'CREDITO';
-    const canRecordStudy = isCredit && !!wasteRequest.clientId && can('client', 'creditStudy');
+    const canRecordStudy = isCredit && can('client', 'creditStudy');
     const studyIncomplete =
         !!studyStatus &&
         ((studyStatus === 'APROBADO' && !(creditLimit != null && creditLimit > 0)) ||
@@ -150,15 +150,7 @@ export function WasteRequestQuoteForm({
                                 cliente y se le informa en el correo de la cotización.
                             </p>
                         </div>
-                        {!wasteRequest.clientId ? (
-                            <Alert>
-                                <AlertCircle />
-                                <AlertDescription>
-                                    El solicitante aún no está validado en SIESA, así que no hay
-                                    cliente al cual asociar el estudio. Valida el cliente primero.
-                                </AlertDescription>
-                            </Alert>
-                        ) : !canRecordStudy ? (
+                        {!canRecordStudy ? (
                             <p className="text-sm text-muted-foreground">
                                 No tienes permiso para registrar el estudio de crédito.
                             </p>

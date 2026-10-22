@@ -22,14 +22,14 @@ async function loadOrOffline<T>(load: () => Promise<T>, hasCache?: () => boolean
     }
 }
 
-export async function requireSession(queryClient: QueryClient) {
+export async function requireSession(queryClient: QueryClient, returnTo?: string) {
     const sessionOptions = sessionQueryOptions();
     const session = await loadOrOffline(
         () => queryClient.ensureQueryData(sessionOptions),
         () => queryClient.getQueryData(sessionOptions.queryKey) !== undefined,
     );
     if (!session) {
-        throw redirect({ to: '/login' });
+        throw redirect({ to: '/login', search: returnTo ? { redirect: returnTo } : {} });
     }
     return session;
 }
@@ -51,8 +51,8 @@ export async function requireSuperAdmin(queryClient: QueryClient) {
     return session;
 }
 
-export async function requireClientSession(queryClient: QueryClient) {
-    const session = await requireSession(queryClient);
+export async function requireClientSession(queryClient: QueryClient, returnTo?: string) {
+    const session = await requireSession(queryClient, returnTo);
     if (!isClient(session.user.role)) {
         throw redirect({ to: externalHomePath(session.user.role) ?? '/organizations' });
     }

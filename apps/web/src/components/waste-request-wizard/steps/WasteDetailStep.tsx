@@ -91,14 +91,14 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   catalogsByWasteType,
   isCatalogLoading,
   showPricing = true,
-  wasteTypeOrgSlug,
+  wasteTypePortalOrgId,
 }: StepProps & {
   tariffs: SelectableTarifaResiduo[];
   vehicleTariffs: SelectableTarifaVehiculo[];
   catalogsByWasteType: Record<string, WasteTypeCatalog>;
   isCatalogLoading: boolean;
   showPricing?: boolean;
-  wasteTypeOrgSlug?: string;
+  wasteTypePortalOrgId?: string;
 }) {
   const pickupCities = useMemo(
     () => getCitiesByDepartment(form.pickupDepartment),
@@ -110,7 +110,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   >({});
   const resolvedWasteTypes = useWasteTypesByIds(
     form.items.map((item) => item.wasteTypeId),
-    wasteTypeOrgSlug,
+    wasteTypePortalOrgId,
   );
   const wasteTypeOf = (id: string): WasteType | undefined =>
     pickedWasteTypes[id] ?? resolvedWasteTypes.byId.get(id);
@@ -322,7 +322,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                     <TableCell className="align-top">
                       <WasteTypeSelect
                         id={`wrw-waste-type-${index}`}
-                        orgSlug={wasteTypeOrgSlug}
+                        portalOrganizationId={wasteTypePortalOrgId}
                         value={item.wasteTypeId}
                         placeholder="Selecciona"
                         searchPlaceholder="Buscar tipo de residuo…"

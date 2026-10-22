@@ -44,7 +44,7 @@ export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
 export function statusPresentation(wasteRequest: WasteRequest): StatusPresentation {
     if (
         wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.clientId === null &&
+        !wasteRequest.clientSiesaVerified &&
         wasteRequest.quoteRespondedAt
     ) {
         return {

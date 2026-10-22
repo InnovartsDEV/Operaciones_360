@@ -3,25 +3,23 @@ import { useQuery } from '@tanstack/react-query';
 import type { WasteRequestDocument, WasteRequestDraftCreated } from '@repo/shared';
 
 export function useWasteRequestDraft(
-    documentNumber: string,
+    subjectKey: string,
     enabled: boolean,
-    onCreateDraft: (documentNumber: string) => Promise<WasteRequestDraftCreated>,
+    onCreateDraft: () => Promise<WasteRequestDraftCreated>,
     onUploadDraftDocument: (
         draftId: string,
         documentKind: string,
         file: File,
-        token: string,
     ) => Promise<WasteRequestDocument>,
 ) {
-    const trimmed = documentNumber.trim();
     const [uploadsByDraft, setUploadsByDraft] = useState<
         Record<string, Record<string, WasteRequestDocument>>
     >({});
 
     const query = useQuery({
-        queryKey: ['waste-request-draft', trimmed],
-        queryFn: () => onCreateDraft(trimmed),
-        enabled: enabled && trimmed.length > 0,
+        queryKey: ['waste-request-draft', subjectKey],
+        queryFn: () => onCreateDraft(),
+        enabled: enabled && subjectKey.length > 0,
         staleTime: Infinity,
         gcTime: Infinity,
         refetchOnWindowFocus: false,
@@ -34,12 +32,7 @@ export function useWasteRequestDraft(
     const upload = useCallback(
         async (documentKind: string, file: File) => {
             if (!draft) throw new Error('Borrador no listo.');
-            const doc = await onUploadDraftDocument(
-                draft.id,
-                documentKind,
-                file,
-                draft.token,
-            );
+            const doc = await onUploadDraftDocument(draft.id, documentKind, file);
             setUploadsByDraft((prev) => ({
                 ...prev,
                 [draft.id]: { ...(prev[draft.id] ?? {}), [documentKind]: doc },

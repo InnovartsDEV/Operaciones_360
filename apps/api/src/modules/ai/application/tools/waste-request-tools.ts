@@ -282,7 +282,7 @@ export class WasteRequestTools implements AiToolCollection {
     {
       name: 'crear_solicitud',
       description:
-        'Crea una solicitud interna de recolección de residuos para un cliente YA existente en Siesa. Requiere el permiso wasteRequest:create. Usa listar_catalogos_solicitud para resolver los ids de tipo de documento y unidad de medida, y buscar_tipos_residuo para el tipo de residuo, antes de llamarla. No sirve para clientes nuevos ni cuando hay que adjuntar RUT: esos casos exigen el flujo de borrador con documentos desde la pantalla de solicitudes. Confirma todos los datos con el usuario antes de crearla.',
+        'Crea una solicitud interna de recolección de residuos para un cliente registrado y verificado en Siesa (resuelve su id con las herramientas de clientes). Requiere el permiso wasteRequest:create. Usa listar_catalogos_solicitud para resolver los ids de tipo de documento y unidad de medida, y buscar_tipos_residuo para el tipo de residuo, antes de llamarla. No sirve para clientes no verificados en Siesa ni cuando hay que adjuntar RUT: esos casos exigen el flujo de borrador con documentos desde la pantalla de solicitudes. Confirma todos los datos con el usuario antes de crearla.',
       parameters: {
         type: 'object',
         properties: {
@@ -291,11 +291,10 @@ export class WasteRequestTools implements AiToolCollection {
             description:
               'Id del parámetro de tipo de documento del solicitante',
           },
-          numeroDocumento: {
+          clienteId: {
             type: 'string',
-            description: 'Número de documento del solicitante',
+            description: 'Id del cliente al que pertenece la solicitud',
           },
-          nombre: { type: 'string', description: 'Nombre del solicitante' },
           email: { type: 'string', description: 'Correo del solicitante' },
           telefono: { type: 'string', description: 'Teléfono del solicitante' },
           residuos: {
@@ -395,8 +394,7 @@ export class WasteRequestTools implements AiToolCollection {
         },
         required: [
           'tipoDocumentoId',
-          'numeroDocumento',
-          'nombre',
+          'clienteId',
           'email',
           'telefono',
           'residuos',
@@ -407,8 +405,7 @@ export class WasteRequestTools implements AiToolCollection {
       execute: async (
         args: {
           tipoDocumentoId: string;
-          numeroDocumento: string;
-          nombre: string;
+          clienteId: string;
           email: string;
           telefono: string;
           residuos: {
@@ -446,11 +443,12 @@ export class WasteRequestTools implements AiToolCollection {
         return this.wasteRequestsService.create(
           ctx.organizationId,
           'INTERNAL',
+          args.clienteId,
           {
             requesterDocumentTypeId: args.tipoDocumentoId,
-            requesterDocumentNumber: args.numeroDocumento,
+            requesterDocumentNumber: '-',
             requesterRut: null,
-            requesterName: args.nombre,
+            requesterName: '-',
             requesterEmail: args.email,
             requesterPhone: args.telefono,
             isPublicUtility: false,

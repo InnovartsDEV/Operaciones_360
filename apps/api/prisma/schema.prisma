@@ -51,6 +51,7 @@ model User {
 
   clientPortalAccounts ClientPortalAccount[]
   drivers              Drivers[]
+  wasteRequestDrafts   WasteRequestDraft[]
 
   preference UserPreference?
 
@@ -435,6 +436,7 @@ model Client {
   validationType            Int      @default(1) @map("validation_type")
   isHospital                Boolean  @default(false) @map("is_hospital")
   creditStatus              String   @default("AL_DIA") @map("credit_status")
+  siesaVerified             Boolean  @default(false) @map("siesa_verified")
 
   creditStudyStatus ClientCreditStudyStatus? @map("credit_study_status")
   creditLimit       Decimal?                 @map("credit_limit") @db.Decimal
@@ -452,6 +454,7 @@ model Client {
   wasteRequests        WasteRequest[]
   clientPortalAccounts ClientPortalAccount[]
   tariffs              ClientTariff[]
+  wasteRequestDrafts   WasteRequestDraft[]
   tarifasResiduo       ClienteTarifaResiduo[]
   tarifasVehiculo      ClienteTarifaVehiculo[]
   emailLogs            EmailLog[]
@@ -582,7 +585,7 @@ model RolePermissionOverride {
  */
 
 enum WasteRequestChannel {
-  PUBLIC
+  PORTAL
   INTERNAL
 }
 
@@ -650,8 +653,8 @@ model WasteRequest {
   paymentTerms           WasteRequestPaymentTerms @default(CONTADO) @map("payment_terms")
   creditStudyAuthorized  Boolean                  @default(false) @map("credit_study_authorized")
 
-  clientId String? @map("client_id") @db.Uuid
-  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId String @map("client_id") @db.Uuid
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
 
   carteraHasOverdue      Boolean?  @map("cartera_has_overdue")
   carteraCheckFailed     Boolean?  @map("cartera_check_failed")
@@ -666,9 +669,7 @@ model WasteRequest {
   quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
   quoteObservations String?  @map("quote_observations") @db.Text
 
-  quoteToken          String?   @unique @map("quote_token")
-  quoteTokenExpiresAt DateTime? @map("quote_token_expires_at")
-  quoteRespondedAt    DateTime? @map("quote_responded_at")
+  quoteRespondedAt DateTime? @map("quote_responded_at")
 
   scheduledVehicleId       String?           @map("scheduled_vehicle_id") @db.Uuid
   scheduledVehicle         Vehicle?          @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
@@ -741,8 +742,10 @@ model WasteRequestDraft {
   id             String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String              @map("organization_id")
   channel        WasteRequestChannel
-  documentNumber String              @map("document_number")
-  token          String              @unique
+  clientId       String              @map("client_id") @db.Uuid
+  client         Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId         String              @map("user_id") @db.Uuid
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt      DateTime            @map("expires_at")
   consumedAt     DateTime?           @map("consumed_at")
   createdAt      DateTime            @default(now()) @map("created_at")
@@ -751,6 +754,7 @@ model WasteRequestDraft {
   documents WasteRequestDocument[]
 
   @@index([organizationId])
+  @@index([userId])
   @@index([expiresAt])
   @@map("waste_request_drafts")
 }
@@ -776,13 +780,12 @@ model WasteRequestDocument {
 }
 
 model WasteRequestNotificationSettings {
-  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId    String   @unique @map("organization_id")
-  commercialEmails  String[] @default([]) @map("commercial_emails")
-  accountingEmails  String[] @default([]) @map("accounting_emails")
-  quoteTokenTtlDays Int      @default(15) @map("quote_token_ttl_days")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId   String   @unique @map("organization_id")
+  commercialEmails String[] @default([]) @map("commercial_emails")
+  accountingEmails String[] @default([]) @map("accounting_emails")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("waste_request_notification_settings")
 }

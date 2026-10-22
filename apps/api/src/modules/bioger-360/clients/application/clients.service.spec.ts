@@ -42,6 +42,7 @@ function buildClient(overrides: Partial<Client> & { id: string }): Client {
     validationType: 0,
     isHospital: false,
     creditStatus: 'AL_DIA',
+    siesaVerified: true,
     creditStudyStatus: null,
     creditLimit: null,
     creditStudyReason: null,
@@ -62,9 +63,9 @@ describe('ClientsService', () => {
   let service: ClientsService;
 
   const basicInfo: ClientBasicInfo[] = [
-    { id: 'c1', code: 'C1', isActive: true },
-    { id: 'c2', code: 'C2', isActive: true },
-    { id: 'c3', code: 'C3', isActive: false },
+    { id: 'c1', code: 'C1', isActive: true, siesaVerified: true },
+    { id: 'c2', code: 'C2', isActive: true, siesaVerified: true },
+    { id: 'c3', code: 'C3', isActive: false, siesaVerified: false },
   ];
 
   beforeEach(() => {

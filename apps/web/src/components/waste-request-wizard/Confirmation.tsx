@@ -13,7 +13,7 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
     const blocked = wasteRequest.status === 'BLOQUEADA';
     const retained = blocked && wasteRequest.carteraHasOverdue === true;
-    const pendingValidation = blocked && wasteRequest.clientId === null;
+    const pendingValidation = blocked && !wasteRequest.clientSiesaVerified;
 
     return (
         <motion.div

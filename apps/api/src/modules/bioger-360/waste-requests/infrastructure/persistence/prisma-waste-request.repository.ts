@@ -23,6 +23,7 @@ import {
 const FOLIO_CREATE_RETRIES = 3;
 
 const wasteRequestInclude = {
+  client: { select: { siesaVerified: true } },
   assignedMember: {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
@@ -40,6 +41,7 @@ type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
 };
 
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
+  client?: { siesaVerified: boolean } | null;
   items?: PrismaWasteRequestItemWithTreatment[];
   assignedMember?: {
     id: string;
@@ -82,8 +84,10 @@ function toWasteRequest(row: PrismaWasteRequestWithItems): WasteRequest {
         ? Math.round(row.tripsCount * ratesSum * 100) / 100
         : null;
   }
+  const { client, ...rest } = row;
   return {
-    ...row,
+    ...rest,
+    clientSiesaVerified: client?.siesaVerified ?? true,
     items,
     assignedMember: row.assignedMember ?? null,
     vehicleTariffValue: decimalOrNull(row.vehicleTariffValue),
@@ -216,14 +220,14 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : query.status === 'PENDIENTE_VALIDACION_CREACION'
             ? {
                 status: 'BLOQUEADA' as const,
-                clientId: null,
+                client: { siesaVerified: false },
                 carteraCheckFailed: { not: true },
               }
             : query.status === 'BLOQUEADA'
               ? {
                   status: 'BLOQUEADA' as const,
                   OR: [
-                    { clientId: { not: null } },
+                    { client: { siesaVerified: true } },
                     { carteraCheckFailed: true },
                   ],
                 }
@@ -266,9 +270,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ? { items: { some: { wasteTypeId: query.wasteTypeId } } }
         : {}),
       ...(query.clientStatus === 'NEW'
-        ? { clientId: null }
+        ? { client: { siesaVerified: false } }
         : query.clientStatus === 'EXISTING'
-          ? { clientId: { not: null } }
+          ? { client: { siesaVerified: true } }
           : {}),
       ...(query.assignedMemberId
         ? { assignedMemberId: query.assignedMemberId }
@@ -368,7 +372,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         statusReason: data.statusReason,
         statusChangedAt: data.statusChangedAt,
         statusChangedBy: data.statusChangedBy,
-        ...(data.clientId !== undefined ? { clientId: data.clientId } : {}),
         ...(data.carteraHasOverdue !== undefined
           ? { carteraHasOverdue: data.carteraHasOverdue }
           : {}),
@@ -392,12 +395,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
         ...(data.quoteObservations !== undefined
           ? { quoteObservations: data.quoteObservations }
-          : {}),
-        ...(data.quoteToken !== undefined
-          ? { quoteToken: data.quoteToken }
-          : {}),
-        ...(data.quoteTokenExpiresAt !== undefined
-          ? { quoteTokenExpiresAt: data.quoteTokenExpiresAt }
           : {}),
         ...(data.quoteRespondedAt !== undefined
           ? { quoteRespondedAt: data.quoteRespondedAt }

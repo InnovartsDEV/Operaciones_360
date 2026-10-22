@@ -151,10 +151,10 @@ export class WasteRequestDocumentsService {
   async uploadForDraft(
     draftId: string,
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
+    channel: 'PORTAL' | 'INTERNAL',
     documentKind: string | undefined,
     file: Express.Multer.File | undefined,
-    token?: string | null,
+    userId: string,
   ) {
     if (!file) {
       throw new BadRequestException('Debe adjuntar un archivo.');
@@ -169,7 +169,7 @@ export class WasteRequestDocumentsService {
           draftId,
           organizationId,
           channel,
-          token,
+          userId,
         ),
         this.catalogsService.forOrganization(organizationId),
       ]);

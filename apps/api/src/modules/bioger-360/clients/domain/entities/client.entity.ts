@@ -30,6 +30,7 @@ export interface Client {
   validationType: number;
   isHospital: boolean;
   creditStatus: string;
+  siesaVerified: boolean;
   creditStudyStatus: ClientCreditStudyStatus | null;
   creditLimit: number | null;
   creditStudyReason: string | null;

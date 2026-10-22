@@ -229,16 +229,8 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
         es: 'Debes cargar el archivo del RUT para continuar.',
     },
     {
-        test: /^Este enlace ha expirado\.?$/i,
-        es: 'Este enlace ha expirado. Solicita uno nuevo a la empresa.',
-    },
-    {
         test: /^Ya se registró una respuesta para esta cotización\.?$/i,
         es: 'Ya se registró una respuesta para esta cotización.',
-    },
-    {
-        test: /^El correo no coincide con el registrado en la solicitud\.?$/i,
-        es: 'El correo no coincide con el que registraste en la solicitud.',
     },
     {
         test: /^Solo se puede responder a una solicitud cotizada\.?$/i,
@@ -246,7 +238,7 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
     },
     {
         test: /^Cliente nuevo:/i,
-        es: 'Cliente no registrado. Usa el flujo de borrador y adjunta los documentos obligatorios.',
+        es: 'El cliente no está verificado en SIESA. Adjunta los documentos obligatorios para continuar.',
     },
     {
         test: /^Faltan documentos obligatorios:/i,

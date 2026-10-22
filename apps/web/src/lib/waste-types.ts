@@ -8,8 +8,10 @@ export const wasteTypesQueryKey = ['waste-types'] as const;
 
 export const WASTE_TYPE_SEARCH_PAGE_SIZE = 30;
 
-export function wasteTypesPath(orgSlug?: string): string {
-    return orgSlug ? `/api/public/waste-requests/${encodeURIComponent(orgSlug)}/waste-types` : '/api/waste-types';
+export function wasteTypesPath(portalOrganizationId?: string): string {
+    return portalOrganizationId
+        ? `/api/client-portal/organizations/${encodeURIComponent(portalOrganizationId)}/waste-types`
+        : '/api/waste-types';
 }
 
 export function wasteTypesPageQuery({
@@ -46,17 +48,17 @@ export function useWasteTypeSearch({
     active = true,
     pageSize = WASTE_TYPE_SEARCH_PAGE_SIZE,
     enabled = true,
-    orgSlug,
+    portalOrganizationId,
 }: {
     search: string;
     active?: boolean;
     pageSize?: number;
     enabled?: boolean;
-    orgSlug?: string;
+    portalOrganizationId?: string;
 }) {
     const term = search.trim();
     const query = useInfiniteQuery({
-        queryKey: [...wasteTypesQueryKey, 'search', orgSlug ?? 'internal', term, active, pageSize],
+        queryKey: [...wasteTypesQueryKey, 'search', portalOrganizationId ?? 'internal', term, active, pageSize],
         queryFn: ({ pageParam }) => {
             const params = new URLSearchParams({
                 sort: 'name',
@@ -65,7 +67,7 @@ export function useWasteTypeSearch({
                 active: String(active),
             });
             if (term) params.set('search', term);
-            return apiClient.get<WasteTypePage>(`${wasteTypesPath(orgSlug)}?${params.toString()}`);
+            return apiClient.get<WasteTypePage>(`${wasteTypesPath(portalOrganizationId)}?${params.toString()}`);
         },
         initialPageParam: 0,
         getNextPageParam: (lastPage, pages) => {
@@ -98,14 +100,14 @@ function chunk<T>(values: T[], size: number): T[][] {
     return chunks;
 }
 
-export function useWasteTypesByIds(ids: readonly (string | null | undefined)[], orgSlug?: string) {
+export function useWasteTypesByIds(ids: readonly (string | null | undefined)[], portalOrganizationId?: string) {
     const unique = [...new Set(ids.filter((id): id is string => !!id))].sort();
     const query = useQuery({
-        queryKey: [...wasteTypesQueryKey, 'by-ids', orgSlug ?? 'internal', unique.join(',')],
+        queryKey: [...wasteTypesQueryKey, 'by-ids', portalOrganizationId ?? 'internal', unique.join(',')],
         queryFn: async () => {
             const pages = await Promise.all(
                 chunk(unique, PARAMETER_LIST_MAX_LIMIT).map((group) =>
-                    apiClient.get<WasteType[]>(`${wasteTypesPath(orgSlug)}?ids=${group.join(',')}`),
+                    apiClient.get<WasteType[]>(`${wasteTypesPath(portalOrganizationId)}?ids=${group.join(',')}`),
                 ),
             );
             return pages.flat();
