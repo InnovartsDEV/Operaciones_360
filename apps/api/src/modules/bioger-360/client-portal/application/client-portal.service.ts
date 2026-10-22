@@ -32,7 +32,35 @@ export class ClientPortalService {
 
   async listMyRequests(userId: string) {
     const accounts = await this.myAccounts(userId);
-    return this.wasteRequestsService.findAllForClientPortal(accounts);
+    const requests =
+      await this.wasteRequestsService.findAllForClientPortal(accounts);
+    if (requests.length === 0) return requests;
+
+    const parameterIds = new Set(
+      requests.map((request) => request.requesterDocumentTypeId),
+    );
+
+    const parameters = await this.prisma.parameter.findMany({
+      where: { id: { in: [...parameterIds] } },
+      select: { id: true, name: true, code: true },
+    });
+    const parametersById = new Map(
+      parameters.map((parameter) => [parameter.id, parameter]),
+    );
+
+    return requests.map((request) => {
+      const documentType = parametersById.get(request.requesterDocumentTypeId);
+      return {
+        ...request,
+        requesterDocumentType: documentType
+          ? {
+              id: documentType.id,
+              name: documentType.name,
+              code: documentType.code,
+            }
+          : null,
+      };
+    });
   }
 
   async myOrganizations(userId: string) {

@@ -356,7 +356,7 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 message: 'Selecciona el tipo de recurso (público, privado o ambos).',
             });
         }
-        if (!data.wasteGeneratorName?.trim()) {
+        if (data.isWasteGenerator && !data.wasteGeneratorName?.trim()) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ['wasteGeneratorName'],

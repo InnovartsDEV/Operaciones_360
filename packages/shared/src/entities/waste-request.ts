@@ -57,6 +57,7 @@ export type WasteRequest = {
     channel: WasteRequestChannel;
     status: WasteRequestStatus;
     requesterDocumentTypeId: string;
+    requesterDocumentType?: { id: string; name: string; code: string } | null;
     requesterDocumentNumber: string;
     requesterRut: string | null;
     requesterName: string;

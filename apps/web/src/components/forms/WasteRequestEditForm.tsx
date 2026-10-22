@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -160,6 +160,16 @@ export function WasteRequestEditForm({
 
   const documentNumber = form.requesterDocumentNumber;
 
+  const loadWasteTypeCatalog = useCallback(
+    (wasteTypeId: string) =>
+      apiClient.get<WasteTypeCatalog>(
+        `/api/waste-requests/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
+          wasteTypeId,
+        )}&documentNumber=${encodeURIComponent(documentNumber)}`,
+      ),
+    [documentNumber],
+  );
+
   const requestedWasteTypeIds = useMemo(
     () =>
       EDIT_STEP_IDS[stepIndex] === "wasteDetail" && !!documentNumber
@@ -171,12 +181,7 @@ export function WasteRequestEditForm({
   const catalogQueries = useQueries({
     queries: requestedWasteTypeIds.map((wasteTypeId) => ({
       queryKey: ["waste-type-catalog", documentNumber, wasteTypeId],
-      queryFn: () =>
-        apiClient.get<WasteTypeCatalog>(
-          `/api/waste-requests/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
-            wasteTypeId,
-          )}&documentNumber=${encodeURIComponent(documentNumber)}`,
-        ),
+      queryFn: () => loadWasteTypeCatalog(wasteTypeId),
       staleTime: 60_000,
     })),
   });
@@ -372,6 +377,10 @@ export function WasteRequestEditForm({
             vehicleTariffs={vehicleTariffsQuery.data ?? []}
             catalogsByWasteType={catalogsByWasteType}
             isCatalogLoading={catalogQueries.some((q) => q.isPending)}
+            catalogSource={{
+              subjectKey: documentNumber,
+              load: loadWasteTypeCatalog,
+            }}
           />
         )}
         {stepId === "authorizations" && (

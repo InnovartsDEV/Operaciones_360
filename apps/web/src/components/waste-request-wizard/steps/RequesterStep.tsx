@@ -59,7 +59,7 @@ export const RequesterStep = memo(function RequesterStep({
     return (
         <div className="flex flex-col gap-6">
             <WizardSection title="Documentación">
-                <div className="grid items-start gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
                     <div className="grid gap-2">
                         <Label htmlFor="wrw-document-type">Tipo de documento</Label>
                         <Select
@@ -105,7 +105,7 @@ export const RequesterStep = memo(function RequesterStep({
                         </FieldHint>
                     </div>
                     {showRut && (
-                        <div className="grid gap-2 sm:col-span-2">
+                        <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
                             <Label htmlFor="wrw-rut">RUT (número)</Label>
                             <Input
                                 id="wrw-rut"
@@ -138,8 +138,8 @@ export const RequesterStep = memo(function RequesterStep({
             )}
 
             <WizardSection title="Datos del solicitante">
-                <div className="grid items-start gap-4 sm:grid-cols-2">
-                    <div className="grid gap-2 sm:col-span-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
                         <Label htmlFor="wrw-name">Razón social / Nombre</Label>
                         <Input
                             id="wrw-name"
@@ -289,42 +289,56 @@ export const RequesterStep = memo(function RequesterStep({
             </WizardSection>
 
             <WizardSection title="Generador de residuos">
-                <label
-                    htmlFor="wrw-waste-generator"
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
-                >
-                    <Checkbox
-                        id="wrw-waste-generator"
-                        checked={form.isWasteGenerator}
-                        onCheckedChange={(checked) =>
-                            setForm({
-                                ...form,
-                                isWasteGenerator: checked === true,
-                            })
-                        }
-                    />
-                    <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium text-foreground">
-                            Generador de residuos
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                            Marca si el solicitante es generador directo de residuos.
-                        </span>
-                    </div>
-                </label>
-                <div className="grid gap-2 pl-8">
-                    <Label htmlFor="wrw-waste-generator-name">Nombre del generador de residuos</Label>
-                    <Input
-                        id="wrw-waste-generator-name"
-                        required
-                        placeholder="Nombre o razón social del generador"
-                        value={form.wasteGeneratorName ?? ''}
-                        onChange={(e) => setForm({ ...form, wasteGeneratorName: e.target.value || null })}
-                    />
-                    <FieldHint>
-                        Si el generador de residuos es el mismo solicitante, ingrese nuevamente el nombre de su
-                        empresa.
-                    </FieldHint>
+                <div className="flex flex-col overflow-hidden rounded-lg border border-border">
+                    <label
+                        htmlFor="wrw-waste-generator"
+                        className="flex flex-1 cursor-pointer items-center gap-3 p-3 transition-colors hover:bg-muted/40"
+                    >
+                        <Checkbox
+                            id="wrw-waste-generator"
+                            checked={form.isWasteGenerator}
+                            onCheckedChange={(checked) =>
+                                setForm({
+                                    ...form,
+                                    isWasteGenerator: checked === true,
+                                    wasteGeneratorName:
+                                        checked === true ? form.wasteGeneratorName : null,
+                                })
+                            }
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                                Generador de residuos
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Marca si el solicitante es generador directo de residuos.
+                            </span>
+                        </div>
+                    </label>
+                    {form.isWasteGenerator && (
+                        <div className="grid flex-1 content-start gap-2 p-3">
+                            <Label htmlFor="wrw-waste-generator-name">
+                                Nombre del generador de residuos
+                            </Label>
+                            <Input
+                                id="wrw-waste-generator-name"
+                                required
+                                placeholder="Nombre o razón social del generador"
+                                value={form.wasteGeneratorName ?? ''}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        wasteGeneratorName: e.target.value || null,
+                                    })
+                                }
+                                className='lg:max-w-sm'
+                            />
+                            <FieldHint>
+                                Si el generador de residuos es el mismo solicitante, ingrese nuevamente el
+                                nombre de su empresa.
+                            </FieldHint>
+                        </div>
+                    )}
                 </div>
             </WizardSection>
 

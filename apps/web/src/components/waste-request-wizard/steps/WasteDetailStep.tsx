@@ -1,4 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   COLOMBIA_DEPARTMENTS,
   convertQuantity,
@@ -8,7 +9,7 @@ import {
   type WasteType,
   type WasteTypeCatalog,
 } from "@repo/shared";
-import { LandPlot, Loader2, Plus, Trash2, Truck } from "lucide-react";
+import { LandPlot, Loader2, Pencil, Plus, Trash2, Truck } from "lucide-react";
 import { Input } from "../../ui/input";
 import { DatePicker } from "../../ui/date-picker";
 import { Label } from "../../ui/label";
@@ -30,12 +31,20 @@ import {
   TableHead,
   TableCell,
 } from "../../ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../ui/dialog";
 import { cn } from "../../../lib/utils";
-import type { StepProps } from "../types";
+import type { StepProps, WasteRequestFormItem } from "../types";
 import type { PickupLocationGuess } from "../PickupLocationMap";
 import { WizardSection } from "../WizardSection";
 import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
-import { RowActions } from "../../row-actions";
+import { RowActions, type RowAction } from "../../row-actions";
 import { WasteTypeSelect } from "../../WasteTypeSelect";
 import { useWasteTypesByIds } from "../../../lib/waste-types";
 
@@ -92,6 +101,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   isCatalogLoading,
   showPricing = true,
   wasteTypePortalOrgId,
+  catalogSource,
 }: StepProps & {
   tariffs: SelectableTarifaResiduo[];
   vehicleTariffs: SelectableTarifaVehiculo[];
@@ -99,6 +109,10 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   isCatalogLoading: boolean;
   showPricing?: boolean;
   wasteTypePortalOrgId?: string;
+  catalogSource?: {
+    subjectKey: string;
+    load: (wasteTypeId: string) => Promise<WasteTypeCatalog>;
+  };
 }) {
   const pickupCities = useMemo(
     () => getCitiesByDepartment(form.pickupDepartment),
@@ -114,6 +128,30 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   );
   const wasteTypeOf = (id: string): WasteType | undefined =>
     pickedWasteTypes[id] ?? resolvedWasteTypes.byId.get(id);
+
+  const [editor, setEditor] = useState<{
+    index: number | null;
+    item: WasteRequestFormItem;
+  } | null>(null);
+
+  const editorWasteTypeId = editor?.item.wasteTypeId ?? "";
+  const cachedEditorCatalog = editorWasteTypeId
+    ? (catalogsByWasteType[editorWasteTypeId] ?? null)
+    : null;
+  const editorCatalogQuery = useQuery({
+    queryKey: [
+      "waste-type-catalog",
+      catalogSource?.subjectKey ?? "",
+      editorWasteTypeId,
+    ],
+    queryFn: () => catalogSource!.load(editorWasteTypeId),
+    enabled: !!catalogSource && !!editorWasteTypeId && !cachedEditorCatalog,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const editorCatalog = cachedEditorCatalog ?? editorCatalogQuery.data ?? null;
+  const isEditorCatalogLoading =
+    !!editorWasteTypeId && !editorCatalog && editorCatalogQuery.isFetching;
 
   const handlePickupLocationChange = useCallback(
     ({ lat, lng }: { lat: number; lng: number }) =>
@@ -151,30 +189,45 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   const isMeasurementUnitLocked = (wasteTypeId: string) =>
     wasteTypeOf(wasteTypeId)?.lockMeasurementUnit === true;
 
-  const setItem = (index: number, patch: Record<string, unknown>) =>
-    setForm((prev) => ({
-      ...prev,
-      items: prev.items.map((item, i) =>
-        i === index ? { ...item, ...patch } : item,
-      ),
-    }));
+  const openEditor = (index: number | null) =>
+    setEditor({
+      index,
+      item:
+        index == null
+          ? {
+              wasteTypeId: "",
+              approximateQuantity: 0,
+              measurementUnitId: "",
+              tarifaResiduoId: null,
+              treatmentId: null,
+              disposalSiteId: null,
+            }
+          : form.items[index],
+    });
 
-  const addItem = () =>
+  const updateEditor = (patch: Partial<WasteRequestFormItem>) =>
+    setEditor((prev) =>
+      prev ? { ...prev, item: { ...prev.item, ...patch } } : prev,
+    );
+
+  const editorComplete =
+    !!editor &&
+    !!editor.item.wasteTypeId &&
+    !!editor.item.measurementUnitId &&
+    Number(editor.item.approximateQuantity) > 0;
+
+  const saveEditor = () => {
+    if (!editor || !editorComplete) return;
+    const { index, item } = editor;
     setForm((prev) => ({
       ...prev,
-      items: [
-        ...prev.items,
-        {
-          wasteTypeId: "",
-          approximateQuantity: 0,
-          measurementUnitId: "",
-          tarifaResiduoId: null,
-          treatmentId: null,
-          disposalSiteId: null,
-          manualTrips: null,
-        },
-      ],
+      items:
+        index == null
+          ? [...prev.items, item]
+          : prev.items.map((current, i) => (i === index ? item : current)),
     }));
+    setEditor(null);
+  };
 
   const removeItem = (index: number) =>
     setForm((prev) => ({
@@ -278,8 +331,21 @@ export const WasteDetailStep = memo(function WasteDetailStep({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <WizardSection title="Residuos a recolectar">
-        <div className="overflow-x-auto rounded-lg border border-border">
+      <WizardSection
+        title="Residuos a recolectar"
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => openEditor(null)}
+          >
+            <Plus className="size-4" />
+            Agregar residuo
+          </Button>
+        }
+      >
+        <div className="overflow-hidden rounded-lg border border-border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -293,209 +359,116 @@ export const WasteDetailStep = memo(function WasteDetailStep({
               </TableRow>
             </TableHeader>
             <TableBody>
+              {form.items.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={showPricing ? 5 : 4}
+                    className="py-8 text-center text-sm text-muted-foreground"
+                  >
+                    Aún no has agregado residuos a recolectar.
+                  </TableCell>
+                </TableRow>
+              )}
               {form.items.map((item, index) => {
                 const catalog = item.wasteTypeId
                   ? (catalogsByWasteType[item.wasteTypeId] ?? null)
                   : null;
-                const treatmentTariffs = offeredTariffs(
-                  catalog,
-                  item.wasteTypeId,
-                  item.treatmentId,
+                const wasteType = wasteTypeOf(item.wasteTypeId);
+                const unit = catalogs.measurementUnit.find(
+                  (u) => u.id === item.measurementUnitId,
                 );
+                const treatment = catalog?.treatments.find(
+                  (t) => t.id === item.treatmentId,
+                );
+                const itemTariff = resolveItemTariff(item);
+                const actions: RowAction[] = [
+                  {
+                    label: "Editar",
+                    icon: Pencil,
+                    onSelect: () => openEditor(index),
+                  },
+                ];
+                if (form.items.length > 1) {
+                  actions.push({
+                    label: "Quitar",
+                    icon: Trash2,
+                    destructive: true,
+                    separatorBefore: true,
+                    onSelect: () => removeItem(index),
+                  });
+                }
                 return (
                   <TableRow key={index}>
                     <TableCell className="align-top">
-                      {form.items.length > 1 && (
-                        <RowActions
-                          label="Acciones del residuo"
-                          items={[
-                            {
-                              label: 'Quitar',
-                              icon: Trash2,
-                              destructive: true,
-                              onSelect: () => removeItem(index),
-                            },
-                          ]}
-                        />
-                      )}
+                      <RowActions label="Acciones del residuo" items={actions} />
                     </TableCell>
                     <TableCell className="align-top">
-                      <WasteTypeSelect
-                        id={`wrw-waste-type-${index}`}
-                        portalOrganizationId={wasteTypePortalOrgId}
-                        value={item.wasteTypeId}
-                        placeholder="Selecciona"
-                        searchPlaceholder="Buscar tipo de residuo…"
-                        aria-label="Tipo de residuo"
-                        onChange={(value, picked) => {
-                          if (value === item.wasteTypeId) return;
-                          if (picked) {
-                            setPickedWasteTypes((prev) => ({
-                              ...prev,
-                              [picked.id]: picked,
-                            }));
-                          }
-                          const defaultUnit = picked?.defaultMeasurementUnitId;
-                          setItem(index, {
-                            wasteTypeId: value,
-                            treatmentId: null,
-                            tarifaResiduoId: null,
-                            disposalSiteId: null,
-                            ...(typeof defaultUnit === "string" && defaultUnit
-                              ? { measurementUnitId: defaultUnit }
-                              : {}),
-                          });
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <div className="flex gap-1.5">
-                        <Input
-                          id={`wrw-quantity-${index}`}
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          required
-                          value={item.approximateQuantity || ""}
-                          onChange={(e) =>
-                            setItem(index, {
-                              approximateQuantity: Number(e.target.value),
-                            })
-                          }
-                          className="w-28"
-                          placeholder="0"
-                        />
-                        <Select
-                          value={item.measurementUnitId || undefined}
-                          onValueChange={(value) =>
-                            setItem(index, { measurementUnitId: value })
-                          }
-                          disabled={isMeasurementUnitLocked(item.wasteTypeId)}
-                        >
-                          <SelectTrigger
-                            id={`wrw-measurement-unit-${index}`}
-                            aria-label="Unidad de medida"
-                            className="w-20 shrink-0"
-                          >
-                            <SelectValue placeholder="Unidad" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {catalogs.measurementUnit.map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-foreground">
+                          {wasteType?.name ??
+                            (item.wasteTypeId
+                              ? "Cargando…"
+                              : "Sin especificar")}
+                        </span>
+                        {wasteType?.code && (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {wasteType.code}
+                          </span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="align-top">
-                      {item.wasteTypeId && isCatalogLoading ? (
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Loader2 className="size-3 animate-spin" />
-                          Cargando…
-                        </div>
-                      ) : item.wasteTypeId &&
-                        catalog &&
-                        catalog.treatments.length === 0 &&
-                        !item.treatmentId ? (
-                        <p className="text-xs text-muted-foreground">
-                          Sin tratamientos — un asesor te contactará.
-                        </p>
-                      ) : (
-                        <Select
-                          value={item.treatmentId ?? "__none__"}
-                          onValueChange={(value) => {
-                            const treatmentId =
-                              value === "__none__" ? null : value;
-                            setItem(index, {
-                              treatmentId,
-                              tarifaResiduoId: null,
-                              disposalSiteId: resolveItemDisposalSiteId(
-                                catalog,
-                                treatmentId,
-                              ),
-                            });
-                          }}
-                          disabled={!item.wasteTypeId || isCatalogLoading}
-                        >
-                          <SelectTrigger
-                            id={`wrw-treatment-${index}`}
-                            className="w-full"
-                          >
-                            <SelectValue placeholder="Selecciona" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__none__">
-                              Sin especificar
-                            </SelectItem>
-                            {item.treatmentId &&
-                              catalog &&
-                              !catalog.treatments.some(
-                                (t) => t.id === item.treatmentId,
-                              ) && (
-                                <SelectItem value={item.treatmentId}>
-                                  {item.treatment?.name
-                                    ? `${item.treatment.name} (inactivo)`
-                                    : "Tratamiento anterior (inactivo)"}
-                                </SelectItem>
-                              )}
-                            {catalog?.treatments.map((t) => (
-                              <SelectItem key={t.id} value={t.id}>
-                                {t.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                      {item.treatmentId && catalog && (
-                        <div className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
-                          <LandPlot className="size-3 shrink-0" />
-                          <span className="truncate">
-                            {catalog.treatments.find(
-                              (t) => t.id === item.treatmentId,
-                            )?.disposalSite?.name ?? "Sin celda configurada"}
+                      <div className="flex flex-col">
+                        <span className="text-sm text-foreground">
+                          {item.approximateQuantity
+                            ? Number(item.approximateQuantity)
+                            : "—"}
+                        </span>
+                        {unit && (
+                          <span className="text-xs text-muted-foreground">
+                            {unit.name}
                           </span>
-                        </div>
-                      )}
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <div className="flex flex-col">
+                        <span className="text-sm text-foreground">
+                          {item.treatmentId
+                            ? (treatment?.name ??
+                              item.treatment?.name ??
+                              "Tratamiento seleccionado")
+                            : catalog || !isCatalogLoading
+                              ? "Sin especificar"
+                              : "Cargando…"}
+                        </span>
+                        {item.treatmentId && catalog && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <LandPlot className="size-3 shrink-0" />
+                            <span className="truncate">
+                              {treatment?.disposalSite?.name ??
+                                "Sin celda configurada"}
+                            </span>
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                     {showPricing && (
                       <TableCell className="align-top">
-                        {!item.wasteTypeId ? (
-                          <p className="text-xs text-muted-foreground">
-                            Selecciona un residuo
-                          </p>
-                        ) : !item.treatmentId ? (
-                          <p className="text-xs text-muted-foreground">
-                            Selecciona un tratamiento
-                          </p>
-                        ) : treatmentTariffs.length === 0 ? (
-                          <p className="text-xs text-muted-foreground">
-                            Sin tarifas — un asesor te contactará.
-                          </p>
+                        {itemTariff ? (
+                          <div className="flex flex-col">
+                            <span className="text-sm text-foreground">
+                              {itemTariff.name}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {currencyFormatter.format(itemTariff.value)}
+                              {itemTariff.isNegotiated ? " · Negociada" : ""}
+                            </span>
+                          </div>
                         ) : (
-                          <Select
-                            value={item.tarifaResiduoId ?? undefined}
-                            onValueChange={(value) =>
-                              setItem(index, { tarifaResiduoId: value })
-                            }
-                          >
-                            <SelectTrigger
-                              id={`wrw-tariff-${index}`}
-                              className="w-full"
-                            >
-                              <SelectValue placeholder="Selecciona" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {treatmentTariffs.map((tariff) => (
-                                <SelectItem key={tariff.id} value={tariff.id}>
-                                  {tariff.name} —{" "}
-                                  {currencyFormatter.format(tariff.value)}
-                                  {tariff.isNegotiated ? " · Negociada" : ""}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <span className="text-xs text-muted-foreground">
+                            Sin tarifa
+                          </span>
                         )}
                       </TableCell>
                     )}
@@ -504,13 +477,6 @@ export const WasteDetailStep = memo(function WasteDetailStep({
               })}
             </TableBody>
           </Table>
-        </div>
-
-        <div>
-          <Button type="button" variant="outline" onClick={addItem}>
-            <Plus className="size-4" />
-            Agregar otro residuo
-          </Button>
         </div>
 
         {showPricing && (
@@ -871,6 +837,254 @@ export const WasteDetailStep = memo(function WasteDetailStep({
           />
         </div>
       </WizardSection>
+
+      <Dialog
+        open={editor !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditor(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {editor && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {editor.index == null ? "Agregar residuo" : "Editar residuo"}
+                </DialogTitle>
+                <DialogDescription>
+                  Define el residuo, la cantidad y el tratamiento.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="grid gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="wrw-editor-waste-type">
+                    Tipo de residuo
+                  </Label>
+                  <WasteTypeSelect
+                    id="wrw-editor-waste-type"
+                    portalOrganizationId={wasteTypePortalOrgId}
+                    value={editor.item.wasteTypeId}
+                    placeholder="Selecciona"
+                    searchPlaceholder="Buscar tipo de residuo…"
+                    aria-label="Tipo de residuo"
+                    onChange={(value, picked) => {
+                      if (value === editor.item.wasteTypeId) return;
+                      if (picked) {
+                        setPickedWasteTypes((prev) => ({
+                          ...prev,
+                          [picked.id]: picked,
+                        }));
+                      }
+                      const defaultUnit = picked?.defaultMeasurementUnitId;
+                      updateEditor({
+                        wasteTypeId: value,
+                        treatmentId: null,
+                        tarifaResiduoId: null,
+                        disposalSiteId: null,
+                        ...(typeof defaultUnit === "string" && defaultUnit
+                          ? { measurementUnitId: defaultUnit }
+                          : {}),
+                      });
+                    }}
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                  <div className="grid gap-2">
+                    <Label htmlFor="wrw-editor-quantity">Cantidad</Label>
+                    <Input
+                      id="wrw-editor-quantity"
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      value={editor.item.approximateQuantity || ""}
+                      placeholder="0"
+                      onChange={(e) =>
+                        updateEditor({
+                          approximateQuantity: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="wrw-editor-unit">Unidad</Label>
+                    <Select
+                      value={editor.item.measurementUnitId || undefined}
+                      onValueChange={(value) =>
+                        updateEditor({ measurementUnitId: value })
+                      }
+                      disabled={isMeasurementUnitLocked(
+                        editor.item.wasteTypeId,
+                      )}
+                    >
+                      <SelectTrigger id="wrw-editor-unit" className="w-full">
+                        <SelectValue placeholder="Unidad" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {catalogs.measurementUnit.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="wrw-editor-treatment">Tratamiento</Label>
+                  {isEditorCatalogLoading ? (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="size-3 animate-spin" />
+                      Cargando tratamientos…
+                    </div>
+                  ) : editorCatalog &&
+                    editorCatalog.treatments.length === 0 &&
+                    !editor.item.treatmentId ? (
+                    <p className="text-xs text-muted-foreground">
+                      Sin tratamientos — un asesor te contactará.
+                    </p>
+                  ) : (
+                    <Select
+                      value={editor.item.treatmentId ?? "__none__"}
+                      onValueChange={(value) => {
+                        const treatmentId =
+                          value === "__none__" ? null : value;
+                        const firstTariff = offeredTariffs(
+                          editorCatalog,
+                          editor.item.wasteTypeId,
+                          treatmentId,
+                        )[0];
+                        updateEditor({
+                          treatmentId,
+                          tarifaResiduoId: firstTariff?.id ?? null,
+                          disposalSiteId: resolveItemDisposalSiteId(
+                            editorCatalog,
+                            treatmentId,
+                          ),
+                        });
+                      }}
+                      disabled={
+                        !editor.item.wasteTypeId || isEditorCatalogLoading
+                      }
+                    >
+                      <SelectTrigger
+                        id="wrw-editor-treatment"
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Selecciona" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">
+                          Sin especificar
+                        </SelectItem>
+                        {editor.item.treatmentId &&
+                          editorCatalog &&
+                          !editorCatalog.treatments.some(
+                            (t) => t.id === editor.item.treatmentId,
+                          ) && (
+                            <SelectItem value={editor.item.treatmentId}>
+                              {editor.item.treatment?.name
+                                ? `${editor.item.treatment.name} (inactivo)`
+                                : "Tratamiento anterior (inactivo)"}
+                            </SelectItem>
+                          )}
+                        {editorCatalog?.treatments.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {editor.item.treatmentId && editorCatalog && (
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <LandPlot className="size-3 shrink-0" />
+                      <span className="truncate">
+                        {editorCatalog.treatments.find(
+                          (t) => t.id === editor.item.treatmentId,
+                        )?.disposalSite?.name ?? "Sin celda configurada"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {showPricing && (
+                  <div className="grid gap-2">
+                    <Label htmlFor="wrw-editor-tariff">Tarifa</Label>
+                    {!editor.item.wasteTypeId ? (
+                      <p className="text-xs text-muted-foreground">
+                        Selecciona un residuo
+                      </p>
+                    ) : !editor.item.treatmentId ? (
+                      <p className="text-xs text-muted-foreground">
+                        Selecciona un tratamiento
+                      </p>
+                    ) : offeredTariffs(
+                        editorCatalog,
+                        editor.item.wasteTypeId,
+                        editor.item.treatmentId,
+                      ).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Sin tarifas — un asesor te contactará.
+                      </p>
+                    ) : (
+                      <Select
+                        value={editor.item.tarifaResiduoId ?? undefined}
+                        onValueChange={(value) =>
+                          updateEditor({ tarifaResiduoId: value })
+                        }
+                      >
+                        <SelectTrigger id="wrw-editor-tariff" className="w-full">
+                          <SelectValue placeholder="Selecciona" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {offeredTariffs(
+                            editorCatalog,
+                            editor.item.wasteTypeId,
+                            editor.item.treatmentId,
+                          ).map((tariff) => (
+                            <SelectItem key={tariff.id} value={tariff.id}>
+                              {tariff.name} —{" "}
+                              {currencyFormatter.format(tariff.value)}
+                              {tariff.isNegotiated ? " · Negociada" : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {!editorComplete && (
+                <p className="text-xs text-muted-foreground">
+                  Completa el tipo de residuo, la cantidad y la unidad de medida
+                  para guardar.
+                </p>
+              )}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditor(null)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  onClick={saveEditor}
+                  disabled={!editorComplete}
+                >
+                  {editor.index == null ? "Agregar residuo" : "Guardar cambios"}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 });

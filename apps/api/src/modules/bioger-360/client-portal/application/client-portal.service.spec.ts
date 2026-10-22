@@ -115,4 +115,48 @@ describe('ClientPortalService', () => {
       );
     });
   });
+
+  describe('listMyRequests', () => {
+    it('adds document type and measurement unit names', async () => {
+      const prisma = {
+        clientPortalAccount: {
+          findMany: jest.fn().mockResolvedValue(accounts),
+        },
+        parameter: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ id: 'doc-type', name: 'NIT', code: 'NIT' }]),
+        },
+      };
+      const wasteRequestsService = {
+        findAllForClientPortal: jest.fn().mockResolvedValue([
+          {
+            id: 'wr-1',
+            requesterDocumentTypeId: 'doc-type',
+            items: [],
+          },
+        ]),
+      };
+      const service = new ClientPortalService(
+        prisma as unknown as PrismaService,
+        wasteRequestsService as never,
+        {} as WasteRequestDocumentsService,
+        {} as WasteRequestCatalogsService,
+        {} as QuoteAuthorizationDocumentsService,
+        {} as never,
+      );
+
+      const [request] = await service.listMyRequests('user-1');
+
+      expect(prisma.parameter.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['doc-type'] } },
+        select: { id: true, name: true, code: true },
+      });
+      expect(request.requesterDocumentType).toEqual({
+        id: 'doc-type',
+        name: 'NIT',
+        code: 'NIT',
+      });
+    });
+  });
 });

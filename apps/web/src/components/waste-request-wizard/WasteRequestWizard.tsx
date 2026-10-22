@@ -360,6 +360,10 @@ export function WasteRequestWizard({
                         isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}
                         wasteTypePortalOrgId={wasteTypePortalOrgId}
+                        catalogSource={{
+                            subjectKey,
+                            load: transport.onCatalogByWasteType,
+                        }}
                     />
                 )}
                 {stepId === 'authorizations' && (

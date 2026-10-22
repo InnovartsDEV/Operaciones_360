@@ -38,7 +38,7 @@ function PortalNewRequestPage() {
             : organizations?.find((o) => o.organizationId === org);
 
     return (
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+        <div className="mx-auto flex w-full flex-col gap-5">
             <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-semibold text-foreground">Nueva solicitud</h1>
                 <p className="text-sm text-muted-foreground">

@@ -9,7 +9,7 @@ import {
     requestsSummaryLine,
     type ClientPortalOrganization,
 } from '../../lib/portal';
-import { PortalRequestBrowser } from '../../components/portal/PortalRequestBrowser';
+import { PortalRequestsTable } from '../../components/portal/PortalRequestsTable';
 import { NewRequestButton } from '../../components/portal/NewRequestButton';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -100,7 +100,7 @@ function PortalListPage() {
             )}
 
             {!isPending && !!requests.length && (
-                <PortalRequestBrowser requests={requests} />
+                <PortalRequestsTable requests={requests} />
             )}
 
             {!isPending && !requests.length && (
