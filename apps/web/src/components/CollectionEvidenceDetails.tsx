@@ -102,10 +102,9 @@ export function CollectionEvidenceDetails({
                         </div>
                     ))}
                 </div>
-<<<<<<< HEAD
             )}
+            <dl>
 
-=======
                 <div>
                     <dt className="text-xs text-muted-foreground">Recolección</dt>
                     <dd className="text-foreground">{formatEvidenceDateTime(evidence.recordedAt)}</dd>
@@ -145,7 +144,6 @@ export function CollectionEvidenceDetails({
                     </div>
                 )}
             </dl>
->>>>>>> 0a35b418192c94c78da6f5f54721266167f22824
             {evidence.photos.length > 0 ? (
                 <EvidenceGallery
                     photos={evidence.photos}
