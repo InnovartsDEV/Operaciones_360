@@ -22,6 +22,8 @@ function buildClient(overrides: Partial<Client> & { id: string }): Client {
     isActive: true,
     isBusinessAgent: false,
     legalRepresentative: null,
+    legalRepresentativeDocument: null,
+    legalRepresentativeDocumentPlace: null,
     daysDelinquent: 0,
     environmentalAuthorityNum: null,
     address: null,

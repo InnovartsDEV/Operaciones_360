@@ -46,6 +46,8 @@ function doc(kind: string, id = `doc-${kind}`): WasteRequestDocument {
     storagePath: `${id}.pdf`,
     mimeType: 'application/pdf',
     sizeBytes: 10,
+    externalDocumentId: null,
+    templateCode: null,
     uploadedAt: new Date(),
   };
 }
@@ -112,6 +114,7 @@ function build(
     fileStorage,
     catalogsService,
     repo as unknown as WasteRequestDocumentRepositoryPort,
+    { get: () => undefined } as unknown as ConfigService,
   );
   return { service, repo };
 }

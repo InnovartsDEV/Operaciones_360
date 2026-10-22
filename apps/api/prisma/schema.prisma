@@ -408,35 +408,37 @@ model Scale {
 }
 
 model Client {
-  id                        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId            String   @map("organization_id")
-  code                      String
-  name                      String   @db.VarChar(150)
-  document                  String   @unique
-  documentNumber            String?  @map("document_number")
-  isActive                  Boolean  @default(true) @map("is_active")
-  isBusinessAgent           Boolean  @default(false) @map("is_business_agent")
-  legalRepresentative       String?  @map("legal_representative")
-  daysDelinquent            Int      @default(0) @map("days_delinquent")
-  environmentalAuthorityNum String?  @map("environmental_authority_num")
-  address                   String?
-  phone                     String?
-  contact                   String   @default("")
-  email                     String?
-  economicActivity          String   @default("") @map("economic_activity")
-  admissionDate             String   @default("") @map("admission_date")
-  city                      String   @default("")
-  deparment                 String   @default("")
-  country                   String   @default("")
-  domiciliary               Boolean  @default(false)
-  isShip                    Boolean  @default(false) @map("is_ship")
-  isRouteSheet              Boolean  @default(false) @map("is_route_sheet")
-  isCheckEnabled            Boolean? @default(true) @map("is_check_enabled")
-  tolerance                 Decimal? @default(0) @db.Decimal
-  validationType            Int      @default(1) @map("validation_type")
-  isHospital                Boolean  @default(false) @map("is_hospital")
-  creditStatus              String   @default("AL_DIA") @map("credit_status")
-  siesaVerified             Boolean  @default(false) @map("siesa_verified")
+  id                               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId                   String   @map("organization_id")
+  code                             String
+  name                             String   @db.VarChar(150)
+  document                         String   @unique
+  documentNumber                   String?  @map("document_number")
+  isActive                         Boolean  @default(true) @map("is_active")
+  isBusinessAgent                  Boolean  @default(false) @map("is_business_agent")
+  legalRepresentative              String?  @map("legal_representative")
+  legalRepresentativeDocument      String?  @map("legal_representative_document")
+  legalRepresentativeDocumentPlace String?  @map("legal_representative_document_place")
+  daysDelinquent                   Int      @default(0) @map("days_delinquent")
+  environmentalAuthorityNum        String?  @map("environmental_authority_num")
+  address                          String?
+  phone                            String?
+  contact                          String   @default("")
+  email                            String?
+  economicActivity                 String   @default("") @map("economic_activity")
+  admissionDate                    String   @default("") @map("admission_date")
+  city                             String   @default("")
+  deparment                        String   @default("")
+  country                          String   @default("")
+  domiciliary                      Boolean  @default(false)
+  isShip                           Boolean  @default(false) @map("is_ship")
+  isRouteSheet                     Boolean  @default(false) @map("is_route_sheet")
+  isCheckEnabled                   Boolean? @default(true) @map("is_check_enabled")
+  tolerance                        Decimal? @default(0) @db.Decimal
+  validationType                   Int      @default(1) @map("validation_type")
+  isHospital                       Boolean  @default(false) @map("is_hospital")
+  creditStatus                     String   @default("AL_DIA") @map("credit_status")
+  siesaVerified                    Boolean  @default(false) @map("siesa_verified")
 
   creditStudyStatus ClientCreditStudyStatus? @map("credit_study_status")
   creditLimit       Decimal?                 @map("credit_limit") @db.Decimal
@@ -672,6 +674,11 @@ model WasteRequest {
 
   quoteRespondedAt DateTime? @map("quote_responded_at")
 
+  contractStartDate      DateTime? @map("contract_start_date") @db.Date
+  contractEndDate        DateTime? @map("contract_end_date") @db.Date
+  contractDurationMonths Int?      @map("contract_duration_months")
+  contractVehicles       Json?     @map("contract_vehicles")
+
   scheduledVehicleId       String?           @map("scheduled_vehicle_id") @db.Uuid
   scheduledVehicle         Vehicle?          @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
   scheduledDriverName      String?           @map("scheduled_driver_name")
@@ -773,6 +780,9 @@ model WasteRequestDocument {
   storagePath  String @map("storage_path")
   mimeType     String @map("mime_type")
   sizeBytes    Int    @map("size_bytes")
+
+  externalDocumentId String? @map("external_document_id")
+  templateCode       String? @map("template_code")
 
   uploadedAt DateTime @default(now()) @map("uploaded_at")
 

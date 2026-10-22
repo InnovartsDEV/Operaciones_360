@@ -28,6 +28,8 @@ const emptyForm: CreateClient = {
     isActive: true,
     isBusinessAgent: false,
     legalRepresentative: null,
+    legalRepresentativeDocument: null,
+    legalRepresentativeDocumentPlace: null,
     daysDelinquent: 0,
     environmentalAuthorityNum: null,
     address: null,
@@ -58,6 +60,8 @@ function toForm(client: Client): CreateClient {
         isActive: client.isActive,
         isBusinessAgent: client.isBusinessAgent,
         legalRepresentative: client.legalRepresentative,
+        legalRepresentativeDocument: client.legalRepresentativeDocument,
+        legalRepresentativeDocumentPlace: client.legalRepresentativeDocumentPlace,
         daysDelinquent: client.daysDelinquent,
         environmentalAuthorityNum: client.environmentalAuthorityNum,
         address: client.address,
@@ -340,6 +344,36 @@ export function ClientForm({
                                 value={form.legalRepresentative ?? ''}
                                 onChange={(e) =>
                                     setForm({ ...form, legalRepresentative: e.target.value || null })
+                                }
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-legal-representative-document">
+                                Cédula del representante legal
+                            </Label>
+                            <Input
+                                id="client-legal-representative-document"
+                                value={form.legalRepresentativeDocument ?? ''}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        legalRepresentativeDocument: e.target.value || null,
+                                    })
+                                }
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-legal-representative-document-place">
+                                Lugar de expedición de la cédula
+                            </Label>
+                            <Input
+                                id="client-legal-representative-document-place"
+                                value={form.legalRepresentativeDocumentPlace ?? ''}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        legalRepresentativeDocumentPlace: e.target.value || null,
+                                    })
                                 }
                             />
                         </div>

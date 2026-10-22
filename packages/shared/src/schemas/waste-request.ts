@@ -168,12 +168,47 @@ export const quoteItemTariffSchema = z.object({
 });
 export type QuoteItemTariff = z.infer<typeof quoteItemTariffSchema>;
 
+const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (AAAA-MM-DD).');
+
+export const contractVehicleSchema = z.object({
+    plate: z.string().trim().min(1).max(20),
+    vehicleType: z.string().trim().max(60).optional(),
+    driver: z.string().trim().min(1).max(120),
+    driverDocument: z.string().trim().max(30).optional(),
+    arl: z.string().trim().max(60).optional(),
+});
+
+export const quoteContractSchema = z
+    .object({
+        legalRepresentative: z.string().trim().min(1, 'Indica el representante legal.').max(150),
+        legalRepresentativeDocument: z
+            .string()
+            .trim()
+            .min(1, 'Indica la cédula del representante legal.')
+            .max(30),
+        legalRepresentativeDocumentPlace: z
+            .string()
+            .trim()
+            .min(1, 'Indica el lugar de expedición de la cédula.')
+            .max(80),
+        durationMonths: z.number().int().min(1).max(120),
+        startDate: dateOnlySchema,
+        endDate: dateOnlySchema,
+        vehicles: z.array(contractVehicleSchema).max(50).optional(),
+    })
+    .refine((data) => data.endDate >= data.startDate, {
+        message: 'La fecha de terminación no puede ser anterior a la de inicio.',
+        path: ['endDate'],
+    });
+export type QuoteContract = z.infer<typeof quoteContractSchema>;
+
 export const generateQuoteSchema = z.object({
     value: z.number().positive(),
     observations: z.string().trim().max(1000).optional(),
     creditStudy: creditStudyDecisionSchema.optional(),
     items: z.array(quoteItemTariffSchema).optional(),
     vehicleTariffValue: z.number().positive().optional(),
+    contract: quoteContractSchema,
 });
 export type GenerateQuote = z.infer<typeof generateQuoteSchema>;
 

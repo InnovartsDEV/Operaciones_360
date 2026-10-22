@@ -1,5 +1,6 @@
 import type { WasteRequestChannel, WasteRequestStatus } from '@prisma/client';
 import type {
+  ContractVehicle,
   CreateWasteRequest,
   UpdateWasteRequest,
   WasteRequestDisplayStatus,
@@ -102,6 +103,13 @@ export type WasteRequestQuotePricing = {
   transportValue?: number | null;
 };
 
+export type WasteRequestContractData = {
+  startDate: string;
+  endDate: string;
+  durationMonths: number;
+  vehicles: ContractVehicle[] | null;
+};
+
 export type NegotiatedClientTariffs = {
   clientId: string;
   residuos: { tarifaResiduoId: string; negotiatedValue: number | null }[];
@@ -140,6 +148,7 @@ export interface WasteRequestRepositoryPort {
     id: string,
     pricing: WasteRequestQuotePricing,
     status: WasteRequestStatusUpdate,
+    contract: WasteRequestContractData,
   ): Promise<WasteRequest>;
   acceptQuote(
     id: string,

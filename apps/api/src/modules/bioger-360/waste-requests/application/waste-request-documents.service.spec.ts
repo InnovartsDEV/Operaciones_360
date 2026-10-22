@@ -79,6 +79,8 @@ function existingDocs(kind: string, count: number): WasteRequestDocument[] {
     storagePath: `${kind}-${index}.pdf`,
     mimeType: 'application/pdf',
     sizeBytes: 10,
+    externalDocumentId: null,
+    templateCode: null,
     uploadedAt: new Date(),
   }));
 }

@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type {
+import {
   Prisma,
-  WasteRequest as PrismaWasteRequest,
-  WasteRequestItem as PrismaWasteRequestItem,
+  type WasteRequest as PrismaWasteRequest,
+  type WasteRequestItem as PrismaWasteRequestItem,
 } from '@prisma/client';
-import { normalizeDocumentNumber } from '@repo/shared';
+import { normalizeDocumentNumber, type ContractVehicle } from '@repo/shared';
 import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
 import { PrismaService } from '../../../../prisma/prisma.service';
@@ -18,6 +18,7 @@ import {
   WasteRequestCarteraUpdate,
   WasteRequestStatusUpdate,
   WasteRequestQuotePricing,
+  WasteRequestContractData,
   NegotiatedClientTariffs,
   WasteRequestToCreate,
   WasteRequestToUpdate,
@@ -100,6 +101,7 @@ function toWasteRequest(row: PrismaWasteRequestWithItems): WasteRequest {
     transportValue,
     tariffValue,
     quotedValue: row.quotedValue === null ? null : row.quotedValue.toNumber(),
+    contractVehicles: row.contractVehicles as ContractVehicle[] | null,
   };
 }
 
@@ -381,8 +383,18 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     pricing: WasteRequestQuotePricing,
     status: WasteRequestStatusUpdate,
+    contract: WasteRequestContractData,
   ): Promise<WasteRequest> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.wasteRequest.update({
+        where: { id },
+        data: {
+          contractStartDate: parseDateOnly(contract.startDate),
+          contractEndDate: parseDateOnly(contract.endDate),
+          contractDurationMonths: contract.durationMonths,
+          contractVehicles: contract.vehicles ?? Prisma.DbNull,
+        },
+      });
       for (const item of pricing.items) {
         await tx.wasteRequestItem.update({
           where: { id: item.id },

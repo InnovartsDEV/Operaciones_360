@@ -21,16 +21,19 @@ import { WasteRequestNotificationSettingsController } from './infrastructure/htt
 import { PrismaWasteRequestRepository } from './infrastructure/persistence/prisma-waste-request.repository';
 import { PrismaWasteRequestDocumentRepository } from './infrastructure/persistence/prisma-waste-request-document.repository';
 import { LocalCarteraCheckAdapter } from './infrastructure/persistence/local-cartera-check.adapter';
+import { HttpTemplateEngineAdapter } from './infrastructure/template-engine/http-template-engine.adapter';
 import { WasteRequestsService } from './application/waste-requests.service';
 import { WasteRequestDocumentsService } from './application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from './application/waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './application/waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './application/waste-request-notifications.service';
 import { QuoteAuthorizationDocumentsService } from './application/quote-authorization-documents.service';
+import { QuoteDocumentGenerationService } from './application/quote-document-generation.service';
 import { FolioService } from './application/folio.service';
 import { WASTE_REQUEST_REPOSITORY } from './domain/ports/waste-request.repository.port';
 import { WASTE_REQUEST_DOCUMENT_REPOSITORY } from './domain/ports/waste-request-document.repository.port';
 import { CARTERA_CHECK_PORT } from './domain/ports/cartera-check.port';
+import { TEMPLATE_ENGINE_PORT } from './domain/ports/template-engine.port';
 import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-revalidation.port';
 
 @Module({
@@ -67,6 +70,7 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
     WasteRequestDraftsService,
     WasteRequestNotificationsService,
     QuoteAuthorizationDocumentsService,
+    QuoteDocumentGenerationService,
     FolioService,
     {
       provide: WASTE_REQUEST_REPOSITORY,
@@ -77,6 +81,7 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
       useClass: PrismaWasteRequestDocumentRepository,
     },
     { provide: CARTERA_CHECK_PORT, useClass: LocalCarteraCheckAdapter },
+    { provide: TEMPLATE_ENGINE_PORT, useClass: HttpTemplateEngineAdapter },
     {
       provide: WASTE_REQUEST_REVALIDATION_PORT,
       useExisting: WasteRequestsService,

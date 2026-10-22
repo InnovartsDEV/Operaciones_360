@@ -1227,7 +1227,6 @@ function WasteRequestDetail({
         queryFn: () => apiClient.get<Member[]>('/api/members?role=comercial'),
     });
 
-    const documentsQueryKey = ['waste-request-documents', wasteRequestId];
     const [viewingDocument, setViewingDocument] = useState<WasteRequestDocument | null>(null);
 
     const revalidate = useMutation({
@@ -1295,12 +1294,6 @@ function WasteRequestDetail({
 
     const nameById = (list: { id: string; name: string }[] | undefined, id: string | null) =>
         id ? (list?.find((p) => p.id === id)?.name ?? id) : '—';
-    const { data: documents } = useQuery({
-        queryKey: documentsQueryKey,
-        queryFn: () =>
-            apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
-    });
-
     const { data: creditClient } = useQuery({
         queryKey: ['client', wasteRequest?.clientId],
         queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest!.clientId}`),
@@ -1340,12 +1333,9 @@ function WasteRequestDetail({
         wasteRequest.carteraHasOverdue !== true &&
         wasteRequest.carteraCheckFailed !== true &&
         can('wasteRequest', 'validateClient');
-    const canUploadQuote =
-        wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'manageDocuments');
     const canGenerateQuote =
         wasteRequest.status === 'PENDIENTE_COTIZACION' &&
-        can('wasteRequest', 'update') &&
-        !!documents?.some((d) => d.documentKind === 'COTIZACION');
+        can('wasteRequest', 'update');
     const canConfirmScheduling =
         wasteRequest.status === 'PROGRAMADA' &&
         wasteRequest.pendienteDeProgramacion &&
@@ -1772,7 +1762,6 @@ function WasteRequestDetail({
                                     wasteRequestId={wasteRequest.id}
                                     clientSiesaVerified={wasteRequest.clientSiesaVerified}
                                     canManage={can('wasteRequest', 'manageDocuments')}
-                                    canUploadQuote={canUploadQuote}
                                     onView={setViewingDocument}
                                 />
                             ),

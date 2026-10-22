@@ -32,6 +32,14 @@ export type WasteRequestItem = {
     disposalSiteId: string | null;
 };
 
+export type ContractVehicle = {
+    plate: string;
+    vehicleType?: string;
+    driver: string;
+    driverDocument?: string;
+    arl?: string;
+};
+
 export type WasteRequest = {
     id: string;
     organizationId: string;
@@ -86,6 +94,10 @@ export type WasteRequest = {
     quotedValue: number | null;
     quoteObservations: string | null;
     quoteRespondedAt: string | null;
+    contractStartDate: string | null;
+    contractEndDate: string | null;
+    contractDurationMonths: number | null;
+    contractVehicles: ContractVehicle[] | null;
     scheduledVehicleId: string | null;
     scheduledDriverName: string | null;
     scheduledPickupDate: string | null;
@@ -112,6 +124,8 @@ export type WasteRequestDocument = {
     mimeType: string;
     sizeBytes: number;
     uploadedAt: string;
+    externalDocumentId: string | null;
+    templateCode: string | null;
 };
 
 export type WasteRequestPrecheckResult = {

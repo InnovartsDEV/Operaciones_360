@@ -19,6 +19,8 @@ export class PrismaWasteRequestDocumentRepository implements WasteRequestDocumen
         storagePath: data.storagePath,
         mimeType: data.mimeType,
         sizeBytes: data.sizeBytes,
+        externalDocumentId: data.externalDocumentId ?? null,
+        templateCode: data.templateCode ?? null,
       },
     });
   }

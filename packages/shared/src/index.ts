@@ -37,6 +37,7 @@ export * from './entities/form';
 export * from './const/waste-request-catalogs';
 export * from './const/colombia-divipola';
 export * from './const/vehicle-documents';
+export * from './const/system-templates';
 export * from './lib/document-number';
 export * from './lib/safe-text';
 export * from './lib/weighing';

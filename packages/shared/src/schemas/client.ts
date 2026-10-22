@@ -8,6 +8,8 @@ export const createClientSchema = z.object({
     isActive: z.boolean().default(true),
     isBusinessAgent: z.boolean().default(false),
     legalRepresentative: z.string().nullable().optional(),
+    legalRepresentativeDocument: z.string().nullable().optional(),
+    legalRepresentativeDocumentPlace: z.string().nullable().optional(),
     daysDelinquent: z.number().int().default(0),
     environmentalAuthorityNum: z.string().nullable().optional(),
     address: z.string().nullable().optional(),

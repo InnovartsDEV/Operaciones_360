@@ -64,6 +64,7 @@ import {
 } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
+import { QuoteDocumentGenerationService } from './quote-document-generation.service';
 import { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
 import { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';
 import { TreatmentsService } from '../../treatments/application/treatments.service';
@@ -143,6 +144,7 @@ export class WasteRequestsService {
     @Inject(EXCLUSIVE_DEMAND_PORT)
     private readonly exclusiveDemand: ExclusiveDemandPort,
     private readonly auditLogService: AuditLogService,
+    private readonly quoteDocumentGeneration: QuoteDocumentGenerationService,
   ) {}
 
   async requireClient(
@@ -1390,16 +1392,6 @@ export class WasteRequestsService {
         'Solo aplica a solicitudes pendientes de cotización.',
       );
     }
-    const documents = await this.documentRepository.findByWasteRequest(id);
-    const hasQuoteDocument = documents.some(
-      (doc) => doc.documentKind === 'COTIZACION',
-    );
-    if (!hasQuoteDocument) {
-      throw new BadRequestException(
-        'Debe adjuntar el documento de cotización antes de marcar la solicitud como cotizada.',
-      );
-    }
-
     const portalAccounts = await this.prisma.clientPortalAccount.count({
       where: { organizationId, clientId: wasteRequest.clientId },
     });
@@ -1427,32 +1419,67 @@ export class WasteRequestsService {
       );
     }
 
-    const updated = await this.wasteRequestRepository.applyQuote(
-      id,
+    const [client, catalogs] = await Promise.all([
+      this.requireClient(organizationId, wasteRequest.clientId),
+      this.catalogsService.forOrganization(organizationId),
+    ]);
+    const projected = this.projectQuote(
+      wasteRequest,
       pricing.update,
-      {
-        status: 'COTIZADA',
-        statusReason: null,
-        statusChangedAt: new Date(),
-        statusChangedBy: actorUserId,
-        quotedValue,
-        quoteObservations: observations,
-        quoteRespondedAt: null,
-      },
+      quotedValue,
+      observations,
     );
+    const generatedDocuments = await this.quoteDocumentGeneration.generate({
+      wasteRequest: projected,
+      client,
+      breakdown: buildQuoteBreakdown(projected, catalogs),
+      contract: dto.contract,
+      billingUnitNames: await this.billingUnitNames(projected, catalogs),
+    });
+
+    let updated: WasteRequest;
+    try {
+      updated = await this.wasteRequestRepository.applyQuote(
+        id,
+        pricing.update,
+        {
+          status: 'COTIZADA',
+          statusReason: null,
+          statusChangedAt: new Date(),
+          statusChangedBy: actorUserId,
+          quotedValue,
+          quoteObservations: observations,
+          quoteRespondedAt: null,
+        },
+        {
+          startDate: dto.contract.startDate,
+          endDate: dto.contract.endDate,
+          durationMonths: dto.contract.durationMonths,
+          vehicles: dto.contract.vehicles?.length
+            ? dto.contract.vehicles
+            : null,
+        },
+      );
+    } catch (error) {
+      await this.quoteDocumentGeneration.discard(generatedDocuments);
+      throw error;
+    }
+
+    await this.quoteDocumentGeneration.discardSuperseded(
+      id,
+      generatedDocuments.map((document) => document.id),
+    );
+    await this.saveLegalRepresentative(client, dto.contract);
 
     try {
-      const catalogs =
-        await this.catalogsService.forOrganization(organizationId);
       const approvalDocuments = catalogs.approvalDocument
         .map((p) => ({
           label: p.name,
           url: typeof p.attributes?.url === 'string' ? p.attributes.url : null,
         }))
         .filter((d): d is { label: string; url: string } => !!d.url);
-      const client = await this.clientRepository.findById(updated.clientId);
       const creditStudy =
-        updated.paymentTerms === 'CREDITO' && client?.creditStudyStatus
+        updated.paymentTerms === 'CREDITO' && client.creditStudyStatus
           ? {
               status: client.creditStudyStatus,
               creditLimit: client.creditLimit,
@@ -1471,6 +1498,86 @@ export class WasteRequestsService {
     }
 
     return updated;
+  }
+
+  private projectQuote(
+    wasteRequest: WasteRequest,
+    pricing: WasteRequestQuotePricing,
+    quotedValue: number,
+    observations: string | null,
+  ): WasteRequest {
+    const edits = new Map(pricing.items.map((item) => [item.id, item]));
+    return {
+      ...wasteRequest,
+      items: wasteRequest.items.map((item) => {
+        const edit = edits.get(item.id);
+        return edit
+          ? {
+              ...item,
+              tariffValue: edit.tariffValue,
+              lineValue: edit.lineValue,
+            }
+          : item;
+      }),
+      ...(pricing.vehicleTariffValue !== undefined
+        ? {
+            vehicleTariffValue: pricing.vehicleTariffValue,
+            transportValue: pricing.transportValue ?? null,
+          }
+        : {}),
+      quotedValue,
+      quoteObservations: observations,
+    };
+  }
+
+  private async billingUnitNames(
+    wasteRequest: WasteRequest,
+    catalogs: WasteRequestCatalogs,
+  ): Promise<(string | null)[]> {
+    const tariffIds = wasteRequest.items
+      .map((item) => item.tarifaResiduoId)
+      .filter((tariffId): tariffId is string => !!tariffId);
+    const tariffs =
+      tariffIds.length === 0
+        ? []
+        : await this.prisma.tarifaResiduo.findMany({
+            where: { id: { in: tariffIds } },
+            select: { id: true, measurementUnitId: true },
+          });
+    return wasteRequest.items.map((item) => {
+      const unitId = tariffs.find(
+        (tariff) => tariff.id === item.tarifaResiduoId,
+      )?.measurementUnitId;
+      return (
+        catalogs.measurementUnit.find((unit) => unit.id === unitId)?.name ??
+        null
+      );
+    });
+  }
+
+  private async saveLegalRepresentative(
+    client: Client,
+    contract: GenerateQuote['contract'],
+  ): Promise<void> {
+    const changed =
+      client.legalRepresentative !== contract.legalRepresentative ||
+      client.legalRepresentativeDocument !==
+        contract.legalRepresentativeDocument ||
+      client.legalRepresentativeDocumentPlace !==
+        contract.legalRepresentativeDocumentPlace;
+    if (!changed) return;
+    try {
+      await this.clientRepository.update(client.id, {
+        legalRepresentative: contract.legalRepresentative,
+        legalRepresentativeDocument: contract.legalRepresentativeDocument,
+        legalRepresentativeDocumentPlace:
+          contract.legalRepresentativeDocumentPlace,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo guardar el representante legal del cliente ${client.id}: ${String(error)}`,
+      );
+    }
   }
 
   private async resolveQuotePricing(

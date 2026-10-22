@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+    Client,
     ClientCreditStudyStatus,
     CreditStudyDecision,
     GenerateQuote,
@@ -21,6 +22,12 @@ import { usePermissions } from '../../lib/permissions';
 import { tariffCurrency } from '../../lib/tariffs';
 import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
 import { Badge } from '../ui/badge';
+import { QuoteContractFields } from './QuoteContractFields';
+import {
+    resolveContractValues,
+    toQuoteContract,
+    type ContractEdits,
+} from '../../lib/quote-contract';
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -56,6 +63,13 @@ export function WasteRequestQuoteForm({
     );
     const [manualTotal, setManualTotal] = useState<number | null>(null);
     const [observations, setObservations] = useState('');
+    const { data: client } = useQuery({
+        queryKey: ['client', wasteRequest.clientId],
+        queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest.clientId}`),
+    });
+    const [contractEdits, setContractEdits] = useState<ContractEdits>({});
+    const contractValues = resolveContractValues(wasteRequest, client, contractEdits);
+    const contract = toQuoteContract(contractValues);
 
     const unitName = (id: string) =>
         catalogs?.measurementUnit.find((unit) => unit.id === id)?.name ?? '';
@@ -100,7 +114,7 @@ export function WasteRequestQuoteForm({
             (studyStatus === 'RECHAZADO' && !rejectionReason.trim()));
 
     const isValueValid =
-        value != null && Number.isFinite(value) && value > 0 && !invalidUnitValue;
+        value != null && Number.isFinite(value) && value > 0 && !invalidUnitValue && !!contract;
 
     const save = useMutation({
         mutationFn: async () => {
@@ -116,6 +130,7 @@ export function WasteRequestQuoteForm({
             }
             const body: GenerateQuote = {
                 value: value as number,
+                contract: contract as NonNullable<typeof contract>,
                 ...(observations.trim() ? { observations: observations.trim() } : {}),
                 ...(canNegotiate && pricedItems.length > 0
                     ? {
@@ -140,6 +155,10 @@ export function WasteRequestQuoteForm({
             await queryClient.invalidateQueries({
                 queryKey: ['waste-request', wasteRequest.id],
             });
+            await queryClient.invalidateQueries({ queryKey: ['client', wasteRequest.clientId] });
+            await queryClient.invalidateQueries({
+                queryKey: ['waste-request-documents', wasteRequest.id],
+            });
             onDone();
         },
     });
@@ -155,8 +174,9 @@ export function WasteRequestQuoteForm({
             <DialogHeader>
                 <DialogTitle>Generar cotización</DialogTitle>
                 <DialogDescription>
-                    Folio {wasteRequest.folio} — registra el valor cotizado antes de pasar la
-                    solicitud a Cotizada.
+                    Folio {wasteRequest.folio} — registra el valor cotizado y los datos del
+                    contrato. Al confirmar se generan la cotización y el contrato en PDF y la
+                    solicitud pasa a Cotizada.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -289,6 +309,12 @@ export function WasteRequestQuoteForm({
                         </p>
                     )}
                 </div>
+                <QuoteContractFields
+                    wasteRequest={wasteRequest}
+                    client={client}
+                    values={contractValues}
+                    onChange={(patch) => setContractEdits((prev) => ({ ...prev, ...patch }))}
+                />
                 {isCredit && (
                     <div className="grid gap-3 rounded-lg border border-border p-3">
                         <div className="grid gap-1">
@@ -387,7 +413,7 @@ export function WasteRequestQuoteForm({
                             needsObservation ||
                             !isOnline
                         }>
-                        {save.isPending ? 'Guardando…' : 'Confirmar'}
+                        {save.isPending ? 'Generando documentos…' : 'Confirmar'}
                     </Button>
                 </DialogFooter>
             </form>

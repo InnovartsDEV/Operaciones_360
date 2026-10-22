@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    CONTRACT_DOCUMENT_CODE,
     CUANDO,
+    QUOTE_DOCUMENT_CODE,
+    SIGNED_CONTRACT_DOCUMENT_CODE,
     isSupportDocument,
     type Cuando,
     type Parameter,
@@ -25,7 +28,11 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { useWasteRequestCatalogs } from '../lib/waste-request-catalogs';
 import { cn } from '@/lib/utils';
 
-const QUOTE_DOCUMENT_CODE = 'COTIZACION';
+const GENERATED_DOCUMENT_LABELS: Record<string, string> = {
+    [QUOTE_DOCUMENT_CODE]: 'Cotización generada',
+    [CONTRACT_DOCUMENT_CODE]: 'Contrato generado',
+    [SIGNED_CONTRACT_DOCUMENT_CODE]: 'Contrato firmado por el cliente',
+};
 const INTAKE_ACCEPT = '.pdf,.jpg,.jpeg,.png';
 const QUOTE_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx';
 
@@ -328,13 +335,11 @@ export function WasteRequestDocumentsPanel({
     wasteRequestId,
     clientSiesaVerified,
     canManage,
-    canUploadQuote,
     onView,
 }: {
     wasteRequestId: string;
     clientSiesaVerified: boolean;
     canManage: boolean;
-    canUploadQuote: boolean;
     onView: (document: WasteRequestDocument) => void;
 }) {
     const queryClient = useQueryClient();
@@ -353,17 +358,11 @@ export function WasteRequestDocumentsPanel({
     const quoteRequiredItems = catalogs?.requiredQuoteDocument ?? [];
     const signableItems = catalogs?.signableDocument ?? [];
     const nameByCode = (code: string) =>
+        GENERATED_DOCUMENT_LABELS[code] ??
         catalogItems.find((p) => p.code === code)?.name ??
         quoteRequiredItems.find((p) => p.code === code)?.name ??
         signableItems.find((p) => p.code === code)?.name ??
         code;
-
-    const quoteMaxFilesRaw = catalogItems.find((p) => p.code === QUOTE_DOCUMENT_CODE)?.attributes
-        .maxFiles;
-    const quoteMaxFiles =
-        Number.isInteger(quoteMaxFilesRaw) && (quoteMaxFilesRaw as number) > 0
-            ? (quoteMaxFilesRaw as number)
-            : 1;
 
     const upload = useMutation({
         mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) => {
@@ -437,7 +436,10 @@ export function WasteRequestDocumentsPanel({
     );
     const supportDocuments = all.filter((d) => supportCodes.has(d.documentKind));
     const signableDocuments = all.filter((d) => signableCodes.has(d.documentKind));
-    const otherDocuments = all.filter((d) => !catalogCodes.has(d.documentKind));
+    const generatedDocuments = all.filter((d) => d.documentKind in GENERATED_DOCUMENT_LABELS);
+    const otherDocuments = all.filter(
+        (d) => !catalogCodes.has(d.documentKind) && !(d.documentKind in GENERATED_DOCUMENT_LABELS),
+    );
     const quoteRequiredCodes = new Set(quoteRequiredItems.map((p) => p.code));
 
     const uploadedCodes = new Set(all.map((d) => d.documentKind));
@@ -447,21 +449,23 @@ export function WasteRequestDocumentsPanel({
             : intakeItems.filter((p) => p.code === 'RUT');
     const pendingItems = requiredItems.filter((p) => !uploadedCodes.has(p.code));
 
-    const renderUploaded = (items: WasteRequestDocument[], showKind = true) =>
+    const renderUploaded = (
+        items: WasteRequestDocument[],
+        showKind = true,
+        removable = canManage,
+    ) =>
         items.map((document) => (
             <UploadedRow
                 key={document.id}
                 document={document}
                 kindLabel={showKind ? nameByCode(document.documentKind) : undefined}
                 wasteRequestId={wasteRequestId}
-                canManage={canManage}
+                canManage={removable}
                 isRemoving={removingId === document.id}
                 onView={() => onView(document)}
                 onRemove={() => removeDocument.mutate(document.id)}
             />
         ));
-
-    const quoteReachedMax = quoteDocuments.length >= quoteMaxFiles;
 
     const renderItemSection = (
         item: Parameter,
@@ -525,55 +529,15 @@ export function WasteRequestDocumentsPanel({
                 )}
             </DocumentGroup>
 
-            {(quoteDocuments.length > 0 || canUploadQuote) && (
+            {generatedDocuments.length > 0 && (
                 <DocumentGroup
-                    title="Documentos de cotización"
-                    description="Archivos adjuntos por el proveedor en el proceso de cotización."
+                    title="Documentos generados"
+                    description="Cotización y contrato generados automáticamente al cotizar la solicitud."
                     icon={Receipt}
                     tone="quote"
-                    count={quoteDocuments.length}
-                    action={
-                        canUploadQuote &&
-                        (quoteReachedMax ? (
-                            <span className="text-xs text-muted-foreground">
-                                Máximo {quoteMaxFiles}
-                            </span>
-                        ) : (
-                            <label
-                                className={cn(
-                                    'text-sm font-medium text-primary underline-offset-2 hover:underline',
-                                    pendingKind === QUOTE_DOCUMENT_CODE
-                                        ? 'cursor-not-allowed opacity-50'
-                                        : 'cursor-pointer',
-                                )}
-                            >
-                                {pendingKind === QUOTE_DOCUMENT_CODE ? 'Cargando…' : 'Cargar archivo'}
-                                <input
-                                    type="file"
-                                    accept={QUOTE_ACCEPT}
-                                    className="hidden"
-                                    disabled={pendingKind === QUOTE_DOCUMENT_CODE}
-                                    onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        e.target.value = '';
-                                        if (file)
-                                            upload.mutate({
-                                                documentKind: QUOTE_DOCUMENT_CODE,
-                                                file,
-                                            });
-                                    }}
-                                />
-                            </label>
-                        ))
-                    }
+                    count={generatedDocuments.length}
                 >
-                    {quoteDocuments.length > 0 ? (
-                        renderUploaded(quoteDocuments, false)
-                    ) : (
-                        <p className="px-4 py-3 text-sm text-muted-foreground">
-                            Aún no se ha cargado la cotización.
-                        </p>
-                    )}
+                    {renderUploaded(generatedDocuments, true, false)}
                 </DocumentGroup>
             )}
 

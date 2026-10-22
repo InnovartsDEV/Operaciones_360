@@ -116,6 +116,10 @@ export const RUT_DOCUMENT_CODE = 'RUT';
 
 export const QUOTE_DOCUMENT_CODE = 'COTIZACION';
 
+export const CONTRACT_DOCUMENT_CODE = 'CONTRATO';
+
+export const SIGNED_CONTRACT_DOCUMENT_CODE = 'CONTRATO_FIRMADO';
+
 export function isSupportDocument(attributes: Record<string, unknown>): boolean {
     return attributes?.supportDocument === true;
 }

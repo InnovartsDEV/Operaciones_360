@@ -3,6 +3,7 @@ import type {
   WasteRequestPaymentTerms,
   WasteRequestStatus,
 } from '@prisma/client';
+import type { ContractVehicle } from '@repo/shared';
 
 export interface WasteRequestItem {
   id: string;
@@ -76,6 +77,10 @@ export interface WasteRequest {
   quotedValue: number | null;
   quoteObservations: string | null;
   quoteRespondedAt: Date | null;
+  contractStartDate: Date | null;
+  contractEndDate: Date | null;
+  contractDurationMonths: number | null;
+  contractVehicles: ContractVehicle[] | null;
   scheduledVehicleId: string | null;
   scheduledDriverName: string | null;
   scheduledPickupDate: Date | null;
