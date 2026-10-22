@@ -44,11 +44,22 @@ export function CollectionEvidenceDetails({ evidence, photoUrl, showClient = tru
                     <div className="col-span-2 sm:col-span-3">
                         <dt className="text-xs text-muted-foreground">Residuos recolectados</dt>
                         <dd>
-                            <ul className="text-foreground">
+                            <ul className="flex flex-col gap-1.5 text-foreground">
                                 {evidence.discharges.map((discharge, index) => (
-                                    <li key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}>
-                                        {discharge.wasteTypeName ?? 'Residuo'}: {discharge.quantity}
-                                        {discharge.measurementUnitName ? ` ${discharge.measurementUnitName}` : ''}
+                                    <li
+                                        key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}
+                                        className="flex flex-wrap items-baseline justify-between gap-x-3"
+                                    >
+                                        <span>
+                                            <span className="font-medium">{discharge.wasteTypeName ?? 'Residuo'}</span>
+                                            <span className="block text-xs text-muted-foreground">
+                                                Celda de disposición: {discharge.disposalCellName ?? '—'}
+                                            </span>
+                                        </span>
+                                        <span className="tabular-nums">
+                                            {discharge.quantity}
+                                            {discharge.measurementUnitName ? ` ${discharge.measurementUnitName}` : ''}
+                                        </span>
                                     </li>
                                 ))}
                             </ul>

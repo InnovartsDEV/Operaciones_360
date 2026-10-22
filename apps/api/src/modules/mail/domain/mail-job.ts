@@ -1,5 +1,6 @@
 import type {
   AssignmentNoticeDetails,
+  CollectionRecordedDetails,
   MailJobContext,
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
@@ -69,6 +70,11 @@ export type MailJobPayload =
       type: 'sendAssignmentNotice';
       to: string;
       details: AssignmentNoticeDetails;
+    }
+  | {
+      type: 'sendCollectionRecordedEmail';
+      to: string;
+      details: CollectionRecordedDetails;
     };
 
 export const MAIL_QUEUE = 'mail';

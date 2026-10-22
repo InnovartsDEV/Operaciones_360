@@ -1,4 +1,4 @@
-import type { ScheduledServiceExecutionResult } from './fixed-route';
+import type { ScheduledServiceExecutionResult, ScheduledServiceStatus } from './fixed-route';
 import type { DisposalTripStatus } from './disposal-trip';
 import type { WasteRequest, WasteRequestStatus } from './waste-request';
 
@@ -11,6 +11,7 @@ export type CollectionEvidenceDischarge = {
     wasteTypeName: string | null;
     quantity: number;
     measurementUnitName: string | null;
+    disposalCellName: string | null;
 };
 
 export type CollectionEvidence = {
@@ -68,4 +69,45 @@ export type ClientPortalWeighing = {
     netWeight: number | null;
     sharedTrip: boolean;
     services: ClientPortalWeighingService[];
+};
+
+export type ClientPortalNotificationType = 'COLLECTION_RECORDED';
+
+export type ClientPortalNotification = {
+    id: string;
+    type: ClientPortalNotificationType;
+    title: string;
+    body: string;
+    scheduledServiceId: string | null;
+    wasteRequestId: string | null;
+    readAt: string | null;
+    createdAt: string;
+};
+
+export type ClientPortalNotificationList = {
+    items: ClientPortalNotification[];
+    unreadCount: number;
+};
+
+export type ClientPortalServiceTab = 'activos' | 'realizados';
+
+export type ClientPortalServiceWaste = {
+    wasteTypeName: string | null;
+    quantity: number | null;
+    unitName: string | null;
+};
+
+export type ClientPortalService = {
+    id: string;
+    serviceNumber: string | null;
+    serviceDate: string;
+    pickupTime: string | null;
+    status: ScheduledServiceStatus;
+    fixedRouteName: string | null;
+    wasteRequest: ClientPortalWeighingRequest | null;
+    wastes: ClientPortalServiceWaste[];
+};
+
+export type ClientPortalServiceDetail = ClientPortalService & {
+    collectionEvidence: CollectionEvidence | null;
 };

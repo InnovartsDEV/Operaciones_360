@@ -7,6 +7,7 @@ import { type ClientPortalOrganization } from '../lib/portal';
 import { useApplyBrandingValue } from '../lib/org-branding';
 import { pageFade } from '../lib/motion';
 import { PortalSidebar } from '../components/portal/PortalSidebar';
+import { PortalNotificationsBell } from '../components/portal/PortalNotificationsBell';
 import { OfflineBanner } from '../components/pwa/OfflineBanner';
 import { Separator } from '../components/ui/separator';
 import {
@@ -38,6 +39,8 @@ function PortalShell() {
         ? 'Nueva solicitud'
         : pathname.startsWith('/portal/pesajes')
         ? 'Pesaje'
+        : pathname.startsWith('/portal/servicios')
+        ? 'Servicios'
         : pathname.startsWith('/portal/certificados')
         ? 'Certificados'
         : pathname.startsWith('/portal/informes')
@@ -62,6 +65,9 @@ function PortalShell() {
                         </span>
                         {breadcrumbPart}
                     </p>
+                    <div className="ml-auto">
+                        <PortalNotificationsBell />
+                    </div>
                 </header>
                 <div className="px-4 pt-4 empty:hidden md:px-6">
                     <OfflineBanner />

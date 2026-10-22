@@ -39,6 +39,23 @@ export type UpcomingServiceReminderDetails = {
   label: string | null;
 };
 
+export type CollectionRecordedDischargeDetails = {
+  wasteTypeName: string;
+  disposalCellName: string | null;
+  quantity: number;
+  unitName: string | null;
+};
+
+export type CollectionRecordedDetails = {
+  clientName: string | null;
+  serviceNumber: string | null;
+  folio: string | null;
+  recordedAt: string;
+  manifestNumber: string | null;
+  discharges: CollectionRecordedDischargeDetails[];
+  portalUrl: string;
+};
+
 export type QuotationReadyDocumentLink = {
   label: string;
   url: string;
@@ -205,6 +222,11 @@ export interface MailPort {
   sendAssignmentNotice(
     to: string,
     details: AssignmentNoticeDetails,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendCollectionRecordedEmail(
+    to: string,
+    details: CollectionRecordedDetails,
     context?: MailJobContext,
   ): Promise<void | MailSendResult>;
 }

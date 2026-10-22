@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import {
   AssignmentNoticeDetails,
+  CollectionRecordedDetails,
   MailPort,
   QuotationReadyBreakdown,
   QuotationReadyDetails,
@@ -74,6 +75,16 @@ function quotationBreakdownLines(
   }
   return lines;
 }
+
+const collectionDateTime = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota',
+  dateStyle: 'long',
+  timeStyle: 'short',
+});
+
+const collectionQuantity = new Intl.NumberFormat('es-CO', {
+  maximumFractionDigits: 2,
+});
 
 const currencyCOP = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -774,6 +785,73 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           `${greeting}, se registró ${changeLabel[details.change].toLowerCase()} de ${kindLabel[details.kind]} que te involucra.`,
           ...textLines,
         ],
+      }),
+    );
+  }
+
+  async sendCollectionRecordedEmail(
+    to: string,
+    details: CollectionRecordedDetails,
+  ) {
+    const title = getMailSubject({
+      type: 'sendCollectionRecordedEmail',
+      to,
+      details,
+    });
+    const cta = { label: 'Ver reporte', url: details.portalUrl };
+    const recordedAt = collectionDateTime.format(new Date(details.recordedAt));
+    const greeting = details.clientName
+      ? `Hola, ${details.clientName}.`
+      : 'Hola.';
+    const rows = details.discharges.map((discharge) => ({
+      wasteTypeName: discharge.wasteTypeName,
+      disposalCellName: discharge.disposalCellName ?? '—',
+      quantity: `${collectionQuantity.format(discharge.quantity)}${discharge.unitName ? ` ${discharge.unitName}` : ''}`,
+    }));
+    const cell =
+      'padding:6px 8px;border-bottom:1px solid #e4e4e7;text-align:left';
+    const tableHtml = rows.length
+      ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="${cell}">Tipo de residuo</th><th style="${cell}">Celda de disposición</th><th style="${cell};text-align:right">Cantidad</th></tr></thead><tbody>${rows
+          .map(
+            (row) =>
+              `<tr><td style="${cell}">${escapeHtml(row.wasteTypeName)}</td><td style="${cell}">${escapeHtml(row.disposalCellName)}</td><td style="${cell};text-align:right;white-space:nowrap">${escapeHtml(row.quantity)}</td></tr>`,
+          )
+          .join('')}</tbody></table>`
+      : '';
+    const bodyHtml = `<p>${escapeHtml(greeting)} Registramos la recolección de tu servicio.</p>
+       <ul>
+         <li>Número de servicio: ${escapeHtml(details.serviceNumber ?? 'N/A')}</li>
+         ${details.folio ? `<li>Solicitud: ${escapeHtml(details.folio)}</li>` : ''}
+         <li>Fecha y hora de recolección: ${escapeHtml(recordedAt)}</li>
+         <li>Número de manifiesto: ${escapeHtml(details.manifestNumber ?? 'N/A')}</li>
+       </ul>
+       ${tableHtml}
+       <p>Consulta el reporte completo y las evidencias fotográficas en tu portal de cliente.</p>`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        cta,
+        accent: 'orange',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `${greeting} Registramos la recolección de tu servicio.`,
+          `Número de servicio: ${details.serviceNumber ?? 'N/A'}`,
+          ...(details.folio ? [`Solicitud: ${details.folio}`] : []),
+          `Fecha y hora de recolección: ${recordedAt}`,
+          `Número de manifiesto: ${details.manifestNumber ?? 'N/A'}`,
+          ...rows.map(
+            (row) =>
+              `${row.wasteTypeName} · Celda de disposición: ${row.disposalCellName} · ${row.quantity}`,
+          ),
+          'Consulta el reporte completo en tu portal de cliente:',
+        ],
+        cta,
       }),
     );
   }

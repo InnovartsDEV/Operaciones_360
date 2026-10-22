@@ -19,6 +19,10 @@ import { ClientPortalController } from './infrastructure/http/client-portal.cont
 import { ClientPortalService } from './application/client-portal.service';
 import { ClientPortalWeighingsController } from './infrastructure/http/client-portal-weighings.controller';
 import { ClientPortalWeighingsService } from './application/client-portal-weighings.service';
+import { ClientPortalNotificationsController } from './infrastructure/http/client-portal-notifications.controller';
+import { ClientPortalNotificationsService } from './application/client-portal-notifications.service';
+import { ClientPortalServicesController } from './infrastructure/http/client-portal-services.controller';
+import { ClientPortalServicesService } from './application/client-portal-services.service';
 
 @Module({
   imports: [
@@ -43,12 +47,16 @@ import { ClientPortalWeighingsService } from './application/client-portal-weighi
     ClientPortalRequestsController,
     ClientPortalRegistrationController,
     ClientPortalWeighingsController,
+    ClientPortalNotificationsController,
+    ClientPortalServicesController,
   ],
   providers: [
     ClientPortalService,
     ClientPortalRequestsService,
     ClientPortalRegistrationService,
     ClientPortalWeighingsService,
+    ClientPortalNotificationsService,
+    ClientPortalServicesService,
   ],
 })
 export class ClientPortalModule {}

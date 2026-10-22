@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import type { CollectionEvidence, WeighingTripEvidence } from '@repo/shared';
 import { FileStorageService } from '../../../../common/storage/file-storage.service';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -6,6 +11,11 @@ import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
+import {
+  CLIENT_FINAL_DESTINATION_PORT,
+  type ClientFinalDestinationPort,
+} from '../../domain/ports/client-final-destination.port';
+import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
@@ -24,6 +34,9 @@ export class CollectionEvidenceService {
     private readonly clientDirectory: ClientDirectoryPort,
     private readonly prisma: PrismaService,
     private readonly fileStorage: FileStorageService,
+    @Optional()
+    @Inject(CLIENT_FINAL_DESTINATION_PORT)
+    private readonly finalDestination?: ClientFinalDestinationPort,
   ) {}
 
   async findForServices(
@@ -37,9 +50,10 @@ export class CollectionEvidenceService {
     const services = ids
       .map((id) => byId.get(id))
       .filter((service): service is ScheduledService => service !== undefined);
-    const [clientNames, parameterNames] = await Promise.all([
+    const [clientNames, parameterNames, disposalCells] = await Promise.all([
       this.resolveClientNames(organizationId, services),
       this.resolveParameterNames(organizationId, services),
+      this.resolveDisposalCells(organizationId, services),
     ]);
     return services.map((service) => ({
       scheduledServiceId: service.id,
@@ -48,7 +62,12 @@ export class CollectionEvidenceService {
       clientName: service.clientId
         ? (clientNames[service.clientId] ?? null)
         : null,
-      collection: this.toEvidence(service, clientNames, parameterNames),
+      collection: this.toEvidence(
+        service,
+        clientNames,
+        parameterNames,
+        disposalCells.get(service.id) ?? {},
+      ),
     }));
   }
 
@@ -85,6 +104,7 @@ export class CollectionEvidenceService {
     service: ScheduledService,
     clientNames: Record<string, string>,
     parameterNames: Record<string, string>,
+    disposalCells: Record<string, string>,
   ): CollectionEvidence | null {
     const result = service.result;
     if (!result) return null;
@@ -103,11 +123,93 @@ export class CollectionEvidenceService {
         measurementUnitName: discharge.measurementUnitId
           ? (parameterNames[discharge.measurementUnitId] ?? null)
           : null,
+        disposalCellName: disposalCells[discharge.wasteTypeId] ?? null,
       })),
       photos: [...result.photos]
         .sort((a, b) => a.position - b.position)
         .map((photo) => ({ id: photo.id, mimeType: photo.mimeType })),
     };
+  }
+
+  private async resolveDisposalCells(
+    organizationId: string,
+    services: ScheduledService[],
+  ): Promise<Map<string, Record<string, string>>> {
+    const withResult = services.filter(
+      (service) => (service.result?.discharges.length ?? 0) > 0,
+    );
+    const requestIds = [
+      ...new Set(
+        withResult
+          .map((service) => service.externalRequestId)
+          .filter(
+            (id): id is string => id !== null && !isNativeExternalRequestId(id),
+          ),
+      ),
+    ];
+    const routeIds = [
+      ...new Set(
+        withResult
+          .map((service) => service.fixedRouteId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    const [byRequest, routes] = await Promise.all([
+      requestIds.length > 0 && this.finalDestination
+        ? this.finalDestination.findRequestWasteTypeDisposalSiteIds(
+            organizationId,
+            requestIds,
+          )
+        : Promise.resolve({} as Record<string, Record<string, string>>),
+      routeIds.length > 0
+        ? this.prisma.fixedRoute.findMany({
+            where: { organizationId, id: { in: routeIds } },
+            select: { id: true, disposalSiteId: true },
+          })
+        : Promise.resolve(
+            [] as { id: string; disposalSiteId: string | null }[],
+          ),
+    ]);
+    const routeSite = new Map(
+      routes.map((route) => [route.id, route.disposalSiteId]),
+    );
+    const siteIdsByService = new Map<string, Record<string, string>>();
+    for (const service of withResult) {
+      const requestSites =
+        service.externalRequestId && byRequest[service.externalRequestId]
+          ? byRequest[service.externalRequestId]
+          : {};
+      const fallback = service.fixedRouteId
+        ? (routeSite.get(service.fixedRouteId) ?? null)
+        : null;
+      const sites: Record<string, string> = {};
+      for (const discharge of service.result?.discharges ?? []) {
+        const siteId = requestSites[discharge.wasteTypeId] ?? fallback;
+        if (siteId) sites[discharge.wasteTypeId] = siteId;
+      }
+      siteIdsByService.set(service.id, sites);
+    }
+    const siteIds = [
+      ...new Set(
+        [...siteIdsByService.values()].flatMap((sites) => Object.values(sites)),
+      ),
+    ];
+    const result = new Map<string, Record<string, string>>();
+    if (siteIds.length === 0) return result;
+    const rows = await this.prisma.disposalSite.findMany({
+      where: { organizationId, id: { in: siteIds } },
+      select: { id: true, name: true },
+    });
+    const names = new Map(rows.map((row) => [row.id, row.name]));
+    for (const [serviceId, sites] of siteIdsByService) {
+      const cells: Record<string, string> = {};
+      for (const [wasteTypeId, siteId] of Object.entries(sites)) {
+        const name = names.get(siteId);
+        if (name) cells[wasteTypeId] = name;
+      }
+      result.set(serviceId, cells);
+    }
+    return result;
   }
 
   private async resolveClientNames(

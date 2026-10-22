@@ -13,6 +13,7 @@ import { WASTE_TREATMENT_CATALOG_PORT } from '../../route-scheduling/domain/port
 import { SERVICE_WASTE_DETAIL_PORT } from '../../route-scheduling/domain/ports/service-waste-detail.port';
 import { SCHEDULED_SERVICE_CHANGE_PORT } from '../../route-scheduling/domain/ports/scheduled-service-change.port';
 import { CLIENT_WASTE_TYPES_PORT } from '../../route-scheduling/domain/ports/client-waste-types.port';
+import { COLLECTION_NOTIFICATION_PORT } from '../../route-scheduling/domain/ports/collection-notification.port';
 import { ClientWasteTypesAdapter } from './adapters/client-waste-types.adapter';
 import { WasteRequestScheduleSyncAdapter } from './adapters/waste-request-schedule-sync.adapter';
 import { WasteRequestWasteDetailAdapter } from './adapters/waste-request-waste-detail.adapter';
@@ -24,6 +25,7 @@ import { WasteRequestRecurringDemandAdapter } from './adapters/waste-request-rec
 import { WasteRequestClientFinalDestinationAdapter } from './adapters/waste-request-client-final-destination.adapter';
 import { WasteRequestServiceLocationAdapter } from './adapters/waste-request-service-location.adapter';
 import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
+import { PortalCollectionNotificationAdapter } from './adapters/portal-collection-notification.adapter';
 
 @Global()
 @Module({
@@ -64,6 +66,10 @@ import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
       provide: SCHEDULED_SERVICE_CHANGE_PORT,
       useClass: WasteRequestScheduleSyncAdapter,
     },
+    {
+      provide: COLLECTION_NOTIFICATION_PORT,
+      useClass: PortalCollectionNotificationAdapter,
+    },
   ],
   exports: [
     EXCLUSIVE_DEMAND_PORT,
@@ -77,6 +83,7 @@ import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
     WASTE_TREATMENT_CATALOG_PORT,
     SERVICE_WASTE_DETAIL_PORT,
     SCHEDULED_SERVICE_CHANGE_PORT,
+    COLLECTION_NOTIFICATION_PORT,
   ],
 })
 export class SchedulingIntegrationModule {}

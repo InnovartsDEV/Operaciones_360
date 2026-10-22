@@ -818,6 +818,24 @@ model ClientPortalAccount {
   @@map("client_portal_accounts")
 }
 
+model ClientPortalNotification {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId     String    @map("organization_id")
+  clientId           String    @map("client_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  type               String
+  title              String
+  body               String
+  scheduledServiceId String?   @map("scheduled_service_id") @db.Uuid
+  wasteRequestId     String?   @map("waste_request_id") @db.Uuid
+  readAt             DateTime? @map("read_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("client_portal_notifications")
+}
+
 model FolioCounter {
   organizationId String   @id @map("organization_id") @db.Uuid
   lastValue      Int      @default(0) @map("last_value")
@@ -1264,8 +1282,9 @@ model ScheduledService {
 
   serviceNumber String? @unique @map("service_number")
 
-  notificationEmail  String?   @map("notification_email")
-  notificationSentAt DateTime? @map("notification_sent_at")
+  notificationEmail    String?   @map("notification_email")
+  notificationSentAt   DateTime? @map("notification_sent_at")
+  collectionNotifiedAt DateTime? @map("collection_notified_at")
 
   externalRequestId String? @unique @map("external_request_id")
 

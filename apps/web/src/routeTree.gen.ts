@@ -71,6 +71,8 @@ import { Route as FormsFormIdBuilderRouteImport } from './routes/forms_.$formId.
 import { Route as FormsFormIdFillRouteImport } from './routes/forms_.$formId.fill'
 import { Route as FormsFormIdSubmissionsRouteImport } from './routes/forms_.$formId.submissions'
 import { Route as PortalPesajesTripIdRouteImport } from './routes/portal/pesajes.$tripId'
+import { Route as PortalServiciosIndexRouteImport } from './routes/portal/servicios.index'
+import { Route as PortalServiciosServiceIdRouteImport } from './routes/portal/servicios.$serviceId'
 import { Route as PortalSolicitudesNuevaRouteImport } from './routes/portal/solicitudes.nueva'
 import { Route as WasteRequestsIdEditRouteImport } from './routes/waste-requests_.$id.edit'
 
@@ -386,6 +388,17 @@ const PortalPesajesTripIdRoute = PortalPesajesTripIdRouteImport.update({
   path: '/pesajes/$tripId',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalServiciosIndexRoute = PortalServiciosIndexRouteImport.update({
+  id: '/servicios/',
+  path: '/servicios/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalServiciosServiceIdRoute =
+  PortalServiciosServiceIdRouteImport.update({
+    id: '/servicios/$serviceId',
+    path: '/servicios/$serviceId',
+    getParentRoute: () => PortalRoute,
+  } as any)
 const PortalSolicitudesNuevaRoute = PortalSolicitudesNuevaRouteImport.update({
   id: '/solicitudes/nueva',
   path: '/solicitudes/nueva',
@@ -459,9 +472,11 @@ export interface FileRoutesByFullPath {
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
+  '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
+  '/portal/servicios/': typeof PortalServiciosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -523,9 +538,11 @@ export interface FileRoutesByTo {
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
+  '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas': typeof ConductorRutasIndexRoute
+  '/portal/servicios': typeof PortalServiciosIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -590,9 +607,11 @@ export interface FileRoutesById {
   '/forms_/$formId/fill': typeof FormsFormIdFillRoute
   '/forms_/$formId/submissions': typeof FormsFormIdSubmissionsRoute
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
+  '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
   '/waste-requests_/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
+  '/portal/servicios/': typeof PortalServiciosIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -658,9 +677,11 @@ export interface FileRouteTypes {
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
     | '/portal/pesajes/$tripId'
+    | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
     | '/waste-requests/$id/edit'
     | '/conductor/rutas/'
+    | '/portal/servicios/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -722,9 +743,11 @@ export interface FileRouteTypes {
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
     | '/portal/pesajes/$tripId'
+    | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
     | '/waste-requests/$id/edit'
     | '/conductor/rutas'
+    | '/portal/servicios'
   id:
     | '__root__'
     | '/'
@@ -788,9 +811,11 @@ export interface FileRouteTypes {
     | '/forms_/$formId/fill'
     | '/forms_/$formId/submissions'
     | '/portal/pesajes/$tripId'
+    | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
     | '/waste-requests_/$id/edit'
     | '/conductor/rutas/'
+    | '/portal/servicios/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1280,6 +1305,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalPesajesTripIdRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/servicios/': {
+      id: '/portal/servicios/'
+      path: '/servicios'
+      fullPath: '/portal/servicios/'
+      preLoaderRoute: typeof PortalServiciosIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/servicios/$serviceId': {
+      id: '/portal/servicios/$serviceId'
+      path: '/servicios/$serviceId'
+      fullPath: '/portal/servicios/$serviceId'
+      preLoaderRoute: typeof PortalServiciosServiceIdRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/solicitudes/nueva': {
       id: '/portal/solicitudes/nueva'
       path: '/solicitudes/nueva'
@@ -1333,7 +1372,9 @@ interface PortalRouteChildren {
   PortalInformesRoute: typeof PortalInformesRoute
   PortalIndexRoute: typeof PortalIndexRoute
   PortalPesajesTripIdRoute: typeof PortalPesajesTripIdRoute
+  PortalServiciosServiceIdRoute: typeof PortalServiciosServiceIdRoute
   PortalSolicitudesNuevaRoute: typeof PortalSolicitudesNuevaRoute
+  PortalServiciosIndexRoute: typeof PortalServiciosIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
@@ -1342,7 +1383,9 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalInformesRoute: PortalInformesRoute,
   PortalIndexRoute: PortalIndexRoute,
   PortalPesajesTripIdRoute: PortalPesajesTripIdRoute,
+  PortalServiciosServiceIdRoute: PortalServiciosServiceIdRoute,
   PortalSolicitudesNuevaRoute: PortalSolicitudesNuevaRoute,
+  PortalServiciosIndexRoute: PortalServiciosIndexRoute,
 }
 
 const PortalRouteWithChildren =
