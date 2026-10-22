@@ -1,7 +1,7 @@
-import type { SelectableTariff } from './tariff';
+import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa';
 import type { TreatmentWithDisposalSite } from './treatment';
 
-export type WasteRequestChannel = 'PUBLIC' | 'INTERNAL';
+export type WasteRequestChannel = 'PORTAL' | 'INTERNAL';
 
 export type WasteRequestContractType = 'PUBLIC' | 'PRIVATE' | 'MIXTO';
 
@@ -20,13 +20,24 @@ export type WasteRequestItem = {
     id: string;
     wasteRequestId: string;
     wasteTypeId: string;
+    wasteType: { id: string; code: string; name: string } | null;
     approximateQuantity: number;
     measurementUnitId: string;
-    tariffId: string | null;
+    tarifaResiduoId: string | null;
     tariffValue: number | null;
+    listTariffValue: number | null;
+    lineValue: number | null;
     treatmentId: string | null;
     treatment?: { id: string; name: string; active: boolean } | null;
     disposalSiteId: string | null;
+};
+
+export type ContractVehicle = {
+    plate: string;
+    vehicleType?: string;
+    driver: string;
+    driverDocument?: string;
+    arl?: string;
 };
 
 export type WasteRequest = {
@@ -50,6 +61,10 @@ export type WasteRequest = {
     vehicleTypeId: string | null;
     manualTrips: number | null;
     tripsCount: number | null;
+    tarifaVehiculoId: string | null;
+    vehicleTariffValue: number | null;
+    listVehicleTariffValue: number | null;
+    transportValue: number | null;
     pickupAddress: string | null;
     pickupDepartment: string | null;
     pickupCity: string | null;
@@ -62,7 +77,8 @@ export type WasteRequest = {
     dataProcessingAccepted: boolean;
     paymentTerms: WasteRequestPaymentTerms;
     creditStudyAuthorized: boolean;
-    clientId: string | null;
+    clientId: string;
+    clientSiesaVerified: boolean;
     items: WasteRequestItem[];
     tariffValue: number | null;
     carteraHasOverdue: boolean | null;
@@ -78,6 +94,10 @@ export type WasteRequest = {
     quotedValue: number | null;
     quoteObservations: string | null;
     quoteRespondedAt: string | null;
+    contractStartDate: string | null;
+    contractEndDate: string | null;
+    contractDurationMonths: number | null;
+    contractVehicles: ContractVehicle[] | null;
     scheduledVehicleId: string | null;
     scheduledDriverName: string | null;
     scheduledPickupDate: string | null;
@@ -104,6 +124,8 @@ export type WasteRequestDocument = {
     mimeType: string;
     sizeBytes: number;
     uploadedAt: string;
+    externalDocumentId: string | null;
+    templateCode: string | null;
 };
 
 export type WasteRequestPrecheckResult = {
@@ -111,7 +133,8 @@ export type WasteRequestPrecheckResult = {
     hasOverdue: boolean;
     carteraCheckFailed: boolean;
     requiredDocumentCodes: string[];
-    tariffs: SelectableTariff[];
+    tariffs: SelectableTarifaResiduo[];
+    vehicleTariffs: SelectableTarifaVehiculo[];
     existingClient: {
         name: string;
         email: string | null;
@@ -124,6 +147,7 @@ export type PortalClientProfile = {
     documentNumber: string | null;
     email: string | null;
     phone: string | null;
+    siesaVerified: boolean;
 };
 
 export type WasteRequestCarteraStatus = {
@@ -133,13 +157,12 @@ export type WasteRequestCarteraStatus = {
 
 export type WasteRequestDraftCreated = {
     id: string;
-    token: string;
     expiresAt: string;
 };
 
 export type WasteTypeCatalog = {
     treatments: TreatmentWithDisposalSite[];
-    tariffs: SelectableTariff[];
+    tariffs: SelectableTarifaResiduo[];
 };
 
 export type WasteRequestReportsSummary = {

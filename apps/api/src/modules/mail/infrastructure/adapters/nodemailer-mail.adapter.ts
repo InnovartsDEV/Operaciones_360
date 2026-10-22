@@ -6,6 +6,7 @@ import { createTransport, Transporter } from 'nodemailer';
 import {
   AssignmentNoticeDetails,
   MailPort,
+  QuotationReadyBreakdown,
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
@@ -23,6 +24,56 @@ import {
 import { getMailSubject } from '../templates/mail-subject';
 
 const LOGO_CID = 'logo';
+
+function quotationBreakdownLines(
+  breakdown: QuotationReadyBreakdown,
+): { label: string; value: string }[] {
+  const lines: { label: string; value: string }[] = [];
+  for (const item of breakdown.items) {
+    if (item.lineValue === null) continue;
+    const treatment = item.treatmentName ? ` (${item.treatmentName})` : '';
+    lines.push({
+      label: `Disposición: ${item.wasteTypeName}${treatment} — ${item.quantity} ${item.unitName}`,
+      value: currencyCOP.format(item.lineValue),
+    });
+  }
+  if (breakdown.disposalSubtotal !== null) {
+    lines.push({
+      label: 'Subtotal disposición',
+      value: currencyCOP.format(breakdown.disposalSubtotal),
+    });
+  }
+  if (breakdown.transportValue !== null) {
+    const trips =
+      breakdown.tripsCount !== null ? ` (${breakdown.tripsCount} viajes)` : '';
+    lines.push({
+      label: `Transporte${trips}`,
+      value: currencyCOP.format(breakdown.transportValue),
+    });
+  }
+  if (breakdown.total !== null) {
+    lines.push({
+      label: 'Total tarifas',
+      value: currencyCOP.format(breakdown.total),
+    });
+  }
+  if (breakdown.adjustment != null && breakdown.adjustment !== 0) {
+    lines.push({
+      label: 'Ajuste comercial',
+      value: currencyCOP.format(breakdown.adjustment),
+    });
+  }
+  if (
+    breakdown.quotedValue !== null &&
+    breakdown.quotedValue !== breakdown.total
+  ) {
+    lines.push({
+      label: 'Valor cotizado',
+      value: currencyCOP.format(breakdown.quotedValue),
+    });
+  }
+  return lines;
+}
 
 const currencyCOP = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -469,8 +520,19 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           }</p>`
         : `<p><strong>Estudio de crédito rechazado.</strong> El servicio queda a pago anticipado.</p>
            ${creditStudy.reason ? `<p>Motivo: ${escapeHtml(creditStudy.reason)}</p>` : ''}`;
+    const breakdown = details.breakdown ?? null;
+    const breakdownLines = breakdown ? quotationBreakdownLines(breakdown) : [];
+    const breakdownHtml = breakdownLines.length
+      ? `<table style="width:100%;border-collapse:collapse">${breakdownLines
+          .map(
+            (line) =>
+              `<tr><td style="padding:4px 0">${escapeHtml(line.label)}</td><td style="padding:4px 0;text-align:right;white-space:nowrap">${escapeHtml(line.value)}</td></tr>`,
+          )
+          .join('')}</table>`
+      : '';
     const bodyHtml = `<p>La cotización de tu solicitud <strong>${escapeHtml(details.folio)}</strong> con <strong>${escapeHtml(details.organizationName)}</strong> ya está lista.</p>
        <p>En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.</p>
+       ${breakdownHtml}
        ${creditStudyHtml}
        ${documentsListHtml ? `<p>Documentos de la organización:</p>${documentsListHtml}` : ''}`;
     return this.send(
@@ -488,6 +550,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         lines: [
           `La cotización de tu solicitud ${details.folio} con ${details.organizationName} ya está lista.`,
           'En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.',
+          ...breakdownLines.map((line) => `${line.label}: ${line.value}`),
           ...(creditStudy
             ? creditStudy.status === 'APROBADO'
               ? [

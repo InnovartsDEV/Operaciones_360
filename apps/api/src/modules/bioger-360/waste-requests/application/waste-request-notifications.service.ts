@@ -5,6 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import {
   MAIL_PORT,
   type MailPort,
+  type QuotationReadyBreakdown,
   type QuotationReadyCreditStudy,
   type QuotationReadyDocumentLink,
 } from '../../../mail/domain/ports/mail.port';
@@ -28,7 +29,6 @@ export class WasteRequestNotificationsService {
     return {
       commercialEmails: settings?.commercialEmails ?? [],
       accountingEmails: settings?.accountingEmails ?? [],
-      quoteTokenTtlDays: settings?.quoteTokenTtlDays ?? 15,
     };
   }
 
@@ -41,19 +41,16 @@ export class WasteRequestNotificationsService {
       update: {
         commercialEmails: dto.commercialEmails,
         accountingEmails: dto.accountingEmails,
-        quoteTokenTtlDays: dto.quoteTokenTtlDays,
       },
       create: {
         organizationId,
         commercialEmails: dto.commercialEmails,
         accountingEmails: dto.accountingEmails,
-        quoteTokenTtlDays: dto.quoteTokenTtlDays,
       },
     });
     return {
       commercialEmails: settings.commercialEmails,
       accountingEmails: settings.accountingEmails,
-      quoteTokenTtlDays: settings.quoteTokenTtlDays,
     };
   }
 
@@ -132,9 +129,9 @@ export class WasteRequestNotificationsService {
   async notifyQuotationReady(
     organizationId: string,
     wasteRequest: WasteRequest,
-    quoteToken: string,
     documents: QuotationReadyDocumentLink[],
     creditStudy?: QuotationReadyCreditStudy | null,
+    breakdown?: QuotationReadyBreakdown | null,
   ): Promise<void> {
     const organization = await this.organizationName(organizationId);
     const webUrl =
@@ -144,9 +141,10 @@ export class WasteRequestNotificationsService {
       {
         folio: wasteRequest.folio,
         organizationName: organization,
-        portalUrl: `${webUrl}/cotizacion/${quoteToken}`,
+        portalUrl: `${webUrl}/portal/${wasteRequest.id}`,
         documents,
         creditStudy: creditStudy ?? null,
+        breakdown: breakdown ?? null,
       },
       { organizationId, clientId: wasteRequest.clientId },
     );

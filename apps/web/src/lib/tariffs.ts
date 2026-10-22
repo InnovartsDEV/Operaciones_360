@@ -17,3 +17,12 @@ export const tariffCurrency = new Intl.NumberFormat('es-CO', {
     currency: 'COP',
     maximumFractionDigits: 0,
 });
+
+export const tarifasResiduoQueryKey = ['tarifas-residuo'] as const;
+export const tarifasVehiculoQueryKey = ['tarifas-vehiculo'] as const;
+export const clienteTarifasResiduoQueryKey = (clientId: string) =>
+    ['client-tarifas-residuo', clientId] as const;
+export const clienteTarifasVehiculoQueryKey = (clientId: string) =>
+    ['client-tarifas-vehiculo', clientId] as const;
+
+export type TarifasPage<T> = { items: T[]; total: number };

@@ -7,6 +7,7 @@ import type {
 } from '../../domain/models/chat.types';
 import { WasteRequestsService } from '../../../bioger-360/waste-requests/application/waste-requests.service';
 import { WasteRequestCatalogsService } from '../../../bioger-360/waste-requests/application/waste-request-catalogs.service';
+import { WasteTypesService } from '../../../parameters/waste-types/application/waste-types.service';
 import { PermissionGate } from './permission-gate';
 
 const WASTE_REQUEST_STATUSES = [
@@ -26,6 +27,7 @@ export class WasteRequestTools implements AiToolCollection {
   constructor(
     private readonly wasteRequestsService: WasteRequestsService,
     private readonly catalogsService: WasteRequestCatalogsService,
+    private readonly wasteTypesService: WasteTypesService,
     private readonly permissionGate: PermissionGate,
   ) {}
 
@@ -152,14 +154,23 @@ export class WasteRequestTools implements AiToolCollection {
           clienteId: wr.clientId,
           residuos: wr.items.map((i) => ({
             tipoResiduoId: i.wasteTypeId,
+            tipoResiduo: i.wasteType?.name ?? null,
             cantidadAproximada: i.approximateQuantity,
             unidadMedidaId: i.measurementUnitId,
-            tarifaId: i.tariffId,
-            valorTarifa: i.tariffValue,
+            tarifaResiduoId: i.tarifaResiduoId,
+            valorTarifaUnitario: i.tariffValue,
+            valorDisposicion: i.lineValue,
             tratamientoId: i.treatmentId,
             parqueDisposicionId: i.disposalSiteId,
           })),
           requiereTransporte: wr.requiresTransport,
+          transporte: {
+            tipoVehiculoId: wr.vehicleTypeId,
+            tarifaVehiculoId: wr.tarifaVehiculoId,
+            viajes: wr.tripsCount,
+            valorTarifaPorViaje: wr.vehicleTariffValue,
+            valorTransporte: wr.transportValue,
+          },
           recoleccion: {
             direccion: wr.pickupAddress,
             departamento: wr.pickupDepartment,
@@ -191,7 +202,7 @@ export class WasteRequestTools implements AiToolCollection {
     {
       name: 'listar_catalogos_solicitud',
       description:
-        'Devuelve los catálogos necesarios para crear o interpretar una solicitud de residuos: tipos de documento, tipos de residuo, unidades de medida, frecuencias de recolección, tipos de vehículo y documentos requeridos, cada uno con su id, código y nombre. Requiere el permiso wasteRequest:read.',
+        'Devuelve los catálogos necesarios para crear o interpretar una solicitud de residuos: tipos de documento, unidades de medida, frecuencias de recolección, tipos de vehículo y documentos requeridos, cada uno con su id, código y nombre. Los tipos de residuo no se incluyen porque son muchos: búscalos con buscar_tipos_residuo. Requiere el permiso wasteRequest:read.',
       parameters: null,
       execute: async (_args, ctx) => {
         await this.permissionGate.require(ctx.headers, {
@@ -203,19 +214,75 @@ export class WasteRequestTools implements AiToolCollection {
         return Object.fromEntries(
           Object.entries(catalogs).map(([key, parameters]) => [
             key,
-            parameters.map((p) => ({
-              id: p.id,
-              codigo: p.code,
-              nombre: p.name,
-            })),
+            (parameters as { id: string; code: string; name: string }[]).map(
+              (p) => ({
+                id: p.id,
+                codigo: p.code,
+                nombre: p.name,
+              }),
+            ),
           ]),
         );
       },
     },
     {
+      name: 'buscar_tipos_residuo',
+      description:
+        'Busca tipos de residuo activos de la organización por texto en código o nombre y devuelve una página con id, código, nombre y total. Úsala para resolver el tipoResiduoId antes de crear una solicitud. Requiere el permiso wasteRequest:read. Parámetros opcionales: busqueda, limite y desplazamiento.',
+      parameters: {
+        type: 'object',
+        properties: {
+          busqueda: {
+            type: 'string',
+            description: 'Texto a buscar en el código o el nombre del residuo',
+          },
+          limite: {
+            type: 'number',
+            description: 'Cantidad máxima de resultados (por defecto 20)',
+          },
+          desplazamiento: {
+            type: 'number',
+            description: 'Cantidad de resultados a omitir para paginar',
+          },
+        },
+        additionalProperties: false,
+      },
+      execute: async (
+        args: { busqueda?: string; limite?: number; desplazamiento?: number },
+        ctx,
+      ) => {
+        await this.permissionGate.require(ctx.headers, {
+          wasteRequest: ['read'],
+        });
+        const limit = Math.min(Math.max(Math.trunc(args.limite ?? 20), 1), 50);
+        const offset = Math.max(Math.trunc(args.desplazamiento ?? 0), 0);
+        const result = await this.wasteTypesService.findAll(
+          ctx.organizationId,
+          {
+            search: args.busqueda?.trim() || undefined,
+            active: true,
+            sort: 'name',
+            limit,
+            offset,
+          },
+        );
+        const page = Array.isArray(result)
+          ? { items: result, total: result.length }
+          : result;
+        return {
+          total: page.total,
+          tiposResiduo: page.items.map((wasteType) => ({
+            id: wasteType.id,
+            codigo: wasteType.code,
+            nombre: wasteType.name,
+          })),
+        };
+      },
+    },
+    {
       name: 'crear_solicitud',
       description:
-        'Crea una solicitud interna de recolección de residuos para un cliente YA existente en Siesa. Requiere el permiso wasteRequest:create. Usa listar_catalogos_solicitud para resolver los ids de tipo de documento, tipo de residuo y unidad de medida antes de llamarla. No sirve para clientes nuevos ni cuando hay que adjuntar RUT: esos casos exigen el flujo de borrador con documentos desde la pantalla de solicitudes. Confirma todos los datos con el usuario antes de crearla.',
+        'Crea una solicitud interna de recolección de residuos para un cliente registrado y verificado en Siesa (resuelve su id con las herramientas de clientes). Requiere el permiso wasteRequest:create. Usa listar_catalogos_solicitud para resolver los ids de tipo de documento y unidad de medida, y buscar_tipos_residuo para el tipo de residuo, antes de llamarla. No sirve para clientes no verificados en Siesa ni cuando hay que adjuntar RUT: esos casos exigen el flujo de borrador con documentos desde la pantalla de solicitudes. Confirma todos los datos con el usuario antes de crearla.',
       parameters: {
         type: 'object',
         properties: {
@@ -224,11 +291,10 @@ export class WasteRequestTools implements AiToolCollection {
             description:
               'Id del parámetro de tipo de documento del solicitante',
           },
-          numeroDocumento: {
+          clienteId: {
             type: 'string',
-            description: 'Número de documento del solicitante',
+            description: 'Id del cliente al que pertenece la solicitud',
           },
-          nombre: { type: 'string', description: 'Nombre del solicitante' },
           email: { type: 'string', description: 'Correo del solicitante' },
           telefono: { type: 'string', description: 'Teléfono del solicitante' },
           residuos: {
@@ -238,7 +304,8 @@ export class WasteRequestTools implements AiToolCollection {
               properties: {
                 tipoResiduoId: {
                   type: 'string',
-                  description: 'Id del parámetro de tipo de residuo',
+                  description:
+                    'Id del tipo de residuo (usa buscar_tipos_residuo)',
                 },
                 cantidadAproximada: {
                   type: 'number',
@@ -248,7 +315,11 @@ export class WasteRequestTools implements AiToolCollection {
                   type: 'string',
                   description: 'Id del parámetro de unidad de medida',
                 },
-                tarifaId: { type: 'string', description: 'Id de la tarifa' },
+                tarifaResiduoId: {
+                  type: 'string',
+                  description:
+                    'Id de la tarifa de residuo (usa listar_tarifas_residuo_cliente o listar_tarifas_residuo); debe corresponder al residuo y tratamiento',
+                },
                 tratamientoId: {
                   type: 'string',
                   description: 'Id del tratamiento',
@@ -298,6 +369,11 @@ export class WasteRequestTools implements AiToolCollection {
             type: 'string',
             description: 'Id del parámetro de tipo de vehículo, opcional',
           },
+          tarifaVehiculoId: {
+            type: 'string',
+            description:
+              'Id de la tarifa de vehículo para el transporte, opcional; requiere requiereTransporte y tipoVehiculoId, y debe corresponder al tipo de vehículo',
+          },
           observaciones: { type: 'string', description: 'Observaciones' },
           condicionPago: {
             type: 'string',
@@ -318,8 +394,7 @@ export class WasteRequestTools implements AiToolCollection {
         },
         required: [
           'tipoDocumentoId',
-          'numeroDocumento',
-          'nombre',
+          'clienteId',
           'email',
           'telefono',
           'residuos',
@@ -330,15 +405,14 @@ export class WasteRequestTools implements AiToolCollection {
       execute: async (
         args: {
           tipoDocumentoId: string;
-          numeroDocumento: string;
-          nombre: string;
+          clienteId: string;
           email: string;
           telefono: string;
           residuos: {
             tipoResiduoId: string;
             cantidadAproximada: number;
             unidadMedidaId: string;
-            tarifaId?: string;
+            tarifaResiduoId?: string;
             tratamientoId?: string;
           }[];
           requiereTransporte?: boolean;
@@ -349,6 +423,7 @@ export class WasteRequestTools implements AiToolCollection {
           fechaInicio?: string;
           diasRecoleccion?: string[];
           tipoVehiculoId?: string;
+          tarifaVehiculoId?: string;
           observaciones?: string;
           condicionPago?: 'CONTADO' | 'CREDITO';
           autorizaEstudioCredito?: boolean;
@@ -368,11 +443,12 @@ export class WasteRequestTools implements AiToolCollection {
         return this.wasteRequestsService.create(
           ctx.organizationId,
           'INTERNAL',
+          args.clienteId,
           {
             requesterDocumentTypeId: args.tipoDocumentoId,
-            requesterDocumentNumber: args.numeroDocumento,
+            requesterDocumentNumber: '-',
             requesterRut: null,
-            requesterName: args.nombre,
+            requesterName: '-',
             requesterEmail: args.email,
             requesterPhone: args.telefono,
             isPublicUtility: false,
@@ -384,12 +460,13 @@ export class WasteRequestTools implements AiToolCollection {
               wasteTypeId: r.tipoResiduoId,
               approximateQuantity: r.cantidadAproximada,
               measurementUnitId: r.unidadMedidaId,
-              tariffId: r.tarifaId ?? null,
+              tarifaResiduoId: r.tarifaResiduoId ?? null,
               treatmentId: r.tratamientoId ?? null,
               disposalSiteId: null,
             })),
             requiresTransport: args.requiereTransporte ?? false,
             vehicleTypeId: args.tipoVehiculoId ?? null,
+            tarifaVehiculoId: args.tarifaVehiculoId ?? null,
             pickupAddress: args.direccion ?? null,
             pickupDepartment: args.departamento ?? null,
             pickupCity: args.ciudad ?? null,

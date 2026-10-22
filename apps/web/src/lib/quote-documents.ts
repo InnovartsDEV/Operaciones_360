@@ -1,7 +1,7 @@
-import type { PublicQuoteDocument } from '@repo/shared';
+import type { QuoteDocument } from '@repo/shared';
 
-export function groupByKind(documents: PublicQuoteDocument[]) {
-    const byKind = new Map<string, PublicQuoteDocument[]>();
+export function groupByKind(documents: QuoteDocument[]) {
+    const byKind = new Map<string, QuoteDocument[]>();
     for (const document of documents) {
         byKind.set(document.documentKind, [...(byKind.get(document.documentKind) ?? []), document]);
     }

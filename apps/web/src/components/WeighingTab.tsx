@@ -16,7 +16,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
 import { formatDateOnly } from '../lib/date-only';
 import { useParametersForType } from '../lib/waste-request-catalogs';
-import { useParametersByIds } from '../lib/parameters-search';
+import { useWasteTypesByIds } from '../lib/waste-types';
 import { useDrivers, useVehicle } from '../features/scheduling';
 import { STALE } from '../lib/query-config';
 import {
@@ -123,7 +123,7 @@ export function WeighingTab() {
 
     const scaleNameById = useMemo(() => new Map((scales ?? []).map((scale) => [scale.id, scale.name])), [scales]);
 
-    const detailWasteTypes = useParametersByIds(detailTrip?.entries.map((entry) => entry.wasteTypeId) ?? []);
+    const detailWasteTypes = useWasteTypesByIds(detailTrip?.entries.map((entry) => entry.wasteTypeId) ?? []);
     const { data: origins } = useParametersForType(DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE);
     const { data: treatments } = useQuery({
         queryKey: treatmentsQueryKey,

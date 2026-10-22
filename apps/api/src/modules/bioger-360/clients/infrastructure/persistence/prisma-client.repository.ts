@@ -42,7 +42,11 @@ function resolveDocumentNumber(
 export class PrismaClientRepository implements ClientRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(organizationId: string, dto: CreateClient): Promise<Client> {
+  async create(
+    organizationId: string,
+    dto: CreateClient,
+    options: { siesaVerified?: boolean } = {},
+  ): Promise<Client> {
     const documentNumber =
       resolveDocumentNumber(dto.document, dto.documentNumber) ?? null;
     const row = await this.prisma.client.create({
@@ -55,6 +59,8 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         isActive: dto.isActive,
         isBusinessAgent: dto.isBusinessAgent,
         legalRepresentative: dto.legalRepresentative,
+        legalRepresentativeDocument: dto.legalRepresentativeDocument,
+        legalRepresentativeDocumentPlace: dto.legalRepresentativeDocumentPlace,
         daysDelinquent: dto.daysDelinquent,
         environmentalAuthorityNum: dto.environmentalAuthorityNum,
         address: dto.address,
@@ -75,6 +81,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         validationType: dto.validationType,
         isHospital: dto.isHospital,
         creditStatus: dto.creditStatus,
+        siesaVerified: options.siesaVerified ?? false,
       },
     });
     return toClient(row);
@@ -88,6 +95,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     if (query.status?.length === 1) {
       conditions.push({ isActive: query.status[0] === 'active' });
     }
+    if (query.siesaVerified !== undefined) {
+      conditions.push({ siesaVerified: query.siesaVerified });
+    }
     if (query.ids?.length) {
       conditions.push({ id: { in: query.ids } });
     }
@@ -100,6 +110,10 @@ export class PrismaClientRepository implements ClientRepositoryPort {
             OR: [
               { name: { contains: query.search, mode: 'insensitive' } },
               { code: { contains: query.search, mode: 'insensitive' } },
+              { document: { contains: query.search, mode: 'insensitive' } },
+              {
+                documentNumber: { contains: query.search, mode: 'insensitive' },
+              },
             ],
           }
         : {}),
@@ -122,7 +136,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
   async findBasicInfo(organizationId: string): Promise<ClientBasicInfo[]> {
     return this.prisma.client.findMany({
       where: { organizationId, deletedAt: null },
-      select: { id: true, code: true, isActive: true },
+      select: { id: true, code: true, isActive: true, siesaVerified: true },
     });
   }
 
@@ -173,7 +187,11 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     return row ? toClient(row) : null;
   }
 
-  async update(id: string, dto: UpdateClient): Promise<Client> {
+  async update(
+    id: string,
+    dto: UpdateClient,
+    options: { siesaVerified?: boolean } = {},
+  ): Promise<Client> {
     const documentNumber = resolveDocumentNumber(
       dto.document,
       dto.documentNumber,
@@ -188,6 +206,8 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         isActive: dto.isActive,
         isBusinessAgent: dto.isBusinessAgent,
         legalRepresentative: dto.legalRepresentative,
+        legalRepresentativeDocument: dto.legalRepresentativeDocument,
+        legalRepresentativeDocumentPlace: dto.legalRepresentativeDocumentPlace,
         daysDelinquent: dto.daysDelinquent,
         environmentalAuthorityNum: dto.environmentalAuthorityNum,
         address: dto.address,
@@ -208,6 +228,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         validationType: dto.validationType,
         isHospital: dto.isHospital,
         creditStatus: dto.creditStatus,
+        siesaVerified: options.siesaVerified,
       },
     });
     return toClient(row);

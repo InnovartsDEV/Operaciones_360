@@ -3,15 +3,19 @@ import type {
   WasteRequestPaymentTerms,
   WasteRequestStatus,
 } from '@prisma/client';
+import type { ContractVehicle } from '@repo/shared';
 
 export interface WasteRequestItem {
   id: string;
   wasteRequestId: string;
   wasteTypeId: string;
+  wasteType: { id: string; code: string; name: string } | null;
   approximateQuantity: number;
   measurementUnitId: string;
-  tariffId: string | null;
+  tarifaResiduoId: string | null;
   tariffValue: number | null;
+  listTariffValue: number | null;
+  lineValue: number | null;
   treatmentId: string | null;
   treatment: { id: string; name: string; active: boolean } | null;
   disposalSiteId: string | null;
@@ -40,6 +44,10 @@ export interface WasteRequest {
   vehicleTypeId: string | null;
   manualTrips: number | null;
   tripsCount: number | null;
+  tarifaVehiculoId: string | null;
+  vehicleTariffValue: number | null;
+  listVehicleTariffValue: number | null;
+  transportValue: number | null;
   pickupAddress: string | null;
   pickupDepartment: string | null;
   pickupCity: string | null;
@@ -52,7 +60,8 @@ export interface WasteRequest {
   dataProcessingAccepted: boolean;
   paymentTerms: WasteRequestPaymentTerms;
   creditStudyAuthorized: boolean;
-  clientId: string | null;
+  clientId: string;
+  clientSiesaVerified: boolean;
   items: WasteRequestItem[];
   tariffValue: number | null;
   carteraHasOverdue: boolean | null;
@@ -68,6 +77,10 @@ export interface WasteRequest {
   quotedValue: number | null;
   quoteObservations: string | null;
   quoteRespondedAt: Date | null;
+  contractStartDate: Date | null;
+  contractEndDate: Date | null;
+  contractDurationMonths: number | null;
+  contractVehicles: ContractVehicle[] | null;
   scheduledVehicleId: string | null;
   scheduledDriverName: string | null;
   scheduledPickupDate: Date | null;

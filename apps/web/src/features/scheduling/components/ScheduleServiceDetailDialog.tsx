@@ -5,6 +5,7 @@ import { es } from "date-fns/locale";
 import { AlertCircle, Factory, MapPin, WifiOff, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useParametersByIds } from "@/lib/parameters-search";
+import { useWasteTypesByIds } from "@/lib/waste-types";
 import { formatDateOnly } from "@/lib/date-only";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -108,11 +109,9 @@ export function ScheduleServiceDetailDialog({
 }) {
   const { data, isPending, error } = useServiceDetail(service.id, isOnline);
   const discharges = service.result?.discharges ?? [];
+  const wasteTypes = useWasteTypesByIds(discharges.map((discharge) => discharge.wasteTypeId));
   const parameters = useParametersByIds(
-    discharges.flatMap((discharge) => [
-      discharge.wasteTypeId,
-      discharge.measurementUnitId,
-    ]),
+    discharges.map((discharge) => discharge.measurementUnitId),
   );
   const title = scheduleServiceTitle(service);
   const day = format(
@@ -295,8 +294,8 @@ export function ScheduleServiceDetailDialog({
                     items={discharges.map((discharge) => ({
                       key: discharge.id,
                       name:
-                        parameters.nameOf(discharge.wasteTypeId) ??
-                        (parameters.isPending ? "…" : "Residuo"),
+                        wasteTypes.nameOf(discharge.wasteTypeId) ??
+                        (wasteTypes.isPending ? "…" : "Residuo"),
                       amount: `${numberFormatter.format(discharge.quantity)}${
                         discharge.measurementUnitId
                           ? ` ${parameters.nameOf(discharge.measurementUnitId) ?? ""}`

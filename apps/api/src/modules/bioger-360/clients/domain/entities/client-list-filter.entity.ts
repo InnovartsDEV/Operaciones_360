@@ -18,6 +18,7 @@ export const CLIENT_STATUS_FILTERS: readonly ClientStatusFilter[] = [
 export type ClientListFilters = {
   cartera?: ClientCarteraValue[];
   status?: ClientStatusFilter[];
+  siesaVerified?: boolean;
 };
 
 export type ClientListItem = Client & {
@@ -32,6 +33,7 @@ export type ClientFilterOption<T extends string> = {
 export type ClientFilterFacets = {
   status: ClientFilterOption<ClientStatusFilter>[];
   cartera: ClientFilterOption<ClientCarteraValue>[];
+  siesaVerified: ClientFilterOption<'true' | 'false'>[];
   stale: boolean;
   checkedAt: string | null;
 };

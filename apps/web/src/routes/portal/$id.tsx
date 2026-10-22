@@ -12,7 +12,7 @@ import type {
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { portalCurrency, type WasteTypeNames } from '../../lib/portal';
+import { portalCurrency } from '../../lib/portal';
 import { formatDateOnly } from '../../lib/date-only';
 import { useIsPortalDesktop } from '../../hooks/use-media-query';
 import { PortalDetailDesktop } from '../../components/portal/PortalDetailDesktop';
@@ -32,7 +32,6 @@ import {
 import { Skeleton } from '../../components/ui/skeleton';
 
 type Catalogs = {
-    wasteType: Parameter[];
     measurementUnit: Parameter[];
     pickupFrequency: Parameter[];
     vehicleType: Parameter[];
@@ -71,18 +70,6 @@ function PortalDetailPage() {
         queryKey: ['client-portal-waste-request-catalogs', id],
         queryFn: () => apiClient.get<Catalogs>(`/api/client-portal/waste-requests/${id}/catalogs`),
         enabled: !!wasteRequest,
-    });
-
-    const { data: requests } = useQuery({
-        queryKey: ['client-portal-waste-requests'],
-        queryFn: () => apiClient.get<WasteRequest[]>('/api/client-portal/waste-requests'),
-        enabled: isDesktop,
-    });
-
-    const { data: wasteTypeNames } = useQuery({
-        queryKey: ['client-portal-waste-type-names'],
-        queryFn: () => apiClient.get<WasteTypeNames>('/api/client-portal/waste-type-names'),
-        enabled: isDesktop,
     });
 
     const awaitingQuoteResponse = wasteRequest?.status === 'COTIZADA' && !wasteRequest.quoteRespondedAt;
@@ -154,14 +141,14 @@ function PortalDetailPage() {
         );
     }
 
-    const catalogName = (list: Parameter[] | undefined, parameterId: string | null) =>
+    const catalogName = (list: { id: string; name: string }[] | undefined, parameterId: string | null) =>
         parameterId ? (list?.find((p) => p.id === parameterId)?.name ?? null) : null;
 
     const keepFilled = (rows: { label: string; value: string | null }[]): LabeledRow[] =>
         rows.filter((row): row is LabeledRow => !!row.value);
 
     const itemRows: LabeledRow[] = wasteRequest.items.map((item) => ({
-        label: catalogName(catalogs?.wasteType, item.wasteTypeId) ?? 'Residuo',
+        label: item.wasteType?.name ?? 'Residuo',
         value: `${item.approximateQuantity} ${
             catalogName(catalogs?.measurementUnit, item.measurementUnitId) ?? ''
         }`.trim(),
@@ -194,11 +181,39 @@ function PortalDetailPage() {
         { label: 'Forma de pago', value: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms] },
         { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
         { label: 'Viajes', value: wasteRequest.tripsCount !== null ? String(wasteRequest.tripsCount) : null },
+        ...wasteRequest.items.map((item) => ({
+            label: `Disposición · ${item.wasteType?.name ?? 'Residuo'}${
+                item.listTariffValue != null &&
+                item.tariffValue != null &&
+                item.listTariffValue !== item.tariffValue
+                    ? ' (precio negociado)'
+                    : ''
+            }`,
+            value: item.lineValue != null ? portalCurrency.format(item.lineValue) : null,
+        })),
         {
-            label: 'Valor tarifa',
+            label: 'Transporte',
+            value:
+                wasteRequest.transportValue != null
+                    ? portalCurrency.format(wasteRequest.transportValue)
+                    : null,
+        },
+        {
+            label: 'Total tarifa',
             value:
                 wasteRequest.tariffValue !== null && wasteRequest.tariffValue !== wasteRequest.quotedValue
                     ? portalCurrency.format(wasteRequest.tariffValue)
+                    : null,
+        },
+        {
+            label: 'Ajuste comercial',
+            value:
+                wasteRequest.tariffValue !== null &&
+                wasteRequest.quotedValue !== null &&
+                wasteRequest.tariffValue !== wasteRequest.quotedValue
+                    ? portalCurrency.format(
+                          Math.round((wasteRequest.quotedValue - wasteRequest.tariffValue) * 100) / 100,
+                      )
                     : null,
         },
     ]);
@@ -226,8 +241,6 @@ function PortalDetailPage() {
     const viewProps = {
         wasteRequest,
         collectionEvidence: wasteRequest.collectionEvidence,
-        requests: requests ?? [],
-        wasteTypeNames,
         documents,
         approvalDocuments,
         itemRows,

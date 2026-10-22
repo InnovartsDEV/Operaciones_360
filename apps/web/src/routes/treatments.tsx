@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { WASTE_REQUEST_CATALOG_CODES, type TreatmentWithWasteTypes } from '@repo/shared';
+import type { TreatmentWithWasteTypes } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -15,7 +15,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Label } from '../components/ui/label';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
-import { ParameterSelect } from '../components/ParameterSelect';
+import { WasteTypeSelect } from '../components/WasteTypeSelect';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
@@ -253,9 +253,8 @@ function TreatmentsPage() {
 
             <div className="grid w-full gap-2 sm:max-w-xs">
                 <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
-                <ParameterSelect
+                <WasteTypeSelect
                     id="filter-waste-type"
-                    code={WASTE_REQUEST_CATALOG_CODES.wasteType}
                     value={wasteTypeFilter}
                     onChange={(id) => setWasteTypeFilter(id)}
                     clearLabel="Todos los residuos"

@@ -38,13 +38,9 @@ jest.mock('fs/promises', () => ({
 
 const unlinkMock = jest.mocked(unlink);
 
+const WASTE_TYPES = [{ id: 'wt-1', code: 'PEL', name: 'Peligrosos' }];
+
 const CATALOG_PARAMETERS = [
-  {
-    id: 'wt-1',
-    code: 'PEL',
-    name: 'Peligrosos',
-    typeCode: WASTE_REQUEST_CATALOG_CODES.wasteType,
-  },
   {
     id: 'mu-kg',
     code: 'KG',
@@ -270,6 +266,13 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     vehicleAssigned: { findMany: jest.fn().mockResolvedValue([]) },
     parameter: {
       findMany: jest.fn(findCatalogParameters),
+    },
+    tipoResiduo: {
+      findMany: jest.fn(({ where }: { where: { id?: { in: string[] } } }) =>
+        Promise.resolve(
+          WASTE_TYPES.filter((w) => !where.id || where.id.in.includes(w.id)),
+        ),
+      ),
     },
     zone: { findMany: jest.fn().mockResolvedValue([]) },
     routeExclusion: { findMany: jest.fn().mockResolvedValue([]) },

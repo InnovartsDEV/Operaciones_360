@@ -125,7 +125,7 @@ export class FixedRouteTools implements AiToolCollection {
                   type: 'array',
                   items: { type: 'string' },
                   description:
-                    'Ids de los tipos de residuo de la parada. Si se omite, se usan los tipos de las tarifas vigentes del cliente; si el cliente no tiene tarifa con tipo de residuo es obligatorio.',
+                    'Ids de los tipos de residuo de la parada. Si se omite, se usan los tipos de residuo de las tarifas de residuo vigentes del cliente; si el cliente no tiene ninguna es obligatorio.',
                 },
               },
               required: ['clienteId'],
@@ -213,7 +213,7 @@ export class FixedRouteTools implements AiToolCollection {
                   type: 'array',
                   items: { type: 'string' },
                   description:
-                    'Ids de los tipos de residuo de la parada. Si se omite, se conservan los que ya tenía la parada o, si es nueva, los de las tarifas vigentes del cliente.',
+                    'Ids de los tipos de residuo de la parada. Si se omite, se conservan los que ya tenía la parada o, si es nueva, los de las tarifas de residuo vigentes del cliente.',
                 },
               },
               required: ['clienteId'],

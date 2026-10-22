@@ -72,6 +72,7 @@ function makePrisma() {
   };
   const vehicle = { findFirst: jest.fn().mockResolvedValue(null) };
   const parameter = { findMany: jest.fn().mockResolvedValue([]) };
+  const tipoResiduo = { findMany: jest.fn().mockResolvedValue([]) };
   const disposalSite = { findMany: jest.fn().mockResolvedValue([]) };
   const scale = { findFirst: jest.fn().mockResolvedValue(null) };
   const tx = {
@@ -84,6 +85,7 @@ function makePrisma() {
     ...tx,
     vehicle,
     parameter,
+    tipoResiduo,
     disposalSite,
     scale,
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
@@ -97,6 +99,7 @@ function makePrisma() {
     disposalTripTicketCounter,
     vehicle,
     parameter,
+    tipoResiduo,
     disposalSite,
     scale,
   };
@@ -305,13 +308,13 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('findHazardousWasteTypeIds', () => {
     it('marks as hazardous the waste types with the flag or a RESPEL code', async () => {
-      const { repository, parameter } = makePrisma();
+      const { repository, tipoResiduo } = makePrisma();
       const other = '0190a000-0000-7000-8000-00000000000b';
       const third = '0190a000-0000-7000-8000-00000000000c';
-      parameter.findMany.mockResolvedValue([
-        { id: UUID, attributes: { peligroso: true } },
-        { id: other, attributes: { codigo_respel: 'RH1' } },
-        { id: third, attributes: { codigo_respel: null, peligroso: false } },
+      tipoResiduo.findMany.mockResolvedValue([
+        { id: UUID, codigoRespel: null, peligroso: true },
+        { id: other, codigoRespel: 'RH1', peligroso: false },
+        { id: third, codigoRespel: null, peligroso: false },
       ]);
 
       await expect(

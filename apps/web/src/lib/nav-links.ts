@@ -26,6 +26,7 @@ import {
     Mail,
     Store,
     Cog,
+    Recycle,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -88,6 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
         items: [
             { to: '/members', label: 'Miembros', icon: UserCircle, resource: 'member' },
             { to: '/roles', label: 'Roles', icon: ShieldCheck, resource: 'ac' },
+            { to: '/waste-types', label: 'Residuos', icon: Recycle, resource: 'wasteType' },
             { to: '/reports', label: 'Reportes', icon: BarChart3, resource: 'reports' },
             { to: '/audit-log', label: 'Auditoría', icon: History, resource: 'auditLog' },
             { to: '/notifications', label: 'Notificaciones', icon: Mail, resource: 'notification' },

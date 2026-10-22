@@ -1,6 +1,6 @@
-import { randomBytes } from 'crypto';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -13,10 +13,12 @@ import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
   documentNumberError,
   isRutRequired,
+  normalizeDocumentNumber,
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
   WASTE_REQUEST_STATUS_TRANSITIONS,
   MeasurementUnitConversionError,
+  convertQuantity,
   sumInUnit,
   resolveGrantedPermissions,
   type AssignWasteRequestMember,
@@ -28,13 +30,13 @@ import {
   type UpdateWasteRequest,
   type UpdateWasteRequestStatus,
   type WasteRequestDisplayStatus,
-  type PortalClientProfile,
   type VehicleAvailability,
   type VehicleAvailabilitySummary,
   type WasteRequestPrecheckResult,
   type WasteRequestReportsSummary,
   type WasteTypeCatalog,
 } from '@repo/shared';
+import { buildQuoteBreakdown } from '../domain/quote-breakdown';
 import {
   CARTERA_CHECK_PORT,
   type CarteraCheckPort,
@@ -45,17 +47,15 @@ import {
   type ClientPortalOwnership,
   type WasteRequestCarteraUpdate,
   type WasteRequestClientStatus,
+  type NegotiatedClientTariffs,
   type WasteRequestItemToCreate,
+  type WasteRequestQuotePricing,
   type WasteRequestRepositoryPort,
 } from '../domain/ports/waste-request.repository.port';
 import {
   WASTE_REQUEST_DOCUMENT_REPOSITORY,
   type WasteRequestDocumentRepositoryPort,
 } from '../domain/ports/waste-request-document.repository.port';
-import {
-  CLIENT_PORTAL_PROVISIONING_PORT,
-  type ClientPortalProvisioningPort,
-} from '../domain/ports/client-portal-provisioning.port';
 import { toCsv } from '../../../../common/csv/to-csv';
 import { getEffectiveRoles } from '../../../../lib/role-permissions';
 import {
@@ -64,12 +64,15 @@ import {
 } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
-import { TariffsService } from '../../tariffs/application/tariffs.service';
+import { QuoteDocumentGenerationService } from './quote-document-generation.service';
+import { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
+import { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';
 import { TreatmentsService } from '../../treatments/application/treatments.service';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
 } from '../../clients/domain/ports/client.repository.port';
+import type { Client } from '../../clients/domain/entities/client.entity';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { VehicleAvailabilityService } from '../../../route-scheduling/availability/application/vehicle-availability.service';
 import { ScheduledServicesService } from '../../../route-scheduling/scheduled-services/application/scheduled-services.service';
@@ -77,6 +80,7 @@ import {
   EXCLUSIVE_DEMAND_PORT,
   type ExclusiveDemandPort,
 } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
+import { AuditLogService } from '../../../audit/application/audit-log.service';
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
@@ -106,6 +110,8 @@ const CSV_HEADER = [
   'Fecha de solicitud',
 ];
 
+const roundMoney = (value: number): number => Math.round(value * 100) / 100;
+
 const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = [
   'PROGRAMADA',
   'COTIZADA',
@@ -124,12 +130,11 @@ export class WasteRequestsService {
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
     @Inject(CARTERA_CHECK_PORT)
     private readonly carteraCheckPort: CarteraCheckPort,
-    @Inject(CLIENT_PORTAL_PROVISIONING_PORT)
-    private readonly clientPortalProvisioning: ClientPortalProvisioningPort,
     private readonly catalogsService: WasteRequestCatalogsService,
     private readonly draftsService: WasteRequestDraftsService,
     private readonly notificationsService: WasteRequestNotificationsService,
-    private readonly tariffsService: TariffsService,
+    private readonly tarifasResiduoService: TarifasResiduoService,
+    private readonly tarifasVehiculoService: TarifasVehiculoService,
     private readonly treatmentsService: TreatmentsService,
     private readonly prisma: PrismaService,
     @Inject(CLIENT_REPOSITORY)
@@ -138,46 +143,81 @@ export class WasteRequestsService {
     private readonly scheduledServicesService: ScheduledServicesService,
     @Inject(EXCLUSIVE_DEMAND_PORT)
     private readonly exclusiveDemand: ExclusiveDemandPort,
+    private readonly auditLogService: AuditLogService,
+    private readonly quoteDocumentGeneration: QuoteDocumentGenerationService,
   ) {}
 
-  async findPortalClientProfile(
+  async requireClient(
     organizationId: string,
-    userId: string,
-  ): Promise<PortalClientProfile | null> {
-    const account = await this.prisma.clientPortalAccount.findFirst({
-      where: { organizationId, userId, client: { deletedAt: null } },
-      select: {
-        client: {
-          select: {
-            name: true,
-            documentNumber: true,
-            email: true,
-            phone: true,
-          },
-        },
-      },
-    });
-    return account?.client ?? null;
+    clientId: string,
+  ): Promise<Client> {
+    const client = await this.clientRepository.findById(clientId);
+    if (!client || client.organizationId !== organizationId) {
+      throw new NotFoundException('Cliente no encontrado.');
+    }
+    return client;
+  }
+
+  private async requireActiveClient(
+    organizationId: string,
+    clientId: string,
+  ): Promise<Client> {
+    const client = await this.requireClient(organizationId, clientId);
+    if (!client.isActive) {
+      throw new BadRequestException('El cliente está inactivo.');
+    }
+    return client;
+  }
+
+  private async checkClientCartera(
+    organizationId: string,
+    client: Client,
+    options?: { fresh?: boolean },
+  ): Promise<CarteraCheckResult> {
+    if (!client.siesaVerified) {
+      return {
+        found: false,
+        hasOverdue: false,
+        checkFailed: false,
+        clientId: client.id,
+      };
+    }
+    const cartera = await this.carteraCheckPort.check(
+      organizationId,
+      client.documentNumber ?? normalizeDocumentNumber(client.document),
+      options,
+    );
+    return { ...cartera, clientId: client.id };
+  }
+
+  private withClientRequester<T extends CreateWasteRequest>(
+    dto: T,
+    client: Client,
+  ): T {
+    return {
+      ...dto,
+      requesterDocumentNumber:
+        client.documentNumber ?? normalizeDocumentNumber(client.document),
+      requesterName: client.name,
+    };
   }
 
   async precheck(
     organizationId: string,
-    documentNumber: string,
-    channel: 'PUBLIC' | 'INTERNAL',
+    clientId: string,
   ): Promise<WasteRequestPrecheckResult> {
+    const client = await this.requireActiveClient(organizationId, clientId);
     const [cartera, catalogs] = await Promise.all([
-      this.carteraCheckPort.check(organizationId, documentNumber),
+      this.checkClientCartera(organizationId, client),
       this.catalogsService.forOrganization(organizationId),
     ]);
     const requiredDocumentCodes = this.resolveRequiredDocumentCodes(
       catalogs,
       cartera,
     );
-    const [tariffs, existingClient] = await Promise.all([
-      this.tariffsService.findSelectable(organizationId, cartera.clientId),
-      channel === 'INTERNAL' && cartera.clientId
-        ? this.clientRepository.findById(cartera.clientId)
-        : Promise.resolve(null),
+    const [tariffs, vehicleTariffs] = await Promise.all([
+      this.tarifasResiduoService.findSelectable(organizationId, client.id),
+      this.tarifasVehiculoService.findSelectable(organizationId, client.id),
     ]);
     return {
       isNewClient: !cartera.found,
@@ -185,33 +225,37 @@ export class WasteRequestsService {
       carteraCheckFailed: cartera.checkFailed,
       requiredDocumentCodes,
       tariffs,
-      existingClient: existingClient
-        ? {
-            name: existingClient.name,
-            email: existingClient.email,
-            phone: existingClient.phone,
-          }
-        : null,
+      vehicleTariffs,
+      existingClient: {
+        name: client.name,
+        email: client.email,
+        phone: client.phone,
+      },
     };
+  }
+
+  async buildQuoteBreakdownFor(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ) {
+    const catalogs = await this.catalogsService.forOrganization(organizationId);
+    return buildQuoteBreakdown(wasteRequest, catalogs);
   }
 
   async findCatalogByWasteType(
     organizationId: string,
     wasteTypeId: string,
-    documentNumber: string,
+    clientId: string,
   ): Promise<WasteTypeCatalog> {
-    const cartera = await this.carteraCheckPort.check(
-      organizationId,
-      documentNumber,
-    );
+    const client = await this.requireClient(organizationId, clientId);
     const treatments = await this.treatmentsService.findByWasteType(
       organizationId,
       wasteTypeId,
     );
-    const tariffs = await this.tariffsService.findSelectableByTreatments(
+    const tariffs = await this.tarifasResiduoService.findSelectable(
       organizationId,
-      cartera.clientId,
-      treatments.map((t) => t.id),
+      client.id,
+      { wasteTypeId },
     );
     return { treatments, tariffs };
   }
@@ -231,17 +275,21 @@ export class WasteRequestsService {
 
   async create(
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
-    dto: CreateWasteRequest,
+    channel: 'PORTAL' | 'INTERNAL',
+    clientId: string,
+    input: CreateWasteRequest,
     actorUserId: string | null = null,
   ) {
+    const client = await this.requireActiveClient(organizationId, clientId);
+    const dto = this.withClientRequester(input, client);
     const [cartera, catalogs, assignedMemberId] = await Promise.all([
-      this.carteraCheckPort.check(organizationId, dto.requesterDocumentNumber),
+      this.checkClientCartera(organizationId, client),
       this.catalogsService.forOrganization(organizationId),
-      this.resolveAutoAssignMemberId(organizationId, actorUserId),
+      channel === 'INTERNAL'
+        ? this.resolveAutoAssignMemberId(organizationId, actorUserId)
+        : Promise.resolve(client.idAssignedMember),
     ]);
     this.assertRutRule(catalogs, dto);
-    this.assertDocumentNumberRule(catalogs, dto);
     if (!cartera.found) {
       throw new BadRequestException(
         'Cliente nuevo: use el flujo de borrador con documentos obligatorios.',
@@ -256,6 +304,7 @@ export class WasteRequestsService {
       organizationId,
       channel,
       dto,
+      client.id,
       cartera,
       null,
       assignedMemberId,
@@ -264,26 +313,31 @@ export class WasteRequestsService {
 
   async submit(
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
+    channel: 'PORTAL' | 'INTERNAL',
     draftId: string,
-    dto: CreateWasteRequest,
-    token?: string | null,
-    actorUserId: string | null = null,
+    input: CreateWasteRequest,
+    actorUserId: string,
   ) {
     const draft = await this.draftsService.requireUsable(
       draftId,
       organizationId,
       channel,
-      token,
+      actorUserId,
     );
+    const client = await this.requireActiveClient(
+      organizationId,
+      draft.clientId,
+    );
+    const dto = this.withClientRequester(input, client);
 
     const [cartera, catalogs, assignedMemberId] = await Promise.all([
-      this.carteraCheckPort.check(organizationId, dto.requesterDocumentNumber),
+      this.checkClientCartera(organizationId, client),
       this.catalogsService.forOrganization(organizationId),
-      this.resolveAutoAssignMemberId(organizationId, actorUserId),
+      channel === 'INTERNAL'
+        ? this.resolveAutoAssignMemberId(organizationId, actorUserId)
+        : Promise.resolve(client.idAssignedMember),
     ]);
     this.assertRutRule(catalogs, dto);
-    this.assertDocumentNumberRule(catalogs, dto);
 
     const required = new Set<string>(
       this.resolveRequiredDocumentCodes(catalogs, cartera),
@@ -306,6 +360,7 @@ export class WasteRequestsService {
       organizationId,
       channel,
       dto,
+      client.id,
       cartera,
       draft.id,
       assignedMemberId,
@@ -354,7 +409,9 @@ export class WasteRequestsService {
       dto.items,
     );
 
-    const { tariffValue, tripsCount } = await this.resolveAggregateTrips(
+    const aggregate = await this.resolveAggregate(
+      organizationId,
+      existing.clientId,
       dto,
       items,
     );
@@ -362,15 +419,15 @@ export class WasteRequestsService {
     return this.wasteRequestRepository.update(id, {
       ...dto,
       items,
-      tariffValue,
-      tripsCount,
+      ...aggregate,
     });
   }
 
   private async persist(
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
+    channel: 'PORTAL' | 'INTERNAL',
     dto: CreateWasteRequest,
+    clientId: string,
     cartera: CarteraCheckResult,
     draftId: string | null,
     assignedMemberId: string | null = null,
@@ -380,13 +437,11 @@ export class WasteRequestsService {
       cartera.hasOverdue,
       cartera.checkFailed,
     );
-    const items = await this.resolveItems(
-      organizationId,
-      cartera.clientId,
-      dto.items,
-    );
+    const items = await this.resolveItems(organizationId, clientId, dto.items);
 
-    const { tariffValue, tripsCount } = await this.resolveAggregateTrips(
+    const aggregate = await this.resolveAggregate(
+      organizationId,
+      clientId,
       dto,
       items,
     );
@@ -396,9 +451,8 @@ export class WasteRequestsService {
       channel,
       status,
       statusReason: this.resolveCreationStatusReason(cartera),
-      clientId: cartera.clientId,
-      tariffValue,
-      tripsCount,
+      clientId,
+      ...aggregate,
       items,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckFailed: cartera.checkFailed,
@@ -443,40 +497,54 @@ export class WasteRequestsService {
           item.wasteTypeId,
           item.treatmentId,
         );
-        const [tariffValue, disposalSiteId, measurementUnitId] =
-          await Promise.all([
-            this.resolveTariffRate(
-              organizationId,
-              clientId,
-              item.tariffId,
-              item.treatmentId,
-            ),
-            this.resolveDisposalSiteId(
-              item.wasteTypeId,
-              treatmentId,
-              item.disposalSiteId,
-            ),
-            this.resolveMeasurementUnitId(
-              item.wasteTypeId,
-              item.measurementUnitId,
-            ),
-          ]);
+        const [disposalSiteId, measurementUnitId] = await Promise.all([
+          this.resolveDisposalSiteId(
+            item.wasteTypeId,
+            treatmentId,
+            item.disposalSiteId,
+          ),
+          this.resolveMeasurementUnitId(
+            organizationId,
+            item.wasteTypeId,
+            item.measurementUnitId,
+          ),
+        ]);
+        const pricing = await this.resolveItemPricing(
+          organizationId,
+          clientId,
+          item.wasteTypeId,
+          treatmentId,
+          item.tarifaResiduoId,
+          item.approximateQuantity,
+          measurementUnitId,
+        );
         return {
           ...item,
-          tariffId: item.tariffId ?? null,
+          tarifaResiduoId: item.tarifaResiduoId ?? null,
           treatmentId,
           disposalSiteId,
           measurementUnitId,
-          tariffValue,
+          tariffValue: pricing.tariffValue,
+          listTariffValue: pricing.listTariffValue,
+          lineValue: pricing.lineValue,
         };
       }),
     );
   }
 
-  private async resolveAggregateTrips(
+  private async resolveAggregate(
+    organizationId: string,
+    clientId: string | null,
     dto: CreateWasteRequest,
     items: WasteRequestItemToCreate[],
-  ): Promise<{ tariffValue: number | null; tripsCount: number | null }> {
+  ): Promise<{
+    tariffValue: number | null;
+    tripsCount: number | null;
+    tarifaVehiculoId: string | null;
+    vehicleTariffValue: number | null;
+    listVehicleTariffValue: number | null;
+    transportValue: number | null;
+  }> {
     let tripsCount: number | null = dto.manualTrips ?? null;
     if (tripsCount === null && dto.requiresTransport && dto.vehicleTypeId) {
       const capacity = await this.resolveVehicleTypeCapacity(dto.vehicleTypeId);
@@ -495,16 +563,63 @@ export class WasteRequestsService {
       tripsCount = Math.ceil(totalQuantity / capacity.value);
     }
 
-    const ratesSum = items.reduce(
-      (sum, item) => sum + (item.tariffValue ?? 0),
-      0,
+    const vehicleTariff = await this.resolveVehicleTariff(
+      organizationId,
+      clientId,
+      dto,
     );
-    const tariffValue =
-      tripsCount !== null && ratesSum > 0
-        ? Math.round(tripsCount * ratesSum * 100) / 100
+    const vehicleTariffValue = vehicleTariff?.value ?? null;
+    const transportValue =
+      vehicleTariffValue !== null && tripsCount !== null
+        ? roundMoney(tripsCount * vehicleTariffValue)
         : null;
 
-    return { tariffValue, tripsCount };
+    const pricedItems = items.filter((item) => item.lineValue !== null);
+    const tariffValue =
+      pricedItems.length === 0 && transportValue === null
+        ? null
+        : roundMoney(
+            pricedItems.reduce((sum, item) => sum + (item.lineValue ?? 0), 0) +
+              (transportValue ?? 0),
+          );
+
+    return {
+      tariffValue,
+      tripsCount,
+      tarifaVehiculoId: vehicleTariff?.id ?? null,
+      vehicleTariffValue,
+      listVehicleTariffValue: vehicleTariff?.listValue ?? null,
+      transportValue,
+    };
+  }
+
+  private async resolveVehicleTariff(
+    organizationId: string,
+    clientId: string | null,
+    dto: CreateWasteRequest,
+  ): Promise<{ id: string; value: number; listValue: number } | null> {
+    if (!dto.requiresTransport || !dto.tarifaVehiculoId) return null;
+    if (!dto.vehicleTypeId) {
+      throw new BadRequestException(
+        'Seleccione el tipo de vehículo para aplicar la tarifa de transporte.',
+      );
+    }
+    const selectable = await this.tarifasVehiculoService.findSelectable(
+      organizationId,
+      clientId,
+      { vehicleTypeId: dto.vehicleTypeId },
+    );
+    const tariff = selectable.find((t) => t.id === dto.tarifaVehiculoId);
+    if (!tariff) {
+      throw new BadRequestException(
+        'La tarifa de vehículo no es válida para el tipo de vehículo seleccionado.',
+      );
+    }
+    return {
+      id: tariff.id,
+      value: roundMoney(tariff.value),
+      listValue: roundMoney(tariff.listValue),
+    };
   }
 
   private assertRutRule(
@@ -534,25 +649,84 @@ export class WasteRequestsService {
     }
   }
 
-  private async resolveTariffRate(
+  private async resolveItemPricing(
     organizationId: string,
     clientId: string | null,
-    tariffId: string | null | undefined,
-    treatmentId: string | null | undefined,
-  ): Promise<number | null> {
-    if (!tariffId) return null;
-    const selectable = treatmentId
-      ? await this.tariffsService.findSelectableByTreatments(
-          organizationId,
-          clientId,
-          [treatmentId],
-        )
-      : await this.tariffsService.findSelectable(organizationId, clientId);
-    const tariff = selectable.find((t) => t.id === tariffId);
-    if (!tariff) {
-      throw new BadRequestException('Tarifa no válida para este tratamiento.');
+    wasteTypeId: string,
+    treatmentId: string | null,
+    tarifaResiduoId: string | null | undefined,
+    quantity: number,
+    measurementUnitId: string,
+  ): Promise<{
+    tariffValue: number | null;
+    listTariffValue: number | null;
+    lineValue: number | null;
+  }> {
+    if (!tarifaResiduoId) {
+      return { tariffValue: null, listTariffValue: null, lineValue: null };
     }
-    return Math.round(tariff.value * 100) / 100;
+    if (!treatmentId) {
+      throw new BadRequestException(
+        'Seleccione un tratamiento para aplicar la tarifa de residuo.',
+      );
+    }
+    const selectable = await this.tarifasResiduoService.findSelectable(
+      organizationId,
+      clientId,
+      { wasteTypeId, tratamientoId: treatmentId },
+    );
+    const tariff = selectable.find((t) => t.id === tarifaResiduoId);
+    if (!tariff) {
+      throw new BadRequestException(
+        'La tarifa de residuo no es válida para el residuo y tratamiento seleccionados.',
+      );
+    }
+    const converted = await this.convertToTariffUnit(
+      quantity,
+      measurementUnitId,
+      tariff.measurementUnitId,
+      tariff.name,
+    );
+    return {
+      tariffValue: roundMoney(tariff.value),
+      listTariffValue: roundMoney(tariff.listValue),
+      lineValue: roundMoney(converted * tariff.value),
+    };
+  }
+
+  private async convertToTariffUnit(
+    quantity: number,
+    fromUnitId: string,
+    toUnitId: string,
+    tariffName: string,
+  ): Promise<number> {
+    if (fromUnitId === toUnitId) return quantity;
+    const units = await this.prisma.parameter.findMany({
+      where: { id: { in: [fromUnitId, toUnitId] } },
+      select: { id: true, name: true, attributes: true },
+    });
+    const from = units.find((unit) => unit.id === fromUnitId);
+    const to = units.find((unit) => unit.id === toUnitId);
+    try {
+      return convertQuantity(
+        quantity,
+        from && {
+          id: from.id,
+          attributes: from.attributes as Record<string, unknown>,
+        },
+        to && {
+          id: to.id,
+          attributes: to.attributes as Record<string, unknown>,
+        },
+      );
+    } catch (error) {
+      if (error instanceof MeasurementUnitConversionError) {
+        throw new BadRequestException(
+          `No se puede convertir la cantidad de "${from?.name ?? 'la unidad del ítem'}" a "${to?.name ?? 'la unidad de la tarifa'}" de la tarifa "${tariffName}": falta el factor de conversión.`,
+        );
+      }
+      throw error;
+    }
   }
 
   private async resolveVehicleTypeCapacity(
@@ -705,19 +879,20 @@ export class WasteRequestsService {
   }
 
   private async resolveMeasurementUnitId(
+    organizationId: string,
     wasteTypeId: string,
     clientValue: string,
   ): Promise<string> {
-    const wasteType = await this.prisma.parameter.findUnique({
-      where: { id: wasteTypeId },
+    const wasteType = await this.prisma.tipoResiduo.findFirst({
+      where: { id: wasteTypeId, organizationId, active: true, deletedAt: null },
+      select: { defaultMeasurementUnitId: true, lockMeasurementUnit: true },
     });
-    const attrs = wasteType?.attributes as Record<string, unknown> | undefined;
-    const locked = attrs?.lockMeasurementUnit === true;
-    const defaultUnit =
-      typeof attrs?.defaultMeasurementUnitId === 'string'
-        ? attrs.defaultMeasurementUnitId
-        : null;
-    return locked && defaultUnit ? defaultUnit : clientValue;
+    if (!wasteType) {
+      throw new BadRequestException('Tipo de residuo no válido.');
+    }
+    return wasteType.lockMeasurementUnit && wasteType.defaultMeasurementUnitId
+      ? wasteType.defaultMeasurementUnitId
+      : clientValue;
   }
 
   async findAll(
@@ -773,7 +948,7 @@ export class WasteRequestsService {
     organizationId: string,
     requests: WasteRequest[],
   ): Promise<(WasteRequest & { docsPendientes: boolean })[]> {
-    const newClientRequests = requests.filter((r) => r.clientId === null);
+    const newClientRequests = requests.filter((r) => !r.clientSiesaVerified);
     if (newClientRequests.length === 0) {
       return requests.map((r) => ({ ...r, docsPendientes: false }));
     }
@@ -839,9 +1014,7 @@ export class WasteRequestsService {
       wr.requesterName,
       wr.requesterEmail,
       wr.requesterPhone,
-      wr.items
-        .map((i) => nameById(catalogs.wasteType, i.wasteTypeId))
-        .join(', '),
+      wr.items.map((i) => i.wasteType?.name ?? i.wasteTypeId).join(', '),
       wr.items.map((i) => String(i.approximateQuantity)).join(', '),
       wr.items
         .map((i) => nameById(catalogs.measurementUnit, i.measurementUnitId))
@@ -867,16 +1040,27 @@ export class WasteRequestsService {
     source: 'manual' | 'siesa-sync' = 'manual',
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'BLOQUEADA' || wasteRequest.clientId !== null) {
+    if (
+      wasteRequest.status !== 'BLOQUEADA' ||
+      wasteRequest.carteraHasOverdue === true ||
+      wasteRequest.carteraCheckFailed === true
+    ) {
       throw new BadRequestException(
         'Solo aplica a solicitudes pendientes de validación de cliente.',
       );
     }
-    const cartera = await this.carteraCheckPort.check(
+    const client = await this.requireClient(
       organizationId,
-      wasteRequest.requesterDocumentNumber,
-      { fresh: true },
+      wasteRequest.clientId,
     );
+    if (!client.siesaVerified) {
+      throw new BadRequestException(
+        'El cliente aún no está creado en Siesa. Sincroniza los clientes con Siesa y vuelve a intentarlo.',
+      );
+    }
+    const cartera = await this.checkClientCartera(organizationId, client, {
+      fresh: true,
+    });
 
     if (
       wasteRequest.quoteRespondedAt &&
@@ -887,7 +1071,6 @@ export class WasteRequestsService {
       const scheduled = await this.wasteRequestRepository.updateStatus(id, {
         status: 'PROGRAMADA',
         pendienteDeProgramacion: true,
-        clientId: cartera.clientId,
         carteraHasOverdue: false,
         carteraCheckFailed: false,
         carteraCheckedAt: new Date(),
@@ -898,20 +1081,6 @@ export class WasteRequestsService {
         statusChangedAt: new Date(),
         statusChangedBy: actorUserId,
       });
-
-      if (scheduled.clientId) {
-        try {
-          await this.clientPortalProvisioning.ensureAccountAndInvite(
-            organizationId,
-            scheduled.clientId,
-            scheduled.requesterEmail,
-            scheduled.requesterName,
-            'QUOTATION',
-          );
-        } catch {
-          void 0;
-        }
-      }
 
       return scheduled;
     }
@@ -924,7 +1093,6 @@ export class WasteRequestsService {
 
     return this.wasteRequestRepository.updateStatus(id, {
       status: newStatus,
-      clientId: cartera.clientId,
       carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
       carteraCheckFailed: cartera.checkFailed,
       carteraCheckedAt: new Date(),
@@ -966,14 +1134,11 @@ export class WasteRequestsService {
 
   private async resolveCartera(
     organizationId: string,
-    clientId: string | null,
+    clientId: string,
   ): Promise<CarteraCheckResult | null> {
-    if (!clientId) return null;
     const client = await this.clientRepository.findById(clientId);
-    if (!client?.documentNumber) return null;
-    return this.carteraCheckPort.check(organizationId, client.documentNumber, {
-      fresh: true,
-    });
+    if (!client?.siesaVerified) return null;
+    return this.checkClientCartera(organizationId, client, { fresh: true });
   }
 
   private async refreshCarteraSnapshot(
@@ -1013,7 +1178,7 @@ export class WasteRequestsService {
   async refreshCartera(id: string, organizationId: string) {
     const wasteRequest = await this.findOne(id, organizationId);
     if (
-      wasteRequest.clientId === null ||
+      !wasteRequest.clientSiesaVerified ||
       CARTERA_FROZEN_STATUSES.includes(wasteRequest.status)
     ) {
       return wasteRequest;
@@ -1227,63 +1392,94 @@ export class WasteRequestsService {
         'Solo aplica a solicitudes pendientes de cotización.',
       );
     }
-    const documents = await this.documentRepository.findByWasteRequest(id);
-    const hasQuoteDocument = documents.some(
-      (doc) => doc.documentKind === 'COTIZACION',
-    );
-    if (!hasQuoteDocument) {
-      throw new BadRequestException(
-        'Debe adjuntar el documento de cotización antes de marcar la solicitud como cotizada.',
+    const portalAccounts = await this.prisma.clientPortalAccount.count({
+      where: { organizationId, clientId: wasteRequest.clientId },
+    });
+    if (portalAccounts === 0) {
+      throw new ConflictException(
+        'El cliente no tiene acceso al portal; envíale la invitación antes de cotizar.',
       );
     }
 
-    const quoteToken = randomBytes(32).toString('base64url');
-    const { quoteTokenTtlDays } =
-      await this.notificationsService.getSettings(organizationId);
-    const quoteTokenExpiresAt = new Date(
-      Date.now() + quoteTokenTtlDays * 24 * 60 * 60 * 1000,
+    const pricing = await this.resolveQuotePricing(
+      organizationId,
+      wasteRequest,
+      dto,
+      actorUserId,
     );
-
-    const updated = await this.wasteRequestRepository.updateStatus(id, {
-      status: 'COTIZADA',
-      statusReason: null,
-      statusChangedAt: new Date(),
-      statusChangedBy: actorUserId,
-      quotedValue: dto.value,
-      quoteObservations: dto.observations?.trim() || null,
-      quoteToken,
-      quoteTokenExpiresAt,
-      quoteRespondedAt: null,
-    });
-
-    if (updated.clientId) {
-      try {
-        await this.clientPortalProvisioning.ensureAccountAndInvite(
-          organizationId,
-          updated.clientId,
-          updated.requesterEmail,
-          updated.requesterName,
-          'QUOTATION',
-        );
-      } catch {
-        void 0;
-      }
+    const observations = dto.observations?.trim() || null;
+    const quotedValue = roundMoney(dto.value);
+    if (
+      pricing.total !== null &&
+      quotedValue !== pricing.total &&
+      !observations
+    ) {
+      throw new BadRequestException(
+        'Indica en las observaciones el motivo del ajuste al total cotizado.',
+      );
     }
 
+    const [client, catalogs] = await Promise.all([
+      this.requireClient(organizationId, wasteRequest.clientId),
+      this.catalogsService.forOrganization(organizationId),
+    ]);
+    const projected = this.projectQuote(
+      wasteRequest,
+      pricing.update,
+      quotedValue,
+      observations,
+    );
+    const generatedDocuments = await this.quoteDocumentGeneration.generate({
+      wasteRequest: projected,
+      client,
+      breakdown: buildQuoteBreakdown(projected, catalogs),
+      contract: dto.contract,
+      billingUnitNames: await this.billingUnitNames(projected, catalogs),
+    });
+
+    let updated: WasteRequest;
     try {
-      const catalogs =
-        await this.catalogsService.forOrganization(organizationId);
+      updated = await this.wasteRequestRepository.applyQuote(
+        id,
+        pricing.update,
+        {
+          status: 'COTIZADA',
+          statusReason: null,
+          statusChangedAt: new Date(),
+          statusChangedBy: actorUserId,
+          quotedValue,
+          quoteObservations: observations,
+          quoteRespondedAt: null,
+        },
+        {
+          startDate: dto.contract.startDate,
+          endDate: dto.contract.endDate,
+          durationMonths: dto.contract.durationMonths,
+          vehicles: dto.contract.vehicles?.length
+            ? dto.contract.vehicles
+            : null,
+        },
+      );
+    } catch (error) {
+      await this.quoteDocumentGeneration.discard(generatedDocuments);
+      throw error;
+    }
+
+    await this.quoteDocumentGeneration.discardSuperseded(
+      id,
+      generatedDocuments.map((document) => document.id),
+    );
+    await this.saveLegalRepresentative(client, dto.contract);
+
+    try {
       const approvalDocuments = catalogs.approvalDocument
         .map((p) => ({
           label: p.name,
           url: typeof p.attributes?.url === 'string' ? p.attributes.url : null,
         }))
         .filter((d): d is { label: string; url: string } => !!d.url);
-      const client = updated.clientId
-        ? await this.clientRepository.findById(updated.clientId)
-        : null;
       const creditStudy =
-        updated.paymentTerms === 'CREDITO' && client?.creditStudyStatus
+        updated.paymentTerms === 'CREDITO' && client.creditStudyStatus
           ? {
               status: client.creditStudyStatus,
               creditLimit: client.creditLimit,
@@ -1293,15 +1489,301 @@ export class WasteRequestsService {
       await this.notificationsService.notifyQuotationReady(
         organizationId,
         updated,
-        quoteToken,
         approvalDocuments,
         creditStudy,
+        buildQuoteBreakdown(updated, catalogs),
       );
     } catch {
       void 0;
     }
 
     return updated;
+  }
+
+  private projectQuote(
+    wasteRequest: WasteRequest,
+    pricing: WasteRequestQuotePricing,
+    quotedValue: number,
+    observations: string | null,
+  ): WasteRequest {
+    const edits = new Map(pricing.items.map((item) => [item.id, item]));
+    return {
+      ...wasteRequest,
+      items: wasteRequest.items.map((item) => {
+        const edit = edits.get(item.id);
+        return edit
+          ? {
+              ...item,
+              tariffValue: edit.tariffValue,
+              lineValue: edit.lineValue,
+            }
+          : item;
+      }),
+      ...(pricing.vehicleTariffValue !== undefined
+        ? {
+            vehicleTariffValue: pricing.vehicleTariffValue,
+            transportValue: pricing.transportValue ?? null,
+          }
+        : {}),
+      quotedValue,
+      quoteObservations: observations,
+    };
+  }
+
+  private async billingUnitNames(
+    wasteRequest: WasteRequest,
+    catalogs: WasteRequestCatalogs,
+  ): Promise<(string | null)[]> {
+    const tariffIds = wasteRequest.items
+      .map((item) => item.tarifaResiduoId)
+      .filter((tariffId): tariffId is string => !!tariffId);
+    const tariffs =
+      tariffIds.length === 0
+        ? []
+        : await this.prisma.tarifaResiduo.findMany({
+            where: { id: { in: tariffIds } },
+            select: { id: true, measurementUnitId: true },
+          });
+    return wasteRequest.items.map((item) => {
+      const unitId = tariffs.find(
+        (tariff) => tariff.id === item.tarifaResiduoId,
+      )?.measurementUnitId;
+      return (
+        catalogs.measurementUnit.find((unit) => unit.id === unitId)?.name ??
+        null
+      );
+    });
+  }
+
+  private async saveLegalRepresentative(
+    client: Client,
+    contract: GenerateQuote['contract'],
+  ): Promise<void> {
+    const changed =
+      client.legalRepresentative !== contract.legalRepresentative ||
+      client.legalRepresentativeDocument !==
+        contract.legalRepresentativeDocument ||
+      client.legalRepresentativeDocumentPlace !==
+        contract.legalRepresentativeDocumentPlace;
+    if (!changed) return;
+    try {
+      await this.clientRepository.update(client.id, {
+        legalRepresentative: contract.legalRepresentative,
+        legalRepresentativeDocument: contract.legalRepresentativeDocument,
+        legalRepresentativeDocumentPlace:
+          contract.legalRepresentativeDocumentPlace,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo guardar el representante legal del cliente ${client.id}: ${String(error)}`,
+      );
+    }
+  }
+
+  private async resolveQuotePricing(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+    dto: GenerateQuote,
+    actorUserId: string | null,
+  ): Promise<{ update: WasteRequestQuotePricing; total: number | null }> {
+    const edits = new Map<string, number>();
+    for (const edit of dto.items ?? []) {
+      const item = wasteRequest.items.find((i) => i.id === edit.itemId);
+      if (!item || !item.tarifaResiduoId) {
+        throw new BadRequestException(
+          'Uno de los residuos de la cotización no es válido o no tiene tarifa.',
+        );
+      }
+      edits.set(item.id, roundMoney(edit.tariffValue));
+    }
+    if (
+      dto.vehicleTariffValue !== undefined &&
+      !wasteRequest.tarifaVehiculoId
+    ) {
+      throw new BadRequestException(
+        'La solicitud no tiene tarifa de transporte para negociar.',
+      );
+    }
+
+    const nextVehicleValue =
+      dto.vehicleTariffValue !== undefined
+        ? roundMoney(dto.vehicleTariffValue)
+        : wasteRequest.vehicleTariffValue;
+    const changesItems = wasteRequest.items.some(
+      (item) => edits.has(item.id) && edits.get(item.id) !== item.tariffValue,
+    );
+    const changesVehicle = nextVehicleValue !== wasteRequest.vehicleTariffValue;
+    if (
+      (changesItems || changesVehicle) &&
+      !(await this.memberHasPermission(
+        organizationId,
+        actorUserId,
+        'wasteRequest:negotiateTariff',
+      ))
+    ) {
+      throw new ForbiddenException(
+        'No tienes permiso para negociar tarifas en la cotización.',
+      );
+    }
+
+    const valueByTariff = new Map<string, number>();
+    const items: WasteRequestQuotePricing['items'] = [];
+    let disposal = 0;
+    let priced = 0;
+    for (const item of wasteRequest.items) {
+      const value = edits.get(item.id) ?? item.tariffValue;
+      if (item.tarifaResiduoId && value !== null) {
+        const previous = valueByTariff.get(item.tarifaResiduoId);
+        if (previous !== undefined && previous !== value) {
+          throw new BadRequestException(
+            'Una misma tarifa de residuo no puede tener valores negociados distintos en la cotización.',
+          );
+        }
+        valueByTariff.set(item.tarifaResiduoId, value);
+      }
+      let lineValue = item.lineValue;
+      if (edits.has(item.id) && value !== null && item.tarifaResiduoId) {
+        const tariff = await this.prisma.tarifaResiduo.findUnique({
+          where: { id: item.tarifaResiduoId },
+          select: { measurementUnitId: true, name: true },
+        });
+        const converted = await this.convertToTariffUnit(
+          Number(item.approximateQuantity),
+          item.measurementUnitId,
+          tariff?.measurementUnitId ?? item.measurementUnitId,
+          tariff?.name ?? '',
+        );
+        lineValue = roundMoney(converted * value);
+        items.push({ id: item.id, tariffValue: value, lineValue });
+      }
+      if (lineValue !== null) {
+        disposal += lineValue;
+        priced += 1;
+      }
+    }
+
+    const transportValue =
+      nextVehicleValue !== null && wasteRequest.tripsCount !== null
+        ? roundMoney(wasteRequest.tripsCount * nextVehicleValue)
+        : wasteRequest.transportValue;
+    const total =
+      priced === 0 && transportValue === null
+        ? null
+        : roundMoney(disposal + (transportValue ?? 0));
+
+    return {
+      update: {
+        items,
+        ...(dto.vehicleTariffValue !== undefined && nextVehicleValue !== null
+          ? { vehicleTariffValue: nextVehicleValue, transportValue }
+          : {}),
+      },
+      total,
+    };
+  }
+
+  private async memberHasPermission(
+    organizationId: string,
+    userId: string | null,
+    permission: string,
+  ): Promise<boolean> {
+    if (!userId) return false;
+    const member = await this.prisma.member.findUnique({
+      where: { organizationId_userId: { organizationId, userId } },
+    });
+    if (!member) return false;
+    const customRoles = await this.prisma.organizationRole.findMany({
+      where: { organizationId },
+    });
+    const effectiveRoles = await getEffectiveRoles(
+      this.prisma,
+      organizationId,
+      customRoles,
+    );
+    return resolveGrantedPermissions(effectiveRoles, member.role).has(
+      permission,
+    );
+  }
+
+  private negotiatedClientTariffs(
+    wasteRequest: WasteRequest,
+  ): NegotiatedClientTariffs {
+    const residuos = new Map<string, number | null>();
+    for (const item of wasteRequest.items) {
+      if (!item.tarifaResiduoId || item.tariffValue === null) continue;
+      residuos.set(
+        item.tarifaResiduoId,
+        item.listTariffValue !== null &&
+          item.tariffValue === item.listTariffValue
+          ? null
+          : item.tariffValue,
+      );
+    }
+    const vehiculo =
+      wasteRequest.tarifaVehiculoId && wasteRequest.vehicleTariffValue !== null
+        ? {
+            tarifaVehiculoId: wasteRequest.tarifaVehiculoId,
+            negotiatedValue:
+              wasteRequest.listVehicleTariffValue !== null &&
+              wasteRequest.vehicleTariffValue ===
+                wasteRequest.listVehicleTariffValue
+                ? null
+                : wasteRequest.vehicleTariffValue,
+          }
+        : null;
+    return {
+      clientId: wasteRequest.clientId,
+      residuos: [...residuos].map(([tarifaResiduoId, negotiatedValue]) => ({
+        tarifaResiduoId,
+        negotiatedValue,
+      })),
+      vehiculo,
+    };
+  }
+
+  private async recordNegotiatedTariffs(
+    wasteRequest: WasteRequest,
+    tariffs: NegotiatedClientTariffs,
+    actorUserId: string | null,
+  ) {
+    const changes = [
+      ...tariffs.residuos.map((r) => ({
+        entityType: 'ClienteTarifaResiduo',
+        tarifaId: r.tarifaResiduoId,
+        negotiatedValue: r.negotiatedValue,
+      })),
+      ...(tariffs.vehiculo
+        ? [
+            {
+              entityType: 'ClienteTarifaVehiculo',
+              tarifaId: tariffs.vehiculo.tarifaVehiculoId,
+              negotiatedValue: tariffs.vehiculo.negotiatedValue,
+            },
+          ]
+        : []),
+    ];
+    for (const change of changes) {
+      await this.auditLogService
+        .record({
+          action: 'clientTariff.negotiatedFromQuote',
+          entityType: change.entityType,
+          entityId: change.tarifaId,
+          organizationId: wasteRequest.organizationId,
+          actorUserId,
+          requestId: null,
+          ipAddress: null,
+          userAgent: null,
+          metadata: {
+            body: {
+              clientId: tariffs.clientId,
+              wasteRequestId: wasteRequest.id,
+              folio: wasteRequest.folio,
+              negotiatedValue: change.negotiatedValue,
+            },
+          },
+        })
+        .catch(() => undefined);
+    }
   }
 
   async decideCartera(
@@ -1410,11 +1892,6 @@ export class WasteRequestsService {
     );
   }
 
-  /**
-   * Transición COTIZADA -> PROGRAMADA/RECHAZADA compartida por el portal
-   * autenticado (respondAsClient) y el enlace público de cotización
-   * (PublicQuotesService), que no tiene un actorUserId real.
-   */
   async applyClientDecision(
     wasteRequest: WasteRequest,
     decision: ClientRespondWasteRequest['decision'],
@@ -1430,8 +1907,9 @@ export class WasteRequestsService {
       throw new BadRequestException('Debe indicar un motivo de rechazo.');
     }
     if (decision === 'ACEPTADA_CLIENTE') {
-      if (wasteRequest.clientId === null) {
-        const blocked = await this.wasteRequestRepository.updateStatus(
+      const negotiated = this.negotiatedClientTariffs(wasteRequest);
+      if (!wasteRequest.clientSiesaVerified) {
+        const blocked = await this.wasteRequestRepository.acceptQuote(
           wasteRequest.id,
           {
             status: 'BLOQUEADA',
@@ -1442,7 +1920,9 @@ export class WasteRequestsService {
             statusChangedBy: actorUserId,
             quoteRespondedAt: new Date(),
           },
+          negotiated,
         );
+        await this.recordNegotiatedTariffs(blocked, negotiated, actorUserId);
         try {
           await this.notificationsService.notifyNewClientBlocked(
             wasteRequest.organizationId,
@@ -1462,7 +1942,7 @@ export class WasteRequestsService {
         return blocked;
       }
 
-      const accepted = await this.wasteRequestRepository.updateStatus(
+      const accepted = await this.wasteRequestRepository.acceptQuote(
         wasteRequest.id,
         {
           status: 'PROGRAMADA',
@@ -1472,7 +1952,9 @@ export class WasteRequestsService {
           statusChangedBy: actorUserId,
           quoteRespondedAt: new Date(),
         },
+        negotiated,
       );
+      await this.recordNegotiatedTariffs(accepted, negotiated, actorUserId);
       try {
         await this.notificationsService.notifyClientQuoteAccepted(
           wasteRequest.organizationId,

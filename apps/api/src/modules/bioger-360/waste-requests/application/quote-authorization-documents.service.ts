@@ -1,6 +1,12 @@
 import { unlink } from 'fs/promises';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import type { QuoteAuthorizationDocuments } from '@repo/shared';
+import { ConfigService } from '@nestjs/config';
+import {
+  CONTRACT_DOCUMENT_CODE,
+  SIGNED_CONTRACT_DOCUMENT_CODE,
+  type QuoteAuthorizationDocuments,
+  type QuoteRequiredDocument,
+} from '@repo/shared';
 import { safeFileName } from '../../../../common/http/content-disposition';
 import {
   ALLOWED_QUOTE_DOCUMENT_MIME_TYPES,
@@ -23,7 +29,31 @@ export class QuoteAuthorizationDocumentsService {
     private readonly catalogsService: WasteRequestCatalogsService,
     @Inject(WASTE_REQUEST_DOCUMENT_REPOSITORY)
     private readonly documentRepository: WasteRequestDocumentRepositoryPort,
+    private readonly config: ConfigService,
   ) {}
+
+  private generatedContract(
+    documents: WasteRequestDocument[],
+  ): WasteRequestDocument | null {
+    return (
+      documents.find((doc) => doc.documentKind === CONTRACT_DOCUMENT_CODE) ??
+      null
+    );
+  }
+
+  private signedContractEntry(
+    wasteRequestId: string,
+    contract: WasteRequestDocument,
+  ): QuoteRequiredDocument {
+    const apiBase =
+      this.config.get<string>('BETTER_AUTH_URL') ?? 'http://localhost:3000';
+    return {
+      code: SIGNED_CONTRACT_DOCUMENT_CODE,
+      name: 'Contrato firmado',
+      maxFiles: 1,
+      templateUrl: `${apiBase}/api/client-portal/waste-requests/${wasteRequestId}/documents/${contract.id}`,
+    };
+  }
 
   private templateUrlOf(
     attributes: Record<string, unknown> | null | undefined,
@@ -59,8 +89,11 @@ export class QuoteAuthorizationDocumentsService {
       wasteRequest.id,
     );
 
-    const requiredQuoteDocumentCodes =
-      this.catalogsService.requiredQuoteDocumentCodes(catalogs);
+    const contract = this.generatedContract(documents);
+    const requiredQuoteDocumentCodes = [
+      ...this.catalogsService.requiredQuoteDocumentCodes(catalogs),
+      ...(contract ? [SIGNED_CONTRACT_DOCUMENT_CODE] : []),
+    ];
     const uploadedQuoteDocuments = this.ofKinds(
       documents,
       requiredQuoteDocumentCodes,
@@ -85,12 +118,20 @@ export class QuoteAuthorizationDocumentsService {
     );
 
     return {
-      quoteDocumentCatalog: catalogs.requiredQuoteDocument.map((p) => ({
-        code: p.code,
-        name: p.name,
-        maxFiles: this.catalogsService.quoteDocumentMaxFiles(catalogs, p.code),
-        templateUrl: this.templateUrlOf(p.attributes),
-      })),
+      quoteDocumentCatalog: [
+        ...catalogs.requiredQuoteDocument.map((p) => ({
+          code: p.code,
+          name: p.name,
+          maxFiles: this.catalogsService.quoteDocumentMaxFiles(
+            catalogs,
+            p.code,
+          ),
+          templateUrl: this.templateUrlOf(p.attributes),
+        })),
+        ...(contract
+          ? [this.signedContractEntry(wasteRequest.id, contract)]
+          : []),
+      ],
       uploadedQuoteDocuments: uploadedQuoteDocuments.map((doc) =>
         this.toView(doc),
       ),
@@ -117,11 +158,15 @@ export class QuoteAuthorizationDocumentsService {
     const catalogs = await this.catalogsService.forOrganization(
       wasteRequest.organizationId,
     );
-    const requiredQuoteDocumentCodes =
-      this.catalogsService.requiredQuoteDocumentCodes(catalogs);
     const documents = await this.documentRepository.findByWasteRequest(
       wasteRequest.id,
     );
+    const requiredQuoteDocumentCodes = [
+      ...this.catalogsService.requiredQuoteDocumentCodes(catalogs),
+      ...(this.generatedContract(documents)
+        ? [SIGNED_CONTRACT_DOCUMENT_CODE]
+        : []),
+    ];
     const uploadedKinds = new Set(
       this.ofKinds(documents, requiredQuoteDocumentCodes).map(
         (doc) => doc.documentKind,
@@ -166,16 +211,21 @@ export class QuoteAuthorizationDocumentsService {
       const catalogs = await this.catalogsService.forOrganization(
         wasteRequest.organizationId,
       );
-      this.catalogsService.assertQuoteDocumentKind(catalogs, documentKind);
+      const existing = await this.documentRepository.findByWasteRequest(
+        wasteRequest.id,
+      );
+      if (
+        documentKind !== SIGNED_CONTRACT_DOCUMENT_CODE ||
+        !this.generatedContract(existing)
+      ) {
+        this.catalogsService.assertQuoteDocumentKind(catalogs, documentKind);
+      }
       if (!ALLOWED_QUOTE_DOCUMENT_MIME_TYPES.includes(file.mimetype)) {
         throw new BadRequestException(
           `Formato de archivo no permitido: ${file.mimetype}. Solo se aceptan PDF, JPG, PNG, Word o Excel.`,
         );
       }
       await assertFileContentMatchesMimeType(file);
-      const existing = await this.documentRepository.findByWasteRequest(
-        wasteRequest.id,
-      );
       const existingOfKind = existing.filter(
         (doc) => doc.documentKind === documentKind,
       );

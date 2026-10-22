@@ -24,24 +24,32 @@ export class WasteRequestWasteDetailAdapter implements ServiceWasteDetailPort {
       orderBy: { createdAt: 'asc' },
     });
     if (items.length === 0) return [];
-    const parameterIds = [
+    const unitIds = [
       ...new Set(
         items
-          .flatMap((item) => [item.wasteTypeId, item.measurementUnitId])
+          .map((item) => item.measurementUnitId)
           .filter((id) => UUID_PATTERN.test(id)),
       ),
     ];
-    const parameters = await this.prisma.parameter.findMany({
-      where: { organizationId, id: { in: parameterIds } },
-      select: { id: true, name: true },
-    });
-    const nameById = new Map(
-      parameters.map((parameter) => [parameter.id, parameter.name]),
+    const wasteTypeIds = [...new Set(items.map((item) => item.wasteTypeId))];
+    const [units, wasteTypes] = await Promise.all([
+      this.prisma.parameter.findMany({
+        where: { organizationId, id: { in: unitIds } },
+        select: { id: true, name: true },
+      }),
+      this.prisma.tipoResiduo.findMany({
+        where: { organizationId, id: { in: wasteTypeIds } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const unitNameById = new Map(units.map((unit) => [unit.id, unit.name]));
+    const wasteTypeNameById = new Map(
+      wasteTypes.map((wasteType) => [wasteType.id, wasteType.name]),
     );
     return items.map((item) => ({
-      wasteTypeName: nameById.get(item.wasteTypeId) ?? null,
+      wasteTypeName: wasteTypeNameById.get(item.wasteTypeId) ?? null,
       quantity: item.approximateQuantity.toNumber(),
-      unitName: nameById.get(item.measurementUnitId) ?? null,
+      unitName: unitNameById.get(item.measurementUnitId) ?? null,
       treatmentName: item.treatment?.name ?? null,
     }));
   }

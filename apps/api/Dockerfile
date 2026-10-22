@@ -1,5 +1,5 @@
 
-FROM node:22-bookworm-slim AS base
+FROM node:24.22.1-bookworm-slim AS base
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /repo

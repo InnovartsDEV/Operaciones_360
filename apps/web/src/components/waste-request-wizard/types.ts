@@ -29,20 +29,16 @@ export type StepProps = {
 };
 
 export type WizardTransport = {
-    onPrecheck: (documentNumber: string) => Promise<WasteRequestPrecheckResult>;
-    onCreateDraft: (documentNumber: string) => Promise<WasteRequestDraftCreated>;
+    onPrecheck: () => Promise<WasteRequestPrecheckResult>;
+    onCreateDraft: () => Promise<WasteRequestDraftCreated>;
     onUploadDraftDocument: (
         draftId: string,
         documentKind: string,
         file: File,
-        token: string,
     ) => Promise<WasteRequestDocument>;
     onSubmit: (
         dto: CreateWasteRequest,
-        opts: { draftId?: string; token?: string },
+        opts: { draftId?: string },
     ) => Promise<WasteRequest>;
-    onCatalogByWasteType: (
-        wasteTypeId: string,
-        documentNumber: string,
-    ) => Promise<WasteTypeCatalog>;
+    onCatalogByWasteType: (wasteTypeId: string) => Promise<WasteTypeCatalog>;
 };

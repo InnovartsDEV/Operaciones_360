@@ -1,4 +1,4 @@
-import type { PublicQuoteDocument, PublicQuoteRequiredDocument } from '@repo/shared';
+import type { QuoteDocument, QuoteRequiredDocument } from '@repo/shared';
 import { Download, Eye, FileCheck2, FileUp } from 'lucide-react';
 import { Button } from '../ui/button';
 import { quoteDocumentUploadLabel } from '../../lib/quote-documents';
@@ -11,8 +11,8 @@ export function QuoteDocumentRow({
     onView,
     onUpload,
 }: {
-    doc: PublicQuoteRequiredDocument;
-    uploaded: PublicQuoteDocument[];
+    doc: QuoteRequiredDocument;
+    uploaded: QuoteDocument[];
     pending: boolean;
     disabled: boolean;
     onView: (documentId: string) => void;

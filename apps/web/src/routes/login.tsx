@@ -131,8 +131,9 @@ function LoginPage() {
             </motion.form>
 
             <motion.p variants={fadeUp} className="text-center text-sm text-muted-foreground">
-                <Link to="/register" className="text-primary hover:underline">
-                    Crear cuenta
+                
+                <Link to="/portal/registro" className="text-primary hover:underline">
+                    Crear cuenta 
                 </Link>
             </motion.p>
         </AuthLayout>

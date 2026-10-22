@@ -10,7 +10,6 @@ export type DocumentCatalogCode = (typeof DOCUMENT_CATALOG_CODES)[keyof typeof D
 
 export const WASTE_REQUEST_CATALOG_CODES = {
     documentType: 'TIPO_DOCUMENTO',
-    wasteType: 'TIPO_RESIDUO',
     measurementUnit: 'UNIDAD_MEDIDA',
     vehicleType: 'TIPO_VEHICULO',
     pickupFrequency: 'FRECUENCIA_RECOLECCION',
@@ -85,7 +84,6 @@ export function isDondeSeVe(value: unknown): value is DondeSeVe {
 
 export type WasteRequestCatalogs<T = Parameter> = {
     documentType: T[];
-    wasteType: T[];
     measurementUnit: T[];
     vehicleType: T[];
     pickupFrequency: T[];
@@ -101,7 +99,6 @@ export type WasteRequestCatalogKey = keyof WasteRequestCatalogs;
 
 export const WASTE_REQUEST_CATALOG_KEYS: readonly WasteRequestCatalogKey[] = [
     'documentType',
-    'wasteType',
     'measurementUnit',
     'vehicleType',
     'pickupFrequency',
@@ -118,6 +115,10 @@ export const NIT_DOCUMENT_TYPE_CODE = 'NIT';
 export const RUT_DOCUMENT_CODE = 'RUT';
 
 export const QUOTE_DOCUMENT_CODE = 'COTIZACION';
+
+export const CONTRACT_DOCUMENT_CODE = 'CONTRATO';
+
+export const SIGNED_CONTRACT_DOCUMENT_CODE = 'CONTRATO_FIRMADO';
 
 export function isSupportDocument(attributes: Record<string, unknown>): boolean {
     return attributes?.supportDocument === true;

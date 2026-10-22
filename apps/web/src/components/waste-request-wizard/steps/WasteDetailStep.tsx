@@ -1,11 +1,11 @@
-import { lazy, memo, Suspense, useCallback, useMemo } from "react";
+import { lazy, memo, Suspense, useCallback, useMemo, useState } from "react";
 import {
   COLOMBIA_DEPARTMENTS,
   convertQuantity,
   getCitiesByDepartment,
-  isHazardousWasteType,
-  isOrdinaryWasteType,
-  type SelectableTariff,
+  type SelectableTarifaResiduo,
+  type SelectableTarifaVehiculo,
+  type WasteType,
   type WasteTypeCatalog,
 } from "@repo/shared";
 import { LandPlot, Loader2, Plus, Trash2, Truck } from "lucide-react";
@@ -36,7 +36,8 @@ import type { PickupLocationGuess } from "../PickupLocationMap";
 import { WizardSection } from "../WizardSection";
 import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
 import { RowActions } from "../../row-actions";
-import { WasteTypeCombobox } from "../../driver-portal/WasteTypeCombobox";
+import { WasteTypeSelect } from "../../WasteTypeSelect";
+import { useWasteTypesByIds } from "../../../lib/waste-types";
 
 const PickupLocationMap = lazy(() =>
   import("../PickupLocationMap").then((mod) => ({
@@ -86,31 +87,33 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   setForm,
   catalogs,
   tariffs,
+  vehicleTariffs,
   catalogsByWasteType,
   isCatalogLoading,
   showPricing = true,
+  wasteTypePortalOrgId,
 }: StepProps & {
-  tariffs: SelectableTariff[];
+  tariffs: SelectableTarifaResiduo[];
+  vehicleTariffs: SelectableTarifaVehiculo[];
   catalogsByWasteType: Record<string, WasteTypeCatalog>;
   isCatalogLoading: boolean;
   showPricing?: boolean;
+  wasteTypePortalOrgId?: string;
 }) {
   const pickupCities = useMemo(
     () => getCitiesByDepartment(form.pickupDepartment),
     [form.pickupDepartment],
   );
 
-  const wasteTypeOptions = useMemo(
-    () =>
-      catalogs.wasteType.map((p) => ({
-        id: p.id,
-        name: p.name,
-        code: p.code,
-        hazardous: isHazardousWasteType(p.attributes),
-        ordinary: isOrdinaryWasteType(p.attributes),
-      })),
-    [catalogs.wasteType],
+  const [pickedWasteTypes, setPickedWasteTypes] = useState<
+    Record<string, WasteType>
+  >({});
+  const resolvedWasteTypes = useWasteTypesByIds(
+    form.items.map((item) => item.wasteTypeId),
+    wasteTypePortalOrgId,
   );
+  const wasteTypeOf = (id: string): WasteType | undefined =>
+    pickedWasteTypes[id] ?? resolvedWasteTypes.byId.get(id);
 
   const handlePickupLocationChange = useCallback(
     ({ lat, lng }: { lat: number; lng: number }) =>
@@ -146,8 +149,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   };
 
   const isMeasurementUnitLocked = (wasteTypeId: string) =>
-    catalogs.wasteType.find((p) => p.id === wasteTypeId)?.attributes
-      ?.lockMeasurementUnit === true;
+    wasteTypeOf(wasteTypeId)?.lockMeasurementUnit === true;
 
   const setItem = (index: number, patch: Record<string, unknown>) =>
     setForm((prev) => ({
@@ -166,7 +168,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
           wasteTypeId: "",
           approximateQuantity: 0,
           measurementUnitId: "",
-          tariffId: null,
+          tarifaResiduoId: null,
           treatmentId: null,
           disposalSiteId: null,
           manualTrips: null,
@@ -193,18 +195,21 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     wasteTypeId: string,
     treatmentId: string | null | undefined,
   ) =>
-    (
-      catalog?.tariffs ?? tariffs.filter((t) => t.wasteTypeId === wasteTypeId)
-    ).filter((t) => !treatmentId || t.tratamientoId === treatmentId);
+    !wasteTypeId || !treatmentId
+      ? []
+      : (catalog?.tariffs ?? tariffs).filter(
+          (t) =>
+            t.wasteTypeId === wasteTypeId && t.tratamientoId === treatmentId,
+        );
 
   const resolveItemTariff = (item: (typeof form.items)[number]) => {
-    if (!item.tariffId) return null;
+    if (!item.tarifaResiduoId) return null;
     const catalog = item.wasteTypeId
       ? (catalogsByWasteType[item.wasteTypeId] ?? null)
       : null;
     return (
       offeredTariffs(catalog, item.wasteTypeId, item.treatmentId).find(
-        (t) => t.id === item.tariffId,
+        (t) => t.id === item.tarifaResiduoId,
       ) ?? null
     );
   };
@@ -232,10 +237,44 @@ export const WasteDetailStep = memo(function WasteDetailStep({
       ? Math.ceil(totalQuantity / capacity)
       : null;
   const trips = form.manualTrips ?? autoTrips;
-  const ratesSum = form.items.reduce(
-    (sum, item) => sum + (resolveItemTariff(item)?.value ?? 0),
+  const itemSubtotal = (item: (typeof form.items)[number]) => {
+    const tariff = resolveItemTariff(item);
+    if (!tariff) return null;
+    const quantity = item.approximateQuantity || 0;
+    if (item.measurementUnitId === tariff.measurementUnitId) {
+      return { amount: quantity * tariff.value, estimated: false };
+    }
+    const from = catalogs.measurementUnit.find(
+      (u) => u.id === item.measurementUnitId,
+    );
+    const to = catalogs.measurementUnit.find(
+      (u) => u.id === tariff.measurementUnitId,
+    );
+    try {
+      return {
+        amount: convertQuantity(quantity, from, to) * tariff.value,
+        estimated: true,
+      };
+    } catch {
+      return { amount: null, estimated: true };
+    }
+  };
+  const itemSubtotals = form.items.map(itemSubtotal);
+  const disposalTotal = itemSubtotals.reduce(
+    (sum, sub) => sum + (sub?.amount ?? 0),
     0,
   );
+  const hasEstimate = itemSubtotals.some((sub) => sub?.estimated);
+  const offeredVehicleTariffs = form.vehicleTypeId
+    ? vehicleTariffs.filter((t) => t.vehicleTypeId === form.vehicleTypeId)
+    : [];
+  const vehicleTariff =
+    offeredVehicleTariffs.find((t) => t.id === form.tarifaVehiculoId) ?? null;
+  const transportTotal =
+    form.requiresTransport && vehicleTariff && trips != null
+      ? trips * vehicleTariff.value
+      : 0;
+  const grandTotal = disposalTotal + transportTotal;
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -281,20 +320,26 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                       )}
                     </TableCell>
                     <TableCell className="align-top">
-                      <WasteTypeCombobox
+                      <WasteTypeSelect
                         id={`wrw-waste-type-${index}`}
-                        options={wasteTypeOptions}
+                        portalOrganizationId={wasteTypePortalOrgId}
                         value={item.wasteTypeId}
                         placeholder="Selecciona"
-                        onChange={(value) => {
+                        searchPlaceholder="Buscar tipo de residuo…"
+                        aria-label="Tipo de residuo"
+                        onChange={(value, picked) => {
                           if (value === item.wasteTypeId) return;
-                          const defaultUnit = catalogs.wasteType.find(
-                            (p) => p.id === value,
-                          )?.attributes?.defaultMeasurementUnitId;
+                          if (picked) {
+                            setPickedWasteTypes((prev) => ({
+                              ...prev,
+                              [picked.id]: picked,
+                            }));
+                          }
+                          const defaultUnit = picked?.defaultMeasurementUnitId;
                           setItem(index, {
                             wasteTypeId: value,
                             treatmentId: null,
-                            tariffId: null,
+                            tarifaResiduoId: null,
                             disposalSiteId: null,
                             ...(typeof defaultUnit === "string" && defaultUnit
                               ? { measurementUnitId: defaultUnit }
@@ -365,7 +410,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                               value === "__none__" ? null : value;
                             setItem(index, {
                               treatmentId,
-                              tariffId: null,
+                              tarifaResiduoId: null,
                               disposalSiteId: resolveItemDisposalSiteId(
                                 catalog,
                                 treatmentId,
@@ -420,15 +465,19 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                           <p className="text-xs text-muted-foreground">
                             Selecciona un residuo
                           </p>
+                        ) : !item.treatmentId ? (
+                          <p className="text-xs text-muted-foreground">
+                            Selecciona un tratamiento
+                          </p>
                         ) : treatmentTariffs.length === 0 ? (
                           <p className="text-xs text-muted-foreground">
                             Sin tarifas — un asesor te contactará.
                           </p>
                         ) : (
                           <Select
-                            value={item.tariffId ?? undefined}
+                            value={item.tarifaResiduoId ?? undefined}
                             onValueChange={(value) =>
-                              setItem(index, { tariffId: value })
+                              setItem(index, { tarifaResiduoId: value })
                             }
                           >
                             <SelectTrigger
@@ -472,12 +521,26 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 {Number(totalQuantity.toFixed(2))}
               </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="text-muted-foreground">Suma de tarifas</span>
-              <span className="font-medium text-foreground">
-                {currencyFormatter.format(ratesSum)}
-              </span>
-            </div>
+            {form.items.map((item, index) => {
+              const sub = itemSubtotals[index];
+              if (!sub) return null;
+              const name = wasteTypeOf(item.wasteTypeId)?.name ?? "Residuo";
+              return (
+                <div
+                  key={index}
+                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  <span className="text-muted-foreground">
+                    Disposición · {name}
+                  </span>
+                  <span className="font-medium text-foreground">
+                    {sub.amount == null
+                      ? "Sin conversión de unidad"
+                      : currencyFormatter.format(sub.amount)}
+                  </span>
+                </div>
+              );
+            })}
             {form.requiresTransport && (
               <div className="flex items-end gap-3">
                 <div className="grid gap-1.5">
@@ -514,20 +577,36 @@ export const WasteDetailStep = memo(function WasteDetailStep({
               </div>
             )}
             {form.requiresTransport &&
-              (trips != null && ratesSum > 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {trips} viaje{trips === 1 ? "" : "s"} ×{" "}
-                  {currencyFormatter.format(ratesSum)} ={" "}
-                  <span className="font-semibold text-foreground">
-                    {currencyFormatter.format(trips * ratesSum)}
+              (trips != null && vehicleTariff ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">
+                    Transporte · {trips} viaje{trips === 1 ? "" : "s"} ×{" "}
+                    {currencyFormatter.format(vehicleTariff.value)}
                   </span>
-                </p>
+                  <span className="font-medium text-foreground">
+                    {currencyFormatter.format(transportTotal)}
+                  </span>
+                </div>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Selecciona un tipo de vehículo con capacidad configurada, o
-                  ingresa los viajes manualmente.
+                  Selecciona un tipo de vehículo con tarifa y capacidad
+                  configurada, o ingresa los viajes manualmente.
                 </p>
               ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
+              <span className="font-medium text-foreground">
+                Total{hasEstimate ? " estimado" : ""}
+              </span>
+              <span className="font-semibold text-foreground">
+                {currencyFormatter.format(grandTotal)}
+              </span>
+            </div>
+            {hasEstimate && (
+              <p className="text-xs text-muted-foreground">
+                La cantidad se convierte a la unidad de la tarifa al guardar;
+                el valor final puede variar levemente.
+              </p>
+            )}
           </div>
         )}
       </WizardSection>
@@ -544,6 +623,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
               setForm({
                 ...form,
                 requiresTransport: checked === true,
+                tarifaVehiculoId: checked === true ? form.tarifaVehiculoId : null,
                 manualTrips: checked === true ? form.manualTrips : null,
                 pickupAddress: checked === true ? form.pickupAddress : null,
                 pickupDepartment:
@@ -574,9 +654,17 @@ export const WasteDetailStep = memo(function WasteDetailStep({
               <Label htmlFor="wrw-vehicle-type">Tipo de vehículo</Label>
               <Select
                 value={form.vehicleTypeId ?? undefined}
-                onValueChange={(value) =>
-                  setForm({ ...form, vehicleTypeId: value })
-                }
+                onValueChange={(value) => {
+                  const matching = vehicleTariffs.filter(
+                    (t) => t.vehicleTypeId === value,
+                  );
+                  setForm({
+                    ...form,
+                    vehicleTypeId: value,
+                    tarifaVehiculoId:
+                      matching.length === 1 ? matching[0].id : null,
+                  });
+                }}
               >
                 <SelectTrigger id="wrw-vehicle-type" className="w-full">
                   <SelectValue placeholder="Selecciona" />
@@ -598,6 +686,36 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 </p>
               )}
             </div>
+            {showPricing && form.vehicleTypeId && (
+              <div className="grid gap-2 sm:col-span-2">
+                <Label htmlFor="wrw-vehicle-tariff">Tarifa de transporte</Label>
+                {offeredVehicleTariffs.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Sin tarifas para este vehículo — un asesor te contactará.
+                  </p>
+                ) : (
+                  <Select
+                    value={form.tarifaVehiculoId ?? undefined}
+                    onValueChange={(value) =>
+                      setForm({ ...form, tarifaVehiculoId: value })
+                    }
+                  >
+                    <SelectTrigger id="wrw-vehicle-tariff" className="w-full">
+                      <SelectValue placeholder="Selecciona" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {offeredVehicleTariffs.map((tariff) => (
+                        <SelectItem key={tariff.id} value={tariff.id}>
+                          {tariff.name} —{" "}
+                          {currencyFormatter.format(tariff.value)} por viaje
+                          {tariff.isNegotiated ? " · Negociada" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            )}
             <div className="grid gap-2">
               <Label htmlFor="wrw-pickup-department">Departamento</Label>
               <Select

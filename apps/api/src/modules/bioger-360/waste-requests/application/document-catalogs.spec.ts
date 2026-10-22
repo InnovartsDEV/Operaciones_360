@@ -87,7 +87,6 @@ function asCatalogs(
 ): WasteRequestCatalogs {
   const empty = {
     documentType: [],
-    wasteType: [],
     measurementUnit: [],
     vehicleType: [],
     pickupFrequency: [],
@@ -104,7 +103,7 @@ function asCatalogs(
       param(p.code, p.attributes),
     );
   }
-  return catalogs as WasteRequestCatalogs;
+  return catalogs as unknown as WasteRequestCatalogs;
 }
 
 function summarize(catalogs: WasteRequestCatalogs) {
@@ -854,6 +853,5 @@ describe('WasteRequestCatalogsService.forOrganization', () => {
     expect(service.requiredQuoteDocumentCodes(catalogs)).toEqual(['CONTRATO']);
     expect(service.quoteDocumentMaxFiles(catalogs, 'CONTRATO')).toBe(2);
     expect(service.signableDocumentMaxFiles(catalogs, 'FIRMA')).toBe(3);
-    expect(catalogs.wasteType).toEqual([]);
   });
 });

@@ -1,0 +1,272 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CreateTarifaResiduo, TarifaResiduo, TreatmentWithWasteTypes, WasteType } from '@repo/shared';
+import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import { AlertCircle, LandPlot } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiClient, ApiError } from '../../lib/api-client';
+import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { useTreatmentDisposalSiteResolver } from '../../lib/disposal-sites';
+import { tarifasResiduoQueryKey } from '../../lib/tariffs';
+import { Button } from '../ui/button';
+import { WasteTypeSelect } from '../WasteTypeSelect';
+import { Input } from '../ui/input';
+import { CurrencyInput } from '../CurrencyInput';
+import { DatePicker } from '../ui/date-picker';
+import { Label } from '../ui/label';
+import { Alert, AlertDescription } from '../ui/alert';
+import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { treatmentsQueryKey } from './TreatmentForm';
+import { useOnlineStatus } from '../../hooks/use-online-status';
+
+const emptyForm: CreateTarifaResiduo = {
+    name: '',
+    value: 0,
+    annualIncreasePercent: 0,
+    status: 'ACTIVA',
+    expiresAt: null,
+    wasteTypeId: '',
+    tratamientoId: '',
+    measurementUnitId: '',
+};
+
+function toForm(tarifa: TarifaResiduo): CreateTarifaResiduo {
+    return {
+        name: tarifa.name,
+        value: tarifa.value,
+        annualIncreasePercent: tarifa.annualIncreasePercent,
+        status: tarifa.status === 'VENCIDA' ? 'ACTIVA' : tarifa.status,
+        expiresAt: tarifa.expiresAt ? tarifa.expiresAt.slice(0, 10) : null,
+        wasteTypeId: tarifa.wasteTypeId,
+        tratamientoId: tarifa.tratamientoId,
+        measurementUnitId: tarifa.measurementUnitId,
+    };
+}
+
+export function TarifaResiduoForm({ tarifa, onDone }: { tarifa?: TarifaResiduo; onDone: () => void }) {
+    const isOnline = useOnlineStatus();
+    const queryClient = useQueryClient();
+    const [form, setForm] = useState<CreateTarifaResiduo>(tarifa ? toForm(tarifa) : emptyForm);
+
+    const units = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
+    const treatments = useQuery({
+        queryKey: [...treatmentsQueryKey, 'list', { includeInactive: false, wasteTypeId: '' }],
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
+    });
+    const resolveDisposalSite = useTreatmentDisposalSiteResolver(treatments.data);
+    const disposalSite = resolveDisposalSite(form.wasteTypeId, form.tratamientoId);
+
+    const treatmentOptions = useMemo(
+        () =>
+            form.wasteTypeId
+                ? (treatments.data ?? []).filter((treatment) =>
+                      treatment.wasteTypes.some((link) => link.wasteTypeId === form.wasteTypeId),
+                  )
+                : [],
+        [treatments.data, form.wasteTypeId],
+    );
+
+    function handleWasteTypeChange(wasteTypeId: string, wasteType: WasteType | null) {
+        const defaultUnit = wasteType?.defaultMeasurementUnitId;
+        setForm({
+            ...form,
+            wasteTypeId,
+            tratamientoId: '',
+            measurementUnitId: defaultUnit ?? '',
+        });
+    }
+
+    const save = useMutation({
+        mutationFn: async () => {
+            if (tarifa) {
+                return apiClient.patch<TarifaResiduo>(`/api/tarifas-residuo/${tarifa.id}`, form);
+            }
+            return apiClient.post<TarifaResiduo>('/api/tarifas-residuo', form);
+        },
+        onSuccess: async () => {
+            toast.success(tarifa ? 'Tarifa actualizada.' : 'Tarifa creada.');
+            await queryClient.invalidateQueries({ queryKey: tarifasResiduoQueryKey });
+            onDone();
+        },
+    });
+
+    function handleSubmit(e: FormEvent) {
+        e.preventDefault();
+        save.mutate();
+    }
+
+    const canSubmit =
+        !!form.name.trim() &&
+        form.value > 0 &&
+        !!form.wasteTypeId &&
+        !!form.tratamientoId &&
+        !!form.measurementUnitId;
+
+    return (
+        <>
+            <DialogHeader>
+                <DialogTitle>{tarifa ? 'Editar tarifa de residuo' : 'Crear tarifa de residuo'}</DialogTitle>
+                <DialogDescription>
+                    {tarifa
+                        ? 'Modifica los datos de la tarifa.'
+                        : 'Define el valor por unidad para un residuo y su tratamiento.'}
+                </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                {save.error && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>
+                            {(save.error as ApiError).message ?? 'No se pudo guardar la tarifa.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                <div className="grid gap-2">
+                    <Label htmlFor="tarifa-residuo-name">Nombre</Label>
+                    <Input
+                        id="tarifa-residuo-name"
+                        required
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="tarifa-residuo-waste-type">Tipo de residuo</Label>
+                        <WasteTypeSelect
+                            id="tarifa-residuo-waste-type"
+                            value={form.wasteTypeId}
+                            onChange={handleWasteTypeChange}
+                            placeholder="Selecciona un tipo de residuo"
+                            searchPlaceholder="Buscar tipo de residuo…"
+                        />
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="tarifa-residuo-treatment">Tratamiento</Label>
+                        <Select
+                            value={form.tratamientoId || undefined}
+                            disabled={!form.wasteTypeId}
+                            onValueChange={(value) => setForm({ ...form, tratamientoId: value })}
+                        >
+                            <SelectTrigger id="tarifa-residuo-treatment" className="w-full">
+                                <SelectValue
+                                    placeholder={
+                                        form.wasteTypeId
+                                            ? 'Selecciona un tratamiento'
+                                            : 'Selecciona primero un tipo de residuo'
+                                    }
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {treatmentOptions.map((treatment) => (
+                                    <SelectItem key={treatment.id} value={treatment.id}>
+                                        {treatment.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {form.wasteTypeId && !treatments.isPending && treatmentOptions.length === 0 && (
+                            <p className="text-xs text-muted-foreground">
+                                Este tipo de residuo no tiene tratamientos asociados.
+                            </p>
+                        )}
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label>Celda de disposición</Label>
+                        <div className="flex items-center gap-2 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm">
+                            <LandPlot className="size-4 shrink-0 text-muted-foreground" />
+                            <span className={disposalSite ? 'text-foreground' : 'text-muted-foreground'}>
+                                {!form.wasteTypeId
+                                    ? 'Selecciona un tipo de residuo para ver su celda.'
+                                    : !form.tratamientoId
+                                      ? 'Selecciona un tratamiento para ver su celda.'
+                                      : disposalSite
+                                        ? `${disposalSite.name}${disposalSite.active === false ? ' (inactiva)' : ''}`
+                                        : 'Sin celda parametrizada para este residuo y tratamiento.'}
+                            </span>
+                        </div>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tarifa-residuo-unit">Unidad de medida</Label>
+                        <Select
+                            value={form.measurementUnitId || undefined}
+                            onValueChange={(value) => setForm({ ...form, measurementUnitId: value })}
+                        >
+                            <SelectTrigger id="tarifa-residuo-unit" className="w-full">
+                                <SelectValue placeholder="Selecciona una unidad" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {units.data?.map((parameter) => (
+                                    <SelectItem key={parameter.id} value={parameter.id}>
+                                        {parameter.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tarifa-residuo-value">Valor por unidad</Label>
+                        <CurrencyInput
+                            id="tarifa-residuo-value"
+                            required
+                            value={form.value}
+                            onValueChange={(value) => setForm({ ...form, value: value ?? 0 })}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tarifa-residuo-increase">Incremento anual (%)</Label>
+                        <Input
+                            id="tarifa-residuo-increase"
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="0.01"
+                            value={form.annualIncreasePercent}
+                            onChange={(e) =>
+                                setForm({ ...form, annualIncreasePercent: Number(e.target.value) })
+                            }
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="tarifa-residuo-status">Estado</Label>
+                        <Select
+                            value={form.status}
+                            onValueChange={(value) =>
+                                setForm({ ...form, status: value as CreateTarifaResiduo['status'] })
+                            }
+                        >
+                            <SelectTrigger id="tarifa-residuo-status" className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="ACTIVA">Activa</SelectItem>
+                                <SelectItem value="INACTIVA">Inactiva</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2 sm:col-span-2">
+                        <Label htmlFor="tarifa-residuo-expires">Fecha de vencimiento</Label>
+                        <DatePicker
+                            id="tarifa-residuo-expires"
+                            value={form.expiresAt}
+                            onChange={(value) => setForm({ ...form, expiresAt: value })}
+                            placeholder="Sin vencimiento"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={onDone}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" disabled={save.isPending || !isOnline || !canSubmit}>
+                        {save.isPending ? 'Guardando…' : 'Guardar'}
+                    </Button>
+                </div>
+            </form>
+        </>
+    );
+}

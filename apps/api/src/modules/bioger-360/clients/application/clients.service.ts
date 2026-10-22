@@ -130,6 +130,7 @@ export class ClientsService {
       offset: offset ?? 0,
       status,
       ids,
+      siesaVerified: filters.siesaVerified,
     });
 
     const statuses = await this.clientCartera.resolveForClients(
@@ -159,6 +160,10 @@ export class ClientsService {
       ['current', 0],
       ['unverified', 0],
     ]);
+    const siesaCounts = new Map<'true' | 'false', number>([
+      ['true', 0],
+      ['false', 0],
+    ]);
 
     for (const client of clients) {
       const status: ClientStatusFilter = client.isActive
@@ -167,11 +172,17 @@ export class ClientsService {
       statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1);
       const cartera = snapshot.statuses.get(client.id) ?? 'unverified';
       carteraCounts.set(cartera, (carteraCounts.get(cartera) ?? 0) + 1);
+      const siesa = client.siesaVerified ? 'true' : 'false';
+      siesaCounts.set(siesa, (siesaCounts.get(siesa) ?? 0) + 1);
     }
 
     return {
       status: [...statusCounts].map(([value, count]) => ({ value, count })),
       cartera: [...carteraCounts].map(([value, count]) => ({ value, count })),
+      siesaVerified: [...siesaCounts].map(([value, count]) => ({
+        value,
+        count,
+      })),
       stale: snapshot.stale,
       checkedAt: snapshot.checkedAt,
     };

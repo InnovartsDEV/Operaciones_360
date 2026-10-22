@@ -1,53 +1,63 @@
 import { useState } from 'react';
-import type { WasteRequest } from '@repo/shared';
+import {
+    WASTE_REQUEST_DISPLAY_STATUSES,
+    WASTE_REQUEST_DISPLAY_STATUS_LABEL,
+    resolveWasteRequestDisplayStatus,
+    type WasteRequest,
+    type WasteRequestDisplayStatus,
+} from '@repo/shared';
 import { Inbox } from 'lucide-react';
-import { isOpenRequest, needsClientResponse, type WasteTypeNames } from '../../lib/portal';
 import { PortalRequestList } from './PortalRequestList';
-import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
+import { Label } from '../ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
-type PortalFilter = 'accion' | 'curso' | 'todas';
+type PortalStatusFilter = WasteRequestDisplayStatus | 'TODAS';
 
-const triggerClasses = 'text-xs data-active:shadow-none data-active:ring-1 data-active:ring-foreground/10 px-2';
+const PORTAL_FILTER_STATUSES = WASTE_REQUEST_DISPLAY_STATUSES.filter(
+    (status) => status !== 'PENDIENTE_VALIDACION_CREACION',
+);
 
-export function PortalRequestBrowser({
-    requests,
-    wasteTypeNames,
-    activeId,
-}: {
-    requests: WasteRequest[];
-    wasteTypeNames?: WasteTypeNames;
-    activeId?: string;
-}) {
-    const [filter, setFilter] = useState<PortalFilter | null>(null);
+function portalDisplayStatus(wasteRequest: WasteRequest): WasteRequestDisplayStatus {
+    return resolveWasteRequestDisplayStatus({
+        status: wasteRequest.status,
+        pendienteDeProgramacion: wasteRequest.pendienteDeProgramacion,
+    });
+}
 
-    const awaiting = requests.filter(needsClientResponse);
-    const open = requests.filter(isOpenRequest);
-    const activeFilter: PortalFilter = filter ?? (awaiting.length ? 'accion' : 'curso');
+export function PortalRequestBrowser({ requests }: { requests: WasteRequest[] }) {
+    const [filter, setFilter] = useState<PortalStatusFilter>('TODAS');
+
+    const countByStatus = new Map<WasteRequestDisplayStatus, number>();
+    for (const wasteRequest of requests) {
+        const status = portalDisplayStatus(wasteRequest);
+        countByStatus.set(status, (countByStatus.get(status) ?? 0) + 1);
+    }
     const visible =
-        activeFilter === 'accion' ? awaiting : activeFilter === 'curso' ? open : requests;
+        filter === 'TODAS'
+            ? requests
+            : requests.filter((wasteRequest) => portalDisplayStatus(wasteRequest) === filter);
 
     return (
         <div className="flex flex-col gap-3.5">
-            <Tabs value={activeFilter} onValueChange={(value) => setFilter(value as PortalFilter)}>
-                <TabsList className="flex items-center gap-2">
-                    <TabsTrigger value="accion" className={triggerClasses}>
-                        Acción · {awaiting.length}
-                    </TabsTrigger>
-                    <TabsTrigger value="curso" className={triggerClasses}>
-                        En curso · {open.length}
-                    </TabsTrigger>
-                    <TabsTrigger value="todas" className={triggerClasses}>
-                        Todas · {requests.length}
-                    </TabsTrigger>
-                </TabsList>
-            </Tabs>
+            <div className="grid gap-2 sm:w-72">
+                <Label htmlFor="portal-filter-status">Estado</Label>
+                <Select value={filter} onValueChange={(value) => setFilter(value as PortalStatusFilter)}>
+                    <SelectTrigger id="portal-filter-status" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="TODAS">Todas · {requests.length}</SelectItem>
+                        {PORTAL_FILTER_STATUSES.map((status) => (
+                            <SelectItem key={status} value={status}>
+                                {WASTE_REQUEST_DISPLAY_STATUS_LABEL[status]} · {countByStatus.get(status) ?? 0}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
 
             {!!visible.length && (
-                <PortalRequestList
-                    requests={visible}
-                    wasteTypeNames={wasteTypeNames}
-                    activeId={activeId}
-                />
+                <PortalRequestList requests={visible} />
             )}
 
             {!visible.length && (
@@ -56,9 +66,9 @@ export function PortalRequestBrowser({
                         <Inbox className="size-5 text-muted-foreground" />
                     </div>
                     <div className="flex flex-col gap-1">
-                        <p className="text-sm font-medium text-foreground">Nada en este filtro</p>
+                        <p className="text-sm font-medium text-foreground">No tienes solicitudes en este estado</p>
                         <p className="text-sm text-muted-foreground">
-                            Cambia de filtro para ver el resto de tus solicitudes.
+                            Elige otro estado o "Todas" para ver el resto de tus solicitudes.
                         </p>
                     </div>
                 </div>

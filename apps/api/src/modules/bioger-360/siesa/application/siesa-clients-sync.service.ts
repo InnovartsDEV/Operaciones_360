@@ -73,9 +73,15 @@ export class SiesaClientsSyncService {
     }
     await this.siesaSyncHealth.recordSuccess();
     const clients: Client[] = [];
+    const newlyVerifiedIds: string[] = [];
     for (const payload of payloads) {
       try {
-        clients.push(await this.upsertFromSiesa(organizationId, payload));
+        const { client, newlyVerified } = await this.upsertFromSiesa(
+          organizationId,
+          payload,
+        );
+        clients.push(client);
+        if (newlyVerified) newlyVerifiedIds.push(client.id);
       } catch (error) {
         this.logger.warn(
           `No se pudo sincronizar el cliente Siesa id=${payload.id} (${payload.cliente}): ${
@@ -84,26 +90,25 @@ export class SiesaClientsSyncService {
         );
       }
     }
-    await this.revalidateBlockedNewClientRequests(organizationId, clients);
+    await this.revalidateBlockedNewClientRequests(
+      organizationId,
+      newlyVerifiedIds,
+    );
     return clients;
   }
 
   private async revalidateBlockedNewClientRequests(
     organizationId: string,
-    syncedClients: Client[],
+    clientIds: string[],
   ): Promise<void> {
-    const documentNumbers = syncedClients
-      .map((client) => client.documentNumber)
-      .filter((documentNumber): documentNumber is string => !!documentNumber);
-    if (documentNumbers.length === 0) return;
+    if (clientIds.length === 0) return;
 
     const blockedRequests = await this.prisma.wasteRequest.findMany({
       where: {
         organizationId,
         status: 'BLOQUEADA',
-        clientId: null,
+        clientId: { in: clientIds },
         deletedAt: null,
-        requesterDocumentNumber: { in: documentNumbers },
       },
       select: { id: true },
     });
@@ -129,21 +134,40 @@ export class SiesaClientsSyncService {
   private async upsertFromSiesa(
     organizationId: string,
     payload: SiesaClientPayload,
-  ): Promise<Client> {
+  ): Promise<{ client: Client; newlyVerified: boolean }> {
     const coreFields = this.toClientFields(payload);
-    const existing = await this.clientRepository.findByCode(
-      organizationId,
-      coreFields.code,
-    );
+    const existing =
+      (await this.clientRepository.findByCode(
+        organizationId,
+        coreFields.code,
+      )) ?? (await this.findUnverifiedByDocument(organizationId, coreFields));
     if (existing) {
       const dto: UpdateClient = updateClientCoreFieldsSchema.parse(coreFields);
-      return this.clientRepository.update(existing.id, dto);
+      const client = await this.clientRepository.update(existing.id, dto, {
+        siesaVerified: true,
+      });
+      return { client, newlyVerified: !existing.siesaVerified };
     }
     const dto: CreateClient = createClientSchema.parse({
       ...coreFields,
       isActive: true,
     });
-    return this.clientRepository.create(organizationId, dto);
+    const client = await this.clientRepository.create(organizationId, dto, {
+      siesaVerified: true,
+    });
+    return { client, newlyVerified: false };
+  }
+
+  private async findUnverifiedByDocument(
+    organizationId: string,
+    fields: SiesaClientFields,
+  ): Promise<Client | null> {
+    if (!fields.documentNumber) return null;
+    const candidate = await this.clientRepository.findByDocumentNumber(
+      organizationId,
+      fields.documentNumber,
+    );
+    return candidate && !candidate.siesaVerified ? candidate : null;
   }
 
   private toClientFields(payload: SiesaClientPayload): SiesaClientFields {

@@ -1,8 +1,13 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient, useQueries } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useQueries,
+} from "@tanstack/react-query";
 import { motion } from "motion/react";
 import {
-  type SelectableTariff,
+  type SelectableTarifaVehiculo,
   type WasteRequest,
   type WasteTypeCatalog,
 } from "@repo/shared";
@@ -107,13 +112,14 @@ function mapWasteRequestToForm(wr: WasteRequest): WasteRequestWizardForm {
       wasteTypeId: i.wasteTypeId,
       approximateQuantity: i.approximateQuantity,
       measurementUnitId: i.measurementUnitId,
-      tariffId: i.tariffId,
+      tarifaResiduoId: i.tarifaResiduoId,
       treatmentId: i.treatmentId,
       treatment: i.treatment ?? null,
       disposalSiteId: i.disposalSiteId,
     })),
     requiresTransport: wr.requiresTransport,
     vehicleTypeId: wr.vehicleTypeId,
+    tarifaVehiculoId: wr.tarifaVehiculoId,
     manualTrips: wr.requiresTransport ? wr.manualTrips : null,
     pickupAddress: wr.pickupAddress,
     pickupDepartment: wr.pickupDepartment,
@@ -173,6 +179,30 @@ export function WasteRequestEditForm({
         ),
       staleTime: 60_000,
     })),
+  });
+
+  const vehicleTypeId = form.vehicleTypeId;
+  const vehicleTariffsQuery = useQuery({
+    queryKey: [
+      "tarifas-vehiculo-selectable",
+      wasteRequest.clientId,
+      vehicleTypeId,
+    ],
+    queryFn: () =>
+      apiClient.get<SelectableTarifaVehiculo[]>(
+        `/api/tarifas-vehiculo/selectable?vehicleTypeId=${encodeURIComponent(
+          vehicleTypeId ?? "",
+        )}${
+          wasteRequest.clientId
+            ? `&clientId=${encodeURIComponent(wasteRequest.clientId)}`
+            : ""
+        }`,
+      ),
+    enabled:
+      EDIT_STEP_IDS[stepIndex] === "wasteDetail" &&
+      form.requiresTransport &&
+      !!vehicleTypeId,
+    staleTime: 60_000,
   });
 
   const catalogsByWasteType = useMemo(() => {
@@ -338,7 +368,8 @@ export function WasteRequestEditForm({
             form={form}
             setForm={setForm}
             catalogs={catalogs}
-            tariffs={[] as SelectableTariff[]}
+            tariffs={[]}
+            vehicleTariffs={vehicleTariffsQuery.data ?? []}
             catalogsByWasteType={catalogsByWasteType}
             isCatalogLoading={catalogQueries.some((q) => q.isPending)}
           />

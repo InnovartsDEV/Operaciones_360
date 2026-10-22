@@ -20,7 +20,6 @@ export type WasteRequestCatalogs = SharedWasteRequestCatalogs<Parameter>;
 
 const BASE_CATALOG_CODES = {
   documentType: WASTE_REQUEST_CATALOG_CODES.documentType,
-  wasteType: WASTE_REQUEST_CATALOG_CODES.wasteType,
   measurementUnit: WASTE_REQUEST_CATALOG_CODES.measurementUnit,
   vehicleType: WASTE_REQUEST_CATALOG_CODES.vehicleType,
   pickupFrequency: WASTE_REQUEST_CATALOG_CODES.pickupFrequency,
@@ -109,7 +108,6 @@ export class WasteRequestCatalogsService {
 
     return {
       documentType: activeFor(BASE_CATALOG_CODES.documentType),
-      wasteType: activeFor(BASE_CATALOG_CODES.wasteType),
       measurementUnit: activeFor(BASE_CATALOG_CODES.measurementUnit),
       vehicleType: activeFor(BASE_CATALOG_CODES.vehicleType),
       pickupFrequency: activeFor(BASE_CATALOG_CODES.pickupFrequency),

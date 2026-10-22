@@ -1,20 +1,30 @@
-import { useMemo } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import type {
-    CreateWasteRequest,
-    WasteRequest,
-    WasteRequestDocument,
-    WasteRequestDraftCreated,
-    WasteRequestPrecheckResult,
-    WasteTypeCatalog,
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    NIT_DOCUMENT_TYPE_CODE,
+    type Client,
+    type CreateWasteRequest,
+    type WasteRequest,
+    type WasteRequestDocument,
+    type WasteRequestDraftCreated,
+    type WasteRequestPrecheckResult,
+    type WasteTypeCatalog,
 } from '@repo/shared';
 import { apiClient } from '../../lib/api-client';
 import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
+import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { WasteRequestWizard } from '../waste-request-wizard/WasteRequestWizard';
 import type { WizardTransport } from '../waste-request-wizard/types';
 import { Skeleton } from '../ui/skeleton';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 
 export const wasteRequestsQueryKey = ['waste-requests'] as const;
+
+type ClientsResponse = { items: Client[]; total: number };
 
 export function WasteRequestForm({
     onDone,
@@ -25,25 +35,73 @@ export function WasteRequestForm({
     chrome?: 'dialog' | 'standalone';
     doneLabel?: string;
 }) {
-    const queryClient = useQueryClient();
-
     const { data: catalogs } = useWasteRequestCatalogs();
+    const [client, setClient] = useState<Client | null>(null);
+
+    if (!catalogs) {
+        return <Skeleton className="h-96 w-full" />;
+    }
+
+    if (!client) {
+        return <ClientStep chrome={chrome} onSelect={setClient} />;
+    }
+
+    const nit = catalogs.documentType.find((p) => p.code === NIT_DOCUMENT_TYPE_CODE);
+
+    return (
+        <div className="flex flex-col gap-4">
+            <SelectedClient client={client} onChange={() => setClient(null)} />
+            <ClientWizard
+                key={client.id}
+                client={client}
+                catalogs={catalogs}
+                chrome={chrome}
+                doneLabel={doneLabel}
+                onDone={onDone}
+                initialValues={{
+                    requesterDocumentTypeId: nit?.id ?? '',
+                    requesterDocumentNumber: client.documentNumber ?? client.document,
+                    requesterName: client.name,
+                    requesterEmail: client.email ?? '',
+                    requesterPhone: client.phone ?? '',
+                }}
+            />
+        </div>
+    );
+}
+
+function ClientWizard({
+    client,
+    catalogs,
+    chrome,
+    doneLabel,
+    onDone,
+    initialValues,
+}: {
+    client: Client;
+    catalogs: NonNullable<ReturnType<typeof useWasteRequestCatalogs>['data']>;
+    chrome: 'dialog' | 'standalone';
+    doneLabel?: string;
+    onDone: () => void;
+    initialValues: Partial<CreateWasteRequest>;
+}) {
+    const queryClient = useQueryClient();
 
     const transport: WizardTransport = useMemo(
         () => ({
-            onPrecheck: (documentNumber: string) =>
+            onPrecheck: () =>
                 apiClient.post<WasteRequestPrecheckResult>('/api/waste-requests/precheck', {
-                    documentNumber,
+                    clientId: client.id,
                 }),
-            onCatalogByWasteType: (wasteTypeId: string, documentNumber: string) =>
+            onCatalogByWasteType: (wasteTypeId: string) =>
                 apiClient.get<WasteTypeCatalog>(
                     `/api/waste-requests/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
                         wasteTypeId,
-                    )}&documentNumber=${encodeURIComponent(documentNumber)}`,
+                    )}&clientId=${encodeURIComponent(client.id)}`,
                 ),
-            onCreateDraft: (documentNumber: string) =>
+            onCreateDraft: () =>
                 apiClient.post<WasteRequestDraftCreated>('/api/waste-requests/drafts', {
-                    documentNumber,
+                    clientId: client.id,
                 }),
             onUploadDraftDocument: (draftId, documentKind, file) => {
                 const formData = new FormData();
@@ -60,17 +118,16 @@ export function WasteRequestForm({
                           `/api/waste-requests/drafts/${opts.draftId}/submit`,
                           dto,
                       )
-                    : await apiClient.post<WasteRequest>('/api/waste-requests', dto);
+                    : await apiClient.post<WasteRequest>('/api/waste-requests', {
+                          ...dto,
+                          clientId: client.id,
+                      });
                 void queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
                 return result;
             },
         }),
-        [queryClient],
+        [queryClient, client.id],
     );
-
-    if (!catalogs) {
-        return <Skeleton className="h-96 w-full" />;
-    }
 
     return (
         <WasteRequestWizard
@@ -79,6 +136,110 @@ export function WasteRequestForm({
             onDone={onDone}
             transport={transport}
             doneLabel={doneLabel}
+            initialValues={initialValues}
+            subjectKey={client.id}
         />
+    );
+}
+
+function SelectedClient({ client, onChange }: { client: Client; onChange: () => void }) {
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate font-medium text-foreground">{client.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">
+                    {client.documentNumber ?? client.document}
+                </span>
+                <SiesaBadge verified={client.siesaVerified} />
+            </span>
+            <Button type="button" variant="ghost" size="sm" onClick={onChange}>
+                Cambiar cliente
+            </Button>
+        </div>
+    );
+}
+
+function SiesaBadge({ verified }: { verified: boolean }) {
+    return (
+        <Badge variant={verified ? 'secondary' : 'outline'}>
+            {verified ? 'Verificado SIESA' : 'No verificado en SIESA'}
+        </Badge>
+    );
+}
+
+function ClientStep({
+    chrome,
+    onSelect,
+}: {
+    chrome: 'dialog' | 'standalone';
+    onSelect: (client: Client) => void;
+}) {
+    const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search.trim(), 300);
+    const { data, isFetching } = useQuery({
+        queryKey: ['waste-request-client-picker', debouncedSearch] as const,
+        queryFn: () =>
+            apiClient.get<ClientsResponse>(
+                `/api/clients?status=active&limit=20&search=${encodeURIComponent(debouncedSearch)}`,
+            ),
+        enabled: debouncedSearch.length > 0,
+    });
+    const clients = data?.items ?? [];
+
+    const body = (
+        <div className="grid gap-2">
+            <Label htmlFor="wr-client-search">Cliente</Label>
+            <Input
+                id="wr-client-search"
+                placeholder="Buscar por nombre, código o documento…"
+                autoComplete="off"
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+            />
+            {debouncedSearch.length > 0 && (
+                <div className="max-h-72 overflow-y-auto rounded-lg border border-border" aria-live="polite">
+                    {isFetching && clients.length === 0 && (
+                        <p className="p-3 text-sm text-muted-foreground">Buscando…</p>
+                    )}
+                    {!isFetching && clients.length === 0 && (
+                        <p className="p-3 text-sm text-muted-foreground">
+                            Sin resultados. Crea el cliente en Clientes si aún no existe.
+                        </p>
+                    )}
+                    {clients.map((client) => (
+                        <button
+                            key={client.id}
+                            type="button"
+                            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                            onClick={() => onSelect(client)}
+                        >
+                            <span className="flex min-w-0 flex-col">
+                                <span className="truncate text-foreground">{client.name}</span>
+                                <span className="font-mono text-xs text-muted-foreground">
+                                    {client.documentNumber ?? client.document}
+                                </span>
+                            </span>
+                            <SiesaBadge verified={client.siesaVerified} />
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+
+    if (chrome === 'dialog') return body;
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Selecciona el cliente</CardTitle>
+                <CardDescription>
+                    La solicitud se registra a nombre de un cliente existente. Si el cliente no está
+                    verificado en SIESA, el asistente pedirá los documentos de soporte.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>{body}</CardContent>
+        </Card>
     );
 }

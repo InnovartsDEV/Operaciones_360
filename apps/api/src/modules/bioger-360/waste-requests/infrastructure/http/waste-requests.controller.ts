@@ -32,6 +32,7 @@ import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.
 import {
   AssignWasteRequestMemberDto,
   CarteraDecisionDto,
+  CreateInternalWasteRequestDto,
   CreateWasteRequestDraftDto,
   CreateWasteRequestDto,
   GenerateQuoteDto,
@@ -60,8 +61,7 @@ export class WasteRequestsController {
   ) {
     return this.wasteRequestsService.precheck(
       session.session.activeOrganizationId!,
-      dto.documentNumber,
-      'INTERNAL',
+      dto.clientId,
     );
   }
 
@@ -75,7 +75,8 @@ export class WasteRequestsController {
     return this.draftsService.create(
       session.session.activeOrganizationId!,
       'INTERNAL',
-      dto.documentNumber,
+      dto.clientId,
+      session.user.id,
     );
   }
 
@@ -95,6 +96,7 @@ export class WasteRequestsController {
       'INTERNAL',
       documentKind,
       file,
+      session.user.id,
     );
   }
 
@@ -108,6 +110,7 @@ export class WasteRequestsController {
       draftId,
       session.session.activeOrganizationId!,
       'INTERNAL',
+      session.user.id,
     );
   }
 
@@ -124,6 +127,7 @@ export class WasteRequestsController {
       documentId,
       session.session.activeOrganizationId!,
       'INTERNAL',
+      session.user.id,
     );
   }
 
@@ -140,7 +144,6 @@ export class WasteRequestsController {
       'INTERNAL',
       draftId,
       dto,
-      undefined,
       session.user.id,
     );
   }
@@ -148,11 +151,16 @@ export class WasteRequestsController {
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
   @Post()
-  create(@Session() session: UserSession, @Body() dto: CreateWasteRequestDto) {
+  create(
+    @Session() session: UserSession,
+    @Body() dto: CreateInternalWasteRequestDto,
+  ) {
+    const { clientId, ...input } = dto;
     return this.wasteRequestsService.create(
       session.session.activeOrganizationId!,
       'INTERNAL',
-      dto,
+      clientId,
+      input,
       session.user.id,
     );
   }
@@ -198,12 +206,12 @@ export class WasteRequestsController {
   catalogByWasteType(
     @Session() session: UserSession,
     @Query('wasteTypeId') wasteTypeId: string,
-    @Query('documentNumber') documentNumber: string,
+    @Query('clientId') clientId: string,
   ) {
     return this.wasteRequestsService.findCatalogByWasteType(
       session.session.activeOrganizationId!,
       wasteTypeId,
-      documentNumber,
+      clientId,
     );
   }
 

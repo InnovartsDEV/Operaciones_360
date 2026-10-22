@@ -1347,11 +1347,11 @@ export class DriverPortalService {
   private async findOrganizationWasteTypes(
     organizationId: string,
   ): Promise<DriverWasteType[]> {
-    const rows = await this.findCatalogParameters(
-      organizationId,
-      WASTE_REQUEST_CATALOG_CODES.wasteType,
-    );
-    return rows.map(({ id, name }) => ({ id, name }));
+    return this.prisma.tipoResiduo.findMany({
+      where: { organizationId, active: true, deletedAt: null },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
   }
 
   private async assertValidMeasurementUnits(
@@ -1397,11 +1397,20 @@ export class DriverPortalService {
     ids: string[],
   ): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
-    const rows = await this.prisma.parameter.findMany({
-      where: { organizationId, id: { in: [...new Set(ids)] } },
-      select: { id: true, name: true },
-    });
-    return new Map(rows.map((row) => [row.id, row.name]));
+    const uniqueIds = [...new Set(ids)];
+    const [parameters, wasteTypes] = await Promise.all([
+      this.prisma.parameter.findMany({
+        where: { organizationId, id: { in: uniqueIds } },
+        select: { id: true, name: true },
+      }),
+      this.prisma.tipoResiduo.findMany({
+        where: { organizationId, id: { in: uniqueIds } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    return new Map(
+      [...parameters, ...wasteTypes].map((row) => [row.id, row.name]),
+    );
   }
 
   private toCollection(

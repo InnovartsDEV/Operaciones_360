@@ -10,8 +10,6 @@ export const portalDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium'
 
 export const portalShortDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
 
-export type WasteTypeNames = Record<string, string>;
-
 export type ClientPortalOrganization = {
     organizationId: string;
     organizationName: string;
@@ -20,9 +18,9 @@ export type ClientPortalOrganization = {
     branding?: OrganizationBranding | null;
 };
 
-export function wasteSummary(wasteRequest: WasteRequest, names?: WasteTypeNames): string {
+export function wasteSummary(wasteRequest: WasteRequest): string {
     const labels = wasteRequest.items
-        .map((item) => names?.[item.wasteTypeId])
+        .map((item) => item.wasteType?.name)
         .filter((name): name is string => !!name);
     if (labels.length) return labels.join(' · ');
     const count = wasteRequest.items.length;
@@ -55,7 +53,7 @@ export const RAIL_STEPS: { status: WasteRequestStatus; label: string }[] = [
 function isNewClientPendingCreation(wasteRequest: WasteRequest): boolean {
     return (
         wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.clientId === null &&
+        !wasteRequest.clientSiesaVerified &&
         !!wasteRequest.quoteRespondedAt
     );
 }

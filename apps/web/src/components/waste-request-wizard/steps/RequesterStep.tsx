@@ -3,7 +3,6 @@ import { isRutRequired } from '@repo/shared';
 import type { WasteRequestPrecheckResult } from '@repo/shared';
 import { AlertTriangle, Info, Loader2, ShieldCheck } from 'lucide-react';
 import { Input } from '../../ui/input';
-import { DocumentNumberInput } from '../../DocumentNumberInput';
 import { Label } from '../../ui/label';
 import { Checkbox } from '../../ui/checkbox';
 import { Alert, AlertDescription } from '../../ui/alert';
@@ -43,7 +42,7 @@ export const RequesterStep = memo(function RequesterStep({
               : precheck?.isNewClient
                 ? {
                       kind: 'info',
-                      text: 'No encontramos este documento como cliente. Deberás cargar los documentos de soporte en el siguiente paso.',
+                      text: 'El cliente aún no está verificado en SIESA. Deberás cargar los documentos de soporte en el siguiente paso.',
                   }
                 : precheck && !precheck.isNewClient && precheck.hasOverdue
                   ? {
@@ -89,16 +88,11 @@ export const RequesterStep = memo(function RequesterStep({
                     <div className="grid gap-2">
                         <Label htmlFor="wrw-document-number">Número de documento</Label>
                         <div className="relative">
-                            <DocumentNumberInput
+                            <Input
                                 id="wrw-document-number"
-                                required
-                                autoComplete="off"
-                                placeholder={showRut ? 'Ej. 900.123.456-8' : 'Ej. 1001015098'}
-                                documentTypeCode={docType?.code}
+                                readOnly
+                                disabled
                                 value={form.requesterDocumentNumber}
-                                onValueChange={(value) =>
-                                    setForm({ ...form, requesterDocumentNumber: value })
-                                }
                                 className="pr-9"
                             />
                             {isChecking && (
@@ -106,7 +100,7 @@ export const RequesterStep = memo(function RequesterStep({
                             )}
                         </div>
                         <FieldHint>
-                            Lo validamos contra SIESA en cuanto lo ingreses. Si eres cliente nuevo,
+                            Tomado del cliente. Si el cliente aún no está verificado en SIESA,
                             te pediremos soportes adicionales.
                         </FieldHint>
                     </div>
@@ -150,9 +144,9 @@ export const RequesterStep = memo(function RequesterStep({
                         <Input
                             id="wrw-name"
                             required
-                            autoComplete="organization"
+                            readOnly
+                            disabled
                             value={form.requesterName}
-                            onChange={(e) => setForm({ ...form, requesterName: e.target.value })}
                         />
                     </div>
                     <div className="grid gap-2">

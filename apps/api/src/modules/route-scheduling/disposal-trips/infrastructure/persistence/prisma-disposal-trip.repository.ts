@@ -8,6 +8,7 @@ import {
   DISPOSAL_TRIP_OPEN_STATUSES,
   DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
   type CodeNameRef,
+  type WasteTypeFlags,
   isHazardousWasteType,
   normalizePlate,
 } from '@repo/shared';
@@ -378,26 +379,24 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   ): Promise<string[]> {
     const uuids = [...new Set(ids)].filter(isUuid);
     if (uuids.length === 0) return [];
-    const rows = await this.prisma.parameter.findMany({
+    const rows = await this.prisma.tipoResiduo.findMany({
       where: { organizationId, id: { in: uuids } },
-      select: { id: true, attributes: true },
+      select: { id: true, codigoRespel: true, peligroso: true },
     });
-    return rows
-      .filter((row) => isHazardousWasteType(row.attributes))
-      .map((row) => row.id);
+    return rows.filter((row) => isHazardousWasteType(row)).map((row) => row.id);
   }
 
-  async findWasteTypeAttributes(
+  async findWasteTypeFlags(
     organizationId: string,
     ids: string[],
-  ): Promise<Record<string, unknown>> {
+  ): Promise<Record<string, WasteTypeFlags>> {
     const uuids = [...new Set(ids)].filter(isUuid);
     if (uuids.length === 0) return {};
-    const rows = await this.prisma.parameter.findMany({
+    const rows = await this.prisma.tipoResiduo.findMany({
       where: { organizationId, id: { in: uuids } },
-      select: { id: true, attributes: true },
+      select: { id: true, codigoRespel: true, peligroso: true },
     });
-    return Object.fromEntries(rows.map((row) => [row.id, row.attributes]));
+    return Object.fromEntries(rows.map((row) => [row.id, row]));
   }
 
   async findVehiclesAwaitingTrip(): Promise<AwaitingTripVehicle[]> {
@@ -559,11 +558,19 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   ): Promise<Record<string, string>> {
     const uuids = [...new Set(ids)].filter(isUuid);
     if (uuids.length === 0) return {};
-    const rows = await this.prisma.parameter.findMany({
-      where: { organizationId, id: { in: uuids } },
-      select: { id: true, name: true },
-    });
-    return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+    const [parameters, wasteTypes] = await Promise.all([
+      this.prisma.parameter.findMany({
+        where: { organizationId, id: { in: uuids } },
+        select: { id: true, name: true },
+      }),
+      this.prisma.tipoResiduo.findMany({
+        where: { organizationId, id: { in: uuids } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    return Object.fromEntries(
+      [...parameters, ...wasteTypes].map((row) => [row.id, row.name]),
+    );
   }
 
   async findDisposalSites(

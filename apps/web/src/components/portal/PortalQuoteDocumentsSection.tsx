@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PublicQuoteRequiredDocument, QuoteAuthorizationDocuments } from '@repo/shared';
+import type { QuoteRequiredDocument, QuoteAuthorizationDocuments } from '@repo/shared';
 import { Skeleton } from '../ui/skeleton';
 import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
 import { QuoteDocumentRow } from '../quote/QuoteDocumentRow';
@@ -39,7 +39,7 @@ export function PortalQuoteDocumentsSection({
     const viewing = uploaded.find((doc) => doc.id === viewingId) ?? null;
     const busy = uploadingKind !== null;
 
-    const renderRow = (doc: PublicQuoteRequiredDocument) => (
+    const renderRow = (doc: QuoteRequiredDocument) => (
         <QuoteDocumentRow
             key={doc.code}
             doc={doc}

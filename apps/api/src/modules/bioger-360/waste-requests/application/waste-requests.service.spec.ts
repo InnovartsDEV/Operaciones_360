@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { TreatmentsService } from '../../treatments/application/treatments.service';
-import type { TariffsService } from '../../tariffs/application/tariffs.service';
+import type { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
+import type { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';
 import type { CarteraCheckPort } from '../domain/ports/cartera-check.port';
 import { WasteRequestsService } from './waste-requests.service';
 
@@ -53,7 +54,10 @@ function build() {
   };
   const tariffs = [{ id: 'tar-1' }];
   const tariffsService = {
-    findSelectableByTreatments: jest.fn().mockResolvedValue(tariffs),
+    findSelectable: jest.fn().mockResolvedValue(tariffs),
+  };
+  const vehicleTariffsService = {
+    findSelectable: jest.fn().mockResolvedValue([]),
   };
   const carteraCheckPort = {
     check: jest.fn().mockResolvedValue({ clientId: 'client-1' }),
@@ -65,10 +69,16 @@ function build() {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
-    tariffsService as unknown as TariffsService,
+    tariffsService as unknown as TarifasResiduoService,
+    vehicleTariffsService as unknown as TarifasVehiculoService,
     treatmentsService as unknown as TreatmentsService,
     prisma as unknown as PrismaService,
+    {
+      findById: jest
+        .fn()
+        .mockResolvedValue({ id: 'client-1', organizationId: 'org-1' }),
+    } as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -184,30 +194,23 @@ describe('WasteRequestsService.resolveDisposalSiteId', () => {
 
 describe('WasteRequestsService.findCatalogByWasteType', () => {
   it('returns treatments from the treatments service and tariffs without a disposalSite key', async () => {
-    const {
-      service,
-      treatments,
-      tariffs,
-      treatmentsService,
-      tariffsService,
-      carteraCheckPort,
-    } = build();
+    const { service, treatments, tariffs, treatmentsService, tariffsService } =
+      build();
 
     const result = await service.findCatalogByWasteType(
       'org-1',
       'aceite',
-      '900123',
+      'client-1',
     );
 
-    expect(carteraCheckPort.check).toHaveBeenCalledWith('org-1', '900123');
     expect(treatmentsService.findByWasteType).toHaveBeenCalledWith(
       'org-1',
       'aceite',
     );
-    expect(tariffsService.findSelectableByTreatments).toHaveBeenCalledWith(
+    expect(tariffsService.findSelectable).toHaveBeenCalledWith(
       'org-1',
       'client-1',
-      ['T01', 'T02'],
+      { wasteTypeId: 'aceite' },
     );
     expect(result.treatments).toBe(treatments);
     expect(result.tariffs).toBe(tariffs);
@@ -232,6 +235,7 @@ function buildCartera(
     id: 'wr-1',
     organizationId: 'org-1',
     clientId: 'client-1',
+    clientSiesaVerified: true,
     status: 'PENDIENTE',
     statusReason: null,
     statusChangedBy: null,
@@ -249,7 +253,9 @@ function buildCartera(
   };
   const carteraCheckPort = { check: jest.fn().mockResolvedValue(check) };
   const clientRepository = {
-    findById: jest.fn().mockResolvedValue({ documentNumber: '900123' }),
+    findById: jest
+      .fn()
+      .mockResolvedValue({ documentNumber: '900123', siesaVerified: true }),
   };
   const prisma = { user: { findUnique: jest.fn() } };
   const catalogsService = {
@@ -260,14 +266,16 @@ function buildCartera(
     wasteRequestRepository as never,
     {} as never,
     carteraCheckPort as unknown as CarteraCheckPort,
-    {} as never,
     catalogsService as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
     {} as never,
     prisma as unknown as PrismaService,
     clientRepository as never,
+    {} as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -354,9 +362,9 @@ describe('WasteRequestsService.refreshCartera', () => {
     });
   });
 
-  it('skips Siesa when the request has no client', async () => {
+  it('skips Siesa when the client is not verified in Siesa', async () => {
     const { service, wasteRequestRepository, carteraCheckPort } = buildCartera({
-      clientId: null,
+      clientSiesaVerified: false,
     });
 
     await service.refreshCartera('wr-1', 'org-1');

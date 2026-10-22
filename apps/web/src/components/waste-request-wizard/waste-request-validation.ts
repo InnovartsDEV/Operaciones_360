@@ -1,5 +1,4 @@
 import {
-    documentNumberError,
     isRutRequired,
     type CreateWasteRequest,
     type WasteRequestPrecheckResult,
@@ -36,13 +35,7 @@ export function getWasteRequestStepErrors(
 
             if (!form.requesterDocumentTypeId) errors.push('Selecciona el tipo de documento.');
             if (!form.requesterDocumentNumber.trim()) {
-                errors.push('Ingresa el número de documento.');
-            } else {
-                const documentError = documentNumberError(
-                    docType?.code,
-                    form.requesterDocumentNumber,
-                );
-                if (documentError) errors.push(documentError);
+                errors.push('El cliente no tiene número de documento registrado.');
             }
             if (isRutRequired(docType?.code) && !form.requesterRut?.trim()) {
                 errors.push('Ingresa el RUT porque el tipo de documento es NIT.');

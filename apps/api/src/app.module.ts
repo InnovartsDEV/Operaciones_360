@@ -28,6 +28,7 @@ import { OrganizationBrandingModule } from './modules/organization-branding/orga
 import { UsersModule } from './modules/users/users.module';
 import { ZonesModule } from './modules/parameters/zones/zones.module';
 import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
+import { WasteTypesModule } from './modules/parameters/waste-types/waste-types.module';
 import { ScalesModule } from './modules/parameters/scales/scales.module';
 import { ClientsModule } from './modules/bioger-360/clients/clients.module';
 import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
@@ -77,6 +78,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     UsersModule,
     ZonesModule,
     DisposalSitesModule,
+    WasteTypesModule,
     ScalesModule,
     ClientsModule,
     SiesaModule,
@@ -110,11 +112,7 @@ export class AppModule implements NestModule {
           method: RequestMethod.POST,
         },
         {
-          path: 'public/waste-requests/:orgSlug/drafts/:draftId/documents',
-          method: RequestMethod.POST,
-        },
-        {
-          path: 'public/quotes/:token/documents',
+          path: 'client-portal/organizations/:organizationId/drafts/:draftId/documents',
           method: RequestMethod.POST,
         },
         {

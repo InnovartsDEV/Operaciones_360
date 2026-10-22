@@ -2,9 +2,8 @@ import { z } from 'zod';
 import type { WasteRequestStatus } from '../entities/waste-request';
 import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 import { getCitiesByDepartment } from '../const/colombia-divipola';
-import { safeText } from '../lib/safe-text';
 
-export const wasteRequestChannelSchema = z.enum(['PUBLIC', 'INTERNAL']);
+export const wasteRequestChannelSchema = z.enum(['PORTAL', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
 
 export const wasteRequestPaymentTermsSchema = z.enum(['CONTADO', 'CREDITO']);
@@ -83,7 +82,7 @@ export const WASTE_REQUEST_DISPLAY_STATUSES: WasteRequestDisplayStatus[] = [
 export function resolveWasteRequestDisplayStatus(wasteRequest: {
     status: WasteRequestStatus;
     pendienteDeProgramacion?: boolean | null;
-    clientId?: string | null;
+    clientSiesaVerified?: boolean | null;
     carteraCheckFailed?: boolean | null;
 }): WasteRequestDisplayStatus {
     if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
@@ -91,7 +90,7 @@ export function resolveWasteRequestDisplayStatus(wasteRequest: {
     }
     if (
         wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.clientId === null &&
+        wasteRequest.clientSiesaVerified === false &&
         !wasteRequest.carteraCheckFailed
     ) {
         return 'PENDIENTE_VALIDACION_CREACION';
@@ -163,10 +162,53 @@ export const creditStudyDecisionSchema = z
     });
 export type CreditStudyDecision = z.infer<typeof creditStudyDecisionSchema>;
 
+export const quoteItemTariffSchema = z.object({
+    itemId: z.string().min(1),
+    tariffValue: z.number().positive(),
+});
+export type QuoteItemTariff = z.infer<typeof quoteItemTariffSchema>;
+
+const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (AAAA-MM-DD).');
+
+export const contractVehicleSchema = z.object({
+    plate: z.string().trim().min(1).max(20),
+    vehicleType: z.string().trim().max(60).optional(),
+    driver: z.string().trim().min(1).max(120),
+    driverDocument: z.string().trim().max(30).optional(),
+    arl: z.string().trim().max(60).optional(),
+});
+
+export const quoteContractSchema = z
+    .object({
+        legalRepresentative: z.string().trim().min(1, 'Indica el representante legal.').max(150),
+        legalRepresentativeDocument: z
+            .string()
+            .trim()
+            .min(1, 'Indica la cédula del representante legal.')
+            .max(30),
+        legalRepresentativeDocumentPlace: z
+            .string()
+            .trim()
+            .min(1, 'Indica el lugar de expedición de la cédula.')
+            .max(80),
+        durationMonths: z.number().int().min(1).max(120),
+        startDate: dateOnlySchema,
+        endDate: dateOnlySchema,
+        vehicles: z.array(contractVehicleSchema).max(50).optional(),
+    })
+    .refine((data) => data.endDate >= data.startDate, {
+        message: 'La fecha de terminación no puede ser anterior a la de inicio.',
+        path: ['endDate'],
+    });
+export type QuoteContract = z.infer<typeof quoteContractSchema>;
+
 export const generateQuoteSchema = z.object({
     value: z.number().positive(),
     observations: z.string().trim().max(1000).optional(),
     creditStudy: creditStudyDecisionSchema.optional(),
+    items: z.array(quoteItemTariffSchema).optional(),
+    vehicleTariffValue: z.number().positive().optional(),
+    contract: quoteContractSchema,
 });
 export type GenerateQuote = z.infer<typeof generateQuoteSchema>;
 
@@ -204,7 +246,7 @@ export const wasteRequestItemSchema = z.object({
     wasteTypeId: z.string().min(1),
     approximateQuantity: z.number().positive(),
     measurementUnitId: z.string().min(1),
-    tariffId: z.string().nullable().optional(),
+    tarifaResiduoId: z.string().nullable().optional(),
     treatmentId: z.string().nullable().optional(),
     disposalSiteId: z.string().nullable().optional(),
 });
@@ -223,6 +265,7 @@ const wasteRequestFieldsSchema = z.object({
     requiresTransport: z.boolean().default(false),
     vehicleTypeId: z.string().nullable().optional(),
     manualTrips: z.number().int().positive().nullable().optional(),
+    tarifaVehiculoId: z.string().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),
     pickupDepartment: z.string().min(1).nullable().optional(),
     pickupCity: z.string().min(1).nullable().optional(),
@@ -326,8 +369,10 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
 export const createWasteRequestSchema = applyWasteRequestRules(wasteRequestFieldsSchema);
 export type CreateWasteRequest = z.infer<typeof createWasteRequestSchema>;
 
-export const publicCreateWasteRequestSchema = createWasteRequestSchema;
-export type PublicCreateWasteRequest = z.infer<typeof publicCreateWasteRequestSchema>;
+export const createInternalWasteRequestSchema = applyWasteRequestRules(
+    wasteRequestFieldsSchema.extend({ clientId: z.string().min(1) }),
+);
+export type CreateInternalWasteRequest = z.infer<typeof createInternalWasteRequestSchema>;
 
 /**
  * Edición general de una solicitud existente. Acepta el mismo shape que la
@@ -339,19 +384,18 @@ export const updateWasteRequestSchema = createWasteRequestSchema;
 export type UpdateWasteRequest = z.infer<typeof updateWasteRequestSchema>;
 
 export const wasteRequestPrecheckSchema = z.object({
-    documentNumber: z.string().min(1),
+    clientId: z.string().min(1),
 });
 export type WasteRequestPrecheck = z.infer<typeof wasteRequestPrecheckSchema>;
 
 export const createWasteRequestDraftSchema = z.object({
-    documentNumber: z.string().min(1),
+    clientId: z.string().min(1),
 });
 export type CreateWasteRequestDraft = z.infer<typeof createWasteRequestDraftSchema>;
 
 export const updateWasteRequestNotificationSettingsSchema = z.object({
     commercialEmails: z.array(z.string().email()).max(10),
     accountingEmails: z.array(z.string().email()).max(10),
-    quoteTokenTtlDays: z.number().int().min(1).max(90),
 });
 export type UpdateWasteRequestNotificationSettings = z.infer<
     typeof updateWasteRequestNotificationSettingsSchema
@@ -368,15 +412,3 @@ export const clientRespondWasteRequestSchema = z
     });
 export type ClientRespondWasteRequest = z.infer<typeof clientRespondWasteRequestSchema>;
 
-export const publicQuoteRespondSchema = z
-    .object({
-        decision: z.enum(['ACEPTADA_CLIENTE', 'RECHAZADA_CLIENTE']),
-        reason: safeText(500).optional(),
-        declaredName: safeText(150).min(1, 'Ingresa tu nombre.'),
-        confirmedEmail: z.string().trim().toLowerCase().email(),
-    })
-    .refine((data) => data.decision !== 'RECHAZADA_CLIENTE' || !!data.reason?.trim(), {
-        message: 'Debe indicar un motivo de rechazo.',
-        path: ['reason'],
-    });
-export type PublicQuoteRespond = z.infer<typeof publicQuoteRespondSchema>;

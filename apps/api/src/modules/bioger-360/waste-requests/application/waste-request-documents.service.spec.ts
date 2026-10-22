@@ -45,7 +45,6 @@ function param(code: string, attributes: Record<string, unknown>): Parameter {
 function catalogs(): WasteRequestCatalogs {
   return {
     documentType: [],
-    wasteType: [],
     measurementUnit: [],
     vehicleType: [],
     pickupFrequency: [],
@@ -80,6 +79,8 @@ function existingDocs(kind: string, count: number): WasteRequestDocument[] {
     storagePath: `${kind}-${index}.pdf`,
     mimeType: 'application/pdf',
     sizeBytes: 10,
+    externalDocumentId: null,
+    templateCode: null,
     uploadedAt: new Date(),
   }));
 }
