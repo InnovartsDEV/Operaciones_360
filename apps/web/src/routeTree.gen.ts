@@ -70,6 +70,7 @@ import { Route as FixedRoutesFixedRouteIdEditRouteImport } from './routes/fixed-
 import { Route as FormsFormIdBuilderRouteImport } from './routes/forms_.$formId.builder'
 import { Route as FormsFormIdFillRouteImport } from './routes/forms_.$formId.fill'
 import { Route as FormsFormIdSubmissionsRouteImport } from './routes/forms_.$formId.submissions'
+import { Route as PortalPesajesTripIdRouteImport } from './routes/portal/pesajes.$tripId'
 import { Route as PortalSolicitudesNuevaRouteImport } from './routes/portal/solicitudes.nueva'
 import { Route as WasteRequestsIdEditRouteImport } from './routes/waste-requests_.$id.edit'
 
@@ -380,6 +381,11 @@ const FormsFormIdSubmissionsRoute = FormsFormIdSubmissionsRouteImport.update({
   path: '/forms/$formId/submissions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalPesajesTripIdRoute = PortalPesajesTripIdRouteImport.update({
+  id: '/pesajes/$tripId',
+  path: '/pesajes/$tripId',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalSolicitudesNuevaRoute = PortalSolicitudesNuevaRouteImport.update({
   id: '/solicitudes/nueva',
   path: '/solicitudes/nueva',
@@ -452,6 +458,7 @@ export interface FileRoutesByFullPath {
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
+  '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
@@ -515,6 +522,7 @@ export interface FileRoutesByTo {
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
+  '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
   '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas': typeof ConductorRutasIndexRoute
@@ -581,6 +589,7 @@ export interface FileRoutesById {
   '/forms_/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms_/$formId/fill': typeof FormsFormIdFillRoute
   '/forms_/$formId/submissions': typeof FormsFormIdSubmissionsRoute
+  '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
   '/waste-requests_/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
@@ -648,6 +657,7 @@ export interface FileRouteTypes {
     | '/forms/$formId/builder'
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
+    | '/portal/pesajes/$tripId'
     | '/portal/solicitudes/nueva'
     | '/waste-requests/$id/edit'
     | '/conductor/rutas/'
@@ -711,6 +721,7 @@ export interface FileRouteTypes {
     | '/forms/$formId/builder'
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
+    | '/portal/pesajes/$tripId'
     | '/portal/solicitudes/nueva'
     | '/waste-requests/$id/edit'
     | '/conductor/rutas'
@@ -776,6 +787,7 @@ export interface FileRouteTypes {
     | '/forms_/$formId/builder'
     | '/forms_/$formId/fill'
     | '/forms_/$formId/submissions'
+    | '/portal/pesajes/$tripId'
     | '/portal/solicitudes/nueva'
     | '/waste-requests_/$id/edit'
     | '/conductor/rutas/'
@@ -1261,6 +1273,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FormsFormIdSubmissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal/pesajes/$tripId': {
+      id: '/portal/pesajes/$tripId'
+      path: '/pesajes/$tripId'
+      fullPath: '/portal/pesajes/$tripId'
+      preLoaderRoute: typeof PortalPesajesTripIdRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/solicitudes/nueva': {
       id: '/portal/solicitudes/nueva'
       path: '/solicitudes/nueva'
@@ -1313,6 +1332,7 @@ interface PortalRouteChildren {
   PortalCertificadosRoute: typeof PortalCertificadosRoute
   PortalInformesRoute: typeof PortalInformesRoute
   PortalIndexRoute: typeof PortalIndexRoute
+  PortalPesajesTripIdRoute: typeof PortalPesajesTripIdRoute
   PortalSolicitudesNuevaRoute: typeof PortalSolicitudesNuevaRoute
 }
 
@@ -1321,6 +1341,7 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalCertificadosRoute: PortalCertificadosRoute,
   PortalInformesRoute: PortalInformesRoute,
   PortalIndexRoute: PortalIndexRoute,
+  PortalPesajesTripIdRoute: PortalPesajesTripIdRoute,
   PortalSolicitudesNuevaRoute: PortalSolicitudesNuevaRoute,
 }
 

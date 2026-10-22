@@ -105,6 +105,7 @@ function makeService(trip: DisposalTrip | null) {
     vehicleCapacity as never,
     renderer as never,
     vehicles as never,
+    { get: jest.fn().mockReturnValue('https://app.bioger.test/') } as never,
   );
   return {
     service,
@@ -150,6 +151,7 @@ describe('DisposalTripTicketService', () => {
         origin: 'Obra',
         destination: 'Celda 1',
         note: '—',
+        verificationUrl: 'https://app.bioger.test/portal/pesajes/trip-1',
       });
     });
 

@@ -39,7 +39,7 @@ type ScalesSearch = { tab?: 'scales' | 'weighing' };
 
 export const Route = createFileRoute('/scales')({
     validateSearch: (search: Record<string, unknown>): ScalesSearch => ({
-        tab: search.tab === 'weighing' ? 'weighing' : undefined,
+        tab: search.tab === 'scales' ? 'scales' : search.tab === 'weighing' ? 'weighing' : undefined,
     }),
     beforeLoad: async ({ context }) => {
         await requirePermission(context.queryClient, ['scale', 'weighing']);
@@ -57,7 +57,8 @@ function ScalesPage() {
     const hasScaleAccess = canAny('scale');
     const hasWeighingAccess = canAny('weighing');
 
-    const activeTab = tab === 'weighing' && hasWeighingAccess ? 'weighing' : 'scales';
+    const activeTab =
+        tab === 'scales' && hasScaleAccess ? 'scales' : hasWeighingAccess ? 'weighing' : 'scales';
 
     const {
         data: scales,
@@ -161,14 +162,14 @@ function ScalesPage() {
                 <Tabs
                     value={activeTab}
                     onValueChange={(value) =>
-                        navigate({ search: { tab: value === 'weighing' ? 'weighing' : undefined } })
+                        navigate({ search: { tab: value === 'scales' ? 'scales' : 'weighing' } })
                     }
                     className="contents"
                 >
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <TabsList variant={'line'}>
-                            <TabsTrigger value="scales">Básculas</TabsTrigger>
                             <TabsTrigger value="weighing">Pesaje</TabsTrigger>
+                            <TabsTrigger value="scales">Básculas</TabsTrigger>
                         </TabsList>
                         {activeTab === 'scales' && can('scale', 'create') && (
                             <Button disabled={!isOnline} onClick={startCreate}>

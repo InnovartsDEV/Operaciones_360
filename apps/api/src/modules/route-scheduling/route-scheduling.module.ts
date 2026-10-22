@@ -28,6 +28,7 @@ import { WeighingSettingsModule } from './weighing-settings/weighing-settings.mo
     AvailabilityModule,
     ScheduledServicesModule,
     NotificationsModule,
+    DisposalTripsModule,
   ],
 })
 export class RouteSchedulingModule {}

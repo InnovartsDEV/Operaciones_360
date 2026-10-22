@@ -1,6 +1,14 @@
 export const TICKET_EMPTY_VALUE = '—';
 export const TICKET_NO_DRIVER_VALUE = 'SIN NOMBRE';
 export const TICKET_TIME_ZONE = 'America/Bogota';
+export const TICKET_VERIFICATION_PATH = '/portal/pesajes';
+
+export function buildTicketVerificationUrl(
+  webUrl: string,
+  tripId: string,
+): string {
+  return `${webUrl.replace(/\/+$/, '')}${TICKET_VERIFICATION_PATH}/${encodeURIComponent(tripId)}`;
+}
 
 const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: TICKET_TIME_ZONE,

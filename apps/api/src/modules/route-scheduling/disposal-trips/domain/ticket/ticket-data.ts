@@ -21,4 +21,5 @@ export interface TicketData {
   origin: string;
   destination: string;
   note: string;
+  verificationUrl: string;
 }

@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { CodeNameRef, DisposalTripTicketStage } from '@repo/shared';
 import {
   CLIENT_DIRECTORY_PORT,
@@ -30,6 +31,7 @@ import type { TicketData } from '../domain/ticket/ticket-data';
 import {
   TICKET_EMPTY_VALUE,
   TICKET_NO_DRIVER_VALUE,
+  buildTicketVerificationUrl,
   formatTicketDateTime,
   formatTicketNumber,
   formatTicketQuantity,
@@ -59,6 +61,7 @@ export class DisposalTripTicketService {
     @Inject(TICKET_RENDERER_PORT)
     private readonly renderer: TicketRendererPort,
     private readonly vehicles: VehiclesService,
+    private readonly config: ConfigService,
   ) {}
 
   async generate(
@@ -205,6 +208,10 @@ export class DisposalTripTicketService {
         ),
       ),
       note: trip.observations?.trim() || TICKET_EMPTY_VALUE,
+      verificationUrl: buildTicketVerificationUrl(
+        this.config.get<string>('WEB_URL') ?? 'http://localhost:5173',
+        trip.id,
+      ),
     };
   }
 }

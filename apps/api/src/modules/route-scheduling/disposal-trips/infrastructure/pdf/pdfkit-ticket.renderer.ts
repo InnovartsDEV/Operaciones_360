@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
+import { create as createQrCode, type QRCode } from 'qrcode';
 import type { TicketRendererPort } from '../../domain/ports/ticket-renderer.port';
 import type { TicketData } from '../../domain/ticket/ticket-data';
 import {
@@ -9,11 +10,14 @@ import {
   TICKET_LABEL_WIDTH_PT,
   TICKET_PAGE_MARGIN_PT,
   TICKET_PAPER_WIDTH_MM,
+  TICKET_QR_CAPTION,
+  TICKET_QR_SIZE_MM,
   TICKET_STAGE_LABEL,
 } from './ticket-layout.config';
 
 const POINTS_PER_MM = 72 / 25.4;
 const PAGE_WIDTH_PT = TICKET_PAPER_WIDTH_MM * POINTS_PER_MM;
+const QR_SIZE_PT = TICKET_QR_SIZE_MM * POINTS_PER_MM;
 const MEASURE_HEIGHT_PT = 6000;
 const LOGO_WIDTH_PT = 96;
 const LOGO_ASPECT = 420 / 400;
@@ -130,7 +134,32 @@ export class PdfkitTicketRenderer implements TicketRendererPort {
 
     doc.y += 4;
     this.divider(doc, left, width);
+    this.qr(doc, left, width, data.verificationUrl);
     return doc.y;
+  }
+
+  private qr(
+    doc: PDFKit.PDFDocument,
+    left: number,
+    width: number,
+    url: string,
+  ) {
+    const code: QRCode = createQrCode(url, { errorCorrectionLevel: 'M' });
+    const size = code.modules.size;
+    const cell = QR_SIZE_PT / size;
+    const originX = left + (width - QR_SIZE_PT) / 2;
+    const originY = doc.y + 2;
+    for (let row = 0; row < size; row += 1) {
+      for (let col = 0; col < size; col += 1) {
+        if (code.modules.get(row, col)) {
+          doc.rect(originX + col * cell, originY + row * cell, cell, cell);
+        }
+      }
+    }
+    doc.fillColor('black').fill();
+    doc.y = originY + QR_SIZE_PT + 4;
+    doc.font(BODY_FONT).fontSize(7.5);
+    doc.text(TICKET_QR_CAPTION, left, doc.y, { width, align: 'center' });
   }
 
   private row(

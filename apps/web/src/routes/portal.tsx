@@ -36,6 +36,8 @@ function PortalShell() {
 
     const breadcrumbPart = pathname.startsWith('/portal/solicitudes/nueva')
         ? 'Nueva solicitud'
+        : pathname.startsWith('/portal/pesajes')
+        ? 'Pesaje'
         : pathname.startsWith('/portal/certificados')
         ? 'Certificados'
         : pathname.startsWith('/portal/informes')

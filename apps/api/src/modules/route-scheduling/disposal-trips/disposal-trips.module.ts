@@ -4,6 +4,7 @@ import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { ScheduledServicesModule } from '../scheduled-services/scheduled-services.module';
 import { TripEvidenceService } from './application/trip-evidence.service';
+import { ClientTripSummaryService } from './application/client-trip-summary.service';
 import { DisposalTripExportService } from './application/disposal-trip-export.service';
 import { DisposalTripTicketService } from './application/disposal-trip-ticket.service';
 import { DisposalTripsService } from './application/disposal-trips.service';
@@ -27,6 +28,7 @@ import { PrismaDisposalTripRepository } from './infrastructure/persistence/prism
   providers: [
     DisposalTripsService,
     TripEvidenceService,
+    ClientTripSummaryService,
     PlateLookupService,
     DisposalTripTicketService,
     DisposalTripExportService,
@@ -40,6 +42,6 @@ import { PrismaDisposalTripRepository } from './infrastructure/persistence/prism
       useClass: PrismaDisposalTripRepository,
     },
   ],
-  exports: [DisposalTripsService],
+  exports: [DisposalTripsService, ClientTripSummaryService],
 })
 export class DisposalTripsModule {}

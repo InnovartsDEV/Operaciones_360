@@ -25,6 +25,10 @@ export function portalEvidencePhotoUrl(requestId: string, photoId: string) {
     return `${import.meta.env.VITE_API_URL}/api/client-portal/waste-requests/${encodeURIComponent(requestId)}/collection-evidence/photos/${encodeURIComponent(photoId)}`;
 }
 
+export function portalWeighingPhotoUrl(tripId: string, serviceId: string, photoId: string) {
+    return `${import.meta.env.VITE_API_URL}/api/client-portal/weighings/${encodeURIComponent(tripId)}/services/${encodeURIComponent(serviceId)}/photos/${encodeURIComponent(photoId)}`;
+}
+
 const EXTENSION_BY_MIME: Record<string, string> = {
     'image/jpeg': 'jpg',
     'image/png': 'png',

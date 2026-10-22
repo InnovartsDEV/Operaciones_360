@@ -17,6 +17,8 @@ import { ClientPortalRequestsService } from './application/client-portal-request
 import { ClientPortalRegistrationService } from './application/client-portal-registration.service';
 import { ClientPortalController } from './infrastructure/http/client-portal.controller';
 import { ClientPortalService } from './application/client-portal.service';
+import { ClientPortalWeighingsController } from './infrastructure/http/client-portal-weighings.controller';
+import { ClientPortalWeighingsService } from './application/client-portal-weighings.service';
 
 @Module({
   imports: [
@@ -40,11 +42,13 @@ import { ClientPortalService } from './application/client-portal.service';
     ClientPortalController,
     ClientPortalRequestsController,
     ClientPortalRegistrationController,
+    ClientPortalWeighingsController,
   ],
   providers: [
     ClientPortalService,
     ClientPortalRequestsService,
     ClientPortalRegistrationService,
+    ClientPortalWeighingsService,
   ],
 })
 export class ClientPortalModule {}

@@ -10,6 +10,18 @@ export const portalDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium'
 
 export const portalShortDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
 
+export const portalDateTime = new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'America/Bogota',
+});
+
+const portalWeightNumber = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
+export function portalWeight(value: number): string {
+    return `${portalWeightNumber.format(value)} kg`;
+}
+
 export type ClientPortalOrganization = {
     organizationId: string;
     organizationName: string;

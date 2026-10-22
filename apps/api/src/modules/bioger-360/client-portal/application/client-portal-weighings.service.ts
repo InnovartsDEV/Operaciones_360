@@ -1,0 +1,80 @@
+import { Injectable } from '@nestjs/common';
+import type {
+  ClientPortalWeighing,
+  ClientPortalWeighingRequest,
+} from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
+
+@Injectable()
+export class ClientPortalWeighingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tripSummaries: ClientTripSummaryService,
+  ) {}
+
+  async getMyWeighing(
+    userId: string,
+    tripId: string,
+  ): Promise<ClientPortalWeighing> {
+    const accounts = await this.myAccounts(userId);
+    const { organizationId, services, ...summary } =
+      await this.tripSummaries.findForClient(accounts, tripId);
+    const clientIds = accounts
+      .filter((account) => account.organizationId === organizationId)
+      .map((account) => account.clientId);
+    const requests = await this.prisma.wasteRequest.findMany({
+      where: {
+        organizationId,
+        clientId: { in: clientIds },
+        scheduledServiceId: {
+          in: services.map((service) => service.scheduledServiceId),
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, folio: true, status: true, scheduledServiceId: true },
+    });
+    const requestByService = new Map<string, ClientPortalWeighingRequest>();
+    for (const request of requests) {
+      if (
+        request.scheduledServiceId &&
+        !requestByService.has(request.scheduledServiceId)
+      ) {
+        requestByService.set(request.scheduledServiceId, {
+          id: request.id,
+          folio: request.folio,
+          status: request.status,
+        });
+      }
+    }
+    return {
+      ...summary,
+      services: services.map((service) => ({
+        ...service,
+        wasteRequest: requestByService.get(service.scheduledServiceId) ?? null,
+      })),
+    };
+  }
+
+  async getMyWeighingPhoto(
+    userId: string,
+    tripId: string,
+    serviceId: string,
+    photoId: string,
+  ): Promise<{ absolutePath: string; mimeType: string }> {
+    const accounts = await this.myAccounts(userId);
+    return this.tripSummaries.getClientPhoto(
+      accounts,
+      tripId,
+      serviceId,
+      photoId,
+    );
+  }
+
+  private myAccounts(userId: string) {
+    return this.prisma.clientPortalAccount.findMany({
+      where: { userId },
+      select: { organizationId: true, clientId: true },
+    });
+  }
+}

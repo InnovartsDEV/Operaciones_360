@@ -21,6 +21,7 @@ function makeData(overrides: Partial<TicketData> = {}): TicketData {
     origin: '—',
     destination: '—',
     note: '—',
+    verificationUrl: 'https://app.bioger.test/portal/pesajes/trip-1',
     ...overrides,
   };
 }
