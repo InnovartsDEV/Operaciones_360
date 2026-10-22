@@ -62,6 +62,7 @@ export const ACTION_LABELS: Record<string, string> = {
     manageNotificationSettings: 'Gestionar notificaciones',
     decideCartera: 'Decidir cartera pendiente',
     manageDocuments: 'Cargar documentos',
+    negotiateTariff: 'Negociar tarifas',
     assign: 'Asignar',
     sync: 'Sincronizar',
     updateUser: 'Editar datos de la cuenta',

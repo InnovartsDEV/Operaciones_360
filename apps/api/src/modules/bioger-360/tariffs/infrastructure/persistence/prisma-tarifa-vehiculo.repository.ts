@@ -227,6 +227,7 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
             row.negotiatedValue !== null
               ? row.negotiatedValue.toNumber()
               : row.tarifaVehiculo.value.toNumber(),
+          listValue: row.tarifaVehiculo.value.toNumber(),
           vehicleTypeId: row.tarifaVehiculo.vehicleTypeId,
           isNegotiated: row.negotiatedValue !== null,
         }));
@@ -243,6 +244,7 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
         id: row.id,
         name: row.name,
         value: row.value.toNumber(),
+        listValue: row.value.toNumber(),
         vehicleTypeId: row.vehicleTypeId,
         isNegotiated: false,
       }));

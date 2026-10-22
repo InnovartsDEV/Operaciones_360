@@ -47,7 +47,9 @@ import {
   type ClientPortalOwnership,
   type WasteRequestCarteraUpdate,
   type WasteRequestClientStatus,
+  type NegotiatedClientTariffs,
   type WasteRequestItemToCreate,
+  type WasteRequestQuotePricing,
   type WasteRequestRepositoryPort,
 } from '../domain/ports/waste-request.repository.port';
 import {
@@ -77,6 +79,7 @@ import {
   EXCLUSIVE_DEMAND_PORT,
   type ExclusiveDemandPort,
 } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
+import { AuditLogService } from '../../../audit/application/audit-log.service';
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
@@ -139,6 +142,7 @@ export class WasteRequestsService {
     private readonly scheduledServicesService: ScheduledServicesService,
     @Inject(EXCLUSIVE_DEMAND_PORT)
     private readonly exclusiveDemand: ExclusiveDemandPort,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   async requireClient(
@@ -519,6 +523,7 @@ export class WasteRequestsService {
           disposalSiteId,
           measurementUnitId,
           tariffValue: pricing.tariffValue,
+          listTariffValue: pricing.listTariffValue,
           lineValue: pricing.lineValue,
         };
       }),
@@ -535,6 +540,7 @@ export class WasteRequestsService {
     tripsCount: number | null;
     tarifaVehiculoId: string | null;
     vehicleTariffValue: number | null;
+    listVehicleTariffValue: number | null;
     transportValue: number | null;
   }> {
     let tripsCount: number | null = dto.manualTrips ?? null;
@@ -580,6 +586,7 @@ export class WasteRequestsService {
       tripsCount,
       tarifaVehiculoId: vehicleTariff?.id ?? null,
       vehicleTariffValue,
+      listVehicleTariffValue: vehicleTariff?.listValue ?? null,
       transportValue,
     };
   }
@@ -588,7 +595,7 @@ export class WasteRequestsService {
     organizationId: string,
     clientId: string | null,
     dto: CreateWasteRequest,
-  ): Promise<{ id: string; value: number } | null> {
+  ): Promise<{ id: string; value: number; listValue: number } | null> {
     if (!dto.requiresTransport || !dto.tarifaVehiculoId) return null;
     if (!dto.vehicleTypeId) {
       throw new BadRequestException(
@@ -606,7 +613,11 @@ export class WasteRequestsService {
         'La tarifa de vehículo no es válida para el tipo de vehículo seleccionado.',
       );
     }
-    return { id: tariff.id, value: roundMoney(tariff.value) };
+    return {
+      id: tariff.id,
+      value: roundMoney(tariff.value),
+      listValue: roundMoney(tariff.listValue),
+    };
   }
 
   private assertRutRule(
@@ -644,8 +655,14 @@ export class WasteRequestsService {
     tarifaResiduoId: string | null | undefined,
     quantity: number,
     measurementUnitId: string,
-  ): Promise<{ tariffValue: number | null; lineValue: number | null }> {
-    if (!tarifaResiduoId) return { tariffValue: null, lineValue: null };
+  ): Promise<{
+    tariffValue: number | null;
+    listTariffValue: number | null;
+    lineValue: number | null;
+  }> {
+    if (!tarifaResiduoId) {
+      return { tariffValue: null, listTariffValue: null, lineValue: null };
+    }
     if (!treatmentId) {
       throw new BadRequestException(
         'Seleccione un tratamiento para aplicar la tarifa de residuo.',
@@ -670,6 +687,7 @@ export class WasteRequestsService {
     );
     return {
       tariffValue: roundMoney(tariff.value),
+      listTariffValue: roundMoney(tariff.listValue),
       lineValue: roundMoney(converted * tariff.value),
     };
   }
@@ -1391,15 +1409,37 @@ export class WasteRequestsService {
       );
     }
 
-    const updated = await this.wasteRequestRepository.updateStatus(id, {
-      status: 'COTIZADA',
-      statusReason: null,
-      statusChangedAt: new Date(),
-      statusChangedBy: actorUserId,
-      quotedValue: dto.value,
-      quoteObservations: dto.observations?.trim() || null,
-      quoteRespondedAt: null,
-    });
+    const pricing = await this.resolveQuotePricing(
+      organizationId,
+      wasteRequest,
+      dto,
+      actorUserId,
+    );
+    const observations = dto.observations?.trim() || null;
+    const quotedValue = roundMoney(dto.value);
+    if (
+      pricing.total !== null &&
+      quotedValue !== pricing.total &&
+      !observations
+    ) {
+      throw new BadRequestException(
+        'Indica en las observaciones el motivo del ajuste al total cotizado.',
+      );
+    }
+
+    const updated = await this.wasteRequestRepository.applyQuote(
+      id,
+      pricing.update,
+      {
+        status: 'COTIZADA',
+        statusReason: null,
+        statusChangedAt: new Date(),
+        statusChangedBy: actorUserId,
+        quotedValue,
+        quoteObservations: observations,
+        quoteRespondedAt: null,
+      },
+    );
 
     try {
       const catalogs =
@@ -1431,6 +1471,212 @@ export class WasteRequestsService {
     }
 
     return updated;
+  }
+
+  private async resolveQuotePricing(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+    dto: GenerateQuote,
+    actorUserId: string | null,
+  ): Promise<{ update: WasteRequestQuotePricing; total: number | null }> {
+    const edits = new Map<string, number>();
+    for (const edit of dto.items ?? []) {
+      const item = wasteRequest.items.find((i) => i.id === edit.itemId);
+      if (!item || !item.tarifaResiduoId) {
+        throw new BadRequestException(
+          'Uno de los residuos de la cotización no es válido o no tiene tarifa.',
+        );
+      }
+      edits.set(item.id, roundMoney(edit.tariffValue));
+    }
+    if (
+      dto.vehicleTariffValue !== undefined &&
+      !wasteRequest.tarifaVehiculoId
+    ) {
+      throw new BadRequestException(
+        'La solicitud no tiene tarifa de transporte para negociar.',
+      );
+    }
+
+    const nextVehicleValue =
+      dto.vehicleTariffValue !== undefined
+        ? roundMoney(dto.vehicleTariffValue)
+        : wasteRequest.vehicleTariffValue;
+    const changesItems = wasteRequest.items.some(
+      (item) => edits.has(item.id) && edits.get(item.id) !== item.tariffValue,
+    );
+    const changesVehicle = nextVehicleValue !== wasteRequest.vehicleTariffValue;
+    if (
+      (changesItems || changesVehicle) &&
+      !(await this.memberHasPermission(
+        organizationId,
+        actorUserId,
+        'wasteRequest:negotiateTariff',
+      ))
+    ) {
+      throw new ForbiddenException(
+        'No tienes permiso para negociar tarifas en la cotización.',
+      );
+    }
+
+    const valueByTariff = new Map<string, number>();
+    const items: WasteRequestQuotePricing['items'] = [];
+    let disposal = 0;
+    let priced = 0;
+    for (const item of wasteRequest.items) {
+      const value = edits.get(item.id) ?? item.tariffValue;
+      if (item.tarifaResiduoId && value !== null) {
+        const previous = valueByTariff.get(item.tarifaResiduoId);
+        if (previous !== undefined && previous !== value) {
+          throw new BadRequestException(
+            'Una misma tarifa de residuo no puede tener valores negociados distintos en la cotización.',
+          );
+        }
+        valueByTariff.set(item.tarifaResiduoId, value);
+      }
+      let lineValue = item.lineValue;
+      if (edits.has(item.id) && value !== null && item.tarifaResiduoId) {
+        const tariff = await this.prisma.tarifaResiduo.findUnique({
+          where: { id: item.tarifaResiduoId },
+          select: { measurementUnitId: true, name: true },
+        });
+        const converted = await this.convertToTariffUnit(
+          Number(item.approximateQuantity),
+          item.measurementUnitId,
+          tariff?.measurementUnitId ?? item.measurementUnitId,
+          tariff?.name ?? '',
+        );
+        lineValue = roundMoney(converted * value);
+        items.push({ id: item.id, tariffValue: value, lineValue });
+      }
+      if (lineValue !== null) {
+        disposal += lineValue;
+        priced += 1;
+      }
+    }
+
+    const transportValue =
+      nextVehicleValue !== null && wasteRequest.tripsCount !== null
+        ? roundMoney(wasteRequest.tripsCount * nextVehicleValue)
+        : wasteRequest.transportValue;
+    const total =
+      priced === 0 && transportValue === null
+        ? null
+        : roundMoney(disposal + (transportValue ?? 0));
+
+    return {
+      update: {
+        items,
+        ...(dto.vehicleTariffValue !== undefined && nextVehicleValue !== null
+          ? { vehicleTariffValue: nextVehicleValue, transportValue }
+          : {}),
+      },
+      total,
+    };
+  }
+
+  private async memberHasPermission(
+    organizationId: string,
+    userId: string | null,
+    permission: string,
+  ): Promise<boolean> {
+    if (!userId) return false;
+    const member = await this.prisma.member.findUnique({
+      where: { organizationId_userId: { organizationId, userId } },
+    });
+    if (!member) return false;
+    const customRoles = await this.prisma.organizationRole.findMany({
+      where: { organizationId },
+    });
+    const effectiveRoles = await getEffectiveRoles(
+      this.prisma,
+      organizationId,
+      customRoles,
+    );
+    return resolveGrantedPermissions(effectiveRoles, member.role).has(
+      permission,
+    );
+  }
+
+  private negotiatedClientTariffs(
+    wasteRequest: WasteRequest,
+  ): NegotiatedClientTariffs {
+    const residuos = new Map<string, number | null>();
+    for (const item of wasteRequest.items) {
+      if (!item.tarifaResiduoId || item.tariffValue === null) continue;
+      residuos.set(
+        item.tarifaResiduoId,
+        item.listTariffValue !== null &&
+          item.tariffValue === item.listTariffValue
+          ? null
+          : item.tariffValue,
+      );
+    }
+    const vehiculo =
+      wasteRequest.tarifaVehiculoId && wasteRequest.vehicleTariffValue !== null
+        ? {
+            tarifaVehiculoId: wasteRequest.tarifaVehiculoId,
+            negotiatedValue:
+              wasteRequest.listVehicleTariffValue !== null &&
+              wasteRequest.vehicleTariffValue ===
+                wasteRequest.listVehicleTariffValue
+                ? null
+                : wasteRequest.vehicleTariffValue,
+          }
+        : null;
+    return {
+      clientId: wasteRequest.clientId,
+      residuos: [...residuos].map(([tarifaResiduoId, negotiatedValue]) => ({
+        tarifaResiduoId,
+        negotiatedValue,
+      })),
+      vehiculo,
+    };
+  }
+
+  private async recordNegotiatedTariffs(
+    wasteRequest: WasteRequest,
+    tariffs: NegotiatedClientTariffs,
+    actorUserId: string | null,
+  ) {
+    const changes = [
+      ...tariffs.residuos.map((r) => ({
+        entityType: 'ClienteTarifaResiduo',
+        tarifaId: r.tarifaResiduoId,
+        negotiatedValue: r.negotiatedValue,
+      })),
+      ...(tariffs.vehiculo
+        ? [
+            {
+              entityType: 'ClienteTarifaVehiculo',
+              tarifaId: tariffs.vehiculo.tarifaVehiculoId,
+              negotiatedValue: tariffs.vehiculo.negotiatedValue,
+            },
+          ]
+        : []),
+    ];
+    for (const change of changes) {
+      await this.auditLogService
+        .record({
+          action: 'clientTariff.negotiatedFromQuote',
+          entityType: change.entityType,
+          entityId: change.tarifaId,
+          organizationId: wasteRequest.organizationId,
+          actorUserId,
+          requestId: null,
+          ipAddress: null,
+          userAgent: null,
+          metadata: {
+            body: {
+              clientId: tariffs.clientId,
+              wasteRequestId: wasteRequest.id,
+              folio: wasteRequest.folio,
+              negotiatedValue: change.negotiatedValue,
+            },
+          },
+        })
+        .catch(() => undefined);
+    }
   }
 
   async decideCartera(
@@ -1554,8 +1800,9 @@ export class WasteRequestsService {
       throw new BadRequestException('Debe indicar un motivo de rechazo.');
     }
     if (decision === 'ACEPTADA_CLIENTE') {
+      const negotiated = this.negotiatedClientTariffs(wasteRequest);
       if (!wasteRequest.clientSiesaVerified) {
-        const blocked = await this.wasteRequestRepository.updateStatus(
+        const blocked = await this.wasteRequestRepository.acceptQuote(
           wasteRequest.id,
           {
             status: 'BLOQUEADA',
@@ -1566,7 +1813,9 @@ export class WasteRequestsService {
             statusChangedBy: actorUserId,
             quoteRespondedAt: new Date(),
           },
+          negotiated,
         );
+        await this.recordNegotiatedTariffs(blocked, negotiated, actorUserId);
         try {
           await this.notificationsService.notifyNewClientBlocked(
             wasteRequest.organizationId,
@@ -1586,7 +1835,7 @@ export class WasteRequestsService {
         return blocked;
       }
 
-      const accepted = await this.wasteRequestRepository.updateStatus(
+      const accepted = await this.wasteRequestRepository.acceptQuote(
         wasteRequest.id,
         {
           status: 'PROGRAMADA',
@@ -1596,7 +1845,9 @@ export class WasteRequestsService {
           statusChangedBy: actorUserId,
           quoteRespondedAt: new Date(),
         },
+        negotiated,
       );
+      await this.recordNegotiatedTariffs(accepted, negotiated, actorUserId);
       try {
         await this.notificationsService.notifyClientQuoteAccepted(
           wasteRequest.organizationId,

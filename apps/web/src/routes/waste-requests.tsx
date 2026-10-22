@@ -1492,7 +1492,7 @@ function WasteRequestDetail({
             </ResponsiveDialog>
 
             <ResponsiveDialog open={showQuoteForm} onOpenChange={setShowQuoteForm}>
-                <ResponsiveDialogContent>
+                <ResponsiveDialogContent size="wide">
                     <WasteRequestQuoteForm
                         wasteRequest={wasteRequest}
                         onDone={() => setShowQuoteForm(false)}
@@ -1640,6 +1640,10 @@ function WasteRequestDetail({
                                                         {item.approximateQuantity} {nameById(measurementUnits.data, item.measurementUnitId)}
                                                         {item.tariffValue !== null &&
                                                             ` · ${currencyFormatter.format(item.tariffValue)} por unidad`}
+                                                        {item.listTariffValue !== null &&
+                                                            item.tariffValue !== null &&
+                                                            item.listTariffValue !== item.tariffValue &&
+                                                            ` · negociado (lista ${currencyFormatter.format(item.listTariffValue)})`}
                                                     </span>
                                                 </div>
                                             ))}
@@ -1666,7 +1670,12 @@ function WasteRequestDetail({
                                                 <DetailRow
                                                     label={
                                                         wasteRequest.vehicleTariffValue !== null && wasteRequest.tripsCount !== null
-                                                            ? `Transporte (${wasteRequest.tripsCount} × ${currencyFormatter.format(wasteRequest.vehicleTariffValue)})`
+                                                            ? `Transporte (${wasteRequest.tripsCount} × ${currencyFormatter.format(wasteRequest.vehicleTariffValue)}${
+                                                                  wasteRequest.listVehicleTariffValue !== null &&
+                                                                  wasteRequest.listVehicleTariffValue !== wasteRequest.vehicleTariffValue
+                                                                      ? `, negociado; lista ${currencyFormatter.format(wasteRequest.listVehicleTariffValue)}`
+                                                                      : ''
+                                                              })`
                                                             : 'Transporte'
                                                     }
                                                     value={currencyFormatter.format(wasteRequest.transportValue)}
@@ -1675,6 +1684,16 @@ function WasteRequestDetail({
                                             {wasteRequest.tariffValue !== null && (
                                                 <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
                                             )}
+                                            {wasteRequest.quotedValue !== null &&
+                                                wasteRequest.tariffValue !== null &&
+                                                wasteRequest.quotedValue !== wasteRequest.tariffValue && (
+                                                    <DetailRow
+                                                        label="Ajuste comercial"
+                                                        value={currencyFormatter.format(
+                                                            Math.round((wasteRequest.quotedValue - wasteRequest.tariffValue) * 100) / 100,
+                                                        )}
+                                                    />
+                                                )}
                                             {wasteRequest.quotedValue !== null && (
                                                 <DetailRow label="Valor cotizado" value={currencyFormatter.format(wasteRequest.quotedValue)} />
                                             )}

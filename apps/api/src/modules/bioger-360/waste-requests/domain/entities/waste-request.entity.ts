@@ -13,6 +13,7 @@ export interface WasteRequestItem {
   measurementUnitId: string;
   tarifaResiduoId: string | null;
   tariffValue: number | null;
+  listTariffValue: number | null;
   lineValue: number | null;
   treatmentId: string | null;
   treatment: { id: string; name: string; active: boolean } | null;
@@ -44,6 +45,7 @@ export interface WasteRequest {
   tripsCount: number | null;
   tarifaVehiculoId: string | null;
   vehicleTariffValue: number | null;
+  listVehicleTariffValue: number | null;
   transportValue: number | null;
   pickupAddress: string | null;
   pickupDepartment: string | null;

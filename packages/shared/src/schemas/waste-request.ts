@@ -162,10 +162,18 @@ export const creditStudyDecisionSchema = z
     });
 export type CreditStudyDecision = z.infer<typeof creditStudyDecisionSchema>;
 
+export const quoteItemTariffSchema = z.object({
+    itemId: z.string().min(1),
+    tariffValue: z.number().positive(),
+});
+export type QuoteItemTariff = z.infer<typeof quoteItemTariffSchema>;
+
 export const generateQuoteSchema = z.object({
     value: z.number().positive(),
     observations: z.string().trim().max(1000).optional(),
     creditStudy: creditStudyDecisionSchema.optional(),
+    items: z.array(quoteItemTariffSchema).optional(),
+    vehicleTariffValue: z.number().positive().optional(),
 });
 export type GenerateQuote = z.infer<typeof generateQuoteSchema>;
 

@@ -188,7 +188,13 @@ function PortalDetailPage() {
         { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
         { label: 'Viajes', value: wasteRequest.tripsCount !== null ? String(wasteRequest.tripsCount) : null },
         ...wasteRequest.items.map((item) => ({
-            label: `Disposición · ${item.wasteType?.name ?? 'Residuo'}`,
+            label: `Disposición · ${item.wasteType?.name ?? 'Residuo'}${
+                item.listTariffValue != null &&
+                item.tariffValue != null &&
+                item.listTariffValue !== item.tariffValue
+                    ? ' (precio negociado)'
+                    : ''
+            }`,
             value: item.lineValue != null ? portalCurrency.format(item.lineValue) : null,
         })),
         {
@@ -203,6 +209,17 @@ function PortalDetailPage() {
             value:
                 wasteRequest.tariffValue !== null && wasteRequest.tariffValue !== wasteRequest.quotedValue
                     ? portalCurrency.format(wasteRequest.tariffValue)
+                    : null,
+        },
+        {
+            label: 'Ajuste comercial',
+            value:
+                wasteRequest.tariffValue !== null &&
+                wasteRequest.quotedValue !== null &&
+                wasteRequest.tariffValue !== wasteRequest.quotedValue
+                    ? portalCurrency.format(
+                          Math.round((wasteRequest.quotedValue - wasteRequest.tariffValue) * 100) / 100,
+                      )
                     : null,
         },
     ]);

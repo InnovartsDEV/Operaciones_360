@@ -274,6 +274,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
             row.negotiatedValue !== null
               ? row.negotiatedValue.toNumber()
               : row.tarifaResiduo.value.toNumber(),
+          listValue: row.tarifaResiduo.value.toNumber(),
           wasteTypeId: row.tarifaResiduo.wasteTypeId,
           tratamientoId: row.tarifaResiduo.tratamientoId,
           measurementUnitId: row.tarifaResiduo.measurementUnitId,
@@ -294,6 +295,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
         id: row.id,
         name: row.name,
         value: row.value.toNumber(),
+        listValue: row.value.toNumber(),
         wasteTypeId: row.wasteTypeId,
         tratamientoId: row.tratamientoId,
         measurementUnitId: row.measurementUnitId,

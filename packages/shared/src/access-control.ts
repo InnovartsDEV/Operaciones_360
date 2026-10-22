@@ -12,7 +12,7 @@ export const customStatement = {
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive', 'invitePortal', 'creditStudy'],
     siesa: ['sync', 'read'],
-    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera', 'assignMember', 'manageDocuments'],
+    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera', 'assignMember', 'manageDocuments', 'negotiateTariff'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
     vehicle: ['create', 'update', 'delete', 'toggleActive'],
@@ -47,7 +47,7 @@ export const adminPermissions = {
     scale: ['create', 'update', 'delete', 'toggleActive'],
     client: ['create', 'update', 'delete', 'toggleActive', 'invitePortal', 'creditStudy'],
     siesa: ['sync', 'read'],
-    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera', 'assignMember', 'manageDocuments'],
+    wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera', 'assignMember', 'manageDocuments', 'negotiateTariff'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
     vehicle: ['create', 'update', 'delete', 'toggleActive'],
@@ -102,7 +102,7 @@ export const memberPermissions = {
 } as const;
 
 export const comercialPermissions = {
-    wasteRequest: ['create', 'read', 'update', 'export', 'validateClient', 'decideCartera', 'assignMember', 'manageDocuments'],
+    wasteRequest: ['create', 'read', 'update', 'export', 'validateClient', 'decideCartera', 'assignMember', 'manageDocuments', 'negotiateTariff'],
     client: ['create', 'update', 'invitePortal'],
     treatment: ['read'],
     formSubmission: ['create', 'read'],

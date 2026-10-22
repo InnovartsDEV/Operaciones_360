@@ -635,18 +635,19 @@ model WasteRequest {
   manualTrips       Int?    @map("manual_trips")
   tripsCount        Int?    @map("trips_count")
 
-  tarifaVehiculoId   String?         @map("tarifa_vehiculo_id") @db.Uuid
-  tarifaVehiculo     TarifaVehiculo? @relation(fields: [tarifaVehiculoId], references: [id], onDelete: SetNull)
-  vehicleTariffValue Decimal?        @map("vehicle_tariff_value") @db.Decimal(14, 2)
-  transportValue     Decimal?        @map("transport_value") @db.Decimal(14, 2)
-  pickupAddress      String?         @map("pickup_address")
-  pickupDepartment   String?         @map("pickup_department")
-  pickupCity         String?         @map("pickup_city")
-  pickupLat          Float?          @map("pickup_lat")
-  pickupLng          Float?          @map("pickup_lng")
-  pickupFrequencyId  String?         @map("pickup_frequency_id")
-  pickupStartDate    DateTime?       @map("pickup_start_date") @db.Date
-  pickupWeekdays     String[]        @default([]) @map("pickup_weekdays")
+  tarifaVehiculoId       String?         @map("tarifa_vehiculo_id") @db.Uuid
+  tarifaVehiculo         TarifaVehiculo? @relation(fields: [tarifaVehiculoId], references: [id], onDelete: SetNull)
+  vehicleTariffValue     Decimal?        @map("vehicle_tariff_value") @db.Decimal(14, 2)
+  listVehicleTariffValue Decimal?        @map("list_vehicle_tariff_value") @db.Decimal(14, 2)
+  transportValue         Decimal?        @map("transport_value") @db.Decimal(14, 2)
+  pickupAddress          String?         @map("pickup_address")
+  pickupDepartment       String?         @map("pickup_department")
+  pickupCity             String?         @map("pickup_city")
+  pickupLat              Float?          @map("pickup_lat")
+  pickupLng              Float?          @map("pickup_lng")
+  pickupFrequencyId      String?         @map("pickup_frequency_id")
+  pickupStartDate        DateTime?       @map("pickup_start_date") @db.Date
+  pickupWeekdays         String[]        @default([]) @map("pickup_weekdays")
 
   observations           String?                  @db.Text
   dataProcessingAccepted Boolean                  @default(false) @map("data_processing_accepted")
@@ -721,6 +722,7 @@ model WasteRequestItem {
   tarifaResiduoId String?        @map("tarifa_residuo_id") @db.Uuid
   tarifaResiduo   TarifaResiduo? @relation(fields: [tarifaResiduoId], references: [id], onDelete: SetNull)
   lineValue       Decimal?       @map("line_value") @db.Decimal(14, 2)
+  listTariffValue Decimal?       @map("list_tariff_value") @db.Decimal(14, 2)
 
   treatmentId    String?       @map("treatment_id") @db.Uuid
   treatment      Tratamiento?  @relation(fields: [treatmentId], references: [id], onDelete: SetNull)

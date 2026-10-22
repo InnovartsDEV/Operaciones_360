@@ -81,6 +81,7 @@ function build() {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   const target = service as unknown as { resolveDisposalSiteId: Resolver };
   const resolveDisposalSiteId: Resolver = (
@@ -272,6 +273,7 @@ function buildCartera(
     {} as never,
     prisma as unknown as PrismaService,
     clientRepository as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,

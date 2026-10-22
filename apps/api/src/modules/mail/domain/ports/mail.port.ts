@@ -67,6 +67,7 @@ export type QuotationReadyBreakdown = {
   transportValue: number | null;
   total: number | null;
   quotedValue: number | null;
+  adjustment?: number | null;
 };
 
 export type QuotationReadyDetails = {

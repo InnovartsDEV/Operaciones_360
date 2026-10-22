@@ -69,6 +69,7 @@ export type SelectableTarifaResiduo = {
     id: string;
     name: string;
     value: number;
+    listValue: number;
     wasteTypeId: string;
     tratamientoId: string;
     measurementUnitId: string;
@@ -80,6 +81,7 @@ export type SelectableTarifaVehiculo = {
     id: string;
     name: string;
     value: number;
+    listValue: number;
     vehicleTypeId: string;
     isNegotiated: boolean;
 };

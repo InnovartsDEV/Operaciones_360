@@ -57,6 +57,12 @@ function quotationBreakdownLines(
       value: currencyCOP.format(breakdown.total),
     });
   }
+  if (breakdown.adjustment != null && breakdown.adjustment !== 0) {
+    lines.push({
+      label: 'Ajuste comercial',
+      value: currencyCOP.format(breakdown.adjustment),
+    });
+  }
   if (
     breakdown.quotedValue !== null &&
     breakdown.quotedValue !== breakdown.total
