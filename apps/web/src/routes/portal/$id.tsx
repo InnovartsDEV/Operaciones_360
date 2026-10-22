@@ -72,12 +72,6 @@ function PortalDetailPage() {
         enabled: !!wasteRequest,
     });
 
-    const { data: requests } = useQuery({
-        queryKey: ['client-portal-waste-requests'],
-        queryFn: () => apiClient.get<WasteRequest[]>('/api/client-portal/waste-requests'),
-        enabled: isDesktop,
-    });
-
     const awaitingQuoteResponse = wasteRequest?.status === 'COTIZADA' && !wasteRequest.quoteRespondedAt;
 
     const { data: quoteDocuments, isError: quoteDocumentsFailed } = useQuery({
@@ -247,7 +241,6 @@ function PortalDetailPage() {
     const viewProps = {
         wasteRequest,
         collectionEvidence: wasteRequest.collectionEvidence,
-        requests: requests ?? [],
         documents,
         approvalDocuments,
         itemRows,
