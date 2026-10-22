@@ -11,17 +11,19 @@ export function PortalQuoteDocumentsSection({
     quoteDocuments,
     uploadingKind,
     onUpload,
+    sectionVariant,
 }: {
     wasteRequestId: string;
     quoteDocuments: QuoteAuthorizationDocuments | undefined;
     uploadingKind: string | null;
     onUpload: (documentKind: string, file: File) => void;
+    sectionVariant?: 'card' | 'inline';
 }) {
     const [viewingId, setViewingId] = useState<string | null>(null);
 
     if (!quoteDocuments) {
         return (
-            <Section title="Documentos para autorizar">
+            <Section title="Documentos para autorizar" variant={sectionVariant}>
                 <Skeleton className="h-16 w-full rounded-lg" />
             </Section>
         );
@@ -53,7 +55,11 @@ export function PortalQuoteDocumentsSection({
 
     return (
         <>
-            <Section title="Documentos para autorizar">
+            <Section
+                title="Documentos para autorizar"
+                hint="Adjunta los soportes que habilitan la ejecución del servicio."
+                variant={sectionVariant}
+            >
                 {hasRequired && (
                     <>
                         <p className="text-sm text-muted-foreground">

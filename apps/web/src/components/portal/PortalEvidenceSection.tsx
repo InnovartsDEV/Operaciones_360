@@ -6,12 +6,21 @@ import { Section } from './PortalDetailParts';
 type PortalEvidenceSectionProps = {
     wasteRequestId: string;
     evidence: CollectionEvidence | null | undefined;
+    sectionVariant?: 'card' | 'inline';
 };
 
-export function PortalEvidenceSection({ wasteRequestId, evidence }: PortalEvidenceSectionProps) {
+export function PortalEvidenceSection({
+    wasteRequestId,
+    evidence,
+    sectionVariant,
+}: PortalEvidenceSectionProps) {
     if (!evidence || evidence.photos.length === 0) return null;
     return (
-        <Section title="Evidencias de la recolección">
+        <Section
+            title="Evidencias de la recolección"
+            hint="Registro fotográfico y datos del servicio realizado."
+            variant={sectionVariant}
+        >
             <CollectionEvidenceDetails
                 evidence={evidence}
                 showClient={false}
