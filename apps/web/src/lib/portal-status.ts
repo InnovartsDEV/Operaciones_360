@@ -5,7 +5,7 @@ import type {
     WasteRequestDocument,
     WasteRequestStatus,
 } from '@repo/shared';
-import { AlertTriangle, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
+import { AlarmClock, AlertTriangle, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
 
 export type LabeledRow = { label: string; value: string };
 
@@ -41,6 +41,16 @@ export const statusToneClasses: Record<StatusPresentation['tone'], string> = {
 };
 
 export function statusPresentation(wasteRequest: WasteRequest): StatusPresentation {
+    if (wasteRequest.overdue) {
+        return {
+            icon: AlarmClock,
+            heading: 'Tu recolección está retrasada',
+            description:
+                'La fecha programada ya pasó y el servicio aún no se ha realizado. Nuestro equipo te contactará para reprogramarlo.',
+            tone: 'destructive',
+        };
+    }
+
     if (
         wasteRequest.status === 'BLOQUEADA' &&
         !wasteRequest.clientSiesaVerified &&
@@ -52,6 +62,15 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
             description:
                 'Recibimos tu autorización. Estamos registrando tus datos para agendar el servicio.',
             tone: 'neutral',
+        };
+    }
+
+    if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
+        return {
+            icon: Clock,
+            heading: 'Estamos programando tu recolección',
+            description: 'Aceptaste la cotización. Pronto te confirmaremos la fecha y hora del servicio.',
+            tone: 'primary',
         };
     }
 

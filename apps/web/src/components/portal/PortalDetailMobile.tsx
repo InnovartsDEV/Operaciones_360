@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { WasteRequestStatusBadge } from '../waste-request-status-badge';
+import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../waste-request-status-badge';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
-import { portalCurrency, showsRail } from '../../lib/portal';
+import { portalCurrency } from '../../lib/portal';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
@@ -62,10 +62,13 @@ export function PortalDetailMobile({
                             {wasteRequest.folio}
                         </span>
                     </div>
-                    <WasteRequestStatusBadge
-                        status={wasteRequest.status}
-                        pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
-                    />
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <WasteRequestStatusBadge
+                            status={wasteRequest.status}
+                            pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                        />
+                        <WasteRequestOverdueBadge overdue={wasteRequest.overdue} />
+                    </div>
                 </div>
 
                 <Card className="rounded-lg">
@@ -81,9 +84,7 @@ export function PortalDetailMobile({
                                 </p>
                             </div>
                         </div>
-                        {showsRail(wasteRequest) && (
-                            <PortalStatusRail wasteRequest={wasteRequest} />
-                        )}
+                        <PortalStatusRail wasteRequest={wasteRequest} documents={documents} />
                     </CardContent>
                 </Card>
 

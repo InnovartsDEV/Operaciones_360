@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { WasteRequestStatusBadge } from '../waste-request-status-badge';
+import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../waste-request-status-badge';
 import { ChevronDown, ChevronLeft, Info } from 'lucide-react';
-import { portalCurrency, portalDate, showsRail } from '../../lib/portal';
+import { portalCurrency, portalDate } from '../../lib/portal';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
@@ -101,20 +101,21 @@ export function PortalDetailDesktop({
                                 </p>
                             </div>
                         </div>
-                        <WasteRequestStatusBadge
-                            status={wasteRequest.status}
-                            pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
-                        />
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <WasteRequestStatusBadge
+                                status={wasteRequest.status}
+                                pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                            />
+                            <WasteRequestOverdueBadge overdue={wasteRequest.overdue} />
+                        </div>
                     </CardContent>
                 </Card>
 
-                {showsRail(wasteRequest) && (
-                    <Card className="rounded-lg">
-                        <CardContent className="px-6">
-                            <PortalStatusRail wasteRequest={wasteRequest} />
-                        </CardContent>
-                    </Card>
-                )}
+                <Card className="rounded-lg">
+                    <CardContent className="px-6">
+                        <PortalStatusRail wasteRequest={wasteRequest} documents={documents} />
+                    </CardContent>
+                </Card>
 
                 {wasteRequest.quotedValue !== null && (
                     <Card className="rounded-lg">

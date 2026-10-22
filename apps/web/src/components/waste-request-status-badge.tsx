@@ -6,6 +6,7 @@ import {
     type WasteRequestStatus,
     type WasteRequestStatusTone,
 } from '@repo/shared';
+import { AlarmClock } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -61,6 +62,16 @@ export function WasteRequestStatusBadge({
         <Badge variant="outline" className={cn(TONE_BADGE_CLASS[tone], className)}>
             <span className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT_CLASS[tone])} />
             {WASTE_REQUEST_DISPLAY_STATUS_LABEL[display]}
+        </Badge>
+    );
+}
+
+export function WasteRequestOverdueBadge({ overdue, className }: { overdue: boolean | null | undefined; className?: string }) {
+    if (!overdue) return null;
+    return (
+        <Badge variant="outline" className={cn(TONE_BADGE_CLASS.red, className)}>
+            <AlarmClock aria-hidden="true" />
+            Atrasada
         </Badge>
     );
 }

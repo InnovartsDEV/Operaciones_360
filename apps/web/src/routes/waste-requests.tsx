@@ -75,6 +75,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { Checkbox } from '../components/ui/checkbox';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
@@ -110,7 +111,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
+import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../components/waste-request-status-badge';
 import { RowActions } from '../components/row-actions';
 
 
@@ -184,6 +185,7 @@ function buildListPath(
     wasteTypeFilter: string,
     clientStatusFilter: ClientStatusFilterValue,
     assignedMemberFilter: string,
+    overdueOnly: boolean,
 ) {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
@@ -192,6 +194,7 @@ function buildListPath(
     if (wasteTypeFilter !== FILTER_ALL) params.set('wasteTypeId', wasteTypeFilter);
     if (clientStatusFilter !== FILTER_ALL) params.set('clientStatus', clientStatusFilter);
     if (assignedMemberFilter !== FILTER_ALL) params.set('assignedMemberId', assignedMemberFilter);
+    if (overdueOnly) params.set('overdue', 'true');
     const qs = params.toString();
     return `/api/waste-requests${qs ? `?${qs}` : ''}`;
 }
@@ -219,6 +222,7 @@ function WasteRequestsPage() {
     const [wasteTypeFilter, setWasteTypeFilter] = useState<string>(FILTER_ALL);
     const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
     const [assignedMemberFilter, setAssignedMemberFilter] = useState<string>(FILTER_ALL);
+    const [overdueOnly, setOverdueOnly] = useState(false);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestDisplayStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
     const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
@@ -266,10 +270,19 @@ function WasteRequestsPage() {
             wasteTypeFilter,
             clientStatusFilter,
             assignedMemberFilter,
+            overdueOnly,
         ],
         queryFn: () =>
             apiClient.get<WasteRequestsResponse>(
-                buildListPath(search, statusFilter, treatmentFilter, wasteTypeFilter, clientStatusFilter, assignedMemberFilter),
+                buildListPath(
+                    search,
+                    statusFilter,
+                    treatmentFilter,
+                    wasteTypeFilter,
+                    clientStatusFilter,
+                    assignedMemberFilter,
+                    overdueOnly,
+                ),
             ),
         enabled: tab === 'listado',
     });
@@ -419,6 +432,8 @@ function WasteRequestsPage() {
                         assignedMemberFilter={assignedMemberFilter}
                         onAssignedMemberFilterChange={setAssignedMemberFilter}
                         members={membersQuery.data}
+                        overdueOnly={overdueOnly}
+                        onOverdueOnlyChange={setOverdueOnly}
                     />
 
                     {listQuery.error && (
@@ -752,6 +767,8 @@ function WasteRequestsListFilters({
     assignedMemberFilter,
     onAssignedMemberFilterChange,
     members,
+    overdueOnly,
+    onOverdueOnlyChange,
 }: {
     search: string;
     onSearchChange: (value: string) => void;
@@ -767,6 +784,8 @@ function WasteRequestsListFilters({
     assignedMemberFilter: string;
     onAssignedMemberFilterChange: (value: string) => void;
     members: Member[] | undefined;
+    overdueOnly: boolean;
+    onOverdueOnlyChange: (value: boolean) => void;
 }) {
     return (
         <div className="@container w-full">
@@ -860,6 +879,14 @@ function WasteRequestsListFilters({
                         ))}
                     </SelectContent>
                 </Select>
+            </div>
+            <div className="flex min-h-9 items-center gap-2 @sm:order-7 @7xl:order-0">
+                <Checkbox
+                    id="filter-overdue"
+                    checked={overdueOnly}
+                    onCheckedChange={(checked) => onOverdueOnlyChange(checked === true)}
+                />
+                <Label htmlFor="filter-overdue">Solo atrasadas</Label>
             </div>
         </div>
         </div>
@@ -994,12 +1021,15 @@ function WasteRequestsTable({
                 accessorKey: 'status',
                 header: 'Estado',
                 cell: ({ row }) => (
-                    <WasteRequestStatusBadge
-                        status={row.original.status}
-                        pendienteDeProgramacion={row.original.pendienteDeProgramacion}
-                        clientSiesaVerified={row.original.clientSiesaVerified}
-                        carteraCheckFailed={row.original.carteraCheckFailed}
-                    />
+                    <div className="flex flex-wrap items-center gap-1">
+                        <WasteRequestStatusBadge
+                            status={row.original.status}
+                            pendienteDeProgramacion={row.original.pendienteDeProgramacion}
+                            clientSiesaVerified={row.original.clientSiesaVerified}
+                            carteraCheckFailed={row.original.carteraCheckFailed}
+                        />
+                        <WasteRequestOverdueBadge overdue={row.original.overdue} />
+                    </div>
                 ),
             },
             {
@@ -1171,6 +1201,7 @@ function WasteRequestFlags({
 }) {
     return (
         <div className={className}>
+            <WasteRequestOverdueBadge overdue={wr.overdue} />
             <Badge
                 variant="outline"
                 className={
@@ -2028,4 +2059,4 @@ function DetailRow({ label, value }: { label: string; value: string }) {
             <span className="text-right font-medium text-foreground">{value}</span>
         </div>
     );
-}
+}

@@ -1,5 +1,6 @@
 import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa';
 import type { TreatmentWithDisposalSite } from './treatment';
+import type { ScheduledServiceStatus } from './fixed-route';
 
 export type WasteRequestChannel = 'PORTAL' | 'INTERNAL';
 
@@ -15,6 +16,15 @@ export type WasteRequestStatus =
     | 'PROGRAMADA'
     | 'CERRADA'
     | 'RECHAZADA';
+
+export type WasteRequestServiceProgress = {
+    status: ScheduledServiceStatus;
+    confirmedAt: string | null;
+    startedAt: string | null;
+    arrivedAt: string | null;
+    completedAt: string | null;
+    weighedAt: string | null;
+};
 
 export type WasteRequestItem = {
     id: string;
@@ -103,6 +113,8 @@ export type WasteRequest = {
     scheduledPickupDate: string | null;
     scheduledPickupTime: string | null;
     scheduledServiceId: string | null;
+    serviceProgress: WasteRequestServiceProgress | null;
+    overdue: boolean;
     docsPendientes?: boolean;
     statusReason: string | null;
     statusChangedAt: string | null;

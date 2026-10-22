@@ -906,6 +906,7 @@ export class WasteRequestsService {
     wasteTypeId?: string,
     clientStatus?: WasteRequestClientStatus,
     assignedMemberId?: string,
+    overdue?: boolean,
   ) {
     const page = await this.wasteRequestRepository.findAll(organizationId, {
       status,
@@ -915,6 +916,7 @@ export class WasteRequestsService {
       wasteTypeId,
       clientStatus,
       assignedMemberId,
+      overdue,
       limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
       offset: offset ?? 0,
     });

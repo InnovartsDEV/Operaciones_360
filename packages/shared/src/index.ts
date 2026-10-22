@@ -44,6 +44,7 @@ export * from './lib/weighing';
 export * from './lib/measurement-units';
 export * from './lib/schedule-services';
 export * from './lib/scheduled-service-overdue';
+export * from './lib/waste-request-overdue';
 export * from './lib/scheduled-service-messages';
 export * from './lib/waste-eligibility-messages';
 export * from './schemas/common';

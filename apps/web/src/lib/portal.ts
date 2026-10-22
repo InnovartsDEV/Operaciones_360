@@ -1,4 +1,4 @@
-import type { OrganizationBranding, WasteRequest, WasteRequestStatus } from '@repo/shared';
+import type { OrganizationBranding, WasteRequest } from '@repo/shared';
 
 export const portalCurrency = new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -55,34 +55,3 @@ export function requestsSummaryLine(requests: WasteRequest[]): string {
         : `${open} en curso · ${requests.length} en total`;
 }
 
-export const RAIL_STEPS: { status: WasteRequestStatus; label: string }[] = [
-    { status: 'PENDIENTE_COTIZACION', label: 'Recibida' },
-    { status: 'COTIZADA', label: 'Cotizada' },
-    { status: 'PROGRAMADA', label: 'Programada' },
-    { status: 'CERRADA', label: 'Completada' },
-];
-
-function isNewClientPendingCreation(wasteRequest: WasteRequest): boolean {
-    return (
-        wasteRequest.status === 'BLOQUEADA' &&
-        !wasteRequest.clientSiesaVerified &&
-        !!wasteRequest.quoteRespondedAt
-    );
-}
-
-export function railStepIndex(wasteRequest: WasteRequest): number {
-    if (isNewClientPendingCreation(wasteRequest)) {
-        return RAIL_STEPS.findIndex((step) => step.status === 'COTIZADA');
-    }
-    const normalized =
-        wasteRequest.status === 'PENDIENTE' ? 'PENDIENTE_COTIZACION' : wasteRequest.status;
-    return Math.max(
-        0,
-        RAIL_STEPS.findIndex((step) => step.status === normalized),
-    );
-}
-
-export function showsRail(wasteRequest: WasteRequest): boolean {
-    if (isNewClientPendingCreation(wasteRequest)) return true;
-    return wasteRequest.status !== 'BLOQUEADA' && wasteRequest.status !== 'RECHAZADA';
-}

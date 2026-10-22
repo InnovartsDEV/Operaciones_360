@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -178,7 +179,11 @@ export class WasteRequestsController {
     @Query('wasteTypeId') wasteTypeId?: string,
     @Query('clientStatus') clientStatus?: WasteRequestClientStatus,
     @Query('assignedMemberId') assignedMemberId?: string,
+    @Query('overdue') overdue?: string,
   ) {
+    if (overdue !== undefined && overdue !== 'true' && overdue !== 'false') {
+      throw new BadRequestException('overdue debe ser true o false.');
+    }
     return this.wasteRequestsService.findAll(
       session.session.activeOrganizationId!,
       status,
@@ -190,6 +195,7 @@ export class WasteRequestsController {
       wasteTypeId,
       clientStatus,
       assignedMemberId,
+      overdue === undefined ? undefined : overdue === 'true',
     );
   }
 

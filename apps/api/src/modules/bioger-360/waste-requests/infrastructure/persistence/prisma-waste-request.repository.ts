@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import {
   Prisma,
+  type ScheduledServiceStatus,
   type WasteRequest as PrismaWasteRequest,
   type WasteRequestItem as PrismaWasteRequestItem,
 } from '@prisma/client';
-import { normalizeDocumentNumber, type ContractVehicle } from '@repo/shared';
+import {
+  bogotaPickupCutoff,
+  isWasteRequestOverdue,
+  normalizeDocumentNumber,
+  type ContractVehicle,
+} from '@repo/shared';
 import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
 import { PrismaService } from '../../../../prisma/prisma.service';
@@ -28,6 +34,21 @@ const FOLIO_CREATE_RETRIES = 3;
 
 const wasteRequestInclude = {
   client: { select: { siesaVerified: true } },
+  scheduledService: {
+    select: {
+      status: true,
+      confirmedAt: true,
+      startedAt: true,
+      arrivedAt: true,
+      completedAt: true,
+      disposalTripEntries: {
+        where: { trip: { status: 'FINALIZADO' as const } },
+        select: { trip: { select: { exitAt: true } } },
+        orderBy: { createdAt: 'desc' as const },
+        take: 1,
+      },
+    },
+  },
   assignedMember: {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
@@ -44,8 +65,18 @@ type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
   treatment: { id: string; name: string; active: boolean } | null;
 };
 
+type PrismaScheduledServiceProgress = {
+  status: ScheduledServiceStatus;
+  confirmedAt: Date | null;
+  startedAt: Date | null;
+  arrivedAt: Date | null;
+  completedAt: Date | null;
+  disposalTripEntries: { trip: { exitAt: Date | null } }[];
+};
+
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   client?: { siesaVerified: boolean } | null;
+  scheduledService?: PrismaScheduledServiceProgress | null;
   items?: PrismaWasteRequestItemWithTreatment[];
   assignedMember?: {
     id: string;
@@ -90,9 +121,30 @@ function toWasteRequest(row: PrismaWasteRequestWithItems): WasteRequest {
         ? Math.round(row.tripsCount * ratesSum * 100) / 100
         : null;
   }
-  const { client, ...rest } = row;
+  const { client, scheduledService, ...rest } = row;
+  const serviceProgress = scheduledService
+    ? {
+        status: scheduledService.status,
+        confirmedAt: scheduledService.confirmedAt,
+        startedAt: scheduledService.startedAt,
+        arrivedAt: scheduledService.arrivedAt,
+        completedAt: scheduledService.completedAt,
+        weighedAt: scheduledService.disposalTripEntries[0]?.trip.exitAt ?? null,
+      }
+    : null;
   return {
     ...rest,
+    serviceProgress,
+    overdue: isWasteRequestOverdue(
+      {
+        status: row.status,
+        scheduledPickupDate: row.scheduledPickupDate,
+        scheduledPickupTime: row.scheduledPickupTime,
+        serviceStatus: serviceProgress?.status ?? null,
+        serviceCompletedAt: serviceProgress?.completedAt ?? null,
+      },
+      new Date(),
+    ),
     clientSiesaVerified: client?.siesaVerified ?? true,
     items,
     assignedMember: row.assignedMember ?? null,
@@ -102,6 +154,26 @@ function toWasteRequest(row: PrismaWasteRequestWithItems): WasteRequest {
     tariffValue,
     quotedValue: row.quotedValue === null ? null : row.quotedValue.toNumber(),
     contractVehicles: row.contractVehicles as ContractVehicle[] | null,
+  };
+}
+
+function overdueWhere(now: Date): Prisma.WasteRequestWhereInput {
+  const { today, minutes } = bogotaPickupCutoff(now);
+  const todayDate = new Date(`${today}T00:00:00Z`);
+  const currentTime = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  return {
+    status: 'PROGRAMADA',
+    scheduledService: {
+      completedAt: null,
+      status: { notIn: ['PENDIENTE_INGRESO', 'EJECUTADO'] },
+    },
+    OR: [
+      { scheduledPickupDate: { lt: todayDate } },
+      {
+        scheduledPickupDate: todayDate,
+        scheduledPickupTime: { lt: currentTime },
+      },
+    ],
   };
 }
 
@@ -287,6 +359,11 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       ...(query.assignedMemberId
         ? { assignedMemberId: query.assignedMemberId }
         : {}),
+      ...(query.overdue === undefined
+        ? {}
+        : query.overdue
+          ? { AND: [overdueWhere(new Date())] }
+          : { NOT: overdueWhere(new Date()) }),
     };
 
     const [rows, total] = await Promise.all([

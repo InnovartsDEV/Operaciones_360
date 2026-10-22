@@ -19,6 +19,7 @@ export type WasteRequestListQuery = {
   wasteTypeId?: string;
   clientStatus?: WasteRequestClientStatus;
   assignedMemberId?: string;
+  overdue?: boolean;
   limit: number;
   offset: number;
 };

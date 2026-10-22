@@ -28,6 +28,8 @@ Plantillas usadas:
 
 ### T1.2. Lectura por lote en route-scheduling
 
+> Nota de implementación: el avance del servicio y la fecha de pesaje se leen con un `include` de Prisma sobre la relación `WasteRequest.scheduledService` (y sus `disposalTripEntries` con viaje `FINALIZADO`) en el repositorio de `waste-requests`, en la misma consulta de la solicitud. Cumple R1 y R3 (una sola consulta, sin N+1); no se creó un método nuevo en `route-scheduling`.
+
 - **T1.2-R1** (Ubicuo) `route-scheduling` deberá exportar un método que, dado `organizationId` y una lista de ids de servicio, devuelva en una sola consulta por tabla el estado y las fechas de cada servicio y el `exitAt` del viaje finalizado que lo lleva.
 - **T1.2-R2** (Ubicuo) El método no deberá depender de tipos ni módulos de `bioger-360`.
 - **T1.2-R3** (Estado) Mientras un servicio no tenga viaje finalizado, el método deberá devolver `weighedAt` nulo.
