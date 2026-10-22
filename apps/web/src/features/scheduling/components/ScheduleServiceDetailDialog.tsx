@@ -203,7 +203,7 @@ export function ScheduleServiceDetailDialog({
         </DialogClose>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] pt-4">
         <div className="flex min-w-0 flex-col gap-3">
           <Block title="Programación">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">

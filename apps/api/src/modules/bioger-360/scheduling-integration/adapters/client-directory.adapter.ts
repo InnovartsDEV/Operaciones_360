@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { searchCondition } from '../../../../common/sql/search-sql';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
@@ -45,5 +47,22 @@ export class ClientDirectoryAdapter implements ClientDirectoryPort {
         { id: row.id, name: row.name, documentNumber: row.documentNumber },
       ]),
     );
+  }
+
+  async findClientIdsBySearch(
+    organizationId: string,
+    term: string,
+  ): Promise<string[]> {
+    const needle = term.trim();
+    if (!needle) return [];
+    const condition = searchCondition(
+      [Prisma.sql`name`],
+      needle,
+    );
+    if (!condition) return [];
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT id::text AS id FROM clients WHERE organization_id = ${organizationId} AND deleted_at IS NULL AND ${condition}`,
+    );
+    return rows.map((row) => row.id);
   }
 }

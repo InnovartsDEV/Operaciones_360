@@ -49,6 +49,7 @@ function makeService(overrides: {
     findClientName: jest.fn().mockResolvedValue(null),
     findClientNames: jest.fn().mockResolvedValue({}),
     findOrganizationClients: jest.fn().mockResolvedValue({}),
+    findClientIdsBySearch: jest.fn().mockResolvedValue([]),
   };
 
   const notUsed = undefined as never;

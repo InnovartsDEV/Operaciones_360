@@ -1,3 +1,4 @@
+import { addDays, format, parseISO, startOfWeek } from 'date-fns';
 import type {
     Driver,
     FixedRoute,
@@ -5,6 +6,16 @@ import type {
     Vehicle,
 } from '@repo/shared';
 import type { ScheduleWeekDay } from '../api/hooks';
+
+export function weeksForRange(from: string, to: string): string[] {
+    const start = startOfWeek(parseISO(from), { weekStartsOn: 1 });
+    const end = startOfWeek(parseISO(to), { weekStartsOn: 1 });
+    const weeks: string[] = [];
+    for (let cursor = start; cursor.getTime() <= end.getTime(); cursor = addDays(cursor, 7)) {
+        weeks.push(format(cursor, 'yyyy-MM-dd'));
+    }
+    return weeks;
+}
 
 export function buildLocalScheduleRows(
     week: readonly ScheduleWeekDay[] | undefined,

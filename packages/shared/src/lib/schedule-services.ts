@@ -7,7 +7,8 @@ import type { ScheduleServiceRow } from '../entities/schedule-services';
 import { isScheduledServiceOverdue } from './scheduled-service-overdue';
 
 export type ScheduleFilters = {
-    date?: string;
+    from?: string;
+    to?: string;
     vehicleId?: string;
     driverId?: string;
     status?: readonly ScheduledServiceStatus[];
@@ -59,7 +60,9 @@ function matchesText(row: ScheduleRowLike, query: string): boolean {
 }
 
 export function matchesScheduleFilters(row: ScheduleRowLike, filters: ScheduleFilters, now: Date = new Date()): boolean {
-    if (filters.date && scheduleRowDate(row) !== filters.date) return false;
+    const rowDate = scheduleRowDate(row);
+    if (filters.from && rowDate < filters.from) return false;
+    if (filters.to && rowDate > filters.to) return false;
     if (filters.vehicleId && row.vehicleId !== filters.vehicleId) return false;
     if (filters.driverId && row.driverId !== filters.driverId) return false;
     if (filters.status?.length && !filters.status.includes(row.status)) return false;

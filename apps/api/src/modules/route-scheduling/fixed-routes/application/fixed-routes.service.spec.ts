@@ -5,6 +5,7 @@ import type { DisposalSiteRepositoryPort } from '../../../parameters/disposal-si
 import type { DriverRepositoryPort } from '../../fleets/drivers/domain/ports/driver.repository.port';
 import type { ZoneRepositoryPort } from '../../../parameters/zones/domain/ports/zone.repository.port';
 import type { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
+import type { ClientDirectoryPort } from '../../domain/ports/client-directory.port';
 import type { FixedRoute } from '../domain/entities/fixed-route.entity';
 
 const baseFixedRoute: FixedRoute = {
@@ -29,13 +30,16 @@ const baseFixedRoute: FixedRoute = {
 function makeService(overrides: {
   findById?: jest.Mock;
   update?: jest.Mock;
+  findAll?: jest.Mock;
   driverFindById?: jest.Mock;
   vehicleFindById?: jest.Mock;
   notify?: jest.Mock;
+  clientDirectory?: { findClientIdsBySearch: jest.Mock };
 }) {
   const fixedRouteRepository = {
     findById: overrides.findById ?? jest.fn().mockResolvedValue(baseFixedRoute),
     update: overrides.update ?? jest.fn().mockResolvedValue(baseFixedRoute),
+    findAll: overrides.findAll ?? jest.fn().mockResolvedValue([]),
     replaceStops: jest.fn(),
     replaceCrew: jest.fn(),
   } as unknown as FixedRouteRepositoryPort;
@@ -83,8 +87,49 @@ function makeService(overrides: {
     driverRepository,
     { findById: jest.fn() } as unknown as ZoneRepositoryPort,
     assignmentNotifications,
+    undefined,
+    undefined,
+    undefined,
+    overrides.clientDirectory as unknown as ClientDirectoryPort | undefined,
   );
 }
+
+describe('FixedRoutesService.findAll', () => {
+  it('resolves the matching clients and forwards the search to the repository', async () => {
+    const findAll = jest.fn().mockResolvedValue([]);
+    const findClientIdsBySearch = jest.fn().mockResolvedValue(['cli-1']);
+    const service = makeService({
+      findAll,
+      clientDirectory: { findClientIdsBySearch },
+    });
+
+    await service.findAll('org-1', { search: ' acme ' });
+
+    expect(findClientIdsBySearch).toHaveBeenCalledWith('org-1', 'acme');
+    expect(findAll).toHaveBeenCalledWith('org-1', {
+      search: 'acme',
+      clientIds: ['cli-1'],
+    });
+  });
+
+  it('does not query the client directory when there is no search', async () => {
+    const findAll = jest.fn().mockResolvedValue([]);
+    const findClientIdsBySearch = jest.fn().mockResolvedValue([]);
+    const service = makeService({
+      findAll,
+      clientDirectory: { findClientIdsBySearch },
+    });
+
+    await service.findAll('org-1', { vehicleId: 'veh-1' });
+
+    expect(findClientIdsBySearch).not.toHaveBeenCalled();
+    expect(findAll).toHaveBeenCalledWith('org-1', {
+      vehicleId: 'veh-1',
+      search: undefined,
+      clientIds: undefined,
+    });
+  });
+});
 
 describe('FixedRoutesService.update notification', () => {
   it('does not notify when only the name changes', async () => {

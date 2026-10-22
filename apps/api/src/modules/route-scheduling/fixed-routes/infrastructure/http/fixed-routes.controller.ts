@@ -20,6 +20,7 @@ import { FixedRoutesService } from '../../application/fixed-routes.service';
 import { CreateFixedRouteDto } from './dto/create-fixed-route.dto';
 import { UpdateFixedRouteDto } from './dto/update-fixed-route.dto';
 import { SetFixedRouteActiveDto } from './dto/set-fixed-route-active.dto';
+import { FixedRoutesQueryDto } from './dto/fixed-routes-query.dto';
 import { FixedRouteWasteTypesQueryDto } from './dto/fixed-route-waste-types-query.dto';
 
 @RequireActiveOrg()
@@ -44,13 +45,11 @@ export class FixedRoutesController {
   @Get()
   findAll(
     @Session() session: UserSession,
-    @Query('vehicleId') vehicleId?: string,
-    @Query('weekday') weekday?: string,
-    @Query('driverId') driverId?: string,
+    @Query() query: FixedRoutesQueryDto,
   ) {
     return this.fixedRoutesService.findAll(
       session.session.activeOrganizationId!,
-      { vehicleId, weekday, driverId },
+      query,
     );
   }
 

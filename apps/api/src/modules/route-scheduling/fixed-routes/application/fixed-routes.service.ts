@@ -262,8 +262,23 @@ export class FixedRoutesService {
     return { fixedRoute, notification };
   }
 
-  findAll(organizationId: string, filters: FixedRouteFilters) {
-    return this.fixedRouteRepository.findAll(organizationId, filters);
+  async findAll(
+    organizationId: string,
+    filters: FixedRouteFilters,
+  ): Promise<FixedRoute[]> {
+    const search = filters.search?.trim();
+    const clientIds =
+      search && this.clientDirectory
+        ? await this.clientDirectory.findClientIdsBySearch(
+            organizationId,
+            search,
+          )
+        : [];
+    return this.fixedRouteRepository.findAll(organizationId, {
+      ...filters,
+      search: search || undefined,
+      clientIds: clientIds.length > 0 ? clientIds : undefined,
+    });
   }
 
   private async findOwned(id: string, organizationId: string) {

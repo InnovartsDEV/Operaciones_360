@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import type { Parameter, ParameterType } from '@repo/shared';
 import { AlertCircle, AlertTriangle, Download, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,6 +9,7 @@ import { usePermissions } from '../lib/permissions';
 import { STALE } from '../lib/query-config';
 import { formatDownloadUrl } from '../lib/parameter-attributes';
 import { wasteRequestCatalogsQueryKey } from '../lib/waste-request-catalogs';
+import { useDebouncedValue } from '../hooks/use-debounced-value';
 import {
     QUOTE_SIGNABLE_DOCUMENT_TYPE_CODE,
     isQuoteSignableDocument,
@@ -15,16 +17,16 @@ import {
     type QuoteSignableDocumentRow,
 } from '../lib/quote-signable-documents';
 import { QuoteSignableDocumentForm } from './forms/QuoteSignableDocumentForm';
+import { DataTable } from './data-table';
+import { TruncatedText } from './truncated-text';
 import { RowActions, type RowAction } from './row-actions';
 import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
 import { OfflineOrSkeleton } from './pwa/OfflineOrSkeleton';
-import { DesktopOnly, RecordCard, RecordCardList } from './record-card';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { Skeleton } from './ui/skeleton';
 import { Alert, AlertDescription } from './ui/alert';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -37,13 +39,15 @@ import {
 } from './ui/alert-dialog';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
-export function QuoteSignableDocumentsCard() {
+export function QuoteSignableDocumentsCard({ headerActions }: { headerActions?: ReactNode }) {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
     const [showForm, setShowForm] = useState(false);
     const [editing, setEditing] = useState<Parameter | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<QuoteSignableDocumentRow | null>(null);
+    const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search);
 
     const { data: parameterTypes } = useQuery({
         queryKey: ['parameter-types'],
@@ -64,6 +68,13 @@ export function QuoteSignableDocumentsCard() {
 
     const documents = useMemo(() => (parameters ?? []).filter(isQuoteSignableDocument), [parameters]);
     const rows = useMemo(() => documents.map(toQuoteSignableDocumentRow), [documents]);
+    const filteredRows = useMemo(() => {
+        const term = debouncedSearch.trim().toLowerCase();
+        if (!term) return rows;
+        return rows.filter(
+            (row) => row.name.toLowerCase().includes(term) || row.code.toLowerCase().includes(term),
+        );
+    }, [rows, debouncedSearch]);
 
     async function invalidate() {
         await Promise.all([
@@ -93,166 +104,177 @@ export function QuoteSignableDocumentsCard() {
         },
     });
 
-    function startCreate() {
-        setEditing(null);
-        setShowForm(true);
-    }
+    const columns = useMemo<ColumnDef<QuoteSignableDocumentRow>[]>(() => {
+        const renderTemplate = (row: QuoteSignableDocumentRow) =>
+            row.templateUrl ? (
+                <a
+                    href={formatDownloadUrl(row.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-2 hover:underline"
+                >
+                    <Download className="size-3.5 shrink-0" />
+                    Descargar
+                </a>
+            ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs text-destructive">
+                    <AlertTriangle className="size-3.5 shrink-0" />
+                    Sin plantilla — el cliente no podrá descargarlo
+                </span>
+            );
 
-    function startEdit(row: QuoteSignableDocumentRow) {
-        setEditing(documents.find((doc) => doc.id === row.id) ?? null);
-        setShowForm(true);
-    }
-
-    const renderActions = (row: QuoteSignableDocumentRow) => {
-        const items: RowAction[] = [];
-        if (can('parameter', 'update')) {
-            items.push({ label: 'Editar', icon: Pencil, onSelect: () => startEdit(row), disabled: !isOnline });
-        }
-        if (can('parameter', 'toggleActive')) {
-            items.push({
-                label: row.active ? 'Desactivar' : 'Activar',
-                icon: Power,
-                disabled: !isOnline || toggleActive.isPending,
-                onSelect: () => toggleActive.mutate({ id: row.id, active: !row.active }),
-            });
-        }
-        if (can('parameter', 'delete')) {
-            items.push({
-                label: 'Eliminar',
-                icon: Trash2,
-                destructive: true,
-                disabled: !isOnline,
-                onSelect: () => setDeleteTarget(row),
-            });
-        }
-        return items.length ? <RowActions label="Acciones del documento" items={items} /> : null;
-    };
-
-    const renderTemplate = (row: QuoteSignableDocumentRow) =>
-        row.templateUrl ? (
-            <a
-                href={formatDownloadUrl(row.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-2 hover:underline"
-            >
-                <Download className="size-3.5 shrink-0" />
-                Descargar
-            </a>
-        ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs text-destructive">
-                <AlertTriangle className="size-3.5 shrink-0" />
-                Sin plantilla — el cliente no podrá descargarlo
-            </span>
+        const renderRequirement = (row: QuoteSignableDocumentRow) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={row.required ? 'default' : 'outline'}>
+                    {row.required ? 'Obligatorio' : 'Opcional'}
+                </Badge>
+                {row.alsoAtIntake && (
+                    <span className="text-xs text-muted-foreground">También se pide al solicitar</span>
+                )}
+            </div>
         );
 
-    const renderRequirement = (row: QuoteSignableDocumentRow) => (
-        <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant={row.required ? 'default' : 'outline'}>{row.required ? 'Obligatorio' : 'Opcional'}</Badge>
-            {row.alsoAtIntake && (
-                <span className="text-xs text-muted-foreground">También se pide al solicitar</span>
-            )}
-        </div>
-    );
+        const renderStatus = (row: QuoteSignableDocumentRow) => (
+            <Badge variant={row.active ? 'default' : 'outline'}>
+                {row.active ? 'Activo' : 'Inactivo'}
+            </Badge>
+        );
 
-    const renderStatus = (row: QuoteSignableDocumentRow) => (
-        <Badge variant={row.active ? 'default' : 'outline'}>{row.active ? 'Activo' : 'Inactivo'}</Badge>
-    );
+        const renderActions = (row: QuoteSignableDocumentRow) => {
+            const items: RowAction[] = [];
+            if (can('parameter', 'update')) {
+                items.push({
+                    label: 'Editar',
+                    icon: Pencil,
+                    disabled: !isOnline,
+                    onSelect: () => {
+                        setEditing(documents.find((doc) => doc.id === row.id) ?? null);
+                        setShowForm(true);
+                    },
+                });
+            }
+            if (can('parameter', 'toggleActive')) {
+                items.push({
+                    label: row.active ? 'Desactivar' : 'Activar',
+                    icon: Power,
+                    disabled: !isOnline || toggleActive.isPending,
+                    onSelect: () => toggleActive.mutate({ id: row.id, active: !row.active }),
+                });
+            }
+            if (can('parameter', 'delete')) {
+                items.push({
+                    label: 'Eliminar',
+                    icon: Trash2,
+                    destructive: true,
+                    disabled: !isOnline,
+                    onSelect: () => setDeleteTarget(row),
+                });
+            }
+            return items.length ? <RowActions label="Acciones del documento" items={items} /> : null;
+        };
+
+        return [
+            {
+                accessorKey: 'name',
+                header: 'Documento',
+                meta: { mobile: 'title' },
+                cell: ({ row }) => (
+                    <TruncatedText value={row.original.name} width="max-w-55" className="font-medium" />
+                ),
+            },
+            {
+                id: 'template',
+                header: 'Plantilla',
+                enableSorting: false,
+                cell: ({ row }) => renderTemplate(row.original),
+            },
+            {
+                id: 'requirement',
+                header: 'Requisito',
+                enableSorting: false,
+                cell: ({ row }) => renderRequirement(row.original),
+            },
+            {
+                accessorKey: 'active',
+                header: 'Estado',
+                cell: ({ row }) => renderStatus(row.original),
+            },
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                enableSorting: false,
+                enableColumnFilter: false,
+                cell: ({ row }) => renderActions(row.original),
+            },
+        ];
+    }, [can, isOnline, toggleActive, documents]);
 
     const canCreate = can('parameter', 'create');
 
     return (
-        <Card>
-            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-                <div className="flex flex-col gap-1.5">
-                    <CardTitle>Documentos para firmar en la cotización</CardTitle>
-                    <CardDescription>
-                        El cliente verá estos documentos al abrir la cotización: los descarga, los firma y los sube.
-                        Si es obligatorio, no podrá aceptar la cotización sin subirlo.
-                    </CardDescription>
+        <>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-semibold text-foreground">
+                        Documentos para firmar en la cotización
+                    </h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        El cliente verá estos documentos al abrir la cotización: los descarga, los firma y
+                        los sube. Si es obligatorio, no podrá aceptar la cotización sin subirlo.
+                    </p>
                 </div>
-                {canCreate && rows.length > 0 && (
-                    <Button size="sm" disabled={!isOnline || !typeId} onClick={startCreate}>
-                        <Plus />
-                        Agregar documento para firmar
-                    </Button>
-                )}
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-                {error && (
-                    <Alert variant="destructive">
-                        <AlertCircle />
-                        <AlertDescription>
-                            {(error as ApiError).message ?? 'No se pudieron cargar los documentos.'}
-                        </AlertDescription>
-                    </Alert>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                    {canCreate && (
+                        <Button disabled={!isOnline || !typeId} onClick={() => { setEditing(null); setShowForm(true); }}>
+                            <Plus />
+                            Agregar documento para firmar
+                        </Button>
+                    )}
+                    {headerActions}
+                </div>
+            </div>
 
-                {isPending && (
-                    <OfflineOrSkeleton>
-                        <div className="flex flex-col gap-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
-                    </OfflineOrSkeleton>
-                )}
+            <div className="grid max-w-xs gap-2">
+                <Input
+                    id="filter-search-quote-documents"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Buscar por nombre: Ej. Contrato de servicio"
+                />
+            </div>
 
-                {!isPending && !error && rows.length === 0 && (
-                    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border py-8 text-center">
-                        <p className="text-sm text-muted-foreground">Todavía no hay documentos para firmar.</p>
-                        {canCreate && (
-                            <Button size="sm" disabled={!isOnline || !typeId} onClick={startCreate}>
-                                <Plus />
-                                Agregar documento para firmar
-                            </Button>
-                        )}
+            {error && (
+                <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertDescription>
+                        {(error as ApiError).message ?? 'No se pudieron cargar los documentos.'}
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {isPending && (
+                <OfflineOrSkeleton>
+                    <div className="flex flex-col gap-2">
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-10 w-full" />
                     </div>
-                )}
+                </OfflineOrSkeleton>
+            )}
 
-                {rows.length > 0 && (
-                    <RecordCardList>
-                        {rows.map((row) => (
-                            <RecordCard
-                                key={row.id}
-                                title={row.name}
-                                badge={renderStatus(row)}
-                                fields={[
-                                    { label: 'Plantilla', value: renderTemplate(row) },
-                                    { label: 'Requisito', value: renderRequirement(row) },
-                                ]}
-                                actions={renderActions(row)}
-                            />
-                        ))}
-                    </RecordCardList>
-                )}
-
-                {rows.length > 0 && (
-                    <DesktopOnly className="rounded-lg border border-border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="static w-12">Acciones</TableHead>
-                                    <TableHead className="static">Documento</TableHead>
-                                    <TableHead className="static">Plantilla</TableHead>
-                                    <TableHead className="static">Requisito</TableHead>
-                                    <TableHead className="static">Estado</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {rows.map((row) => (
-                                    <TableRow key={row.id}>
-                                        <TableCell>{renderActions(row)}</TableCell>
-                                        <TableCell className="font-medium">{row.name}</TableCell>
-                                        <TableCell>{renderTemplate(row)}</TableCell>
-                                        <TableCell>{renderRequirement(row)}</TableCell>
-                                        <TableCell>{renderStatus(row)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </DesktopOnly>
-                )}
-            </CardContent>
+            {!isPending && !error && (
+                <DataTable
+                    columns={columns}
+                    data={filteredRows}
+                    enableColumnFilters={false}
+                    getRowId={(row) => row.id}
+                    emptyMessage={
+                        search
+                            ? 'Ningún documento coincide con la búsqueda. Ajusta la búsqueda para ver resultados.'
+                            : 'Todavía no hay documentos para firmar.'
+                    }
+                />
+            )}
 
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
                 <ResponsiveDialogContent size="form">
@@ -272,8 +294,8 @@ export function QuoteSignableDocumentsCard() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Eliminar {deleteTarget?.name}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Dejará de pedirse en las cotizaciones. Los documentos que los clientes ya subieron se
-                            conservan en cada solicitud.
+                            Dejará de pedirse en las cotizaciones. Los documentos que los clientes ya subieron
+                            se conservan en cada solicitud.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -287,6 +309,6 @@ export function QuoteSignableDocumentsCard() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </Card>
+        </>
     );
 }

@@ -6,6 +6,7 @@ import { ServiceAddressResolver } from './service-address.resolver';
 
 const ORG = 'org-1';
 const START = '2026-09-28';
+const END = '2026-10-04';
 
 function makeService(
   overrides: Partial<ScheduledService> = {},
@@ -45,7 +46,7 @@ function makeService(
 function makeQuery(
   overrides: Partial<ScheduleServicesQuery> = {},
 ): ScheduleServicesQuery {
-  return { start: START, limit: 25, offset: 0, ...overrides };
+  return { from: START, end: END, limit: 25, offset: 0, ...overrides };
 }
 
 function build(
@@ -203,7 +204,7 @@ function build(
 }
 
 describe('ScheduleServicesService.list', () => {
-  it('passes the filters to the repository with the week range', async () => {
+  it('passes the filters to the repository with the requested range', async () => {
     const { service, scheduledServices } = build();
 
     await service.list(
@@ -222,7 +223,7 @@ describe('ScheduleServicesService.list', () => {
 
     expect(scheduledServices.findPage).toHaveBeenCalledWith(ORG, {
       startDate: START,
-      endDate: '2026-10-04',
+      endDate: END,
       date: '2026-09-29',
       vehicleId: 'veh-1',
       driverId: undefined,
@@ -233,6 +234,17 @@ describe('ScheduleServicesService.list', () => {
       limit: 10,
       offset: 20,
     });
+  });
+
+  it('uses a single day when the range has no end', async () => {
+    const { service, scheduledServices } = build();
+
+    await service.list(ORG, makeQuery({ from: START, end: undefined }));
+
+    expect(scheduledServices.findPage).toHaveBeenCalledWith(
+      ORG,
+      expect.objectContaining({ startDate: START, endDate: START }),
+    );
   });
 
   it('enriches each row with vehicle, driver, route and client', async () => {
@@ -340,13 +352,25 @@ describe('ScheduleServicesService.list', () => {
     });
   });
 
-  it('materializes the seven days once and reuses it inside the cache window', async () => {
+  it('materializes every day of the range once and reuses it inside the cache window', async () => {
     const { service, routeSchedule } = build();
 
     await service.list(ORG, makeQuery());
     await service.list(ORG, makeQuery({ offset: 25 }));
 
     expect(routeSchedule.materializeForDate).toHaveBeenCalledTimes(7);
+  });
+
+  it('materializes only the requested day when the range is a single day', async () => {
+    const { service, routeSchedule } = build();
+
+    await service.list(ORG, makeQuery({ from: START, end: undefined }));
+
+    expect(routeSchedule.materializeForDate).toHaveBeenCalledTimes(1);
+    expect(routeSchedule.materializeForDate).toHaveBeenCalledWith(
+      ORG,
+      new Date('2026-09-28T00:00:00.000Z'),
+    );
   });
 
   it('resolves the rescheduled origin of fixed route rows in one lookup', async () => {

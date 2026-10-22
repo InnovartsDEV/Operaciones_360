@@ -28,7 +28,7 @@ import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { PageSizeSelect } from '../components/page-size-select';
-import { RowActions } from '../components/row-actions';
+import { RowActions, type RowAction } from '../components/row-actions';
 import { DEFAULT_PAGE_SIZE } from '../lib/page-size';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
@@ -202,27 +202,27 @@ function ParametersPage() {
             </Badge>
         );
 
-    const renderParameterActions = (parameter: Parameter) => (
-        <>
-            {!isMeasurementUnitFilter && can('parameter', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startParameterEdit(parameter)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {!isMeasurementUnitFilter && can('parameter', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteParameterTarget(parameter)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
-    );
+    const renderParameterActions = (parameter: Parameter) => {
+        const items: RowAction[] = [];
+        if (!isMeasurementUnitFilter && can('parameter', 'update')) {
+            items.push({
+                label: 'Editar',
+                icon: Pencil,
+                disabled: !isOnline,
+                onSelect: () => startParameterEdit(parameter),
+            });
+        }
+        if (!isMeasurementUnitFilter && can('parameter', 'delete')) {
+            items.push({
+                label: 'Eliminar',
+                icon: Trash2,
+                destructive: true,
+                disabled: !isOnline,
+                onSelect: () => setDeleteParameterTarget(parameter),
+            });
+        }
+        return items.length ? <RowActions label="Acciones del parámetro" items={items} /> : null;
+    };
 
     const renderTypeActions = (type: ParameterType) => (
         <RowActions

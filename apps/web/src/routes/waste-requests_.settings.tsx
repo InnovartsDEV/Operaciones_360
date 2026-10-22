@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { UpdateWasteRequestNotificationSettings } from "@repo/shared";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Bell } from "lucide-react";
 import { requirePermission } from "../lib/route-guards";
 import { usePermissions } from "../lib/permissions";
 import { QuoteSignableDocumentsCard } from "../components/QuoteSignableDocumentsCard";
@@ -11,15 +12,16 @@ import {
   WasteRequestNotificationSettingsForm,
   wasteRequestNotificationSettingsQueryKey,
 } from "../components/forms/WasteRequestNotificationSettingsForm";
+import { Button } from "../components/ui/button";
 import { Alert, AlertDescription } from "../components/ui/alert";
 import { Skeleton } from "../components/ui/skeleton";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "../components/ui/card";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../components/ui/dialog";
 import { OfflineOrSkeleton } from "../components/pwa/OfflineOrSkeleton";
 import { isBrowserOffline } from "../lib/offline";
 
@@ -41,12 +43,20 @@ export const Route = createFileRoute("/waste-requests_/settings")({
 
 function WasteRequestSettingsPage() {
   const { can } = usePermissions();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const canManageNotifications = can(
     "wasteRequest",
     "manageNotificationSettings",
   );
   const canManageDocuments =
     can("parameter", "update") || can("parameter", "create");
+
+  const notifyButton = (
+    <Button variant="outline" onClick={() => setNotificationsOpen(true)}>
+      <Bell />
+      Notificar al Cliente
+    </Button>
+  );
 
   return (
     <AppLayout
@@ -56,15 +66,31 @@ function WasteRequestSettingsPage() {
         { label: "Configuración" },
       ]}
     >
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        {canManageNotifications && <NotificationSettingsCard />}
-        {canManageDocuments && <QuoteSignableDocumentsCard />}
-      </div>
+      {canManageDocuments && (
+        <QuoteSignableDocumentsCard
+          headerActions={canManageNotifications ? notifyButton : undefined}
+        />
+      )}
+      {!canManageDocuments && canManageNotifications && (
+        <div className="flex justify-end">{notifyButton}</div>
+      )}
+      {canManageNotifications && (
+        <NotificationSettingsDialog
+          open={notificationsOpen}
+          onOpenChange={setNotificationsOpen}
+        />
+      )}
     </AppLayout>
   );
 }
 
-function NotificationSettingsCard() {
+function NotificationSettingsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const {
     data: settings,
     isPending,
@@ -75,18 +101,20 @@ function NotificationSettingsCard() {
       apiClient.get<UpdateWasteRequestNotificationSettings>(
         "/api/waste-requests/notification-settings",
       ),
+    enabled: open,
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Notificaciones de validación de cliente</CardTitle>
-        <CardDescription>
-          Correos que reciben aviso cuando una solicitud queda bloqueada por un
-          cliente nuevo, para validarlo y crearlo en SIESA.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Notificaciones de validación de cliente</DialogTitle>
+          <DialogDescription>
+            Correos que reciben aviso cuando una solicitud queda bloqueada por
+            un cliente nuevo, para validarlo y crearlo en SIESA.
+          </DialogDescription>
+        </DialogHeader>
+
         {error && (
           <Alert variant="destructive">
             <AlertCircle />
@@ -109,7 +137,7 @@ function NotificationSettingsCard() {
         {settings && (
           <WasteRequestNotificationSettingsForm settings={settings} />
         )}
-      </CardContent>
-    </Card>
+      </DialogContent>
+    </Dialog>
   );
 }

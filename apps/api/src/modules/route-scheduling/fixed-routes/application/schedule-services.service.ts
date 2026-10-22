@@ -51,6 +51,7 @@ import { RouteScheduleService } from './route-schedule.service';
 import { ServiceAddressResolver } from './service-address.resolver';
 
 const MATERIALIZE_TTL_MS = 30_000;
+const MATERIALIZE_CHUNK_SIZE = 30;
 const DAYS_IN_WEEK = 7;
 
 export type ScheduleServiceRowResult = ScheduledService & {
@@ -125,14 +126,13 @@ export class ScheduleServicesService {
     organizationId: string,
     query: ScheduleServicesQuery,
   ): Promise<ScheduleServicesPageResult> {
-    const start = parseServiceDate(query.start);
-    const dates = Array.from({ length: DAYS_IN_WEEK }, (_, index) =>
-      addDays(start, index),
-    );
-    await this.ensureMaterialized(organizationId, query.start, dates);
+    const from = query.from;
+    const to = query.end ?? query.from;
+    const dates = this.datesInRange(from, to);
+    await this.ensureMaterialized(organizationId, dates);
     const page = await this.scheduledServices.findPage(organizationId, {
-      startDate: query.start,
-      endDate: isoDate(dates[DAYS_IN_WEEK - 1]),
+      startDate: from,
+      endDate: to,
       date: query.date,
       vehicleId: query.vehicleId,
       driverId: query.driverId,
@@ -225,20 +225,56 @@ export class ScheduleServicesService {
       : Promise.resolve(new Map<string, Date>());
   }
 
+  private datesInRange(from: string, to: string): Date[] {
+    const start = parseServiceDate(from);
+    const end = parseServiceDate(to);
+    const dates: Date[] = [];
+    for (
+      let date = start;
+      date.getTime() <= end.getTime();
+      date = addDays(date, 1)
+    ) {
+      dates.push(date);
+    }
+    return dates;
+  }
+
   private async ensureMaterialized(
     organizationId: string,
-    startIso: string,
     dates: Date[],
   ): Promise<void> {
-    const key = `${organizationId}:${startIso}`;
-    const last = this.materializedAt.get(key);
-    if (last !== undefined && Date.now() - last < MATERIALIZE_TTL_MS) return;
-    await Promise.all(
-      dates.map((date) =>
-        this.routeSchedule.materializeForDate(organizationId, date),
-      ),
+    const pending = dates.filter(
+      (date) => !this.isMaterialized(organizationId, date),
     );
-    this.materializedAt.set(key, Date.now());
+    for (
+      let index = 0;
+      index < pending.length;
+      index += MATERIALIZE_CHUNK_SIZE
+    ) {
+      const chunk = pending.slice(index, index + MATERIALIZE_CHUNK_SIZE);
+      await Promise.all(
+        chunk.map((date) =>
+          this.routeSchedule.materializeForDate(organizationId, date),
+        ),
+      );
+      for (const date of chunk) {
+        this.materializedAt.set(
+          this.materializationKey(organizationId, date),
+          Date.now(),
+        );
+      }
+    }
+  }
+
+  private isMaterialized(organizationId: string, date: Date): boolean {
+    const last = this.materializedAt.get(
+      this.materializationKey(organizationId, date),
+    );
+    return last !== undefined && Date.now() - last < MATERIALIZE_TTL_MS;
+  }
+
+  private materializationKey(organizationId: string, date: Date): string {
+    return `${organizationId}:${isoDate(date)}`;
   }
 
   private async toRows(

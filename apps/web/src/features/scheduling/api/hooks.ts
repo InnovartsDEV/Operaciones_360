@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
     ClientWasteTypeOption,
@@ -145,9 +145,21 @@ export function useRouteScheduleWeek(startIso: string) {
     });
 }
 
+export function useRouteScheduleWeeks(starts: string[], enabled: boolean) {
+    return useQueries({
+        queries: starts.map((start) => ({
+            queryKey: schedulingKeys.routeScheduleWeek(start),
+            queryFn: () =>
+                apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${start}`),
+            enabled,
+            staleTime: STALE.operational,
+        })),
+    });
+}
+
 export type ScheduleServicesParams = {
-    start: string;
-    date?: string;
+    from: string;
+    end?: string;
     vehicleId?: string;
     driverId?: string;
     status?: ScheduledServiceStatus[];
@@ -161,11 +173,11 @@ export type ScheduleServicesParams = {
 
 function scheduleServicesQueryString(params: ScheduleServicesParams): string {
     const query = new URLSearchParams({
-        start: params.start,
+        from: params.from,
         limit: String(params.limit),
         offset: String(params.offset),
     });
-    if (params.date) query.set('date', params.date);
+    if (params.end && params.end !== params.from) query.set('end', params.end);
     if (params.vehicleId) query.set('vehicleId', params.vehicleId);
     if (params.driverId) query.set('driverId', params.driverId);
     if (params.status?.length) query.set('status', params.status.join(','));
