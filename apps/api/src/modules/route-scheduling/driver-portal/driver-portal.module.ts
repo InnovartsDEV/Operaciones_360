@@ -7,6 +7,7 @@ import {
 } from '../../../common/storage/file-storage.service';
 import { DisposalTripsModule } from '../disposal-trips/disposal-trips.module';
 import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
+import { ScheduledServicesModule } from '../scheduled-services/scheduled-services.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
 import { DriverPortalController } from './infrastructure/http/driver-portal.controller';
@@ -20,6 +21,7 @@ import { PrismaVehicleDepartureRepository } from './infrastructure/persistence/p
   imports: [
     FixedRoutesModule,
     DisposalTripsModule,
+    ScheduledServicesModule,
     VehiclesModule,
     WeighingSettingsModule,
     FileStorageModule,

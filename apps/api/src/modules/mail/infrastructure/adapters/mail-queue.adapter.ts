@@ -9,6 +9,7 @@ import {
 } from '../../domain/mail-job';
 import type {
   AssignmentNoticeDetails,
+  CollectionRecordedDetails,
   MailJobContext,
   MailPort,
   QuotationReadyDetails,
@@ -223,5 +224,16 @@ export class MailQueueAdapter implements MailPort {
     context?: MailJobContext,
   ) {
     return this.enqueue({ type: 'sendAssignmentNotice', to, details }, context);
+  }
+
+  sendCollectionRecordedEmail(
+    to: string,
+    details: CollectionRecordedDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendCollectionRecordedEmail', to, details },
+      context,
+    );
   }
 }

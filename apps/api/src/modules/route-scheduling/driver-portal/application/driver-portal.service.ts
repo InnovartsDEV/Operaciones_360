@@ -5,9 +5,15 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import {
+  COLLECTION_NOTIFICATION_PORT,
+  type CollectionNotificationPort,
+} from '../../domain/ports/collection-notification.port';
+import { CollectionEvidenceService } from '../../scheduled-services/application/collection-evidence.service';
 import type {
   DriverAdvanceService,
   DriverHistoryPage,
@@ -221,6 +227,8 @@ function toDriverRouteDeparture(
 
 @Injectable()
 export class DriverPortalService {
+  private readonly logger = new Logger(DriverPortalService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly routeScheduleService: RouteScheduleService,
@@ -246,6 +254,11 @@ export class DriverPortalService {
     @Optional()
     @Inject(CLIENT_WASTE_TYPES_PORT)
     private readonly clientWasteTypes?: ClientWasteTypesPort,
+    @Optional()
+    private readonly collectionEvidence?: CollectionEvidenceService,
+    @Optional()
+    @Inject(COLLECTION_NOTIFICATION_PORT)
+    private readonly collectionNotification?: CollectionNotificationPort,
   ) {}
 
   async getProfile(userId: string): Promise<DriverProfile> {
@@ -1170,8 +1183,10 @@ export class DriverPortalService {
     photos: Express.Multer.File[] | undefined,
   ): Promise<DriverServiceDetail> {
     const files = photos ?? [];
+    let organizationId: string;
     try {
       const { driver, scope } = await this.resolveContext(userId);
+      organizationId = driver.organizationId;
       const service = await this.findOwnService(driver, scope, serviceId);
       this.assertToday(service, 'registrar la recolección de');
       if (service.status !== 'RECOLECTANDO') {
@@ -1252,7 +1267,58 @@ export class DriverPortalService {
       );
       throw error;
     }
+    await this.notifyCollectionRecorded(organizationId, serviceId);
     return this.getServiceDetail(userId, serviceId);
+  }
+
+  private async notifyCollectionRecorded(
+    organizationId: string,
+    serviceId: string,
+  ): Promise<void> {
+    if (!this.collectionNotification || !this.collectionEvidence) return;
+    try {
+      const claimed = await this.prisma.scheduledService.updateMany({
+        where: {
+          id: serviceId,
+          organizationId,
+          clientId: { not: null },
+          collectionNotifiedAt: null,
+          status: { in: ['PENDIENTE_INGRESO', 'EJECUTADO'] },
+        },
+        data: { collectionNotifiedAt: new Date() },
+      });
+      if (claimed.count === 0) return;
+      const [service] = await this.scheduledServiceRepository.findByIds(
+        organizationId,
+        [serviceId],
+      );
+      if (!service?.clientId || !service.result) return;
+      const [evidence] = await this.collectionEvidence.findForServices(
+        organizationId,
+        [serviceId],
+      );
+      const collection = evidence?.collection;
+      await this.collectionNotification.notifyCollectionRecorded({
+        organizationId,
+        clientId: service.clientId,
+        scheduledServiceId: service.id,
+        serviceNumber: service.serviceNumber,
+        fixedRouteId: service.fixedRouteId,
+        recordedAt: service.result.recordedAt,
+        manifestNumber: service.result.manifestNumber,
+        discharges: (collection?.discharges ?? []).map((discharge) => ({
+          wasteTypeName: discharge.wasteTypeName,
+          disposalCellName: discharge.disposalCellName,
+          quantity: discharge.quantity,
+          unitName: discharge.measurementUnitName,
+        })),
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudo notificar al cliente la recolección del servicio ${serviceId}`,
+        error,
+      );
+    }
   }
 
   async getCollectionPhoto(

@@ -58,6 +58,8 @@ export function getMailSubject(job: MailJobPayload): string {
         job.details.serviceNumber ?? job.details.label ?? 'sin folio';
       return `${priorityLabel} — servicio ${reference}`;
     }
+    case 'sendCollectionRecordedEmail':
+      return `Recolección realizada – Servicio ${job.details.serviceNumber ?? job.details.folio ?? 'programado'}`;
     case 'sendAssignmentNotice':
       return `${ASSIGNMENT_CHANGE_LABELS[job.details.change]} — ${ASSIGNMENT_KIND_LABELS[job.details.kind]}`;
   }

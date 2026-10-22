@@ -4,6 +4,7 @@ import {
     ChartColumn,
     ChevronDown,
     ClipboardList,
+    Truck,
     FileBadge2,
     Inbox,
     LogOut,
@@ -42,7 +43,9 @@ export function PortalSidebar() {
     const inMyRequests =
         pathname.startsWith('/portal/') &&
         !pathname.startsWith('/portal/certificados') &&
-        !pathname.startsWith('/portal/informes');
+        !pathname.startsWith('/portal/informes') &&
+        !pathname.startsWith('/portal/servicios') &&
+        !pathname.startsWith('/portal/pesajes');
 
     return (
         <>
@@ -86,6 +89,18 @@ export function PortalSidebar() {
                                         </SidebarMenuSub>
                                     </CollapsibleContent>
                                 </Collapsible>
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname.startsWith('/portal/servicios')}
+                                    tooltip="Mis servicios"
+                                >
+                                    <Link to="/portal/servicios">
+                                        <Truck />
+                                        <span>Mis servicios</span>
+                                    </Link>
+                                </SidebarMenuButton>
                             </SidebarMenuItem>
                             <SidebarMenuItem>
                                 <SidebarMenuButton

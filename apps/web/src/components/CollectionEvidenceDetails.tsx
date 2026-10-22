@@ -102,8 +102,50 @@ export function CollectionEvidenceDetails({
                         </div>
                     ))}
                 </div>
+<<<<<<< HEAD
             )}
 
+=======
+                <div>
+                    <dt className="text-xs text-muted-foreground">Recolección</dt>
+                    <dd className="text-foreground">{formatEvidenceDateTime(evidence.recordedAt)}</dd>
+                </div>
+                <div>
+                    <dt className="text-xs text-muted-foreground">Resultado</dt>
+                    <dd className="text-foreground">{EXECUTION_RESULT_LABEL[evidence.executionResult]}</dd>
+                </div>
+                <div>
+                    <dt className="text-xs text-muted-foreground">N.º de manifiesto</dt>
+                    <dd className="text-foreground">{evidence.manifestNumber ?? '—'}</dd>
+                </div>
+                {evidence.discharges.length > 0 && (
+                    <div className="col-span-2 sm:col-span-3">
+                        <dt className="text-xs text-muted-foreground">Residuos recolectados</dt>
+                        <dd>
+                            <ul className="flex flex-col gap-1.5 text-foreground">
+                                {evidence.discharges.map((discharge, index) => (
+                                    <li
+                                        key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}
+                                        className="flex flex-wrap items-baseline justify-between gap-x-3"
+                                    >
+                                        <span>
+                                            <span className="font-medium">{discharge.wasteTypeName ?? 'Residuo'}</span>
+                                            <span className="block text-xs text-muted-foreground">
+                                                Celda de disposición: {discharge.disposalCellName ?? '—'}
+                                            </span>
+                                        </span>
+                                        <span className="tabular-nums">
+                                            {discharge.quantity}
+                                            {discharge.measurementUnitName ? ` ${discharge.measurementUnitName}` : ''}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </dd>
+                    </div>
+                )}
+            </dl>
+>>>>>>> 0a35b418192c94c78da6f5f54721266167f22824
             {evidence.photos.length > 0 ? (
                 <EvidenceGallery
                     photos={evidence.photos}

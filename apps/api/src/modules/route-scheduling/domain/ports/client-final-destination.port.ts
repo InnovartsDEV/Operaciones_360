@@ -11,4 +11,8 @@ export interface ClientFinalDestinationPort {
     organizationId: string,
     requestIds: string[],
   ): Promise<Record<string, string[]>>;
+  findRequestWasteTypeDisposalSiteIds(
+    organizationId: string,
+    requestIds: string[],
+  ): Promise<Record<string, Record<string, string>>>;
 }

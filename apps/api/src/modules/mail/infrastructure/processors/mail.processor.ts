@@ -98,6 +98,12 @@ export class MailProcessor extends WorkerHost {
       case 'sendAssignmentNotice':
         info = await this.mailer.sendAssignmentNotice(data.to, data.details);
         break;
+      case 'sendCollectionRecordedEmail':
+        info = await this.mailer.sendCollectionRecordedEmail(
+          data.to,
+          data.details,
+        );
+        break;
     }
 
     await this.markSent(data, info);
