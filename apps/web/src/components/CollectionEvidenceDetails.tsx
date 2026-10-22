@@ -1,5 +1,7 @@
 import type { CollectionEvidence } from '@repo/shared';
+import { Building2, CalendarClock, ClipboardCheck, Hash, Truck, type LucideIcon } from 'lucide-react';
 import { formatEvidenceDateTime } from '../lib/collection-evidence';
+import { cn } from '../lib/utils';
 import { EvidenceGallery } from './EvidenceGallery';
 
 const EXECUTION_RESULT_LABEL: Record<CollectionEvidence['executionResult'], string> = {
@@ -8,54 +10,100 @@ const EXECUTION_RESULT_LABEL: Record<CollectionEvidence['executionResult'], stri
     NO_EJECUTADO: 'No ejecutado',
 };
 
+const EXECUTION_RESULT_TONE: Record<CollectionEvidence['executionResult'], string> = {
+    EJECUTADO: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    PARCIAL: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    NO_EJECUTADO: 'bg-destructive/10 text-destructive',
+};
+
 type CollectionEvidenceDetailsProps = {
     evidence: CollectionEvidence;
     photoUrl: (photoId: string) => string;
     showClient?: boolean;
 };
 
-export function CollectionEvidenceDetails({ evidence, photoUrl, showClient = true }: CollectionEvidenceDetailsProps) {
+export function CollectionEvidenceDetails({
+    evidence,
+    photoUrl,
+    showClient = true,
+}: CollectionEvidenceDetailsProps) {
+    const tiles: { label: string; value: string; Icon: LucideIcon; tone?: string }[] = [
+        ...(showClient
+            ? [{ label: 'Cliente', value: evidence.clientName ?? '—', Icon: Building2 }]
+            : []),
+        {
+            label: 'Servicio',
+            value: evidence.serviceNumber ?? evidence.scheduledServiceId.slice(0, 8),
+            Icon: Truck,
+        },
+        {
+            label: 'Recolección',
+            value: formatEvidenceDateTime(evidence.recordedAt),
+            Icon: CalendarClock,
+        },
+        {
+            label: 'Resultado',
+            value: EXECUTION_RESULT_LABEL[evidence.executionResult],
+            Icon: ClipboardCheck,
+            tone: EXECUTION_RESULT_TONE[evidence.executionResult],
+        },
+        ...(evidence.manifestNumber
+            ? [{ label: 'N.º de manifiesto', value: evidence.manifestNumber, Icon: Hash }]
+            : []),
+    ];
+
     return (
         <div className="flex flex-col gap-3">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-                {showClient && (
-                    <div>
-                        <dt className="text-xs text-muted-foreground">Cliente</dt>
-                        <dd className="text-foreground">{evidence.clientName ?? '—'}</dd>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {tiles.map((tile) => (
+                    <div
+                        key={tile.label}
+                        className="flex items-start gap-2.5 rounded-lg border border-border p-3"
+                    >
+                        <span
+                            className={cn(
+                                'flex size-8 shrink-0 items-center justify-center rounded-md',
+                                tile.tone ?? 'bg-muted text-muted-foreground',
+                            )}
+                        >
+                            <tile.Icon className="size-4" />
+                        </span>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                            <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                {tile.label}
+                            </span>
+                            <span className="text-[13px] leading-snug font-medium text-foreground">
+                                {tile.value}
+                            </span>
+                        </div>
                     </div>
-                )}
-                <div>
-                    <dt className="text-xs text-muted-foreground">Servicio</dt>
-                    <dd className="text-foreground">{evidence.serviceNumber ?? evidence.scheduledServiceId.slice(0, 8)}</dd>
+                ))}
+            </div>
+
+            {evidence.discharges.length > 0 && (
+                <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                        Residuos recolectados
+                    </p>
+                    {evidence.discharges.map((discharge, index) => (
+                        <div
+                            key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}
+                            className="flex items-baseline justify-between gap-4 text-[13px]"
+                        >
+                            <span className="min-w-0 truncate text-muted-foreground">
+                                {discharge.wasteTypeName ?? 'Residuo'}
+                            </span>
+                            <span className="shrink-0 font-medium text-foreground">
+                                {discharge.quantity}
+                                {discharge.measurementUnitName
+                                    ? ` ${discharge.measurementUnitName}`
+                                    : ''}
+                            </span>
+                        </div>
+                    ))}
                 </div>
-                <div>
-                    <dt className="text-xs text-muted-foreground">Recolección</dt>
-                    <dd className="text-foreground">{formatEvidenceDateTime(evidence.recordedAt)}</dd>
-                </div>
-                <div>
-                    <dt className="text-xs text-muted-foreground">Resultado</dt>
-                    <dd className="text-foreground">{EXECUTION_RESULT_LABEL[evidence.executionResult]}</dd>
-                </div>
-                <div>
-                    <dt className="text-xs text-muted-foreground">N.º de manifiesto</dt>
-                    <dd className="text-foreground">{evidence.manifestNumber ?? '—'}</dd>
-                </div>
-                {evidence.discharges.length > 0 && (
-                    <div className="col-span-2 sm:col-span-3">
-                        <dt className="text-xs text-muted-foreground">Residuos recolectados</dt>
-                        <dd>
-                            <ul className="text-foreground">
-                                {evidence.discharges.map((discharge, index) => (
-                                    <li key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}>
-                                        {discharge.wasteTypeName ?? 'Residuo'}: {discharge.quantity}
-                                        {discharge.measurementUnitName ? ` ${discharge.measurementUnitName}` : ''}
-                                    </li>
-                                ))}
-                            </ul>
-                        </dd>
-                    </div>
-                )}
-            </dl>
+            )}
+
             {evidence.photos.length > 0 ? (
                 <EvidenceGallery
                     photos={evidence.photos}
@@ -63,7 +111,9 @@ export function CollectionEvidenceDetails({ evidence, photoUrl, showClient = tru
                     filenameBase={`evidencia-${evidence.serviceNumber ?? evidence.scheduledServiceId.slice(0, 8)}`}
                 />
             ) : (
-                <p className="text-sm text-muted-foreground">Sin evidencias registradas</p>
+                <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+                    Sin evidencias registradas
+                </p>
             )}
         </div>
     );

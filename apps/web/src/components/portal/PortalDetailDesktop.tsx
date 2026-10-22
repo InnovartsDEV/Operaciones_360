@@ -265,13 +265,12 @@ export function PortalDetailDesktop({
                             </p>
                         )}
                         {!!documents?.length && (
-                            <div className="flex flex-row flex-wrap items-start gap-3">
+                            <div className="grid grid-cols-2 gap-3">
                                 {documents.map((doc) => (
                                     <DocumentLink
                                         key={doc.id}
                                         wasteRequestId={wasteRequest.id}
                                         document={doc}
-                                        className='max-w-xs'
                                     />
                                 ))}
                             </div>

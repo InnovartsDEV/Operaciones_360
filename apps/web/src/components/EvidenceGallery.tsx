@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CollectionEvidencePhoto } from '@repo/shared';
-import { Download } from 'lucide-react';
+import { Download, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { downloadEvidencePhoto, evidenceFilename } from '../lib/collection-evidence';
 import { Button } from './ui/button';
@@ -14,42 +14,77 @@ type EvidenceGalleryProps = {
 
 export function EvidenceGallery({ photos, photoUrl, filenameBase }: EvidenceGalleryProps) {
     const [openIndex, setOpenIndex] = useState<number | null>(null);
-    const [downloading, setDownloading] = useState(false);
+    const [downloadingIndex, setDownloadingIndex] = useState<number | null>(null);
     const current = openIndex === null ? null : (photos[openIndex] ?? null);
+    const downloading = downloadingIndex !== null;
 
-    async function handleDownload() {
-        if (!current || openIndex === null) return;
-        setDownloading(true);
+    async function download(index: number) {
+        const photo = photos[index];
+        if (!photo) return;
+        setDownloadingIndex(index);
         try {
             await downloadEvidencePhoto(
-                photoUrl(current.id),
-                evidenceFilename(filenameBase, openIndex + 1, current.mimeType),
+                photoUrl(photo.id),
+                evidenceFilename(filenameBase, index + 1, photo.mimeType),
             );
         } catch (error) {
             toast.error(error instanceof Error ? error.message : 'No se pudo descargar la evidencia.');
         } finally {
-            setDownloading(false);
+            setDownloadingIndex(null);
         }
     }
 
     return (
         <>
-            <ul className="flex flex-wrap gap-2">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {photos.map((photo, index) => (
-                    <li key={photo.id}>
+                    <li
+                        key={photo.id}
+                        className="flex flex-col gap-2 rounded-lg border border-border p-2 transition-colors hover:border-primary/30"
+                    >
                         <button
                             type="button"
                             onClick={() => setOpenIndex(index)}
-                            className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="group relative block overflow-hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-label={`Ver evidencia ${index + 1} de ${photos.length}`}
                         >
                             <img
                                 src={photoUrl(photo.id)}
                                 alt={`Evidencia ${index + 1} de la recolección`}
                                 loading="lazy"
-                                className="size-20 rounded-md border border-border object-cover"
+                                className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                             />
+                            <span
+                                className="absolute inset-0 flex items-center justify-center bg-foreground/40 opacity-0 transition-opacity group-hover:opacity-100"
+                                aria-hidden="true"
+                            >
+                                <span className="flex size-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm">
+                                    <Eye className="size-4" />
+                                </span>
+                            </span>
                         </button>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="flex-1"
+                                onClick={() => setOpenIndex(index)}
+                            >
+                                <Eye />
+                                Ver
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                disabled={downloading}
+                                onClick={() => void download(index)}
+                                aria-label={`Descargar evidencia ${index + 1}`}
+                            >
+                                <Download className="size-4" />
+                            </Button>
+                        </div>
                     </li>
                 ))}
             </ul>
@@ -69,7 +104,12 @@ export function EvidenceGallery({ photos, photoUrl, filenameBase }: EvidenceGall
                         />
                     )}
                     <DialogFooter>
-                        <Button type="button" variant="outline" disabled={downloading} onClick={() => void handleDownload()}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={downloading}
+                            onClick={() => openIndex !== null && void download(openIndex)}
+                        >
                             <Download data-icon="inline-start" />
                             Descargar
                         </Button>
