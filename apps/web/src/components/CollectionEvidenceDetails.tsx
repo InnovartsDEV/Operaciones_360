@@ -37,7 +37,7 @@ export function CollectionEvidenceDetails({
             Icon: Truck,
         },
         {
-            label: 'Recolección',
+            label: 'Fecha de recolección',
             value: formatEvidenceDateTime(evidence.recordedAt),
             Icon: CalendarClock,
         },
@@ -47,9 +47,11 @@ export function CollectionEvidenceDetails({
             Icon: ClipboardCheck,
             tone: EXECUTION_RESULT_TONE[evidence.executionResult],
         },
-        ...(evidence.manifestNumber
-            ? [{ label: 'N.º de manifiesto', value: evidence.manifestNumber, Icon: Hash }]
-            : []),
+        {
+            label: 'N.º de manifiesto',
+            value: evidence.manifestNumber ?? '—',
+            Icon: Hash,
+        },
     ];
 
     return (
@@ -81,69 +83,43 @@ export function CollectionEvidenceDetails({
             </div>
 
             {evidence.discharges.length > 0 && (
-                <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                <div className="flex flex-col gap-2">
                     <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                         Residuos recolectados
                     </p>
-                    {evidence.discharges.map((discharge, index) => (
-                        <div
-                            key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}
-                            className="flex items-baseline justify-between gap-4 text-[13px]"
-                        >
-                            <span className="min-w-0 truncate text-muted-foreground">
-                                {discharge.wasteTypeName ?? 'Residuo'}
-                            </span>
-                            <span className="shrink-0 font-medium text-foreground">
-                                {discharge.quantity}
-                                {discharge.measurementUnitName
-                                    ? ` ${discharge.measurementUnitName}`
-                                    : ''}
-                            </span>
+                    <div className="overflow-hidden rounded-lg border border-border">
+                        <div className="hidden grid-cols-[1.3fr_1.3fr_auto] gap-3 border-b border-border bg-muted/40 px-3 py-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase sm:grid">
+                            <span>Residuo</span>
+                            <span>Celda de disposición</span>
+                            <span className="text-right">Cantidad</span>
                         </div>
-                    ))}
+                        <div className="flex flex-col divide-y divide-border">
+                            {evidence.discharges.map((discharge, index) => (
+                                <div
+                                    key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}
+                                    className="grid gap-1 px-3 py-2.5 text-[13px] sm:grid-cols-[1.3fr_1.3fr_auto] sm:items-baseline sm:gap-3"
+                                >
+                                    <span className="font-medium text-foreground">
+                                        {discharge.wasteTypeName ?? 'Residuo'}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground sm:text-[13px]">
+                                        <span className="sm:hidden">Celda de disposición: </span>
+                                        {discharge.disposalCellName ?? '—'}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground tabular-nums sm:text-right sm:text-[13px] sm:font-medium sm:text-foreground">
+                                        <span className="sm:hidden">Cantidad: </span>
+                                        {discharge.quantity}
+                                        {discharge.measurementUnitName
+                                            ? ` ${discharge.measurementUnitName}`
+                                            : ''}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 </div>
             )}
-            <dl>
 
-                <div>
-                    <dt className="text-xs text-muted-foreground">Recolección</dt>
-                    <dd className="text-foreground">{formatEvidenceDateTime(evidence.recordedAt)}</dd>
-                </div>
-                <div>
-                    <dt className="text-xs text-muted-foreground">Resultado</dt>
-                    <dd className="text-foreground">{EXECUTION_RESULT_LABEL[evidence.executionResult]}</dd>
-                </div>
-                <div>
-                    <dt className="text-xs text-muted-foreground">N.º de manifiesto</dt>
-                    <dd className="text-foreground">{evidence.manifestNumber ?? '—'}</dd>
-                </div>
-                {evidence.discharges.length > 0 && (
-                    <div className="col-span-2 sm:col-span-3">
-                        <dt className="text-xs text-muted-foreground">Residuos recolectados</dt>
-                        <dd>
-                            <ul className="flex flex-col gap-1.5 text-foreground">
-                                {evidence.discharges.map((discharge, index) => (
-                                    <li
-                                        key={`${discharge.wasteTypeName ?? 'residuo'}-${index}`}
-                                        className="flex flex-wrap items-baseline justify-between gap-x-3"
-                                    >
-                                        <span>
-                                            <span className="font-medium">{discharge.wasteTypeName ?? 'Residuo'}</span>
-                                            <span className="block text-xs text-muted-foreground">
-                                                Celda de disposición: {discharge.disposalCellName ?? '—'}
-                                            </span>
-                                        </span>
-                                        <span className="tabular-nums">
-                                            {discharge.quantity}
-                                            {discharge.measurementUnitName ? ` ${discharge.measurementUnitName}` : ''}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </dd>
-                    </div>
-                )}
-            </dl>
             {evidence.photos.length > 0 ? (
                 <EvidenceGallery
                     photos={evidence.photos}
