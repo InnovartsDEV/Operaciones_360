@@ -2,10 +2,13 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     CLIENT_WITHOUT_WASTE_TYPES_MESSAGE,
+    DISPOSAL_ENTRY_BELOW_TARE_MESSAGE,
     HAZARDOUS_MANIFEST_MESSAGE,
     REQUIRED_FIELDS_MESSAGE,
     WASTE_REQUEST_CATALOG_CODES,
+    VEHICLE_TARE_MISSING_MESSAGE,
     buildWeighingEntryDrafts,
+    computeTripNetWeight,
     formatWeightInput,
     isHazardousWasteType,
     missingEntryDraftField,
@@ -247,7 +250,13 @@ export function WeighingEntryForm({
         save.mutate(parsed.data);
     }
 
-    const cannotSubmit = services.length === 0 || origins.length === 0 || cellIssue !== null;
+    const usesTare = !vehicle.requiresExitWeighing;
+    const missingTare = usesTare && (vehicle.tareWeight === null || vehicle.tareWeight <= 0);
+    const tareNetWeight =
+        usesTare && !missingTare && weight !== null ? computeTripNetWeight(weight, vehicle.tareWeight as number) : null;
+    const belowTare = tareNetWeight !== null && tareNetWeight < 0;
+    const cannotSubmit =
+        services.length === 0 || origins.length === 0 || cellIssue !== null || missingTare || belowTare;
 
     return (
         <WeighingDialogFrame
@@ -292,7 +301,7 @@ export function WeighingEntryForm({
                                 : null
                         }
                         error={submitted || (weight !== null && weightError) ? weightError : null}
-                        onRead={vehicle.requiresWeighing ? () => readScale.mutate() : undefined}
+                        onRead={() => readScale.mutate()}
                         reading={readScale.isPending}
                         readDisabled={!selectedScale || !isOnline}
                     />
@@ -317,6 +326,41 @@ export function WeighingEntryForm({
                     </div>
                 </dl>
 
+                {missingTare && (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertDescription>{VEHICLE_TARE_MISSING_MESSAGE}</AlertDescription>
+                    </Alert>
+                )}
+                {usesTare && !missingTare && (
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm sm:grid-cols-3">
+                        <div className="col-span-2 sm:col-span-3">
+                            <dt className="text-xs text-muted-foreground">Cálculo del peso neto</dt>
+                            <dd className="text-foreground">
+                                Este vehículo no requiere pesaje de salida: peso neto = entrada − tara del vehículo.
+                            </dd>
+                        </div>
+                        <div className="min-w-0">
+                            <dt className="text-xs text-muted-foreground">Tara del vehículo</dt>
+                            <dd className="font-medium tabular-nums text-foreground">
+                                {formatWeightKg(vehicle.tareWeight)}
+                            </dd>
+                        </div>
+                        <div className="min-w-0">
+                            <dt className="text-xs text-muted-foreground">Peso neto</dt>
+                            <dd
+                                className={`font-medium tabular-nums ${belowTare ? 'text-destructive' : 'text-foreground'}`}
+                            >
+                                {tareNetWeight !== null ? formatWeightKg(tareNetWeight) : '—'}
+                            </dd>
+                        </div>
+                        {belowTare && (
+                            <p className="col-span-2 text-xs text-destructive sm:col-span-3">
+                                {DISPOSAL_ENTRY_BELOW_TARE_MESSAGE}
+                            </p>
+                        )}
+                    </dl>
+                )}
                 {services.length === 0 && (
                     <Alert variant="destructive">
                         <AlertTriangle />

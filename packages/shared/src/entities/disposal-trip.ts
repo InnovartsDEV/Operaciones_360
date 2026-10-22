@@ -4,6 +4,17 @@ import type { CodeNameRef } from './treatment';
 export const DISPOSAL_TRIP_STATUSES = ['PENDIENTE_INGRESO', 'EN_PLANTA', 'FINALIZADO'] as const;
 export type DisposalTripStatus = (typeof DISPOSAL_TRIP_STATUSES)[number];
 
+export const NET_WEIGHT_METHODS = ['ENTRADA_SALIDA', 'ENTRADA_TARA'] as const;
+export type NetWeightMethod = (typeof NET_WEIGHT_METHODS)[number];
+
+export const NET_WEIGHT_METHOD_LABEL: Record<NetWeightMethod, string> = {
+    ENTRADA_SALIDA: 'Entrada − salida',
+    ENTRADA_TARA: 'Entrada − tara del vehículo',
+};
+
+export const DISPOSAL_EXIT_NOT_REQUIRED_MESSAGE = 'Este vehículo no requiere pesaje de salida.';
+export const DISPOSAL_ENTRY_BELOW_TARE_MESSAGE = 'El peso de entrada no puede ser menor a la tara del vehículo.';
+
 export const DISPOSAL_UNLOAD_SOURCES = ['CONDUCTOR', 'BASCULA'] as const;
 export type DisposalUnloadSource = (typeof DISPOSAL_UNLOAD_SOURCES)[number];
 
@@ -54,6 +65,8 @@ export type DisposalTrip = {
     exitAt: string | null;
     exitByMemberId: string | null;
     netWeight: number | null;
+    tareWeight: number | null;
+    netWeightMethod: NetWeightMethod | null;
     unloadedAt: string | null;
     unloadedSource: DisposalUnloadSource | null;
     observations: string | null;
@@ -119,7 +132,8 @@ export type PlateLookupVehicle = {
     name: string | null;
     vehicleTypeName: string | null;
     capacity: { value: number; unit: string | null } | null;
-    requiresWeighing: boolean;
+    requiresExitWeighing: boolean;
+    tareWeight: number | null;
     isActive: boolean;
     assignedDrivers: string[];
 };
@@ -133,6 +147,7 @@ export type PlateLookupOpenTrip = {
     driverName: string | null;
     unloadedAt: string | null;
     unloadedSource: DisposalUnloadSource | null;
+    netWeightMethod: NetWeightMethod | null;
 };
 
 export type PlatePendingService = WeighingTripService & { origin: PlateServiceOrigin };
@@ -154,6 +169,7 @@ export type PlateLastWeighing = {
     tare: number | null;
     entryWeight: number | null;
     netWeight: number | null;
+    netWeightMethod: NetWeightMethod | null;
     exitAt: string | null;
 };
 
@@ -173,6 +189,8 @@ export type PlateHistoryItem = {
     entryWeight: number | null;
     exitWeight: number | null;
     netWeight: number | null;
+    tareWeight: number | null;
+    netWeightMethod: NetWeightMethod | null;
     exitAt: string | null;
     entries: PlateHistoryEntry[];
 };
@@ -190,7 +208,8 @@ export type WeighingVehicle = {
     id: string;
     plate: string;
     name: string | null;
-    requiresWeighing: boolean;
+    requiresExitWeighing: boolean;
+    tareWeight: number | null;
 };
 
 export type WeighingTripDetail = {
@@ -208,6 +227,8 @@ export type ScheduledServiceWeighingInfo = {
     entryWeight: number | null;
     exitWeight: number | null;
     netWeight: number | null;
+    tareWeight: number | null;
+    netWeightMethod: NetWeightMethod | null;
     entryAt: string | null;
     exitAt: string | null;
     servedRequestsCount: number;

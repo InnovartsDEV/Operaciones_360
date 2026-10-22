@@ -280,7 +280,8 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
       findMany: jest.fn().mockResolvedValue([{ id: 'v-1', plate: 'ABC123' }]),
       findUnique: jest.fn().mockResolvedValue({
         plate: 'ABC123',
-        requiresWeighing: options.vehicleRequiresWeighing ?? true,
+        requiresExitWeighing: options.vehicleRequiresWeighing ?? true,
+        tareWeight: null,
       }),
       findFirst: jest
         .fn()
@@ -361,7 +362,7 @@ describe('DriverPortalService stages', () => {
       photo,
     ]);
 
-    expect(detail.status).toBe('EJECUTADO');
+    expect(detail.status).toBe('PENDIENTE_INGRESO');
     expect(detail.completedAt).not.toBeNull();
     expect(detail.confirmedAt).not.toBeNull();
     expect(detail.arrivedAt).not.toBeNull();
@@ -619,7 +620,7 @@ describe('DriverPortalService stages', () => {
         { ...validInput, discharges: JSON.stringify(validInput.discharges) },
         [photo],
       );
-      expect(detail.status).toBe('EJECUTADO');
+      expect(detail.status).toBe('PENDIENTE_INGRESO');
     });
 
     it('rejects a wasteTypeId outside the organization catalog', async () => {
@@ -781,7 +782,7 @@ describe('DriverPortalService stages', () => {
         service.recordCollection('u', 's-1', validInput, [photo]),
       ).rejects.toThrow('detail failed');
       expect(repo.completeWithResult).toHaveBeenCalledTimes(1);
-      expect(store.get('s-1')?.status).toBe('EJECUTADO');
+      expect(store.get('s-1')?.status).toBe('PENDIENTE_INGRESO');
       expect(unlinkMock).not.toHaveBeenCalled();
     });
 
@@ -831,7 +832,7 @@ describe('DriverPortalService stages', () => {
       expect(store.get('s-1')?.completedByDriverId).toBe(DRIVER.id);
     });
 
-    it('completes the service directly when the vehicle does not require weighing', async () => {
+    it('leaves the service pending scale entry when the vehicle does not require exit weighing', async () => {
       const { service, repo } = build(
         [makeService({ status: 'RECOLECTANDO' })],
         { vehicleRequiresWeighing: false },
@@ -842,9 +843,9 @@ describe('DriverPortalService stages', () => {
       ]);
 
       expect(repo.completeWithResult).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'EJECUTADO' }),
+        expect.objectContaining({ status: 'PENDIENTE_INGRESO' }),
       );
-      expect(detail.status).toBe('EJECUTADO');
+      expect(detail.status).toBe('PENDIENTE_INGRESO');
     });
   });
 
@@ -935,7 +936,8 @@ function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     name: 'Camión 1',
     vehicleTypeId: null,
     isActive: true,
-    requiresWeighing: true,
+    requiresExitWeighing: true,
+    tareWeight: null,
     documents: {
       SOAT: {
         storagePath: 'soat.pdf',
@@ -1009,7 +1011,7 @@ describe('DriverPortalService.recordCollection weighing trip', () => {
     expect(disposalTrips.ensureOpenTripSafely).toHaveBeenCalledWith(ORG, 'v-1');
   });
 
-  it('does not create a trip for a vehicle that skips the scale', async () => {
+  it('creates a trip also for a vehicle without exit weighing', async () => {
     const disposalTrips = { ensureOpenTripSafely: jest.fn() };
     const { service } = build([makeService({ status: 'RECOLECTANDO' })], {
       vehicleRequiresWeighing: false,
@@ -1020,8 +1022,8 @@ describe('DriverPortalService.recordCollection weighing trip', () => {
       photo,
     ]);
 
-    expect(detail.status).toBe('EJECUTADO');
-    expect(disposalTrips.ensureOpenTripSafely).not.toHaveBeenCalled();
+    expect(detail.status).toBe('PENDIENTE_INGRESO');
+    expect(disposalTrips.ensureOpenTripSafely).toHaveBeenCalledWith(ORG, 'v-1');
   });
 
   it('does not create a trip when the service was no longer being collected', async () => {
@@ -1147,6 +1149,7 @@ describe('DriverPortalService.getDisposal', () => {
         entryAt: null,
         exitAt: null,
         unloadedAt: null,
+        requiresExitWeighing: true,
       },
       pendingServiceCount: 2,
     });
@@ -1618,7 +1621,7 @@ describe('DriverPortalService planned waste types', () => {
       photo,
     ]);
 
-    expect(detail.status).toBe('EJECUTADO');
+    expect(detail.status).toBe('PENDIENTE_INGRESO');
     expect(repo.completeWithResult).toHaveBeenCalled();
   });
 });

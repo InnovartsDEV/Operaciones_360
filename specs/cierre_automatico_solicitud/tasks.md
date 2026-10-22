@@ -18,13 +18,13 @@ Plantillas usadas:
 
 ### T1.1. Puerto
 
-- **T1.1-R1** (Ubicuo) `route-scheduling/domain/ports/service-completion.port.ts` deberá declarar `SERVICE_COMPLETION_PORT` y `onServicesCompleted({ organizationId, serviceIds, ticketNumber, reason })`, con `reason` `'PESAJE_FINALIZADO' | 'RECOLECCION_SIN_PESAJE'`.
+- **T1.1-R1** (Ubicuo) `route-scheduling/domain/ports/service-completion.port.ts` deberá declarar `SERVICE_COMPLETION_PORT` y `onServicesCompleted({ organizationId, serviceIds, ticketNumber, reason })`, con `reason` `'SALIDA_BASCULA' | 'DESCARGA_SIN_PESAJE_SALIDA'`.
 - **T1.1-R2** (Ubicuo) `route-scheduling` no deberá importar código de `bioger-360`.
 
 ### T1.2. Llamadas
 
 - **T1.2-R1** (Evento) Cuando `registerExit` deje un viaje en `FINALIZADO`, el sistema deberá llamar `onServicesCompleted` con los `scheduledServiceId` de todos los entries del viaje y su número de tiquete.
-- **T1.2-R2** (Evento) Cuando el conductor registre la recolección y el servicio quede en `EJECUTADO` porque el vehículo no requiere pesaje, el sistema deberá llamar `onServicesCompleted` con ese servicio y `ticketNumber: null`.
+- **T1.2-R2** (Evento) Cuando `confirmUnload` deje un viaje `ENTRADA_TARA` en `FINALIZADO`, el sistema deberá llamar `onServicesCompleted` con los servicios del viaje y su número de tiquete.
 - **T1.2-R3** (No deseado) Si el puerto falla, entonces el sistema deberá registrar el error en el log y responder como si la salida o el registro hubieran sido normales.
 - **T1.2-R4** (Opcional) Donde el puerto no esté registrado, el sistema deberá seguir funcionando sin cerrar solicitudes.
 
@@ -36,7 +36,7 @@ Plantillas usadas:
 
 - **T2.1-R1** (Evento) Cuando se reciba el aviso, el sistema deberá pasar a `CERRADA` cada solicitud de la organización cuyo `scheduledServiceId` esté en la lista y cuyo estado sea `PROGRAMADA`.
 - **T2.1-R2** (Ubicuo) La actualización deberá estar condicionada a `status = PROGRAMADA` en la misma escritura, para no cerrar dos veces ni pisar un cambio manual.
-- **T2.1-R3** (Ubicuo) El sistema deberá guardar `statusChangedAt` y `statusReason` = "Cierre automático: pesaje finalizado (tiquete N.º <n>)" o "Cierre automático: recolección registrada", según `reason`.
+- **T2.1-R3** (Ubicuo) El sistema deberá guardar `statusChangedAt` y `statusReason` = "Cierre automático: pesaje finalizado (tiquete N.º <n>)" en ambos casos.
 - **T2.1-R4** (Evento) Cuando se cierre una solicitud, el sistema deberá registrar auditoría `wasteRequest.autoClosed` con `actorUserId: null`, el servicio y el número de tiquete.
 - **T2.1-R5** (No deseado) Si una solicitud no está en `PROGRAMADA`, entonces el sistema no deberá modificarla.
 

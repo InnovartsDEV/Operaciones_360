@@ -65,8 +65,13 @@ function WeighingSummary({ weighing }: { weighing: ScheduledServiceWeighingInfo 
         { label: 'Placa', value: weighing.plate },
         { label: 'Peso neto', value: formatWeightKg(weighing.netWeight) },
         { label: 'Peso de entrada', value: formatWeightKg(weighing.entryWeight) },
-        { label: 'Peso de salida', value: formatWeightKg(weighing.exitWeight) },
-        { label: 'Salida de báscula', value: formatWeighingTime(weighing.exitAt) },
+        weighing.netWeightMethod === 'ENTRADA_TARA'
+            ? { label: 'Tara del vehículo', value: formatWeightKg(weighing.tareWeight) }
+            : { label: 'Peso de salida', value: formatWeightKg(weighing.exitWeight) },
+        {
+            label: weighing.netWeightMethod === 'ENTRADA_TARA' ? 'Fin del pesaje' : 'Salida de báscula',
+            value: formatWeighingTime(weighing.exitAt),
+        },
     ];
     return (
         <div className="grid gap-2 rounded-md border bg-muted/40 p-3">

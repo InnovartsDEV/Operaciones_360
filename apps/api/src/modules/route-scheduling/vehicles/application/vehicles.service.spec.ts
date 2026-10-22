@@ -49,7 +49,8 @@ function build(options: BuildOptions = {}) {
 
 const baseDto: CreateVehicle = {
   plate: 'abc-123',
-  requiresWeighing: true,
+  requiresExitWeighing: true,
+  tareWeight: null,
 };
 
 describe('VehiclesService plate uniqueness', () => {

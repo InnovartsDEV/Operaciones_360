@@ -103,6 +103,8 @@ function makeTrip(overrides: Partial<DisposalTrip> = {}): DisposalTrip {
     exitAt: null,
     exitByMemberId: null,
     netWeight: null,
+    tareWeight: null,
+    netWeightMethod: null,
     unloadedAt: null,
     unloadedSource: null,
     unloadedByDriverId: null,
@@ -141,7 +143,8 @@ function makeService(
       id: string;
       plate: string;
       name: string | null;
-      requiresWeighing: boolean;
+      requiresExitWeighing: boolean;
+      tareWeight: number | null;
     } | null;
     hazardousIds?: string[];
     awaiting?: {
@@ -169,7 +172,8 @@ function makeService(
             id: 'veh-1',
             plate: 'ABC-123',
             name: null,
-            requiresWeighing: true,
+            requiresExitWeighing: true,
+            tareWeight: null,
           }
         : options.vehicle,
     ),
@@ -456,7 +460,8 @@ describe('DisposalTripsService', () => {
         id: 'veh-1',
         plate: 'ABC-123',
         name: null,
-        requiresWeighing: true,
+        requiresExitWeighing: true,
+        tareWeight: null,
       });
     });
 

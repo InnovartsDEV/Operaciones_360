@@ -1,4 +1,8 @@
-import type { CodeNameRef, WasteTypeFlags } from '@repo/shared';
+import type {
+  CodeNameRef,
+  NetWeightMethod,
+  WasteTypeFlags,
+} from '@repo/shared';
 import type {
   DisposalTrip,
   DisposalTripStatus,
@@ -13,14 +17,16 @@ export interface WeighingVehicleRecord {
   id: string;
   plate: string;
   name: string | null;
-  requiresWeighing: boolean;
+  requiresExitWeighing: boolean;
+  tareWeight: number | null;
 }
 
 export interface PlateVehicleRecord {
   id: string;
   plate: string;
   name: string | null;
-  requiresWeighing: boolean;
+  requiresExitWeighing: boolean;
+  tareWeight: number | null;
   isActive: boolean;
   vehicleTypeId: string | null;
 }
@@ -73,6 +79,9 @@ export interface RegisterTripEntryInput {
   observations: string | null;
   servedRequestsCount: number;
   entries: DisposalTripEntryToCreate[];
+  tareWeight: number | null;
+  netWeight: number | null;
+  netWeightMethod: NetWeightMethod;
 }
 
 export interface RegisterTripExitInput {
@@ -96,6 +105,7 @@ export interface ConfirmTripUnloadInput {
   memberId: string | null;
   lat: number | null;
   lng: number | null;
+  finalize: boolean;
 }
 
 export interface DisposalTripListFilter {

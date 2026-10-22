@@ -20,9 +20,11 @@ import { useWasteTypesByIds } from '../lib/waste-types';
 import { useDrivers, useVehicle } from '../features/scheduling';
 import { STALE } from '../lib/query-config';
 import {
+    formatNetWeightMethod,
     formatWeighingTime,
     fetchTripDetail,
     formatWeightKg,
+    tripUsesTare,
     matchesTripSearch,
     weighingKeys,
     weighingTripsQueryOptions,
@@ -204,7 +206,7 @@ export function WeighingTab() {
 
     const renderTripActions = (trip: DisposalTrip) => {
         const showEntry = trip.status === 'PENDIENTE_INGRESO' && canEnter;
-        const showExit = trip.status === 'EN_PLANTA' && canExit && !!trip.unloadedAt;
+        const showExit = trip.status === 'EN_PLANTA' && canExit && !!trip.unloadedAt && !tripUsesTare(trip);
         const showUnload = trip.status === 'EN_PLANTA' && canExit && !trip.unloadedAt;
         const showEntryTicket = canPrintTicket && trip.status !== 'PENDIENTE_INGRESO';
         const showExitTicket = canPrintTicket && trip.status === 'FINALIZADO';
@@ -439,10 +441,15 @@ export function WeighingTab() {
                                         label: 'Entrada',
                                         value: `${formatWeighingTime(trip.entryAt)} · ${formatWeightKg(trip.entryWeight)}`,
                                     },
-                                    {
-                                        label: 'Salida',
-                                        value: `${formatWeighingTime(trip.exitAt)} · ${formatWeightKg(trip.exitWeight)}`,
-                                    },
+                                    tripUsesTare(trip)
+                                        ? {
+                                              label: 'Tara',
+                                              value: `${formatWeightKg(trip.tareWeight)} · sin pesaje de salida`,
+                                          }
+                                        : {
+                                              label: 'Salida',
+                                              value: `${formatWeighingTime(trip.exitAt)} · ${formatWeightKg(trip.exitWeight)}`,
+                                          },
                                     { label: 'Peso neto', value: formatWeightKg(trip.netWeight) },
                                 ]}
                                 actions={renderTripActions(trip)}
@@ -506,10 +513,19 @@ export function WeighingTab() {
                                         </TableCell>
                                         <TableCell className="text-center tabular-nums">
                                             <span className="flex flex-col items-center">
-                                                <span>{formatWeightKg(trip.exitWeight)}</span>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {formatWeighingTime(trip.exitAt)}
-                                                </span>
+                                                {tripUsesTare(trip) ? (
+                                                    <>
+                                                        <span>{formatWeightKg(trip.tareWeight)}</span>
+                                                        <span className="text-xs text-muted-foreground">Tara</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <span>{formatWeightKg(trip.exitWeight)}</span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {formatWeighingTime(trip.exitAt)}
+                                                        </span>
+                                                    </>
+                                                )}
                                             </span>
                                         </TableCell>
                                         <TableCell className="text-center font-medium tabular-nums">
@@ -608,6 +624,10 @@ export function WeighingTab() {
                                     <dd className="font-medium text-foreground">{formatWeightKg(detailTrip.netWeight)}</dd>
                                 </div>
                                 <div>
+                                    <dt className="text-xs text-muted-foreground">Método de cálculo</dt>
+                                    <dd className="text-foreground">{formatNetWeightMethod(detailTrip.netWeightMethod)}</dd>
+                                </div>
+                                <div>
                                     <dt className="text-xs text-muted-foreground">Entrada</dt>
                                     <dd className="text-foreground">
                                         {formatWeightKg(detailTrip.entryWeight)} · {formatWeighingTime(detailTrip.entryAt)}
@@ -625,12 +645,22 @@ export function WeighingTab() {
                                             : '—'}
                                     </dd>
                                 </div>
-                                <div>
-                                    <dt className="text-xs text-muted-foreground">Salida</dt>
-                                    <dd className="text-foreground">
-                                        {formatWeightKg(detailTrip.exitWeight)} · {formatWeighingTime(detailTrip.exitAt)}
-                                    </dd>
-                                </div>
+                                {tripUsesTare(detailTrip) ? (
+                                    <div>
+                                        <dt className="text-xs text-muted-foreground">Tara del vehículo</dt>
+                                        <dd className="text-foreground">
+                                            {formatWeightKg(detailTrip.tareWeight)} · sin pesaje de salida
+                                        </dd>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <dt className="text-xs text-muted-foreground">Salida</dt>
+                                        <dd className="text-foreground">
+                                            {formatWeightKg(detailTrip.exitWeight)} ·{' '}
+                                            {formatWeighingTime(detailTrip.exitAt)}
+                                        </dd>
+                                    </div>
+                                )}
                                 {detailTrip.observations && (
                                     <div className="col-span-2 sm:col-span-3">
                                         <dt className="text-xs text-muted-foreground">Observaciones</dt>

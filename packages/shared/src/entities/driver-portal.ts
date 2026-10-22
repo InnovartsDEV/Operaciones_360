@@ -223,6 +223,7 @@ export type DriverDisposalTrip = {
     entryAt: string | null;
     exitAt: string | null;
     unloadedAt: string | null;
+    requiresExitWeighing: boolean;
 };
 
 export type DriverDisposalCellWasteType = {

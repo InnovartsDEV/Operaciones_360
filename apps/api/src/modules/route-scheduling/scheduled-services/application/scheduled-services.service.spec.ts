@@ -814,9 +814,11 @@ describe('ScheduledServicesService', () => {
           completedAt: null,
         });
         const updateStatus = jest.fn();
-        const findOne = jest
-          .fn()
-          .mockResolvedValue({ id: 'veh-1', requiresWeighing: true });
+        const findOne = jest.fn().mockResolvedValue({
+          id: 'veh-1',
+          requiresExitWeighing: true,
+          tareWeight: null,
+        });
         const service = makeService({
           findById,
           updateStatus,
@@ -840,9 +842,11 @@ describe('ScheduledServicesService', () => {
           completedAt: null,
         });
         const updateStatus = jest.fn().mockResolvedValue({ id: 'ss-1' });
-        const findOne = jest
-          .fn()
-          .mockResolvedValue({ id: 'veh-1', requiresWeighing: true });
+        const findOne = jest.fn().mockResolvedValue({
+          id: 'veh-1',
+          requiresExitWeighing: true,
+          tareWeight: null,
+        });
         const service = makeService({
           findById,
           updateStatus,
@@ -859,7 +863,7 @@ describe('ScheduledServicesService', () => {
       },
     );
 
-    it('keeps the manual EJECUTADO from RECOLECTANDO when the vehicle does not require weighing', async () => {
+    it('rejects the manual EJECUTADO from RECOLECTANDO even when the vehicle does not require exit weighing', async () => {
       const findById = jest.fn().mockResolvedValue({
         id: 'ss-1',
         organizationId: 'org-1',
@@ -867,22 +871,21 @@ describe('ScheduledServicesService', () => {
         completedAt: null,
       });
       const updateStatus = jest.fn().mockResolvedValue({ id: 'ss-1' });
-      const findOne = jest
-        .fn()
-        .mockResolvedValue({ id: 'veh-1', requiresWeighing: false });
+      const findOne = jest.fn().mockResolvedValue({
+        id: 'veh-1',
+        requiresExitWeighing: false,
+        tareWeight: 12340,
+      });
       const service = makeService({
         findById,
         updateStatus,
         findOne,
       });
 
-      await service.updateStatus('ss-1', 'org-1', 'EJECUTADO');
-
-      expect(updateStatus).toHaveBeenCalledWith(
-        'ss-1',
-        'EJECUTADO',
-        expect.any(Date),
-      );
+      await expect(
+        service.updateStatus('ss-1', 'org-1', 'EJECUTADO'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(updateStatus).not.toHaveBeenCalled();
     });
 
     it.each(['PROGRAMADO', 'CANCELADO', 'EN_RUTA'] as const)(

@@ -103,7 +103,8 @@ export class VehicleTools implements AiToolCollection {
           plate: args.placa,
           name: args.nombre ?? null,
           vehicleTypeId: args.tipoVehiculoId ?? null,
-          requiresWeighing: true,
+          requiresExitWeighing: true,
+          tareWeight: null,
         });
       },
     },

@@ -18,7 +18,7 @@ import { formatDateOnly } from '../../lib/date-only';
 import { formatWeighingTime, formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
 import { presentTicket } from '../../lib/weighing-ticket';
 import { useWasteTypesByIds } from '../../lib/waste-types';
-import { useDrivers, useVehicle } from '../../features/scheduling';
+import { useDrivers } from '../../features/scheduling';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -53,7 +53,6 @@ export function WeighingExitForm({
     const [submitted, setSubmitted] = useState(false);
     const [exitAtInput, setExitAtInput] = useState(() => toLocalInput(new Date()));
     const [exitAtEdited, setExitAtEdited] = useState(false);
-    const { data: vehicle } = useVehicle(trip.vehicleId);
     const { data: drivers } = useDrivers();
     const wasteTypes = useWasteTypesByIds(trip.entries.map((entry) => entry.wasteTypeId));
     const selectedScale = activeScales.find((scale) => scale.id === scaleId) ?? null;
@@ -164,7 +163,7 @@ export function WeighingExitForm({
                             : null
                     }
                     error={submitted || (exitWeight !== null && weightError) ? weightError : null}
-                    onRead={vehicle?.requiresWeighing ? () => readScale.mutate() : undefined}
+                    onRead={() => readScale.mutate()}
                     reading={readScale.isPending}
                     readDisabled={!selectedScale || !isOnline}
                 />

@@ -4,7 +4,7 @@ Spec: [spec.md](./spec.md) · Requisitos: [tasks.md](./tasks.md)
 
 ## Fase 1 — Aviso desde route-scheduling
 - [ ] 1.1 Puerto `SERVICE_COMPLETION_PORT` con `onServicesCompleted`.
-- [ ] 1.2 Llamada desde `registerExit` (viaje `FINALIZADO`) y desde `recordCollection` para vehículos sin pesaje, sin romper el flujo si falla.
+- [ ] 1.2 Llamada desde `registerExit` y desde `confirmUnload` (viajes `ENTRADA_TARA`) cuando el viaje queda `FINALIZADO`, sin romper el flujo si falla.
 
 ## Fase 2 — Cierre en bioger-360
 - [ ] 2.1 `WasteRequestsService.closeForCompletedServices`: cierre condicionado a `PROGRAMADA`, motivo, `statusChangedAt` y auditoría.

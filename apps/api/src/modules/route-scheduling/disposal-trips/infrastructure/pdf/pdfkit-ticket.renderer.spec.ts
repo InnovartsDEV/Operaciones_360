@@ -10,10 +10,13 @@ function makeData(overrides: Partial<TicketData> = {}): TicketData {
     generator: 'DISTRISERVICES SA',
     plate: 'TMV690',
     firstWeightAt: '24/08/2026 03:04:27 p. m.',
+    secondWeightAtLabel: 'Fecha Peso 2',
     secondWeightAt: '24/08/2026 03:54:27 p. m.',
     firstWeight: '29.100 kg',
+    secondWeightLabel: 'Peso 2',
     secondWeight: '10.970 kg',
     netWeight: '18.130 kg',
+    netWeightMethod: 'Entrada − salida',
     vehicleType: 'Volqueta',
     capacity: '99.999 kg',
     driver: 'SIN NOMBRE',
@@ -41,9 +44,12 @@ describe('PdfkitTicketRenderer', () => {
     const pdf = await renderer.render(
       makeData({
         stage: 'entry',
+        secondWeightAtLabel: 'Fecha Peso 2',
         secondWeightAt: '—',
+        secondWeightLabel: 'Peso 2',
         secondWeight: '—',
         netWeight: '—',
+        netWeightMethod: 'Entrada − salida',
       }),
     );
 

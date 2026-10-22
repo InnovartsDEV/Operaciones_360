@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   isHazardousWasteType,
+  NET_WEIGHT_METHOD_LABEL,
   type DisposalTripExportQuery,
 } from '@repo/shared';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
@@ -166,6 +167,10 @@ export class DisposalTripExportService {
         peso_entrada: trip.entryWeight,
         peso_salida: trip.exitWeight,
         peso_neto: trip.netWeight,
+        tara: trip.tareWeight,
+        metodo_calculo: trip.netWeightMethod
+          ? NET_WEIGHT_METHOD_LABEL[trip.netWeightMethod]
+          : '',
         observaciones: trip.observations ?? '',
         consecutivo_manual:
           consecutives[`${item.scheduledServiceId}:${item.wasteTypeId}`] ??

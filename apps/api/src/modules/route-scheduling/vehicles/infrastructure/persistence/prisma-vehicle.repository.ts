@@ -25,7 +25,8 @@ function toVehicle(row: PrismaVehicle): Vehicle {
     name: row.name,
     vehicleTypeId: row.vehicleTypeId,
     isActive: row.isActive,
-    requiresWeighing: row.requiresWeighing,
+    requiresExitWeighing: row.requiresExitWeighing,
+    tareWeight: row.tareWeight === null ? null : Number(row.tareWeight),
     documents: parseStoredVehicleDocuments(row.documents),
     deletedAt: row.deletedAt,
     createdAt: row.createdAt,
@@ -44,7 +45,8 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
         plate: dto.plate,
         name: dto.name ?? null,
         vehicleTypeId: dto.vehicleTypeId ?? null,
-        requiresWeighing: dto.requiresWeighing ?? true,
+        requiresExitWeighing: dto.requiresExitWeighing ?? true,
+        tareWeight: dto.tareWeight ?? null,
       },
     });
     return toVehicle(row);
@@ -82,7 +84,8 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
         plate: dto.plate,
         name: dto.name,
         vehicleTypeId: dto.vehicleTypeId,
-        requiresWeighing: dto.requiresWeighing,
+        requiresExitWeighing: dto.requiresExitWeighing,
+        tareWeight: dto.tareWeight,
       },
     });
     return toVehicle(row);

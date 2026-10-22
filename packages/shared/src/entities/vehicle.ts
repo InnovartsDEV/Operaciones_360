@@ -7,7 +7,8 @@ export type Vehicle = {
     name: string | null;
     vehicleTypeId: string | null;
     isActive: boolean;
-    requiresWeighing: boolean;
+    requiresExitWeighing: boolean;
+    tareWeight: number | null;
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;

@@ -37,10 +37,11 @@ function rowsOf(data: TicketData): TicketRow[][] {
     [['Placa', data.plate]],
     [
       ['Fecha Peso 1', data.firstWeightAt],
-      ['Fecha Peso 2', data.secondWeightAt],
+      [data.secondWeightAtLabel, data.secondWeightAt],
       ['Peso 1', data.firstWeight],
-      ['Peso 2', data.secondWeight],
+      [data.secondWeightLabel, data.secondWeight],
       ['Peso Neto', data.netWeight],
+      ['Método', data.netWeightMethod],
     ],
     [
       ['Tipo de vehículo', data.vehicleType],

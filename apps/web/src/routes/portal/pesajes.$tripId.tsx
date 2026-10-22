@@ -1,6 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { ClientPortalWeighing, ClientPortalWeighingService, DisposalTripStatus } from '@repo/shared';
+import {
+    NET_WEIGHT_METHOD_LABEL,
+    type ClientPortalWeighing,
+    type ClientPortalWeighingService,
+    type DisposalTripStatus,
+} from '@repo/shared';
 import { AlertCircle, ArrowRight, Info, SearchX } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { portalDateTime, portalWeight } from '../../lib/portal';
@@ -60,6 +65,7 @@ function PortalWeighingPage() {
     }
 
     const finalized = weighing.status === 'FINALIZADO';
+    const usesTare = weighing.netWeightMethod === 'ENTRADA_TARA';
 
     return (
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -97,17 +103,27 @@ function PortalWeighingPage() {
                     value={weighing.entryWeight !== null ? portalWeight(weighing.entryWeight) : EMPTY}
                 />
                 <Row
-                    label="Fecha peso 2"
+                    label={usesTare ? 'Fecha fin del pesaje' : 'Fecha peso 2'}
                     value={weighing.exitAt ? portalDateTime.format(new Date(weighing.exitAt)) : PENDING}
                 />
-                <Row
-                    label="Peso 2"
-                    value={weighing.exitWeight !== null ? portalWeight(weighing.exitWeight) : PENDING}
-                />
+                {usesTare ? (
+                    <Row
+                        label="Tara del vehículo"
+                        value={weighing.tareWeight !== null ? portalWeight(weighing.tareWeight) : PENDING}
+                    />
+                ) : (
+                    <Row
+                        label="Peso 2"
+                        value={weighing.exitWeight !== null ? portalWeight(weighing.exitWeight) : PENDING}
+                    />
+                )}
                 <Row
                     label="Peso neto"
                     value={weighing.netWeight !== null ? portalWeight(weighing.netWeight) : PENDING}
                 />
+                {weighing.netWeightMethod && (
+                    <Row label="Método de cálculo" value={NET_WEIGHT_METHOD_LABEL[weighing.netWeightMethod]} />
+                )}
             </Section>
 
             {weighing.services.map((service, index) => (

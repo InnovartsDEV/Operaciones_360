@@ -9,6 +9,8 @@ import {
   normalizePlate,
   type CreateVehicle,
   type UpdateVehicle,
+  VEHICLE_TARE_REQUIRED_MESSAGE,
+  vehicleNeedsTare,
 } from '@repo/shared';
 import { isUniqueViolation } from '../../domain/unique-violation';
 import {
@@ -90,6 +92,16 @@ export class VehiclesService {
 
   async update(id: string, organizationId: string, dto: UpdateVehicle) {
     const current = await this.findOwned(id, organizationId);
+    if (
+      vehicleNeedsTare({
+        requiresExitWeighing:
+          dto.requiresExitWeighing ?? current.requiresExitWeighing,
+        tareWeight:
+          dto.tareWeight !== undefined ? dto.tareWeight : current.tareWeight,
+      })
+    ) {
+      throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
+    }
     if (dto.plate === undefined) {
       return this.vehicleRepository.update(id, dto);
     }

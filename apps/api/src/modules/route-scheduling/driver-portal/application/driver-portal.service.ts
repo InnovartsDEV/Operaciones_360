@@ -147,6 +147,7 @@ const DISPOSAL_TRIP_SELECT = {
   entryAt: true,
   exitAt: true,
   unloadedAt: true,
+  netWeightMethod: true,
   vehicleId: true,
   entries: { select: { disposalSiteId: true, wasteTypeId: true } },
 } as const;
@@ -158,6 +159,7 @@ type DisposalTripRow = {
   entryAt: Date | null;
   exitAt: Date | null;
   unloadedAt: Date | null;
+  netWeightMethod: 'ENTRADA_SALIDA' | 'ENTRADA_TARA' | null;
   vehicleId: string;
   entries: { disposalSiteId: string | null; wasteTypeId: string }[];
 };
@@ -170,6 +172,7 @@ function toDriverDisposalTrip(row: DisposalTripRow): DriverDisposalTrip {
     entryAt: row.entryAt ? row.entryAt.toISOString() : null,
     exitAt: row.exitAt ? row.exitAt.toISOString() : null,
     unloadedAt: row.unloadedAt ? row.unloadedAt.toISOString() : null,
+    requiresExitWeighing: row.netWeightMethod !== 'ENTRADA_TARA',
   };
 }
 
@@ -1231,17 +1234,12 @@ export class DriverPortalService {
         driver.organizationId,
         parsed.data.discharges.map((d) => d.measurementUnitId),
       );
-      const vehicle = await this.prisma.vehicle.findUnique({
-        where: { id: service.vehicleId },
-        select: { requiresWeighing: true },
-      });
-      const vehicleRequiresWeighing = vehicle?.requiresWeighing ?? true;
       const updated = await this.scheduledServiceRepository.completeWithResult({
         id: service.id,
         organizationId: driver.organizationId,
         driverId: driver.id,
         userId,
-        status: vehicleRequiresWeighing ? 'PENDIENTE_INGRESO' : 'EJECUTADO',
+        status: 'PENDIENTE_INGRESO',
         completedAt: new Date(),
         manifestNumber: parsed.data.manifestNumber,
         photos: files.map((file) => ({
@@ -1253,12 +1251,10 @@ export class DriverPortalService {
       if (!updated) {
         throw new BadRequestException('El servicio ya no está en recolección.');
       }
-      if (vehicleRequiresWeighing) {
-        await this.disposalTrips?.ensureOpenTripSafely(
-          driver.organizationId,
-          service.vehicleId,
-        );
-      }
+      await this.disposalTrips?.ensureOpenTripSafely(
+        driver.organizationId,
+        service.vehicleId,
+      );
     } catch (error) {
       await Promise.all(
         files

@@ -10,9 +10,12 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
+  DISPOSAL_ENTRY_BELOW_TARE_MESSAGE,
+  DISPOSAL_EXIT_NOT_REQUIRED_MESSAGE,
   DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE,
   DISPOSAL_UNLOAD_PENDING_MESSAGE,
   HAZARDOUS_MANIFEST_MESSAGE,
+  VEHICLE_TARE_MISSING_MESSAGE,
   type DisposalUnloadSource,
   type CodeNameRef,
   normalizePlate,
@@ -87,7 +90,8 @@ function toWeighingVehicle(vehicle: WeighingVehicleRecord): WeighingVehicle {
     id: vehicle.id,
     plate: vehicle.plate,
     name: vehicle.name,
-    requiresWeighing: vehicle.requiresWeighing,
+    requiresExitWeighing: vehicle.requiresExitWeighing,
+    tareWeight: vehicle.tareWeight,
   };
 }
 
@@ -125,6 +129,8 @@ export function toDisposalTripView(
     exitAt: trip.exitAt ? trip.exitAt.toISOString() : null,
     exitByMemberId: trip.exitByMemberId,
     netWeight: trip.netWeight,
+    tareWeight: trip.tareWeight,
+    netWeightMethod: trip.netWeightMethod,
     unloadedAt: trip.unloadedAt ? trip.unloadedAt.toISOString() : null,
     unloadedSource: trip.unloadedSource,
     observations: trip.observations,
@@ -329,6 +335,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       entryWeight: trip.entryWeight,
       exitWeight: trip.exitWeight,
       netWeight: trip.netWeight,
+      tareWeight: trip.tareWeight,
+      netWeightMethod: trip.netWeightMethod,
       entryAt: trip.entryAt ? trip.entryAt.toISOString() : null,
       exitAt: trip.exitAt ? trip.exitAt.toISOString() : null,
       servedRequestsCount: trip.servedRequestsCount,
@@ -434,6 +442,21 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         'El ingreso de este viaje ya fue registrado.',
       );
     }
+    const vehicle = await this.disposalTrips.findVehicle(
+      organizationId,
+      trip.vehicleId,
+    );
+    if (!vehicle) throw new NotFoundException('Vehículo no encontrado.');
+    const usesTare = !vehicle.requiresExitWeighing;
+    if (usesTare && (vehicle.tareWeight === null || vehicle.tareWeight <= 0)) {
+      throw new ConflictException(VEHICLE_TARE_MISSING_MESSAGE);
+    }
+    const tareWeight = usesTare ? vehicle.tareWeight : null;
+    const netWeight =
+      tareWeight !== null ? computeNetWeight(input.weight, tareWeight) : null;
+    if (netWeight !== null && netWeight < 0) {
+      throw new BadRequestException(DISPOSAL_ENTRY_BELOW_TARE_MESSAGE);
+    }
     const scale = await this.resolveScale(
       organizationId,
       input.scaleId,
@@ -492,6 +515,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         observations: input.observations ?? null,
         servedRequestsCount: services.length,
         entries,
+        tareWeight,
+        netWeight,
+        netWeightMethod: usesTare ? 'ENTRADA_TARA' : 'ENTRADA_SALIDA',
       });
     } catch (error) {
       if (error instanceof DisposalTripConflictError) {
@@ -514,6 +540,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           plate: trip.plate,
           scaleId: scale.id,
           entryWeight: input.weight,
+          netWeightMethod: usesTare ? 'ENTRADA_TARA' : 'ENTRADA_SALIDA',
+          ...(usesTare ? { tareWeight, netWeight } : {}),
           serviceIds,
           servedRequestsCount: services.length,
           manifests: entries.map((entry) => entry.manifestNumber),
@@ -537,6 +565,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     actorUserId: string,
   ): Promise<DisposalTripView> {
     const trip = await this.findTrip(organizationId, tripId);
+    if (trip.netWeightMethod === 'ENTRADA_TARA') {
+      throw new ConflictException(DISPOSAL_EXIT_NOT_REQUIRED_MESSAGE);
+    }
     if (trip.status !== 'EN_PLANTA' || trip.entryWeight === null) {
       throw new ConflictException(
         'Solo se puede registrar la salida de un viaje que está en planta.',
@@ -657,6 +688,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       throw new ConflictException(DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE);
     }
     const unloadedAt = new Date();
+    const finalize = trip.netWeightMethod === 'ENTRADA_TARA';
     const updated = await this.disposalTrips.confirmUnload({
       tripId: trip.id,
       organizationId: trip.organizationId,
@@ -666,6 +698,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       memberId: input.memberId,
       lat: input.lat,
       lng: input.lng,
+      finalize,
     });
     if (!updated) {
       throw new ConflictException(DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE);
@@ -690,6 +723,27 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         },
       },
     });
+    if (finalize) {
+      await this.auditLogService.record({
+        action: 'disposalTrip.finalizedByUnload',
+        entityType: 'DisposalTrip',
+        entityId: trip.id,
+        organizationId: trip.organizationId,
+        actorUserId: input.actorUserId,
+        requestId: null,
+        ipAddress: null,
+        userAgent: null,
+        metadata: {
+          body: {
+            plate: trip.plate,
+            entryWeight: trip.entryWeight,
+            tareWeight: trip.tareWeight,
+            netWeight: trip.netWeight,
+            netWeightMethod: trip.netWeightMethod,
+          },
+        },
+      });
+    }
     return updated;
   }
 

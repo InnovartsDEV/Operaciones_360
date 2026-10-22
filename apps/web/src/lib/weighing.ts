@@ -1,11 +1,13 @@
 import { queryOptions } from '@tanstack/react-query';
-import type {
-    DisposalTrip,
-    DisposalTripStatus,
-    OrganizationWeighingSettings,
-    ScaleReading,
-    UpdateOrganizationWeighing,
-    WeighingTripDetail,
+import {
+    NET_WEIGHT_METHOD_LABEL,
+    type DisposalTrip,
+    type DisposalTripStatus,
+    type NetWeightMethod,
+    type OrganizationWeighingSettings,
+    type ScaleReading,
+    type UpdateOrganizationWeighing,
+    type WeighingTripDetail,
 } from '@repo/shared';
 import { apiClient, ApiError, OFFLINE_MESSAGE } from './api-client';
 import { translateApiMessage } from './i18n-errors';
@@ -91,6 +93,14 @@ export const DISPOSAL_TRIP_STATUS_LABEL: Record<DisposalTripStatus, string> = {
 };
 
 const weightFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
+export function tripUsesTare(trip: { netWeightMethod: NetWeightMethod | null }): boolean {
+    return trip.netWeightMethod === 'ENTRADA_TARA';
+}
+
+export function formatNetWeightMethod(method: NetWeightMethod | null): string {
+    return method ? NET_WEIGHT_METHOD_LABEL[method] : '—';
+}
 
 export function formatWeightKg(value: number | null | undefined): string {
     if (value === null || value === undefined) return '—';

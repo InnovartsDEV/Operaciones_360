@@ -10,10 +10,13 @@ export interface TicketData {
   generator: string;
   plate: string;
   firstWeightAt: string;
+  secondWeightAtLabel: string;
   secondWeightAt: string;
   firstWeight: string;
+  secondWeightLabel: string;
   secondWeight: string;
   netWeight: string;
+  netWeightMethod: string;
   vehicleType: string;
   capacity: string;
   driver: string;

@@ -34,6 +34,8 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'peso_entrada', width: 16, numeric: true },
   { key: 'peso_salida', width: 16, numeric: true },
   { key: 'peso_neto', width: 16, numeric: true },
+  { key: 'tara', width: 16, numeric: true },
+  { key: 'metodo_calculo', width: 26 },
   { key: 'observaciones', width: 40 },
   { key: 'consecutivo_manual', width: 20, integer: true },
 ];

@@ -1,3 +1,4 @@
+import type { NetWeightMethod } from '@repo/shared';
 import type { DisposalTripStatus, DisposalUnloadSource } from '@repo/shared';
 
 export type { DisposalTripStatus, DisposalUnloadSource };
@@ -37,6 +38,8 @@ export interface DisposalTrip {
   exitAt: Date | null;
   exitByMemberId: string | null;
   netWeight: number | null;
+  tareWeight: number | null;
+  netWeightMethod: NetWeightMethod | null;
   unloadedAt: Date | null;
   unloadedSource: DisposalUnloadSource | null;
   unloadedByDriverId: string | null;

@@ -141,7 +141,8 @@ export class PlateLookupService {
       capacity: capacity
         ? { value: capacity.value, unit: capacity.unit }
         : null,
-      requiresWeighing: record.requiresWeighing,
+      requiresExitWeighing: record.requiresExitWeighing,
+      tareWeight: record.tareWeight,
       isActive: record.isActive,
       assignedDrivers: Object.values(driverNames),
     };
@@ -182,6 +183,7 @@ export class PlateLookupService {
       driverName,
       unloadedAt: trip.unloadedAt ? trip.unloadedAt.toISOString() : null,
       unloadedSource: trip.unloadedSource,
+      netWeightMethod: trip.netWeightMethod,
     };
   }
 
@@ -191,9 +193,10 @@ export class PlateLookupService {
       serviceDate: toIsoDate(trip.serviceDate),
       tripNumber: trip.tripNumber,
       ticketNumber: trip.ticketNumber,
-      tare: trip.exitWeight,
+      tare: trip.exitWeight ?? trip.tareWeight,
       entryWeight: trip.entryWeight,
       netWeight: trip.netWeight,
+      netWeightMethod: trip.netWeightMethod,
       exitAt: trip.exitAt ? trip.exitAt.toISOString() : null,
     };
   }
@@ -270,6 +273,8 @@ export class PlateLookupService {
       entryWeight: view.entryWeight,
       exitWeight: view.exitWeight,
       netWeight: view.netWeight,
+      tareWeight: view.tareWeight,
+      netWeightMethod: view.netWeightMethod,
       exitAt: view.exitAt,
       entries: view.entries.map((entry) => ({
         clientName: entry.clientName,

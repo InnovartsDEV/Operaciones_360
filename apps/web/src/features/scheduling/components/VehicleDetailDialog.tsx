@@ -1,4 +1,4 @@
-import type { Vehicle } from '@repo/shared';
+import { vehicleNeedsTare, type Vehicle } from '@repo/shared';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import type { ApiError } from '@/lib/api-client';
 import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '@/lib/vehicle-documents';
@@ -35,6 +35,8 @@ export function VehicleDetailDialog({
                         <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
                             {vehicle.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
+                        {!vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
+                        {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
                     </DialogTitle>
                     <DialogDescription>
                         {[vehicle.name, vehicleTypeName !== '—' ? vehicleTypeName : null].filter(Boolean).join(' · ') ||

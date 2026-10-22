@@ -44,6 +44,8 @@ function makeTrip(overrides: Partial<DisposalTrip> = {}): DisposalTrip {
     exitAt: EXIT_AT,
     exitByMemberId: null,
     netWeight: 18129.5,
+    tareWeight: null,
+    netWeightMethod: 'ENTRADA_SALIDA',
     unloadedAt: null,
     unloadedSource: null,
     unloadedByDriverId: null,
@@ -115,7 +117,7 @@ function makeService(trips: DisposalTrip[]) {
 const QUERY = { from: '2026-08-24', to: '2026-08-26' };
 
 describe('DisposalTripExportService', () => {
-  it('maps and formats one entry into the 21 export fields', async () => {
+  it('maps and formats one entry into the 23 export fields', async () => {
     const { service } = makeService([makeTrip()]);
 
     const rows = await service.buildRows(ORG, QUERY);
@@ -141,11 +143,13 @@ describe('DisposalTripExportService', () => {
         peso_entrada: 29100,
         peso_salida: 10970.5,
         peso_neto: 18129.5,
+        tara: null,
+        metodo_calculo: 'Entrada − salida',
         observaciones: 'Sin novedad',
         consecutivo_manual: 41,
       },
     ]);
-    expect(Object.keys(rows[0])).toHaveLength(21);
+    expect(Object.keys(rows[0])).toHaveLength(23);
   });
 
   it('leaves the manual consecutive null when the entry has no discharge', async () => {

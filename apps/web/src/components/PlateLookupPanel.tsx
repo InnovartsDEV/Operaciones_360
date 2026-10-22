@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
     normalizePlate,
+    vehicleNeedsTare,
     type PlateHistoryItem,
     type PlateLookupResult,
     type PlatePendingService,
@@ -11,7 +12,7 @@ import {
 import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, PackageCheck, Search } from 'lucide-react';
 import { apiClient } from '../lib/api-client';
 import { formatDateOnly } from '../lib/date-only';
-import { formatWeighingTime, formatWeightKg, weighingKeys } from '../lib/weighing';
+import { formatWeighingTime, formatWeightKg, tripUsesTare, weighingKeys } from '../lib/weighing';
 import { DisposalTripStatusBadge, UnloadPendingBadge } from './disposal-trip-status-badge';
 import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
 import { Alert, AlertDescription } from './ui/alert';
@@ -176,8 +177,11 @@ function HistoryRows({ items }: { items: PlateHistoryItem[] }) {
                             <span className="text-muted-foreground">Tiquete {item.ticketNumber}</span>
                         )}
                         <span className="tabular-nums text-muted-foreground">
-                            Lleno {formatWeightKg(item.entryWeight)} · Tara {formatWeightKg(item.exitWeight)} · Neto{' '}
-                            {formatWeightKg(item.netWeight)}
+                            Lleno {formatWeightKg(item.entryWeight)} ·{' '}
+                            {tripUsesTare(item)
+                                ? `Tara vehículo ${formatWeightKg(item.tareWeight)}`
+                                : `Vacío ${formatWeightKg(item.exitWeight)}`}{' '}
+                            · Neto {formatWeightKg(item.netWeight)}
                         </span>
                     </div>
                     {item.entries.length > 0 && (
@@ -229,7 +233,8 @@ function LookupResult({
     const selected = pendingServices.find((service) => service.id === effectiveId) ?? null;
 
     const showEntry = vehicle.isActive && canEnter && openTrip?.status === 'PENDIENTE_INGRESO';
-    const showExit = vehicle.isActive && canExit && openTrip?.status === 'EN_PLANTA';
+    const showExit =
+        vehicle.isActive && canExit && openTrip?.status === 'EN_PLANTA' && !tripUsesTare(openTrip);
 
     return (
         <div className="flex flex-col gap-5">
@@ -237,7 +242,8 @@ function LookupResult({
                 <p className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-lg font-semibold">{vehicle.plate}</span>
                     {vehicle.name && <span className="text-sm text-muted-foreground">{vehicle.name}</span>}
-                    {!vehicle.requiresWeighing && <Badge variant="outline">No requiere pesaje</Badge>}
+                    {!vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
+                    {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
                     {openTrip && <DisposalTripStatusBadge status={openTrip.status} />}
                     {openTrip && <UnloadPendingBadge status={openTrip.status} unloadedAt={openTrip.unloadedAt} />}
                 </p>
@@ -266,9 +272,17 @@ function LookupResult({
 
             <section className="grid gap-1 text-sm">
                 <h3 className="font-medium">Tara y último pesaje</h3>
+                <p className="tabular-nums">
+                    Tara configurada:{' '}
+                    {vehicle.tareWeight !== null ? formatWeightKg(vehicle.tareWeight) : 'Sin tara'}
+                    {vehicle.requiresExitWeighing ? ' · requiere pesaje de salida' : ' · neto = entrada − tara'}
+                </p>
                 {lastWeighing ? (
                     <p className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
-                        <span>Tara: {formatWeightKg(lastWeighing.tare)}</span>
+                        <span>
+                            {lastWeighing.netWeightMethod === 'ENTRADA_TARA' ? 'Tara usada' : 'Vacío'}:{' '}
+                            {formatWeightKg(lastWeighing.tare)}
+                        </span>
                         <span>Lleno: {formatWeightKg(lastWeighing.entryWeight)}</span>
                         <span>Neto: {formatWeightKg(lastWeighing.netWeight)}</span>
                         <span className="text-muted-foreground">

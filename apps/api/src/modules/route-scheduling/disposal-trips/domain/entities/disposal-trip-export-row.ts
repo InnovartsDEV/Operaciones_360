@@ -18,6 +18,8 @@ export interface DisposalTripExportRow {
   peso_entrada: number | null;
   peso_salida: number | null;
   peso_neto: number | null;
+  tara: number | null;
+  metodo_calculo: string;
   observaciones: string;
   consecutivo_manual: number | null;
 }

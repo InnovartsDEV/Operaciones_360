@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { CodeNameRef, DisposalTripTicketStage } from '@repo/shared';
+import {
+  NET_WEIGHT_METHOD_LABEL,
+  type CodeNameRef,
+  type DisposalTripTicketStage,
+} from '@repo/shared';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
@@ -79,7 +83,11 @@ export class DisposalTripTicketService {
 
   private assertStage(trip: DisposalTrip, stage: DisposalTripTicketStage) {
     if (stage === 'exit') {
-      if (trip.status !== 'FINALIZADO' || trip.exitWeight === null) {
+      const usesTare = trip.netWeightMethod === 'ENTRADA_TARA';
+      if (
+        trip.status !== 'FINALIZADO' ||
+        (!usesTare && trip.exitWeight === null)
+      ) {
         throw new ConflictException(
           'El tiquete de salida solo está disponible cuando el viaje está finalizado.',
         );
@@ -159,12 +167,20 @@ export class DisposalTripTicketService {
     const tripClients = trip.entries.map((entry) =>
       entry.clientId ? clients[entry.clientId] : undefined,
     );
+    const usesTare = trip.netWeightMethod === 'ENTRADA_TARA';
     const isExit =
-      stage === 'exit' && trip.exitWeight !== null && trip.entryWeight !== null;
+      stage === 'exit' &&
+      trip.entryWeight !== null &&
+      (usesTare ? trip.tareWeight !== null : trip.exitWeight !== null);
     const netWeight = isExit
       ? (trip.netWeight ??
-        computeNetWeight(trip.entryWeight as number, trip.exitWeight as number))
+        computeNetWeight(
+          trip.entryWeight as number,
+          (usesTare ? trip.tareWeight : trip.exitWeight) as number,
+        ))
       : null;
+    const secondWeight = usesTare ? trip.tareWeight : trip.exitWeight;
+    const secondWeightAt = usesTare ? trip.unloadedAt : trip.exitAt;
 
     return {
       stage,
@@ -179,14 +195,18 @@ export class DisposalTripTicketService {
       generator: joinDistinct(trip.entries.map((entry) => entry.generatorName)),
       plate: trip.plate,
       firstWeightAt: formatTicketDateTime(trip.entryAt),
+      secondWeightAtLabel: usesTare ? 'Fecha descarga' : 'Fecha Peso 2',
       secondWeightAt: isExit
-        ? formatTicketDateTime(trip.exitAt)
+        ? formatTicketDateTime(secondWeightAt)
         : TICKET_EMPTY_VALUE,
       firstWeight: formatTicketWeight(trip.entryWeight),
+      secondWeightLabel: usesTare ? 'Tara vehículo' : 'Peso 2',
       secondWeight: isExit
-        ? formatTicketWeight(trip.exitWeight)
+        ? formatTicketWeight(secondWeight)
         : TICKET_EMPTY_VALUE,
       netWeight: formatTicketWeight(netWeight),
+      netWeightMethod:
+        NET_WEIGHT_METHOD_LABEL[trip.netWeightMethod ?? 'ENTRADA_SALIDA'],
       vehicleType: vehicle?.vehicleTypeId
         ? (parameterNames[vehicle.vehicleTypeId] ?? TICKET_EMPTY_VALUE)
         : TICKET_EMPTY_VALUE,

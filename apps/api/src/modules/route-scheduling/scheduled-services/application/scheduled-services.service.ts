@@ -847,15 +847,9 @@ export class ScheduledServicesService {
       status === 'EJECUTADO' &&
       DRIVER_OPERATED_STATUSES.includes(service.status)
     ) {
-      const vehicle = await this.vehiclesService.findOne(
-        service.vehicleId,
-        organizationId,
+      throw new ConflictException(
+        'El servicio se completa cuando el vehículo ingresa a báscula.',
       );
-      if (vehicle.requiresWeighing) {
-        throw new ConflictException(
-          'Este vehículo debe pasar por báscula; el servicio se completa cuando el conductor registra la recolección y el vehículo ingresa a báscula.',
-        );
-      }
     }
     const completedAt =
       status === 'EJECUTADO' ? (service.completedAt ?? new Date()) : null;

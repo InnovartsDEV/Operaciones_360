@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { FixedRoute, Vehicle } from '@repo/shared';
+import { vehicleNeedsTare, type FixedRoute, type Vehicle } from '@repo/shared';
 import { FileText, Gauge, IdCard, Pencil, Trash2, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { summarizeVehicleDocuments, VEHICLE_DOCUMENT_STATUS_CLASS } from '../../../lib/vehicle-documents';
@@ -83,6 +83,8 @@ function VehicleCardComponent({
                         {docSummary.label}
                     </button>
                 </Badge>
+                {!vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
+                {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
             </div>
 
             <div className="flex flex-col gap-1">

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { ApiError } from '../../lib/api-client';
-import { confirmTripUnload, weighingKeys } from '../../lib/weighing';
+import { confirmTripUnload, formatWeightKg, weighingKeys } from '../../lib/weighing';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -25,7 +25,10 @@ export function WeighingUnloadConfirmDialog({
         mutationFn: (tripId: string) => confirmTripUnload(tripId),
         onSuccess: async (updated) => {
             toast.success(`Descarga del vehículo ${updated.plate} confirmada.`, {
-                description: 'Ya puedes registrar el pesaje vacío.',
+                description:
+                    updated.netWeightMethod === 'ENTRADA_TARA'
+                        ? `Pesaje finalizado con la tara del vehículo — peso neto ${formatWeightKg(updated.netWeight)}.`
+                        : 'Ya puedes registrar el pesaje vacío.',
             });
             await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
             onDone();

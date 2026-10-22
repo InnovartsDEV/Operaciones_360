@@ -47,9 +47,16 @@ function detail(disposal: ActiveDisposal) {
     if (disposal.status === 'EN_PLANTA') {
         const entry = disposal.trip?.entryAt ? ` a las ${formatTime(disposal.trip.entryAt)}` : '';
         if (disposal.trip?.unloadedAt) return `Ingreso a báscula registrado${entry}.`;
+        if (disposal.trip && !disposal.trip.requiresExitWeighing) {
+            return `Ingreso a báscula registrado${entry}. Descarga y confirma la descarga; este vehículo no requiere pesaje de salida.`;
+        }
         return `Ingreso a báscula registrado${entry}. Descarga y pasa por la báscula de salida.`;
     }
     if (disposal.status === 'FINALIZADO') {
+        if (disposal.trip && !disposal.trip.requiresExitWeighing) {
+            const unload = disposal.trip.unloadedAt ? ` a las ${formatTime(disposal.trip.unloadedAt)}` : '';
+            return `Descarga confirmada${unload}. Tus servicios de hoy quedaron completados.`;
+        }
         const exit = disposal.trip?.exitAt ? ` a las ${formatTime(disposal.trip.exitAt)}` : '';
         return `Salida de báscula registrada${exit}. Tus servicios de hoy quedaron completados.`;
     }
@@ -112,7 +119,16 @@ function DisposalCellList({ cells }: { cells: DriverDisposalCell[] }) {
     );
 }
 
-function UnloadConfirmation({ tripId, unloadedAt }: { tripId: string; unloadedAt: string | null }) {
+function UnloadConfirmation({
+    tripId,
+    unloadedAt,
+    requiresExitWeighing,
+}: {
+    tripId: string;
+    unloadedAt: string | null;
+    requiresExitWeighing: boolean;
+}) {
+    const nextStep = requiresExitWeighing ? 'Pasa por la báscula de salida.' : 'Este vehículo no requiere pesaje de salida.';
     const [confirming, setConfirming] = useState(false);
     const confirm = useConfirmDriverUnload();
 
@@ -120,7 +136,7 @@ function UnloadConfirmation({ tripId, unloadedAt }: { tripId: string; unloadedAt
         return (
             <p className="flex items-start gap-2 rounded-lg border border-green-300 bg-green-50 px-3 py-2.5 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/60 dark:text-green-300">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                Descarga confirmada a las {formatTime(unloadedAt)}. Pasa por la báscula de salida.
+                Descarga confirmada a las {formatTime(unloadedAt)}. {nextStep}
             </p>
         );
     }
@@ -145,8 +161,10 @@ function UnloadConfirmation({ tripId, unloadedAt }: { tripId: string; unloadedAt
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Confirmas la descarga?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            ¿Ya descargaste todo el residuo en las celdas indicadas? Después de confirmar, pasa por la
-                            báscula de salida.
+                            ¿Ya descargaste todo el residuo en las celdas indicadas?{' '}
+                            {requiresExitWeighing
+                                ? 'Después de confirmar, pasa por la báscula de salida.'
+                                : 'Con la confirmación se cierra el pesaje de este viaje.'}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -208,7 +226,11 @@ export function DriverDisposalBanner({ disposal }: { disposal: ActiveDisposal })
             )}
 
             {disposal.status === 'EN_PLANTA' && disposal.trip && (
-                <UnloadConfirmation tripId={disposal.trip.id} unloadedAt={disposal.trip.unloadedAt} />
+                <UnloadConfirmation
+                    tripId={disposal.trip.id}
+                    unloadedAt={disposal.trip.unloadedAt}
+                    requiresExitWeighing={disposal.trip.requiresExitWeighing}
+                />
             )}
 
             {going && disposal.sites.length > 0 && (

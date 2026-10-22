@@ -98,6 +98,9 @@ export class ClientTripSummaryService {
       exitAt: isFinalized ? (trip.exitAt?.toISOString() ?? null) : null,
       exitWeight: isFinalized ? trip.exitWeight : null,
       netWeight: isFinalized ? trip.netWeight : null,
+      tareWeight: isFinalized ? trip.tareWeight : null,
+      netWeightMethod: trip.netWeightMethod,
+      unloadedAt: trip.unloadedAt?.toISOString() ?? null,
       sharedTrip: entries.length < trip.entries.length,
       services: entries.map((entry) => {
         const collection = evidenceByService.get(entry.scheduledServiceId);

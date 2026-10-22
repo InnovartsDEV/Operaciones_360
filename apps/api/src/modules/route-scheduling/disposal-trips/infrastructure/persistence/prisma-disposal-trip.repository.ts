@@ -89,6 +89,8 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
     exitAt: row.exitAt,
     exitByMemberId: row.exitByMemberId,
     netWeight: decimalToNumber(row.netWeight),
+    tareWeight: decimalToNumber(row.tareWeight),
+    netWeightMethod: row.netWeightMethod,
     unloadedAt: row.unloadedAt,
     unloadedSource: row.unloadedSource,
     unloadedByDriverId: row.unloadedByDriverId,
@@ -297,27 +299,36 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     vehicleId: string,
   ): Promise<WeighingVehicleRecord | null> {
     if (!isUuid(vehicleId)) return null;
-    return this.prisma.vehicle.findFirst({
+    const row = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, organizationId, deletedAt: null },
-      select: { id: true, plate: true, name: true, requiresWeighing: true },
+      select: {
+        id: true,
+        plate: true,
+        name: true,
+        requiresExitWeighing: true,
+        tareWeight: true,
+      },
     });
+    return row ? { ...row, tareWeight: decimalToNumber(row.tareWeight) } : null;
   }
 
   async findVehicleByPlate(
     organizationId: string,
     plate: string,
   ): Promise<PlateVehicleRecord | null> {
-    return this.prisma.vehicle.findFirst({
+    const row = await this.prisma.vehicle.findFirst({
       where: { organizationId, plate, deletedAt: null },
       select: {
         id: true,
         plate: true,
         name: true,
-        requiresWeighing: true,
+        requiresExitWeighing: true,
+        tareWeight: true,
         isActive: true,
         vehicleTypeId: true,
       },
     });
+    return row ? { ...row, tareWeight: decimalToNumber(row.tareWeight) } : null;
   }
 
   async findAssignedDriverIds(
@@ -633,6 +644,9 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             entryByMemberId: input.memberId,
             observations: input.observations,
             servedRequestsCount: input.servedRequestsCount,
+            tareWeight: input.tareWeight,
+            netWeight: input.netWeight,
+            netWeightMethod: input.netWeightMethod,
           },
         });
         if (trip.count === 0) {
@@ -731,6 +745,9 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         unloadedByMemberId: input.memberId,
         unloadLat: input.lat,
         unloadLng: input.lng,
+        ...(input.finalize
+          ? { status: 'FINALIZADO' as const, exitAt: input.unloadedAt }
+          : {}),
       },
     });
     if (updated.count === 0) return null;

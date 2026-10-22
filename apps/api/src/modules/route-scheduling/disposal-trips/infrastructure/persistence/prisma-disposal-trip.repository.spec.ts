@@ -30,6 +30,8 @@ function tripRow(overrides: Record<string, unknown> = {}) {
     exitAt: null,
     exitByMemberId: null,
     netWeight: null,
+    tareWeight: null,
+    netWeightMethod: null,
     observations: null,
     servedRequestsCount: 0,
     dateReviewNeeded: false,
@@ -123,6 +125,9 @@ const entryInput = {
   memberId: 'member-1',
   observations: null,
   servedRequestsCount: 2,
+  tareWeight: null,
+  netWeight: null,
+  netWeightMethod: 'ENTRADA_SALIDA' as const,
   entries: [
     {
       scheduledServiceId: 'ss-1',
@@ -222,7 +227,8 @@ describe('PrismaDisposalTripRepository', () => {
         id: UUID,
         plate: 'ABC123',
         name: null,
-        requiresWeighing: true,
+        requiresExitWeighing: true,
+        tareWeight: null,
       };
       vehicle.findFirst.mockResolvedValue(row);
 
