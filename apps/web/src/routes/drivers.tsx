@@ -193,7 +193,7 @@ function DriversPage() {
                 ...(can('driver', 'invitePortal') && driver.isActive
                     ? [
                           {
-                              label: driver.userId ? 'Restablecer acceso a la app' : 'Invitación a la app',
+                              label: driver.userId ? 'Restablecer acceso' : 'Invitación a la app',
                               icon: Mail,
                               disabled: !isOnline,
                               onSelect: () => setInviteTarget(driver),
