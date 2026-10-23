@@ -53,7 +53,7 @@ export class DriverPortalProvisioningService {
       );
     }
 
-    const email = driver.email.toLowerCase();
+    const email = this.requireEmail(driver.email);
     const resent = !!driver.userId;
     const userId =
       driver.userId ?? (await this.resolveDriverUser(driver.name, email));
@@ -97,7 +97,7 @@ export class DriverPortalProvisioningService {
       );
     }
 
-    const email = driver.email.toLowerCase();
+    const email = this.requireEmail(driver.email);
     const created = !driver.userId;
     const existingUserId =
       driver.userId ?? (await this.findExistingDriverUserId(email));
@@ -140,6 +140,15 @@ export class DriverPortalProvisioningService {
     }
 
     return { userId, created };
+  }
+
+  private requireEmail(email: string | null): string {
+    if (!email) {
+      throw new BadRequestException(
+        'El conductor no tiene correo. Regístralo antes de darle acceso a la app.',
+      );
+    }
+    return email.toLowerCase();
   }
 
   private async findExistingDriverUserId(

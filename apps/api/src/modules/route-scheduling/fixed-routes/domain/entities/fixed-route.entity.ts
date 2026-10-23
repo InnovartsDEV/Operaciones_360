@@ -7,7 +7,12 @@ export interface FixedRouteStop {
   address: string | null;
   order: number;
   createdAt: Date;
-  wasteTypes: { id: string; name: string }[];
+  wasteTypes: {
+    id: string;
+    name: string;
+    declaredQuantity?: number | null;
+    measurementUnitId?: string | null;
+  }[];
 }
 
 export interface FixedRouteCrewMember {
@@ -27,6 +32,9 @@ export interface FixedRoute {
   disposalSiteId: string | null;
   zoneId: string | null;
   name: string | null;
+  clientId?: string | null;
+  referenceWasteRequestId?: string | null;
+  pickupTime?: string | null;
   weekdays: string[];
   startDate: Date | null;
   endDate: Date | null;

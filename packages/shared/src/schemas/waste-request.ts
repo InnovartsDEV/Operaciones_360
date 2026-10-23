@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { WasteRequestStatus } from '../entities/waste-request';
 import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 import { getCitiesByDepartment } from '../const/colombia-divipola';
+import { clientDeliveryConfirmationSchema, wasteRequestDeliverySchema } from './client-fleet';
 
 export const wasteRequestChannelSchema = z.enum(['PORTAL', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
@@ -286,6 +287,7 @@ const wasteRequestFieldsSchema = z.object({
     contractType: wasteRequestContractTypeSchema.nullable().optional(),
     isWasteGenerator: z.boolean().default(false),
     wasteGeneratorName: z.string().max(200).nullable().optional(),
+    delivery: wasteRequestDeliverySchema.nullish(),
 });
 
 function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schema: T) {
@@ -350,6 +352,13 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 });
             }
         }
+        if (!data.requiresTransport && !data.delivery) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['delivery'],
+                message: 'Selecciona los vehículos de tu flota que llevarán los residuos a planta.',
+            });
+        }
         if (data.paymentTerms !== 'CONTADO' && !data.creditStudyAuthorized) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
@@ -413,6 +422,7 @@ export const clientRespondWasteRequestSchema = z
     .object({
         decision: z.enum(['ACEPTADA_CLIENTE', 'RECHAZADA_CLIENTE']),
         reason: z.string().trim().max(500).optional(),
+        delivery: clientDeliveryConfirmationSchema.optional(),
     })
     .refine((data) => data.decision !== 'RECHAZADA_CLIENTE' || !!data.reason?.trim(), {
         message: 'Debe indicar un motivo de rechazo.',

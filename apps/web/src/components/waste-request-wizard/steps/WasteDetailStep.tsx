@@ -44,6 +44,10 @@ import { formatAxleConfigurationLabel } from "../../../lib/axle-configurations";
 import type { StepProps, WasteRequestFormItem } from "../types";
 import type { PickupLocationGuess } from "../PickupLocationMap";
 import { WizardSection } from "../WizardSection";
+import {
+  DeliveryVehiclesSection,
+  type ClientFleetSource,
+} from "../DeliveryVehiclesSection";
 import { resolveItemDisposalSiteId } from "../apply-catalog-defaults";
 import { RowActions, type RowAction } from "../../row-actions";
 import { WasteTypeSelect } from "../../WasteTypeSelect";
@@ -103,7 +107,9 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   showPricing = true,
   wasteTypePortalOrgId,
   catalogSource,
+  fleet,
 }: StepProps & {
+  fleet?: ClientFleetSource;
   tariffs: SelectableTarifaResiduo[];
   vehicleTariffs: SelectableTarifaVehiculo[];
   catalogsByWasteType: Record<string, WasteTypeCatalog>;
@@ -584,6 +590,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
               setForm({
                 ...form,
                 requiresTransport: checked === true,
+                delivery: checked === true ? null : form.delivery,
                 tarifaVehiculoId: checked === true ? form.tarifaVehiculoId : null,
                 manualTrips: checked === true ? form.manualTrips : null,
                 pickupAddress: checked === true ? form.pickupAddress : null,
@@ -868,6 +875,10 @@ export const WasteDetailStep = memo(function WasteDetailStep({
           />
         </div>
       </WizardSection>
+
+      {!form.requiresTransport && fleet && (
+        <DeliveryVehiclesSection form={form} setForm={setForm} fleet={fleet} />
+      )}
 
       <Dialog
         open={editor !== null}

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     vehicleNeedsTare,
     type Driver,
+    type FleetOwnerFilter,
     type FixedRoute,
     type Vehicle,
     type VehicleAssignment,
@@ -36,6 +37,7 @@ import {
     sortVehicles,
     type VehicleSortKey,
 } from '../lib/vehicle-cards';
+import { ClientFleetBadge, FleetOwnerSelect } from '../components/client-fleet/FleetOwnerSelect';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -74,13 +76,14 @@ function VehiclesPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
+    const [owner, setOwner] = useState<FleetOwnerFilter>('bioger');
     const {
         data: vehicles,
         isPending,
         error: listError,
     } = useQuery({
-        queryKey: schedulingKeys.vehicles(),
-        queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
+        queryKey: schedulingKeys.vehiclesByOwner(owner),
+        queryFn: () => apiClient.get<Vehicle[]>(`/api/vehicles?owner=${owner}`),
     });
 
     const { data: fixedRoutes } = useQuery({
@@ -273,7 +276,19 @@ function VehiclesPage() {
         );
     };
 
-    const renderVehicleActions = (vehicle: Vehicle) => (
+    const renderVehicleActions = (vehicle: Vehicle) =>
+        vehicle.clientId ? (
+            <RowActions
+                label="Acciones del vehículo"
+                items={[
+                    {
+                        label: 'Detalle y documentos',
+                        icon: FileText,
+                        onSelect: () => setDetailVehicle(vehicle),
+                    },
+                ]}
+            />
+        ) : (
         <RowActions
             label="Acciones del vehículo"
             items={[
@@ -313,7 +328,7 @@ function VehiclesPage() {
                     : []),
             ]}
         />
-    );
+        );
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Vehículos' }]}>
@@ -321,6 +336,13 @@ function VehiclesPage() {
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-2xl font-semibold text-foreground">Vehículos</h1>
                     <div className="flex flex-wrap items-center gap-2">
+                        <FleetOwnerSelect
+                            value={owner}
+                            onChange={(next) => {
+                                setOwner(next);
+                                setPageIndex(0);
+                            }}
+                        />
                         <TabsList variant="line" className="hidden md:inline-flex">
                             <TabsTrigger value="table">Tabla</TabsTrigger>
                             <TabsTrigger value="cards">Tarjetas</TabsTrigger>
@@ -402,7 +424,13 @@ function VehiclesPage() {
                                     <RecordCard
                                         key={vehicle.id}
                                         title={<span className="font-mono">{vehicle.plate}</span>}
-                                        subtitle={vehicle.name ?? undefined}
+                                        subtitle={
+                                            vehicle.clientId ? (
+                                                <ClientFleetBadge clientName={vehicle.clientName} />
+                                            ) : (
+                                                (vehicle.name ?? undefined)
+                                            )
+                                        }
                                         badge={renderVehicleStatus(vehicle)}
                                         fields={[
                                             { label: 'Tipo', value: vehicleTypeLabel(vehicle) },
@@ -431,7 +459,13 @@ function VehiclesPage() {
                                             <MotionTableRow variants={rowFade} key={vehicle.id}>
                                                 <TableCell>{renderVehicleActions(vehicle)}</TableCell>
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
-                                                <TableCell>{vehicle.name ?? '—'}</TableCell>
+                                                <TableCell>
+                                                    {vehicle.clientId ? (
+                                                        <ClientFleetBadge clientName={vehicle.clientName} />
+                                                    ) : (
+                                                        (vehicle.name ?? '—')
+                                                    )}
+                                                </TableCell>
                                                 <TableCell>{vehicleTypeLabel(vehicle)}</TableCell>
                                                 <TableCell>{renderWeighingMode(vehicle)}</TableCell>
                                                 <TableCell>{renderDocumentsSummary(vehicle)}</TableCell>
@@ -458,8 +492,8 @@ function VehiclesPage() {
                                         routes={routesByVehicle.get(vehicle.id) ?? NO_ROUTES}
                                         typeName={vehicleTypeLabel(vehicle)}
                                         canToggleActive={canToggleActive}
-                                        canUpdate={canUpdate}
-                                        canDelete={canDelete}
+                                        canUpdate={canUpdate && !vehicle.clientId}
+                                        canDelete={canDelete && !vehicle.clientId}
                                         togglePending={togglingId === vehicle.id}
                                         onToggleActive={handleToggleActive}
                                         onDetail={openDetail}

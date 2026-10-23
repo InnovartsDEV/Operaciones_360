@@ -118,6 +118,18 @@ function mapWasteRequestToForm(wr: WasteRequest): WasteRequestWizardForm {
       disposalSiteId: i.disposalSiteId,
     })),
     requiresTransport: wr.requiresTransport,
+    delivery:
+      !wr.requiresTransport && (wr.deliveryVehicleIds ?? []).length > 0
+        ? {
+            vehicleIds: wr.deliveryVehicleIds,
+            principalVehicleId:
+              wr.deliveryPrincipalVehicleId &&
+              wr.deliveryVehicleIds.includes(wr.deliveryPrincipalVehicleId)
+                ? wr.deliveryPrincipalVehicleId
+                : wr.deliveryVehicleIds[0],
+            estimatedDate: wr.deliveryDate ? toISODate(wr.deliveryDate) : null,
+          }
+        : null,
     vehicleTypeId: wr.vehicleTypeId,
     axleConfigurationId: wr.axleConfigurationId,
     tarifaVehiculoId: wr.tarifaVehiculoId,
@@ -378,6 +390,10 @@ export function WasteRequestEditForm({
             vehicleTariffs={vehicleTariffsQuery.data ?? []}
             catalogsByWasteType={catalogsByWasteType}
             isCatalogLoading={catalogQueries.some((q) => q.isPending)}
+            fleet={{
+              basePath: `/api/clients/${wasteRequest.clientId}/fleet`,
+              catalogsPath: "/api/waste-requests/catalogs",
+            }}
             catalogSource={{
               subjectKey: documentNumber,
               load: loadWasteTypeCatalog,

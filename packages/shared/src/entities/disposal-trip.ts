@@ -161,6 +161,21 @@ export type PlateUpcomingService = {
     clientName: string | null;
 };
 
+export type PlateClientOwner = {
+    id: string;
+    name: string;
+};
+
+export type PlateClientDelivery = {
+    id: string;
+    serviceNumber: string | null;
+    label: string | null;
+    serviceDate: string;
+    pickupTime: string | null;
+    status: ScheduledServiceStatus;
+    overdue: boolean;
+};
+
 export type PlateLastWeighing = {
     tripId: string;
     serviceDate: string;
@@ -200,6 +215,8 @@ export type PlateLookupResult = {
     openTrip: PlateLookupOpenTrip | null;
     pendingServices: PlatePendingService[];
     upcomingServices: PlateUpcomingService[];
+    clientOwner: PlateClientOwner | null;
+    clientDeliveries: PlateClientDelivery[];
     lastWeighing: PlateLastWeighing | null;
     history: PlateHistoryItem[];
 };

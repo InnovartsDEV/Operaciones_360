@@ -232,7 +232,7 @@ function makeService(
         ),
   };
   const scheduledServices = {
-    findByVehicleAndDate: jest
+    findByVehicleForTrip: jest
       .fn()
       .mockResolvedValue(options.services ?? [makeScheduledService()]),
   };
@@ -377,7 +377,7 @@ describe('DisposalTripsService', () => {
       const created = await service.backfillOpenTrips();
 
       expect(created).toBe(1);
-      expect(scheduledServices.findByVehicleAndDate).toHaveBeenCalledWith(
+      expect(scheduledServices.findByVehicleForTrip).toHaveBeenCalledWith(
         ORG,
         'veh-1',
         previousDay,

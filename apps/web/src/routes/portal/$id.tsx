@@ -31,6 +31,7 @@ import {
     AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
 import { Skeleton } from '../../components/ui/skeleton';
+import { PortalAcceptDeliveryDialog } from '../../components/portal/PortalAcceptDeliveryDialog';
 
 type Catalogs = {
     measurementUnit: Parameter[];
@@ -156,7 +157,28 @@ function PortalDetailPage() {
         }`.trim(),
     }));
 
-    const pickupRows: LabeledRow[] = [
+    const principalVehicle = (wasteRequest.deliveryVehicles ?? []).find(
+        (vehicle) => vehicle.id === wasteRequest.deliveryPrincipalVehicleId,
+    );
+    const deliveryRows: LabeledRow[] = keepFilled([
+        {
+            label: 'Fecha de entrega',
+            value: wasteRequest.deliveryDate ? formatDateOnly(wasteRequest.deliveryDate) : null,
+        },
+        { label: 'Hora', value: wasteRequest.deliveryTime },
+        { label: 'Vehículo', value: principalVehicle?.plate ?? null },
+        { label: 'Conductor', value: wasteRequest.deliveryDriver?.name ?? null },
+        {
+            label: 'Vehículos elegidos',
+            value: (wasteRequest.deliveryVehicles ?? []).map((vehicle) => vehicle.plate).join(', ') || null,
+        },
+    ]);
+
+    const pickupRows: LabeledRow[] = !wasteRequest.requiresTransport
+        ? deliveryRows.length > 0
+            ? deliveryRows
+            : [{ label: 'Entrega', value: 'Se programará al aceptar la cotización.' }]
+        : [
         {
             label: 'Frecuencia',
             value: catalogName(catalogs?.pickupFrequency, wasteRequest.pickupFrequencyId) ?? '—',
@@ -268,7 +290,25 @@ function PortalDetailPage() {
     return (
         <>
             {isDesktop ? <PortalDetailDesktop {...viewProps} /> : <PortalDetailMobile {...viewProps} />}
-            <AlertDialog open={confirmingAccept} onOpenChange={setConfirmingAccept}>
+            {!wasteRequest.requiresTransport && (
+                <PortalAcceptDeliveryDialog
+                    key={confirmingAccept ? 'open' : 'closed'}
+                    open={confirmingAccept}
+                    onOpenChange={setConfirmingAccept}
+                    wasteRequest={wasteRequest}
+                    submitting={respond.isPending}
+                    onConfirm={(delivery) =>
+                        respond.mutate(
+                            { decision: 'ACEPTADA_CLIENTE', delivery },
+                            { onSuccess: () => setConfirmingAccept(false) },
+                        )
+                    }
+                />
+            )}
+            <AlertDialog
+                open={confirmingAccept && wasteRequest.requiresTransport}
+                onOpenChange={setConfirmingAccept}
+            >
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Aceptar la cotización?</AlertDialogTitle>

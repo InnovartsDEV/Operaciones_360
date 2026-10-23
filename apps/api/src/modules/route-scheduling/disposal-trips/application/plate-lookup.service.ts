@@ -1,6 +1,8 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   normalizePlate,
+  type PlateClientDelivery,
+  type PlateClientOwner,
   type PlateHistoryItem,
   type PlateLastWeighing,
   type PlateLookupOpenTrip,
@@ -27,6 +29,7 @@ import {
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
 import { bogotaToday } from '../../driver-portal/domain/driver-kpis';
+import { RouteScheduleService } from '../../fixed-routes/application/route-schedule.service';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
@@ -72,6 +75,7 @@ export class PlateLookupService {
     private readonly vehicleCapacity: VehicleCapacityPort,
     private readonly vehicles: VehiclesService,
     private readonly disposalTripsService: DisposalTripsService,
+    private readonly routeSchedule: RouteScheduleService,
   ) {}
 
   async lookup(
@@ -153,6 +157,13 @@ export class PlateLookupService {
       this.historyOf(organizationId, recent),
     ]);
 
+    const { clientOwner, clientDeliveries } = await this.clientFleetOf(
+      organizationId,
+      vehicleEntity.clientId,
+      record.id,
+      today,
+    );
+
     return {
       vehicle,
       openTrip: openTrip
@@ -165,8 +176,47 @@ export class PlateLookupService {
         : null,
       pendingServices,
       upcomingServices,
+      clientOwner,
+      clientDeliveries,
       lastWeighing: lastFinalized ? this.toLastWeighing(lastFinalized) : null,
       history,
+    };
+  }
+
+  private async clientFleetOf(
+    organizationId: string,
+    clientId: string | null,
+    vehicleId: string,
+    today: Date,
+  ): Promise<{
+    clientOwner: PlateClientOwner | null;
+    clientDeliveries: PlateClientDelivery[];
+  }> {
+    if (!clientId) return { clientOwner: null, clientDeliveries: [] };
+    await this.routeSchedule.materializeForDate(organizationId, today);
+    const [owners, due] = await Promise.all([
+      this.clientDirectory.findOrganizationClients(organizationId, [clientId]),
+      this.scheduledServices.findClientDeliveriesDue(
+        organizationId,
+        vehicleId,
+        today,
+      ),
+    ]);
+    const todayKey = toIsoDate(today);
+    return {
+      clientOwner: { id: clientId, name: owners[clientId]?.name ?? 'Cliente' },
+      clientDeliveries: due.map((service) => {
+        const serviceDate = toIsoDate(service.serviceDate);
+        return {
+          id: service.id,
+          serviceNumber: service.serviceNumber,
+          label: service.label,
+          serviceDate,
+          pickupTime: service.pickupTime,
+          status: service.status,
+          overdue: serviceDate < todayKey,
+        };
+      }),
     };
   }
 

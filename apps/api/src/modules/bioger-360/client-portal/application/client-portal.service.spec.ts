@@ -67,6 +67,7 @@ describe('ClientPortalService', () => {
         'ACEPTADA_CLIENTE',
         null,
         'user-1',
+        null,
       );
     });
 

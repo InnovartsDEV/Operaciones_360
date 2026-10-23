@@ -6,6 +6,7 @@ import {
   createWasteRequestDraftSchema,
   createWasteRequestSchema,
   generateQuoteSchema,
+  rescheduleClientDeliverySchema,
   scheduleWasteRequestSchema,
   updateWasteRequestSchema,
   updateWasteRequestStatusSchema,
@@ -43,6 +44,10 @@ export class AssignWasteRequestMemberDto extends createZodDto(
 ) {}
 
 export class GenerateQuoteDto extends createZodDto(generateQuoteSchema) {}
+
+export class RescheduleClientDeliveryDto extends createZodDto(
+  rescheduleClientDeliverySchema,
+) {}
 
 export class ScheduleWasteRequestDto extends createZodDto(
   scheduleWasteRequestSchema,

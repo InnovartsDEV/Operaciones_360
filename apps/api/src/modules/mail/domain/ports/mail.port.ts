@@ -109,6 +109,22 @@ export type WasteRequestClientAcceptanceAlertDetails = {
   organizationName: string;
 };
 
+export type ClientDeliveryScheduledAlertDetails = {
+  clientName: string;
+  referenceFolio: string;
+  kind: 'ADICIONAL' | 'RECURRENTE';
+  schedule: string;
+  pickupTime: string;
+  vehiclePlate: string;
+  driverName: string;
+  wastes: {
+    wasteTypeName: string;
+    quantity: number;
+    unitName: string | null;
+  }[];
+  organizationName: string;
+};
+
 export type UrgentServiceCrewAlertDetails = {
   serviceNumber: string | null;
   serviceDate: string;
@@ -212,6 +228,11 @@ export interface MailPort {
   sendWasteRequestClientAcceptanceAlert(
     to: string[],
     details: WasteRequestClientAcceptanceAlertDetails,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendClientDeliveryScheduledAlert(
+    to: string[],
+    details: ClientDeliveryScheduledAlertDetails,
     context?: MailJobContext,
   ): Promise<void | MailSendResult>;
   sendUrgentServiceCrewAlert(

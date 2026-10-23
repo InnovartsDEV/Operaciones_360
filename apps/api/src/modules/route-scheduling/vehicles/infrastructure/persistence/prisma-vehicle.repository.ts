@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
   CreateVehicle,
+  FleetOwnerFilter,
   UpdateVehicle,
   VehicleDocumentType,
 } from '@repo/shared';
@@ -40,6 +41,7 @@ function toVehicle(row: VehicleRow): Vehicle {
   return {
     id: row.id,
     organizationId: row.organizationId,
+    clientId: row.clientId,
     plate: row.plate,
     name: row.name,
     codigoRunt: row.codigoRunt,
@@ -101,9 +103,17 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
     });
   }
 
-  async findAll(organizationId: string): Promise<Vehicle[]> {
+  async findAll(
+    organizationId: string,
+    owner: FleetOwnerFilter = 'all',
+  ): Promise<Vehicle[]> {
     const rows = await this.prisma.vehicle.findMany({
-      where: { organizationId, deletedAt: null },
+      where: {
+        organizationId,
+        deletedAt: null,
+        ...(owner === 'bioger' ? { clientId: null } : {}),
+        ...(owner === 'clients' ? { clientId: { not: null } } : {}),
+      },
       orderBy: { createdAt: 'asc' },
       include: vehicleInclude,
     });

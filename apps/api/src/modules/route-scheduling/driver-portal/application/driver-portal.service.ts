@@ -188,7 +188,7 @@ type ActiveDriver = {
   id: string;
   organizationId: string;
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
 };
 
@@ -299,7 +299,7 @@ export class DriverPortalService {
       driver: {
         id: driver.id,
         name: driver.name,
-        email: driver.email,
+        email: driver.email ?? '',
         phone: driver.phone,
         role: 'Conductor',
       },

@@ -95,7 +95,7 @@ export function PortalDetailDesktop({
                         status={wasteRequest.status}
                         pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
                     />
-                    <WasteRequestOverdueBadge overdue={wasteRequest.overdue} />
+                    <WasteRequestOverdueBadge overdue={wasteRequest.overdue} requiresTransport={wasteRequest.requiresTransport} />
                 </div>
                 <p className="text-sm text-muted-foreground">
                     {wasteSummary(wasteRequest)} · Radicada el{' '}

@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail } from 'lucide-react';
+import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -15,6 +15,7 @@ import { TruncatedText } from '../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
 import { ClientAccountStatement } from '../components/ClientAccountStatement';
+import { ClientFleetDialogContent } from '../components/client-fleet/ClientFleetDialogContent';
 import { ColumnMultiFilterHeader } from '../components/column-multi-filter-header';
 import { RowActions } from '../components/row-actions';
 import { Button } from '../components/ui/button';
@@ -197,6 +198,7 @@ function ClientsPage() {
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
     const [tariffsTarget, setTariffsTarget] = useState<Client | null>(null);
+    const [fleetTarget, setFleetTarget] = useState<Client | null>(null);
     const [accountStatementTarget, setAccountStatementTarget] = useState<Client | null>(null);
     const [inviteTarget, setInviteTarget] = useState<Client | null>(null);
 
@@ -405,6 +407,11 @@ function ClientsPage() {
                                       },
                                   ]
                                 : []),
+                            {
+                                label: 'Flota',
+                                icon: Truck,
+                                onSelect: () => setFleetTarget(row.original),
+                            },
                             ...(can('client', 'update')
                                 ? [
                                       {
@@ -554,6 +561,12 @@ function ClientsPage() {
             <Dialog open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
                 <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden overflow-y-hidden p-0 sm:max-w-[90vw]">
                     {tariffsTarget && <ClientTariffsForm client={tariffsTarget} />}
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!fleetTarget} onOpenChange={(open) => !open && setFleetTarget(null)}>
+                <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+                    {fleetTarget && <ClientFleetDialogContent client={fleetTarget} canEdit={can('client', 'update')} />}
                 </DialogContent>
             </Dialog>
 

@@ -131,6 +131,7 @@ export type ScheduledService = {
     serviceNumber: string | null;
     notificationEmail?: string | null;
     externalRequestId: string | null;
+    isClientDelivery?: boolean;
     completedAt: string | null;
     createdAt: string;
     result?: ScheduledServiceResult | null;

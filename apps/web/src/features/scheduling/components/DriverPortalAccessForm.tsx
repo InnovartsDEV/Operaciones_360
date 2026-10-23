@@ -67,7 +67,7 @@ export function DriverPortalAccessForm({ driver, onDone }: { driver: Driver; onD
                     )}
                     <div className="grid gap-2">
                         <Label htmlFor="driver-access-email">Usuario (correo)</Label>
-                        <Input id="driver-access-email" readOnly disabled value={driver.email} />
+                        <Input id="driver-access-email" readOnly disabled value={driver.email ?? ''} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="driver-access-password">Contraseña</Label>

@@ -138,6 +138,10 @@ function ClientWizard({
             doneLabel={doneLabel}
             initialValues={initialValues}
             subjectKey={client.id}
+            fleet={{
+                basePath: `/api/clients/${client.id}/fleet`,
+                catalogsPath: '/api/waste-requests/catalogs',
+            }}
         />
     );
 }

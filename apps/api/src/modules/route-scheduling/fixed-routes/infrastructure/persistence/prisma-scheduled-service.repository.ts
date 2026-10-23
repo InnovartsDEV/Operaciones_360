@@ -22,6 +22,7 @@ import {
 import {
   AdHocScheduledServiceToUpsert,
   CompleteWithResultInput,
+  RegisterClientArrivalInput,
   DriverServiceScope,
   ExcludeStopOnDateInput,
   FixedRouteReschedule,
@@ -438,6 +439,96 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return this.toEntities(rows);
   }
 
+  async findByVehicleForTrip(
+    organizationId: string,
+    vehicleId: string,
+    date: Date,
+  ): Promise<ScheduledService[]> {
+    const rows = await this.prisma.scheduledService.findMany({
+      where: {
+        organizationId,
+        vehicleId,
+        OR: [
+          { serviceDate: date },
+          { serviceDate: { lt: date }, isClientDelivery: true },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+      include: FULL_INCLUDE,
+    });
+    return this.toEntities(rows);
+  }
+
+  async findClientDeliveriesDue(
+    organizationId: string,
+    vehicleId: string,
+    upToDate: Date,
+  ): Promise<ScheduledService[]> {
+    const rows = await this.prisma.scheduledService.findMany({
+      where: {
+        organizationId,
+        vehicleId,
+        isClientDelivery: true,
+        serviceDate: { lte: upToDate },
+        status: { in: ['PROGRAMADO', 'CONFIRMADO'] },
+      },
+      orderBy: [{ serviceDate: 'asc' }, { createdAt: 'asc' }],
+      include: FULL_INCLUDE,
+    });
+    return this.toEntities(rows);
+  }
+
+  async registerClientArrival(
+    input: RegisterClientArrivalInput,
+  ): Promise<string[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const done: string[] = [];
+      for (const id of input.serviceIds) {
+        const row = await tx.scheduledService.findFirst({
+          where: {
+            id,
+            organizationId: input.organizationId,
+            isClientDelivery: true,
+            status: { in: ['PROGRAMADO', 'CONFIRMADO'] },
+          },
+          include: { wasteTypes: true },
+        });
+        if (!row) continue;
+        const { count } = await tx.scheduledService.updateMany({
+          where: { id, status: { in: ['PROGRAMADO', 'CONFIRMADO'] } },
+          data: {
+            status: 'PENDIENTE_INGRESO',
+            completedAt: input.at,
+            arrivedAt: row.arrivedAt ?? input.at,
+            completedByDriverId: row.driverId,
+          },
+        });
+        if (count === 0) continue;
+        await upsertResultInTx(tx, {
+          organizationId: input.organizationId,
+          scheduledServiceId: id,
+          executionResult: 'EJECUTADO',
+          servicesAttendedCount: 1,
+          discharges: row.wasteTypes.flatMap((item) =>
+            item.declaredQuantity && item.measurementUnitId
+              ? [
+                  {
+                    wasteTypeId: item.wasteTypeId,
+                    quantity: item.declaredQuantity.toNumber(),
+                    measurementUnitId: item.measurementUnitId,
+                  },
+                ]
+              : [],
+          ),
+          recordedByUserId: input.userId,
+          manifestNumber: input.manifestNumber,
+        });
+        done.push(id);
+      }
+      return done;
+    });
+  }
+
   async upsert(
     data: ScheduledServiceToUpsert,
   ): Promise<ScheduledService | null> {
@@ -469,17 +560,31 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         tx,
         data.organizationId,
       );
-      const { wasteTypeIds, ...fields } = data;
+      const { wasteTypeIds, clientDelivery, ...fields } = data;
       return tx.scheduledService.create({
         data: {
           ...fields,
           sourceType: 'FIXED_ROUTE',
           serviceNumber,
+          ...(clientDelivery
+            ? {
+                isClientDelivery: true,
+                pickupTime: clientDelivery.pickupTime,
+                referenceWasteRequestId: clientDelivery.referenceWasteRequestId,
+              }
+            : {}),
           wasteTypes: {
-            create: wasteTypeIds.map((wasteTypeId) => ({
-              organizationId: data.organizationId,
-              wasteTypeId,
-            })),
+            create: clientDelivery
+              ? clientDelivery.wastes.map((waste) => ({
+                  organizationId: data.organizationId,
+                  wasteTypeId: waste.wasteTypeId,
+                  declaredQuantity: waste.declaredQuantity,
+                  measurementUnitId: waste.measurementUnitId,
+                }))
+              : wasteTypeIds.map((wasteTypeId) => ({
+                  organizationId: data.organizationId,
+                  wasteTypeId,
+                })),
           },
         },
         include: FULL_INCLUDE,

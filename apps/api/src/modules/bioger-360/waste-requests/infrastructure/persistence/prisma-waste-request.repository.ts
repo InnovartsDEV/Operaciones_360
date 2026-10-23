@@ -250,6 +250,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               carteraCheckFailed: data.carteraCheckFailed,
               carteraCheckedAt: data.carteraCheckedAt,
               assignedMemberId: data.assignedMemberId ?? null,
+              deliveryVehicleIds: data.delivery?.vehicleIds ?? [],
+              deliveryPrincipalVehicleId:
+                data.delivery?.principalVehicleId ?? null,
+              deliveryDate: data.delivery?.estimatedDate
+                ? parseDateOnly(data.delivery.estimatedDate)
+                : null,
               items: {
                 create: data.items.map((item) => ({
                   wasteTypeId: item.wasteTypeId,
@@ -432,6 +438,19 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           dataProcessingAccepted: data.dataProcessingAccepted,
           paymentTerms: data.paymentTerms,
           creditStudyAuthorized: data.creditStudyAuthorized,
+          ...(data.delivery !== undefined
+            ? {
+                deliveryVehicleIds: data.delivery?.vehicleIds ?? [],
+                deliveryPrincipalVehicleId:
+                  data.delivery?.principalVehicleId ?? null,
+                deliveryDate: data.delivery?.estimatedDate
+                  ? parseDateOnly(data.delivery.estimatedDate)
+                  : null,
+                ...(data.delivery === null
+                  ? { deliveryDriverId: null, deliveryTime: null }
+                  : {}),
+              }
+            : {}),
           items: {
             create: data.items.map((item) => ({
               wasteTypeId: item.wasteTypeId,
@@ -635,6 +654,18 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
         ...(data.scheduledServiceId !== undefined
           ? { scheduledServiceId: data.scheduledServiceId }
+          : {}),
+        ...(data.deliveryPrincipalVehicleId !== undefined
+          ? { deliveryPrincipalVehicleId: data.deliveryPrincipalVehicleId }
+          : {}),
+        ...(data.deliveryDriverId !== undefined
+          ? { deliveryDriverId: data.deliveryDriverId }
+          : {}),
+        ...(data.deliveryDate !== undefined
+          ? { deliveryDate: data.deliveryDate }
+          : {}),
+        ...(data.deliveryTime !== undefined
+          ? { deliveryTime: data.deliveryTime }
           : {}),
       },
     });

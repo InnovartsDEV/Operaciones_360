@@ -33,7 +33,14 @@ export interface ClientServiceSummary {
   pickupTime: string | null;
   status: ScheduledServiceStatus;
   fixedRouteName: string | null;
+  referenceWasteRequestId: string | null;
+  declaredWastes: {
+    wasteTypeName: string;
+    quantity: number | null;
+    measurementUnitId: string | null;
+  }[];
   wasteTypeNames: string[];
+  isClientDelivery: boolean;
 }
 
 export interface ClientServiceDetail extends ClientServiceSummary {
@@ -52,12 +59,20 @@ const SERVICE_SELECT = {
   serviceDate: true,
   pickupTime: true,
   status: true,
+  isClientDelivery: true,
   fixedRouteId: true,
+  referenceWasteRequestId: true,
   confirmedAt: true,
   startedAt: true,
   arrivedAt: true,
   completedAt: true,
-  wasteTypes: { select: { wasteType: { select: { name: true } } } },
+  wasteTypes: {
+    select: {
+      declaredQuantity: true,
+      measurementUnitId: true,
+      wasteType: { select: { name: true } },
+    },
+  },
   fixedRouteStop: {
     select: {
       wasteTypes: { select: { wasteType: { select: { name: true } } } },
@@ -73,12 +88,18 @@ type ServiceRow = {
   serviceDate: Date;
   pickupTime: string | null;
   status: ScheduledServiceStatus;
+  isClientDelivery: boolean;
   fixedRouteId: string | null;
+  referenceWasteRequestId: string | null;
   confirmedAt: Date | null;
   startedAt: Date | null;
   arrivedAt: Date | null;
   completedAt: Date | null;
-  wasteTypes: { wasteType: { name: string } }[];
+  wasteTypes: {
+    declaredQuantity: { toString(): string } | null;
+    measurementUnitId: string | null;
+    wasteType: { name: string };
+  }[];
   fixedRouteStop: { wasteTypes: { wasteType: { name: string } }[] } | null;
 };
 
@@ -205,9 +226,19 @@ export class ClientServicesService {
         serviceDate: row.serviceDate.toISOString().slice(0, 10),
         pickupTime: row.pickupTime,
         status: row.status,
+        isClientDelivery: row.isClientDelivery,
         fixedRouteName: row.fixedRouteId
           ? (routeNames.get(row.fixedRouteId) ?? 'Ruta fija')
           : null,
+        referenceWasteRequestId: row.referenceWasteRequestId,
+        declaredWastes: row.wasteTypes.map((item) => ({
+          wasteTypeName: item.wasteType.name,
+          quantity:
+            item.declaredQuantity === null
+              ? null
+              : Number(item.declaredQuantity),
+          measurementUnitId: item.measurementUnitId,
+        })),
         wasteTypeNames: [
           ...new Set(ownWasteTypes.length > 0 ? ownWasteTypes : stopWasteTypes),
         ],

@@ -6,12 +6,19 @@ import type {
   ClientPortalServiceWaste,
   ClientPortalWeighingRequest,
 } from '@repo/shared';
+import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { RouteScheduleService } from '../../../route-scheduling/fixed-routes/application/route-schedule.service';
 import {
   ClientServicesService,
   type ClientServiceSummary,
 } from '../../../route-scheduling/scheduled-services/application/client-services.service';
 import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
+
+type ServiceEnrichment = {
+  references: Map<string, string>;
+  units: Map<string, string>;
+};
 
 type RequestLink = ClientPortalWeighingRequest & {
   wastes: ClientPortalServiceWaste[];
@@ -23,6 +30,7 @@ export class ClientPortalServicesService {
     private readonly prisma: PrismaService,
     private readonly clientServices: ClientServicesService,
     private readonly tripSummaries: ClientTripSummaryService,
+    private readonly routeSchedule: RouteScheduleService,
   ) {}
 
   async list(
@@ -30,10 +38,14 @@ export class ClientPortalServicesService {
     tab: ClientPortalServiceTab,
   ): Promise<ClientPortalService[]> {
     const accounts = await this.myAccounts(userId);
+    if (tab === 'activos') await this.materializeClientRoutes(accounts);
     const services = await this.clientServices.listForClient(accounts, tab);
-    const requests = await this.requestsByService(services);
+    const [requests, enrichment] = await Promise.all([
+      this.requestsByService(services),
+      this.enrichServices(services),
+    ]);
     return services.map((service) =>
-      this.toPortalService(service, requests.get(service.id)),
+      this.toPortalService(service, requests.get(service.id), enrichment),
     );
   }
 
@@ -50,15 +62,16 @@ export class ClientPortalServicesService {
       completedAt,
       ...service
     } = await this.clientServices.findForClient(accounts, serviceId);
-    const [requests, weighing] = await Promise.all([
+    const [requests, enrichment, weighing] = await Promise.all([
       this.requestsByService([service]),
+      this.enrichServices([service]),
       this.tripSummaries.findWeighingForService(
         service.organizationId,
         service.id,
       ),
     ]);
     return {
-      ...this.toPortalService(service, requests.get(service.id)),
+      ...this.toPortalService(service, requests.get(service.id), enrichment),
       confirmedAt,
       startedAt,
       arrivedAt,
@@ -77,10 +90,56 @@ export class ClientPortalServicesService {
     return this.clientServices.getClientPhoto(accounts, serviceId, photoId);
   }
 
+  private async enrichServices(
+    services: ClientServiceSummary[],
+  ): Promise<ServiceEnrichment> {
+    const referenceIds = [
+      ...new Set(
+        services
+          .map((service) => service.referenceWasteRequestId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    const unitIds = [
+      ...new Set(
+        services.flatMap((service) =>
+          service.declaredWastes
+            .map((waste) => waste.measurementUnitId)
+            .filter((id): id is string => id !== null),
+        ),
+      ),
+    ];
+    const references: { id: string; folio: string }[] =
+      referenceIds.length > 0
+        ? await this.prisma.wasteRequest.findMany({
+            where: { id: { in: referenceIds } },
+            select: { id: true, folio: true },
+          })
+        : [];
+    const units: { id: string; name: string }[] =
+      unitIds.length > 0
+        ? await this.prisma.parameter.findMany({
+            where: { id: { in: unitIds } },
+            select: { id: true, name: true },
+          })
+        : [];
+    return {
+      references: new Map(references.map((item) => [item.id, item.folio])),
+      units: new Map(units.map((unit) => [unit.id, unit.name])),
+    };
+  }
+
   private toPortalService(
     service: ClientServiceSummary,
     request: RequestLink | undefined,
+    enrichment: ServiceEnrichment,
   ): ClientPortalService {
+    const declared = service.declaredWastes.filter(
+      (waste) => waste.quantity !== null,
+    );
+    const referenceFolio = service.referenceWasteRequestId
+      ? enrichment.references.get(service.referenceWasteRequestId)
+      : undefined;
     return {
       id: service.id,
       serviceNumber: service.serviceNumber,
@@ -88,17 +147,30 @@ export class ClientPortalServicesService {
       pickupTime: service.pickupTime,
       status: service.status,
       fixedRouteName: service.fixedRouteName,
+      isClientDelivery: service.isClientDelivery,
       wasteRequest: request
         ? { id: request.id, folio: request.folio, status: request.status }
         : null,
+      referenceRequest:
+        service.referenceWasteRequestId && referenceFolio
+          ? { id: service.referenceWasteRequestId, folio: referenceFolio }
+          : null,
       wastes:
         request && request.wastes.length > 0
           ? request.wastes
-          : service.wasteTypeNames.map((name) => ({
-              wasteTypeName: name,
-              quantity: null,
-              unitName: null,
-            })),
+          : declared.length > 0
+            ? declared.map((waste) => ({
+                wasteTypeName: waste.wasteTypeName,
+                quantity: waste.quantity,
+                unitName: waste.measurementUnitId
+                  ? (enrichment.units.get(waste.measurementUnitId) ?? null)
+                  : null,
+              }))
+            : service.wasteTypeNames.map((name) => ({
+                wasteTypeName: name,
+                quantity: null,
+                unitName: null,
+              })),
     };
   }
 
@@ -165,6 +237,35 @@ export class ClientPortalServicesService {
       });
     }
     return result;
+  }
+
+  private async materializeClientRoutes(
+    accounts: { organizationId: string; clientId: string }[],
+  ) {
+    if (accounts.length === 0) return;
+    const routes = await this.prisma.fixedRoute.findMany({
+      where: {
+        isActive: true,
+        deletedAt: null,
+        OR: accounts.map((account) => ({
+          organizationId: account.organizationId,
+          clientId: account.clientId,
+        })),
+      },
+      select: { organizationId: true },
+    });
+    const organizationIds = [
+      ...new Set(routes.map((route) => route.organizationId)),
+    ];
+    if (organizationIds.length === 0) return;
+    const today = bogotaTodayDate();
+    for (const organizationId of organizationIds) {
+      for (let offset = 0; offset < 14; offset++) {
+        const date = new Date(today);
+        date.setUTCDate(date.getUTCDate() + offset);
+        await this.routeSchedule.materializeForDate(organizationId, date);
+      }
+    }
   }
 
   private myAccounts(userId: string) {

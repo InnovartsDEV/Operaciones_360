@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ClientPortalService, ScheduledServiceStatus } from '@repo/shared';
+import { CLIENT_DELIVERY_PENDING_LABEL, type ClientPortalService, type ScheduledServiceStatus } from '@repo/shared';
 import { Eye, FileText, Search } from 'lucide-react';
 import {
     formatServiceDate,
@@ -47,6 +47,7 @@ function searchableText(service: ClientPortalService): string {
         [
             service.serviceNumber ?? '',
             service.wasteRequest?.folio ?? '',
+            service.referenceRequest?.folio ?? '',
             service.fixedRouteName ?? '',
             SERVICE_STATUS_LABEL[service.status],
             ...service.wastes.map((waste) => waste.wasteTypeName ?? ''),
@@ -145,7 +146,7 @@ export function PortalServicesTable({ services }: { services: ClientPortalServic
                         <Badge variant={row.original.status === 'EJECUTADO' ? 'default' : 'secondary'}>
                             {SERVICE_STATUS_LABEL[row.original.status]}
                         </Badge>
-                        <WasteRequestOverdueBadge overdue={isServiceOverdue(row.original)} label="Atrasado" />
+                        <WasteRequestOverdueBadge overdue={isServiceOverdue(row.original)} label={row.original.isClientDelivery ? CLIENT_DELIVERY_PENDING_LABEL : 'Atrasado'} />
                     </div>
                 ),
             },
@@ -159,7 +160,8 @@ export function PortalServicesTable({ services }: { services: ClientPortalServic
             {
                 id: 'origin',
                 header: 'Origen',
-                accessorFn: (service) => service.wasteRequest?.folio ?? service.fixedRouteName ?? 'Ruta fija',
+                accessorFn: (service) =>
+                    service.wasteRequest?.folio ?? service.referenceRequest?.folio ?? service.fixedRouteName ?? 'Ruta fija',
                 meta: { mobileLabel: 'Origen' },
                 cell: ({ row }) =>
                     row.original.wasteRequest ? (
@@ -167,6 +169,15 @@ export function PortalServicesTable({ services }: { services: ClientPortalServic
                             <span className="text-[13px] text-foreground">Solicitud</span>
                             <span className="font-mono text-xs text-muted-foreground">
                                 {row.original.wasteRequest.folio}
+                            </span>
+                        </div>
+                    ) : row.original.referenceRequest ? (
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-[13px] text-foreground">
+                                {row.original.fixedRouteName ? 'Entrega recurrente' : 'Entrega adicional'}
+                            </span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                                {row.original.referenceRequest.folio}
                             </span>
                         </div>
                     ) : (

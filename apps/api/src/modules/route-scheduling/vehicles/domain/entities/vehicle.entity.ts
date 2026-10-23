@@ -11,6 +11,7 @@ export interface VehicleAxleConfiguration {
 export interface Vehicle {
   id: string;
   organizationId: string;
+  clientId: string | null;
   plate: string;
   name: string | null;
   codigoRunt: string | null;

@@ -69,6 +69,7 @@ import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusFo
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
 import { WasteRequestQuoteForm } from '../components/forms/WasteRequestQuoteForm';
 import { WasteRequestScheduleForm } from '../components/forms/WasteRequestScheduleForm';
+import { WasteRequestDeliveryRescheduleForm } from '../components/forms/WasteRequestDeliveryRescheduleForm';
 import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
 import { WasteRequestAssigneeForm } from '../components/forms/WasteRequestAssigneeForm';
 import { WasteRequestBulkAssigneeForm } from '../components/forms/WasteRequestBulkAssigneeForm';
@@ -726,12 +727,18 @@ function WasteRequestsPage() {
 
             <ResponsiveDialog open={!!scheduleTarget} onOpenChange={(open) => !open && setScheduleTarget(null)}>
                 <ResponsiveDialogContent>
-                    {scheduleTarget && (
-                        <WasteRequestScheduleForm
-                            wasteRequest={scheduleTarget}
-                            onDone={() => setScheduleTarget(null)}
-                        />
-                    )}
+                    {scheduleTarget &&
+                        (scheduleTarget.requiresTransport ? (
+                            <WasteRequestScheduleForm
+                                wasteRequest={scheduleTarget}
+                                onDone={() => setScheduleTarget(null)}
+                            />
+                        ) : (
+                            <WasteRequestDeliveryRescheduleForm
+                                wasteRequest={scheduleTarget}
+                                onDone={() => setScheduleTarget(null)}
+                            />
+                        ))}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
@@ -942,7 +949,9 @@ function WasteRequestsTable({
         canChangeWasteRequestStatus(wr.status);
 
     const canConfirmScheduling = (wr: WasteRequest) =>
-        wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && can('wasteRequest', 'update');
+        wr.status === 'PROGRAMADA' &&
+        (wr.requiresTransport ? wr.pendienteDeProgramacion : true) &&
+        can('wasteRequest', 'update');
 
     const columns = useMemo<ColumnDef<WasteRequest>[]>(() => {
         return [{
@@ -955,7 +964,9 @@ function WasteRequestsTable({
                             ...(canConfirmScheduling(row.original)
                                 ? [
                                       {
-                                          label: 'Programar',
+                                          label: row.original.requiresTransport
+                                              ? 'Programar'
+                                              : 'Reprogramar entrega',
                                           icon: CalendarCheck,
                                           onSelect: () => onSchedule(row.original),
                                       },
@@ -1029,7 +1040,7 @@ function WasteRequestsTable({
                             clientSiesaVerified={row.original.clientSiesaVerified}
                             carteraCheckFailed={row.original.carteraCheckFailed}
                         />
-                        <WasteRequestOverdueBadge overdue={row.original.overdue} />
+                        <WasteRequestOverdueBadge overdue={row.original.overdue} requiresTransport={row.original.requiresTransport} />
                     </div>
                 ),
             },
@@ -1202,7 +1213,7 @@ function WasteRequestFlags({
 }) {
     return (
         <div className={className}>
-            <WasteRequestOverdueBadge overdue={wr.overdue} />
+            <WasteRequestOverdueBadge overdue={wr.overdue} requiresTransport={wr.requiresTransport} />
             <Badge
                 variant="outline"
                 className={
@@ -1371,7 +1382,7 @@ function WasteRequestDetail({
         can('wasteRequest', 'update');
     const canConfirmScheduling =
         wasteRequest.status === 'PROGRAMADA' &&
-        wasteRequest.pendienteDeProgramacion &&
+        (wasteRequest.requiresTransport ? wasteRequest.pendienteDeProgramacion : true) &&
         can('wasteRequest', 'update');
     const canEditWasteRequest =
         can('wasteRequest', 'update') &&
@@ -1425,7 +1436,9 @@ function WasteRequestDetail({
                                 {canConfirmScheduling && (
                                     <DropdownMenuItem onSelect={() => setShowScheduleForm(true)}>
                                         <CalendarCheck />
-                                        Confirmar programación
+                                        {wasteRequest.requiresTransport
+                                            ? 'Confirmar programación'
+                                            : 'Reprogramar entrega'}
                                     </DropdownMenuItem>
                                 )}
                                 {canGenerateQuote && (
@@ -1525,10 +1538,17 @@ function WasteRequestDetail({
 
             <ResponsiveDialog open={showScheduleForm} onOpenChange={setShowScheduleForm}>
                 <ResponsiveDialogContent>
-                    <WasteRequestScheduleForm
-                        wasteRequest={wasteRequest}
-                        onDone={() => setShowScheduleForm(false)}
-                    />
+                    {wasteRequest.requiresTransport ? (
+                        <WasteRequestScheduleForm
+                            wasteRequest={wasteRequest}
+                            onDone={() => setShowScheduleForm(false)}
+                        />
+                    ) : (
+                        <WasteRequestDeliveryRescheduleForm
+                            wasteRequest={wasteRequest}
+                            onDone={() => setShowScheduleForm(false)}
+                        />
+                    )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
@@ -1764,7 +1784,38 @@ function WasteRequestDetail({
                                                   </DetailSection>
                                               )}
 
-                                              {wasteRequest.scheduledVehicleId && (
+                                              {!wasteRequest.requiresTransport &&
+                                                  (wasteRequest.deliveryVehicles?.length ?? 0) > 0 && (
+                                                      <DetailSection title="Entrega en planta" icon={CalendarClock}>
+                                                          <DetailRow
+                                                              label="Vehículos"
+                                                              value={(wasteRequest.deliveryVehicles ?? [])
+                                                                  .map(
+                                                                      (vehicle) =>
+                                                                          `${vehicle.plate}${vehicle.isPrincipal ? ' (principal)' : ''}`,
+                                                                  )
+                                                                  .join(', ')}
+                                                          />
+                                                          <DetailRow
+                                                              label="Conductor"
+                                                              value={wasteRequest.deliveryDriver?.name ?? '—'}
+                                                          />
+                                                          <DetailRow
+                                                              label="Fecha"
+                                                              value={
+                                                                  wasteRequest.deliveryDate
+                                                                      ? formatDateOnly(wasteRequest.deliveryDate)
+                                                                      : '—'
+                                                              }
+                                                          />
+                                                          <DetailRow
+                                                              label="Hora"
+                                                              value={wasteRequest.deliveryTime ?? '—'}
+                                                          />
+                                                      </DetailSection>
+                                                  )}
+
+                                              {wasteRequest.requiresTransport && wasteRequest.scheduledVehicleId && (
                                                   <DetailSection title="Programación" icon={CalendarClock}>
                                                       <DetailRow label="Vehículo" value={vehicleLabel(wasteRequest.scheduledVehicleId)} />
                                                       <DetailRow label="Conductor" value={wasteRequest.scheduledDriverName ?? '—'} />

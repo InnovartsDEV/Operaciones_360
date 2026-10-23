@@ -7,6 +7,7 @@ import {
 import {
   normalizeTypedDocumentNumber,
   type CreateDriver,
+  type FleetOwnerFilter,
   type UpdateDriver,
 } from '@repo/shared';
 import { isUniqueViolation } from '../../../domain/unique-violation';
@@ -80,8 +81,8 @@ export class DriversService {
     }
   }
 
-  findAll(organizationId: string) {
-    return this.driverRepository.findAll(organizationId);
+  findAll(organizationId: string, owner: FleetOwnerFilter = 'all') {
+    return this.driverRepository.findAll(organizationId, owner);
   }
 
   private async findOwned(id: string, organizationId: string) {

@@ -1,4 +1,4 @@
-import type { WasteRequest, WasteRequestDocument } from '@repo/shared';
+import { CLIENT_DELIVERY_PENDING_LABEL, type WasteRequest, type WasteRequestDocument } from '@repo/shared';
 import { formatDateOnly } from './date-only';
 import { portalDateTime } from './portal';
 import { statusPresentation } from './portal-status';
@@ -197,7 +197,7 @@ export function buildPortalTimeline(
     if (wasteRequest.overdue) {
         steps[current] = {
             ...step,
-            title: 'Atrasada',
+            title: transport ? 'Atrasada' : CLIENT_DELIVERY_PENDING_LABEL,
             description: `${transport ? 'La recolección' : 'La entrega en planta'} estaba programada para ${scheduled ?? 'una fecha que ya pasó'} y aún no se ha realizado.`,
             date: scheduled,
             state: 'error',

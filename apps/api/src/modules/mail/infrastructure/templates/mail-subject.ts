@@ -51,6 +51,8 @@ export function getMailSubject(job: MailJobPayload): string {
       return `Cliente rechazó la cotización — ${job.details.folio}`;
     case 'sendWasteRequestClientAcceptanceAlert':
       return `Cliente aceptó la cotización — ${job.details.folio}`;
+    case 'sendClientDeliveryScheduledAlert':
+      return `Entrega del cliente programada — ${job.details.clientName}`;
     case 'sendUrgentServiceCrewAlert': {
       const priorityLabel =
         job.details.priority === 'URGENTE' ? 'Urgente' : 'Alta prioridad';

@@ -3,6 +3,7 @@ import type {
   ContractVehicle,
   CreateWasteRequest,
   UpdateWasteRequest,
+  WasteRequestDeliveryInput,
   WasteRequestDisplayStatus,
 } from '@repo/shared';
 import type { WasteRequest } from '../entities/waste-request.entity';
@@ -42,6 +43,7 @@ export type WasteRequestItemToCreate = {
 };
 
 export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
+  delivery: WasteRequestDeliveryInput | null;
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   statusReason: string | null;
@@ -86,9 +88,14 @@ export type WasteRequestStatusUpdate = {
   scheduledPickupDate?: Date | null;
   scheduledPickupTime?: string | null;
   scheduledServiceId?: string | null;
+  deliveryPrincipalVehicleId?: string | null;
+  deliveryDriverId?: string | null;
+  deliveryDate?: Date | null;
+  deliveryTime?: string | null;
 };
 
 export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {
+  delivery?: WasteRequestDeliveryInput | null;
   items: WasteRequestItemToCreate[];
   tariffValue: number | null;
   tripsCount: number | null;

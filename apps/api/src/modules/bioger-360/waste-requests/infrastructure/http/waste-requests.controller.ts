@@ -37,6 +37,7 @@ import {
   CreateWasteRequestDraftDto,
   CreateWasteRequestDto,
   GenerateQuoteDto,
+  RescheduleClientDeliveryDto,
   ScheduleWasteRequestDto,
   UpdateWasteRequestDto,
   UpdateWasteRequestStatusDto,
@@ -312,6 +313,22 @@ export class WasteRequestsController {
         session.user.id,
       );
     return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/delivery')
+  rescheduleDelivery(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: RescheduleClientDeliveryDto,
+  ) {
+    return this.wasteRequestsService.rescheduleDelivery(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+    );
   }
 
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })

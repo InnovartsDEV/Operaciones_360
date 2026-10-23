@@ -6,6 +6,7 @@ function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
   return {
     id: 'veh-1',
     organizationId: 'org-1',
+    clientId: null,
     plate: 'ABC123',
     name: null,
     codigoRunt: null,

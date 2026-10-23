@@ -12,6 +12,7 @@ import {
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
+  ClientDeliveryScheduledAlertDetails,
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
@@ -684,6 +685,58 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         lines: [
           `El cliente ${details.requesterName} aceptó la cotización de la solicitud ${details.folio} en ${details.organizationName}.`,
           'La solicitud quedó pendiente de programación.',
+        ],
+      }),
+    );
+  }
+
+  async sendClientDeliveryScheduledAlert(
+    to: string[],
+    details: ClientDeliveryScheduledAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendClientDeliveryScheduledAlert',
+      to,
+      details,
+    });
+    const kindLabel =
+      details.kind === 'ADICIONAL' ? 'Entrega adicional' : 'Entregas recurrentes';
+    const wasteLines = details.wastes.map(
+      (waste) =>
+        `${waste.wasteTypeName}: ${waste.quantity}${waste.unitName ? ` ${waste.unitName}` : ''}`,
+    );
+    const bodyHtml = `<p>El cliente <strong>${escapeHtml(details.clientName)}</strong> programó una entrega en <strong>${escapeHtml(details.organizationName)}</strong>.</p>
+       <ul>
+         <li>Tipo: ${escapeHtml(kindLabel)}</li>
+         <li>Solicitud de referencia: ${escapeHtml(details.referenceFolio)}</li>
+         <li>Fecha: ${escapeHtml(details.schedule)}</li>
+         <li>Hora: ${escapeHtml(details.pickupTime)}</li>
+         <li>Vehículo: ${escapeHtml(details.vehiclePlate)}</li>
+         <li>Conductor: ${escapeHtml(details.driverName)}</li>
+       </ul>
+       <p>Residuos:</p>
+       <ul>${wasteLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'orange',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `El cliente ${details.clientName} programó una entrega en ${details.organizationName}.`,
+          `Tipo: ${kindLabel}`,
+          `Solicitud de referencia: ${details.referenceFolio}`,
+          `Fecha: ${details.schedule}`,
+          `Hora: ${details.pickupTime}`,
+          `Vehículo: ${details.vehiclePlate}`,
+          `Conductor: ${details.driverName}`,
+          ...wasteLines.map((line) => `Residuo – ${line}`),
         ],
       }),
     );

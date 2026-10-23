@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     normalizePlate,
+    type ClientArrivalResult,
+    type PlateClientDelivery,
+    type PlateClientOwner,
     vehicleNeedsTare,
     type PlateHistoryItem,
     type PlateLookupResult,
@@ -205,6 +208,90 @@ function formatCapacity(capacity: { value: number; unit: string | null }): strin
     return capacity.unit ? `${capacity.value} ${capacity.unit}` : `${capacity.value} (sin unidad configurada)`;
 }
 
+function ClientArrivalSection({
+    vehicleId,
+    owner,
+    deliveries,
+    canRegister,
+    isOnline,
+}: {
+    vehicleId: string;
+    owner: PlateClientOwner;
+    deliveries: PlateClientDelivery[];
+    canRegister: boolean;
+    isOnline: boolean;
+}) {
+    const queryClient = useQueryClient();
+    const [manifestNumber, setManifestNumber] = useState('');
+    const arrival = useMutation({
+        mutationFn: () =>
+            apiClient.post<ClientArrivalResult>('/api/weighing/client-arrivals', {
+                vehicleId,
+                manifestNumber: manifestNumber.trim() || null,
+            }),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: weighingKeys.all() }),
+    });
+
+    return (
+        <section className="grid gap-2">
+            <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                Entregas del cliente
+                <Badge variant="outline">Flota de {owner.name}</Badge>
+            </h3>
+            {deliveries.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No hay entrega programada para este vehículo.</p>
+            ) : (
+                <>
+                    <ul className="grid gap-1 text-sm">
+                        {deliveries.map((delivery) => (
+                            <li key={delivery.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border p-2">
+                                <span className="font-medium">{serviceTitle(delivery)}</span>
+                                <span className="text-muted-foreground">
+                                    {formatDateOnly(delivery.serviceDate)}
+                                    {delivery.pickupTime ? ` · ${delivery.pickupTime}` : ''}
+                                </span>
+                                {delivery.overdue && <Badge variant="destructive">Entrega pendiente</Badge>}
+                            </li>
+                        ))}
+                    </ul>
+                    {canRegister && (
+                        <div className="flex flex-wrap items-end gap-2">
+                            <div className="flex flex-col gap-1.5 sm:w-64">
+                                <Label htmlFor="client-arrival-manifest">Número de manifiesto (opcional)</Label>
+                                <Input
+                                    id="client-arrival-manifest"
+                                    autoComplete="off"
+                                    maxLength={100}
+                                    value={manifestNumber}
+                                    onChange={(event) => setManifestNumber(event.target.value)}
+                                />
+                            </div>
+                            <Button
+                                type="button"
+                                disabled={!isOnline || arrival.isPending}
+                                onClick={() => arrival.mutate()}
+                            >
+                                <LogIn />
+                                {arrival.isPending ? 'Registrando…' : 'Registrar llegada'}
+                            </Button>
+                        </div>
+                    )}
+                    {arrival.isError && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {arrival.error instanceof Error
+                                    ? arrival.error.message
+                                    : 'No se pudo registrar la llegada.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </>
+            )}
+        </section>
+    );
+}
+
 function LookupResult({
     result,
     canEnter,
@@ -222,7 +309,8 @@ function LookupResult({
     onOpenTrip: (tripId: string) => void;
     onShowInTable: (plate: string) => void;
 }) {
-    const { vehicle, openTrip, pendingServices, upcomingServices, lastWeighing, history } = result;
+    const { vehicle, openTrip, pendingServices, upcomingServices, lastWeighing, history, clientOwner, clientDeliveries } =
+        result;
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const effectiveId =
         pendingServices.length === 1
@@ -295,6 +383,16 @@ function LookupResult({
                     <p className="text-muted-foreground">Sin pesajes registrados.</p>
                 )}
             </section>
+
+            {clientOwner && (
+                <ClientArrivalSection
+                    vehicleId={vehicle.id}
+                    owner={clientOwner}
+                    deliveries={clientDeliveries}
+                    canRegister={vehicle.isActive && canEnter}
+                    isOnline={isOnline}
+                />
+            )}
 
             <section className="grid gap-2">
                 <h3 className="text-sm font-medium">Servicios pendientes de pesaje</h3>

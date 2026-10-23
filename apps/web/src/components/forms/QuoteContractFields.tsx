@@ -1,5 +1,13 @@
 import type { Client, WasteRequest } from '@repo/shared';
 import { Plus, Trash2 } from 'lucide-react';
+import { useClientFleetDrivers } from '../client-fleet/client-fleet-api';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '../ui/select';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -42,6 +50,12 @@ export function QuoteContractFields({
 }) {
     const missing = missingClientFields(client);
     const showVehicles = !wasteRequest.requiresTransport;
+    const fixedVehicles = showVehicles && (wasteRequest.deliveryVehicles?.length ?? 0) > 0;
+    const fleetDrivers = useClientFleetDrivers(
+        `/api/clients/${wasteRequest.clientId}/fleet`,
+        fixedVehicles,
+    );
+    const activeDrivers = (fleetDrivers.data ?? []).filter((driver) => driver.isActive);
 
     const updateVehicle = (index: number, patch: Partial<ContractVehicleDraft>) =>
         onChange({
@@ -163,18 +177,26 @@ export function QuoteContractFields({
             {showVehicles && (
                 <div className="grid gap-2">
                     <div className="flex items-baseline justify-between gap-2">
-                        <Label>Vehículos y conductores autorizados (opcional)</Label>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                                onChange({ vehicles: [...values.vehicles, { ...emptyVehicleDraft }] })
-                            }
-                        >
-                            <Plus />
-                            Agregar
-                        </Button>
+                        <Label>
+                            {fixedVehicles
+                                ? 'Vehículos de entrega del cliente'
+                                : 'Vehículos y conductores autorizados (opcional)'}
+                        </Label>
+                        {!fixedVehicles && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                    onChange({
+                                        vehicles: [...values.vehicles, { ...emptyVehicleDraft }],
+                                    })
+                                }
+                            >
+                                <Plus />
+                                Agregar
+                            </Button>
+                        )}
                     </div>
                     {values.vehicles.map((vehicle, index) => (
                         <div
@@ -192,25 +214,55 @@ export function QuoteContractFields({
                                     <Input
                                         id={`wr-contract-vehicle-${index}-${field.key}`}
                                         value={vehicle[field.key]}
+                                        readOnly={
+                                            fixedVehicles &&
+                                            (field.key === 'plate' || field.key === 'vehicleType')
+                                        }
                                         onChange={(e) =>
                                             updateVehicle(index, { [field.key]: e.target.value })
                                         }
                                     />
                                 </div>
                             ))}
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Quitar vehículo"
-                                onClick={() =>
-                                    onChange({
-                                        vehicles: values.vehicles.filter((_, i) => i !== index),
-                                    })
-                                }
-                            >
-                                <Trash2 />
-                            </Button>
+                            {fixedVehicles ? (
+                                <Select
+                                    value=""
+                                    onValueChange={(id) => {
+                                        const driver = activeDrivers.find((d) => d.id === id);
+                                        if (driver) {
+                                            updateVehicle(index, {
+                                                driver: driver.name,
+                                                driverDocument: driver.numberDocument,
+                                            });
+                                        }
+                                    }}
+                                >
+                                    <SelectTrigger aria-label="Conductor de la flota del cliente">
+                                        <SelectValue placeholder="Flota" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {activeDrivers.map((driver) => (
+                                            <SelectItem key={driver.id} value={driver.id}>
+                                                {driver.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label="Quitar vehículo"
+                                    onClick={() =>
+                                        onChange({
+                                            vehicles: values.vehicles.filter((_, i) => i !== index),
+                                        })
+                                    }
+                                >
+                                    <Trash2 />
+                                </Button>
+                            )}
                         </div>
                     ))}
                 </div>

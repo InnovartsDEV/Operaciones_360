@@ -62,6 +62,10 @@ import {
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
+  assertDriverFleetAllowed,
+  assertVehicleFleetAllowed,
+} from '../../domain/fleet-owner';
+import {
   findWasteEligibilityError,
   plannedWasteTypeIdsOf,
 } from '../../domain/waste-eligibility';
@@ -320,6 +324,10 @@ export class ScheduledServicesService {
       throw new BadRequestException(SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE);
     }
 
+    assertVehicleFleetAllowed(vehicle, [
+      dto.clientId !== undefined ? dto.clientId : existing.clientId,
+    ]);
+
     const pickupTime =
       dto.pickupTime !== undefined ? dto.pickupTime : existing.pickupTime;
     const serviceDate = dto.serviceDate
@@ -381,6 +389,7 @@ export class ScheduledServicesService {
             SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE,
           );
         }
+        assertDriverFleetAllowed(driver, [clientId]);
         driverId = driver.id;
         driverName = dto.driverName ?? driver.name;
       } else if (dto.driverName) {
@@ -614,7 +623,7 @@ export class ScheduledServicesService {
       : null;
     const { recipients: crewRecips, skipped } = crewRecipients(service.crew);
     const currentRecipients = [
-      ...currentDrivers.map(driverRecipient),
+      ...currentDrivers.flatMap(driverRecipient),
       ...crewRecips,
     ];
 
@@ -650,7 +659,7 @@ export class ScheduledServicesService {
         currentRecipients.map((recipient) => recipient.email),
       );
       const released: AssignmentRecipient[] = [
-        ...previousDrivers.map(driverRecipient),
+        ...previousDrivers.flatMap(driverRecipient),
         ...crewRecipients(previous.crew).recipients,
       ].filter((recipient) => !currentEmails.has(recipient.email));
       if (released.length > 0) {
@@ -681,7 +690,9 @@ export class ScheduledServicesService {
     name: string,
   ): Promise<string | null> {
     const normalized = name.trim().toLowerCase();
-    const matches = (await this.driversService.findAll(organizationId)).filter(
+    const matches = (
+      await this.driversService.findAll(organizationId, 'bioger')
+    ).filter(
       (candidate) =>
         candidate.isActive &&
         !candidate.deletedAt &&
@@ -734,7 +745,7 @@ export class ScheduledServicesService {
     const { recipients: crewRecips, skipped } = crewRecipients(service.crew);
 
     return this.assignmentNotifications.notify(
-      [...drivers.map(driverRecipient), ...crewRecips],
+      [...drivers.flatMap(driverRecipient), ...crewRecips],
       skipped,
       {
         kind: 'SERVICIO',
@@ -775,6 +786,7 @@ export class ScheduledServicesService {
             assignment.driverId,
             service.organizationId,
           );
+          if (!driver.email) return;
           await this.notificationPort!.notifyUrgentServiceToCrew(driver.email, {
             serviceNumber: service.serviceNumber,
             serviceDate: service.serviceDate,

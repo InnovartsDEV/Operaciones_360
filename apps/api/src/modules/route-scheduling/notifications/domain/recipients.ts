@@ -9,9 +9,12 @@ export type AssignmentRecipient = {
 
 export function driverRecipient(driver: {
   name: string;
-  email: string;
-}): AssignmentRecipient {
-  return { name: driver.name, email: driver.email, kind: 'driver', role: null };
+  email: string | null;
+}): AssignmentRecipient[] {
+  if (!driver.email) return [];
+  return [
+    { name: driver.name, email: driver.email, kind: 'driver', role: null },
+  ];
 }
 
 export function crewRecipients(

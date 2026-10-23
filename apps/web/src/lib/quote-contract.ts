@@ -57,6 +57,21 @@ const toDraft = (vehicle: ContractVehicle): ContractVehicleDraft => ({
     arl: vehicle.arl ?? '',
 });
 
+function resolveVehicles(
+    wasteRequest: WasteRequest,
+    edits: ContractEdits,
+): ContractVehicleDraft[] {
+    const delivery = wasteRequest.deliveryVehicles ?? [];
+    if (wasteRequest.requiresTransport || delivery.length === 0) {
+        return edits.vehicles ?? (wasteRequest.contractVehicles ?? []).map(toDraft);
+    }
+    const saved = new Map((wasteRequest.contractVehicles ?? []).map((v) => [v.plate, toDraft(v)]));
+    return delivery.map((vehicle, index) => {
+        const base = edits.vehicles?.[index] ?? saved.get(vehicle.plate) ?? emptyVehicleDraft;
+        return { ...base, plate: vehicle.plate, vehicleType: vehicle.vehicleTypeName ?? '' };
+    });
+}
+
 export function resolveContractValues(
     wasteRequest: WasteRequest,
     client: Client | undefined,
@@ -84,7 +99,7 @@ export function resolveContractValues(
         durationMonths,
         startDate,
         endDate,
-        vehicles: edits.vehicles ?? (wasteRequest.contractVehicles ?? []).map(toDraft),
+        vehicles: resolveVehicles(wasteRequest, edits),
     };
 }
 

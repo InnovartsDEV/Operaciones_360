@@ -1,5 +1,6 @@
 import type {
   AssignmentNoticeDetails,
+  ClientDeliveryScheduledAlertDetails,
   CollectionRecordedDetails,
   MailJobContext,
   QuotationReadyDetails,
@@ -60,6 +61,11 @@ export type MailJobPayload =
       type: 'sendWasteRequestClientAcceptanceAlert';
       to: string[];
       details: WasteRequestClientAcceptanceAlertDetails;
+    }
+  | {
+      type: 'sendClientDeliveryScheduledAlert';
+      to: string[];
+      details: ClientDeliveryScheduledAlertDetails;
     }
   | {
       type: 'sendUrgentServiceCrewAlert';

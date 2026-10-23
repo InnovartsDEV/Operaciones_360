@@ -58,6 +58,7 @@ import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.n
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PortalIdRouteImport } from './routes/portal/$id'
 import { Route as PortalCertificadosRouteImport } from './routes/portal/certificados'
+import { Route as PortalFlotaRouteImport } from './routes/portal/flota'
 import { Route as PortalInformesRouteImport } from './routes/portal/informes'
 import { Route as PortalRegistroRouteImport } from './routes/portal_.registro'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
@@ -322,6 +323,11 @@ const PortalCertificadosRoute = PortalCertificadosRouteImport.update({
   path: '/certificados',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalFlotaRoute = PortalFlotaRouteImport.update({
+  id: '/flota',
+  path: '/flota',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalInformesRoute = PortalInformesRouteImport.update({
   id: '/informes',
   path: '/informes',
@@ -464,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
+  '/portal/flota': typeof PortalFlotaRoute
   '/portal/informes': typeof PortalInformesRoute
   '/portal/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -531,6 +538,7 @@ export interface FileRoutesByTo {
   '/disposal-sites/new': typeof DisposalSitesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
+  '/portal/flota': typeof PortalFlotaRoute
   '/portal/informes': typeof PortalInformesRoute
   '/portal/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -601,6 +609,7 @@ export interface FileRoutesById {
   '/disposal-sites_/new': typeof DisposalSitesNewRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
+  '/portal/flota': typeof PortalFlotaRoute
   '/portal/informes': typeof PortalInformesRoute
   '/portal_/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -672,6 +681,7 @@ export interface FileRouteTypes {
     | '/disposal-sites/new'
     | '/portal/$id'
     | '/portal/certificados'
+    | '/portal/flota'
     | '/portal/informes'
     | '/portal/registro'
     | '/settings/security'
@@ -739,6 +749,7 @@ export interface FileRouteTypes {
     | '/disposal-sites/new'
     | '/portal/$id'
     | '/portal/certificados'
+    | '/portal/flota'
     | '/portal/informes'
     | '/portal/registro'
     | '/settings/security'
@@ -808,6 +819,7 @@ export interface FileRouteTypes {
     | '/disposal-sites_/new'
     | '/portal/$id'
     | '/portal/certificados'
+    | '/portal/flota'
     | '/portal/informes'
     | '/portal_/registro'
     | '/settings/security'
@@ -1227,6 +1239,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalCertificadosRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/flota': {
+      id: '/portal/flota'
+      path: '/flota'
+      fullPath: '/portal/flota'
+      preLoaderRoute: typeof PortalFlotaRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/informes': {
       id: '/portal/informes'
       path: '/informes'
@@ -1389,6 +1408,7 @@ const ConductorRouteWithChildren = ConductorRoute._addFileChildren(
 interface PortalRouteChildren {
   PortalIdRoute: typeof PortalIdRoute
   PortalCertificadosRoute: typeof PortalCertificadosRoute
+  PortalFlotaRoute: typeof PortalFlotaRoute
   PortalInformesRoute: typeof PortalInformesRoute
   PortalIndexRoute: typeof PortalIndexRoute
   PortalPesajesTripIdRoute: typeof PortalPesajesTripIdRoute
@@ -1400,6 +1420,7 @@ interface PortalRouteChildren {
 const PortalRouteChildren: PortalRouteChildren = {
   PortalIdRoute: PortalIdRoute,
   PortalCertificadosRoute: PortalCertificadosRoute,
+  PortalFlotaRoute: PortalFlotaRoute,
   PortalInformesRoute: PortalInformesRoute,
   PortalIndexRoute: PortalIndexRoute,
   PortalPesajesTripIdRoute: PortalPesajesTripIdRoute,

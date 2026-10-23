@@ -116,6 +116,8 @@ export type ClientPortalService = {
     pickupTime: string | null;
     status: ScheduledServiceStatus;
     fixedRouteName: string | null;
+    isClientDelivery?: boolean;
+    referenceRequest?: { id: string; folio: string } | null;
     wasteRequest: ClientPortalWeighingRequest | null;
     wastes: ClientPortalServiceWaste[];
 };

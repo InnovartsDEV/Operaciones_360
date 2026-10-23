@@ -31,6 +31,7 @@ import {
     readCachedCatalogs,
     withDerivedDisposalSites,
 } from './apply-catalog-defaults';
+import type { ClientFleetSource } from './DeliveryVehiclesSection';
 import type { Catalogs, WizardStepId, WizardTransport } from './types';
 
 const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
@@ -51,7 +52,9 @@ export function WasteRequestWizard({
     hidePrecheckNotices = false,
     wasteTypePortalOrgId,
     subjectKey,
+    fleet,
 }: {
+    fleet?: ClientFleetSource;
     catalogs: Catalogs;
     onDone: () => void;
     chrome: 'dialog' | 'standalone';
@@ -360,6 +363,7 @@ export function WasteRequestWizard({
                         isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}
                         wasteTypePortalOrgId={wasteTypePortalOrgId}
+                        fleet={fleet}
                         catalogSource={{
                             subjectKey,
                             load: transport.onCatalogByWasteType,

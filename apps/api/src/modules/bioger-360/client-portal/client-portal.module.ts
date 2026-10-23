@@ -22,6 +22,11 @@ import { ClientPortalWeighingsController } from './infrastructure/http/client-po
 import { ClientPortalWeighingsService } from './application/client-portal-weighings.service';
 import { ClientPortalNotificationsController } from './infrastructure/http/client-portal-notifications.controller';
 import { ClientPortalNotificationsService } from './application/client-portal-notifications.service';
+import { ClientPortalFleetController } from './infrastructure/http/client-portal-fleet.controller';
+import { ClientPortalFleetService } from './application/client-portal-fleet.service';
+import { ClientPortalDeliveriesController } from './infrastructure/http/client-portal-deliveries.controller';
+import { ClientPortalDeliveriesService } from './application/client-portal-deliveries.service';
+import { MailModule } from '../../mail/mail.module';
 import { ClientPortalServicesController } from './infrastructure/http/client-portal-services.controller';
 import { ClientPortalServicesService } from './application/client-portal-services.service';
 
@@ -31,6 +36,7 @@ import { ClientPortalServicesService } from './application/client-portal-service
     WasteTypesModule,
     AxleConfigurationsModule,
     PrismaModule,
+    MailModule,
     AuthModule,
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),
     RouteSchedulingModule,
@@ -51,6 +57,8 @@ import { ClientPortalServicesService } from './application/client-portal-service
     ClientPortalWeighingsController,
     ClientPortalNotificationsController,
     ClientPortalServicesController,
+    ClientPortalFleetController,
+    ClientPortalDeliveriesController,
   ],
   providers: [
     ClientPortalService,
@@ -59,6 +67,8 @@ import { ClientPortalServicesService } from './application/client-portal-service
     ClientPortalWeighingsService,
     ClientPortalNotificationsService,
     ClientPortalServicesService,
+    ClientPortalFleetService,
+    ClientPortalDeliveriesService,
   ],
 })
 export class ClientPortalModule {}

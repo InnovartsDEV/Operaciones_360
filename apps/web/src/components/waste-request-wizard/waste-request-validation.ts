@@ -87,6 +87,10 @@ export function getWasteRequestStepErrors(
                 }
             });
 
+            if (!form.requiresTransport && !form.delivery) {
+                errors.push('Selecciona los vehículos de tu flota que llevarán los residuos a planta.');
+            }
+
             if (form.requiresTransport) {
                 if (!form.vehicleTypeId) errors.push('Selecciona el tipo de vehículo.');
                 if (!form.manualTrips && !form.axleConfigurationId) errors.push('Selecciona la configuración de ejes.');

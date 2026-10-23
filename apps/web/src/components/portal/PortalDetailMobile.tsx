@@ -69,7 +69,7 @@ export function PortalDetailMobile({
                             status={wasteRequest.status}
                             pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
                         />
-                        <WasteRequestOverdueBadge overdue={wasteRequest.overdue} />
+                        <WasteRequestOverdueBadge overdue={wasteRequest.overdue} requiresTransport={wasteRequest.requiresTransport} />
                     </div>
                 </div>
 

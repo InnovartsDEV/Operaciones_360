@@ -21,6 +21,10 @@ import {
   CLIENT_WASTE_TYPES_PORT,
   type ClientWasteTypesPort,
 } from '../../domain/ports/client-waste-types.port';
+import {
+  assertDriverFleetAllowed,
+  assertVehicleFleetAllowed,
+} from '../../domain/fleet-owner';
 import { findWasteEligibilityError } from '../../domain/waste-eligibility';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import {
@@ -227,6 +231,9 @@ export class FixedRoutesService {
       dto.vehicleId,
     );
     const driver = await this.assertDriverOwned(organizationId, dto.driverId);
+    const stopClientIds = dto.stops.map((stop) => stop.clientId);
+    assertVehicleFleetAllowed(vehicle, stopClientIds);
+    assertDriverFleetAllowed(driver, stopClientIds);
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
     }
@@ -241,7 +248,7 @@ export class FixedRoutesService {
 
     const { recipients: crewRecips, skipped } = crewRecipients(fixedRoute.crew);
     const notification = await this.assignmentNotifications.notify(
-      [driverRecipient(driver), ...crewRecips],
+      [...driverRecipient(driver), ...crewRecips],
       skipped,
       {
         kind: 'RUTA_FIJA',
@@ -318,6 +325,24 @@ export class FixedRoutesService {
     }
     if (dto.zoneId) {
       await this.assertZoneOwned(organizationId, dto.zoneId);
+    }
+    const nextStops: { clientId: string }[] = dto.stops ?? before.stops;
+    const nextStopClientIds = nextStops.map((stop) => stop.clientId);
+    const effectiveVehicle =
+      newVehicle ??
+      (dto.stops
+        ? await this.vehicleRepository.findById(before.vehicleId)
+        : null);
+    const effectiveDriver =
+      newDriver ??
+      (dto.stops
+        ? await this.driverRepository.findById(before.driverId)
+        : null);
+    if (effectiveVehicle) {
+      assertVehicleFleetAllowed(effectiveVehicle, nextStopClientIds);
+    }
+    if (effectiveDriver) {
+      assertDriverFleetAllowed(effectiveDriver, nextStopClientIds);
     }
     this.assertValidityRange(before, dto);
     if (dto.stops) {
@@ -469,7 +494,7 @@ export class FixedRoutesService {
         crewRecipients(addedCrew);
       summaries.push(
         await this.assignmentNotifications.notify(
-          [driverRecipient(newDriver), ...addedRecipients],
+          [...driverRecipient(newDriver), ...addedRecipients],
           skipped,
           {
             kind: 'RUTA_FIJA',
@@ -511,7 +536,7 @@ export class FixedRoutesService {
     if (!driverChanged && vehicleChanged && currentDriver) {
       summaries.push(
         await this.assignmentNotifications.notify(
-          [driverRecipient(currentDriver)],
+          driverRecipient(currentDriver),
           [],
           {
             kind: 'RUTA_FIJA',
@@ -534,7 +559,7 @@ export class FixedRoutesService {
     const removed: AssignmentRecipient[] = [];
     if (driverChanged) {
       const oldDriver = await this.driverRepository.findById(before.driverId);
-      if (oldDriver) removed.push(driverRecipient(oldDriver));
+      if (oldDriver) removed.push(...driverRecipient(oldDriver));
     }
     removed.push(...crewRecipients(removedCrew).recipients);
 

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import type { ClientPortalServiceDetail } from '@repo/shared';
+import { CLIENT_DELIVERY_PENDING_LABEL, type ClientPortalServiceDetail } from '@repo/shared';
 import { AlarmClock, AlertCircle, ArrowRight, CheckCircle2, ChevronLeft, Clock, SearchX, Truck } from 'lucide-react';
 import type { ApiError } from '../../lib/api-client';
 import { formatEvidenceDateTime } from '../../lib/collection-evidence';
@@ -81,7 +81,7 @@ function servicePresentation(service: ClientPortalServiceDetail): StatusPresenta
     if (isServiceOverdue(service)) {
         return {
             icon: AlarmClock,
-            heading: 'Servicio atrasado',
+            heading: service.isClientDelivery ? CLIENT_DELIVERY_PENDING_LABEL : 'Servicio atrasado',
             description: 'La fecha programada ya pasó y el servicio aún no se ha ejecutado. Nuestro equipo lo está gestionando.',
             tone: 'destructive',
         };
@@ -194,7 +194,7 @@ function PortalServiceDetailPage() {
                     <Badge variant={service.status === 'EJECUTADO' ? 'default' : 'secondary'}>
                         {SERVICE_STATUS_LABEL[service.status]}
                     </Badge>
-                    <WasteRequestOverdueBadge overdue={isServiceOverdue(service)} label="Atrasado" />
+                    <WasteRequestOverdueBadge overdue={isServiceOverdue(service)} label={service.isClientDelivery ? CLIENT_DELIVERY_PENDING_LABEL : 'Atrasado'} />
                 </div>
                 <p className="text-sm text-muted-foreground">
                     {wastesSummary || 'Sin residuos programados'} · {serviceOrigin(service)}

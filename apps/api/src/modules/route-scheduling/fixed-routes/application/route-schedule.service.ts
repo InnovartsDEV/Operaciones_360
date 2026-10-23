@@ -26,6 +26,7 @@ import {
   type RouteExclusionRepositoryPort,
 } from '../domain/ports/route-exclusion.repository.port';
 import { parseServiceDate } from '../domain/parse-service-date';
+import { VEHICLE_CLIENT_FLEET_ONLY_MESSAGE } from '../../domain/fleet-owner';
 import { weekdayCodeFor } from '../domain/weekday-code';
 import {
   CLIENT_DIRECTORY_PORT,
@@ -174,6 +175,20 @@ export class RouteScheduleService {
           driverId: route.driverId,
           serviceDate: date,
           wasteTypeIds: stop.wasteTypes.map((wasteType) => wasteType.id),
+          ...(route.clientId
+            ? {
+                clientDelivery: {
+                  pickupTime: route.pickupTime ?? null,
+                  referenceWasteRequestId:
+                    route.referenceWasteRequestId ?? null,
+                  wastes: stop.wasteTypes.map((wasteType) => ({
+                    wasteTypeId: wasteType.id,
+                    declaredQuantity: wasteType.declaredQuantity ?? null,
+                    measurementUnitId: wasteType.measurementUnitId ?? null,
+                  })),
+                },
+              }
+            : {}),
         });
       }
     }
@@ -233,6 +248,10 @@ export class RouteScheduleService {
       dto.toVehicleId,
       organizationId,
     );
+
+    if (toVehicle.clientId && fromVehicle.clientId !== toVehicle.clientId) {
+      throw new BadRequestException(VEHICLE_CLIENT_FLEET_ONLY_MESSAGE);
+    }
 
     const date = parseServiceDate(dto.date);
     const services = await this.scheduledServiceRepository.reassignVehicle(
@@ -330,7 +349,7 @@ export class RouteScheduleService {
 
     const summaries: AssignmentNotificationSummary[] = [];
 
-    const toRecipients = toDrivers.map(driverRecipient);
+    const toRecipients = toDrivers.flatMap(driverRecipient);
     if (toRecipients.length > 0 || crew.recipients.length > 0) {
       summaries.push(
         await this.assignmentNotifications.notify(
@@ -356,7 +375,7 @@ export class RouteScheduleService {
       );
     }
 
-    const fromRecipients = fromDrivers.map(driverRecipient);
+    const fromRecipients = fromDrivers.flatMap(driverRecipient);
     if (fromRecipients.length > 0) {
       summaries.push(
         await this.assignmentNotifications.notify(fromRecipients, [], {

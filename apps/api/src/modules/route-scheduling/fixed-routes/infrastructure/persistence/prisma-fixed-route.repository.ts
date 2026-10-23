@@ -54,7 +54,19 @@ function toStop(
     ...stop,
     wasteTypes: wasteTypes.flatMap((item) => {
       const name = names.get(item.wasteTypeId);
-      return name === undefined ? [] : [{ id: item.wasteTypeId, name }];
+      return name === undefined
+        ? []
+        : [
+            {
+              id: item.wasteTypeId,
+              name,
+              declaredQuantity:
+                item.declaredQuantity === null
+                  ? null
+                  : Number(item.declaredQuantity),
+              measurementUnitId: item.measurementUnitId,
+            },
+          ];
     }),
   };
 }
@@ -160,6 +172,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       where: {
         organizationId,
         deletedAt: null,
+        clientId: null,
         id: matchedIds ? { in: matchedIds } : undefined,
         vehicleId: filters.vehicleId,
         weekdays: filters.weekday ? { has: filters.weekday } : undefined,
@@ -179,6 +192,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     const conditions: Prisma.Sql[] = [
       Prisma.sql`fr.organization_id = ${organizationId}`,
       Prisma.sql`fr.deleted_at IS NULL`,
+      Prisma.sql`fr.client_id IS NULL`,
     ];
     if (search) {
       const condition = searchCondition(

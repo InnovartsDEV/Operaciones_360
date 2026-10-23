@@ -1,4 +1,5 @@
 import {
+    CLIENT_DELIVERY_PENDING_LABEL,
     WASTE_REQUEST_DISPLAY_STATUS_LABEL,
     WASTE_REQUEST_STATUS_TONE,
     resolveWasteRequestDisplayStatus,
@@ -69,17 +70,20 @@ export function WasteRequestStatusBadge({
 export function WasteRequestOverdueBadge({
     overdue,
     className,
-    label = 'Atrasada',
+    label,
+    requiresTransport,
 }: {
     overdue: boolean | null | undefined;
     className?: string;
     label?: string;
+    requiresTransport?: boolean;
 }) {
     if (!overdue) return null;
+    const text = label ?? (requiresTransport === false ? CLIENT_DELIVERY_PENDING_LABEL : 'Atrasada');
     return (
         <Badge variant="outline" className={cn(TONE_BADGE_CLASS.red, className)}>
             <AlarmClock aria-hidden="true" />
-            {label}
+            {text}
         </Badge>
     );
 }

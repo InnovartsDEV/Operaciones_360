@@ -17,7 +17,9 @@ import {
   HAZARDOUS_MANIFEST_MESSAGE,
   VEHICLE_TARE_MISSING_MESSAGE,
   type DisposalUnloadSource,
+  type ClientArrivalResult,
   type CodeNameRef,
+  type RegisterClientArrival,
   normalizePlate,
   type DisposalTrip as DisposalTripView,
   type DisposalTripListQuery,
@@ -371,7 +373,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     );
     if (!vehicle) return null;
     const pending = (
-      await this.scheduledServices.findByVehicleAndDate(
+      await this.scheduledServices.findByVehicleForTrip(
         organizationId,
         vehicle.id,
         serviceDate,
@@ -386,6 +388,73 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       serviceDate,
       driverId: driverIds.length === 1 ? driverIds[0] : null,
     });
+  }
+
+  async registerClientArrival(
+    organizationId: string,
+    input: RegisterClientArrival,
+    actorUserId: string,
+  ): Promise<ClientArrivalResult> {
+    const vehicle = await this.disposalTrips.findVehicle(
+      organizationId,
+      input.vehicleId,
+    );
+    if (!vehicle) throw new NotFoundException('Vehículo no encontrado.');
+    const today = bogotaToday(new Date());
+    const due = await this.scheduledServices.findClientDeliveriesDue(
+      organizationId,
+      vehicle.id,
+      today,
+    );
+    if (due.length === 0) {
+      const arrived = (
+        await this.scheduledServices.findByVehicleForTrip(
+          organizationId,
+          vehicle.id,
+          today,
+        )
+      ).some(
+        (service) =>
+          service.isClientDelivery && service.status === 'PENDIENTE_INGRESO',
+      );
+      throw new BadRequestException(
+        arrived
+          ? 'La llegada ya fue registrada.'
+          : 'No hay entrega programada para este vehículo.',
+      );
+    }
+    const serviceIds = await this.scheduledServices.registerClientArrival({
+      organizationId,
+      serviceIds: due.map((service) => service.id),
+      userId: actorUserId,
+      manifestNumber: input.manifestNumber?.trim() || null,
+      at: new Date(),
+    });
+    if (serviceIds.length === 0) {
+      throw new BadRequestException('La llegada ya fue registrada.');
+    }
+    const trip = await this.ensureOpenTrip(organizationId, vehicle.id, today);
+    if (!trip) {
+      throw new ConflictException('No se pudo abrir el viaje de báscula.');
+    }
+    await this.auditLogService.record({
+      action: 'disposalTrip.clientArrivalRegistered',
+      entityType: 'DisposalTrip',
+      entityId: trip.id,
+      organizationId,
+      actorUserId,
+      requestId: null,
+      ipAddress: null,
+      userAgent: null,
+      metadata: {
+        body: {
+          plate: trip.plate,
+          serviceIds,
+          manifestNumber: input.manifestNumber?.trim() || null,
+        },
+      },
+    });
+    return { tripId: trip.id, serviceIds };
   }
 
   async ensureOpenTripSafely(
@@ -823,7 +892,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     organizationId: string,
     trip: DisposalTrip,
   ): Promise<ScheduledService[]> {
-    const services = await this.scheduledServices.findByVehicleAndDate(
+    const services = await this.scheduledServices.findByVehicleForTrip(
       organizationId,
       trip.vehicleId,
       trip.serviceDate,

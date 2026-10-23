@@ -9,6 +9,7 @@ function makeDriver(overrides: Partial<Driver> = {}): Driver {
   return {
     id: 'drv-1',
     organizationId: ORG,
+    clientId: null,
     name: 'Juan',
     email: 'juan@example.com',
     phone: null,

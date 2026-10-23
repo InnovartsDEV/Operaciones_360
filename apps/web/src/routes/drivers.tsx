@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Driver, DriverCrewMember, TransportationCompany } from '@repo/shared';
+import type { Driver, DriverCrewMember, FleetOwnerFilter, TransportationCompany } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, Mail, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -15,6 +15,7 @@ import {
     schedulingKeys,
     useDriverCrewMembers,
 } from '../features/scheduling';
+import { ClientFleetBadge, FleetOwnerSelect } from '../components/client-fleet/FleetOwnerSelect';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -52,13 +53,14 @@ function DriversPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
+    const [owner, setOwner] = useState<FleetOwnerFilter>('bioger');
     const {
         data: drivers,
         isPending,
         error,
     } = useQuery({
-        queryKey: schedulingKeys.drivers(),
-        queryFn: () => apiClient.get<Driver[]>('/api/drivers'),
+        queryKey: schedulingKeys.driversByOwner(owner),
+        queryFn: () => apiClient.get<Driver[]>(`/api/drivers?owner=${owner}`),
     });
 
     const { data: companies } = useQuery({
@@ -177,7 +179,8 @@ function DriversPage() {
             <Badge variant={driver.isActive ? 'default' : 'outline'}>{driver.isActive ? 'Activo' : 'Inactivo'}</Badge>
         );
 
-    const renderDriverActions = (driver: Driver) => (
+    const renderDriverActions = (driver: Driver) =>
+        driver.clientId ? null : (
         <RowActions
             label="Acciones del conductor"
             items={[
@@ -218,7 +221,7 @@ function DriversPage() {
                     : []),
             ]}
         />
-    );
+        );
 
     const renderCrewMemberActions = (member: DriverCrewMember) => (
         <RowActions
@@ -259,6 +262,7 @@ function DriversPage() {
                             <TabsTrigger value="conductores">Conductores</TabsTrigger>
                             <TabsTrigger value="tripulacion">Tripulación</TabsTrigger>
                         </TabsList>
+                        {tab === 'conductores' && <FleetOwnerSelect value={owner} onChange={setOwner} />}
                         {tab === 'conductores'
                             ? can('driver', 'create') && (
                                   <Button disabled={!isOnline} onClick={startCreate}>
@@ -317,13 +321,16 @@ function DriversPage() {
                                     key={driver.id}
                                     title={driver.name}
                                     subtitle={
-                                        <span className="font-mono text-xs">
-                                            {driver.typeDocument} {driver.numberDocument}
+                                        <span className="flex flex-wrap items-center gap-1.5">
+                                            <span className="font-mono text-xs">
+                                                {driver.typeDocument} {driver.numberDocument}
+                                            </span>
+                                            {driver.clientId && <ClientFleetBadge clientName={driver.clientName} />}
                                         </span>
                                     }
                                     badge={renderDriverStatus(driver)}
                                     fields={[
-                                        { label: 'Correo', value: driver.email },
+                                        { label: 'Correo', value: driver.email ?? '—' },
                                         { label: 'Teléfono', value: driver.phone || '—' },
                                         { label: 'App', value: driver.userId ? 'Con acceso' : 'Sin acceso' },
                                         {
@@ -358,7 +365,10 @@ function DriversPage() {
                                         <MotionTableRow variants={rowFade} key={driver.id}>
                                             <TableCell>{renderDriverActions(driver)}</TableCell>
                                             <TableCell>
-                                                <TruncatedText value={driver.name} width="max-w-48" />
+                                                <div className="flex flex-col gap-1">
+                                                    <TruncatedText value={driver.name} width="max-w-48" />
+                                                    {driver.clientId && <ClientFleetBadge clientName={driver.clientName} />}
+                                                </div>
                                             </TableCell>
                                             <TableCell>
                                                 <TruncatedText
@@ -369,7 +379,7 @@ function DriversPage() {
                                             </TableCell>
                                             <TableCell>
                                                 <TruncatedText
-                                                    value={`${driver.email}${driver.phone ? ` · ${driver.phone}` : ''}`}
+                                                    value={[driver.email, driver.phone].filter(Boolean).join(' · ') || '—'}
                                                     width="max-w-56"
                                                     className="text-muted-foreground"
                                                 />

@@ -24,7 +24,12 @@ import {
   resolveGrantedPermissions,
   type AssignWasteRequestMember,
   type CarteraDecision,
+  type ClientDeliveryConfirmation,
   type ClientRespondWasteRequest,
+  type QuoteContract,
+  type RescheduleClientDelivery,
+  type WasteRequestDeliveryInput,
+  normalizePlate,
   WASTE_REQUEST_CATALOG_CODES,
   type CreateWasteRequest,
   type GenerateQuote,
@@ -82,7 +87,9 @@ import {
   EXCLUSIVE_DEMAND_PORT,
   type ExclusiveDemandPort,
 } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
+import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
+import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
@@ -148,7 +155,262 @@ export class WasteRequestsService {
     private readonly auditLogService: AuditLogService,
     private readonly quoteDocumentGeneration: QuoteDocumentGenerationService,
     private readonly axleConfigurationsService: AxleConfigurationsService,
+    private readonly clientDeliveries: ClientDeliveriesService,
   ) {}
+
+  private todayIso(): string {
+    return bogotaTodayDate().toISOString().slice(0, 10);
+  }
+
+  private async resolveDelivery(
+    organizationId: string,
+    clientId: string,
+    requiresTransport: boolean,
+    delivery: WasteRequestDeliveryInput | null | undefined,
+  ): Promise<WasteRequestDeliveryInput | null | undefined> {
+    if (requiresTransport) return null;
+    if (!delivery) return undefined;
+    for (const vehicleId of delivery.vehicleIds) {
+      await this.clientDeliveries.assertFleetOwnership(
+        organizationId,
+        clientId,
+        vehicleId,
+        null,
+      );
+    }
+    return delivery;
+  }
+
+  private async withDeliveryDetails<T extends WasteRequest>(
+    wasteRequest: T,
+  ): Promise<T> {
+    if (
+      wasteRequest.requiresTransport ||
+      ((wasteRequest.deliveryVehicleIds?.length ?? 0) === 0 &&
+        !wasteRequest.deliveryDriverId &&
+        !wasteRequest.deliveryPrincipalVehicleId)
+    ) {
+      return wasteRequest;
+    }
+    const ids = [...(wasteRequest.deliveryVehicleIds ?? [])];
+    if (
+      wasteRequest.deliveryPrincipalVehicleId &&
+      !ids.includes(wasteRequest.deliveryPrincipalVehicleId)
+    ) {
+      ids.push(wasteRequest.deliveryPrincipalVehicleId);
+    }
+    const [vehicles, driver] = await Promise.all([
+      this.prisma.vehicle.findMany({
+        where: {
+          id: { in: ids },
+          organizationId: wasteRequest.organizationId,
+        },
+        include: { vehicleType: { select: { name: true } } },
+      }),
+      wasteRequest.deliveryDriverId
+        ? this.prisma.drivers.findUnique({
+            where: { id: wasteRequest.deliveryDriverId },
+            select: {
+              id: true,
+              name: true,
+              typeDocument: true,
+              numberDocument: true,
+            },
+          })
+        : Promise.resolve(null),
+    ]);
+    const byId = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
+    const deliveryVehicles = ids
+      .map((id) => byId.get(id))
+      .filter((vehicle): vehicle is NonNullable<typeof vehicle> => !!vehicle)
+      .map((vehicle) => ({
+        id: vehicle.id,
+        plate: vehicle.plate,
+        name: vehicle.name,
+        vehicleTypeName: vehicle.vehicleType?.name ?? null,
+        isPrincipal: vehicle.id === wasteRequest.deliveryPrincipalVehicleId,
+        isActive: vehicle.isActive && vehicle.deletedAt === null,
+      }));
+    return { ...wasteRequest, deliveryVehicles, deliveryDriver: driver };
+  }
+
+  private async assertDeliveryConfirmation(
+    wasteRequest: WasteRequest,
+    delivery: ClientDeliveryConfirmation,
+    restrictToChosenVehicles: boolean,
+  ): Promise<void> {
+    if (
+      restrictToChosenVehicles &&
+      wasteRequest.deliveryVehicleIds.length > 0 &&
+      !wasteRequest.deliveryVehicleIds.includes(delivery.vehicleId)
+    ) {
+      throw new BadRequestException(
+        'El vehículo debe ser uno de los elegidos en la solicitud.',
+      );
+    }
+    await this.clientDeliveries.assertFleetOwnership(
+      wasteRequest.organizationId,
+      wasteRequest.clientId,
+      delivery.vehicleId,
+      delivery.driverId,
+    );
+    if (delivery.date < this.todayIso()) {
+      throw new BadRequestException(
+        'La fecha de entrega no puede ser anterior a hoy.',
+      );
+    }
+    const start = wasteRequest.contractStartDate?.toISOString().slice(0, 10);
+    const end = wasteRequest.contractEndDate?.toISOString().slice(0, 10);
+    if ((start && delivery.date < start) || (end && delivery.date > end)) {
+      throw new BadRequestException(
+        'La fecha de entrega debe estar dentro de la vigencia del contrato.',
+      );
+    }
+  }
+
+  private async scheduleClientDelivery(
+    wasteRequest: WasteRequest,
+    delivery: ClientDeliveryConfirmation,
+    actorUserId: string | null,
+  ): Promise<WasteRequest> {
+    const scheduled = await this.clientDeliveries.scheduleForRequest({
+      organizationId: wasteRequest.organizationId,
+      clientId: wasteRequest.clientId,
+      externalRequestId: wasteRequest.id,
+      vehicleId: delivery.vehicleId,
+      driverId: delivery.driverId,
+      serviceDate: delivery.date,
+      pickupTime: delivery.time,
+      label: wasteRequest.folio,
+      wastes: wasteRequest.items.map((item) => ({
+        wasteTypeId: item.wasteTypeId,
+        quantity: item.approximateQuantity,
+        measurementUnitId: item.measurementUnitId,
+      })),
+    });
+    return this.wasteRequestRepository.updateStatus(wasteRequest.id, {
+      status: wasteRequest.status,
+      statusReason: null,
+      statusChangedAt: new Date(),
+      statusChangedBy: actorUserId,
+      pendienteDeProgramacion: false,
+      scheduledServiceId: scheduled.id,
+      scheduledVehicleId: scheduled.vehicleId,
+      scheduledDriverName: scheduled.driverName,
+      scheduledPickupDate: parseDateOnly(delivery.date),
+      scheduledPickupTime: delivery.time,
+      deliveryPrincipalVehicleId: scheduled.vehicleId,
+      deliveryDriverId: scheduled.driverId,
+      deliveryDate: parseDateOnly(delivery.date),
+      deliveryTime: delivery.time,
+    });
+  }
+
+  private async tryScheduleClientDelivery(
+    wasteRequest: WasteRequest,
+    delivery: ClientDeliveryConfirmation,
+    actorUserId: string | null,
+  ): Promise<WasteRequest> {
+    try {
+      return await this.scheduleClientDelivery(
+        wasteRequest,
+        delivery,
+        actorUserId,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `No se pudo programar la entrega de ${wasteRequest.folio}: ${message}`,
+      );
+      return this.wasteRequestRepository.updateStatus(wasteRequest.id, {
+        status: wasteRequest.status,
+        statusReason: `No se pudo programar la entrega automáticamente: ${message}`,
+        statusChangedAt: new Date(),
+        statusChangedBy: actorUserId,
+        pendienteDeProgramacion: true,
+      });
+    }
+  }
+
+  async rescheduleDelivery(
+    id: string,
+    organizationId: string,
+    dto: RescheduleClientDelivery,
+    actorUserId: string | null,
+  ): Promise<WasteRequest> {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.requiresTransport) {
+      throw new BadRequestException(
+        'Solo aplica a solicitudes sin recogida (entrega en planta).',
+      );
+    }
+    if (wasteRequest.status !== 'PROGRAMADA') {
+      throw new BadRequestException(
+        'Solo se puede reprogramar la entrega de una solicitud programada.',
+      );
+    }
+    await this.assertDeliveryConfirmation(wasteRequest, dto, false);
+    const updated = await this.scheduleClientDelivery(
+      wasteRequest,
+      dto,
+      actorUserId,
+    );
+    return this.withDeliveryDetails(updated);
+  }
+
+  private async resolveQuoteContract(
+    wasteRequest: WasteRequest,
+    contract: QuoteContract,
+  ): Promise<QuoteContract> {
+    if (
+      wasteRequest.requiresTransport ||
+      (wasteRequest.deliveryVehicleIds?.length ?? 0) === 0
+    ) {
+      return contract;
+    }
+    const rows = await this.prisma.vehicle.findMany({
+      where: {
+        id: { in: wasteRequest.deliveryVehicleIds },
+        organizationId: wasteRequest.organizationId,
+      },
+      include: { vehicleType: { select: { name: true } } },
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const vehicles = wasteRequest.deliveryVehicleIds
+      .map((id) => byId.get(id))
+      .filter((row): row is NonNullable<typeof row> => !!row);
+    const provided = new Map(
+      (contract.vehicles ?? []).map((vehicle) => [
+        normalizePlate(vehicle.plate),
+        vehicle,
+      ]),
+    );
+    const allowed = new Set(vehicles.map((row) => normalizePlate(row.plate)));
+    const extra = [...provided.keys()].filter((plate) => !allowed.has(plate));
+    if (extra.length > 0) {
+      throw new BadRequestException(
+        `Las placas del contrato deben ser las de los vehículos elegidos por el cliente. Placas no válidas: ${extra.join(', ')}.`,
+      );
+    }
+    return {
+      ...contract,
+      vehicles: vehicles.map((row) => {
+        const given = provided.get(normalizePlate(row.plate));
+        if (!given) {
+          throw new BadRequestException(
+            `Indica el conductor del vehículo ${row.plate}.`,
+          );
+        }
+        return {
+          plate: row.plate,
+          vehicleType: row.vehicleType?.name ?? undefined,
+          driver: given.driver,
+          driverDocument: given.driverDocument,
+          arl: given.arl,
+        };
+      }),
+    };
+  }
 
   async requireClient(
     organizationId: string,
@@ -419,8 +681,16 @@ export class WasteRequestsService {
       items,
     );
 
+    const delivery = await this.resolveDelivery(
+      organizationId,
+      existing.clientId,
+      dto.requiresTransport,
+      dto.delivery,
+    );
+
     return this.wasteRequestRepository.update(id, {
       ...dto,
+      delivery,
       items,
       ...aggregate,
     });
@@ -441,6 +711,12 @@ export class WasteRequestsService {
       cartera.checkFailed,
     );
     const items = await this.resolveItems(organizationId, clientId, dto.items);
+    const delivery = await this.resolveDelivery(
+      organizationId,
+      clientId,
+      dto.requiresTransport,
+      dto.delivery,
+    );
 
     const aggregate = await this.resolveAggregate(
       organizationId,
@@ -451,6 +727,7 @@ export class WasteRequestsService {
 
     const created = await this.wasteRequestRepository.create(organizationId, {
       ...dto,
+      delivery: delivery ?? null,
       channel,
       status,
       statusReason: this.resolveCreationStatusReason(cartera),
@@ -986,7 +1263,8 @@ export class WasteRequestsService {
           })
         )?.name ?? null)
       : null;
-    return { ...withDocsPendientes, statusChangedByName };
+    const detailed = await this.withDeliveryDetails(withDocsPendientes);
+    return { ...detailed, statusChangedByName };
   }
 
   private async attachDocsPendientes(
@@ -1127,6 +1405,26 @@ export class WasteRequestsService {
         statusChangedBy: actorUserId,
       });
 
+      if (
+        !wasteRequest.requiresTransport &&
+        wasteRequest.deliveryPrincipalVehicleId &&
+        wasteRequest.deliveryDriverId &&
+        wasteRequest.deliveryDate &&
+        wasteRequest.deliveryTime &&
+        wasteRequest.deliveryDate.toISOString().slice(0, 10) >= this.todayIso()
+      ) {
+        return this.tryScheduleClientDelivery(
+          scheduled,
+          {
+            date: wasteRequest.deliveryDate.toISOString().slice(0, 10),
+            time: wasteRequest.deliveryTime,
+            vehicleId: wasteRequest.deliveryPrincipalVehicleId,
+            driverId: wasteRequest.deliveryDriverId,
+          },
+          actorUserId,
+        );
+      }
+
       return scheduled;
     }
 
@@ -1254,6 +1552,11 @@ export class WasteRequestsService {
     actorUserId: string | null,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
+    if (!wasteRequest.requiresTransport) {
+      throw new BadRequestException(
+        'Las entregas en planta se programan con la flota del cliente desde Reprogramar entrega.',
+      );
+    }
     if (
       wasteRequest.status !== 'PROGRAMADA' ||
       !wasteRequest.pendienteDeProgramacion
@@ -1318,7 +1621,12 @@ export class WasteRequestsService {
   ): Promise<VehicleAvailabilitySummary[]> {
     const wasteRequest = await this.findOne(id, organizationId);
     const vehicles = await this.prisma.vehicle.findMany({
-      where: { organizationId, isActive: true, deletedAt: null },
+      where: {
+        organizationId,
+        clientId: null,
+        isActive: true,
+        deletedAt: null,
+      },
       select: { id: true },
       orderBy: { createdAt: 'asc' },
     });
@@ -1523,6 +1831,10 @@ export class WasteRequestsService {
       this.requireClient(organizationId, wasteRequest.clientId),
       this.catalogsService.forOrganization(organizationId),
     ]);
+    const contract = await this.resolveQuoteContract(
+      wasteRequest,
+      dto.contract,
+    );
     const projected = this.projectQuote(
       wasteRequest,
       pricing.update,
@@ -1533,7 +1845,7 @@ export class WasteRequestsService {
       wasteRequest: projected,
       client,
       breakdown: buildQuoteBreakdown(projected, catalogs),
-      contract: dto.contract,
+      contract,
       billingUnitNames: await this.billingUnitNames(projected, catalogs),
     });
 
@@ -1552,12 +1864,10 @@ export class WasteRequestsService {
           quoteRespondedAt: null,
         },
         {
-          startDate: dto.contract.startDate,
-          endDate: dto.contract.endDate,
-          durationMonths: dto.contract.durationMonths,
-          vehicles: dto.contract.vehicles?.length
-            ? dto.contract.vehicles
-            : null,
+          startDate: contract.startDate,
+          endDate: contract.endDate,
+          durationMonths: contract.durationMonths,
+          vehicles: contract.vehicles?.length ? contract.vehicles : null,
         },
       );
     } catch (error) {
@@ -1973,7 +2283,7 @@ export class WasteRequestsService {
     if (!wasteRequest || !owns) {
       throw new NotFoundException('Waste request not found');
     }
-    return wasteRequest;
+    return this.withDeliveryDetails(wasteRequest);
   }
 
   async respondAsClient(
@@ -1982,6 +2292,7 @@ export class WasteRequestsService {
     decision: ClientRespondWasteRequest['decision'],
     reason: string | null,
     actorUserId: string,
+    delivery: ClientDeliveryConfirmation | null = null,
   ) {
     const wasteRequest = await this.findOneForClientPortal(id, accounts);
     return this.applyClientDecision(
@@ -1989,6 +2300,7 @@ export class WasteRequestsService {
       decision,
       reason,
       actorUserId,
+      delivery,
     );
   }
 
@@ -1997,6 +2309,7 @@ export class WasteRequestsService {
     decision: ClientRespondWasteRequest['decision'],
     reason: string | null,
     actorUserId: string | null,
+    delivery: ClientDeliveryConfirmation | null = null,
   ) {
     if (wasteRequest.status !== 'COTIZADA') {
       throw new BadRequestException(
@@ -2006,7 +2319,23 @@ export class WasteRequestsService {
     if (decision === 'RECHAZADA_CLIENTE' && !reason?.trim()) {
       throw new BadRequestException('Debe indicar un motivo de rechazo.');
     }
+    const deliveryFields = delivery
+      ? {
+          deliveryPrincipalVehicleId: delivery.vehicleId,
+          deliveryDriverId: delivery.driverId,
+          deliveryDate: parseDateOnly(delivery.date),
+          deliveryTime: delivery.time,
+        }
+      : {};
     if (decision === 'ACEPTADA_CLIENTE') {
+      if (!wasteRequest.requiresTransport) {
+        if (!delivery) {
+          throw new BadRequestException(
+            'Indica la fecha, hora, vehículo y conductor de la entrega en planta.',
+          );
+        }
+        await this.assertDeliveryConfirmation(wasteRequest, delivery, true);
+      }
       const negotiated = this.negotiatedClientTariffs(wasteRequest);
       if (!wasteRequest.clientSiesaVerified) {
         const blocked = await this.wasteRequestRepository.acceptQuote(
@@ -2019,6 +2348,7 @@ export class WasteRequestsService {
             statusChangedAt: new Date(),
             statusChangedBy: actorUserId,
             quoteRespondedAt: new Date(),
+            ...deliveryFields,
           },
           negotiated,
         );
@@ -2051,10 +2381,19 @@ export class WasteRequestsService {
           statusChangedAt: new Date(),
           statusChangedBy: actorUserId,
           quoteRespondedAt: new Date(),
+          ...deliveryFields,
         },
         negotiated,
       );
       await this.recordNegotiatedTariffs(accepted, negotiated, actorUserId);
+      const finalRequest =
+        !wasteRequest.requiresTransport && delivery
+          ? await this.tryScheduleClientDelivery(
+              accepted,
+              delivery,
+              actorUserId,
+            )
+          : accepted;
       try {
         await this.notificationsService.notifyClientQuoteAccepted(
           wasteRequest.organizationId,
@@ -2063,7 +2402,7 @@ export class WasteRequestsService {
       } catch {
         void 0;
       }
-      return accepted;
+      return finalRequest;
     }
 
     const rejected = await this.wasteRequestRepository.updateStatus(

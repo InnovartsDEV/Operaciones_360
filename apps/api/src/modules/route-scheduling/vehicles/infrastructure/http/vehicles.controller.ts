@@ -4,9 +4,11 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
+  Query,
   Res,
   StreamableFile,
   UploadedFile,
@@ -23,6 +25,11 @@ import type { Response } from 'express';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { contentDisposition } from '../../../../../common/http/content-disposition';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+} from '../../../domain/ports/client-directory.port';
+import { FleetOwnerQueryDto } from '../../../fleets/fleet-owner-query.dto';
 import { VehiclesService } from '../../application/vehicles.service';
 import { VehicleDocumentsService } from '../../application/vehicle-documents.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
@@ -35,6 +42,8 @@ export class VehiclesController {
   constructor(
     private readonly vehiclesService: VehiclesService,
     private readonly vehicleDocuments: VehicleDocumentsService,
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectory: ClientDirectoryPort,
   ) {}
 
   @Audited('Vehicle')
@@ -49,12 +58,26 @@ export class VehiclesController {
   }
 
   @Get()
-  async findAll(@Session() session: UserSession) {
+  async findAll(
+    @Session() session: UserSession,
+    @Query() query: FleetOwnerQueryDto,
+  ) {
     const vehicles = await this.vehiclesService.findAll(
       session.session.activeOrganizationId!,
+      query.owner,
     );
+    const clientIds = [
+      ...new Set(vehicles.flatMap((v) => (v.clientId ? [v.clientId] : []))),
+    ];
+    const clientNames =
+      clientIds.length > 0
+        ? await this.clientDirectory.findClientNames(clientIds)
+        : {};
     const now = new Date();
-    return vehicles.map((v) => this.vehicleDocuments.toResponse(v, now));
+    return vehicles.map((v) => ({
+      ...this.vehicleDocuments.toResponse(v, now),
+      clientName: v.clientId ? (clientNames[v.clientId] ?? null) : null,
+    }));
   }
 
   @Get(':id')

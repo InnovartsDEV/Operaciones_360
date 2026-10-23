@@ -125,6 +125,7 @@ export class ClientPortalController {
       id,
       dto.decision,
       dto.reason?.trim() || null,
+      dto.delivery ?? null,
     );
   }
 }

@@ -4,6 +4,8 @@ import type { VehicleDocumentView } from './vehicle-document';
 export type Vehicle = {
     id: string;
     organizationId: string;
+    clientId: string | null;
+    clientName?: string | null;
     plate: string;
     name: string | null;
     vehicleTypeId: string | null;

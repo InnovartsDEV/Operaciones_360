@@ -8,6 +8,7 @@ import {
 import {
   normalizePlate,
   type CreateVehicle,
+  type FleetOwnerFilter,
   type UpdateVehicle,
   VEHICLE_TARE_REQUIRED_MESSAGE,
   vehicleNeedsTare,
@@ -100,8 +101,8 @@ export class VehiclesService {
     }
   }
 
-  findAll(organizationId: string) {
-    return this.vehicleRepository.findAll(organizationId);
+  findAll(organizationId: string, owner: FleetOwnerFilter = 'all') {
+    return this.vehicleRepository.findAll(organizationId, owner);
   }
 
   private async findOwned(id: string, organizationId: string) {

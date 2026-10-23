@@ -180,6 +180,7 @@ export class ClientPortalService {
     id: string,
     decision: ClientRespondWasteRequest['decision'],
     reason: string | null,
+    delivery: ClientRespondWasteRequest['delivery'] | null = null,
   ) {
     const accounts = await this.myAccounts(userId);
     if (decision === 'ACEPTADA_CLIENTE') {
@@ -197,6 +198,7 @@ export class ClientPortalService {
       decision,
       reason,
       userId,
+      delivery ?? null,
     );
   }
 }

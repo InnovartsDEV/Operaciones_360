@@ -27,6 +27,15 @@ export interface ScheduledServiceToUpsert {
   driverId: string;
   serviceDate: Date;
   wasteTypeIds: string[];
+  clientDelivery?: {
+    pickupTime: string | null;
+    referenceWasteRequestId: string | null;
+    wastes: {
+      wasteTypeId: string;
+      declaredQuantity: number | null;
+      measurementUnitId: string | null;
+    }[];
+  };
 }
 
 export type CollectionCompletionStatus = Extract<
@@ -48,6 +57,14 @@ export interface CompleteWithResultInput {
     quantity: number;
     measurementUnitId: string;
   }[];
+}
+
+export interface RegisterClientArrivalInput {
+  organizationId: string;
+  serviceIds: string[];
+  userId: string;
+  manifestNumber: string | null;
+  at: Date;
 }
 
 export interface DriverServiceScope {
@@ -189,6 +206,17 @@ export interface ScheduledServiceRepositoryPort {
     vehicleId: string,
     date: Date,
   ): Promise<ScheduledService[]>;
+  findByVehicleForTrip(
+    organizationId: string,
+    vehicleId: string,
+    date: Date,
+  ): Promise<ScheduledService[]>;
+  findClientDeliveriesDue(
+    organizationId: string,
+    vehicleId: string,
+    upToDate: Date,
+  ): Promise<ScheduledService[]>;
+  registerClientArrival(input: RegisterClientArrivalInput): Promise<string[]>;
   upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService | null>;
   excludeStopOnDate(input: ExcludeStopOnDateInput): Promise<RouteExclusion>;
   upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService>;

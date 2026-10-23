@@ -10,8 +10,9 @@ export interface DriverCrewMember {
 export interface Driver {
   id: string;
   organizationId: string;
+  clientId: string | null;
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   typeDocument: string;
   numberDocument: string;

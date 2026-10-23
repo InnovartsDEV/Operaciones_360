@@ -5,6 +5,7 @@ import {
     ChevronDown,
     ClipboardList,
     Truck,
+    Container,
     FileBadge2,
     Inbox,
     LogOut,
@@ -48,6 +49,7 @@ export function PortalSidebar() {
         !pathname.startsWith('/portal/certificados') &&
         !pathname.startsWith('/portal/informes') &&
         !pathname.startsWith('/portal/servicios') &&
+        !pathname.startsWith('/portal/flota') &&
         !pathname.startsWith('/portal/pesajes');
 
     return (
@@ -84,8 +86,16 @@ export function PortalSidebar() {
                                             <SidebarMenuSubItem>
                                                 <SidebarMenuSubButton asChild isActive={inMyServices}>
                                                     <Link to="/portal/servicios">
-                                                        <Truck />
+                                                        <Container />
                                                         <span>Mis servicios</span>
+                                                    </Link>
+                                                </SidebarMenuSubButton>
+                                            </SidebarMenuSubItem>
+                                            <SidebarMenuSubItem>
+                                                <SidebarMenuSubButton asChild isActive={pathname.startsWith('/portal/flota')}>
+                                                    <Link to="/portal/flota">
+                                                        <Truck />
+                                                        <span>Mis flotas</span>
                                                     </Link>
                                                 </SidebarMenuSubButton>
                                             </SidebarMenuSubItem>

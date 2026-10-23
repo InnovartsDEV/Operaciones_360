@@ -50,6 +50,22 @@ export type ContractVehicle = {
     arl?: string;
 };
 
+export type WasteRequestDeliveryVehicle = {
+    id: string;
+    plate: string;
+    name: string | null;
+    vehicleTypeName: string | null;
+    isPrincipal: boolean;
+    isActive: boolean;
+};
+
+export type WasteRequestDeliveryDriver = {
+    id: string;
+    name: string;
+    typeDocument: string;
+    numberDocument: string;
+};
+
 export type WasteRequest = {
     id: string;
     organizationId: string;
@@ -110,6 +126,13 @@ export type WasteRequest = {
     contractEndDate: string | null;
     contractDurationMonths: number | null;
     contractVehicles: ContractVehicle[] | null;
+    deliveryVehicleIds: string[];
+    deliveryPrincipalVehicleId: string | null;
+    deliveryDriverId: string | null;
+    deliveryDate: string | null;
+    deliveryTime: string | null;
+    deliveryVehicles?: WasteRequestDeliveryVehicle[];
+    deliveryDriver?: WasteRequestDeliveryDriver | null;
     scheduledVehicleId: string | null;
     scheduledDriverName: string | null;
     scheduledPickupDate: string | null;

@@ -181,6 +181,10 @@ function PortalWizard({ organizationId }: { organizationId: string }) {
             initialValues={initialValues}
             wasteTypePortalOrgId={organizationId}
             subjectKey={`portal:${organizationId}`}
+            fleet={{
+                basePath: `/api/client-portal/organizations/${organizationId}/fleet`,
+                catalogsPath: `/api/client-portal/organizations/${organizationId}/catalogs`,
+            }}
         />
     );
 }

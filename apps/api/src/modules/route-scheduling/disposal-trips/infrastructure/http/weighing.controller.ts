@@ -28,6 +28,7 @@ import { DisposalTripExportQueryDto } from './dto/disposal-trip-export-query.dto
 import { DisposalTripListQueryDto } from './dto/disposal-trip-list-query.dto';
 import { DisposalTripTicketQueryDto } from './dto/disposal-trip-ticket-query.dto';
 import { RegisterEntryDto } from './dto/register-entry.dto';
+import { RegisterClientArrivalDto } from './dto/register-client-arrival.dto';
 import { RegisterExitDto } from './dto/register-exit.dto';
 import { ClientWasteTypesQueryDto } from '../../../scheduled-services/infrastructure/http/dto/client-waste-types-query.dto';
 
@@ -197,6 +198,19 @@ export class WeighingController {
     return this.disposalTripsService.registerEntry(
       session.session.activeOrganizationId!,
       id,
+      dto,
+      session.user.id,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['registerEntry'] } })
+  @Post('client-arrivals')
+  registerClientArrival(
+    @Session() session: UserSession,
+    @Body() dto: RegisterClientArrivalDto,
+  ) {
+    return this.disposalTripsService.registerClientArrival(
+      session.session.activeOrganizationId!,
       dto,
       session.user.id,
     );

@@ -177,7 +177,7 @@ export function PortalRequestsTable({ requests }: { requests: WasteRequest[] }) 
                             status={row.original.status}
                             pendienteDeProgramacion={row.original.pendienteDeProgramacion}
                         />
-                        <WasteRequestOverdueBadge overdue={row.original.overdue} />
+                        <WasteRequestOverdueBadge overdue={row.original.overdue} requiresTransport={row.original.requiresTransport} />
                     </div>
                 ),
             },

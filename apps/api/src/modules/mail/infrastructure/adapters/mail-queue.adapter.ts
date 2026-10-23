@@ -13,6 +13,7 @@ import type {
   MailJobContext,
   MailPort,
   QuotationReadyDetails,
+  ClientDeliveryScheduledAlertDetails,
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
@@ -203,6 +204,17 @@ export class MailQueueAdapter implements MailPort {
   ) {
     return this.enqueue(
       { type: 'sendWasteRequestClientAcceptanceAlert', to, details },
+      context,
+    );
+  }
+
+  sendClientDeliveryScheduledAlert(
+    to: string[],
+    details: ClientDeliveryScheduledAlertDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendClientDeliveryScheduledAlert', to, details },
       context,
     );
   }
