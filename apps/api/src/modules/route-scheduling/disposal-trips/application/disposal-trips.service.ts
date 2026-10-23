@@ -32,6 +32,11 @@ import {
 } from '@repo/shared';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 import {
+  SERVICE_COMPLETION_PORT,
+  type ServiceCompletionPort,
+  type ServiceCompletionReason,
+} from '../../domain/ports/service-completion.port';
+import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
   type DirectoryClient,
@@ -171,6 +176,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     @Optional()
     @Inject(CLIENT_WASTE_TYPES_PORT)
     private readonly clientWasteTypes?: ClientWasteTypesPort,
+    @Optional()
+    @Inject(SERVICE_COMPLETION_PORT)
+    private readonly serviceCompletion?: ServiceCompletionPort,
   ) {}
 
   async findClientWasteTypeOptions(
@@ -642,8 +650,35 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       },
     });
 
+    await this.notifyServicesCompleted(updated, 'SALIDA_BASCULA');
+
     const [view] = await this.toViews(organizationId, [updated]);
     return view;
+  }
+
+  private async notifyServicesCompleted(
+    trip: DisposalTrip,
+    reason: ServiceCompletionReason,
+  ): Promise<void> {
+    if (!this.serviceCompletion || trip.status !== 'FINALIZADO') return;
+    const serviceIds = distinct(
+      trip.entries.map((entry) => entry.scheduledServiceId),
+    );
+    if (serviceIds.length === 0) return;
+    try {
+      await this.serviceCompletion.onServicesCompleted({
+        organizationId: trip.organizationId,
+        serviceIds,
+        tripId: trip.id,
+        ticketNumber: trip.ticketNumber,
+        reason,
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudo notificar la finalización del viaje ${trip.id}`,
+        error,
+      );
+    }
   }
 
   async confirmUnloadByScale(
@@ -743,6 +778,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           },
         },
       });
+      await this.notifyServicesCompleted(updated, 'DESCARGA_SIN_PESAJE_SALIDA');
     }
     return updated;
   }

@@ -1,7 +1,10 @@
-import { Global, Module } from '@nestjs/common';
+import { forwardRef, Global, Module } from '@nestjs/common';
 import { ClientsModule } from '../clients/clients.module';
 import { TreatmentsModule } from '../treatments/treatments.module';
 import { MailModule } from '../../mail/mail.module';
+import { WasteRequestsModule } from '../waste-requests/waste-requests.module';
+import { SERVICE_COMPLETION_PORT } from '../../route-scheduling/domain/ports/service-completion.port';
+import { WasteRequestCompletionAdapter } from './adapters/waste-request-completion.adapter';
 import { EXCLUSIVE_DEMAND_PORT } from '../../route-scheduling/domain/ports/exclusive-demand.port';
 import { CLIENT_DIRECTORY_PORT } from '../../route-scheduling/domain/ports/client-directory.port';
 import { VEHICLE_CAPACITY_PORT } from '../../route-scheduling/domain/ports/vehicle-capacity.port';
@@ -29,7 +32,12 @@ import { PortalCollectionNotificationAdapter } from './adapters/portal-collectio
 
 @Global()
 @Module({
-  imports: [ClientsModule, TreatmentsModule, MailModule],
+  imports: [
+    ClientsModule,
+    TreatmentsModule,
+    MailModule,
+    forwardRef(() => WasteRequestsModule),
+  ],
   providers: [
     { provide: EXCLUSIVE_DEMAND_PORT, useClass: WasteRequestDemandAdapter },
     { provide: CLIENT_DIRECTORY_PORT, useClass: ClientDirectoryAdapter },
@@ -70,6 +78,10 @@ import { PortalCollectionNotificationAdapter } from './adapters/portal-collectio
       provide: COLLECTION_NOTIFICATION_PORT,
       useClass: PortalCollectionNotificationAdapter,
     },
+    {
+      provide: SERVICE_COMPLETION_PORT,
+      useClass: WasteRequestCompletionAdapter,
+    },
   ],
   exports: [
     EXCLUSIVE_DEMAND_PORT,
@@ -84,6 +96,7 @@ import { PortalCollectionNotificationAdapter } from './adapters/portal-collectio
     SERVICE_WASTE_DETAIL_PORT,
     SCHEDULED_SERVICE_CHANGE_PORT,
     COLLECTION_NOTIFICATION_PORT,
+    SERVICE_COMPLETION_PORT,
   ],
 })
 export class SchedulingIntegrationModule {}

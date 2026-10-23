@@ -40,6 +40,9 @@ export function PortalSidebar() {
     const organizationName = organizations?.length === 1 ? organizations[0].organizationName : null;
     const logoUrl = branding?.logoUrl || '/Logo.webp';
 
+    const inMyServices =
+        pathname.startsWith('/portal/servicios') || pathname.startsWith('/portal/pesajes');
+
     const inMyRequests =
         pathname.startsWith('/portal/') &&
         !pathname.startsWith('/portal/certificados') &&
@@ -70,14 +73,22 @@ export function PortalSidebar() {
                             <SidebarMenuItem>
                                 <Collapsible defaultOpen className="group/collapsible">
                                     <CollapsibleTrigger asChild>
-                                        <SidebarMenuButton tooltip="Solicitudes">
+                                        <SidebarMenuButton tooltip="Servicios">
                                             <ClipboardList />
-                                            <span>Solicitudes</span>
+                                            <span>Servicios</span>
                                             <ChevronDown className="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
                                         </SidebarMenuButton>
                                     </CollapsibleTrigger>
                                     <CollapsibleContent>
                                         <SidebarMenuSub>
+                                            <SidebarMenuSubItem>
+                                                <SidebarMenuSubButton asChild isActive={inMyServices}>
+                                                    <Link to="/portal/servicios">
+                                                        <Truck />
+                                                        <span>Mis servicios</span>
+                                                    </Link>
+                                                </SidebarMenuSubButton>
+                                            </SidebarMenuSubItem>
                                             <SidebarMenuSubItem>
                                                 <SidebarMenuSubButton asChild isActive={inMyRequests}>
                                                     <Link to="/portal">
@@ -89,18 +100,6 @@ export function PortalSidebar() {
                                         </SidebarMenuSub>
                                     </CollapsibleContent>
                                 </Collapsible>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                                <SidebarMenuButton
-                                    asChild
-                                    isActive={pathname.startsWith('/portal/servicios')}
-                                    tooltip="Mis servicios"
-                                >
-                                    <Link to="/portal/servicios">
-                                        <Truck />
-                                        <span>Mis servicios</span>
-                                    </Link>
-                                </SidebarMenuButton>
                             </SidebarMenuItem>
                             <SidebarMenuItem>
                                 <SidebarMenuButton

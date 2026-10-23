@@ -1333,6 +1333,61 @@ export class WasteRequestsService {
     });
   }
 
+  async closeForCompletedServices(input: {
+    organizationId: string;
+    serviceIds: string[];
+    tripId: string;
+    ticketNumber: number | null;
+  }): Promise<number> {
+    if (input.serviceIds.length === 0) return 0;
+    const candidates = await this.prisma.wasteRequest.findMany({
+      where: {
+        organizationId: input.organizationId,
+        scheduledServiceId: { in: input.serviceIds },
+        status: 'PROGRAMADA',
+        deletedAt: null,
+      },
+      select: { id: true, folio: true, scheduledServiceId: true },
+    });
+    const statusReason =
+      input.ticketNumber !== null
+        ? `Cierre automático: pesaje finalizado (tiquete N.º ${input.ticketNumber})`
+        : 'Cierre automático: pesaje finalizado';
+    let closed = 0;
+    for (const candidate of candidates) {
+      const updated = await this.prisma.wasteRequest.updateMany({
+        where: { id: candidate.id, status: 'PROGRAMADA' },
+        data: {
+          status: 'CERRADA',
+          statusReason,
+          statusChangedAt: new Date(),
+          statusChangedBy: null,
+        },
+      });
+      if (updated.count === 0) continue;
+      closed += 1;
+      await this.auditLogService.record({
+        action: 'wasteRequest.autoClosed',
+        entityType: 'WasteRequest',
+        entityId: candidate.id,
+        organizationId: input.organizationId,
+        actorUserId: null,
+        requestId: null,
+        ipAddress: null,
+        userAgent: null,
+        metadata: {
+          body: {
+            folio: candidate.folio,
+            scheduledServiceId: candidate.scheduledServiceId,
+            tripId: input.tripId,
+            ticketNumber: input.ticketNumber,
+          },
+        },
+      });
+    }
+    return closed;
+  }
+
   async changeStatus(
     id: string,
     organizationId: string,
