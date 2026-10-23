@@ -16,7 +16,7 @@ function makeData(overrides: Partial<TicketData> = {}): TicketData {
     secondWeightLabel: 'Peso 2',
     secondWeight: '10.970 kg',
     netWeight: '18.130 kg',
-    netWeightMethod: 'Entrada − salida',
+    netWeightMethod: 'Entrada – salida',
     vehicleType: 'Volqueta',
     capacity: '99.999 kg',
     driver: 'SIN NOMBRE',
@@ -49,7 +49,7 @@ describe('PdfkitTicketRenderer', () => {
         secondWeightLabel: 'Peso 2',
         secondWeight: '—',
         netWeight: '—',
-        netWeightMethod: 'Entrada − salida',
+        netWeightMethod: 'Entrada – salida',
       }),
     );
 

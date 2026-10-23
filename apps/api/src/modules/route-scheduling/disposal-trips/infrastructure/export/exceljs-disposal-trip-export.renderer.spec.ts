@@ -52,7 +52,7 @@ function makeRow(
     peso_salida: 10970.5,
     peso_neto: 18129.5,
     tara: null,
-    metodo_calculo: 'Entrada − salida',
+    metodo_calculo: 'Entrada – salida',
     observaciones: 'Sin novedad',
     consecutivo_manual: 12,
     ...overrides,

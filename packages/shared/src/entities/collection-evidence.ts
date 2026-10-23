@@ -33,8 +33,17 @@ export type WeighingTripEvidence = {
     collection: CollectionEvidence | null;
 };
 
+export type ClientPortalWeighingLink = {
+    tripId: string;
+    ticketNumber: number | null;
+    status: DisposalTripStatus;
+    entryAt: string | null;
+    exitAt: string | null;
+};
+
 export type ClientPortalWasteRequest = WasteRequest & {
     collectionEvidence: CollectionEvidence | null;
+    weighing: ClientPortalWeighingLink | null;
 };
 
 export type ClientPortalWeighingRequest = {
@@ -112,5 +121,10 @@ export type ClientPortalService = {
 };
 
 export type ClientPortalServiceDetail = ClientPortalService & {
+    confirmedAt: string | null;
+    startedAt: string | null;
+    arrivedAt: string | null;
+    completedAt: string | null;
     collectionEvidence: CollectionEvidence | null;
+    weighing: ClientPortalWeighingLink | null;
 };

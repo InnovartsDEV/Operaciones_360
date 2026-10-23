@@ -66,12 +66,20 @@ export function WasteRequestStatusBadge({
     );
 }
 
-export function WasteRequestOverdueBadge({ overdue, className }: { overdue: boolean | null | undefined; className?: string }) {
+export function WasteRequestOverdueBadge({
+    overdue,
+    className,
+    label = 'Atrasada',
+}: {
+    overdue: boolean | null | undefined;
+    className?: string;
+    label?: string;
+}) {
     if (!overdue) return null;
     return (
         <Badge variant="outline" className={cn(TONE_BADGE_CLASS.red, className)}>
             <AlarmClock aria-hidden="true" />
-            Atrasada
+            {label}
         </Badge>
     );
 }

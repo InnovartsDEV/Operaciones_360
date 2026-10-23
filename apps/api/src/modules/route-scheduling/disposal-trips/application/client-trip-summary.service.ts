@@ -1,11 +1,17 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  ClientPortalWeighingLink,
+  DisposalTripTicketStage,
   ClientPortalWeighing,
   ClientPortalWeighingService,
   CodeNameRef,
 } from '@repo/shared';
 import { CollectionEvidenceService } from '../../scheduled-services/application/collection-evidence.service';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
+import {
+  DisposalTripTicketService,
+  type GeneratedTicket,
+} from './disposal-trip-ticket.service';
 import {
   DISPOSAL_TRIP_REPOSITORY,
   type DisposalTripRepositoryPort,
@@ -36,7 +42,36 @@ export class ClientTripSummaryService {
     @Inject(DISPOSAL_TRIP_REPOSITORY)
     private readonly disposalTrips: DisposalTripRepositoryPort,
     private readonly collectionEvidence: CollectionEvidenceService,
+    private readonly ticketService: DisposalTripTicketService,
   ) {}
+
+  async findWeighingForService(
+    organizationId: string,
+    scheduledServiceId: string | null,
+  ): Promise<ClientPortalWeighingLink | null> {
+    if (!scheduledServiceId) return null;
+    const trip = await this.disposalTrips.findWeighedByScheduledService(
+      organizationId,
+      scheduledServiceId,
+    );
+    if (!trip || trip.entryWeight === null) return null;
+    return {
+      tripId: trip.id,
+      ticketNumber: trip.ticketNumber,
+      status: trip.status,
+      entryAt: trip.entryAt?.toISOString() ?? null,
+      exitAt: trip.exitAt?.toISOString() ?? null,
+    };
+  }
+
+  async getClientTicket(
+    accounts: ClientTripAccount[],
+    tripId: string,
+    stage: DisposalTripTicketStage,
+  ): Promise<GeneratedTicket> {
+    const { trip } = await this.findOwnedTrip(accounts, tripId);
+    return this.ticketService.generate(trip.organizationId, trip.id, stage);
+  }
 
   async findForClient(
     accounts: ClientTripAccount[],

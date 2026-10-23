@@ -194,6 +194,23 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     return row ? toDisposalTrip(row) : null;
   }
 
+  async findWeighedByScheduledService(
+    organizationId: string,
+    scheduledServiceId: string,
+  ): Promise<DisposalTrip | null> {
+    if (!isUuid(scheduledServiceId)) return null;
+    const row = await this.prisma.disposalTrip.findFirst({
+      where: {
+        organizationId,
+        status: { in: ['EN_PLANTA', 'FINALIZADO'] },
+        entries: { some: { scheduledServiceId } },
+      },
+      orderBy: [{ entryAt: 'desc' }, { createdAt: 'desc' }],
+      include: ENTRIES_INCLUDE,
+    });
+    return row ? toDisposalTrip(row) : null;
+  }
+
   async findMany(filter: DisposalTripListFilter): Promise<DisposalTrip[]> {
     const plate = filter.plate ? normalizePlate(filter.plate) : '';
     const rows = await this.prisma.disposalTrip.findMany({

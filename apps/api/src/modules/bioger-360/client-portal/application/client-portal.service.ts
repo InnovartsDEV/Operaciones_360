@@ -6,6 +6,7 @@ import {
 import { parseBranding, type ClientRespondWasteRequest } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CollectionEvidenceService } from '../../../route-scheduling/scheduled-services/application/collection-evidence.service';
+import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
@@ -20,6 +21,7 @@ export class ClientPortalService {
     private readonly catalogsService: WasteRequestCatalogsService,
     private readonly quoteAuthorizationDocuments: QuoteAuthorizationDocumentsService,
     private readonly collectionEvidence: CollectionEvidenceService,
+    private readonly tripSummaries: ClientTripSummaryService,
   ) {}
 
   private async myAccounts(userId: string) {
@@ -98,11 +100,17 @@ export class ClientPortalService {
 
   async getMyRequestDetail(userId: string, id: string) {
     const wasteRequest = await this.getMyRequest(userId, id);
-    const evidence = await this.collectionEvidence.findOne(
-      wasteRequest.organizationId,
-      wasteRequest.scheduledServiceId,
-    );
-    return { ...wasteRequest, collectionEvidence: evidence };
+    const [evidence, weighing] = await Promise.all([
+      this.collectionEvidence.findOne(
+        wasteRequest.organizationId,
+        wasteRequest.scheduledServiceId,
+      ),
+      this.tripSummaries.findWeighingForService(
+        wasteRequest.organizationId,
+        wasteRequest.scheduledServiceId,
+      ),
+    ]);
+    return { ...wasteRequest, collectionEvidence: evidence, weighing };
   }
 
   async getMyEvidencePhoto(userId: string, id: string, photoId: string) {

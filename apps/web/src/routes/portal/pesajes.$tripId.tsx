@@ -6,10 +6,11 @@ import {
     type ClientPortalWeighingService,
     type DisposalTripStatus,
 } from '@repo/shared';
-import { AlertCircle, ArrowRight, Info, SearchX } from 'lucide-react';
+import { AlertCircle, ArrowRight, ChevronLeft, Download, Info, SearchX } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { portalDateTime, portalWeight } from '../../lib/portal';
 import { portalWeighingPhotoUrl } from '../../lib/collection-evidence';
+import { portalWeighingTicketUrl } from '../../lib/portal-services';
 import { Row, Section } from '../../components/portal/PortalDetailParts';
 import { CollectionEvidenceDetails } from '../../components/CollectionEvidenceDetails';
 import { Alert, AlertDescription } from '../../components/ui/alert';
@@ -43,7 +44,7 @@ function PortalWeighingPage() {
     if (error) {
         if ((error as ApiError).statusCode === 404) return <WeighingNotFound />;
         return (
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+            <div className="mx-auto flex w-full flex-col gap-3">
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
@@ -56,7 +57,7 @@ function PortalWeighingPage() {
 
     if (!weighing) {
         return (
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+            <div className="mx-auto flex w-full flex-col gap-4">
                 <Skeleton className="h-20 w-full rounded-lg" />
                 <Skeleton className="h-48 w-full rounded-lg" />
                 <Skeleton className="h-40 w-full rounded-lg" />
@@ -68,17 +69,36 @@ function PortalWeighingPage() {
     const usesTare = weighing.netWeightMethod === 'ENTRADA_TARA';
 
     return (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+        <div className="mx-auto flex w-full flex-col gap-4">
+            <Link
+                to="/portal/servicios"
+                className="flex w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+                <ChevronLeft className="size-4" />
+                Volver a mis servicios
+            </Link>
             <header className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">Tiquete de pesaje</p>
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        {weighing.ticketNumber !== null
-                            ? `No. ${weighing.ticketNumber.toLocaleString('es-CO')}`
-                            : 'Sin número'}
-                    </h1>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <h1 className="text-xl font-semibold tracking-tight">
+                            {weighing.ticketNumber !== null
+                                ? `No. ${weighing.ticketNumber.toLocaleString('es-CO')}`
+                                : 'Sin número'}
+                        </h1>
+                        <Badge variant={finalized ? 'default' : 'secondary'}>{STATUS_LABEL[weighing.status]}</Badge>
+                    </div>
                 </div>
-                <Badge variant={finalized ? 'default' : 'secondary'}>{STATUS_LABEL[weighing.status]}</Badge>
+                <Button variant="outline" className="min-h-11" asChild>
+                    <a
+                        href={portalWeighingTicketUrl(weighing.tripId, finalized ? 'exit' : 'entry')}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        <Download />
+                        Descargar tiquete
+                    </a>
+                </Button>
             </header>
 
             {weighing.sharedTrip && (

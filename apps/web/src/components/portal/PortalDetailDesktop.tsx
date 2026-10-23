@@ -18,6 +18,7 @@ import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalEvidenceSection } from './PortalEvidenceSection';
+import { PortalWeighingSection } from './PortalWeighingSection';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import {
     AcceptBlockedNotice,
@@ -31,6 +32,7 @@ import {
 export function PortalDetailDesktop({
     wasteRequest,
     collectionEvidence,
+    weighing,
     documents,
     approvalDocuments,
     itemRows,
@@ -253,6 +255,8 @@ export function PortalDetailDesktop({
                         evidence={collectionEvidence}
                         sectionVariant="inline"
                     />
+
+                    <PortalWeighingSection weighing={weighing} sectionVariant="inline" />
 
                     <Section
                         title="Documentos"

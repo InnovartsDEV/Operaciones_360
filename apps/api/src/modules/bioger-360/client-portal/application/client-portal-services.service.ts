@@ -11,6 +11,7 @@ import {
   ClientServicesService,
   type ClientServiceSummary,
 } from '../../../route-scheduling/scheduled-services/application/client-services.service';
+import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
 
 type RequestLink = ClientPortalWeighingRequest & {
   wastes: ClientPortalServiceWaste[];
@@ -21,6 +22,7 @@ export class ClientPortalServicesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clientServices: ClientServicesService,
+    private readonly tripSummaries: ClientTripSummaryService,
   ) {}
 
   async list(
@@ -40,12 +42,29 @@ export class ClientPortalServicesService {
     serviceId: string,
   ): Promise<ClientPortalServiceDetail> {
     const accounts = await this.myAccounts(userId);
-    const { collectionEvidence, ...service } =
-      await this.clientServices.findForClient(accounts, serviceId);
-    const requests = await this.requestsByService([service]);
+    const {
+      collectionEvidence,
+      confirmedAt,
+      startedAt,
+      arrivedAt,
+      completedAt,
+      ...service
+    } = await this.clientServices.findForClient(accounts, serviceId);
+    const [requests, weighing] = await Promise.all([
+      this.requestsByService([service]),
+      this.tripSummaries.findWeighingForService(
+        service.organizationId,
+        service.id,
+      ),
+    ]);
     return {
       ...this.toPortalService(service, requests.get(service.id)),
+      confirmedAt,
+      startedAt,
+      arrivedAt,
+      completedAt,
       collectionEvidence,
+      weighing,
     };
   }
 

@@ -6,12 +6,14 @@ import type { ApiError } from '../../lib/api-client';
 import {
     formatServiceDate,
     formatServiceWaste,
+    isServiceOverdue,
     SERVICE_STATUS_LABEL,
     serviceOrigin,
     usePortalServices,
 } from '../../lib/portal-services';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
+import { WasteRequestOverdueBadge } from '../../components/waste-request-status-badge';
 import { Card } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
@@ -29,7 +31,7 @@ function PortalServicesPage() {
     const [tab, setTab] = useState<ClientPortalServiceTab>('activos');
 
     return (
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <div className="mx-auto flex w-full flex-col gap-4">
             <header>
                 <h1 className="text-xl font-semibold tracking-tight">Mis servicios</h1>
                 <p className="text-sm text-muted-foreground">
@@ -117,6 +119,7 @@ function ServiceRow({ service }: { service: ClientPortalService }) {
                         <Badge variant={service.status === 'EJECUTADO' ? 'default' : 'secondary'}>
                             {SERVICE_STATUS_LABEL[service.status]}
                         </Badge>
+                        <WasteRequestOverdueBadge overdue={isServiceOverdue(service)} label="Atrasado" />
                     </div>
                     <p className="text-[13px] text-muted-foreground">
                         {formatServiceDate(service)} · {serviceOrigin(service)}

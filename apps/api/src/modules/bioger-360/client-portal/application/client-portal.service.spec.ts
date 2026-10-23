@@ -37,6 +37,7 @@ function build(status = 'COTIZADA') {
     {} as WasteRequestCatalogsService,
     quoteDocs as unknown as QuoteAuthorizationDocumentsService,
     {} as never,
+    {} as never,
   );
   return { service, wasteRequestsService, quoteDocs };
 }
@@ -143,6 +144,7 @@ describe('ClientPortalService', () => {
         {} as WasteRequestDocumentsService,
         {} as WasteRequestCatalogsService,
         {} as QuoteAuthorizationDocumentsService,
+        {} as never,
         {} as never,
       );
 

@@ -22,4 +22,4 @@ Spec: [spec.md](./spec.md) · Requisitos: [tasks.md](./tasks.md)
 
 ## Fase 5 — Verificación
 - [x] 5.1 `pnpm check-types`, `pnpm --filter api test` (actualizando las pruebas existentes afectadas) y lint de los archivos tocados sin errores.
-- [ ] 5.2 Revisión manual del usuario: criterios de aceptación 1–8.
+- [x] 5.2 Revisión manual del usuario: criterios de aceptación 1–8.

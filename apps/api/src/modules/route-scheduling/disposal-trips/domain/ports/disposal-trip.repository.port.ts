@@ -124,6 +124,10 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     scheduledServiceId: string,
   ): Promise<DisposalTrip | null>;
+  findWeighedByScheduledService(
+    organizationId: string,
+    scheduledServiceId: string,
+  ): Promise<DisposalTrip | null>;
   findMany(filter: DisposalTripListFilter): Promise<DisposalTrip[]>;
   findFinalizedInRange(
     organizationId: string,

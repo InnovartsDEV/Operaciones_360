@@ -205,8 +205,9 @@ export class DisposalTripTicketService {
         ? formatTicketWeight(secondWeight)
         : TICKET_EMPTY_VALUE,
       netWeight: formatTicketWeight(netWeight),
-      netWeightMethod:
-        NET_WEIGHT_METHOD_LABEL[trip.netWeightMethod ?? 'ENTRADA_SALIDA'],
+      netWeightMethod: NET_WEIGHT_METHOD_LABEL[
+        trip.netWeightMethod ?? 'ENTRADA_SALIDA'
+      ].replace(/[–−]/g, '-'),
       vehicleType: vehicle?.vehicleTypeId
         ? (parameterNames[vehicle.vehicleTypeId] ?? TICKET_EMPTY_VALUE)
         : TICKET_EMPTY_VALUE,

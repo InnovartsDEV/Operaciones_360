@@ -8,8 +8,8 @@ export const NET_WEIGHT_METHODS = ['ENTRADA_SALIDA', 'ENTRADA_TARA'] as const;
 export type NetWeightMethod = (typeof NET_WEIGHT_METHODS)[number];
 
 export const NET_WEIGHT_METHOD_LABEL: Record<NetWeightMethod, string> = {
-    ENTRADA_SALIDA: 'Entrada − salida',
-    ENTRADA_TARA: 'Entrada − tara del vehículo',
+    ENTRADA_SALIDA: 'Entrada – salida',
+    ENTRADA_TARA: 'Entrada – tara del vehículo',
 };
 
 export const DISPOSAL_EXIT_NOT_REQUIRED_MESSAGE = 'Este vehículo no requiere pesaje de salida.';

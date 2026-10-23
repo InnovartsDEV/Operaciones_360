@@ -5,6 +5,7 @@ import type {
     ClientPortalServiceDetail,
     ClientPortalServiceTab,
     ClientPortalServiceWaste,
+    DisposalTripTicketStage,
     ScheduledServiceStatus,
 } from '@repo/shared';
 import { apiClient, type ApiError } from './api-client';
@@ -36,6 +37,26 @@ const serviceDateFormatter = new Intl.DateTimeFormat('es-CO', {
     timeZone: 'UTC',
 });
 
+const OVERDUE_CANDIDATE_STATUSES: readonly ScheduledServiceStatus[] = [
+    'PROGRAMADO',
+    'CONFIRMADO',
+    'EN_RUTA',
+    'RECOLECTANDO',
+];
+
+function bogotaToday(): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Bogota',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+}
+
+export function isServiceOverdue(service: Pick<ClientPortalService, 'serviceDate' | 'status'>): boolean {
+    return OVERDUE_CANDIDATE_STATUSES.includes(service.status) && service.serviceDate < bogotaToday();
+}
+
 export function formatServiceDate(service: Pick<ClientPortalService, 'serviceDate' | 'pickupTime'>): string {
     const date = serviceDateFormatter.format(new Date(`${service.serviceDate}T00:00:00Z`));
     return service.pickupTime ? `${date} · ${service.pickupTime}` : date;
@@ -50,6 +71,10 @@ export function formatServiceWaste(waste: ClientPortalServiceWaste): string {
     const name = waste.wasteTypeName ?? 'Residuo';
     if (waste.quantity === null) return name;
     return `${name} · ${waste.quantity.toLocaleString('es-CO')}${waste.unitName ? ` ${waste.unitName}` : ''}`;
+}
+
+export function portalWeighingTicketUrl(tripId: string, stage: DisposalTripTicketStage) {
+    return `${import.meta.env.VITE_API_URL}/api/client-portal/weighings/${encodeURIComponent(tripId)}/ticket?stage=${stage}`;
 }
 
 export function portalServicePhotoUrl(serviceId: string, photoId: string) {

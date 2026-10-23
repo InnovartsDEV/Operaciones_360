@@ -37,6 +37,10 @@ export interface ClientServiceSummary {
 }
 
 export interface ClientServiceDetail extends ClientServiceSummary {
+  confirmedAt: string | null;
+  startedAt: string | null;
+  arrivedAt: string | null;
+  completedAt: string | null;
   collectionEvidence: CollectionEvidence | null;
 }
 
@@ -49,6 +53,10 @@ const SERVICE_SELECT = {
   pickupTime: true,
   status: true,
   fixedRouteId: true,
+  confirmedAt: true,
+  startedAt: true,
+  arrivedAt: true,
+  completedAt: true,
   wasteTypes: { select: { wasteType: { select: { name: true } } } },
   fixedRouteStop: {
     select: {
@@ -66,6 +74,10 @@ type ServiceRow = {
   pickupTime: string | null;
   status: ScheduledServiceStatus;
   fixedRouteId: string | null;
+  confirmedAt: Date | null;
+  startedAt: Date | null;
+  arrivedAt: Date | null;
+  completedAt: Date | null;
   wasteTypes: { wasteType: { name: string } }[];
   fixedRouteStop: { wasteTypes: { wasteType: { name: string } }[] } | null;
 };
@@ -118,7 +130,14 @@ export class ClientServicesService {
       row.organizationId,
       [row.id],
     );
-    return { ...summary, collectionEvidence: evidence?.collection ?? null };
+    return {
+      ...summary,
+      confirmedAt: row.confirmedAt?.toISOString() ?? null,
+      startedAt: row.startedAt?.toISOString() ?? null,
+      arrivedAt: row.arrivedAt?.toISOString() ?? null,
+      completedAt: row.completedAt?.toISOString() ?? null,
+      collectionEvidence: evidence?.collection ?? null,
+    };
   }
 
   async getClientPhoto(

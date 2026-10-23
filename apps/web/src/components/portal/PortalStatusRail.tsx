@@ -63,7 +63,15 @@ function NumberedStepIcon({
     return <span className="text-[13px] font-semibold tabular-nums">{index + 1}</span>;
 }
 
-function reachedIndex(steps: ReturnType<typeof buildPortalTimeline>): number {
+export type RailStep = {
+    key: string;
+    title: string;
+    description: string | null;
+    date: string | null;
+    state: TimelineStepState;
+};
+
+function reachedIndex(steps: RailStep[]): number {
     return steps.reduce(
         (last, step, index) => (step.state === 'pending' ? last : index),
         0,
@@ -81,14 +89,33 @@ export function PortalStatusRail({
     orientation?: 'vertical' | 'horizontal';
     showProgress?: boolean;
 }) {
-    const steps = buildPortalTimeline(wasteRequest, documents);
+    return (
+        <PortalStepRail
+            steps={buildPortalTimeline(wasteRequest, documents)}
+            orientation={orientation}
+            showProgress={showProgress}
+            ariaLabel="Progreso de la solicitud"
+        />
+    );
+}
 
+export function PortalStepRail({
+    steps,
+    orientation = 'vertical',
+    showProgress = false,
+    ariaLabel,
+}: {
+    steps: RailStep[];
+    orientation?: 'vertical' | 'horizontal';
+    showProgress?: boolean;
+    ariaLabel: string;
+}) {
     if (orientation === 'horizontal') {
         const progress = Math.round(((reachedIndex(steps) + 1) / steps.length) * 100);
 
         return (
             <div className="flex flex-col gap-4">
-                <ol className="flex w-full items-start" aria-label="Progreso de la solicitud">
+                <ol className="flex w-full items-start" aria-label={ariaLabel}>
                     {steps.map((step, index) => {
                         const active =
                             step.state === 'current' ||
@@ -176,7 +203,7 @@ export function PortalStatusRail({
     }
 
     return (
-        <ol className="flex flex-col" aria-label="Progreso de la solicitud">
+        <ol className="flex flex-col" aria-label={ariaLabel}>
             {steps.map((step, index) => {
                 const active = step.state === 'current' || step.state === 'warning' || step.state === 'error';
                 const last = index === steps.length - 1;

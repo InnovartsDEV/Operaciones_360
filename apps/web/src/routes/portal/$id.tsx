@@ -241,6 +241,7 @@ function PortalDetailPage() {
     const viewProps = {
         wasteRequest,
         collectionEvidence: wasteRequest.collectionEvidence,
+        weighing: wasteRequest.weighing,
         documents,
         approvalDocuments,
         itemRows,

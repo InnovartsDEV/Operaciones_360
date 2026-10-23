@@ -9,12 +9,6 @@ import type {
 
 const COLLECTION_RECORDED_TYPE = 'COLLECTION_RECORDED';
 
-const notificationDateTime = new Intl.DateTimeFormat('es-CO', {
-  timeZone: 'America/Bogota',
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-
 @Injectable()
 export class PortalCollectionNotificationAdapter implements CollectionNotificationPort {
   private readonly logger = new Logger(
@@ -58,7 +52,9 @@ export class PortalCollectionNotificationAdapter implements CollectionNotificati
         userId: account.userId,
         type: COLLECTION_RECORDED_TYPE,
         title: 'Recolección realizada',
-        body: `Servicio ${reference} · ${notificationDateTime.format(notification.recordedAt)}`,
+        body: wasteRequest
+          ? `Servicio ${reference} · Solicitud ${wasteRequest.folio}`
+          : `Servicio ${reference} · Ruta fija`,
         scheduledServiceId,
         wasteRequestId: wasteRequest?.id ?? null,
       })),

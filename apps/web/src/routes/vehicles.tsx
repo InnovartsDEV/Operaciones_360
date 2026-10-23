@@ -1,7 +1,13 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Driver, FixedRoute, Vehicle, VehicleAssignment } from '@repo/shared';
+import {
+    vehicleNeedsTare,
+    type Driver,
+    type FixedRoute,
+    type Vehicle,
+    type VehicleAssignment,
+} from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle, IdCard, Gauge, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -236,6 +242,17 @@ function VehiclesPage() {
             </Badge>
         );
 
+    const renderWeighingMode = (vehicle: Vehicle) => (
+        <span className="flex flex-wrap items-center gap-1">
+            {vehicle.requiresExitWeighing ? (
+                <span className="text-sm text-foreground">Entrada y salida</span>
+            ) : (
+                <Badge variant="outline">Sin pesaje de salida</Badge>
+            )}
+            {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
+        </span>
+    );
+
     const renderDocumentsSummary = (vehicle: Vehicle) => {
         const summary = summarizeVehicleDocuments(vehicle.documents);
         return (
@@ -380,6 +397,7 @@ function VehiclesPage() {
                                         badge={renderVehicleStatus(vehicle)}
                                         fields={[
                                             { label: 'Tipo', value: vehicleTypeName(vehicle.vehicleTypeId) },
+                                            { label: 'Pesaje', value: renderWeighingMode(vehicle) },
                                             { label: 'Documentos', value: renderDocumentsSummary(vehicle) },
                                         ]}
                                         actions={renderVehicleActions(vehicle)}
@@ -394,6 +412,7 @@ function VehiclesPage() {
                                             <TableHead>Placa</TableHead>
                                             <TableHead>Nombre</TableHead>
                                             <TableHead>Tipo</TableHead>
+                                            <TableHead>Pesaje</TableHead>
                                             <TableHead>Documentos</TableHead>
                                             <TableHead>Estado</TableHead>
                                         </TableRow>
@@ -405,6 +424,7 @@ function VehiclesPage() {
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
                                                 <TableCell>{vehicle.name ?? '—'}</TableCell>
                                                 <TableCell>{vehicleTypeName(vehicle.vehicleTypeId)}</TableCell>
+                                                <TableCell>{renderWeighingMode(vehicle)}</TableCell>
                                                 <TableCell>{renderDocumentsSummary(vehicle)}</TableCell>
                                                 <TableCell>{renderVehicleStatus(vehicle)}</TableCell>
                                             </MotionTableRow>

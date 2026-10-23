@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  DisposalTripTicketStage,
   ClientPortalWeighing,
   ClientPortalWeighingRequest,
 } from '@repo/shared';
@@ -69,6 +70,15 @@ export class ClientPortalWeighingsService {
       serviceId,
       photoId,
     );
+  }
+
+  async getMyTicket(
+    userId: string,
+    tripId: string,
+    stage: DisposalTripTicketStage,
+  ) {
+    const accounts = await this.myAccounts(userId);
+    return this.tripSummaries.getClientTicket(accounts, tripId, stage);
   }
 
   private myAccounts(userId: string) {
