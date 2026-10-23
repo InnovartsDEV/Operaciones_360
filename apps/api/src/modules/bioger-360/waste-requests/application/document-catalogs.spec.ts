@@ -80,6 +80,7 @@ const helpers = new WasteRequestCatalogsService(
   {} as ParameterTypesService,
   {} as ParametersService,
   { get: () => undefined } as unknown as ConfigService,
+  {} as never,
 );
 
 function asCatalogs(
@@ -793,6 +794,7 @@ describe('WasteRequestCatalogsService.forOrganization', () => {
       } as unknown as ParameterTypesService,
       { findAllByTypeIds } as unknown as ParametersService,
       { get: () => 'http://api' } as unknown as ConfigService,
+      { findActive: jest.fn().mockResolvedValue([]) } as never,
     );
     return { service, findAllByTypeIds };
   }

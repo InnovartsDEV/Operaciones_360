@@ -166,6 +166,7 @@ export class WasteRequestTools implements AiToolCollection {
           requiereTransporte: wr.requiresTransport,
           transporte: {
             tipoVehiculoId: wr.vehicleTypeId,
+            configuracionEjesId: wr.axleConfigurationId,
             tarifaVehiculoId: wr.tarifaVehiculoId,
             viajes: wr.tripsCount,
             valorTarifaPorViaje: wr.vehicleTariffValue,
@@ -367,7 +368,13 @@ export class WasteRequestTools implements AiToolCollection {
           },
           tipoVehiculoId: {
             type: 'string',
-            description: 'Id del parámetro de tipo de vehículo, opcional',
+            description:
+              'Id del tipo de vehículo (parámetro TIPO_VEHICULO, de listar_catalogos_solicitud); obligatorio si requiereTransporte',
+          },
+          configuracionEjesId: {
+            type: 'string',
+            description:
+              'Id de la configuración de ejes del vehículo (de listar_tipos_vehiculo); obligatorio si requiereTransporte, debe pertenecer al tipo de vehículo y define el peso máximo por viaje',
           },
           tarifaVehiculoId: {
             type: 'string',
@@ -423,6 +430,7 @@ export class WasteRequestTools implements AiToolCollection {
           fechaInicio?: string;
           diasRecoleccion?: string[];
           tipoVehiculoId?: string;
+          configuracionEjesId?: string;
           tarifaVehiculoId?: string;
           observaciones?: string;
           condicionPago?: 'CONTADO' | 'CREDITO';
@@ -466,6 +474,7 @@ export class WasteRequestTools implements AiToolCollection {
             })),
             requiresTransport: args.requiereTransporte ?? false,
             vehicleTypeId: args.tipoVehiculoId ?? null,
+            axleConfigurationId: args.configuracionEjesId ?? null,
             tarifaVehiculoId: args.tarifaVehiculoId ?? null,
             pickupAddress: args.direccion ?? null,
             pickupDepartment: args.departamento ?? null,

@@ -51,6 +51,7 @@ export interface WasteRequest {
   wasteGeneratorName: string | null;
   requiresTransport: boolean;
   vehicleTypeId: string | null;
+  axleConfigurationId: string | null;
   manualTrips: number | null;
   tripsCount: number | null;
   tarifaVehiculoId: string | null;

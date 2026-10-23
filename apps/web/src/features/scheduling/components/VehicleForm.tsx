@@ -10,7 +10,11 @@ import {
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '@/lib/waste-request-catalogs';
+import {
+    formatAxleConfigurationLabel,
+    useActiveAxleConfigurations,
+    useVehicleTypeParameters,
+} from '@/lib/axle-configurations';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,12 +26,16 @@ import { schedulingKeys } from '../api/query-keys';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 import { cn } from '@/lib/utils';
 
-const emptyForm: CreateVehicle = {
+type VehicleFormState = Omit<CreateVehicle, 'axleConfigurationId'> & { axleConfigurationId: string };
+
+const emptyForm: VehicleFormState = {
     plate: '',
     name: '',
     vehicleTypeId: null,
+    axleConfigurationId: '',
     requiresExitWeighing: true,
     tareWeight: null,
+    codigoRunt: '',
 };
 
 const EXIT_WEIGHING_OPTIONS = [
@@ -50,20 +58,49 @@ function tareToInput(tare: number | null | undefined): string {
 export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: () => void }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const [form, setForm] = useState<CreateVehicle>(
+    const [form, setForm] = useState<VehicleFormState>(
         vehicle
             ? {
                   plate: vehicle.plate,
                   name: vehicle.name ?? '',
                   vehicleTypeId: vehicle.vehicleTypeId,
+                  axleConfigurationId: vehicle.axleConfigurationId ?? '',
                   requiresExitWeighing: vehicle.requiresExitWeighing,
                   tareWeight: vehicle.tareWeight,
+                  codigoRunt: vehicle.codigoRunt ?? '',
               }
             : emptyForm,
     );
     const [tareInput, setTareInput] = useState(() => tareToInput(vehicle?.tareWeight));
     const [submitted, setSubmitted] = useState(false);
-    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const typeList = useVehicleTypeParameters().data;
+    const activeConfigs = useActiveAxleConfigurations(form.vehicleTypeId ?? undefined, {
+        enabled: !!form.vehicleTypeId,
+    });
+    const currentConfig =
+        vehicle?.axleConfiguration && vehicle.axleConfiguration.id === form.axleConfigurationId
+            ? vehicle.axleConfiguration
+            : null;
+    const baseOptions = form.vehicleTypeId ? (activeConfigs.data?.items ?? []) : [];
+    const axleOptions =
+        currentConfig && !baseOptions.some((axle) => axle.id === currentConfig.id)
+            ? [...baseOptions, currentConfig]
+            : baseOptions;
+    const axleError = !form.vehicleTypeId
+        ? 'Selecciona un tipo de vehículo.'
+        : !form.axleConfigurationId
+          ? 'Selecciona una configuración de ejes.'
+          : null;
+
+    function selectType(value: string) {
+        setForm({ ...form, vehicleTypeId: value, axleConfigurationId: '' });
+    }
+    const singleConfigId =
+        form.vehicleTypeId && !form.axleConfigurationId && axleOptions.length === 1 && activeConfigs.isSuccess
+            ? axleOptions[0].id
+            : null;
+    if (singleConfigId) setForm({ ...form, axleConfigurationId: singleConfigId });
+
     const tareWeight = parseWeightInput(tareInput);
     const tareError =
         tareInput.trim() && (tareWeight === null || tareWeight <= 0)
@@ -72,12 +109,14 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
               ? VEHICLE_TARE_REQUIRED_MESSAGE
               : null;
 
+    const runt = form.codigoRunt?.trim() || null;
+
     const save = useMutation({
         mutationFn: async () => {
             if (vehicle) {
-                return apiClient.patch<Vehicle>(`/api/vehicles/${vehicle.id}`, { ...form, tareWeight });
+                return apiClient.patch<Vehicle>(`/api/vehicles/${vehicle.id}`, { ...form, tareWeight, codigoRunt: runt });
             }
-            return apiClient.post<Vehicle>('/api/vehicles', { ...form, tareWeight });
+            return apiClient.post<Vehicle>('/api/vehicles', { ...form, tareWeight, codigoRunt: runt });
         },
         onSuccess: async () => {
             toast.success(vehicle ? 'Vehículo actualizado.' : 'Vehículo creado.');
@@ -89,7 +128,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setSubmitted(true);
-        if (tareError) return;
+        if (tareError || axleError) return;
         save.mutate();
     }
 
@@ -131,26 +170,54 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                             />
                         </div>
-                        <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="vehicle-type">Tipo de vehículo</Label>
-                            <Select
-                                value={form.vehicleTypeId ?? '__none__'}
-                                onValueChange={(value) =>
-                                    setForm({ ...form, vehicleTypeId: value === '__none__' ? null : value })
-                                }
-                            >
-                                <SelectTrigger id="vehicle-type" className="w-full">
-                                    <SelectValue placeholder="Sin tipo de vehículo asociado" />
+                        <div className="grid gap-2">
+                            <Label htmlFor="vehicle-type">
+                                Tipo de vehículo<span className="text-destructive"> *</span>
+                            </Label>
+                            <Select value={form.vehicleTypeId ?? ''} onValueChange={selectType}>
+                                <SelectTrigger id="vehicle-type" className="w-full" aria-invalid={submitted && !form.vehicleTypeId}>
+                                    <SelectValue placeholder="Selecciona un tipo" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="__none__">Sin tipo de vehículo asociado</SelectItem>
-                                    {vehicleTypes.data?.map((parameter) => (
-                                        <SelectItem key={parameter.id} value={parameter.id}>
-                                            {parameter.name}
+                                    {typeList?.map((type) => (
+                                        <SelectItem key={type.id} value={type.id}>
+                                            {type.name}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="vehicle-axle">
+                                Configuración de ejes<span className="text-destructive"> *</span>
+                            </Label>
+                            <Select
+                                value={form.axleConfigurationId}
+                                disabled={!form.vehicleTypeId}
+                                onValueChange={(value) => setForm({ ...form, axleConfigurationId: value })}
+                            >
+                                <SelectTrigger id="vehicle-axle" className="w-full" aria-invalid={submitted && !!axleError}>
+                                    <SelectValue
+                                        placeholder={form.vehicleTypeId ? 'Selecciona una configuración' : 'Elige primero el tipo'}
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {axleOptions.map((axle) => (
+                                        <SelectItem key={axle.id} value={axle.id}>
+                                            {formatAxleConfigurationLabel(axle)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {submitted && axleError && <p className="text-xs text-destructive">{axleError}</p>}
+                        </div>
+                        <div className="grid gap-2 sm:col-span-2">
+                            <Label htmlFor="vehicle-runt">Código RUNT</Label>
+                            <Input
+                                id="vehicle-runt"
+                                value={form.codigoRunt ?? ''}
+                                onChange={(e) => setForm({ ...form, codigoRunt: e.target.value })}
+                            />
                         </div>
                         <fieldset className="grid gap-2 sm:col-span-2">
                             <legend className="mb-2 text-sm font-medium">¿Requiere pesaje de salida en báscula?</legend>

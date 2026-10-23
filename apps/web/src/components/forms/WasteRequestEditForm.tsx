@@ -119,6 +119,7 @@ function mapWasteRequestToForm(wr: WasteRequest): WasteRequestWizardForm {
     })),
     requiresTransport: wr.requiresTransport,
     vehicleTypeId: wr.vehicleTypeId,
+    axleConfigurationId: wr.axleConfigurationId,
     tarifaVehiculoId: wr.tarifaVehiculoId,
     manualTrips: wr.requiresTransport ? wr.manualTrips : null,
     pickupAddress: wr.pickupAddress,

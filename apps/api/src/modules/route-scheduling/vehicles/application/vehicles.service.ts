@@ -56,13 +56,41 @@ export class VehiclesService {
     }
   }
 
+  private async resolveAxleConfiguration(
+    organizationId: string,
+    axleConfigurationId: string,
+    vehicleTypeId?: string | null,
+  ) {
+    const axle = await this.vehicleRepository.findAxleConfiguration(
+      organizationId,
+      axleConfigurationId,
+    );
+    if (!axle) {
+      throw new BadRequestException(
+        'La configuración de ejes no existe o está eliminada.',
+      );
+    }
+    if (vehicleTypeId && vehicleTypeId !== axle.vehicleTypeId) {
+      throw new BadRequestException(
+        'La configuración de ejes no pertenece al tipo de vehículo seleccionado.',
+      );
+    }
+    return axle;
+  }
+
   async create(organizationId: string, dto: CreateVehicle) {
     const plate = this.requirePlate(dto.plate);
     await this.assertUniquePlate(organizationId, plate);
+    const axle = await this.resolveAxleConfiguration(
+      organizationId,
+      dto.axleConfigurationId,
+      dto.vehicleTypeId,
+    );
     try {
       return await this.vehicleRepository.create(organizationId, {
         ...dto,
         plate,
+        vehicleTypeId: axle.vehicleTypeId,
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -102,15 +130,31 @@ export class VehiclesService {
     ) {
       throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
     }
+    const changes: UpdateVehicle = { ...dto };
+    if (dto.axleConfigurationId) {
+      const axle = await this.resolveAxleConfiguration(
+        organizationId,
+        dto.axleConfigurationId,
+        dto.vehicleTypeId,
+      );
+      changes.vehicleTypeId = axle.vehicleTypeId;
+    } else if (
+      dto.vehicleTypeId !== undefined &&
+      dto.vehicleTypeId !== current.vehicleTypeId
+    ) {
+      throw new BadRequestException(
+        'Selecciona una configuración de ejes del nuevo tipo de vehículo.',
+      );
+    }
     if (dto.plate === undefined) {
-      return this.vehicleRepository.update(id, dto);
+      return this.vehicleRepository.update(id, changes);
     }
     const plate = this.requirePlate(dto.plate);
     if (plate !== normalizePlate(current.plate)) {
       await this.assertUniquePlate(organizationId, plate, id);
     }
     try {
-      return await this.vehicleRepository.update(id, { ...dto, plate });
+      return await this.vehicleRepository.update(id, { ...changes, plate });
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new ConflictException(this.duplicatePlateMessage(plate));

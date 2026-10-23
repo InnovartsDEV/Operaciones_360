@@ -264,6 +264,7 @@ const wasteRequestFieldsSchema = z.object({
     items: z.array(wasteRequestItemSchema).min(1, 'Debe agregar al menos un residuo.'),
     requiresTransport: z.boolean().default(false),
     vehicleTypeId: z.string().nullable().optional(),
+    axleConfigurationId: z.string().nullable().optional(),
     manualTrips: z.number().int().positive().nullable().optional(),
     tarifaVehiculoId: z.string().nullable().optional(),
     pickupAddress: z.string().min(1).nullable().optional(),
@@ -302,6 +303,13 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                     code: z.ZodIssueCode.custom,
                     path: ['vehicleTypeId'],
                     message: 'El tipo de vehículo es obligatorio cuando se requiere transporte.',
+                });
+            }
+            if (!data.manualTrips && !data.axleConfigurationId) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['axleConfigurationId'],
+                    message: 'Selecciona la configuración de ejes.',
                 });
             }
             if (!data.pickupAddress) {

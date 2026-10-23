@@ -30,6 +30,7 @@ const ENTITY_TYPE_LABEL: Record<string, string> = {
     TreatmentWasteType: 'Tipo de residuo del tratamiento',
     Tariff: 'Tarifa',
     Vehicle: 'Vehículo',
+    AxleConfiguration: 'Configuración de ejes',
     FixedRoute: 'Ruta fija',
     RouteExclusion: 'Exclusión de ruta',
     WasteRequest: 'Solicitud de recolección',

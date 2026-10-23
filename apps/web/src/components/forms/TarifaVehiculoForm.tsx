@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CreateTarifaVehiculo, TarifaVehiculo } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { useVehicleTypeParameters } from '../../lib/axle-configurations';
 import { tarifasVehiculoQueryKey } from '../../lib/tariffs';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -41,7 +40,7 @@ export function TarifaVehiculoForm({ tarifa, onDone }: { tarifa?: TarifaVehiculo
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<CreateTarifaVehiculo>(tarifa ? toForm(tarifa) : emptyForm);
-    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const vehicleTypes = useVehicleTypeParameters();
 
     const save = useMutation({
         mutationFn: async () => {
@@ -105,9 +104,9 @@ export function TarifaVehiculoForm({ tarifa, onDone }: { tarifa?: TarifaVehiculo
                                 <SelectValue placeholder="Selecciona un tipo de vehículo" />
                             </SelectTrigger>
                             <SelectContent>
-                                {vehicleTypes.data?.map((parameter) => (
-                                    <SelectItem key={parameter.id} value={parameter.id}>
-                                        {parameter.name}
+                                {vehicleTypes.data?.map((vehicleType) => (
+                                    <SelectItem key={vehicleType.id} value={vehicleType.id}>
+                                        {vehicleType.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

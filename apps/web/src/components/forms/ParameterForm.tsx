@@ -1,6 +1,6 @@
-import { Fragment, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { WASTE_REQUEST_CATALOG_CODES, type CreateParameter, type Parameter, type ParameterType } from '@repo/shared';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type CreateParameter, type Parameter, type ParameterType } from '@repo/shared';
 import { AlertCircle, Eye, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
@@ -17,7 +17,6 @@ import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
 const ALLOWED_FORMAT_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx';
-const NO_DEFAULT_UNIT = '__none__';
 
 type ParameterFormValues = Omit<CreateParameter, 'attributes'> & { attributes: Record<string, unknown> };
 
@@ -90,16 +89,6 @@ export function ParameterForm({
     const [viewingStoragePath, setViewingStoragePath] = useState<string | null>(null);
 
     const selectedType = parameterTypes?.find((type) => type.id === form.parameterTypeId);
-    const isVehicleType = selectedType?.code === WASTE_REQUEST_CATALOG_CODES.vehicleType;
-    const measurementUnitTypeId = parameterTypes?.find(
-        (type) => type.code === WASTE_REQUEST_CATALOG_CODES.measurementUnit,
-    )?.id;
-
-    const { data: measurementUnits } = useQuery({
-        queryKey: ['parameters', measurementUnitTypeId],
-        queryFn: () => apiClient.get<Parameter[]>(`/api/parameters?parameterTypeId=${measurementUnitTypeId}`),
-        enabled: isVehicleType && !!measurementUnitTypeId,
-    });
 
     function setAttribute(name: string, value: unknown) {
         setForm((prev) => ({ ...prev, attributes: { ...prev.attributes, [name]: value } }));
@@ -138,13 +127,6 @@ export function ParameterForm({
                 throw new Error('Elegí un tipo de parámetro.');
             }
             const attributes = buildAttributesPayload(selectedType, form.attributes);
-
-            if (selectedType.code === WASTE_REQUEST_CATALOG_CODES.vehicleType) {
-                const capacityUnit = form.attributes.capacidadMaximaUnidadId;
-                if (typeof capacityUnit === 'string' && capacityUnit) {
-                    attributes.capacidadMaximaUnidadId = capacityUnit;
-                }
-            }
 
             const payload = {
                 parameterTypeId: form.parameterTypeId,
@@ -361,44 +343,6 @@ export function ParameterForm({
                                         />
                                     </div>
                                 );
-
-                                if (isVehicleType && attr.name === 'capacidad_maxima') {
-                                    return (
-                                        <Fragment key={attr.id}>
-                                            {numberField}
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="param-capacity-unit">
-                                                    Unidad de medida (opcional)
-                                                </Label>
-                                                <Select
-                                                    value={
-                                                        typeof form.attributes.capacidadMaximaUnidadId === 'string'
-                                                            ? form.attributes.capacidadMaximaUnidadId
-                                                            : NO_DEFAULT_UNIT
-                                                    }
-                                                    onValueChange={(v) =>
-                                                        setAttribute(
-                                                            'capacidadMaximaUnidadId',
-                                                            v === NO_DEFAULT_UNIT ? undefined : v,
-                                                        )
-                                                    }
-                                                >
-                                                    <SelectTrigger id="param-capacity-unit" className="w-full">
-                                                        <SelectValue placeholder="Sin unidad" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value={NO_DEFAULT_UNIT}>Sin unidad</SelectItem>
-                                                        {measurementUnits?.map((unit) => (
-                                                            <SelectItem key={unit.id} value={unit.id}>
-                                                                {unit.name}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                        </Fragment>
-                                    );
-                                }
 
                                 return numberField;
                             })}

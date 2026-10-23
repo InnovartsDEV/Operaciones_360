@@ -9,6 +9,7 @@ import type { Parameter } from '../../../parameters/domain/entities/parameter.en
 import type { ParameterType } from '../../../parameters/domain/entities/parameter-type.entity';
 import { ParametersService } from '../../../parameters/application/parameters.service';
 import { ParameterTypesService } from '../../../parameters/application/parameter-types.service';
+import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
 import { mimeTypeForPath } from '../../../../common/storage/mime-types';
 import {
   DOCUMENT_SOURCE_TYPE_CODES,
@@ -31,6 +32,7 @@ export class WasteRequestCatalogsService {
     private readonly parameterTypesService: ParameterTypesService,
     private readonly parametersService: ParametersService,
     private readonly config: ConfigService,
+    private readonly axleConfigurationsService: AxleConfigurationsService,
   ) {}
 
   private resolveFileAttributes<
@@ -67,6 +69,8 @@ export class WasteRequestCatalogsService {
     ]
       .map((code) => typeByCode.get(code)?.id)
       .filter((id): id is string => !!id);
+    const axleConfigurations =
+      await this.axleConfigurationsService.findActive(organizationId);
     const parameters = await this.parametersService.findAllByTypeIds(
       organizationId,
       relevantTypeIds,
@@ -110,6 +114,7 @@ export class WasteRequestCatalogsService {
       documentType: activeFor(BASE_CATALOG_CODES.documentType),
       measurementUnit: activeFor(BASE_CATALOG_CODES.measurementUnit),
       vehicleType: activeFor(BASE_CATALOG_CODES.vehicleType),
+      axleConfiguration: axleConfigurations,
       pickupFrequency: activeFor(BASE_CATALOG_CODES.pickupFrequency),
       ...documents,
     };

@@ -57,6 +57,7 @@ describe('PrismaVehicleRepository documents', () => {
     expect(tx.vehicle.update).toHaveBeenCalledWith({
       where: { id: 'veh-1' },
       data: { documents: { SOAT: NEW, TECNOMECANICA: OLD } },
+      include: expect.any(Object) as unknown,
     });
     expect(change?.previous).toEqual(OLD);
     expect(change?.vehicle.documents).toEqual({
@@ -73,6 +74,7 @@ describe('PrismaVehicleRepository documents', () => {
     expect(tx.vehicle.update).toHaveBeenCalledWith({
       where: { id: 'veh-1' },
       data: { documents: { TECNOMECANICA: OLD } },
+      include: expect.any(Object) as unknown,
     });
     expect(change?.previous).toEqual(OLD);
   });

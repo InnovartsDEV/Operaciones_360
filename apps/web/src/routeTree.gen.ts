@@ -14,6 +14,7 @@ import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation
 import { Route as AreasRouteImport } from './routes/areas'
 import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
+import { Route as AxleConfigurationsRouteImport } from './routes/axle-configurations'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as ConductorRouteImport } from './routes/conductor'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
@@ -99,6 +100,11 @@ const AssistantRoute = AssistantRouteImport.update({
 const AuditLogRoute = AuditLogRouteImport.update({
   id: '/audit-log',
   path: '/audit-log',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AxleConfigurationsRoute = AxleConfigurationsRouteImport.update({
+  id: '/axle-configurations',
+  path: '/axle-configurations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClientsRoute = ClientsRouteImport.update({
@@ -416,6 +422,7 @@ export interface FileRoutesByFullPath {
   '/areas': typeof AreasRoute
   '/assistant': typeof AssistantRoute
   '/audit-log': typeof AuditLogRoute
+  '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
   '/conductor': typeof ConductorRouteWithChildren
   '/disposal-sites': typeof DisposalSitesRoute
@@ -484,6 +491,7 @@ export interface FileRoutesByTo {
   '/areas': typeof AreasRoute
   '/assistant': typeof AssistantRoute
   '/audit-log': typeof AuditLogRoute
+  '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/drivers': typeof DriversRoute
@@ -551,6 +559,7 @@ export interface FileRoutesById {
   '/areas': typeof AreasRoute
   '/assistant': typeof AssistantRoute
   '/audit-log': typeof AuditLogRoute
+  '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
   '/conductor': typeof ConductorRouteWithChildren
   '/disposal-sites': typeof DisposalSitesRoute
@@ -621,6 +630,7 @@ export interface FileRouteTypes {
     | '/areas'
     | '/assistant'
     | '/audit-log'
+    | '/axle-configurations'
     | '/clients'
     | '/conductor'
     | '/disposal-sites'
@@ -689,6 +699,7 @@ export interface FileRouteTypes {
     | '/areas'
     | '/assistant'
     | '/audit-log'
+    | '/axle-configurations'
     | '/clients'
     | '/disposal-sites'
     | '/drivers'
@@ -755,6 +766,7 @@ export interface FileRouteTypes {
     | '/areas'
     | '/assistant'
     | '/audit-log'
+    | '/axle-configurations'
     | '/clients'
     | '/conductor'
     | '/disposal-sites'
@@ -824,6 +836,7 @@ export interface RootRouteChildren {
   AreasRoute: typeof AreasRoute
   AssistantRoute: typeof AssistantRoute
   AuditLogRoute: typeof AuditLogRoute
+  AxleConfigurationsRoute: typeof AxleConfigurationsRoute
   ClientsRoute: typeof ClientsRoute
   ConductorRoute: typeof ConductorRouteWithChildren
   DisposalSitesRoute: typeof DisposalSitesRoute
@@ -904,6 +917,13 @@ declare module '@tanstack/react-router' {
       path: '/audit-log'
       fullPath: '/audit-log'
       preLoaderRoute: typeof AuditLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/axle-configurations': {
+      id: '/axle-configurations'
+      path: '/axle-configurations'
+      fullPath: '/axle-configurations'
+      preLoaderRoute: typeof AxleConfigurationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clients': {
@@ -1397,6 +1417,7 @@ const rootRouteChildren: RootRouteChildren = {
   AreasRoute: AreasRoute,
   AssistantRoute: AssistantRoute,
   AuditLogRoute: AuditLogRoute,
+  AxleConfigurationsRoute: AxleConfigurationsRoute,
   ClientsRoute: ClientsRoute,
   ConductorRoute: ConductorRouteWithChildren,
   DisposalSitesRoute: DisposalSitesRoute,

@@ -28,7 +28,13 @@ describe('VehicleTools detalle_vehiculo', () => {
     const vehiclesService = {
       findAll: jest.fn().mockResolvedValue(vehicles),
     } as unknown as VehiclesService;
-    const tools = new VehicleTools(vehiclesService, {} as PermissionGate);
+    const tools = new VehicleTools(
+      vehiclesService,
+      {} as PermissionGate,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
     const tool = tools.all().find((t) => t.name === 'detalle_vehiculo');
     if (!tool) throw new Error('detalle_vehiculo not registered');
     return tool;

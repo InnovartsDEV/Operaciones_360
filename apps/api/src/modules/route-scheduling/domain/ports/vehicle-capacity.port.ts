@@ -9,9 +9,8 @@ export type VehicleCapacity = {
 };
 
 /**
- * Resolves a vehicle's maximum load capacity. Capacity today is stored as a
- * host-defined parameter attribute, so this stays a port rather than a
- * built-in Vehicle field.
+ * Resolves a vehicle maximum load capacity, taken from the peso maximo (kg)
+ * of the vehicle axle configuration.
  */
 export interface VehicleCapacityPort {
   getMaxCapacity(vehicle: Vehicle): Promise<VehicleCapacity | null>;

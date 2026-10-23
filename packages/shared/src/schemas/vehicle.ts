@@ -16,6 +16,8 @@ const vehicleBaseSchema = z.object({
     plate: z.string().min(1),
     name: z.string().nullish(),
     vehicleTypeId: z.string().nullish(),
+    codigoRunt: z.string().trim().nullish(),
+    axleConfigurationId: z.uuid('Selecciona una configuración de ejes válida.'),
     requiresExitWeighing: z.boolean().default(true),
     tareWeight: tareWeightSchema,
 });
@@ -33,7 +35,12 @@ export type CreateVehicle = z.infer<typeof createVehicleSchema>;
 
 export const updateVehicleSchema = vehicleBaseSchema
     .extend({ requiresExitWeighing: z.boolean().optional() })
-    .partial();
+    .partial()
+    .superRefine((value, ctx) => {
+        if (value.vehicleTypeId && !value.axleConfigurationId) {
+            ctx.addIssue({ code: 'custom', path: ['axleConfigurationId'], message: 'Selecciona una configuración de ejes.' });
+        }
+    });
 export type UpdateVehicle = z.infer<typeof updateVehicleSchema>;
 
 export const setVehicleActiveSchema = z.object({ isActive: z.boolean() });

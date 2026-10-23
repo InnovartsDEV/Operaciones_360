@@ -5,7 +5,6 @@ import {
     DISPOSAL_ENTRY_BELOW_TARE_MESSAGE,
     HAZARDOUS_MANIFEST_MESSAGE,
     REQUIRED_FIELDS_MESSAGE,
-    WASTE_REQUEST_CATALOG_CODES,
     VEHICLE_TARE_MISSING_MESSAGE,
     buildWeighingEntryDrafts,
     computeTripNetWeight,
@@ -35,7 +34,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { formatDateOnly } from '../../lib/date-only';
 import { formatWeightKg, readScaleWeight, weighingKeys } from '../../lib/weighing';
 import { presentTicket } from '../../lib/weighing-ticket';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../../lib/waste-request-catalogs';
 import { STALE } from '../../lib/query-config';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
@@ -440,7 +439,7 @@ function VehicleSummary({
     drivers: string[];
 }) {
     const { data: vehicle } = useVehicle(vehicleId);
-    const { data: vehicleTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const { data: vehicleTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType, { includeInactive: true });
     const vehicleTypeName = vehicle?.vehicleTypeId
         ? (vehicleTypes?.find((type) => type.id === vehicle.vehicleTypeId)?.name ?? null)
         : null;

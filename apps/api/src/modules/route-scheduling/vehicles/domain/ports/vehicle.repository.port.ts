@@ -8,6 +8,11 @@ import type { StoredVehicleDocument } from '../vehicle-documents';
 
 export const VEHICLE_REPOSITORY = Symbol('VEHICLE_REPOSITORY');
 
+export interface AxleConfigurationRef {
+  id: string;
+  vehicleTypeId: string;
+}
+
 export interface VehicleDocumentChange {
   vehicle: Vehicle;
   previous: StoredVehicleDocument | null;
@@ -15,6 +20,10 @@ export interface VehicleDocumentChange {
 
 export interface VehicleRepositoryPort {
   create(organizationId: string, dto: CreateVehicle): Promise<Vehicle>;
+  findAxleConfiguration(
+    organizationId: string,
+    axleConfigurationId: string,
+  ): Promise<AxleConfigurationRef | null>;
   findAll(organizationId: string): Promise<Vehicle[]>;
   findById(id: string): Promise<Vehicle | null>;
   findByPlate(organizationId: string, plate: string): Promise<Vehicle | null>;

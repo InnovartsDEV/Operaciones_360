@@ -29,6 +29,7 @@ import { UsersModule } from './modules/users/users.module';
 import { ZonesModule } from './modules/parameters/zones/zones.module';
 import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
 import { WasteTypesModule } from './modules/parameters/waste-types/waste-types.module';
+import { AxleConfigurationsModule } from './modules/parameters/axle-configurations/axle-configurations.module';
 import { ScalesModule } from './modules/parameters/scales/scales.module';
 import { ClientsModule } from './modules/bioger-360/clients/clients.module';
 import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
@@ -79,6 +80,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     ZonesModule,
     DisposalSitesModule,
     WasteTypesModule,
+    AxleConfigurationsModule,
     ScalesModule,
     ClientsModule,
     SiesaModule,

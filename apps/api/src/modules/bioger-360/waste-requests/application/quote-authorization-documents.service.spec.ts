@@ -77,11 +77,13 @@ function build(
     {} as ParameterTypesService,
     {} as ParametersService,
     { get: () => undefined } as unknown as ConfigService,
+    {} as never,
   );
   jest.spyOn(catalogsService, 'forOrganization').mockResolvedValue({
     documentType: [],
     measurementUnit: [],
     vehicleType: [],
+    axleConfiguration: [],
     pickupFrequency: [],
     ...deriveDocumentCatalogs<Parameter>({
       clientDocument: [

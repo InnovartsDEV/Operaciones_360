@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
-    WASTE_REQUEST_CATALOG_CODES,
     type DisposalTrip,
     type DisposalTripEntry,
     type DisposalTripStatus,
@@ -15,7 +14,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
 import { formatDateOnly } from '../lib/date-only';
-import { useParametersForType } from '../lib/waste-request-catalogs';
+import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
 import { useWasteTypesByIds } from '../lib/waste-types';
 import { useDrivers, useVehicle } from '../features/scheduling';
 import { STALE } from '../lib/query-config';
@@ -141,9 +140,9 @@ export function WeighingTab() {
         [treatments],
     );
 
-    const { data: vehicleTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const { data: vehicleTypes } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType, { includeInactive: true });
     const vehicleTypeNameById = useMemo(
-        () => new Map((vehicleTypes ?? []).map((parameter) => [parameter.id, parameter.name])),
+        () => new Map((vehicleTypes ?? []).map((vehicleType) => [vehicleType.id, vehicleType.name])),
         [vehicleTypes],
     );
     const { data: drivers } = useDrivers();

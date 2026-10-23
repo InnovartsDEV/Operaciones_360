@@ -37,6 +37,9 @@ function build(options: BuildOptions = {}) {
       isActive: true,
     }),
     findByPlate: jest.fn().mockResolvedValue(existing),
+    findAxleConfiguration: jest
+      .fn()
+      .mockResolvedValue({ id: 'axle-1', vehicleTypeId: 'type-1' }),
     findAll: jest.fn().mockResolvedValue([]),
     remove: jest.fn(),
     setActive: jest.fn(),
@@ -49,6 +52,7 @@ function build(options: BuildOptions = {}) {
 
 const baseDto: CreateVehicle = {
   plate: 'abc-123',
+  axleConfigurationId: 'axle-1',
   requiresExitWeighing: true,
   tareWeight: null,
 };

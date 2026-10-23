@@ -98,12 +98,21 @@ function VehiclesPage() {
         queryFn: () => apiClient.get<VehicleAssignment[]>('/api/vehicle-assignments'),
     });
 
-    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const vehicleTypeData = vehicleTypeParams.data;
+    const vehicleTypeList = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType, {
+        includeInactive: true,
+    }).data;
     const vehicleTypeName = useCallback(
         (id: string | null | undefined) =>
-            id ? (vehicleTypeData?.find((p) => p.id === id)?.name ?? '—') : '—',
-        [vehicleTypeData],
+            id ? (vehicleTypeList?.find((type) => type.id === id)?.name ?? '—') : '—',
+        [vehicleTypeList],
+    );
+    const vehicleTypeLabel = useCallback(
+        (vehicle: Vehicle) => {
+            const name = vehicleTypeName(vehicle.vehicleTypeId);
+            const designacion = vehicle.axleConfiguration?.designacion;
+            return designacion && name !== '—' ? `${name} · ${designacion}` : name;
+        },
+        [vehicleTypeName],
     );
 
     const [view, setView] = useState<'table' | 'cards'>('table');
@@ -368,7 +377,7 @@ function VehiclesPage() {
                     <VehicleFilters
                         filters={filters}
                         onChange={handleFiltersChange}
-                        vehicleTypes={vehicleTypeParams.data ?? []}
+                        vehicleTypes={vehicleTypeList?.filter((type) => type.active) ?? []}
                         shownCount={filteredVehicles.length}
                         totalCount={vehicles.length}
                         sortKey={view === 'cards' ? sortKey : undefined}
@@ -396,7 +405,7 @@ function VehiclesPage() {
                                         subtitle={vehicle.name ?? undefined}
                                         badge={renderVehicleStatus(vehicle)}
                                         fields={[
-                                            { label: 'Tipo', value: vehicleTypeName(vehicle.vehicleTypeId) },
+                                            { label: 'Tipo', value: vehicleTypeLabel(vehicle) },
                                             { label: 'Pesaje', value: renderWeighingMode(vehicle) },
                                             { label: 'Documentos', value: renderDocumentsSummary(vehicle) },
                                         ]}
@@ -423,7 +432,7 @@ function VehiclesPage() {
                                                 <TableCell>{renderVehicleActions(vehicle)}</TableCell>
                                                 <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
                                                 <TableCell>{vehicle.name ?? '—'}</TableCell>
-                                                <TableCell>{vehicleTypeName(vehicle.vehicleTypeId)}</TableCell>
+                                                <TableCell>{vehicleTypeLabel(vehicle)}</TableCell>
                                                 <TableCell>{renderWeighingMode(vehicle)}</TableCell>
                                                 <TableCell>{renderDocumentsSummary(vehicle)}</TableCell>
                                                 <TableCell>{renderVehicleStatus(vehicle)}</TableCell>
@@ -447,7 +456,7 @@ function VehiclesPage() {
                                         key={vehicle.id}
                                         vehicle={vehicle}
                                         routes={routesByVehicle.get(vehicle.id) ?? NO_ROUTES}
-                                        typeName={vehicleTypeName(vehicle.vehicleTypeId)}
+                                        typeName={vehicleTypeLabel(vehicle)}
                                         canToggleActive={canToggleActive}
                                         canUpdate={canUpdate}
                                         canDelete={canDelete}
@@ -506,7 +515,7 @@ function VehiclesPage() {
             {detailVehicle && (
                 <VehicleDetailDialog
                     vehicle={detailVehicle}
-                    vehicleTypeName={vehicleTypeName(detailVehicle.vehicleTypeId)}
+                    vehicleTypeName={vehicleTypeLabel(detailVehicle)}
                     canManageDocuments={can('vehicle', 'update')}
                     onClose={() => setDetailVehicle(null)}
                 />

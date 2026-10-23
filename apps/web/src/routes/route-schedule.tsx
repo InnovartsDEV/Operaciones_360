@@ -16,7 +16,7 @@ import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { cn } from '../lib/utils';
-import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
+import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
 import {
     schedulingKeys,
     schedulingMutationKeys,
@@ -204,24 +204,13 @@ function RouteSchedulePage() {
         });
     }, [isOnline, week, nextWeekIso, queryClient]);
 
-    const vehicleTypeParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const measurementUnitParams = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
+    const vehicleTypesQuery = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType, { includeInactive: true });
     const vehicleTypeById = useMemo(
-        () => new Map((vehicleTypeParams.data ?? []).map((parameter) => [parameter.id, parameter])),
-        [vehicleTypeParams.data],
+        () => new Map((vehicleTypesQuery.data ?? []).map((vehicleType) => [vehicleType.id, vehicleType])),
+        [vehicleTypesQuery.data],
     );
-    const unitNameById = useMemo(
-        () => new Map((measurementUnitParams.data ?? []).map((unit) => [unit.id, unit.name])),
-        [measurementUnitParams.data],
-    );
-    const capacityOf = (typeId: string | null) => {
-        const raw = typeId ? vehicleTypeById.get(typeId)?.attributes?.capacidad_maxima : undefined;
-        return typeof raw === 'number' ? raw : null;
-    };
-    const capacityUnitOf = (typeId: string | null) => {
-        const unitId = typeId ? vehicleTypeById.get(typeId)?.attributes?.capacidadMaximaUnidadId : undefined;
-        return typeof unitId === 'string' ? (unitNameById.get(unitId) ?? null) : null;
-    };
+    const capacityOfVehicle = (vehicleId: string) =>
+        (vehicles ?? []).find((vehicle) => vehicle.id === vehicleId)?.axleConfiguration?.pesoMaximoKg ?? null;
 
     const activeVehicles = useMemo(
         () => (vehicles ?? []).filter((vehicle) => vehicle.isActive).sort((a, b) => a.plate.localeCompare(b.plate)),
@@ -637,8 +626,8 @@ function RouteSchedulePage() {
                         <ScheduleServiceDetailDialog
                             service={detailTarget}
                             isOnline={isOnline}
-                            capacity={capacityOf(detailTarget.vehicleTypeId)}
-                            capacityUnit={capacityUnitOf(detailTarget.vehicleTypeId)}
+                            capacity={capacityOfVehicle(detailTarget.vehicleId)}
+                            capacityUnit="kg"
                             vehicleTypeName={
                                 detailTarget.vehicleTypeId
                                     ? (vehicleTypeById.get(detailTarget.vehicleTypeId)?.name ?? null)

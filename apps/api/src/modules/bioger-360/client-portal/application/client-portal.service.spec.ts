@@ -154,7 +154,10 @@ describe('ClientPortalService', () => {
         where: { id: { in: ['doc-type'] } },
         select: { id: true, name: true, code: true },
       });
-      expect(request.requesterDocumentType).toEqual({
+      expect(
+        (request as unknown as { requesterDocumentType: unknown })
+          .requesterDocumentType,
+      ).toEqual({
         id: 'doc-type',
         name: 'NIT',
         code: 'NIT',

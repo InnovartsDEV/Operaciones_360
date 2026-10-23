@@ -1,3 +1,4 @@
+import { AxleConfigurationsModule } from '../../parameters/axle-configurations/axle-configurations.module';
 import { forwardRef, Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ClientsModule } from '../clients/clients.module';
@@ -44,6 +45,7 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
     TreatmentsModule,
     ParametersModule,
     WasteTypesModule,
+    AxleConfigurationsModule,
     PrismaModule,
     MailModule,
     FileStorageModule,

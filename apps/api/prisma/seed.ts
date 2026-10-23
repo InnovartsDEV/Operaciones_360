@@ -15,6 +15,7 @@ import {
   type SelectOption,
 } from '@repo/shared';
 import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
+import { TIPO_VEHICULO_DEFAULTS } from './seed-data/tipo-vehiculo';
 import { ensureStandardMeasurementUnits } from '../src/lib/measurement-units';
 
 const SUPERADMIN_EMAIL = 'superadmin@bioger.com';
@@ -60,36 +61,7 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
   {
     code: 'TIPO_VEHICULO',
     name: 'Tipo de Vehículo',
-    attributeDefinitions: [
-      {
-        name: 'capacidad_maxima',
-        label: 'Capacidad máxima',
-        type: 'NUMBER',
-        required: true,
-        displayOrder: 0,
-      },
-      {
-        name: 'DESIGNACION',
-        label: 'Designación',
-        type: 'STRING',
-        required: false,
-        displayOrder: 1,
-      },
-      {
-        name: 'numero_ejes',
-        label: 'Número de ejes',
-        type: 'NUMBER',
-        required: true,
-        displayOrder: 2,
-      },
-      {
-        name: 'codigo_runt',
-        label: 'Código/Nomenclatura RUNT',
-        type: 'STRING',
-        required: false,
-        displayOrder: 3,
-      },
-    ],
+    attributeDefinitions: [],
   },
   {
     code: 'TIPO_DOCUMENTO',
@@ -457,6 +429,58 @@ async function main() {
     if (units.deactivated.length > 0) {
       console.log(
         `  Desactivadas (revisar remapeo): ${units.deactivated.join(', ')}`,
+      );
+    }
+  }
+
+  const vehicleTypeParameterType = await prisma.parameterType.findFirstOrThrow({
+    where: { code: 'TIPO_VEHICULO', isSystem: true, organizationId: null },
+  });
+  for (const item of TIPO_VEHICULO_DEFAULTS) {
+    let vehicleType = await prisma.parameter.findFirst({
+      where: {
+        parameterTypeId: vehicleTypeParameterType.id,
+        organizationId: seededOrg.id,
+        code: item.code,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!vehicleType) {
+      vehicleType = await prisma.parameter.create({
+        data: {
+          parameterTypeId: vehicleTypeParameterType.id,
+          organizationId: seededOrg.id,
+          code: item.code,
+          name: item.name,
+          active: true,
+          attributes: {},
+        },
+        select: { id: true },
+      });
+      console.log(`Tipo de vehículo creado: ${item.code}`);
+    } else {
+      console.log(`Tipo de vehículo ya existe: ${item.code}, se omite`);
+    }
+    for (const axle of item.axleConfigurations) {
+      const existingAxle = await prisma.configuracionEjes.findFirst({
+        where: {
+          vehicleTypeId: vehicleType.id,
+          designacion: axle.designacion,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (existingAxle) continue;
+      await prisma.configuracionEjes.create({
+        data: {
+          organizationId: seededOrg.id,
+          vehicleTypeId: vehicleType.id,
+          ...axle,
+        },
+      });
+      console.log(
+        `  Configuración de ejes creada: ${item.code} ${axle.designacion}`,
       );
     }
   }

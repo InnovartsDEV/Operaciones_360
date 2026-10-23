@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { WasteRequestStatus } from '@prisma/client';
+import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
 import { parseDateOnly } from '../../../../common/date/parse-date-only';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
@@ -24,6 +25,7 @@ import {
   type AssignWasteRequestMember,
   type CarteraDecision,
   type ClientRespondWasteRequest,
+  WASTE_REQUEST_CATALOG_CODES,
   type CreateWasteRequest,
   type GenerateQuote,
   type ScheduleWasteRequest,
@@ -145,6 +147,7 @@ export class WasteRequestsService {
     private readonly exclusiveDemand: ExclusiveDemandPort,
     private readonly auditLogService: AuditLogService,
     private readonly quoteDocumentGeneration: QuoteDocumentGenerationService,
+    private readonly axleConfigurationsService: AxleConfigurationsService,
   ) {}
 
   async requireClient(
@@ -546,21 +549,29 @@ export class WasteRequestsService {
     transportValue: number | null;
   }> {
     let tripsCount: number | null = dto.manualTrips ?? null;
-    if (tripsCount === null && dto.requiresTransport && dto.vehicleTypeId) {
-      const capacity = await this.resolveVehicleTypeCapacity(dto.vehicleTypeId);
-      if (!capacity || capacity.value <= 0) {
-        throw new BadRequestException(
-          'El tipo de vehículo seleccionado no tiene capacidad máxima configurada en Parámetros.',
+    if (dto.requiresTransport) {
+      const axle = await this.resolveAxleConfiguration(organizationId, dto);
+      if (tripsCount === null && axle) {
+        if (axle.pesoMaximoKg === null || axle.pesoMaximoKg <= 0) {
+          throw new BadRequestException(
+            'La configuración de ejes no tiene peso máximo configurado.',
+          );
+        }
+        const kgUnitId = await this.resolveKgUnitId(organizationId);
+        if (!kgUnitId) {
+          throw new BadRequestException(
+            'No existe la unidad de medida KG en la organización.',
+          );
+        }
+        const totalKg = await this.sumQuantitiesInUnit(
+          items.map((item) => ({
+            quantity: item.approximateQuantity,
+            measurementUnitId: item.measurementUnitId,
+          })),
+          kgUnitId,
         );
+        tripsCount = Math.ceil(totalKg / axle.pesoMaximoKg);
       }
-      const totalQuantity = await this.sumQuantitiesInUnit(
-        items.map((item) => ({
-          quantity: item.approximateQuantity,
-          measurementUnitId: item.measurementUnitId,
-        })),
-        capacity.unitId,
-      );
-      tripsCount = Math.ceil(totalQuantity / capacity.value);
     }
 
     const vehicleTariff = await this.resolveVehicleTariff(
@@ -729,20 +740,60 @@ export class WasteRequestsService {
     }
   }
 
-  private async resolveVehicleTypeCapacity(
-    vehicleTypeParameterId: string,
-  ): Promise<{ value: number; unitId: string | null } | null> {
-    const parameter = await this.prisma.parameter.findUnique({
-      where: { id: vehicleTypeParameterId },
+  private async resolveAxleConfiguration(
+    organizationId: string,
+    dto: CreateWasteRequest,
+  ) {
+    if (dto.vehicleTypeId) {
+      const vehicleType = await this.prisma.parameter.findFirst({
+        where: {
+          id: dto.vehicleTypeId,
+          organizationId,
+          deletedAt: null,
+          active: true,
+          parameterType: { code: WASTE_REQUEST_CATALOG_CODES.vehicleType },
+        },
+        select: { id: true },
+      });
+      if (!vehicleType) {
+        throw new BadRequestException('Tipo de vehículo no válido.');
+      }
+    }
+    if (!dto.axleConfigurationId) {
+      if (dto.manualTrips) return null;
+      throw new BadRequestException(
+        'Seleccione la configuración de ejes del vehículo.',
+      );
+    }
+    const axle = await this.axleConfigurationsService.findById(
+      organizationId,
+      dto.axleConfigurationId,
+    );
+    if (
+      !axle ||
+      !axle.active ||
+      (dto.vehicleTypeId && axle.vehicleTypeId !== dto.vehicleTypeId)
+    ) {
+      throw new BadRequestException(
+        'La configuración de ejes no es válida para el tipo de vehículo seleccionado.',
+      );
+    }
+    return axle;
+  }
+
+  private async resolveKgUnitId(
+    organizationId: string,
+  ): Promise<string | null> {
+    const unit = await this.prisma.parameter.findFirst({
+      where: {
+        organizationId,
+        code: 'KG',
+        deletedAt: null,
+        parameterType: { code: WASTE_REQUEST_CATALOG_CODES.measurementUnit },
+      },
+      select: { id: true },
     });
-    const attrs = parameter?.attributes as Record<string, unknown> | undefined;
-    const raw = attrs?.capacidad_maxima;
-    if (typeof raw !== 'number') return null;
-    const unitId = attrs?.capacidadMaximaUnidadId;
-    return {
-      value: raw,
-      unitId: typeof unitId === 'string' && unitId ? unitId : null,
-    };
+    return unit?.id ?? null;
   }
 
   private async sumQuantitiesInUnit(
@@ -789,15 +840,7 @@ export class WasteRequestsService {
     vehicleId: string | null | undefined,
   ): Promise<string | null> {
     if (!vehicleId) return null;
-    const vehicle = await this.prisma.vehicle.findFirst({
-      where: { id: vehicleId, organizationId },
-      select: { vehicleTypeId: true },
-    });
-    if (!vehicle?.vehicleTypeId) return null;
-    const capacity = await this.resolveVehicleTypeCapacity(
-      vehicle.vehicleTypeId,
-    );
-    return capacity?.unitId ?? null;
+    return this.resolveKgUnitId(organizationId);
   }
 
   private resolveStatus(

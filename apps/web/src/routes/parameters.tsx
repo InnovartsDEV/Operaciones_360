@@ -12,7 +12,6 @@ import { ParameterForm } from '../components/forms/ParameterForm';
 import { ParameterTypeForm, parameterTypesQueryKey } from '../components/forms/ParameterTypeForm';
 import { sortedAttributes, formatAttributeValue } from '../lib/parameter-attributes';
 import {
-    useParametersForType,
     WASTE_REQUEST_CATALOG_CODES,
     wasteRequestCatalogsQueryKey,
 } from '../lib/waste-request-catalogs';
@@ -161,23 +160,12 @@ function ParametersPage() {
     }
 
     const selectedFilterType = types?.find((type) => type.id === activeTypeId);
-    const isVehicleTypeFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.vehicleType;
     const isMeasurementUnitFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.measurementUnit;
     const dynamicAttrs = sortedAttributes(selectedFilterType);
 
-    const { data: measurementUnits } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
-    const measurementUnitNameById = new Map((measurementUnits ?? []).map((unit) => [unit.id, unit.name]));
 
     function attrDisplayValue(attr: ParameterTypeAttribute, parameter: Parameter) {
-        const formatted = formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id);
-        if (isVehicleTypeFilter && attr.name === 'capacidad_maxima' && formatted !== '—') {
-            const unitId = parameter.attributes.capacidadMaximaUnidadId;
-            const unitName = typeof unitId === 'string' ? measurementUnitNameById.get(unitId) : undefined;
-            if (unitName) {
-                return `${formatted} ${unitName}`;
-            }
-        }
-        return formatted;
+        return formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id);
     }
 
     const renderParameterStatus = (parameter: Parameter) =>

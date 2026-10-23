@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
     ClientPortalWasteRequest,
     ClientRespondWasteRequest,
+    AxleConfiguration,
     Parameter,
     QuoteAuthorizationDocuments,
     WasteRequest,
@@ -35,6 +36,7 @@ type Catalogs = {
     measurementUnit: Parameter[];
     pickupFrequency: Parameter[];
     vehicleType: Parameter[];
+    axleConfiguration?: AxleConfiguration[];
     approvalDocument: Parameter[];
 };
 
@@ -180,6 +182,12 @@ function PortalDetailPage() {
     const quoteRows = keepFilled([
         { label: 'Forma de pago', value: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms] },
         { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
+        {
+            label: 'Configuración de ejes',
+            value:
+                catalogs?.axleConfiguration?.find((config) => config.id === wasteRequest.axleConfigurationId)
+                    ?.designacion ?? null,
+        },
         { label: 'Viajes', value: wasteRequest.tripsCount !== null ? String(wasteRequest.tripsCount) : null },
         ...wasteRequest.items.map((item) => ({
             label: `Disposición · ${item.wasteType?.name ?? 'Residuo'}${

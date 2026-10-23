@@ -1,3 +1,4 @@
+import { AxleConfigurationsModule } from '../../parameters/axle-configurations/axle-configurations.module';
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -28,6 +29,7 @@ import { ClientPortalServicesService } from './application/client-portal-service
   imports: [
     WasteRequestsModule,
     WasteTypesModule,
+    AxleConfigurationsModule,
     PrismaModule,
     AuthModule,
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),

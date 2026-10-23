@@ -1,3 +1,4 @@
+import { AxleConfigurationsModule } from '../parameters/axle-configurations/axle-configurations.module';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { MembersModule } from '../members/members.module';
@@ -39,6 +40,7 @@ import { ToolRegistry } from './application/tools/tool-registry';
     RolesModule,
     ParametersModule,
     WasteTypesModule,
+    AxleConfigurationsModule,
     ZonesModule,
     ScalesModule,
     DisposalSitesModule,

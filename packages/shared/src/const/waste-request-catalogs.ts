@@ -1,3 +1,4 @@
+import type { AxleConfiguration } from '../entities/axle-configuration';
 import type { Parameter } from '../entities/parameter';
 import type { SelectOption } from '../schemas/common';
 
@@ -86,6 +87,7 @@ export type WasteRequestCatalogs<T = Parameter> = {
     documentType: T[];
     measurementUnit: T[];
     vehicleType: T[];
+    axleConfiguration: AxleConfiguration[];
     pickupFrequency: T[];
     requiredDocument: T[];
     requiredQuoteDocument: T[];

@@ -39,7 +39,13 @@ export function VehicleDetailDialog({
                         {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
                     </DialogTitle>
                     <DialogDescription>
-                        {[vehicle.name, vehicleTypeName !== '—' ? vehicleTypeName : null].filter(Boolean).join(' · ') ||
+                        {[
+                            vehicle.name,
+                            vehicleTypeName !== '—' ? vehicleTypeName : null,
+                            vehicle.codigoRunt ? `RUNT ${vehicle.codigoRunt}` : null,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ') ||
                             'Detalle del vehículo'}
                     </DialogDescription>
                 </DialogHeader>

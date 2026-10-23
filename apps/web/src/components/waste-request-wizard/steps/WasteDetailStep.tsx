@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "../../ui/dialog";
 import { cn } from "../../../lib/utils";
+import { formatAxleConfigurationLabel } from "../../../lib/axle-configurations";
 import type { StepProps, WasteRequestFormItem } from "../types";
 import type { PickupLocationGuess } from "../PickupLocationMap";
 import { WizardSection } from "../WizardSection";
@@ -173,18 +174,13 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     [setForm],
   );
 
-  const vehicleCapacity = (id: string | null | undefined) => {
-    if (!id) return null;
-    const vehicleTypeParam = catalogs.vehicleType.find((p) => p.id === id);
-    const raw = vehicleTypeParam?.attributes?.capacidad_maxima;
-    if (typeof raw !== "number") return null;
-    const unitId = vehicleTypeParam?.attributes?.capacidadMaximaUnidadId;
-    const unitParam =
-      typeof unitId === "string" && unitId
-        ? catalogs.measurementUnit.find((u) => u.id === unitId)
-        : undefined;
-    return { value: raw, unit: unitParam?.name ?? null, unitParam };
-  };
+  const axleOptions = form.vehicleTypeId
+    ? (catalogs.axleConfiguration ?? []).filter(
+        (c) => c.vehicleTypeId === form.vehicleTypeId,
+      )
+    : [];
+  const selectedAxle =
+    axleOptions.find((c) => c.id === form.axleConfigurationId) ?? null;
 
   const isMeasurementUnitLocked = (wasteTypeId: string) =>
     wasteTypeOf(wasteTypeId)?.lockMeasurementUnit === true;
@@ -267,8 +263,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     );
   };
 
-  const vehicleCapacityInfo = vehicleCapacity(form.vehicleTypeId);
-  const capacityUnit = vehicleCapacityInfo?.unitParam;
+  const capacityUnit = catalogs.measurementUnit.find((u) => u.code === "KG");
   const totalQuantity =
     Math.round(
       form.items.reduce((sum, item) => {
@@ -284,7 +279,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
         }
       }, 0) * 1e6,
     ) / 1e6;
-  const capacity = vehicleCapacityInfo?.value ?? null;
+  const capacity = selectedAxle?.pesoMaximoKg ?? null;
   const autoTrips =
     form.requiresTransport && capacity
       ? Math.ceil(totalQuantity / capacity)
@@ -624,9 +619,13 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                   const matching = vehicleTariffs.filter(
                     (t) => t.vehicleTypeId === value,
                   );
+                  const axles = (catalogs.axleConfiguration ?? []).filter(
+                    (c) => c.vehicleTypeId === value,
+                  );
                   setForm({
                     ...form,
                     vehicleTypeId: value,
+                    axleConfigurationId: axles.length === 1 ? axles[0].id : null,
                     tarifaVehiculoId:
                       matching.length === 1 ? matching[0].id : null,
                   });
@@ -643,15 +642,47 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                   ))}
                 </SelectContent>
               </Select>
-              {capacity != null && (
-                <p className="text-xs text-muted-foreground">
-                  Capacidad: {capacity}
-                  {vehicleCapacityInfo?.unit
-                    ? ` ${vehicleCapacityInfo.unit}`
-                    : ""}
-                </p>
-              )}
             </div>
+            {form.vehicleTypeId && (
+              <div className="grid gap-2 sm:col-span-2">
+                <Label htmlFor="wrw-axle-configuration">
+                  Configuración de ejes
+                </Label>
+                <Select
+                  value={form.axleConfigurationId ?? undefined}
+                  onValueChange={(value) =>
+                    setForm({ ...form, axleConfigurationId: value })
+                  }
+                >
+                  <SelectTrigger id="wrw-axle-configuration" className="w-full">
+                    <SelectValue placeholder="Selecciona" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {axleOptions.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {formatAxleConfigurationLabel(c)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {axleOptions.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Este tipo de vehículo no tiene configuraciones de ejes
+                    activas.
+                  </p>
+                )}
+                {selectedAxle && capacity != null && (
+                  <p className="text-xs text-muted-foreground">
+                    Capacidad: {capacity.toLocaleString("es-CO")} kg
+                  </p>
+                )}
+                {selectedAxle && capacity == null && (
+                  <p className="text-xs text-muted-foreground">
+                    Esta configuración no tiene peso máximo definido.
+                  </p>
+                )}
+              </div>
+            )}
             {showPricing && form.vehicleTypeId && (
               <div className="grid gap-2 sm:col-span-2">
                 <Label htmlFor="wrw-vehicle-tariff">Tarifa de transporte</Label>

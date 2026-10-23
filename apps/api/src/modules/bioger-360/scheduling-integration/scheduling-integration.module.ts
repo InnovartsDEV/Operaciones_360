@@ -22,7 +22,7 @@ import { WasteRequestScheduleSyncAdapter } from './adapters/waste-request-schedu
 import { WasteRequestWasteDetailAdapter } from './adapters/waste-request-waste-detail.adapter';
 import { WasteRequestDemandAdapter } from './adapters/waste-request-demand.adapter';
 import { ClientDirectoryAdapter } from './adapters/client-directory.adapter';
-import { ParameterVehicleCapacityAdapter } from './adapters/parameter-vehicle-capacity.adapter';
+import { AxleConfigurationCapacityAdapter } from './adapters/axle-configuration-capacity.adapter';
 import { MailSchedulingNotificationAdapter } from './adapters/mail-scheduling-notification.adapter';
 import { WasteRequestRecurringDemandAdapter } from './adapters/waste-request-recurring-demand.adapter';
 import { WasteRequestClientFinalDestinationAdapter } from './adapters/waste-request-client-final-destination.adapter';
@@ -44,7 +44,7 @@ import { PortalCollectionNotificationAdapter } from './adapters/portal-collectio
     { provide: CLIENT_WASTE_TYPES_PORT, useClass: ClientWasteTypesAdapter },
     {
       provide: VEHICLE_CAPACITY_PORT,
-      useClass: ParameterVehicleCapacityAdapter,
+      useClass: AxleConfigurationCapacityAdapter,
     },
     {
       provide: SCHEDULING_NOTIFICATION_PORT,
