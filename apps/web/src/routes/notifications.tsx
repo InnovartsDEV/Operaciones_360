@@ -82,9 +82,9 @@ function NotificationsPage() {
     const to = Math.min(offset + pageSize, total);
 
     return (
-        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Notificaciones' }]}>
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Correos enviados' }]}>
             <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-2xl font-semibold text-foreground">Notificaciones</h1>
+                <h1 className="text-2xl font-semibold text-foreground">Correos enviados</h1>
             </div>
             <Alert className="border-border bg-muted/50">
                 <Info />

@@ -187,6 +187,32 @@ export class DeliveryProposalStore {
     organizationId: string,
     query: ListDeliveryProposalsQuery,
   ): Promise<{ items: DeliveryProposal[]; total: number }> {
+    const filters: Prisma.WasteRequestDeliveryProposalWhereInput[] = [];
+    if (query.onlyReplacements) {
+      filters.push({
+        OR: [
+          { replacesScheduledServiceId: { not: null } },
+          { replacesFixedRouteId: { not: null } },
+        ],
+      });
+    }
+    if (query.search) {
+      filters.push({
+        OR: [
+          { folio: { contains: query.search, mode: 'insensitive' } },
+          {
+            wasteRequest: {
+              folio: { contains: query.search, mode: 'insensitive' },
+            },
+          },
+          {
+            client: {
+              name: { contains: query.search, mode: 'insensitive' },
+            },
+          },
+        ],
+      });
+    }
     const where: Prisma.WasteRequestDeliveryProposalWhereInput = {
       organizationId,
       ...(query.tab === 'pending'
@@ -197,29 +223,13 @@ export class DeliveryProposalStore {
       ...(query.kind ? { kind: query.kind } : {}),
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.wasteRequestId ? { wasteRequestId: query.wasteRequestId } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { folio: { contains: query.search, mode: 'insensitive' } },
-              {
-                wasteRequest: {
-                  folio: { contains: query.search, mode: 'insensitive' },
-                },
-              },
-              {
-                client: {
-                  name: { contains: query.search, mode: 'insensitive' },
-                },
-              },
-            ],
-          }
-        : {}),
+      ...(filters.length > 0 ? { AND: filters } : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.wasteRequestDeliveryProposal.findMany({
         where,
         include: PROPOSAL_INCLUDE,
-        orderBy: { proposedAt: query.tab === 'pending' ? 'asc' : 'desc' },
+        orderBy: { proposedAt: query.sort === 'oldest' ? 'asc' : 'desc' },
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
@@ -228,10 +238,43 @@ export class DeliveryProposalStore {
     return { items: await this.toDtos(rows), total };
   }
 
-  pendingCount(organizationId: string): Promise<number> {
-    return this.prisma.wasteRequestDeliveryProposal.count({
-      where: { organizationId, status: 'PENDIENTE' },
-    });
+  async pendingSummary(organizationId: string): Promise<{
+    count: number;
+    latest: {
+      id: string;
+      folio: string;
+      clientName: string;
+      proposedAt: string;
+    } | null;
+  }> {
+    const where: Prisma.WasteRequestDeliveryProposalWhereInput = {
+      organizationId,
+      status: 'PENDIENTE',
+    };
+    const [count, row] = await Promise.all([
+      this.prisma.wasteRequestDeliveryProposal.count({ where }),
+      this.prisma.wasteRequestDeliveryProposal.findFirst({
+        where,
+        orderBy: { proposedAt: 'desc' },
+        select: {
+          id: true,
+          folio: true,
+          proposedAt: true,
+          client: { select: { name: true } },
+        },
+      }),
+    ]);
+    return {
+      count,
+      latest: row
+        ? {
+            id: row.id,
+            folio: row.folio,
+            clientName: row.client.name,
+            proposedAt: row.proposedAt.toISOString(),
+          }
+        : null,
+    };
   }
 
   async listForClient(

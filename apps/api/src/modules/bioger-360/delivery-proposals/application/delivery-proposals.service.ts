@@ -10,6 +10,7 @@ import {
   type DeliveryProposalCurrent,
   type DeliveryProposalDetail,
   type DeliveryProposalPage,
+  type DeliveryProposalPendingCount,
   type ListDeliveryProposalsQuery,
   type WeekdayCode,
 } from '@repo/shared';
@@ -71,8 +72,10 @@ export class DeliveryProposalsService {
     return { items, total, page: query.page, pageSize: query.pageSize };
   }
 
-  async pendingCount(organizationId: string): Promise<{ count: number }> {
-    return { count: await this.store.pendingCount(organizationId) };
+  async pendingCount(
+    organizationId: string,
+  ): Promise<DeliveryProposalPendingCount> {
+    return this.store.pendingSummary(organizationId);
   }
 
   async detail(

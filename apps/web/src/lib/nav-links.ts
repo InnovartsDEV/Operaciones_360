@@ -28,7 +28,7 @@ import {
   Cog,
   Recycle,
   Container,
-  CalendarCheck,
+  Bell,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,6 +47,15 @@ export type NavGroup = {
   defaultOpen: boolean;
   items: NavLink[];
 };
+
+export const PINNED_NAV_LINKS: NavLink[] = [
+  {
+    to: "/delivery-proposals",
+    label: "Notificaciones",
+    icon: Bell,
+    resource: "deliveryProposal",
+  },
+];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -67,12 +76,6 @@ export const NAV_GROUPS: NavGroup[] = [
         resource: "client",
       },
       { to: "/tariffs", label: "Tarifas", icon: Tag, resource: "tariff" },
-      {
-        to: "/delivery-proposals",
-        label: "Programaciones por aprobar",
-        icon: CalendarCheck,
-        resource: "deliveryProposal",
-      },
     ],
   },
   {
@@ -170,7 +173,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: "/notifications",
-        label: "Notificaciones",
+        label: "Correos enviados",
         icon: Mail,
         resource: "notification",
       },

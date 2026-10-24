@@ -15,6 +15,13 @@ function RootComponent() {
         <TooltipProvider delayDuration={200}>
             <Outlet />
             <Toaster position="top-right" />
+            <Toaster
+                id="notifications"
+                position="top-center"
+                offset={64}
+                duration={8000}
+                closeButton
+            />
             <PwaUpdatePrompt />
         </TooltipProvider>
         </MotionConfig>

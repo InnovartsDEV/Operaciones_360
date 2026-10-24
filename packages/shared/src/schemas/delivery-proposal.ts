@@ -184,6 +184,9 @@ export type CancelDeliveryProposal = z.infer<typeof cancelDeliveryProposalSchema
 export const DELIVERY_PROPOSAL_LIST_TABS = ['pending', 'history'] as const;
 export type DeliveryProposalListTab = (typeof DELIVERY_PROPOSAL_LIST_TABS)[number];
 
+export const DELIVERY_PROPOSAL_SORTS = ['newest', 'oldest'] as const;
+export type DeliveryProposalSort = (typeof DELIVERY_PROPOSAL_SORTS)[number];
+
 export const listDeliveryProposalsQuerySchema = z.object({
     tab: z.enum(DELIVERY_PROPOSAL_LIST_TABS).default('pending'),
     status: z.enum(DELIVERY_PROPOSAL_STATUSES).optional(),
@@ -191,6 +194,11 @@ export const listDeliveryProposalsQuerySchema = z.object({
     clientId: z.string().min(1).optional(),
     wasteRequestId: z.string().min(1).optional(),
     search: z.string().trim().max(100).optional(),
+    onlyReplacements: z
+        .enum(['true', 'false'])
+        .transform((value) => value === 'true')
+        .optional(),
+    sort: z.enum(DELIVERY_PROPOSAL_SORTS).default('newest'),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

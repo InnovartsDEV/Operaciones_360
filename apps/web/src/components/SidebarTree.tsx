@@ -34,6 +34,7 @@ import {
     SidebarMenuSub,
     SidebarMenuSubItem,
     SidebarMenuSubButton,
+    SidebarSeparator,
 } from './ui/sidebar';
 
 export type SidebarNavLink = { to: string; label: string; icon: LucideIcon; badge?: number };
@@ -182,8 +183,9 @@ function FolderActions({ folder, shared }: { folder: SidebarFolderNode; shared: 
  * user remounts this component — that's how `rawLayout`/`expanded` re-seed
  * from storage without needing an effect that calls setState on prop change.
  */
-export function SidebarTree({ groups, pathname, canCustomize, userId }: {
+export function SidebarTree({ groups, pinned, pathname, canCustomize, userId }: {
     groups: SidebarNavGroup[];
+    pinned: SidebarNavLink[];
     pathname: string;
     canCustomize: boolean;
     userId: string;
@@ -329,6 +331,33 @@ export function SidebarTree({ groups, pathname, canCustomize, userId }: {
 
     return (
         <>
+            {pinned.length > 0 && (
+                <>
+                    <SidebarMenu>
+                        {pinned.map((link) => (
+                            <SidebarMenuItem key={link.to}>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname.startsWith(link.to)}
+                                    tooltip={link.label}
+                                >
+                                    <Link to={link.to}>
+                                        <link.icon />
+                                        <span>{link.label}</span>
+                                    </Link>
+                                </SidebarMenuButton>
+                                {!!link.badge && (
+                                    <SidebarMenuBadge className="bg-primary text-primary-foreground">
+                                        {link.badge}
+                                    </SidebarMenuBadge>
+                                )}
+                            </SidebarMenuItem>
+                        ))}
+                    </SidebarMenu>
+                    <SidebarSeparator className="my-2" />
+                </>
+            )}
+
             {canCustomize && (
                 <div className="px-2 pt-2 pb-1 group-data-[collapsible=icon]:hidden">
                     <Button

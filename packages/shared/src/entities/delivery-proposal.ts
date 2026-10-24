@@ -77,6 +77,14 @@ export type DeliveryProposalPage = {
     pageSize: number;
 };
 
+export type DeliveryProposalPendingLatest = {
+    id: string;
+    folio: string;
+    clientName: string;
+    proposedAt: string;
+};
+
 export type DeliveryProposalPendingCount = {
     count: number;
+    latest: DeliveryProposalPendingLatest | null;
 };

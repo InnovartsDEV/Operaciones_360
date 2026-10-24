@@ -433,7 +433,7 @@ function ClientsPage() {
                             ...(can('notification', 'read')
                                 ? [
                                       {
-                                          label: 'Historial de notificaciones',
+                                          label: 'Historial de correos',
                                           icon: Mail,
                                           onSelect: () => {
                                               navigate({
