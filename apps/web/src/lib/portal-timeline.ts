@@ -81,6 +81,13 @@ export function buildPortalTimeline(
     const collected =
         !!progress?.completedAt || progress?.status === 'PENDIENTE_INGRESO' || progress?.status === 'EJECUTADO';
     const arrived = !!progress?.arrivedAt || progress?.status === 'RECOLECTANDO';
+    const deliveryProposal = transport ? null : (wasteRequest.deliveryProposal ?? null);
+    const deliveryPendingText =
+        deliveryProposal?.status === 'PENDIENTE'
+            ? 'Esperando aprobación de Bioger.'
+            : deliveryProposal?.status === 'RECHAZADA'
+              ? `Bioger no aprobó la entrega: ${deliveryProposal.rejectionReason ?? 'sin motivo indicado'}.`
+              : 'Estamos agendando la entrega en planta.';
 
     const drafts: StepDraft[] = [
         {
@@ -115,7 +122,7 @@ export function buildPortalTimeline(
             doneText: transport
                 ? `Recolección programada${scheduled ? ` para ${scheduled}` : ''}.`
                 : `Entrega en planta programada${scheduled ? ` para ${scheduled}` : ''}.`,
-            currentText: transport ? 'Estamos agendando tu recolección.' : 'Estamos agendando la entrega en planta.',
+            currentText: transport ? 'Estamos agendando tu recolección.' : deliveryPendingText,
         },
         ...(transport
             ? ([

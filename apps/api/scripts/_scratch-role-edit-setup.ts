@@ -25,6 +25,8 @@ const noopMailer: MailPort = {
   async sendUrgentServiceCrewAlert() {},
   async sendAssignmentNotice() {},
   async sendCollectionRecordedEmail() {},
+  async sendDeliveryProposalStaffAlert() {},
+  async sendDeliveryProposalDecision() {},
 };
 
 const config = {

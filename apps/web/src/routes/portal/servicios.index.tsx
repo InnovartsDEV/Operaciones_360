@@ -5,6 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import { apiClient, type ApiError } from '../../lib/api-client';
 import type { ClientPortalOrganization } from '../../lib/portal';
 import { ClientDeliveriesSection } from '../../components/client-deliveries/ClientDeliveriesSection';
+import { useDeliveryProposals } from '../../components/client-deliveries/client-deliveries-api';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { isServiceOverdue, usePortalServices } from '../../lib/portal-services';
 import { PortalServicesTable } from '../../components/portal/PortalServicesTable';
@@ -25,6 +26,7 @@ function PortalServicesPage() {
     const organizations = organizationsQuery.data;
     const organization =
         organizations?.find((item) => item.organizationId === selectedOrganizationId) ?? organizations?.[0];
+    const proposals = useDeliveryProposals(organization?.organizationId ?? '', !!organization);
     const active = usePortalServices('activos');
     const done = usePortalServices('realizados');
 
@@ -79,7 +81,11 @@ function PortalServicesPage() {
                     </div>
                 </OfflineOrSkeleton>
             ) : (
-                <PortalServicesTable services={services} />
+                <PortalServicesTable
+                    services={services}
+                    organizationId={organization?.organizationId}
+                    proposals={proposals.data}
+                />
             )}
         </div>
     );

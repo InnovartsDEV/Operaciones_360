@@ -5,6 +5,7 @@ import type {
 } from '@prisma/client';
 import type {
   ContractVehicle,
+  DeliveryProposal,
   ScheduledServiceStatus,
   WasteRequestDeliveryDriver,
   WasteRequestDeliveryVehicle,
@@ -98,11 +99,11 @@ export interface WasteRequest {
   contractVehicles: ContractVehicle[] | null;
   deliveryVehicleIds: string[];
   deliveryPrincipalVehicleId: string | null;
-  deliveryDriverId: string | null;
   deliveryDate: Date | null;
-  deliveryTime: string | null;
   deliveryVehicles?: WasteRequestDeliveryVehicle[];
   deliveryDriver?: WasteRequestDeliveryDriver | null;
+  deliveryProposal?: DeliveryProposal | null;
+  deliveryProposals?: DeliveryProposal[];
   scheduledVehicleId: string | null;
   scheduledDriverName: string | null;
   scheduledPickupDate: Date | null;

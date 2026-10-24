@@ -148,6 +148,8 @@ export class ClientPortalServicesService {
       status: service.status,
       fixedRouteName: service.fixedRouteName,
       isClientDelivery: service.isClientDelivery,
+      vehicleId: service.vehicleId,
+      driverId: service.driverId,
       wasteRequest: request
         ? { id: request.id, folio: request.folio, status: request.status }
         : null,

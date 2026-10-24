@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -192,6 +193,82 @@ export class ClientRecurringDeliveriesService {
 
     const rows = await this.list(organizationId, clientId);
     return rows.find((row) => row.id === route.id) as ClientRecurringDelivery;
+  }
+
+  async findRoute(
+    organizationId: string,
+    clientId: string,
+    routeId: string,
+  ): Promise<ClientRecurringDelivery | null> {
+    const route = await this.prisma.fixedRoute.findFirst({
+      where: { id: routeId, organizationId, clientId, deletedAt: null },
+      include: ROUTE_INCLUDE,
+    });
+    if (!route) return null;
+    const [summary] = await this.toSummaries([route]);
+    return summary;
+  }
+
+  async findRouteWastes(
+    organizationId: string,
+    routeId: string,
+  ): Promise<ClientRecurringDeliveryWasteInput[]> {
+    const route = await this.prisma.fixedRoute.findFirst({
+      where: { id: routeId, organizationId },
+      include: ROUTE_INCLUDE,
+    });
+    if (!route) return [];
+    return route.stops.flatMap((stop) =>
+      stop.wasteTypes
+        .filter(
+          (waste) => waste.declaredQuantity !== null && waste.measurementUnitId,
+        )
+        .map((waste) => ({
+          wasteTypeId: waste.wasteTypeId,
+          quantity: Number(waste.declaredQuantity),
+          measurementUnitId: waste.measurementUnitId as string,
+        })),
+    );
+  }
+
+  async endBefore(
+    organizationId: string,
+    clientId: string,
+    routeId: string,
+    startDate: string,
+  ): Promise<void> {
+    const route = await this.prisma.fixedRoute.findFirst({
+      where: { id: routeId, organizationId, clientId, deletedAt: null },
+      select: { id: true, endDate: true },
+    });
+    if (!route) {
+      throw new NotFoundException('Entrega recurrente no encontrada.');
+    }
+    const today = bogotaTodayDate();
+    if (route.endDate && route.endDate < today) {
+      throw new ConflictException('El servicio ya no se puede cambiar.');
+    }
+    const start = parseServiceDate(startDate);
+    const cutoff = start > today ? start : today;
+    const end = new Date(cutoff);
+    end.setUTCDate(end.getUTCDate() - 1);
+    await this.prisma.$transaction([
+      this.prisma.fixedRoute.update({
+        where: { id: route.id },
+        data: {
+          endDate: route.endDate && route.endDate < end ? route.endDate : end,
+        },
+      }),
+      this.prisma.scheduledService.updateMany({
+        where: {
+          organizationId,
+          fixedRouteId: route.id,
+          serviceDate: { gte: cutoff },
+          status: { in: [...FUTURE_OPEN_STATUSES] },
+        },
+        data: { status: 'CANCELADO' },
+      }),
+    ]);
   }
 
   private async toSummaries(

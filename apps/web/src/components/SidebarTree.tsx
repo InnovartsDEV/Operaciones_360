@@ -29,13 +29,14 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collap
 import {
     SidebarMenu,
     SidebarMenuItem,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuSub,
     SidebarMenuSubItem,
     SidebarMenuSubButton,
 } from './ui/sidebar';
 
-export type SidebarNavLink = { to: string; label: string; icon: LucideIcon };
+export type SidebarNavLink = { to: string; label: string; icon: LucideIcon; badge?: number };
 export type SidebarNavGroup = { label: string; icon: LucideIcon; defaultOpen: boolean; items: SidebarNavLink[] };
 
 type DropPosition = 'before' | 'after' | 'inside';
@@ -94,7 +95,8 @@ function TreeNode({ node, shared }: { node: SidebarNode; shared: Shared }) {
                     <Link to={link.to}>
                         {shared.editMode && <GripVertical className="size-3.5 cursor-grab text-muted-foreground" />}
                         <link.icon />
-                        <span>{link.label}</span>
+                        <span className="min-w-0 truncate">{link.label}</span>
+                        {!!link.badge && <span className="ml-auto shrink-0 rounded-md bg-primary px-1.5 text-xs font-medium tabular-nums text-primary-foreground">{link.badge}</span>}
                     </Link>
                 </SidebarMenuSubButton>
             </SidebarMenuSubItem>
@@ -373,6 +375,7 @@ export function SidebarTree({ groups, pathname, canCustomize, userId }: {
                                         <span>{link.label}</span>
                                     </Link>
                                 </SidebarMenuButton>
+                                {!!link.badge && <SidebarMenuBadge className="bg-primary text-primary-foreground">{link.badge}</SidebarMenuBadge>}
                             </SidebarMenuItem>
                         );
                     }

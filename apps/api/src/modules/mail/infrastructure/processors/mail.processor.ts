@@ -95,6 +95,18 @@ export class MailProcessor extends WorkerHost {
           data.details,
         );
         break;
+      case 'sendDeliveryProposalStaffAlert':
+        info = await this.mailer.sendDeliveryProposalStaffAlert(
+          data.to,
+          data.details,
+        );
+        break;
+      case 'sendDeliveryProposalDecision':
+        info = await this.mailer.sendDeliveryProposalDecision(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendUrgentServiceCrewAlert':
         info = await this.mailer.sendUrgentServiceCrewAlert(
           data.to,

@@ -56,6 +56,21 @@ export type ClientDeliveryScheduled = {
   pickupTime: string;
 };
 
+export type ClientDeliveryServiceSnapshot = {
+  id: string;
+  status: ScheduledServiceStatus;
+  changeable: boolean;
+  vehicleId: string;
+  vehiclePlate: string | null;
+  driverId: string | null;
+  driverName: string | null;
+  serviceDate: string;
+  pickupTime: string | null;
+  externalRequestId: string | null;
+  referenceWasteRequestId: string | null;
+  wastes: ClientDeliveryWasteInput[];
+};
+
 @Injectable()
 export class ClientDeliveriesService {
   constructor(
@@ -154,6 +169,127 @@ export class ClientDeliveriesService {
     return this.toResult(row, vehicle, driver, input);
   }
 
+  async findClientDeliveryService(
+    organizationId: string,
+    clientId: string,
+    serviceId: string,
+  ): Promise<ClientDeliveryServiceSnapshot | null> {
+    const row = await this.prisma.scheduledService.findFirst({
+      where: {
+        id: serviceId,
+        organizationId,
+        clientId,
+        isClientDelivery: true,
+      },
+      select: {
+        id: true,
+        status: true,
+        vehicleId: true,
+        driverId: true,
+        driverName: true,
+        serviceDate: true,
+        pickupTime: true,
+        externalRequestId: true,
+        referenceWasteRequestId: true,
+        wasteTypes: {
+          select: {
+            wasteTypeId: true,
+            declaredQuantity: true,
+            measurementUnitId: true,
+          },
+        },
+      },
+    });
+    if (!row) return null;
+    const vehicle = await this.prisma.vehicle.findUnique({
+      where: { id: row.vehicleId },
+      select: { plate: true },
+    });
+    return {
+      id: row.id,
+      status: row.status,
+      changeable:
+        !LOCKED_STATUSES.includes(row.status) && row.status !== 'CANCELADO',
+      vehicleId: row.vehicleId,
+      vehiclePlate: vehicle?.plate ?? null,
+      driverId: row.driverId,
+      driverName: row.driverName,
+      serviceDate: row.serviceDate.toISOString().slice(0, 10),
+      pickupTime: row.pickupTime,
+      externalRequestId: row.externalRequestId,
+      referenceWasteRequestId: row.referenceWasteRequestId,
+      wastes: row.wasteTypes.map((waste) => ({
+        wasteTypeId: waste.wasteTypeId,
+        quantity:
+          waste.declaredQuantity === null
+            ? null
+            : Number(waste.declaredQuantity),
+        measurementUnitId: waste.measurementUnitId,
+      })),
+    };
+  }
+
+  async rescheduleService(
+    input: ClientDeliveryInput & { serviceId: string },
+  ): Promise<ClientDeliveryScheduled> {
+    const current = await this.prisma.scheduledService.findFirst({
+      where: {
+        id: input.serviceId,
+        organizationId: input.organizationId,
+        clientId: input.clientId,
+        isClientDelivery: true,
+      },
+      select: { id: true, status: true, externalRequestId: true },
+    });
+    if (!current) {
+      throw new BadRequestException('El servicio de entrega no existe.');
+    }
+    if (
+      LOCKED_STATUSES.includes(current.status) ||
+      current.status === 'CANCELADO'
+    ) {
+      throw new ConflictException('El servicio ya no se puede cambiar.');
+    }
+    const { vehicle, driver } = await this.assertFleetOwnership(
+      input.organizationId,
+      input.clientId,
+      input.vehicleId,
+      input.driverId,
+    );
+    if (!driver) {
+      throw new BadRequestException('Selecciona el conductor de la entrega.');
+    }
+    const conflict = await this.availability.findTimeConflict(
+      input.organizationId,
+      vehicle.id,
+      input.serviceDate,
+      input.pickupTime,
+      current.externalRequestId ?? undefined,
+    );
+    if (conflict) {
+      throw new ConflictException(
+        scheduledServiceTimeConflictMessage(
+          conflict.label,
+          conflict.pickupTime,
+        ),
+      );
+    }
+    const row = await this.prisma.scheduledService.update({
+      where: { id: current.id },
+      data: {
+        vehicleId: vehicle.id,
+        driverId: driver.id,
+        driverName: driver.name,
+        serviceDate: parseServiceDate(input.serviceDate),
+        pickupTime: input.pickupTime,
+        status: 'PROGRAMADO',
+        confirmedAt: null,
+      },
+      select: { id: true, serviceNumber: true },
+    });
+    return this.toResult(row, vehicle, driver, input);
+  }
+
   async cancelForRequest(externalRequestId: string): Promise<void> {
     const existing = await this.prisma.scheduledService.findUnique({
       where: { externalRequestId },
@@ -193,7 +329,10 @@ export class ClientDeliveriesService {
     );
     if (conflict) {
       throw new ConflictException(
-        scheduledServiceTimeConflictMessage(conflict.label, conflict.pickupTime),
+        scheduledServiceTimeConflictMessage(
+          conflict.label,
+          conflict.pickupTime,
+        ),
       );
     }
     return { vehicle, driver };

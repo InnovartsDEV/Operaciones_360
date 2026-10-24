@@ -1,8 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CLIENT_DELIVERY_PENDING_LABEL, type ClientPortalService, type ScheduledServiceStatus } from '@repo/shared';
-import { Eye, FileText, Search } from 'lucide-react';
+import {
+    CLIENT_DELIVERY_PENDING_LABEL,
+    type ClientPortalService,
+    type DeliveryProposal,
+    type ScheduledServiceStatus,
+} from '@repo/shared';
+import { Eye, FileText, Pencil, Search } from 'lucide-react';
+import { pendingReplacementServiceIds } from '../../lib/delivery-proposal';
+import { ClientDeliveryReplacementForm } from '../client-deliveries/ClientDeliveryReplacementForm';
+import { Dialog, DialogContent } from '../ui/dialog';
 import {
     formatServiceDate,
     formatServiceWaste,
@@ -55,6 +63,12 @@ function searchableText(service: ClientPortalService): string {
     );
 }
 
+const CHANGEABLE_STATUSES: ScheduledServiceStatus[] = ['PROGRAMADO', 'CONFIRMADO'];
+
+function canRequestChange(service: ClientPortalService): boolean {
+    return !!service.isClientDelivery && !service.fixedRouteName && CHANGEABLE_STATUSES.includes(service.status);
+}
+
 function matchesFilter(service: ClientPortalService, filter: ServiceFilter): boolean {
     if (filter === 'TODOS') return true;
     if (filter === 'ACTIVOS') return ACTIVE_STATUSES.includes(service.status);
@@ -62,9 +76,20 @@ function matchesFilter(service: ClientPortalService, filter: ServiceFilter): boo
     return service.status === filter;
 }
 
-export function PortalServicesTable({ services }: { services: ClientPortalService[] }) {
+export function PortalServicesTable({
+    services,
+    organizationId,
+    proposals,
+}: {
+    services: ClientPortalService[];
+    organizationId?: string;
+    proposals?: DeliveryProposal[];
+}) {
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
+    const [changing, setChanging] = useState<ClientPortalService | null>(null);
+    const inReview = useMemo(() => pendingReplacementServiceIds(proposals), [proposals]);
+    const changesEnabled = !!organizationId && !!proposals;
     const [filter, setFilter] = useState<ServiceFilter>('ACTIVOS');
 
     const counts = useMemo(() => {
@@ -120,6 +145,16 @@ export function PortalServicesTable({ services }: { services: ClientPortalServic
                                           },
                                       ]
                                     : []),
+                                ...(changesEnabled && canRequestChange(service)
+                                    ? [
+                                          {
+                                              label: inReview.has(service.id) ? 'Cambio en revisión' : 'Solicitar cambio',
+                                              icon: Pencil,
+                                              disabled: inReview.has(service.id),
+                                              onSelect: () => setChanging(service),
+                                          },
+                                      ]
+                                    : []),
                             ]}
                         />
                     );
@@ -147,6 +182,7 @@ export function PortalServicesTable({ services }: { services: ClientPortalServic
                             {SERVICE_STATUS_LABEL[row.original.status]}
                         </Badge>
                         <WasteRequestOverdueBadge overdue={isServiceOverdue(row.original)} label={row.original.isClientDelivery ? CLIENT_DELIVERY_PENDING_LABEL : 'Atrasado'} />
+                        {inReview.has(row.original.id) && <Badge variant="outline">Cambio en revisión</Badge>}
                     </div>
                 ),
             },
@@ -206,10 +242,11 @@ export function PortalServicesTable({ services }: { services: ClientPortalServic
                     ),
             },
         ],
-        [navigate],
+        [navigate, changesEnabled, inReview],
     );
 
     return (
+        <>
         <DataTable
             columns={columns}
             data={visibleServices}
@@ -248,5 +285,26 @@ export function PortalServicesTable({ services }: { services: ClientPortalServic
                 </div>
             }
         />
+        <Dialog open={!!changing} onOpenChange={(open) => !open && setChanging(null)}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                {changing && organizationId && (
+                    <ClientDeliveryReplacementForm
+                        key={changing.id}
+                        organizationId={organizationId}
+                        target={{
+                            type: 'service',
+                            id: changing.id,
+                            label: `Servicio ${changing.serviceNumber ?? ''}`.trim(),
+                            date: changing.serviceDate.slice(0, 10),
+                            time: changing.pickupTime,
+                            vehicleId: changing.vehicleId ?? null,
+                            driverId: changing.driverId ?? null,
+                        }}
+                        onDone={() => setChanging(null)}
+                    />
+                )}
+            </DialogContent>
+        </Dialog>
+        </>
     );
 }

@@ -41,6 +41,8 @@ export interface ClientServiceSummary {
   }[];
   wasteTypeNames: string[];
   isClientDelivery: boolean;
+  vehicleId: string;
+  driverId: string | null;
 }
 
 export interface ClientServiceDetail extends ClientServiceSummary {
@@ -60,6 +62,8 @@ const SERVICE_SELECT = {
   pickupTime: true,
   status: true,
   isClientDelivery: true,
+  vehicleId: true,
+  driverId: true,
   fixedRouteId: true,
   referenceWasteRequestId: true,
   confirmedAt: true,
@@ -89,6 +93,8 @@ type ServiceRow = {
   pickupTime: string | null;
   status: ScheduledServiceStatus;
   isClientDelivery: boolean;
+  vehicleId: string;
+  driverId: string | null;
   fixedRouteId: string | null;
   referenceWasteRequestId: string | null;
   confirmedAt: Date | null;
@@ -227,6 +233,8 @@ export class ClientServicesService {
         pickupTime: row.pickupTime,
         status: row.status,
         isClientDelivery: row.isClientDelivery,
+        vehicleId: row.vehicleId,
+        driverId: row.driverId,
         fixedRouteName: row.fixedRouteId
           ? (routeNames.get(row.fixedRouteId) ?? 'Ruta fija')
           : null,

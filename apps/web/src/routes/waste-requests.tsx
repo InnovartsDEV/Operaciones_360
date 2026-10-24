@@ -70,6 +70,7 @@ import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteReques
 import { WasteRequestQuoteForm } from '../components/forms/WasteRequestQuoteForm';
 import { WasteRequestScheduleForm } from '../components/forms/WasteRequestScheduleForm';
 import { WasteRequestDeliveryRescheduleForm } from '../components/forms/WasteRequestDeliveryRescheduleForm';
+import { WasteRequestDeliveryProposalsSection } from '../components/WasteRequestDeliveryProposalsSection';
 import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
 import { WasteRequestAssigneeForm } from '../components/forms/WasteRequestAssigneeForm';
 import { WasteRequestBulkAssigneeForm } from '../components/forms/WasteRequestBulkAssigneeForm';
@@ -1796,24 +1797,39 @@ function WasteRequestDetail({
                                                                   )
                                                                   .join(', ')}
                                                           />
-                                                          <DetailRow
-                                                              label="Conductor"
-                                                              value={wasteRequest.deliveryDriver?.name ?? '—'}
-                                                          />
-                                                          <DetailRow
-                                                              label="Fecha"
-                                                              value={
-                                                                  wasteRequest.deliveryDate
-                                                                      ? formatDateOnly(wasteRequest.deliveryDate)
-                                                                      : '—'
-                                                              }
-                                                          />
-                                                          <DetailRow
-                                                              label="Hora"
-                                                              value={wasteRequest.deliveryTime ?? '—'}
-                                                          />
+                                                          {wasteRequest.deliveryProposal?.status === 'PENDIENTE' ? (
+                                                              <DetailRow
+                                                                  label="Programación"
+                                                                  value={`Esperando aprobación (${wasteRequest.deliveryProposal.folio})`}
+                                                              />
+                                                          ) : (
+                                                              <>
+                                                                  <DetailRow
+                                                                      label="Conductor"
+                                                                      value={wasteRequest.deliveryDriver?.name ?? '—'}
+                                                                  />
+                                                                  <DetailRow
+                                                                      label="Fecha"
+                                                                      value={
+                                                                          wasteRequest.deliveryDate
+                                                                              ? formatDateOnly(wasteRequest.deliveryDate)
+                                                                              : '—'
+                                                                      }
+                                                                  />
+                                                                  <DetailRow
+                                                                      label="Hora"
+                                                                      value={wasteRequest.deliveryProposal?.trips[0]?.time ?? '—'}
+                                                                  />
+                                                              </>
+                                                          )}
                                                       </DetailSection>
                                                   )}
+
+                                              {!wasteRequest.requiresTransport && (
+                                                  <WasteRequestDeliveryProposalsSection
+                                                      proposals={wasteRequest.deliveryProposals}
+                                                  />
+                                              )}
 
                                               {wasteRequest.requiresTransport && wasteRequest.scheduledVehicleId && (
                                                   <DetailSection title="Programación" icon={CalendarClock}>

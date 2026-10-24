@@ -17,6 +17,7 @@ import { Route as AuditLogRouteImport } from './routes/audit-log'
 import { Route as AxleConfigurationsRouteImport } from './routes/axle-configurations'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as ConductorRouteImport } from './routes/conductor'
+import { Route as DeliveryProposalsRouteImport } from './routes/delivery-proposals'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
 import { Route as DriversRouteImport } from './routes/drivers'
 import { Route as FixedRoutesRouteImport } from './routes/fixed-routes'
@@ -116,6 +117,11 @@ const ClientsRoute = ClientsRouteImport.update({
 const ConductorRoute = ConductorRouteImport.update({
   id: '/conductor',
   path: '/conductor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeliveryProposalsRoute = DeliveryProposalsRouteImport.update({
+  id: '/delivery-proposals',
+  path: '/delivery-proposals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DisposalSitesRoute = DisposalSitesRouteImport.update({
@@ -431,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
   '/conductor': typeof ConductorRouteWithChildren
+  '/delivery-proposals': typeof DeliveryProposalsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
@@ -500,6 +507,7 @@ export interface FileRoutesByTo {
   '/audit-log': typeof AuditLogRoute
   '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
+  '/delivery-proposals': typeof DeliveryProposalsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
@@ -570,6 +578,7 @@ export interface FileRoutesById {
   '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
   '/conductor': typeof ConductorRouteWithChildren
+  '/delivery-proposals': typeof DeliveryProposalsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/drivers': typeof DriversRoute
   '/fixed-routes': typeof FixedRoutesRoute
@@ -642,6 +651,7 @@ export interface FileRouteTypes {
     | '/axle-configurations'
     | '/clients'
     | '/conductor'
+    | '/delivery-proposals'
     | '/disposal-sites'
     | '/drivers'
     | '/fixed-routes'
@@ -711,6 +721,7 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/axle-configurations'
     | '/clients'
+    | '/delivery-proposals'
     | '/disposal-sites'
     | '/drivers'
     | '/fixed-routes'
@@ -780,6 +791,7 @@ export interface FileRouteTypes {
     | '/axle-configurations'
     | '/clients'
     | '/conductor'
+    | '/delivery-proposals'
     | '/disposal-sites'
     | '/drivers'
     | '/fixed-routes'
@@ -851,6 +863,7 @@ export interface RootRouteChildren {
   AxleConfigurationsRoute: typeof AxleConfigurationsRoute
   ClientsRoute: typeof ClientsRoute
   ConductorRoute: typeof ConductorRouteWithChildren
+  DeliveryProposalsRoute: typeof DeliveryProposalsRoute
   DisposalSitesRoute: typeof DisposalSitesRoute
   DriversRoute: typeof DriversRoute
   FixedRoutesRoute: typeof FixedRoutesRoute
@@ -950,6 +963,13 @@ declare module '@tanstack/react-router' {
       path: '/conductor'
       fullPath: '/conductor'
       preLoaderRoute: typeof ConductorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delivery-proposals': {
+      id: '/delivery-proposals'
+      path: '/delivery-proposals'
+      fullPath: '/delivery-proposals'
+      preLoaderRoute: typeof DeliveryProposalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/disposal-sites': {
@@ -1441,6 +1461,7 @@ const rootRouteChildren: RootRouteChildren = {
   AxleConfigurationsRoute: AxleConfigurationsRoute,
   ClientsRoute: ClientsRoute,
   ConductorRoute: ConductorRouteWithChildren,
+  DeliveryProposalsRoute: DeliveryProposalsRoute,
   DisposalSitesRoute: DisposalSitesRoute,
   DriversRoute: DriversRoute,
   FixedRoutesRoute: FixedRoutesRoute,

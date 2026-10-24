@@ -37,6 +37,7 @@ import { TariffsModule } from './modules/bioger-360/tariffs/tariffs.module';
 import { TreatmentsModule } from './modules/bioger-360/treatments/treatments.module';
 import { WasteRequestsModule } from './modules/bioger-360/waste-requests/waste-requests.module';
 import { ClientPortalModule } from './modules/bioger-360/client-portal/client-portal.module';
+import { DeliveryProposalsModule } from './modules/bioger-360/delivery-proposals/delivery-proposals.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RouteSchedulingModule } from './modules/route-scheduling/route-scheduling.module';
@@ -90,6 +91,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     RouteSchedulingModule,
     WasteRequestsModule,
     ClientPortalModule,
+    DeliveryProposalsModule,
     SystemSettingsModule,
     AiModule,
     UserPreferencesModule,

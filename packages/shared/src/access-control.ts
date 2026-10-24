@@ -14,6 +14,7 @@ export const customStatement = {
     client: ['create', 'update', 'delete', 'toggleActive', 'invitePortal', 'creditStudy'],
     siesa: ['sync', 'read'],
     wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera', 'assignMember', 'manageDocuments', 'negotiateTariff'],
+    deliveryProposal: ['read', 'approve'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
     vehicle: ['create', 'update', 'delete', 'toggleActive'],
@@ -50,6 +51,7 @@ export const adminPermissions = {
     client: ['create', 'update', 'delete', 'toggleActive', 'invitePortal', 'creditStudy'],
     siesa: ['sync', 'read'],
     wasteRequest: ['create', 'read', 'update', 'delete', 'export', 'validateClient', 'manageNotificationSettings', 'decideCartera', 'assignMember', 'manageDocuments', 'negotiateTariff'],
+    deliveryProposal: ['read', 'approve'],
     tariff: ['create', 'update', 'delete', 'toggleActive', 'assign'],
     treatment: ['create', 'read', 'update', 'delete', 'toggleActive', 'assignWasteType'],
     vehicle: ['create', 'update', 'delete', 'toggleActive'],
@@ -105,6 +107,7 @@ export const memberPermissions = {
 
 export const comercialPermissions = {
     wasteRequest: ['create', 'read', 'update', 'export', 'validateClient', 'decideCartera', 'assignMember', 'manageDocuments', 'negotiateTariff'],
+    deliveryProposal: ['read', 'approve'],
     client: ['create', 'update', 'invitePortal'],
     treatment: ['read'],
     formSubmission: ['create', 'read'],

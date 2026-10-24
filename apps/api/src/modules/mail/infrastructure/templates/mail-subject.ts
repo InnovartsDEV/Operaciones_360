@@ -53,6 +53,21 @@ export function getMailSubject(job: MailJobPayload): string {
       return `Cliente aceptó la cotización — ${job.details.folio}`;
     case 'sendClientDeliveryScheduledAlert':
       return `Entrega del cliente programada — ${job.details.clientName}`;
+    case 'sendDeliveryProposalStaffAlert': {
+      const titles: Record<typeof job.details.event, string> = {
+        NUEVA: 'Programación por aprobar',
+        REEMPLAZO: 'Cambio de programación por aprobar',
+        CANCELADA: 'Programación cancelada por el cliente',
+        RUTA_PAUSADA: 'Entregas recurrentes pausadas',
+        RUTA_REANUDADA: 'Entregas recurrentes reanudadas',
+        RUTA_TERMINADA: 'Entregas recurrentes terminadas',
+      };
+      return `${titles[job.details.event]} — ${job.details.clientName}`;
+    }
+    case 'sendDeliveryProposalDecision':
+      return job.details.decision === 'APROBADA'
+        ? `Tu entrega fue aprobada — ${job.details.proposalFolio}`
+        : `Tu entrega no fue aprobada — ${job.details.proposalFolio}`;
     case 'sendUrgentServiceCrewAlert': {
       const priorityLabel =
         job.details.priority === 'URGENTE' ? 'Urgente' : 'Alta prioridad';

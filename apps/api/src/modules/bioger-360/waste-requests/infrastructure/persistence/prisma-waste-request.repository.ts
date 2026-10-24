@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   Prisma,
   type ScheduledServiceStatus,
@@ -15,6 +15,7 @@ import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { FolioService } from '../../application/folio.service';
+import { DeliveryProposalStore } from '../../../delivery-proposals/application/delivery-proposal-store.service';
 import { WasteRequest } from '../../domain/entities/waste-request.entity';
 import {
   ClientPortalOwnership,
@@ -446,9 +447,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                 deliveryDate: data.delivery?.estimatedDate
                   ? parseDateOnly(data.delivery.estimatedDate)
                   : null,
-                ...(data.delivery === null
-                  ? { deliveryDriverId: null, deliveryTime: null }
-                  : {}),
               }
             : {}),
           items: {
@@ -658,17 +656,25 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ...(data.deliveryPrincipalVehicleId !== undefined
           ? { deliveryPrincipalVehicleId: data.deliveryPrincipalVehicleId }
           : {}),
-        ...(data.deliveryDriverId !== undefined
-          ? { deliveryDriverId: data.deliveryDriverId }
-          : {}),
         ...(data.deliveryDate !== undefined
           ? { deliveryDate: data.deliveryDate }
           : {}),
-        ...(data.deliveryTime !== undefined
-          ? { deliveryTime: data.deliveryTime }
-          : {}),
       },
     });
+    if (data.status === 'RECHAZADA' || data.status === 'CERRADA') {
+      try {
+        await DeliveryProposalStore.cancelPendingForRequest(
+          client,
+          id,
+          data.status,
+        );
+      } catch (error) {
+        new Logger(PrismaWasteRequestRepository.name).error(
+          'No se pudieron cancelar las programaciones pendientes de ' + id,
+          error,
+        );
+      }
+    }
     return toWasteRequest(row);
   }
 

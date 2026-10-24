@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-    ClientPortalWasteRequest,
-    ClientRespondWasteRequest,
-    AxleConfiguration,
-    Parameter,
-    QuoteAuthorizationDocuments,
-    WasteRequest,
-    WasteRequestDocument,
+import {
+    DELIVERY_PROPOSAL_SENT_MESSAGE,
+    type ClientDeliveryConfirmation,
+    type ClientPortalWasteRequest,
+    type ClientRespondWasteRequest,
+    type AxleConfiguration,
+    type Parameter,
+    type QuoteAuthorizationDocuments,
+    type WasteRequest,
+    type WasteRequestDocument,
 } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,6 +34,8 @@ import {
 } from '../../components/ui/alert-dialog';
 import { Skeleton } from '../../components/ui/skeleton';
 import { PortalAcceptDeliveryDialog } from '../../components/portal/PortalAcceptDeliveryDialog';
+import { Button } from '../../components/ui/button';
+import { deliveryProposalStatusLabel } from '../../lib/delivery-proposal';
 
 type Catalogs = {
     measurementUnit: Parameter[];
@@ -121,6 +125,18 @@ function PortalDetailPage() {
         onError: (err) => toast.error((err as ApiError).message ?? 'No se pudo registrar la respuesta.'),
     });
 
+    const [proposingDelivery, setProposingDelivery] = useState(false);
+    const proposeDelivery = useMutation({
+        mutationFn: (body: ClientDeliveryConfirmation) =>
+            apiClient.post(`/api/client-portal/waste-requests/${id}/delivery-proposal`, body),
+        onSuccess: async () => {
+            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
+            setProposingDelivery(false);
+            await queryClient.invalidateQueries({ queryKey: requestQueryKey });
+        },
+        onError: (err) => toast.error((err as ApiError).message ?? 'No se pudo enviar la entrega.'),
+    });
+
     if (error) {
         return (
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
@@ -157,17 +173,38 @@ function PortalDetailPage() {
         }`.trim(),
     }));
 
+    const deliveryProposal = wasteRequest.deliveryProposal ?? null;
+    const proposalTrip = deliveryProposal?.trips[0];
     const principalVehicle = (wasteRequest.deliveryVehicles ?? []).find(
         (vehicle) => vehicle.id === wasteRequest.deliveryPrincipalVehicleId,
     );
+    const canProposeAgain =
+        !wasteRequest.requiresTransport &&
+        deliveryProposal?.status === 'RECHAZADA' &&
+        ((wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) ||
+            wasteRequest.status === 'BLOQUEADA');
     const deliveryRows: LabeledRow[] = keepFilled([
         {
-            label: 'Fecha de entrega',
-            value: wasteRequest.deliveryDate ? formatDateOnly(wasteRequest.deliveryDate) : null,
+            label: 'Programación',
+            value: deliveryProposal
+                ? `${deliveryProposal.folio} · ${deliveryProposalStatusLabel(deliveryProposal)}`
+                : null,
         },
-        { label: 'Hora', value: wasteRequest.deliveryTime },
-        { label: 'Vehículo', value: principalVehicle?.plate ?? null },
-        { label: 'Conductor', value: wasteRequest.deliveryDriver?.name ?? null },
+        {
+            label: 'Motivo',
+            value: deliveryProposal?.status === 'RECHAZADA' ? deliveryProposal.rejectionReason : null,
+        },
+        {
+            label: 'Fecha de entrega',
+            value: proposalTrip?.date
+                ? formatDateOnly(proposalTrip.date)
+                : wasteRequest.deliveryDate
+                  ? formatDateOnly(wasteRequest.deliveryDate)
+                  : null,
+        },
+        { label: 'Hora', value: proposalTrip?.time ?? null },
+        { label: 'Vehículo', value: proposalTrip?.vehiclePlate ?? principalVehicle?.plate ?? null },
+        { label: 'Conductor', value: proposalTrip?.driverName ?? null },
         {
             label: 'Vehículos elegidos',
             value: (wasteRequest.deliveryVehicles ?? []).map((vehicle) => vehicle.plate).join(', ') || null,
@@ -289,7 +326,31 @@ function PortalDetailPage() {
 
     return (
         <>
+            {canProposeAgain && (
+                <Alert variant="destructive" className="mx-auto mb-4 w-full">
+                    <AlertCircle />
+                    <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                        <span>
+                            Bioger no aprobó la entrega: {deliveryProposal?.rejectionReason ?? 'sin motivo indicado'}.
+                        </span>
+                        <Button size="sm" variant="outline" onClick={() => setProposingDelivery(true)}>
+                            Proponer entrega
+                        </Button>
+                    </AlertDescription>
+                </Alert>
+            )}
             {isDesktop ? <PortalDetailDesktop {...viewProps} /> : <PortalDetailMobile {...viewProps} />}
+            {canProposeAgain && (
+                <PortalAcceptDeliveryDialog
+                    key={proposingDelivery ? 'propose-open' : 'propose-closed'}
+                    mode="propose"
+                    open={proposingDelivery}
+                    onOpenChange={setProposingDelivery}
+                    wasteRequest={wasteRequest}
+                    submitting={proposeDelivery.isPending}
+                    onConfirm={(delivery) => proposeDelivery.mutate(delivery)}
+                />
+            )}
             {!wasteRequest.requiresTransport && (
                 <PortalAcceptDeliveryDialog
                     key={confirmingAccept ? 'open' : 'closed'}

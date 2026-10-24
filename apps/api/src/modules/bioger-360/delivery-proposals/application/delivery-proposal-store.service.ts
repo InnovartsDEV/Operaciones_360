@@ -1,0 +1,494 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import {
+  DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE,
+  DELIVERY_PROPOSAL_FOLIO_PREFIX,
+  DELIVERY_PROPOSAL_HISTORY_DAYS,
+  DELIVERY_PROPOSAL_PENDING_EXISTS_MESSAGE,
+  type DeliveryProposal,
+  type DeliveryProposalKind,
+  type DeliveryProposalStatus,
+  type ListDeliveryProposalsQuery,
+  type WeekdayCode,
+} from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
+
+export const PROPOSAL_INCLUDE = {
+  wasteRequest: { select: { folio: true } },
+  client: { select: { name: true } },
+  trips: {
+    orderBy: { position: 'asc' },
+    include: {
+      vehicle: { select: { plate: true } },
+      driver: { select: { name: true } },
+      wastes: { include: { wasteType: { select: { name: true } } } },
+    },
+  },
+} satisfies Prisma.WasteRequestDeliveryProposalInclude;
+
+export type ProposalRow = Prisma.WasteRequestDeliveryProposalGetPayload<{
+  include: typeof PROPOSAL_INCLUDE;
+}>;
+
+export type CreateProposalWaste = {
+  wasteTypeId: string;
+  quantity: number | null;
+  measurementUnitId: string | null;
+};
+
+export type CreateProposalInput = {
+  organizationId: string;
+  clientId: string;
+  wasteRequestId: string;
+  kind: DeliveryProposalKind;
+  proposedByUserId: string;
+  observations?: string | null;
+  recurringWeekdays?: WeekdayCode[];
+  recurringFrom?: string | null;
+  recurringTo?: string | null;
+  replacesScheduledServiceId?: string | null;
+  replacesFixedRouteId?: string | null;
+  trip: {
+    vehicleId: string;
+    driverId: string | null;
+    date: string | null;
+    time: string | null;
+    wastes: CreateProposalWaste[];
+  };
+};
+
+type PrismaLike = Prisma.TransactionClient | PrismaService;
+
+function dateOnly(value: string | null | undefined): Date | null {
+  return value ? new Date(`${value}T00:00:00.000Z`) : null;
+}
+
+function isoDate(value: Date | null): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
+
+@Injectable()
+export class DeliveryProposalStore {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifier: DeliveryProposalNotifier,
+  ) {}
+
+  static async cancelPendingForRequest(
+    client: PrismaLike,
+    wasteRequestId: string,
+    status: 'RECHAZADA' | 'CERRADA',
+  ): Promise<number> {
+    const where: Prisma.WasteRequestDeliveryProposalWhereInput =
+      status === 'RECHAZADA'
+        ? { wasteRequestId, status: 'PENDIENTE' }
+        : { wasteRequestId, status: 'PENDIENTE', kind: 'ENTREGA_SOLICITUD' };
+    const result = await client.wasteRequestDeliveryProposal.updateMany({
+      where,
+      data: {
+        status: 'CANCELADA',
+        cancelledAt: new Date(),
+        cancelReason: `Solicitud ${status === 'RECHAZADA' ? 'rechazada' : 'cerrada'}`,
+      },
+    });
+    return result.count;
+  }
+
+  async create(input: CreateProposalInput): Promise<DeliveryProposal> {
+    const isReplacement =
+      !!input.replacesScheduledServiceId || !!input.replacesFixedRouteId;
+    await this.assertNoPending(input);
+    let row: ProposalRow;
+    try {
+      row = await this.prisma.$transaction(async (tx) => {
+        const counter = await tx.deliveryProposalCounter.upsert({
+          where: { organizationId: input.organizationId },
+          create: { organizationId: input.organizationId, lastNumber: 1 },
+          update: { lastNumber: { increment: 1 } },
+        });
+        const folio = `${DELIVERY_PROPOSAL_FOLIO_PREFIX}${String(counter.lastNumber).padStart(6, '0')}`;
+        const date = dateOnly(input.trip.date);
+        return tx.wasteRequestDeliveryProposal.create({
+          data: {
+            organizationId: input.organizationId,
+            folio,
+            wasteRequestId: input.wasteRequestId,
+            clientId: input.clientId,
+            kind: input.kind,
+            status: 'PENDIENTE',
+            recurringWeekdays: input.recurringWeekdays ?? [],
+            recurringFrom: dateOnly(input.recurringFrom),
+            recurringTo: dateOnly(input.recurringTo),
+            replacesScheduledServiceId:
+              input.replacesScheduledServiceId ?? null,
+            replacesFixedRouteId: input.replacesFixedRouteId ?? null,
+            observations: input.observations?.trim() || null,
+            proposedByUserId: input.proposedByUserId,
+            trips: {
+              create: {
+                position: 1,
+                vehicleId: input.trip.vehicleId,
+                driverId: input.trip.driverId,
+                serviceDate: date,
+                serviceTime: input.trip.time,
+                proposedVehicleId: input.trip.vehicleId,
+                proposedDriverId: input.trip.driverId,
+                proposedDate: date,
+                proposedTime: input.trip.time,
+                wastes: {
+                  create: this.dedupe(input.trip.wastes).map((waste) => ({
+                    wasteTypeId: waste.wasteTypeId,
+                    declaredQuantity: waste.quantity,
+                    measurementUnitId: waste.measurementUnitId,
+                  })),
+                },
+              },
+            },
+          },
+          include: PROPOSAL_INCLUDE,
+        });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(DELIVERY_PROPOSAL_PENDING_EXISTS_MESSAGE);
+      }
+      throw error;
+    }
+    const [dto] = await this.toDtos([row]);
+    await this.notifier.notifyStaff(dto, isReplacement ? 'REEMPLAZO' : 'NUEVA');
+    return dto;
+  }
+
+  async findRow(
+    organizationId: string,
+    id: string,
+  ): Promise<ProposalRow | null> {
+    return this.prisma.wasteRequestDeliveryProposal.findFirst({
+      where: { id, organizationId },
+      include: PROPOSAL_INCLUDE,
+    });
+  }
+
+  async requireRow(organizationId: string, id: string): Promise<ProposalRow> {
+    const row = await this.findRow(organizationId, id);
+    if (!row) throw new NotFoundException('Programación no encontrada.');
+    return row;
+  }
+
+  async list(
+    organizationId: string,
+    query: ListDeliveryProposalsQuery,
+  ): Promise<{ items: DeliveryProposal[]; total: number }> {
+    const where: Prisma.WasteRequestDeliveryProposalWhereInput = {
+      organizationId,
+      ...(query.tab === 'pending'
+        ? { status: 'PENDIENTE' }
+        : query.status && query.status !== 'PENDIENTE'
+          ? { status: query.status }
+          : { status: { not: 'PENDIENTE' } }),
+      ...(query.kind ? { kind: query.kind } : {}),
+      ...(query.clientId ? { clientId: query.clientId } : {}),
+      ...(query.wasteRequestId ? { wasteRequestId: query.wasteRequestId } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { folio: { contains: query.search, mode: 'insensitive' } },
+              {
+                wasteRequest: {
+                  folio: { contains: query.search, mode: 'insensitive' },
+                },
+              },
+              {
+                client: {
+                  name: { contains: query.search, mode: 'insensitive' },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.wasteRequestDeliveryProposal.findMany({
+        where,
+        include: PROPOSAL_INCLUDE,
+        orderBy: { proposedAt: query.tab === 'pending' ? 'asc' : 'desc' },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+      }),
+      this.prisma.wasteRequestDeliveryProposal.count({ where }),
+    ]);
+    return { items: await this.toDtos(rows), total };
+  }
+
+  pendingCount(organizationId: string): Promise<number> {
+    return this.prisma.wasteRequestDeliveryProposal.count({
+      where: { organizationId, status: 'PENDIENTE' },
+    });
+  }
+
+  async listForClient(
+    organizationId: string,
+    clientId: string,
+  ): Promise<DeliveryProposal[]> {
+    const since = new Date();
+    since.setUTCDate(since.getUTCDate() - DELIVERY_PROPOSAL_HISTORY_DAYS);
+    const rows = await this.prisma.wasteRequestDeliveryProposal.findMany({
+      where: {
+        organizationId,
+        clientId,
+        OR: [{ status: 'PENDIENTE' }, { updatedAt: { gte: since } }],
+      },
+      include: PROPOSAL_INCLUDE,
+      orderBy: { proposedAt: 'desc' },
+    });
+    return this.toDtos(rows);
+  }
+
+  async listForRequest(
+    organizationId: string,
+    wasteRequestId: string,
+  ): Promise<DeliveryProposal[]> {
+    const rows = await this.prisma.wasteRequestDeliveryProposal.findMany({
+      where: { organizationId, wasteRequestId },
+      include: PROPOSAL_INCLUDE,
+      orderBy: { proposedAt: 'desc' },
+    });
+    return this.toDtos(rows);
+  }
+
+  async currentRequestProposal(
+    organizationId: string,
+    wasteRequestId: string,
+  ): Promise<DeliveryProposal | null> {
+    const row = await this.prisma.wasteRequestDeliveryProposal.findFirst({
+      where: {
+        organizationId,
+        wasteRequestId,
+        kind: 'ENTREGA_SOLICITUD',
+        status: { not: 'CANCELADA' },
+      },
+      include: PROPOSAL_INCLUDE,
+      orderBy: { proposedAt: 'desc' },
+    });
+    if (!row) return null;
+    const [dto] = await this.toDtos([row]);
+    return dto;
+  }
+
+  async cancelByClient(
+    organizationId: string,
+    clientId: string,
+    id: string,
+    reason: string | null,
+  ): Promise<DeliveryProposal> {
+    const row = await this.prisma.wasteRequestDeliveryProposal.findFirst({
+      where: { id, organizationId, clientId },
+      select: { id: true },
+    });
+    if (!row) throw new NotFoundException('Programación no encontrada.');
+    const updated = await this.prisma.wasteRequestDeliveryProposal.updateMany({
+      where: { id, status: 'PENDIENTE' },
+      data: {
+        status: 'CANCELADA',
+        cancelledAt: new Date(),
+        cancelReason: reason?.trim() || null,
+      },
+    });
+    if (updated.count === 0) {
+      throw new ConflictException(DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE);
+    }
+    const [dto] = await this.toDtos([
+      await this.requireRow(organizationId, id),
+    ]);
+    await this.notifier.notifyStaff(dto, 'CANCELADA', dto.cancelReason);
+    return dto;
+  }
+
+  async claim(
+    id: string,
+    to: Extract<DeliveryProposalStatus, 'APROBADA' | 'RECHAZADA'>,
+    reviewedByMemberId: string | null,
+    rejectionReason: string | null = null,
+  ): Promise<void> {
+    const updated = await this.prisma.wasteRequestDeliveryProposal.updateMany({
+      where: { id, status: 'PENDIENTE' },
+      data: {
+        status: to,
+        reviewedByMemberId,
+        reviewedAt: new Date(),
+        rejectionReason,
+      },
+    });
+    if (updated.count === 0) {
+      throw new ConflictException(DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE);
+    }
+  }
+
+  async releaseClaim(id: string): Promise<void> {
+    await this.prisma.wasteRequestDeliveryProposal.updateMany({
+      where: { id, status: 'APROBADA' },
+      data: {
+        status: 'PENDIENTE',
+        reviewedByMemberId: null,
+        reviewedAt: null,
+        reviewAdjusted: false,
+      },
+    });
+  }
+
+  async toDtos(rows: ProposalRow[]): Promise<DeliveryProposal[]> {
+    if (rows.length === 0) return [];
+    const trips = rows.flatMap((row) => row.trips);
+    const vehicleIds = new Set(trips.map((trip) => trip.proposedVehicleId));
+    const driverIds = new Set(
+      trips
+        .map((trip) => trip.proposedDriverId)
+        .filter((id): id is string => !!id),
+    );
+    const unitIds = new Set(
+      trips.flatMap((trip) =>
+        trip.wastes
+          .map((waste) => waste.measurementUnitId)
+          .filter((id): id is string => !!id),
+      ),
+    );
+    const memberIds = new Set(
+      rows
+        .map((row) => row.reviewedByMemberId)
+        .filter((id): id is string => !!id),
+    );
+    const [vehicles, drivers, units, members] = await Promise.all([
+      this.prisma.vehicle.findMany({
+        where: { id: { in: [...vehicleIds] } },
+        select: { id: true, plate: true },
+      }),
+      driverIds.size
+        ? this.prisma.drivers.findMany({
+            where: { id: { in: [...driverIds] } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([] as { id: string; name: string }[]),
+      unitIds.size
+        ? this.prisma.parameter.findMany({
+            where: { id: { in: [...unitIds] } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([] as { id: string; name: string }[]),
+      memberIds.size
+        ? this.prisma.member.findMany({
+            where: { id: { in: [...memberIds] } },
+            select: { id: true, user: { select: { name: true } } },
+          })
+        : Promise.resolve([] as { id: string; user: { name: string } }[]),
+    ]);
+    const plates = new Map(vehicles.map((v) => [v.id, v.plate]));
+    const driverNames = new Map(drivers.map((d) => [d.id, d.name]));
+    const unitNames = new Map(units.map((u) => [u.id, u.name]));
+    const memberNames = new Map(members.map((m) => [m.id, m.user.name]));
+
+    return rows.map((row) => ({
+      id: row.id,
+      folio: row.folio,
+      kind: row.kind,
+      status: row.status,
+      isReplacement:
+        !!row.replacesScheduledServiceId || !!row.replacesFixedRouteId,
+      wasteRequestId: row.wasteRequestId,
+      wasteRequestFolio: row.wasteRequest.folio,
+      clientId: row.clientId,
+      clientName: row.client.name,
+      recurringWeekdays: row.recurringWeekdays as WeekdayCode[],
+      recurringFrom: isoDate(row.recurringFrom),
+      recurringTo: isoDate(row.recurringTo),
+      replacesScheduledServiceId: row.replacesScheduledServiceId,
+      replacesFixedRouteId: row.replacesFixedRouteId,
+      createdFixedRouteId: row.createdFixedRouteId,
+      observations: row.observations,
+      proposedAt: row.proposedAt.toISOString(),
+      reviewedAt: row.reviewedAt?.toISOString() ?? null,
+      reviewedByName: row.reviewedByMemberId
+        ? (memberNames.get(row.reviewedByMemberId) ?? null)
+        : null,
+      reviewAdjusted: row.reviewAdjusted,
+      rejectionReason: row.rejectionReason,
+      cancelledAt: row.cancelledAt?.toISOString() ?? null,
+      cancelReason: row.cancelReason,
+      trips: row.trips.map((trip) => ({
+        id: trip.id,
+        position: trip.position,
+        vehicleId: trip.vehicleId,
+        vehiclePlate: trip.vehicle.plate,
+        driverId: trip.driverId,
+        driverName: trip.driver?.name ?? null,
+        date: isoDate(trip.serviceDate),
+        time: trip.serviceTime,
+        proposedVehicleId: trip.proposedVehicleId,
+        proposedVehiclePlate: plates.get(trip.proposedVehicleId) ?? '',
+        proposedDriverId: trip.proposedDriverId,
+        proposedDriverName: trip.proposedDriverId
+          ? (driverNames.get(trip.proposedDriverId) ?? null)
+          : null,
+        proposedDate: isoDate(trip.proposedDate),
+        proposedTime: trip.proposedTime,
+        scheduledServiceId: trip.scheduledServiceId,
+        wastes: trip.wastes.map((waste) => ({
+          wasteTypeId: waste.wasteTypeId,
+          wasteTypeName: waste.wasteType.name,
+          quantity:
+            waste.declaredQuantity === null
+              ? null
+              : Number(waste.declaredQuantity),
+          measurementUnitId: waste.measurementUnitId,
+          measurementUnitName: waste.measurementUnitId
+            ? (unitNames.get(waste.measurementUnitId) ?? null)
+            : null,
+        })),
+      })),
+    }));
+  }
+
+  private async assertNoPending(input: CreateProposalInput): Promise<void> {
+    const where: Prisma.WasteRequestDeliveryProposalWhereInput | null =
+      input.replacesScheduledServiceId
+        ? {
+            status: 'PENDIENTE',
+            replacesScheduledServiceId: input.replacesScheduledServiceId,
+          }
+        : input.replacesFixedRouteId
+          ? {
+              status: 'PENDIENTE',
+              replacesFixedRouteId: input.replacesFixedRouteId,
+            }
+          : input.kind === 'ENTREGA_SOLICITUD'
+            ? {
+                status: 'PENDIENTE',
+                kind: 'ENTREGA_SOLICITUD',
+                wasteRequestId: input.wasteRequestId,
+                replacesScheduledServiceId: null,
+              }
+            : null;
+    if (!where) return;
+    const existing = await this.prisma.wasteRequestDeliveryProposal.count({
+      where,
+    });
+    if (existing > 0) {
+      throw new ConflictException(DELIVERY_PROPOSAL_PENDING_EXISTS_MESSAGE);
+    }
+  }
+
+  private dedupe(wastes: CreateProposalWaste[]): CreateProposalWaste[] {
+    const byType = new Map<string, CreateProposalWaste>();
+    for (const waste of wastes) {
+      if (!byType.has(waste.wasteTypeId)) byType.set(waste.wasteTypeId, waste);
+    }
+    return [...byType.values()];
+  }
+}

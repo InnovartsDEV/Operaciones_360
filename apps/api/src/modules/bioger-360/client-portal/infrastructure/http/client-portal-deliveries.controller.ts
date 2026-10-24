@@ -16,6 +16,10 @@ import {
   CreateClientDeliveryDto,
   CreateClientRecurringDeliveryDto,
 } from './dto/client-portal-deliveries.dto';
+import {
+  CancelDeliveryProposalDto,
+  CreateDeliveryReplacementDto,
+} from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
 
 @Roles(['client'])
 @Controller('client-portal/organizations/:organizationId/deliveries')
@@ -28,6 +32,40 @@ export class ClientPortalDeliveriesController {
     @Param('organizationId') organizationId: string,
   ) {
     return this.service.listReferences(session.user.id, organizationId);
+  }
+
+  @Get('proposals')
+  listProposals(
+    @Session() session: UserSession,
+    @Param('organizationId') organizationId: string,
+  ) {
+    return this.service.listProposals(session.user.id, organizationId);
+  }
+
+  @Audited('DeliveryProposal')
+  @Post('proposals/replacements')
+  createReplacement(
+    @Session() session: UserSession,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: CreateDeliveryReplacementDto,
+  ) {
+    return this.service.createReplacement(session.user.id, organizationId, dto);
+  }
+
+  @Audited('DeliveryProposal')
+  @Post('proposals/:id/cancel')
+  cancelProposal(
+    @Session() session: UserSession,
+    @Param('organizationId') organizationId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelDeliveryProposalDto,
+  ) {
+    return this.service.cancelProposal(
+      session.user.id,
+      organizationId,
+      id,
+      dto.reason ?? null,
+    );
   }
 
   @Audited('ClientDelivery')

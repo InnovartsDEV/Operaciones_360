@@ -125,6 +125,50 @@ export type ClientDeliveryScheduledAlertDetails = {
   organizationName: string;
 };
 
+export type DeliveryProposalAlertWaste = {
+  wasteTypeName: string;
+  quantity: number | null;
+  unitName: string | null;
+};
+
+export type DeliveryProposalStaffAlertDetails = {
+  event:
+    | 'NUEVA'
+    | 'REEMPLAZO'
+    | 'CANCELADA'
+    | 'RUTA_PAUSADA'
+    | 'RUTA_REANUDADA'
+    | 'RUTA_TERMINADA';
+  clientName: string;
+  proposalFolio: string | null;
+  referenceFolio: string;
+  kindLabel: string;
+  schedule: string;
+  pickupTime: string | null;
+  vehiclePlate: string | null;
+  driverName: string | null;
+  wastes: DeliveryProposalAlertWaste[];
+  reason: string | null;
+  reviewUrl: string | null;
+  organizationName: string;
+};
+
+export type DeliveryProposalDecisionDetails = {
+  decision: 'APROBADA' | 'RECHAZADA';
+  adjusted: boolean;
+  clientName: string | null;
+  proposalFolio: string;
+  referenceFolio: string;
+  kindLabel: string;
+  schedule: string;
+  pickupTime: string | null;
+  vehiclePlate: string | null;
+  driverName: string | null;
+  reason: string | null;
+  portalUrl: string;
+  organizationName: string;
+};
+
 export type UrgentServiceCrewAlertDetails = {
   serviceNumber: string | null;
   serviceDate: string;
@@ -238,6 +282,16 @@ export interface MailPort {
   sendUrgentServiceCrewAlert(
     to: string,
     details: UrgentServiceCrewAlertDetails,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendDeliveryProposalStaffAlert(
+    to: string[],
+    details: DeliveryProposalStaffAlertDetails,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendDeliveryProposalDecision(
+    to: string,
+    details: DeliveryProposalDecisionDetails,
     context?: MailJobContext,
   ): Promise<void | MailSendResult>;
   sendAssignmentNotice(

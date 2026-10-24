@@ -24,13 +24,16 @@ export function PortalAcceptDeliveryDialog({
     wasteRequest,
     submitting,
     onConfirm,
+    mode = 'accept',
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     wasteRequest: WasteRequest;
     submitting: boolean;
     onConfirm: (delivery: ClientDeliveryConfirmation) => void;
+    mode?: 'accept' | 'propose';
 }) {
+    const lastTrip = wasteRequest.deliveryProposal?.trips[0];
     const basePath = `/api/client-portal/organizations/${wasteRequest.organizationId}/fleet`;
     const drivers = useClientFleetDrivers(basePath, open);
     const vehicles = (wasteRequest.deliveryVehicles ?? []).filter((vehicle) => vehicle.isActive);
@@ -39,9 +42,13 @@ export function PortalAcceptDeliveryDialog({
     const [date, setDate] = useState<string | null>(
         wasteRequest.deliveryDate ? wasteRequest.deliveryDate.slice(0, 10) : null,
     );
-    const [time, setTime] = useState<string | null>(wasteRequest.deliveryTime ?? null);
-    const [vehicleId, setVehicleId] = useState<string>(principal?.id ?? '');
-    const [driverId, setDriverId] = useState<string>(wasteRequest.deliveryDriverId ?? '');
+    const [time, setTime] = useState<string | null>(lastTrip?.time ?? null);
+    const [vehicleId, setVehicleId] = useState<string>(
+        lastTrip && vehicles.some((vehicle) => vehicle.id === lastTrip.vehicleId)
+            ? lastTrip.vehicleId
+            : (principal?.id ?? ''),
+    );
+    const [driverId, setDriverId] = useState<string>(lastTrip?.driverId ?? '');
     const [creatingDriver, setCreatingDriver] = useState(false);
 
     const activeDrivers = (drivers.data ?? []).filter((driver) => driver.isActive);
@@ -73,10 +80,13 @@ export function PortalAcceptDeliveryDialog({
                 ) : (
                     <>
                         <DialogHeader>
-                            <DialogTitle>Aceptar cotización y programar entrega</DialogTitle>
+                            <DialogTitle>
+                                {mode === 'accept' ? 'Aceptar cotización y programar entrega' : 'Proponer entrega'}
+                            </DialogTitle>
                             <DialogDescription>
                                 Indica cuándo, con qué vehículo y con qué conductor llevarás los residuos a
-                                planta. Una vez aceptada no podrás cambiar tu respuesta.
+                                planta. Bioger revisará y confirmará tu entrega.
+                                {mode === 'accept' && ' Una vez aceptada no podrás cambiar tu respuesta.'}
                             </DialogDescription>
                         </DialogHeader>
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -164,7 +174,7 @@ export function PortalAcceptDeliveryDialog({
                                     })
                                 }
                             >
-                                Sí, aceptar cotización
+                                {mode === 'accept' ? 'Sí, aceptar cotización' : 'Enviar a aprobación'}
                             </Button>
                         </DialogFooter>
                     </>

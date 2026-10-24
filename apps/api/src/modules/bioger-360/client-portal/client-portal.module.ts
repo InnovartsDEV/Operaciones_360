@@ -27,6 +27,7 @@ import { ClientPortalFleetService } from './application/client-portal-fleet.serv
 import { ClientPortalDeliveriesController } from './infrastructure/http/client-portal-deliveries.controller';
 import { ClientPortalDeliveriesService } from './application/client-portal-deliveries.service';
 import { MailModule } from '../../mail/mail.module';
+import { DeliveryProposalsCoreModule } from '../delivery-proposals/delivery-proposals-core.module';
 import { ClientPortalServicesController } from './infrastructure/http/client-portal-services.controller';
 import { ClientPortalServicesService } from './application/client-portal-services.service';
 
@@ -40,6 +41,7 @@ import { ClientPortalServicesService } from './application/client-portal-service
     AuthModule,
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 20 }]),
     RouteSchedulingModule,
+    DeliveryProposalsCoreModule,
     FileStorageModule,
     MulterModule.registerAsync({
       imports: [FileStorageModule],

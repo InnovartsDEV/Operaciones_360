@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { parseBranding, type ClientRespondWasteRequest } from '@repo/shared';
+import {
+  parseBranding,
+  type ClientRespondWasteRequest,
+  type ProposeRequestDelivery,
+} from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CollectionEvidenceService } from '../../../route-scheduling/scheduled-services/application/collection-evidence.service';
 import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
@@ -172,6 +176,20 @@ export class ClientPortalService {
       wasteRequest,
       documentKind,
       file,
+    );
+  }
+
+  async proposeRequestDelivery(
+    userId: string,
+    id: string,
+    dto: ProposeRequestDelivery,
+  ) {
+    const accounts = await this.myAccounts(userId);
+    return this.wasteRequestsService.proposeRequestDelivery(
+      id,
+      accounts,
+      dto,
+      userId,
     );
   }
 

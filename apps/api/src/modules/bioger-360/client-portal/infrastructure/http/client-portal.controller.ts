@@ -19,6 +19,7 @@ import { SkipApiResponse } from '../../../../../common/decorators/skip-api-respo
 import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { ClientPortalService } from '../../application/client-portal.service';
 import { ClientRespondDto } from './dto/client-respond.dto';
+import { ProposeRequestDeliveryDto } from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
 
 @Roles(['client'])
 @Controller('client-portal')
@@ -111,6 +112,16 @@ export class ClientPortalController {
       ),
     });
     return new StreamableFile(createReadStream(absolutePath));
+  }
+
+  @Audited('DeliveryProposal')
+  @Post('waste-requests/:id/delivery-proposal')
+  proposeRequestDelivery(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: ProposeRequestDeliveryDto,
+  ) {
+    return this.service.proposeRequestDelivery(session.user.id, id, dto);
   }
 
   @Audited('WasteRequest')

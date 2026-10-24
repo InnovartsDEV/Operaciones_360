@@ -5,9 +5,10 @@ import type {
     ClientRecurringDeliveryAction,
     ClientRecurringDeliveryStatus,
 } from '@repo/shared';
-import { AlertCircle, CalendarPlus, Pause, Play, Repeat, Square } from 'lucide-react';
+import { AlertCircle, CalendarPlus, Pause, Pencil, Play, Repeat, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, type ApiError } from '@/lib/api-client';
+import { pendingReplacementRouteIds, tripForRoute } from '@/lib/delivery-proposal';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -28,10 +29,13 @@ import { useOnlineStatus } from '../../hooks/use-online-status';
 import {
     deliveriesBasePath,
     invalidateDeliveries,
+    useDeliveryProposals,
     useDeliveryReferences,
     useRecurringDeliveries,
 } from './client-deliveries-api';
 import { ClientDeliveryForm } from './ClientDeliveryForm';
+import { ClientDeliveryProposalsTable } from './ClientDeliveryProposalsTable';
+import { ClientDeliveryReplacementForm } from './ClientDeliveryReplacementForm';
 import { ClientRecurringDeliveryForm } from './ClientRecurringDeliveryForm';
 
 const STATUS_LABEL: Record<ClientRecurringDeliveryStatus, string> = {
@@ -51,10 +55,14 @@ export function ClientDeliveriesSection({ organizationId }: { organizationId: st
     const queryClient = useQueryClient();
     const references = useDeliveryReferences(organizationId);
     const recurring = useRecurringDeliveries(organizationId);
+    const proposals = useDeliveryProposals(organizationId);
     const [dialog, setDialog] = useState<'single' | 'recurring' | null>(null);
     const [terminating, setTerminating] = useState<ClientRecurringDelivery | null>(null);
+    const [changing, setChanging] = useState<ClientRecurringDelivery | null>(null);
 
     const hasReferences = (references.data?.length ?? 0) > 0;
+    const routesInReview = pendingReplacementRouteIds(proposals.data);
+    const changingTrip = changing ? tripForRoute(proposals.data, changing.id) : null;
 
     const act = useMutation({
         mutationFn: ({ id, action }: { id: string; action: ClientRecurringDeliveryAction['action'] }) =>
@@ -85,7 +93,7 @@ export function ClientDeliveriesSection({ organizationId }: { organizationId: st
                     </h2>
                     <p className="text-sm text-muted-foreground">
                         {hasReferences
-                            ? 'Programa las entregas de residuos que llevas con tu propia flota.'
+                            ? 'Propón las entregas de residuos que llevas con tu propia flota; Bioger las revisa y confirma.'
                             : 'Disponible cuando tengas una solicitud sin recogida aceptada con contrato vigente.'}
                     </p>
                 </div>
@@ -147,12 +155,32 @@ export function ClientDeliveriesSection({ organizationId }: { organizationId: st
                                         <TableCell>{route.vehiclePlate ?? '—'}</TableCell>
                                         <TableCell>{route.driverName ?? '—'}</TableCell>
                                         <TableCell>
-                                            <Badge variant={STATUS_VARIANT[route.status]}>
-                                                {STATUS_LABEL[route.status]}
-                                            </Badge>
+                                            <div className="flex flex-wrap gap-1">
+                                                <Badge variant={STATUS_VARIANT[route.status]}>
+                                                    {STATUS_LABEL[route.status]}
+                                                </Badge>
+                                                {routesInReview.has(route.id) && (
+                                                    <Badge variant="outline">Cambio en revisión</Badge>
+                                                )}
+                                            </div>
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex justify-end gap-1">
+                                                {route.status !== 'TERMINADA' && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        disabled={
+                                                            routesInReview.has(route.id) ||
+                                                            !isOnline ||
+                                                            !proposals.data
+                                                        }
+                                                        onClick={() => setChanging(route)}
+                                                    >
+                                                        <Pencil />
+                                                        Solicitar cambio
+                                                    </Button>
+                                                )}
                                                 {route.status === 'ACTIVA' && (
                                                     <Button
                                                         size="sm"
@@ -195,6 +223,37 @@ export function ClientDeliveriesSection({ organizationId }: { organizationId: st
                     </div>
                 </div>
             ) : null}
+
+            {proposals.isPending ? (
+                <Skeleton className="h-16 w-full rounded-lg" />
+            ) : (proposals.data?.length ?? 0) > 0 ? (
+                <ClientDeliveryProposalsTable organizationId={organizationId} proposals={proposals.data ?? []} />
+            ) : null}
+
+            <Dialog open={!!changing} onOpenChange={(open) => !open && setChanging(null)}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                    {changing && (
+                        <ClientDeliveryReplacementForm
+                            key={changing.id}
+                            organizationId={organizationId}
+                            target={{
+                                type: 'route',
+                                id: changing.id,
+                                label: `Entregas recurrentes de la solicitud ${changing.referenceFolio ?? ''}`.trim(),
+                                weekdays: changing.weekdays,
+                                time: changing.time,
+                                startDate: changing.startDate,
+                                endDate: changing.endDate,
+                                vehicleId: changingTrip?.vehicleId ?? null,
+                                driverId: changingTrip?.driverId ?? null,
+                                vehiclePlate: changing.vehiclePlate,
+                                driverName: changing.driverName,
+                            }}
+                            onDone={() => setChanging(null)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={dialog !== null} onOpenChange={(open) => !open && closeDialog()}>
                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

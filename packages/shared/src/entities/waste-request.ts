@@ -1,6 +1,7 @@
 import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa';
 import type { TreatmentWithDisposalSite } from './treatment';
 import type { ScheduledServiceStatus } from './fixed-route';
+import type { DeliveryProposal } from './delivery-proposal';
 
 export type WasteRequestChannel = 'PORTAL' | 'INTERNAL';
 
@@ -128,11 +129,11 @@ export type WasteRequest = {
     contractVehicles: ContractVehicle[] | null;
     deliveryVehicleIds: string[];
     deliveryPrincipalVehicleId: string | null;
-    deliveryDriverId: string | null;
     deliveryDate: string | null;
-    deliveryTime: string | null;
     deliveryVehicles?: WasteRequestDeliveryVehicle[];
     deliveryDriver?: WasteRequestDeliveryDriver | null;
+    deliveryProposal?: DeliveryProposal | null;
+    deliveryProposals?: DeliveryProposal[];
     scheduledVehicleId: string | null;
     scheduledDriverName: string | null;
     scheduledPickupDate: string | null;

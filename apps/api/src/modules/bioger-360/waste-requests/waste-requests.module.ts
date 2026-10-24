@@ -11,6 +11,7 @@ import { WasteTypesModule } from '../../parameters/waste-types/waste-types.modul
 import { PrismaModule } from '../../prisma/prisma.module';
 import { MailModule } from '../../mail/mail.module';
 import { AuditModule } from '../../audit/audit.module';
+import { DeliveryProposalsCoreModule } from '../delivery-proposals/delivery-proposals-core.module';
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import {
   FileStorageService,
@@ -59,6 +60,7 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
     }),
     RouteSchedulingModule,
     AuditModule,
+    DeliveryProposalsCoreModule,
   ],
   controllers: [
     WasteRequestNotificationSettingsController,

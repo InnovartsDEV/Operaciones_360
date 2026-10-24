@@ -13,6 +13,8 @@ import {
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
   ClientDeliveryScheduledAlertDetails,
+  DeliveryProposalDecisionDetails,
+  DeliveryProposalStaffAlertDetails,
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
@@ -701,7 +703,9 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       details,
     });
     const kindLabel =
-      details.kind === 'ADICIONAL' ? 'Entrega adicional' : 'Entregas recurrentes';
+      details.kind === 'ADICIONAL'
+        ? 'Entrega adicional'
+        : 'Entregas recurrentes';
     const wasteLines = details.wastes.map(
       (waste) =>
         `${waste.wasteTypeName}: ${waste.quantity}${waste.unitName ? ` ${waste.unitName}` : ''}`,
@@ -737,6 +741,124 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           `Vehículo: ${details.vehiclePlate}`,
           `Conductor: ${details.driverName}`,
           ...wasteLines.map((line) => `Residuo – ${line}`),
+        ],
+      }),
+    );
+  }
+
+  async sendDeliveryProposalStaffAlert(
+    to: string[],
+    details: DeliveryProposalStaffAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendDeliveryProposalStaffAlert',
+      to,
+      details,
+    });
+    const intro: Record<DeliveryProposalStaffAlertDetails['event'], string> = {
+      NUEVA: 'envió una programación de entrega que requiere tu aprobación',
+      REEMPLAZO:
+        'solicitó un cambio sobre una entrega aprobada que requiere tu aprobación',
+      CANCELADA: 'canceló una programación de entrega pendiente',
+      RUTA_PAUSADA: 'pausó sus entregas recurrentes',
+      RUTA_REANUDADA: 'reanudó sus entregas recurrentes',
+      RUTA_TERMINADA: 'terminó sus entregas recurrentes',
+    };
+    const rows = [
+      ['Tipo', details.kindLabel],
+      ['Programación', details.proposalFolio],
+      ['Solicitud de referencia', details.referenceFolio],
+      ['Fecha', details.schedule],
+      ['Hora', details.pickupTime],
+      ['Vehículo', details.vehiclePlate],
+      ['Conductor', details.driverName],
+      ['Motivo', details.reason],
+    ].filter((row): row is [string, string] => !!row[1]);
+    const wasteLines = details.wastes.map(
+      (waste) =>
+        `${waste.wasteTypeName}${waste.quantity !== null ? `: ${waste.quantity}${waste.unitName ? ` ${waste.unitName}` : ''}` : ''}`,
+    );
+    const bodyHtml = `<p>El cliente <strong>${escapeHtml(details.clientName)}</strong> ${escapeHtml(intro[details.event])} en <strong>${escapeHtml(details.organizationName)}</strong>.</p>
+       <ul>${rows.map(([label, value]) => `<li>${escapeHtml(label)}: ${escapeHtml(value)}</li>`).join('')}</ul>
+       ${wasteLines.length > 0 ? `<p>Residuos:</p><ul>${wasteLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>` : ''}
+       ${details.reviewUrl ? `<p><a href="${escapeHtml(details.reviewUrl)}">Revisar programaciones por aprobar</a></p>` : ''}`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent:
+          details.event === 'CANCELADA' || details.event === 'RUTA_TERMINADA'
+            ? 'amber'
+            : 'orange',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `El cliente ${details.clientName} ${intro[details.event]} en ${details.organizationName}.`,
+          ...rows.map(([label, value]) => `${label}: ${value}`),
+          ...wasteLines.map((line) => `Residuo – ${line}`),
+          ...(details.reviewUrl ? [`Revisar: ${details.reviewUrl}`] : []),
+        ],
+      }),
+    );
+  }
+
+  async sendDeliveryProposalDecision(
+    to: string,
+    details: DeliveryProposalDecisionDetails,
+  ) {
+    const title = getMailSubject({
+      type: 'sendDeliveryProposalDecision',
+      to,
+      details,
+    });
+    const approved = details.decision === 'APROBADA';
+    const greeting = details.clientName
+      ? `Hola ${details.clientName},`
+      : 'Hola,';
+    const summary = approved
+      ? details.adjusted
+        ? 'Bioger aprobó tu programación de entrega con algunos cambios. Estos son los datos confirmados:'
+        : 'Bioger aprobó tu programación de entrega. Estos son los datos confirmados:'
+      : 'Bioger no aprobó tu programación de entrega.';
+    const rows = [
+      ['Programación', details.proposalFolio],
+      ['Tipo', details.kindLabel],
+      ['Solicitud', details.referenceFolio],
+      ['Fecha', details.schedule],
+      ['Hora', details.pickupTime],
+      ['Vehículo', details.vehiclePlate],
+      ['Conductor', details.driverName],
+      ['Motivo', approved ? null : details.reason],
+    ].filter((row): row is [string, string] => !!row[1]);
+    const bodyHtml = `<p>${escapeHtml(greeting)}</p>
+       <p>${escapeHtml(summary)}</p>
+       <ul>${rows.map(([label, value]) => `<li>${escapeHtml(label)}: ${escapeHtml(value)}</li>`).join('')}</ul>
+       ${approved ? '' : '<p>Puedes enviar una nueva programación desde el portal.</p>'}
+       <p><a href="${escapeHtml(details.portalUrl)}">Ver en el portal</a></p>`;
+    return this.send(
+      [to],
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: approved ? 'orange' : 'red',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          greeting,
+          summary,
+          ...rows.map(([label, value]) => `${label}: ${value}`),
+          ...(approved
+            ? []
+            : ['Puedes enviar una nueva programación desde el portal.']),
+          `Portal: ${details.portalUrl}`,
         ],
       }),
     );

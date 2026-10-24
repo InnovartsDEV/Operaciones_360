@@ -85,6 +85,10 @@ function build() {
     {} as never,
     {} as never,
     {} as never,
+    {
+      currentRequestProposal: jest.fn().mockResolvedValue(null),
+      listForRequest: jest.fn().mockResolvedValue([]),
+    } as never,
   );
   const target = service as unknown as { resolveDisposalSiteId: Resolver };
   const resolveDisposalSiteId: Resolver = (
@@ -283,6 +287,10 @@ function buildCartera(
     {} as never,
     {} as never,
     {} as never,
+    {
+      currentRequestProposal: jest.fn().mockResolvedValue(null),
+      listForRequest: jest.fn().mockResolvedValue([]),
+    } as never,
   );
   return {
     service,

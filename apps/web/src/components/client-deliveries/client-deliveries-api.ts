@@ -1,5 +1,10 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
-import type { ClientDeliveryReference, ClientRecurringDelivery, WasteRequestCatalogs } from '@repo/shared';
+import type {
+    ClientDeliveryReference,
+    ClientRecurringDelivery,
+    DeliveryProposal,
+    WasteRequestCatalogs,
+} from '@repo/shared';
 import { apiClient } from '@/lib/api-client';
 import { STALE } from '@/lib/query-config';
 import { portalServiceKeys } from '@/lib/portal-services';
@@ -11,6 +16,7 @@ export function deliveriesBasePath(organizationId: string) {
 export const clientDeliveryKeys = {
     references: (organizationId: string) => ['client-deliveries', organizationId, 'references'] as const,
     recurring: (organizationId: string) => ['client-deliveries', organizationId, 'recurring'] as const,
+    proposals: (organizationId: string) => ['client-deliveries', organizationId, 'proposals'] as const,
     units: (organizationId: string) => ['client-deliveries', organizationId, 'units'] as const,
 };
 
@@ -25,6 +31,14 @@ export function useRecurringDeliveries(organizationId: string) {
     return useQuery({
         queryKey: clientDeliveryKeys.recurring(organizationId),
         queryFn: () => apiClient.get<ClientRecurringDelivery[]>(`${deliveriesBasePath(organizationId)}/recurring`),
+    });
+}
+
+export function useDeliveryProposals(organizationId: string, enabled = true) {
+    return useQuery({
+        enabled,
+        queryKey: clientDeliveryKeys.proposals(organizationId),
+        queryFn: () => apiClient.get<DeliveryProposal[]>(`${deliveriesBasePath(organizationId)}/proposals`),
     });
 }
 
@@ -45,5 +59,6 @@ export async function invalidateDeliveries(queryClient: QueryClient, organizatio
     await Promise.all([
         queryClient.invalidateQueries({ queryKey: portalServiceKeys.all }),
         queryClient.invalidateQueries({ queryKey: clientDeliveryKeys.recurring(organizationId) }),
+        queryClient.invalidateQueries({ queryKey: clientDeliveryKeys.proposals(organizationId) }),
     ]);
 }

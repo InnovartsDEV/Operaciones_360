@@ -14,6 +14,8 @@ import type {
   MailPort,
   QuotationReadyDetails,
   ClientDeliveryScheduledAlertDetails,
+  DeliveryProposalDecisionDetails,
+  DeliveryProposalStaffAlertDetails,
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
@@ -215,6 +217,28 @@ export class MailQueueAdapter implements MailPort {
   ) {
     return this.enqueue(
       { type: 'sendClientDeliveryScheduledAlert', to, details },
+      context,
+    );
+  }
+
+  sendDeliveryProposalStaffAlert(
+    to: string[],
+    details: DeliveryProposalStaffAlertDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendDeliveryProposalStaffAlert', to, details },
+      context,
+    );
+  }
+
+  sendDeliveryProposalDecision(
+    to: string,
+    details: DeliveryProposalDecisionDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendDeliveryProposalDecision', to, details },
       context,
     );
   }

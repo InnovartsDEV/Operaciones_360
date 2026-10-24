@@ -1,45 +1,29 @@
 import {
   BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
   Injectable,
-  Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import {
-  CLIENT_DELIVERY_NO_CONTRACT_MESSAGE,
-  WASTE_REQUEST_CATALOG_CODES,
   type ClientDeliveryReference,
   type ClientRecurringDelivery,
   type ClientRecurringDeliveryAction,
   type CreateClientDelivery,
   type CreateClientRecurringDelivery,
+  type CreateDeliveryReplacement,
+  type DeliveryProposal,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
-import {
-  MAIL_PORT,
-  type ClientDeliveryScheduledAlertDetails,
-  type MailPort,
-} from '../../../mail/domain/ports/mail.port';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ClientRecurringDeliveriesService } from '../../../route-scheduling/fixed-routes/application/client-recurring-deliveries.service';
 import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
+import {
+  DeliveryEligibilityService,
+  ELIGIBLE_REFERENCE_STATUSES,
+} from '../../delivery-proposals/application/delivery-eligibility.service';
+import { DeliveryProposalNotifier } from '../../delivery-proposals/application/delivery-proposal-notifier.service';
+import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
 
-const ELIGIBLE_STATUSES = ['PROGRAMADA', 'CERRADA'] as const;
-
-type EligibleRequest = {
-  id: string;
-  folio: string;
-  contractStartDate: string;
-  contractEndDate: string;
-  wasteTypeIds: Set<string>;
-};
-
-type DeliveryWasteInput = {
-  wasteTypeId: string;
-  quantity: number;
-  measurementUnitId: string;
-};
+const ELIGIBLE_STATUSES = ELIGIBLE_REFERENCE_STATUSES;
 
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -47,13 +31,13 @@ function isoDate(date: Date): string {
 
 @Injectable()
 export class ClientPortalDeliveriesService {
-  private readonly logger = new Logger('App - ClientPortalDeliveries');
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly deliveries: ClientDeliveriesService,
     private readonly recurring: ClientRecurringDeliveriesService,
-    @Inject(MAIL_PORT) private readonly mailer: MailPort,
+    private readonly eligibility: DeliveryEligibilityService,
+    private readonly proposals: DeliveryProposalStore,
+    private readonly notifier: DeliveryProposalNotifier,
   ) {}
 
   async listReferences(
@@ -134,38 +118,37 @@ export class ClientPortalDeliveriesService {
     userId: string,
     organizationId: string,
     dto: CreateClientDelivery,
-  ) {
+  ): Promise<DeliveryProposal> {
     const clientId = await this.requireClientId(userId, organizationId);
-    this.assertNotPast(dto.date);
-    const reference = await this.requireEligible(
+    this.eligibility.assertNotPast(dto.date);
+    const reference = await this.eligibility.requireEligible(
       organizationId,
       clientId,
       dto.referenceWasteRequestId,
       dto.date,
       dto.date,
     );
-    await this.assertWastes(organizationId, reference, dto.wastes);
-    const scheduled = await this.deliveries.scheduleAdditional({
+    await this.eligibility.assertWastes(organizationId, reference, dto.wastes);
+    await this.deliveries.assertFleetOwnership(
       organizationId,
       clientId,
-      referenceWasteRequestId: reference.id,
-      vehicleId: dto.vehicleId,
-      driverId: dto.driverId,
-      serviceDate: dto.date,
-      pickupTime: dto.time,
-      label: `Entrega adicional ${reference.folio}`,
-      wastes: dto.wastes,
+      dto.vehicleId,
+      dto.driverId,
+    );
+    return this.proposals.create({
+      organizationId,
+      clientId,
+      wasteRequestId: reference.id,
+      kind: 'ENTREGA_ADICIONAL',
+      proposedByUserId: userId,
+      trip: {
+        vehicleId: dto.vehicleId,
+        driverId: dto.driverId,
+        date: dto.date,
+        time: dto.time,
+        wastes: dto.wastes,
+      },
     });
-    await this.notifyCommercial(organizationId, clientId, {
-      referenceFolio: reference.folio,
-      kind: 'ADICIONAL',
-      schedule: dto.date,
-      pickupTime: dto.time,
-      vehiclePlate: scheduled.vehiclePlate,
-      driverName: scheduled.driverName,
-      wastes: dto.wastes,
-    });
-    return scheduled;
   }
 
   async listRecurring(
@@ -181,45 +164,40 @@ export class ClientPortalDeliveriesService {
     userId: string,
     organizationId: string,
     dto: CreateClientRecurringDelivery,
-  ) {
+  ): Promise<DeliveryProposal> {
     const clientId = await this.requireClientId(userId, organizationId);
-    this.assertNotPast(dto.startDate);
-    const reference = await this.requireEligible(
+    this.eligibility.assertNotPast(dto.startDate);
+    const reference = await this.eligibility.requireEligible(
       organizationId,
       clientId,
       dto.referenceWasteRequestId,
       dto.startDate,
       dto.endDate,
     );
-    await this.assertWastes(organizationId, reference, dto.wastes);
-    const client = await this.prisma.client.findUnique({
-      where: { id: clientId },
-      select: { address: true },
-    });
-    const created = await this.recurring.create({
+    await this.eligibility.assertWastes(organizationId, reference, dto.wastes);
+    await this.deliveries.assertFleetOwnership(
       organizationId,
       clientId,
-      referenceWasteRequestId: reference.id,
-      name: `Entregas ${reference.folio}`,
-      weekdays: dto.weekdays,
-      time: dto.time,
-      startDate: dto.startDate,
-      endDate: dto.endDate,
-      vehicleId: dto.vehicleId,
-      driverId: dto.driverId,
-      address: client?.address ?? null,
-      wastes: dto.wastes,
+      dto.vehicleId,
+      dto.driverId,
+    );
+    return this.proposals.create({
+      organizationId,
+      clientId,
+      wasteRequestId: reference.id,
+      kind: 'ENTREGA_RECURRENTE',
+      proposedByUserId: userId,
+      recurringWeekdays: dto.weekdays,
+      recurringFrom: dto.startDate,
+      recurringTo: dto.endDate,
+      trip: {
+        vehicleId: dto.vehicleId,
+        driverId: dto.driverId,
+        date: null,
+        time: dto.time,
+        wastes: dto.wastes,
+      },
     });
-    await this.notifyCommercial(organizationId, clientId, {
-      referenceFolio: reference.folio,
-      kind: 'RECURRENTE',
-      schedule: `${dto.weekdays.join(', ')} · del ${dto.startDate} al ${dto.endDate}`,
-      pickupTime: dto.time,
-      vehiclePlate: created.vehiclePlate,
-      driverName: created.driverName,
-      wastes: dto.wastes,
-    });
-    return { id: created.id };
   }
 
   async applyRecurringAction(
@@ -236,7 +214,158 @@ export class ClientPortalDeliveriesService {
       dto.action,
     );
     const [withFolio] = await this.attachFolios([row]);
+    await this.notifier.notifyRecurringAction(
+      organizationId,
+      clientId,
+      withFolio,
+      dto.action,
+    );
     return withFolio;
+  }
+
+  async listProposals(
+    userId: string,
+    organizationId: string,
+  ): Promise<DeliveryProposal[]> {
+    const clientId = await this.requireClientId(userId, organizationId);
+    return this.proposals.listForClient(organizationId, clientId);
+  }
+
+  async cancelProposal(
+    userId: string,
+    organizationId: string,
+    proposalId: string,
+    reason: string | null,
+  ): Promise<DeliveryProposal> {
+    const clientId = await this.requireClientId(userId, organizationId);
+    return this.proposals.cancelByClient(
+      organizationId,
+      clientId,
+      proposalId,
+      reason,
+    );
+  }
+
+  async createReplacement(
+    userId: string,
+    organizationId: string,
+    dto: CreateDeliveryReplacement,
+  ): Promise<DeliveryProposal> {
+    const clientId = await this.requireClientId(userId, organizationId);
+    await this.deliveries.assertFleetOwnership(
+      organizationId,
+      clientId,
+      dto.vehicleId,
+      dto.driverId,
+    );
+
+    if (dto.replacesScheduledServiceId) {
+      const date = dto.date as string;
+      const service = await this.deliveries.findClientDeliveryService(
+        organizationId,
+        clientId,
+        dto.replacesScheduledServiceId,
+      );
+      if (!service) throw new NotFoundException('Servicio no encontrado.');
+      if (!service.changeable) {
+        throw new BadRequestException('El servicio ya no se puede cambiar.');
+      }
+      this.eligibility.assertNotPast(date);
+      const isRequestDelivery = !!service.externalRequestId;
+      const wasteRequestId =
+        service.externalRequestId ?? service.referenceWasteRequestId;
+      if (!wasteRequestId) {
+        throw new BadRequestException(
+          'El servicio no está ligado a una solicitud.',
+        );
+      }
+      if (isRequestDelivery) {
+        const request = await this.prisma.wasteRequest.findFirst({
+          where: { id: wasteRequestId, organizationId, clientId },
+          select: { contractStartDate: true, contractEndDate: true },
+        });
+        const startIso = request?.contractStartDate
+          ? isoDate(request.contractStartDate)
+          : null;
+        const endIso = request?.contractEndDate
+          ? isoDate(request.contractEndDate)
+          : null;
+        if ((startIso && date < startIso) || (endIso && date > endIso)) {
+          throw new BadRequestException(
+            'La fecha de entrega debe estar dentro de la vigencia del contrato.',
+          );
+        }
+      } else {
+        await this.eligibility.requireEligible(
+          organizationId,
+          clientId,
+          wasteRequestId,
+          date,
+          date,
+        );
+      }
+      return this.proposals.create({
+        organizationId,
+        clientId,
+        wasteRequestId,
+        kind: isRequestDelivery ? 'ENTREGA_SOLICITUD' : 'ENTREGA_ADICIONAL',
+        proposedByUserId: userId,
+        observations: dto.observations ?? null,
+        replacesScheduledServiceId: service.id,
+        trip: {
+          vehicleId: dto.vehicleId,
+          driverId: dto.driverId,
+          date,
+          time: dto.time,
+          wastes: service.wastes,
+        },
+      });
+    }
+
+    const routeId = dto.replacesFixedRouteId as string;
+    const route = await this.recurring.findRoute(
+      organizationId,
+      clientId,
+      routeId,
+    );
+    if (!route)
+      throw new NotFoundException('Entrega recurrente no encontrada.');
+    if (route.status === 'TERMINADA' || !route.referenceWasteRequestId) {
+      throw new BadRequestException('El servicio ya no se puede cambiar.');
+    }
+    const startDate = dto.startDate as string;
+    const endDate = dto.endDate as string;
+    this.eligibility.assertNotPast(startDate);
+    await this.eligibility.requireEligible(
+      organizationId,
+      clientId,
+      route.referenceWasteRequestId,
+      startDate,
+      endDate,
+    );
+    const wastes = await this.recurring.findRouteWastes(
+      organizationId,
+      route.id,
+    );
+    return this.proposals.create({
+      organizationId,
+      clientId,
+      wasteRequestId: route.referenceWasteRequestId,
+      kind: 'ENTREGA_RECURRENTE',
+      proposedByUserId: userId,
+      observations: dto.observations ?? null,
+      replacesFixedRouteId: route.id,
+      recurringWeekdays: dto.weekdays ?? [],
+      recurringFrom: startDate,
+      recurringTo: endDate,
+      trip: {
+        vehicleId: dto.vehicleId,
+        driverId: dto.driverId,
+        date: null,
+        time: dto.time,
+        wastes,
+      },
+    });
   }
 
   private async attachFolios(
@@ -265,166 +394,7 @@ export class ClientPortalDeliveriesService {
     }));
   }
 
-  private assertNotPast(date: string) {
-    if (date < isoDate(bogotaTodayDate())) {
-      throw new BadRequestException('La fecha no puede ser anterior a hoy.');
-    }
-  }
-
-  private async requireEligible(
-    organizationId: string,
-    clientId: string,
-    wasteRequestId: string,
-    fromDate: string,
-    toDate: string,
-  ): Promise<EligibleRequest> {
-    const request = await this.prisma.wasteRequest.findFirst({
-      where: {
-        id: wasteRequestId,
-        organizationId,
-        clientId,
-        deletedAt: null,
-        requiresTransport: false,
-        status: { in: [...ELIGIBLE_STATUSES] },
-      },
-      select: {
-        id: true,
-        folio: true,
-        contractStartDate: true,
-        contractEndDate: true,
-        items: { select: { wasteTypeId: true } },
-      },
-    });
-    if (!request || !request.contractStartDate || !request.contractEndDate) {
-      throw new ConflictException(CLIENT_DELIVERY_NO_CONTRACT_MESSAGE);
-    }
-    const contractStartDate = isoDate(request.contractStartDate);
-    const contractEndDate = isoDate(request.contractEndDate);
-    if (fromDate < contractStartDate || toDate > contractEndDate) {
-      throw new ConflictException(CLIENT_DELIVERY_NO_CONTRACT_MESSAGE);
-    }
-    return {
-      id: request.id,
-      folio: request.folio,
-      contractStartDate,
-      contractEndDate,
-      wasteTypeIds: new Set(request.items.map((item) => item.wasteTypeId)),
-    };
-  }
-
-  private async assertWastes(
-    organizationId: string,
-    reference: EligibleRequest,
-    wastes: DeliveryWasteInput[],
-  ) {
-    if (
-      wastes.some((waste) => !reference.wasteTypeIds.has(waste.wasteTypeId))
-    ) {
-      throw new BadRequestException(
-        'Solo puedes entregar los residuos de la solicitud de referencia.',
-      );
-    }
-    const unitIds = [
-      ...new Set(wastes.map((waste) => waste.measurementUnitId)),
-    ];
-    const valid = await this.prisma.parameter.count({
-      where: {
-        id: { in: unitIds },
-        organizationId,
-        active: true,
-        deletedAt: null,
-        parameterType: {
-          code: WASTE_REQUEST_CATALOG_CODES.measurementUnit,
-          deletedAt: null,
-        },
-      },
-    });
-    if (valid !== unitIds.length) {
-      throw new BadRequestException(
-        'Una o más unidades de medida no son válidas.',
-      );
-    }
-  }
-
-  private async notifyCommercial(
-    organizationId: string,
-    clientId: string,
-    input: {
-      referenceFolio: string;
-      kind: ClientDeliveryScheduledAlertDetails['kind'];
-      schedule: string;
-      pickupTime: string;
-      vehiclePlate: string;
-      driverName: string;
-      wastes: DeliveryWasteInput[];
-    },
-  ): Promise<void> {
-    try {
-      const [settings, organization, client] = await Promise.all([
-        this.prisma.wasteRequestNotificationSettings.findUnique({
-          where: { organizationId },
-          select: { commercialEmails: true },
-        }),
-        this.prisma.organization.findUnique({
-          where: { id: organizationId },
-          select: { name: true },
-        }),
-        this.prisma.client.findUnique({
-          where: { id: clientId },
-          select: { name: true },
-        }),
-      ]);
-      const recipients = settings?.commercialEmails ?? [];
-      if (recipients.length === 0) return;
-      const [wasteTypes, units] = await Promise.all([
-        this.prisma.tipoResiduo.findMany({
-          where: { id: { in: input.wastes.map((w) => w.wasteTypeId) } },
-          select: { id: true, name: true },
-        }),
-        this.prisma.parameter.findMany({
-          where: { id: { in: input.wastes.map((w) => w.measurementUnitId) } },
-          select: { id: true, name: true },
-        }),
-      ]);
-      const wasteNames = new Map(wasteTypes.map((w) => [w.id, w.name]));
-      const unitNames = new Map(units.map((u) => [u.id, u.name]));
-      await this.mailer.sendClientDeliveryScheduledAlert(recipients, {
-        clientName: client?.name ?? 'Cliente',
-        referenceFolio: input.referenceFolio,
-        kind: input.kind,
-        schedule: input.schedule,
-        pickupTime: input.pickupTime,
-        vehiclePlate: input.vehiclePlate,
-        driverName: input.driverName,
-        organizationName: organization?.name ?? '',
-        wastes: input.wastes.map((waste) => ({
-          wasteTypeName: wasteNames.get(waste.wasteTypeId) ?? '',
-          quantity: waste.quantity,
-          unitName: unitNames.get(waste.measurementUnitId) ?? null,
-        })),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `No se pudo notificar la entrega del cliente: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
-  }
-
-  private async requireClientId(
-    userId: string,
-    organizationId: string,
-  ): Promise<string> {
-    const account = await this.prisma.clientPortalAccount.findFirst({
-      where: { userId, organizationId, client: { deletedAt: null } },
-      select: { clientId: true },
-    });
-    if (!account) {
-      throw new ForbiddenException(
-        'No tienes acceso al portal de esta organización.',
-      );
-    }
-    return account.clientId;
+  private requireClientId(userId: string, organizationId: string) {
+    return this.eligibility.requireClientId(userId, organizationId);
   }
 }

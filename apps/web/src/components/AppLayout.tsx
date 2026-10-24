@@ -1,9 +1,14 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import type { DeliveryProposalPendingCount } from '@repo/shared';
 import { motion } from 'motion/react';
 import { pageFade } from '../lib/motion';
 import { NAV_GROUPS } from '../lib/nav-links';
 import { usePermissions } from '../lib/permissions';
+import { apiClient } from '../lib/api-client';
+import { STALE } from '../lib/query-config';
+import { deliveryProposalsPendingCountQueryKey } from '../lib/delivery-proposal-review';
 import { useApplyBranding } from '../lib/org-branding';
 import { authClient } from '../lib/auth-client';
 import { OrgSwitcher } from './OrgSwitcher';
@@ -45,12 +50,24 @@ export function AppLayout({
     const { data: activeOrganization } = authClient.useActiveOrganization();
     useApplyBranding();
 
+    const canSeeProposals = canAny('deliveryProposal');
+    const { data: pendingProposals } = useQuery({
+        queryKey: deliveryProposalsPendingCountQueryKey,
+        queryFn: () => apiClient.get<DeliveryProposalPendingCount>('/api/delivery-proposals/pending-count'),
+        enabled: canSeeProposals,
+        staleTime: STALE.transactional,
+        refetchOnWindowFocus: true,
+    });
+    const pendingProposalsCount = canSeeProposals ? (pendingProposals?.count ?? 0) : 0;
+
     const roles = (role ?? '').split(',').map((r) => r.trim());
     const isOrgAdmin = isSuperAdmin || roles.includes('admin');
 
     const visibleGroups = useMemo(() => NAV_GROUPS.map((group) => ({
         ...group,
-        items: group.items.filter((link) => {
+        items: group.items.map((link) => (
+            link.to === '/delivery-proposals' ? { ...link, badge: pendingProposalsCount } : link
+        )).filter((link) => {
             if (link.superadminOnly) return isSuperAdmin;
             if (link.adminOnly) return isOrgAdmin;
             if (link.resource) {
@@ -59,7 +76,7 @@ export function AppLayout({
             }
             return true;
         }),
-    })), [canAny, isSuperAdmin, isOrgAdmin]);
+    })), [canAny, isSuperAdmin, isOrgAdmin, pendingProposalsCount]);
 
     return (
         <SidebarProvider>

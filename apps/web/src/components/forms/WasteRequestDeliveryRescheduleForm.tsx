@@ -52,12 +52,14 @@ export function WasteRequestDeliveryRescheduleForm({
     wasteRequest.deliveryDate ? wasteRequest.deliveryDate.slice(0, 10) : null,
   );
   const [time, setTime] = useState<string | null>(
-    wasteRequest.deliveryTime ?? null,
+    wasteRequest.deliveryProposal?.trips[0]?.time ?? null,
   );
   const [vehicleId, setVehicleId] = useState(
     wasteRequest.deliveryPrincipalVehicleId ?? "",
   );
-  const [driverId, setDriverId] = useState(wasteRequest.deliveryDriverId ?? "");
+  const [driverId, setDriverId] = useState(
+    wasteRequest.deliveryProposal?.trips[0]?.driverId ?? "",
+  );
 
   const complete = !!date && !!time && !!vehicleId && !!driverId;
 

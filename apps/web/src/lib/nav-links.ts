@@ -28,6 +28,7 @@ import {
   Cog,
   Recycle,
   Container,
+  CalendarCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -66,6 +67,12 @@ export const NAV_GROUPS: NavGroup[] = [
         resource: "client",
       },
       { to: "/tariffs", label: "Tarifas", icon: Tag, resource: "tariff" },
+      {
+        to: "/delivery-proposals",
+        label: "Programaciones por aprobar",
+        icon: CalendarCheck,
+        resource: "deliveryProposal",
+      },
     ],
   },
   {

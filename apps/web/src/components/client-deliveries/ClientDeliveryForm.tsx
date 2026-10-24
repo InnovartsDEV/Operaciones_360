@@ -1,6 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createClientDeliverySchema, type ClientDeliveryReference } from '@repo/shared';
+import {
+    DELIVERY_PROPOSAL_SENT_MESSAGE,
+    createClientDeliverySchema,
+    type ClientDeliveryReference,
+} from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, type ApiError } from '@/lib/api-client';
@@ -64,7 +68,7 @@ export function ClientDeliveryForm({
     const save = useMutation({
         mutationFn: () => apiClient.post(deliveriesBasePath(organizationId), payload),
         onSuccess: async () => {
-            toast.success('Entrega programada.');
+            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
             await invalidateDeliveries(queryClient, organizationId);
             onDone();
         },
@@ -90,7 +94,7 @@ export function ClientDeliveryForm({
             <DialogHeader>
                 <DialogTitle>Programar entrega</DialogTitle>
                 <DialogDescription>
-                    Agenda una entrega adicional de residuos en planta, dentro de la vigencia de tu contrato.
+                    Propón una entrega adicional de residuos en planta, dentro de la vigencia de tu contrato. Bioger la revisará y confirmará.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -98,7 +102,7 @@ export function ClientDeliveryForm({
                     <Alert variant="destructive">
                         <AlertCircle />
                         <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo programar la entrega.'}
+                            {(save.error as ApiError).message ?? 'No se pudo enviar la entrega.'}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -158,7 +162,7 @@ export function ClientDeliveryForm({
                         Cancelar
                     </Button>
                     <Button type="submit" disabled={save.isPending || !isOnline}>
-                        {save.isPending ? 'Programando…' : 'Programar'}
+                        {save.isPending ? 'Enviando…' : 'Enviar a aprobación'}
                     </Button>
                 </div>
             </form>

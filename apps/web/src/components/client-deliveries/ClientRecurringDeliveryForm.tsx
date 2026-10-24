@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+    DELIVERY_PROPOSAL_SENT_MESSAGE,
     WEEKDAY_CODES,
     createClientRecurringDeliverySchema,
     type ClientDeliveryReference,
@@ -75,7 +76,7 @@ export function ClientRecurringDeliveryForm({
     const save = useMutation({
         mutationFn: () => apiClient.post(`${deliveriesBasePath(organizationId)}/recurring`, payload),
         onSuccess: async () => {
-            toast.success('Entregas recurrentes programadas.');
+            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
             await invalidateDeliveries(queryClient, organizationId);
             onDone();
         },
@@ -105,7 +106,7 @@ export function ClientRecurringDeliveryForm({
             <DialogHeader>
                 <DialogTitle>Programar entregas recurrentes</DialogTitle>
                 <DialogDescription>
-                    Define los días y la hora en que llevarás residuos a planta durante la vigencia de tu contrato.
+                    Propón los días y la hora en que llevarás residuos a planta durante la vigencia de tu contrato. Bioger la revisará y confirmará.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -113,7 +114,7 @@ export function ClientRecurringDeliveryForm({
                     <Alert variant="destructive">
                         <AlertCircle />
                         <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudieron programar las entregas.'}
+                            {(save.error as ApiError).message ?? 'No se pudieron enviar las entregas.'}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -210,7 +211,7 @@ export function ClientRecurringDeliveryForm({
                         Cancelar
                     </Button>
                     <Button type="submit" disabled={save.isPending || !isOnline}>
-                        {save.isPending ? 'Programando…' : 'Programar'}
+                        {save.isPending ? 'Enviando…' : 'Enviar a aprobación'}
                     </Button>
                 </div>
             </form>
