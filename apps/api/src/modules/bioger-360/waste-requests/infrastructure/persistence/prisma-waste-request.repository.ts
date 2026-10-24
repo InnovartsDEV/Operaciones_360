@@ -210,6 +210,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               channel: data.channel,
               status: data.status,
               statusReason: data.statusReason,
+              pendienteDeProgramacion: data.pendienteDeProgramacion,
               requesterDocumentTypeId: data.requesterDocumentTypeId,
               requesterDocumentNumber: normalizeDocumentNumber(
                 data.requesterDocumentNumber,
@@ -307,23 +308,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: true }
         : query.status === 'PROGRAMADA'
           ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: false }
-          : query.status === 'PENDIENTE_VALIDACION_CREACION'
-            ? {
-                status: 'BLOQUEADA' as const,
-                client: { siesaVerified: false },
-                carteraCheckFailed: { not: true },
-              }
-            : query.status === 'BLOQUEADA'
-              ? {
-                  status: 'BLOQUEADA' as const,
-                  OR: [
-                    { client: { siesaVerified: true } },
-                    { carteraCheckFailed: true },
-                  ],
-                }
-              : query.status
-                ? { status: query.status }
-                : {}),
+          : query.status
+            ? { status: query.status }
+            : {}),
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.search
         ? {
@@ -661,7 +648,11 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
       },
     });
-    if (data.status === 'RECHAZADA' || data.status === 'CERRADA') {
+    if (
+      data.status === 'RECHAZADA' ||
+      data.status === 'CERRADA' ||
+      data.status === 'PENDIENTE_COTIZACION'
+    ) {
       try {
         await DeliveryProposalStore.cancelPendingForRequest(
           client,

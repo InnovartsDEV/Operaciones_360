@@ -15,6 +15,8 @@ export type WasteRequestStatus =
     | 'PENDIENTE_COTIZACION'
     | 'COTIZADA'
     | 'PROGRAMADA'
+    | 'PENDIENTE_CREACION_SIESA'
+    | 'RECHAZADA_CLIENTE'
     | 'CERRADA'
     | 'RECHAZADA';
 

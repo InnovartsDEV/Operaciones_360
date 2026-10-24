@@ -11,6 +11,7 @@ const noopMailer: MailPort = {
   async sendResetPassword() {},
   async sendInvitationEmail() {},
   async sendWasteRequestClientValidationAlert() {},
+  async sendWasteRequestNewClientVerificationAlert() {},
   async sendWasteRequestCarteraRetainedAlert() {},
   async sendWasteRequestPendingSiesaValidationAlert() {},
   async sendClientPortalInvitation() {},

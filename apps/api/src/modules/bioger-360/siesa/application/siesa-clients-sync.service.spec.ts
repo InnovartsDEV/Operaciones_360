@@ -261,7 +261,7 @@ describe('SiesaClientsSyncService', () => {
     expect(where).toEqual(
       expect.objectContaining({
         organizationId: 'org-1',
-        status: 'BLOQUEADA',
+        status: 'PENDIENTE_CREACION_SIESA',
         clientId: { in: ['client-1'] },
       }),
     );

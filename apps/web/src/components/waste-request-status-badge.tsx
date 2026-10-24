@@ -49,7 +49,7 @@ export function WasteRequestStatusBadge({
     className?: string;
 }) {
     const display: WasteRequestDisplayStatus =
-        status === 'PENDIENTE_PROGRAMACION' || status === 'PENDIENTE_VALIDACION_CREACION'
+        status === 'PENDIENTE_PROGRAMACION'
             ? status
             : resolveWasteRequestDisplayStatus({
                   status,

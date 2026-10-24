@@ -18,6 +18,9 @@ export type WasteRequestClientValidationAlertDetails = {
   organizationName: string;
 };
 
+export type WasteRequestNewClientVerificationAlertDetails =
+  WasteRequestClientValidationAlertDetails & { requestsUrl: string };
+
 export type WasteRequestCarteraRetainedAlertDetails = {
   folio: string;
   requesterName: string;
@@ -222,6 +225,11 @@ export interface MailPort {
   sendWasteRequestClientValidationAlert(
     to: string[],
     details: WasteRequestClientValidationAlertDetails,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendWasteRequestNewClientVerificationAlert(
+    to: string[],
+    details: WasteRequestNewClientVerificationAlertDetails,
     context?: MailJobContext,
   ): Promise<void | MailSendResult>;
   sendWasteRequestCarteraRetainedAlert(

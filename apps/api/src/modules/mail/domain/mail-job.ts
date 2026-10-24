@@ -12,6 +12,7 @@ import type {
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
+  WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
 } from './ports/mail.port';
 
@@ -29,6 +30,11 @@ export type MailJobPayload =
       type: 'sendWasteRequestClientValidationAlert';
       to: string[];
       details: WasteRequestClientValidationAlertDetails;
+    }
+  | {
+      type: 'sendWasteRequestNewClientVerificationAlert';
+      to: string[];
+      details: WasteRequestNewClientVerificationAlertDetails;
     }
   | {
       type: 'sendWasteRequestCarteraRetainedAlert';

@@ -22,6 +22,7 @@ import type {
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
+  WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
 } from '../../domain/ports/mail.port';
 import { getMailSubject } from '../templates/mail-subject';
@@ -103,6 +104,17 @@ export class MailQueueAdapter implements MailPort {
   ) {
     return this.enqueue(
       { type: 'sendWasteRequestClientValidationAlert', to, details },
+      context,
+    );
+  }
+
+  sendWasteRequestNewClientVerificationAlert(
+    to: string[],
+    details: WasteRequestNewClientVerificationAlertDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendWasteRequestNewClientVerificationAlert', to, details },
       context,
     );
   }

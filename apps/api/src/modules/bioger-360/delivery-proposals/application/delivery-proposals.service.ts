@@ -84,7 +84,11 @@ export class DeliveryProposalsService {
   ): Promise<DeliveryProposalDetail> {
     const row = await this.store.requireRow(organizationId, id);
     const [dto] = await this.store.toDtos([row]);
-    return { ...dto, current: await this.currentOf(row) };
+    return {
+      ...dto,
+      current: await this.currentOf(row),
+      awaitingSiesa: row.wasteRequest.status === 'PENDIENTE_CREACION_SIESA',
+    };
   }
 
   async approve(

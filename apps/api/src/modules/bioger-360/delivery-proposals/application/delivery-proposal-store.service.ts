@@ -19,7 +19,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
 
 export const PROPOSAL_INCLUDE = {
-  wasteRequest: { select: { folio: true } },
+  wasteRequest: { select: { folio: true, status: true } },
   client: { select: { name: true } },
   trips: {
     orderBy: { position: 'asc' },
@@ -72,6 +72,12 @@ function isoDate(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
 }
 
+const CANCEL_REASON_BY_REQUEST_STATUS = {
+  RECHAZADA: 'Solicitud rechazada',
+  CERRADA: 'Solicitud cerrada',
+  PENDIENTE_COTIZACION: 'Solicitud devuelta a cotización',
+} as const;
+
 @Injectable()
 export class DeliveryProposalStore {
   constructor(
@@ -82,7 +88,7 @@ export class DeliveryProposalStore {
   static async cancelPendingForRequest(
     client: PrismaLike,
     wasteRequestId: string,
-    status: 'RECHAZADA' | 'CERRADA',
+    status: 'RECHAZADA' | 'CERRADA' | 'PENDIENTE_COTIZACION',
   ): Promise<number> {
     const where: Prisma.WasteRequestDeliveryProposalWhereInput =
       status === 'RECHAZADA'
@@ -93,7 +99,7 @@ export class DeliveryProposalStore {
       data: {
         status: 'CANCELADA',
         cancelledAt: new Date(),
-        cancelReason: `Solicitud ${status === 'RECHAZADA' ? 'rechazada' : 'cerrada'}`,
+        cancelReason: CANCEL_REASON_BY_REQUEST_STATUS[status],
       },
     });
     return result.count;

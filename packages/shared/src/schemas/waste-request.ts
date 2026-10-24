@@ -19,6 +19,8 @@ export const wasteRequestStatusSchema = z.enum([
     'PENDIENTE_COTIZACION',
     'COTIZADA',
     'PROGRAMADA',
+    'PENDIENTE_CREACION_SIESA',
+    'RECHAZADA_CLIENTE',
     'CERRADA',
     'RECHAZADA',
 ]);
@@ -29,13 +31,29 @@ export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
     WasteRequestStatus[]
 > = {
     PENDIENTE: ['BLOQUEADA', 'PENDIENTE_COTIZACION', 'CERRADA', 'RECHAZADA'],
-    BLOQUEADA: ['PENDIENTE', 'PENDIENTE_COTIZACION', 'CERRADA', 'RECHAZADA'],
-    PENDIENTE_COTIZACION: ['PENDIENTE', 'COTIZADA', 'CERRADA', 'RECHAZADA'],
+    BLOQUEADA: ['PENDIENTE_COTIZACION', 'PROGRAMADA', 'CERRADA', 'RECHAZADA'],
+    PENDIENTE_COTIZACION: ['COTIZADA', 'CERRADA', 'RECHAZADA'],
     COTIZADA: ['CERRADA', 'RECHAZADA'],
-    PROGRAMADA: ['CERRADA', 'RECHAZADA'],
+    PROGRAMADA: ['PENDIENTE_COTIZACION', 'CERRADA', 'RECHAZADA'],
+    PENDIENTE_CREACION_SIESA: ['CERRADA', 'RECHAZADA'],
+    RECHAZADA_CLIENTE: ['PENDIENTE_COTIZACION', 'RECHAZADA'],
     CERRADA: [],
-    RECHAZADA: ['PENDIENTE', 'PENDIENTE_COTIZACION'],
+    RECHAZADA: [],
 };
+
+export const WASTE_REQUEST_SYSTEM_ONLY_STATUSES: WasteRequestStatus[] = ['COTIZADA', 'PENDIENTE_CREACION_SIESA'];
+
+export const WASTE_REQUEST_CONDITIONAL_MANUAL_STATUSES: WasteRequestStatus[] = ['PROGRAMADA'];
+
+export function isManualWasteRequestStatusTarget(
+    from: WasteRequestStatus,
+    to: WasteRequestStatus,
+): boolean {
+    return (
+        (WASTE_REQUEST_STATUS_TRANSITIONS[from] ?? []).includes(to) &&
+        !WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to)
+    );
+}
 
 export function canChangeWasteRequestStatus(status: WasteRequestStatus): boolean {
     return (WASTE_REQUEST_STATUS_TRANSITIONS[status] ?? []).length > 0;
@@ -49,6 +67,8 @@ export const WASTE_REQUEST_STATUS_LABEL: Record<WasteRequestStatus, string> = {
     PENDIENTE_COTIZACION: 'Pendiente de cotizar',
     COTIZADA: 'Cotizada',
     PROGRAMADA: 'Programada',
+    PENDIENTE_CREACION_SIESA: 'Pendiente de creación en Siesa',
+    RECHAZADA_CLIENTE: 'Rechazada por el cliente',
     CERRADA: 'Cerrada',
     RECHAZADA: 'Rechazada',
 };
@@ -59,21 +79,21 @@ export const WASTE_REQUEST_STATUS_VARIANT: Record<WasteRequestStatus, WasteReque
     PENDIENTE_COTIZACION: 'secondary',
     COTIZADA: 'default',
     PROGRAMADA: 'default',
+    PENDIENTE_CREACION_SIESA: 'secondary',
+    RECHAZADA_CLIENTE: 'destructive',
     CERRADA: 'outline',
     RECHAZADA: 'destructive',
 };
 
-export type WasteRequestDisplayStatus =
-    | WasteRequestStatus
-    | 'PENDIENTE_PROGRAMACION'
-    | 'PENDIENTE_VALIDACION_CREACION';
+export type WasteRequestDisplayStatus = WasteRequestStatus | 'PENDIENTE_PROGRAMACION';
 
 export const WASTE_REQUEST_DISPLAY_STATUSES: WasteRequestDisplayStatus[] = [
     'PENDIENTE',
     'BLOQUEADA',
-    'PENDIENTE_VALIDACION_CREACION',
     'PENDIENTE_COTIZACION',
     'COTIZADA',
+    'RECHAZADA_CLIENTE',
+    'PENDIENTE_CREACION_SIESA',
     'PENDIENTE_PROGRAMACION',
     'PROGRAMADA',
     'CERRADA',
@@ -89,13 +109,6 @@ export function resolveWasteRequestDisplayStatus(wasteRequest: {
     if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
         return 'PENDIENTE_PROGRAMACION';
     }
-    if (
-        wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.clientSiesaVerified === false &&
-        !wasteRequest.carteraCheckFailed
-    ) {
-        return 'PENDIENTE_VALIDACION_CREACION';
-    }
     return wasteRequest.status;
 }
 
@@ -103,7 +116,6 @@ export const WASTE_REQUEST_DISPLAY_STATUS_LABEL: Record<WasteRequestDisplayStatu
     ...WASTE_REQUEST_STATUS_LABEL,
     PROGRAMADA: 'Programada',
     PENDIENTE_PROGRAMACION: 'Pendiente de programación',
-    PENDIENTE_VALIDACION_CREACION: 'Pendiente de validación y creación',
 };
 
 export type WasteRequestStatusTone =
@@ -120,7 +132,8 @@ export const WASTE_REQUEST_STATUS_TONE: Record<WasteRequestDisplayStatus, WasteR
     BLOQUEADA: 'red',
     RECHAZADA: 'rose',
     PENDIENTE: 'yellow',
-    PENDIENTE_VALIDACION_CREACION: 'amber',
+    PENDIENTE_CREACION_SIESA: 'amber',
+    RECHAZADA_CLIENTE: 'yellow',
     PENDIENTE_COTIZACION: 'amber',
     COTIZADA: 'sky',
     PENDIENTE_PROGRAMACION: 'orange',

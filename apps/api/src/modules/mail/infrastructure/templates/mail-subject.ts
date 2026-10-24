@@ -28,6 +28,8 @@ export function getMailSubject(job: MailJobPayload): string {
       return 'Invitación a organización';
     case 'sendWasteRequestClientValidationAlert':
       return `Cliente nuevo pendiente de validación — ${job.details.folio}`;
+    case 'sendWasteRequestNewClientVerificationAlert':
+      return `Cliente nuevo por verificar — ${job.details.folio}`;
     case 'sendWasteRequestCarteraRetainedAlert':
       return `Solicitud retenida por cartera — ${job.details.folio}`;
     case 'sendWasteRequestPendingSiesaValidationAlert':

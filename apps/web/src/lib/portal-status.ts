@@ -53,25 +53,13 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
         };
     }
 
-    if (
-        wasteRequest.status === 'BLOQUEADA' &&
-        !wasteRequest.clientSiesaVerified &&
-        wasteRequest.quoteRespondedAt
-    ) {
-        return {
-            icon: Clock,
-            heading: 'Estamos creando tu cuenta',
-            description:
-                'Recibimos tu autorización. Estamos registrando tus datos para agendar el servicio.',
-            tone: 'neutral',
-        };
-    }
-
     if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
         return {
             icon: Clock,
             heading: 'Estamos programando tu recolección',
-            description: 'Aceptaste la cotización. Pronto te confirmaremos la fecha y hora del servicio.',
+            description: wasteRequest.quoteRespondedAt
+                ? 'Aceptaste la cotización. Pronto te confirmaremos la fecha y hora del servicio.'
+                : 'Tu solicitud está lista para programar. Pronto te confirmaremos la fecha y hora del servicio.',
             tone: 'primary',
         };
     }
@@ -86,7 +74,9 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
         BLOQUEADA: {
             icon: AlertTriangle,
             heading: 'Solicitud en revisión',
-            description: 'Hay un tema de cartera pendiente con tu cuenta. Nuestro equipo te contactará.',
+            description: wasteRequest.clientSiesaVerified
+                ? 'Hay un tema de cartera pendiente con tu cuenta. Nuestro equipo te contactará.'
+                : 'Nuestro equipo comercial está revisando tus datos y documentos.',
             tone: 'amber',
         },
         PENDIENTE_COTIZACION: {
@@ -106,6 +96,19 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
             heading: 'Recolección programada',
             description: 'Tu solicitud fue aceptada y está lista para ejecutarse.',
             tone: 'primary',
+        },
+        PENDIENTE_CREACION_SIESA: {
+            icon: Clock,
+            heading: 'Estamos creando tu cuenta',
+            description:
+                'Recibimos tu autorización. Estamos registrando tus datos en nuestro sistema para agendar el servicio.',
+            tone: 'neutral',
+        },
+        RECHAZADA_CLIENTE: {
+            icon: XCircle,
+            heading: 'Rechazaste la cotización',
+            description: 'Bioger está revisando tu respuesta y te contactará.',
+            tone: 'amber',
         },
         CERRADA: {
             icon: CheckCircle2,

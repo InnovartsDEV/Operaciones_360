@@ -18,6 +18,7 @@ import {
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
+  WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
 } from '../../domain/ports/mail.port';
 import {
@@ -264,12 +265,12 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       to,
       details,
     });
-    const bodyHtml = `<p>La solicitud <strong>${escapeHtml(details.folio)}</strong> de <strong>${escapeHtml(details.organizationName)}</strong> quedó bloqueada porque el solicitante no está registrado como cliente.</p>
+    const bodyHtml = `<p>La solicitud <strong>${escapeHtml(details.folio)}</strong> de <strong>${escapeHtml(details.organizationName)}</strong> quedó pendiente de creación en SIESA: el cliente nuevo aceptó la cotización.</p>
        <ul>
          <li>Solicitante: ${escapeHtml(details.requesterName)}</li>
          <li>Documento: ${escapeHtml(details.requesterDocumentNumber)}</li>
        </ul>
-       <p>Valida al cliente y créalo en SIESA. Cuando aparezca, revalida la solicitud desde el tablero de solicitudes para continuar el flujo.</p>`;
+       <p>Valida al cliente y créalo en SIESA. Cuando la sincronización de clientes lo encuentre, la solicitud pasará a pendiente de programación.</p>`;
     return this.send(
       to,
       title,
@@ -282,11 +283,51 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       renderEmailText({
         title,
         lines: [
-          `La solicitud ${details.folio} de ${details.organizationName} quedó bloqueada porque el solicitante no está registrado como cliente.`,
+          `La solicitud ${details.folio} de ${details.organizationName} quedó pendiente de creación en SIESA: el cliente nuevo aceptó la cotización.`,
           `Solicitante: ${details.requesterName}`,
           `Documento: ${details.requesterDocumentNumber}`,
-          'Valida al cliente y créalo en SIESA. Cuando aparezca, revalida la solicitud desde el tablero de solicitudes para continuar el flujo.',
+          'Valida al cliente y créalo en SIESA. Cuando la sincronización de clientes lo encuentre, la solicitud pasará a pendiente de programación.',
         ],
+      }),
+    );
+  }
+
+  async sendWasteRequestNewClientVerificationAlert(
+    to: string[],
+    details: WasteRequestNewClientVerificationAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendWasteRequestNewClientVerificationAlert',
+      to,
+      details,
+    });
+    const bodyHtml = `<p>Un cliente nuevo creó la solicitud <strong>${escapeHtml(details.folio)}</strong> en <strong>${escapeHtml(details.organizationName)}</strong>. Quedó bloqueada hasta que un comercial la verifique.</p>
+       <ul>
+         <li>Solicitante: ${escapeHtml(details.requesterName)}</li>
+         <li>Documento: ${escapeHtml(details.requesterDocumentNumber)}</li>
+       </ul>
+       <p>Revisa los datos y documentos y, si todo está en orden, muévela a pendiente de cotización.</p>`;
+    const cta = { label: 'Ver solicitudes', url: details.requestsUrl };
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'amber',
+        logoUrl: this.logoUrl,
+        cta,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `Un cliente nuevo creó la solicitud ${details.folio} en ${details.organizationName}. Quedó bloqueada hasta que un comercial la verifique.`,
+          `Solicitante: ${details.requesterName}`,
+          `Documento: ${details.requesterDocumentNumber}`,
+          'Revisa los datos y documentos y, si todo está en orden, muévela a pendiente de cotización.',
+        ],
+        cta,
       }),
     );
   }

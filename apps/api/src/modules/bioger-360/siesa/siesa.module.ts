@@ -5,6 +5,7 @@ import { SiesaController } from './infrastructure/http/siesa.controller';
 import { SiesaCoreModule } from './siesa-core.module';
 import { CarteraCacheModule } from './cartera-cache.module';
 import { SiesaClientsSyncService } from './application/siesa-clients-sync.service';
+import { SiesaClientsSyncScheduler } from './application/siesa-clients-sync.scheduler';
 import { SiesaSyncHealthService } from './application/siesa-sync-health.service';
 import { SiesaAccountStatementService } from './application/siesa-account-statement.service';
 
@@ -18,6 +19,7 @@ import { SiesaAccountStatementService } from './application/siesa-account-statem
   controllers: [SiesaController],
   providers: [
     SiesaClientsSyncService,
+    SiesaClientsSyncScheduler,
     SiesaSyncHealthService,
     SiesaAccountStatementService,
   ],

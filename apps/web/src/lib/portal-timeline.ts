@@ -55,7 +55,7 @@ function latestQuoteDate(documents: WasteRequestDocument[] | undefined): string 
 }
 
 function isPendingAccountCreation(wasteRequest: WasteRequest): boolean {
-    return wasteRequest.status === 'BLOQUEADA' && !wasteRequest.clientSiesaVerified && !!wasteRequest.quoteRespondedAt;
+    return wasteRequest.status === 'PENDIENTE_CREACION_SIESA';
 }
 
 export function buildPortalTimeline(
@@ -69,7 +69,11 @@ export function buildPortalTimeline(
     const scheduled = scheduledLabel(wasteRequest);
     const quoteDate = latestQuoteDate(documents);
     const accepted =
-        (!!wasteRequest.quoteRespondedAt && status !== 'RECHAZADA') || status === 'PROGRAMADA' || closed;
+        (!!wasteRequest.quoteRespondedAt && status !== 'RECHAZADA' && status !== 'RECHAZADA_CLIENTE') ||
+        status === 'PROGRAMADA' ||
+        closed;
+    const withoutQuote =
+        !wasteRequest.quoteRespondedAt && !quoteDate && (status === 'PROGRAMADA' || closed);
     const isScheduled =
         (status === 'PROGRAMADA' && !wasteRequest.pendienteDeProgramacion && !!wasteRequest.scheduledPickupDate) ||
         closed;
@@ -168,6 +172,14 @@ export function buildPortalTimeline(
         },
     ];
 
+    if (withoutQuote) {
+        drafts.splice(
+            0,
+            drafts.length,
+            ...drafts.filter((draft) => draft.key !== 'cotizada' && draft.key !== 'aceptada'),
+        );
+    }
+
     let lastReached = 0;
     drafts.forEach((draft, index) => {
         if (draft.reached) lastReached = index;
@@ -208,6 +220,27 @@ export function buildPortalTimeline(
             description: `${transport ? 'La recolección' : 'La entrega en planta'} estaba programada para ${scheduled ?? 'una fecha que ya pasó'} y aún no se ha realizado.`,
             date: scheduled,
             state: 'error',
+        };
+        return steps;
+    }
+
+    if (status === 'RECHAZADA_CLIENTE') {
+        const presentation = statusPresentation(wasteRequest);
+        steps[current] = {
+            ...step,
+            title: 'Cotización rechazada',
+            description: `${presentation.heading}. ${presentation.description}`,
+            date: formatTimestamp(wasteRequest.statusChangedAt),
+            state: 'warning',
+        };
+        return steps;
+    }
+
+    if (status === 'PENDIENTE_CREACION_SIESA') {
+        const presentation = statusPresentation(wasteRequest);
+        steps[current] = {
+            ...step,
+            description: `${presentation.heading}. ${presentation.description}`,
         };
         return steps;
     }

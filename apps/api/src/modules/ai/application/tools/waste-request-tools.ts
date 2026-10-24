@@ -16,6 +16,8 @@ const WASTE_REQUEST_STATUSES = [
   'PENDIENTE_COTIZACION',
   'COTIZADA',
   'PROGRAMADA',
+  'PENDIENTE_CREACION_SIESA',
+  'RECHAZADA_CLIENTE',
   'CERRADA',
   'RECHAZADA',
 ];
@@ -495,7 +497,7 @@ export class WasteRequestTools implements AiToolCollection {
     {
       name: 'cambiar_estado_solicitud',
       description:
-        'Cambia el estado de una solicitud de residuos. Requiere el permiso wasteRequest:update. Solo se permiten transiciones válidas: PENDIENTE→(BLOQUEADA, PENDIENTE_COTIZACION, CERRADA), BLOQUEADA→(PENDIENTE, CERRADA), PENDIENTE_COTIZACION→(PENDIENTE, COTIZADA, CERRADA), COTIZADA→CERRADA, PROGRAMADA→CERRADA, CERRADA→PENDIENTE_COTIZACION. COTIZADA y PROGRAMADA no son destinos manuales. El motivo es obligatorio al salir de BLOQUEADA, al reabrir una rechazada y al cerrar manualmente.',
+        'Cambia el estado de una solicitud de residuos. Requiere el permiso wasteRequest:update. Transiciones válidas: PENDIENTE→(BLOQUEADA, PENDIENTE_COTIZACION, CERRADA, RECHAZADA), BLOQUEADA→(PENDIENTE_COTIZACION, PROGRAMADA solo con cliente verificado en Siesa, CERRADA, RECHAZADA), PENDIENTE_COTIZACION→(CERRADA, RECHAZADA), COTIZADA→(CERRADA, RECHAZADA), PROGRAMADA→(PENDIENTE_COTIZACION solo sin servicio programado, CERRADA, RECHAZADA), PENDIENTE_CREACION_SIESA→(CERRADA, RECHAZADA), RECHAZADA_CLIENTE→(PENDIENTE_COTIZACION para renegociar, RECHAZADA). CERRADA y RECHAZADA son finales. COTIZADA y PENDIENTE_CREACION_SIESA no son destinos manuales. El motivo es obligatorio en todo cambio salvo PENDIENTE→PENDIENTE_COTIZACION.',
       parameters: {
         type: 'object',
         properties: {
@@ -531,7 +533,7 @@ export class WasteRequestTools implements AiToolCollection {
     {
       name: 'revalidar_cliente_solicitud',
       description:
-        'Vuelve a consultar en Siesa el estado del cliente de una solicitud bloqueada pendiente de validación y actualiza su estado según el resultado. Requiere el permiso wasteRequest:validateClient. Solo aplica a solicitudes BLOQUEADA sin cliente asociado.',
+        'Vuelve a consultar en Siesa el cliente de una solicitud PENDIENTE_CREACION_SIESA: si ya está creado y al día pasa a pendiente de programación; con mora pasa a BLOQUEADA. Requiere el permiso wasteRequest:validateClient.',
       parameters: {
         type: 'object',
         properties: {
@@ -554,7 +556,7 @@ export class WasteRequestTools implements AiToolCollection {
     {
       name: 'decidir_cartera_solicitud',
       description:
-        'Aprueba o rechaza una solicitud bloqueada por cartera pendiente. Requiere el permiso wasteRequest:decideCartera. APROBAR la pasa a PENDIENTE; RECHAZAR la cierra como rechazada. El motivo es obligatorio. Confirma la decisión con el usuario antes de ejecutarla.',
+        'Aprueba o rechaza una solicitud bloqueada por cartera pendiente. Requiere el permiso wasteRequest:decideCartera. APROBAR la pasa a PENDIENTE_COTIZACION; RECHAZAR la cierra como rechazada. El motivo es obligatorio. Confirma la decisión con el usuario antes de ejecutarla.',
       parameters: {
         type: 'object',
         properties: {

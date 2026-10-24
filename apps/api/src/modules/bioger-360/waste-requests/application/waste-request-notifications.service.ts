@@ -78,6 +78,33 @@ export class WasteRequestNotificationsService {
     );
   }
 
+  async notifyNewClientToVerify(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ): Promise<void> {
+    const recipients = await this.recipientsFor(organizationId);
+    if (recipients.length === 0) {
+      this.logger.warn(
+        `Solicitud ${wasteRequest.folio} de cliente nuevo por verificar, pero no hay correos de comercial/contabilidad configurados para la organización ${organizationId}.`,
+      );
+      return;
+    }
+    const organization = await this.organizationName(organizationId);
+    const webUrl =
+      this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+    await this.mailer.sendWasteRequestNewClientVerificationAlert(
+      recipients,
+      {
+        folio: wasteRequest.folio,
+        requesterName: wasteRequest.requesterName,
+        requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
+        organizationName: organization,
+        requestsUrl: `${webUrl}/waste-requests`,
+      },
+      { organizationId, clientId: wasteRequest.clientId },
+    );
+  }
+
   async notifyCarteraRetained(
     organizationId: string,
     wasteRequest: WasteRequest,

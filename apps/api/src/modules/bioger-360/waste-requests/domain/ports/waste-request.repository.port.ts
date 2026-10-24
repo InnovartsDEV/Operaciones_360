@@ -47,6 +47,7 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   statusReason: string | null;
+  pendienteDeProgramacion: boolean;
   clientId: string;
   tariffValue: number | null;
   tripsCount: number | null;

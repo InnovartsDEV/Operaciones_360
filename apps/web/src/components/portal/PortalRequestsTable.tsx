@@ -32,9 +32,7 @@ import { PortalRequestDocumentsDialog } from './PortalRequestDocumentsDialog';
 
 type PortalStatusFilter = WasteRequestDisplayStatus | 'TODAS';
 
-const PORTAL_FILTER_STATUSES = WASTE_REQUEST_DISPLAY_STATUSES.filter(
-    (status) => status !== 'PENDIENTE_VALIDACION_CREACION',
-);
+const PORTAL_FILTER_STATUSES = WASTE_REQUEST_DISPLAY_STATUSES;
 
 const CONTRACT_TYPE_LABEL: Record<WasteRequestContractType, string> = {
     PUBLIC: 'Público',

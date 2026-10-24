@@ -73,15 +73,10 @@ export class SiesaClientsSyncService {
     }
     await this.siesaSyncHealth.recordSuccess();
     const clients: Client[] = [];
-    const newlyVerifiedIds: string[] = [];
     for (const payload of payloads) {
       try {
-        const { client, newlyVerified } = await this.upsertFromSiesa(
-          organizationId,
-          payload,
-        );
+        const { client } = await this.upsertFromSiesa(organizationId, payload);
         clients.push(client);
-        if (newlyVerified) newlyVerifiedIds.push(client.id);
       } catch (error) {
         this.logger.warn(
           `No se pudo sincronizar el cliente Siesa id=${payload.id} (${payload.cliente}): ${
@@ -92,7 +87,7 @@ export class SiesaClientsSyncService {
     }
     await this.revalidateBlockedNewClientRequests(
       organizationId,
-      newlyVerifiedIds,
+      clients.map((client) => client.id),
     );
     return clients;
   }
@@ -106,7 +101,7 @@ export class SiesaClientsSyncService {
     const blockedRequests = await this.prisma.wasteRequest.findMany({
       where: {
         organizationId,
-        status: 'BLOQUEADA',
+        status: 'PENDIENTE_CREACION_SIESA',
         clientId: { in: clientIds },
         deletedAt: null,
       },

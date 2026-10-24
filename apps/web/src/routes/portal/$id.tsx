@@ -1,397 +1,530 @@
-import { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-    DELIVERY_PROPOSAL_SENT_MESSAGE,
-    type ClientDeliveryConfirmation,
-    type ClientPortalWasteRequest,
-    type ClientRespondWasteRequest,
-    type AxleConfiguration,
-    type Parameter,
-    type QuoteAuthorizationDocuments,
-    type WasteRequest,
-    type WasteRequestDocument,
-} from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
-import { toast } from 'sonner';
-import { apiClient, ApiError } from '../../lib/api-client';
-import { portalCurrency } from '../../lib/portal';
-import { formatDateOnly } from '../../lib/date-only';
-import { useIsPortalDesktop } from '../../hooks/use-media-query';
-import { PortalDetailDesktop } from '../../components/portal/PortalDetailDesktop';
-import { PortalDetailMobile } from '../../components/portal/PortalDetailMobile';
-import type { LabeledRow } from '../../lib/portal-status';
-import { Alert, AlertDescription } from '../../components/ui/alert';
+  DELIVERY_PROPOSAL_SENT_MESSAGE,
+  type ClientDeliveryConfirmation,
+  type ClientPortalWasteRequest,
+  type ClientRespondWasteRequest,
+  type AxleConfiguration,
+  type Parameter,
+  type QuoteAuthorizationDocuments,
+  type WasteRequest,
+  type WasteRequestDocument,
+} from "@repo/shared";
+import { AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { apiClient, ApiError } from "../../lib/api-client";
+import { portalCurrency } from "../../lib/portal";
+import { formatDateOnly } from "../../lib/date-only";
+import { useIsPortalDesktop } from "../../hooks/use-media-query";
+import { PortalDetailDesktop } from "../../components/portal/PortalDetailDesktop";
+import { PortalDetailMobile } from "../../components/portal/PortalDetailMobile";
+import type { LabeledRow } from "../../lib/portal-status";
+import { Alert, AlertDescription } from "../../components/ui/alert";
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '../../components/ui/alert-dialog';
-import { Skeleton } from '../../components/ui/skeleton';
-import { PortalAcceptDeliveryDialog } from '../../components/portal/PortalAcceptDeliveryDialog';
-import { Button } from '../../components/ui/button';
-import { deliveryProposalStatusLabel } from '../../lib/delivery-proposal';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+import { Skeleton } from "../../components/ui/skeleton";
+import { PortalAcceptDeliveryDialog } from "../../components/portal/PortalAcceptDeliveryDialog";
+import { Button } from "../../components/ui/button";
+import { deliveryProposalStatusLabel } from "../../lib/delivery-proposal";
 
 type Catalogs = {
-    measurementUnit: Parameter[];
-    pickupFrequency: Parameter[];
-    vehicleType: Parameter[];
-    axleConfiguration?: AxleConfiguration[];
-    approvalDocument: Parameter[];
+  measurementUnit: Parameter[];
+  pickupFrequency: Parameter[];
+  vehicleType: Parameter[];
+  axleConfiguration?: AxleConfiguration[];
+  approvalDocument: Parameter[];
 };
 
-const PAYMENT_TERMS_LABEL: Record<WasteRequest['paymentTerms'], string> = {
-    CONTADO: 'Anticipado',
-    CREDITO: 'Crédito',
+const PAYMENT_TERMS_LABEL: Record<WasteRequest["paymentTerms"], string> = {
+  CONTADO: "Anticipado",
+  CREDITO: "Crédito",
 };
 
-export const Route = createFileRoute('/portal/$id')({
-    component: PortalDetailPage,
+export const Route = createFileRoute("/portal/$id")({
+  component: PortalDetailPage,
 });
 
 function PortalDetailPage() {
-    const { id } = Route.useParams();
-    const queryClient = useQueryClient();
-    const isDesktop = useIsPortalDesktop();
+  const { id } = Route.useParams();
+  const queryClient = useQueryClient();
+  const isDesktop = useIsPortalDesktop();
 
-    const requestQueryKey = ['client-portal-waste-request', id];
+  const requestQueryKey = ["client-portal-waste-request", id];
 
-    const { data: wasteRequest, error } = useQuery({
-        queryKey: requestQueryKey,
-        queryFn: () => apiClient.get<ClientPortalWasteRequest>(`/api/client-portal/waste-requests/${id}`),
-    });
+  const { data: wasteRequest, error } = useQuery({
+    queryKey: requestQueryKey,
+    queryFn: () =>
+      apiClient.get<ClientPortalWasteRequest>(
+        `/api/client-portal/waste-requests/${id}`,
+      ),
+  });
 
-    const { data: documents } = useQuery({
-        queryKey: ['client-portal-waste-request-documents', id],
-        queryFn: () =>
-            apiClient.get<WasteRequestDocument[]>(`/api/client-portal/waste-requests/${id}/documents`),
-        enabled: !!wasteRequest,
-    });
+  const { data: documents } = useQuery({
+    queryKey: ["client-portal-waste-request-documents", id],
+    queryFn: () =>
+      apiClient.get<WasteRequestDocument[]>(
+        `/api/client-portal/waste-requests/${id}/documents`,
+      ),
+    enabled: !!wasteRequest,
+  });
 
-    const { data: catalogs } = useQuery({
-        queryKey: ['client-portal-waste-request-catalogs', id],
-        queryFn: () => apiClient.get<Catalogs>(`/api/client-portal/waste-requests/${id}/catalogs`),
-        enabled: !!wasteRequest,
-    });
+  const { data: catalogs } = useQuery({
+    queryKey: ["client-portal-waste-request-catalogs", id],
+    queryFn: () =>
+      apiClient.get<Catalogs>(
+        `/api/client-portal/waste-requests/${id}/catalogs`,
+      ),
+    enabled: !!wasteRequest,
+  });
 
-    const awaitingQuoteResponse = wasteRequest?.status === 'COTIZADA' && !wasteRequest.quoteRespondedAt;
+  const awaitingQuoteResponse =
+    wasteRequest?.status === "COTIZADA" && !wasteRequest.quoteRespondedAt;
 
-    const { data: quoteDocuments, isError: quoteDocumentsFailed } = useQuery({
-        queryKey: ['client-portal-quote-documents', id],
-        queryFn: () =>
-            apiClient.get<QuoteAuthorizationDocuments>(
-                `/api/client-portal/waste-requests/${id}/quote-documents`,
-            ),
-        enabled: awaitingQuoteResponse,
-    });
+  const { data: quoteDocuments, isError: quoteDocumentsFailed } = useQuery({
+    queryKey: ["client-portal-quote-documents", id],
+    queryFn: () =>
+      apiClient.get<QuoteAuthorizationDocuments>(
+        `/api/client-portal/waste-requests/${id}/quote-documents`,
+      ),
+    enabled: awaitingQuoteResponse,
+  });
 
-    const [uploadingKind, setUploadingKind] = useState<string | null>(null);
-    const [confirmingAccept, setConfirmingAccept] = useState(false);
+  const [uploadingKind, setUploadingKind] = useState<string | null>(null);
+  const [confirmingAccept, setConfirmingAccept] = useState(false);
 
-    const uploadQuoteDocument = useMutation({
-        mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) => {
-            const formData = new FormData();
-            formData.append('documentKind', documentKind);
-            formData.append('file', file);
-            return apiClient.postForm<WasteRequestDocument>(
-                `/api/client-portal/waste-requests/${id}/documents`,
-                formData,
-            );
-        },
-        onMutate: ({ documentKind }) => setUploadingKind(documentKind),
-        onError: (err) => toast.error((err as ApiError).message ?? 'No se pudo cargar el documento.'),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['client-portal-quote-documents', id] });
-            await queryClient.invalidateQueries({
-                queryKey: ['client-portal-waste-request-documents', id],
-            });
-        },
-        onSettled: () => setUploadingKind(null),
-    });
+  const uploadQuoteDocument = useMutation({
+    mutationFn: ({
+      documentKind,
+      file,
+    }: {
+      documentKind: string;
+      file: File;
+    }) => {
+      const formData = new FormData();
+      formData.append("documentKind", documentKind);
+      formData.append("file", file);
+      return apiClient.postForm<WasteRequestDocument>(
+        `/api/client-portal/waste-requests/${id}/documents`,
+        formData,
+      );
+    },
+    onMutate: ({ documentKind }) => setUploadingKind(documentKind),
+    onError: (err) =>
+      toast.error(
+        (err as ApiError).message ?? "No se pudo cargar el documento.",
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["client-portal-quote-documents", id],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["client-portal-waste-request-documents", id],
+      });
+    },
+    onSettled: () => setUploadingKind(null),
+  });
 
-    const respond = useMutation({
-        mutationFn: (body: ClientRespondWasteRequest) =>
-            apiClient.post<WasteRequest>(`/api/client-portal/waste-requests/${id}/respond`, body),
-        onSuccess: async () => {
-            toast.success('Respuesta registrada.');
-            await queryClient.invalidateQueries({ queryKey: requestQueryKey });
-            await queryClient.invalidateQueries({ queryKey: ['client-portal-waste-requests'] });
-        },
-        onError: (err) => toast.error((err as ApiError).message ?? 'No se pudo registrar la respuesta.'),
-    });
+  const respond = useMutation({
+    mutationFn: (body: ClientRespondWasteRequest) =>
+      apiClient.post<WasteRequest>(
+        `/api/client-portal/waste-requests/${id}/respond`,
+        body,
+      ),
+    onSuccess: async () => {
+      toast.success("Respuesta registrada.");
+      await queryClient.invalidateQueries({ queryKey: requestQueryKey });
+      await queryClient.invalidateQueries({
+        queryKey: ["client-portal-waste-requests"],
+      });
+    },
+    onError: (err) =>
+      toast.error(
+        (err as ApiError).message ?? "No se pudo registrar la respuesta.",
+      ),
+  });
 
-    const [proposingDelivery, setProposingDelivery] = useState(false);
-    const proposeDelivery = useMutation({
-        mutationFn: (body: ClientDeliveryConfirmation) =>
-            apiClient.post(`/api/client-portal/waste-requests/${id}/delivery-proposal`, body),
-        onSuccess: async () => {
-            toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
-            setProposingDelivery(false);
-            await queryClient.invalidateQueries({ queryKey: requestQueryKey });
-        },
-        onError: (err) => toast.error((err as ApiError).message ?? 'No se pudo enviar la entrega.'),
-    });
+  const [proposingDelivery, setProposingDelivery] = useState(false);
+  const proposeDelivery = useMutation({
+    mutationFn: (body: ClientDeliveryConfirmation) =>
+      apiClient.post(
+        `/api/client-portal/waste-requests/${id}/delivery-proposal`,
+        body,
+      ),
+    onSuccess: async () => {
+      toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
+      setProposingDelivery(false);
+      await queryClient.invalidateQueries({ queryKey: requestQueryKey });
+    },
+    onError: (err) =>
+      toast.error((err as ApiError).message ?? "No se pudo enviar la entrega."),
+  });
 
-    if (error) {
-        return (
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-                <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudo cargar la solicitud.'}
-                    </AlertDescription>
-                </Alert>
-            </div>
-        );
-    }
-
-    if (!wasteRequest) {
-        return (
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-                <Skeleton className="h-24 w-full rounded-lg" />
-                <Skeleton className="h-16 w-full rounded-lg" />
-                <Skeleton className="h-40 w-full rounded-lg" />
-            </div>
-        );
-    }
-
-    const catalogName = (list: { id: string; name: string }[] | undefined, parameterId: string | null) =>
-        parameterId ? (list?.find((p) => p.id === parameterId)?.name ?? null) : null;
-
-    const keepFilled = (rows: { label: string; value: string | null }[]): LabeledRow[] =>
-        rows.filter((row): row is LabeledRow => !!row.value);
-
-    const itemRows: LabeledRow[] = wasteRequest.items.map((item) => ({
-        label: item.wasteType?.name ?? 'Residuo',
-        value: `${item.approximateQuantity} ${
-            catalogName(catalogs?.measurementUnit, item.measurementUnitId) ?? ''
-        }`.trim(),
-    }));
-
-    const deliveryProposal = wasteRequest.deliveryProposal ?? null;
-    const proposalTrip = deliveryProposal?.trips[0];
-    const principalVehicle = (wasteRequest.deliveryVehicles ?? []).find(
-        (vehicle) => vehicle.id === wasteRequest.deliveryPrincipalVehicleId,
-    );
-    const canProposeAgain =
-        !wasteRequest.requiresTransport &&
-        deliveryProposal?.status === 'RECHAZADA' &&
-        ((wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) ||
-            wasteRequest.status === 'BLOQUEADA');
-    const deliveryRows: LabeledRow[] = keepFilled([
-        {
-            label: 'Programación',
-            value: deliveryProposal
-                ? `${deliveryProposal.folio} · ${deliveryProposalStatusLabel(deliveryProposal)}`
-                : null,
-        },
-        {
-            label: 'Motivo',
-            value: deliveryProposal?.status === 'RECHAZADA' ? deliveryProposal.rejectionReason : null,
-        },
-        {
-            label: 'Fecha de entrega',
-            value: proposalTrip?.date
-                ? formatDateOnly(proposalTrip.date)
-                : wasteRequest.deliveryDate
-                  ? formatDateOnly(wasteRequest.deliveryDate)
-                  : null,
-        },
-        { label: 'Hora', value: proposalTrip?.time ?? null },
-        { label: 'Vehículo', value: proposalTrip?.vehiclePlate ?? principalVehicle?.plate ?? null },
-        { label: 'Conductor', value: proposalTrip?.driverName ?? null },
-        {
-            label: 'Vehículos elegidos',
-            value: (wasteRequest.deliveryVehicles ?? []).map((vehicle) => vehicle.plate).join(', ') || null,
-        },
-    ]);
-
-    const pickupRows: LabeledRow[] = !wasteRequest.requiresTransport
-        ? deliveryRows.length > 0
-            ? deliveryRows
-            : [{ label: 'Entrega', value: 'Se programará al aceptar la cotización.' }]
-        : [
-        {
-            label: 'Frecuencia',
-            value: catalogName(catalogs?.pickupFrequency, wasteRequest.pickupFrequencyId) ?? '—',
-        },
-        {
-            label: 'Ciudad',
-            value:
-                [wasteRequest.pickupCity, wasteRequest.pickupDepartment].filter(Boolean).join(', ') ||
-                '—',
-        },
-        { label: 'Dirección', value: wasteRequest.pickupAddress ?? '—' },
-        ...keepFilled([
-            {
-                label: 'Fecha de recolección',
-                value: wasteRequest.scheduledPickupDate
-                    ? formatDateOnly(wasteRequest.scheduledPickupDate)
-                    : null,
-            },
-            { label: 'Conductor', value: wasteRequest.scheduledDriverName },
-        ]),
-    ];
-
-    const quoteRows = keepFilled([
-        { label: 'Forma de pago', value: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms] },
-        { label: 'Vehículo', value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId) },
-        {
-            label: 'Configuración de ejes',
-            value:
-                catalogs?.axleConfiguration?.find((config) => config.id === wasteRequest.axleConfigurationId)
-                    ?.designacion ?? null,
-        },
-        { label: 'Viajes', value: wasteRequest.tripsCount !== null ? String(wasteRequest.tripsCount) : null },
-        ...wasteRequest.items.map((item) => ({
-            label: `Disposición · ${item.wasteType?.name ?? 'Residuo'}${
-                item.listTariffValue != null &&
-                item.tariffValue != null &&
-                item.listTariffValue !== item.tariffValue
-                    ? ' (precio negociado)'
-                    : ''
-            }`,
-            value: item.lineValue != null ? portalCurrency.format(item.lineValue) : null,
-        })),
-        {
-            label: 'Transporte',
-            value:
-                wasteRequest.transportValue != null
-                    ? portalCurrency.format(wasteRequest.transportValue)
-                    : null,
-        },
-        {
-            label: 'Total tarifa',
-            value:
-                wasteRequest.tariffValue !== null && wasteRequest.tariffValue !== wasteRequest.quotedValue
-                    ? portalCurrency.format(wasteRequest.tariffValue)
-                    : null,
-        },
-        {
-            label: 'Ajuste comercial',
-            value:
-                wasteRequest.tariffValue !== null &&
-                wasteRequest.quotedValue !== null &&
-                wasteRequest.tariffValue !== wasteRequest.quotedValue
-                    ? portalCurrency.format(
-                          Math.round((wasteRequest.quotedValue - wasteRequest.tariffValue) * 100) / 100,
-                      )
-                    : null,
-        },
-    ]);
-
-    const approvalDocuments = (catalogs?.approvalDocument ?? [])
-        .map((p) => ({
-            label: p.name,
-            url: typeof p.attributes?.url === 'string' ? (p.attributes.url as string) : null,
-        }))
-        .filter((d): d is { label: string; url: string } => !!d.url);
-
-    const missingDocumentNames = (quoteDocuments?.missingQuoteDocumentCodes ?? []).map(
-        (code) => quoteDocuments?.quoteDocumentCatalog.find((doc) => doc.code === code)?.name ?? code,
-    );
-    const acceptBlockedNotice = !awaitingQuoteResponse
-        ? null
-        : quoteDocumentsFailed
-          ? 'No se pudieron cargar los documentos requeridos. Recarga la página.'
-          : !quoteDocuments
-            ? 'Cargando documentos requeridos…'
-            : missingDocumentNames.length > 0
-              ? `Carga los documentos requeridos para autorizar: ${missingDocumentNames.join(', ')}.`
-              : null;
-
-    const viewProps = {
-        wasteRequest,
-        collectionEvidence: wasteRequest.collectionEvidence,
-        weighing: wasteRequest.weighing,
-        documents,
-        approvalDocuments,
-        itemRows,
-        pickupRows,
-        quoteRows,
-        quoteDocuments: awaitingQuoteResponse ? quoteDocuments : undefined,
-        uploadingQuoteDocumentKind: uploadingKind,
-        onUploadQuoteDocument: (documentKind: string, file: File) =>
-            uploadQuoteDocument.mutate({ documentKind, file }),
-        acceptBlockedNotice,
-        responding: respond.isPending,
-        onAccept: () => setConfirmingAccept(true),
-        onReject: (reason: string) => respond.mutate({ decision: 'RECHAZADA_CLIENTE', reason }),
-    };
-
+  if (error) {
     return (
-        <>
-            {canProposeAgain && (
-                <Alert variant="destructive" className="mx-auto mb-4 w-full">
-                    <AlertCircle />
-                    <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                        <span>
-                            Bioger no aprobó la entrega: {deliveryProposal?.rejectionReason ?? 'sin motivo indicado'}.
-                        </span>
-                        <Button size="sm" variant="outline" onClick={() => setProposingDelivery(true)}>
-                            Proponer entrega
-                        </Button>
-                    </AlertDescription>
-                </Alert>
-            )}
-            {isDesktop ? <PortalDetailDesktop {...viewProps} /> : <PortalDetailMobile {...viewProps} />}
-            {canProposeAgain && (
-                <PortalAcceptDeliveryDialog
-                    key={proposingDelivery ? 'propose-open' : 'propose-closed'}
-                    mode="propose"
-                    open={proposingDelivery}
-                    onOpenChange={setProposingDelivery}
-                    wasteRequest={wasteRequest}
-                    submitting={proposeDelivery.isPending}
-                    onConfirm={(delivery) => proposeDelivery.mutate(delivery)}
-                />
-            )}
-            {!wasteRequest.requiresTransport && (
-                <PortalAcceptDeliveryDialog
-                    key={confirmingAccept ? 'open' : 'closed'}
-                    open={confirmingAccept}
-                    onOpenChange={setConfirmingAccept}
-                    wasteRequest={wasteRequest}
-                    submitting={respond.isPending}
-                    onConfirm={(delivery) =>
-                        respond.mutate(
-                            { decision: 'ACEPTADA_CLIENTE', delivery },
-                            { onSuccess: () => setConfirmingAccept(false) },
-                        )
-                    }
-                />
-            )}
-            <AlertDialog
-                open={confirmingAccept && wasteRequest.requiresTransport}
-                onOpenChange={setConfirmingAccept}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>¿Aceptar la cotización?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Vas a aceptar la cotización de la solicitud {wasteRequest.folio}
-                            {wasteRequest.quotedValue !== null
-                                ? ` por ${portalCurrency.format(wasteRequest.quotedValue)}`
-                                : ''}
-                            . Una vez aceptada no podrás cambiar tu respuesta.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={respond.isPending}>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={respond.isPending || acceptBlockedNotice !== null}
-                            onClick={() => respond.mutate({ decision: 'ACEPTADA_CLIENTE' })}
-                        >
-                            Sí, aceptar cotización
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </>
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertDescription>
+            {(error as ApiError).message ?? "No se pudo cargar la solicitud."}
+          </AlertDescription>
+        </Alert>
+      </div>
     );
+  }
+
+  if (!wasteRequest) {
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+        <Skeleton className="h-24 w-full rounded-lg" />
+        <Skeleton className="h-16 w-full rounded-lg" />
+        <Skeleton className="h-40 w-full rounded-lg" />
+      </div>
+    );
+  }
+
+  const catalogName = (
+    list: { id: string; name: string }[] | undefined,
+    parameterId: string | null,
+  ) =>
+    parameterId
+      ? (list?.find((p) => p.id === parameterId)?.name ?? null)
+      : null;
+
+  const keepFilled = (
+    rows: { label: string; value: string | null }[],
+  ): LabeledRow[] => rows.filter((row): row is LabeledRow => !!row.value);
+
+  const itemRows: LabeledRow[] = wasteRequest.items.map((item) => ({
+    label: item.wasteType?.name ?? "Residuo",
+    value: `${item.approximateQuantity} ${
+      catalogName(catalogs?.measurementUnit, item.measurementUnitId) ?? ""
+    }`.trim(),
+  }));
+
+  const deliveryProposal = wasteRequest.deliveryProposal ?? null;
+  const proposalTrip = deliveryProposal?.trips[0];
+  const principalVehicle = (wasteRequest.deliveryVehicles ?? []).find(
+    (vehicle) => vehicle.id === wasteRequest.deliveryPrincipalVehicleId,
+  );
+  const awaitingDelivery =
+    !wasteRequest.requiresTransport &&
+    ((wasteRequest.status === "PROGRAMADA" &&
+      wasteRequest.pendienteDeProgramacion) ||
+      wasteRequest.status === "PENDIENTE_CREACION_SIESA");
+  const canProposeAgain =
+    awaitingDelivery && deliveryProposal?.status === "RECHAZADA";
+  const canProposeFirst =
+    awaitingDelivery &&
+    (!deliveryProposal || deliveryProposal.status === "CANCELADA");
+  const proposalInReview =
+    awaitingDelivery && deliveryProposal?.status === "PENDIENTE";
+  const proposalInReviewWhen = [
+    proposalTrip?.proposedDate
+      ? formatDateOnly(proposalTrip.proposedDate)
+      : null,
+    proposalTrip?.proposedTime ? `a las ${proposalTrip.proposedTime}` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const deliveryRows: LabeledRow[] = keepFilled([
+    {
+      label: "Programación",
+      value: deliveryProposal
+        ? `${deliveryProposal.folio} · ${deliveryProposalStatusLabel(deliveryProposal)}`
+        : null,
+    },
+    {
+      label: "Motivo",
+      value:
+        deliveryProposal?.status === "RECHAZADA"
+          ? deliveryProposal.rejectionReason
+          : null,
+    },
+    {
+      label: "Fecha de entrega",
+      value: proposalTrip?.date
+        ? formatDateOnly(proposalTrip.date)
+        : wasteRequest.deliveryDate
+          ? formatDateOnly(wasteRequest.deliveryDate)
+          : null,
+    },
+    { label: "Hora", value: proposalTrip?.time ?? null },
+    {
+      label: "Vehículo",
+      value: proposalTrip?.vehiclePlate ?? principalVehicle?.plate ?? null,
+    },
+    { label: "Conductor", value: proposalTrip?.driverName ?? null },
+    {
+      label: "Vehículos elegidos",
+      value:
+        (wasteRequest.deliveryVehicles ?? [])
+          .map((vehicle) => vehicle.plate)
+          .join(", ") || null,
+    },
+  ]);
+
+  const pickupRows: LabeledRow[] = !wasteRequest.requiresTransport
+    ? deliveryRows.length > 0
+      ? deliveryRows
+      : [{ label: "Entrega", value: "Se programará al aceptar la cotización." }]
+    : [
+        {
+          label: "Frecuencia",
+          value:
+            catalogName(
+              catalogs?.pickupFrequency,
+              wasteRequest.pickupFrequencyId,
+            ) ?? "—",
+        },
+        {
+          label: "Ciudad",
+          value:
+            [wasteRequest.pickupCity, wasteRequest.pickupDepartment]
+              .filter(Boolean)
+              .join(", ") || "—",
+        },
+        { label: "Dirección", value: wasteRequest.pickupAddress ?? "—" },
+        ...keepFilled([
+          {
+            label: "Fecha de recolección",
+            value: wasteRequest.scheduledPickupDate
+              ? formatDateOnly(wasteRequest.scheduledPickupDate)
+              : null,
+          },
+          { label: "Conductor", value: wasteRequest.scheduledDriverName },
+        ]),
+      ];
+
+  const quoteRows = keepFilled([
+    {
+      label: "Forma de pago",
+      value: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms],
+    },
+    {
+      label: "Vehículo",
+      value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId),
+    },
+    {
+      label: "Configuración de ejes",
+      value:
+        catalogs?.axleConfiguration?.find(
+          (config) => config.id === wasteRequest.axleConfigurationId,
+        )?.designacion ?? null,
+    },
+    {
+      label: "Viajes",
+      value:
+        wasteRequest.tripsCount !== null
+          ? String(wasteRequest.tripsCount)
+          : null,
+    },
+    ...wasteRequest.items.map((item) => ({
+      label: `Disposición · ${item.wasteType?.name ?? "Residuo"}${
+        item.listTariffValue != null &&
+        item.tariffValue != null &&
+        item.listTariffValue !== item.tariffValue
+          ? " (precio negociado)"
+          : ""
+      }`,
+      value:
+        item.lineValue != null ? portalCurrency.format(item.lineValue) : null,
+    })),
+    {
+      label: "Transporte",
+      value:
+        wasteRequest.transportValue != null
+          ? portalCurrency.format(wasteRequest.transportValue)
+          : null,
+    },
+    {
+      label: "Total tarifa",
+      value:
+        wasteRequest.tariffValue !== null &&
+        wasteRequest.tariffValue !== wasteRequest.quotedValue
+          ? portalCurrency.format(wasteRequest.tariffValue)
+          : null,
+    },
+    {
+      label: "Ajuste comercial",
+      value:
+        wasteRequest.tariffValue !== null &&
+        wasteRequest.quotedValue !== null &&
+        wasteRequest.tariffValue !== wasteRequest.quotedValue
+          ? portalCurrency.format(
+              Math.round(
+                (wasteRequest.quotedValue - wasteRequest.tariffValue) * 100,
+              ) / 100,
+            )
+          : null,
+    },
+  ]);
+
+  const approvalDocuments = (catalogs?.approvalDocument ?? [])
+    .map((p) => ({
+      label: p.name,
+      url:
+        typeof p.attributes?.url === "string"
+          ? (p.attributes.url as string)
+          : null,
+    }))
+    .filter((d): d is { label: string; url: string } => !!d.url);
+
+  const missingDocumentNames = (
+    quoteDocuments?.missingQuoteDocumentCodes ?? []
+  ).map(
+    (code) =>
+      quoteDocuments?.quoteDocumentCatalog.find((doc) => doc.code === code)
+        ?.name ?? code,
+  );
+  const acceptBlockedNotice = !awaitingQuoteResponse
+    ? null
+    : quoteDocumentsFailed
+      ? "No se pudieron cargar los documentos requeridos. Recarga la página."
+      : !quoteDocuments
+        ? "Cargando documentos requeridos…"
+        : missingDocumentNames.length > 0
+          ? `Carga los documentos requeridos para autorizar: ${missingDocumentNames.join(", ")}.`
+          : null;
+
+  const viewProps = {
+    wasteRequest,
+    collectionEvidence: wasteRequest.collectionEvidence,
+    weighing: wasteRequest.weighing,
+    documents,
+    approvalDocuments,
+    itemRows,
+    pickupRows,
+    quoteRows,
+    quoteDocuments: awaitingQuoteResponse ? quoteDocuments : undefined,
+    uploadingQuoteDocumentKind: uploadingKind,
+    onUploadQuoteDocument: (documentKind: string, file: File) =>
+      uploadQuoteDocument.mutate({ documentKind, file }),
+    acceptBlockedNotice,
+    responding: respond.isPending,
+    onAccept: () => setConfirmingAccept(true),
+    onReject: (reason: string) =>
+      respond.mutate({ decision: "RECHAZADA_CLIENTE", reason }),
+  };
+
+  return (
+    <>
+      {canProposeAgain && (
+        <Alert variant="destructive" className="mx-auto mb-4 w-full">
+          <AlertCircle />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              Bioger no aprobó la entrega:{" "}
+              {deliveryProposal?.rejectionReason ?? "sin motivo indicado"}.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setProposingDelivery(true)}
+            >
+              Proponer entrega
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {canProposeFirst && (
+        <Alert className="mx-auto mb-4 w-full">
+          <AlertCircle />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              Indícanos la fecha, el vehículo y el conductor de tu entrega en
+              planta.
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setProposingDelivery(true)}
+            >
+              Proponer entrega
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {proposalInReview && (
+        <Alert className="mx-auto mb-4 w-full">
+          <AlertCircle />
+          <AlertDescription>
+            Enviaste tu propuesta de entrega {deliveryProposal?.folio}
+            {proposalInReviewWhen ? ` para el ${proposalInReviewWhen}` : ""}.
+            Bioger la está revisando.
+            {wasteRequest.status === "PENDIENTE_CREACION_SIESA" &&
+              " La aprobaremos cuando terminemos de crear tu cuenta."}
+          </AlertDescription>
+        </Alert>
+      )}
+      {isDesktop ? (
+        <PortalDetailDesktop {...viewProps} />
+      ) : (
+        <PortalDetailMobile {...viewProps} />
+      )}
+      {(canProposeAgain || canProposeFirst) && (
+        <PortalAcceptDeliveryDialog
+          key={proposingDelivery ? "propose-open" : "propose-closed"}
+          mode="propose"
+          open={proposingDelivery}
+          onOpenChange={setProposingDelivery}
+          wasteRequest={wasteRequest}
+          submitting={proposeDelivery.isPending}
+          onConfirm={(delivery) => proposeDelivery.mutate(delivery)}
+        />
+      )}
+      {!wasteRequest.requiresTransport && (
+        <PortalAcceptDeliveryDialog
+          key={confirmingAccept ? "open" : "closed"}
+          open={confirmingAccept}
+          onOpenChange={setConfirmingAccept}
+          wasteRequest={wasteRequest}
+          submitting={respond.isPending}
+          onConfirm={(delivery) =>
+            respond.mutate(
+              { decision: "ACEPTADA_CLIENTE", delivery },
+              { onSuccess: () => setConfirmingAccept(false) },
+            )
+          }
+        />
+      )}
+      <AlertDialog
+        open={confirmingAccept && wasteRequest.requiresTransport}
+        onOpenChange={setConfirmingAccept}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Aceptar la cotización?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Vas a aceptar la cotización de la solicitud {wasteRequest.folio}
+              {wasteRequest.quotedValue !== null
+                ? ` por ${portalCurrency.format(wasteRequest.quotedValue)}`
+                : ""}
+              . Una vez aceptada no podrás cambiar tu respuesta.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={respond.isPending}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={respond.isPending || acceptBlockedNotice !== null}
+              onClick={() => respond.mutate({ decision: "ACEPTADA_CLIENTE" })}
+            >
+              Sí, aceptar cotización
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
 }

@@ -17,7 +17,7 @@ import {
   normalizeDocumentNumber,
   RUT_DOCUMENT_CODE,
   RUT_REQUIRED_MESSAGE,
-  WASTE_REQUEST_STATUS_TRANSITIONS,
+  isManualWasteRequestStatusTarget,
   MeasurementUnitConversionError,
   convertQuantity,
   sumInUnit,
@@ -32,6 +32,7 @@ import {
   type RescheduleClientDelivery,
   type WasteRequestDeliveryInput,
   normalizePlate,
+  DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE,
   WASTE_REQUEST_CATALOG_CODES,
   type CreateWasteRequest,
   type GenerateQuote,
@@ -124,10 +125,11 @@ const CSV_HEADER = [
 
 const roundMoney = (value: number): number => Math.round(value * 100) / 100;
 
-const SYSTEM_OR_CLIENT_ONLY_STATUSES: WasteRequestStatus[] = [
-  'PROGRAMADA',
-  'COTIZADA',
-];
+const NEW_CLIENT_ENTRY_REASON =
+  'Cliente nuevo: pendiente de verificación del comercial.';
+
+const EXISTING_CLIENT_ENTRY_REASON =
+  'Cliente existente al día en Siesa: pendiente de programación.';
 
 const CARTERA_FROZEN_STATUSES: WasteRequestStatus[] = ['CERRADA', 'RECHAZADA'];
 
@@ -330,15 +332,13 @@ export class WasteRequestsService {
   }
 
   private canProposeRequestDelivery(wasteRequest: WasteRequest): boolean {
-    if (wasteRequest.requiresTransport || !wasteRequest.quoteRespondedAt) {
+    if (wasteRequest.requiresTransport) {
       return false;
     }
     if (wasteRequest.status === 'PROGRAMADA') {
       return wasteRequest.pendienteDeProgramacion;
     }
-    return (
-      wasteRequest.status === 'BLOQUEADA' && !wasteRequest.clientSiesaVerified
-    );
+    return wasteRequest.status === 'PENDIENTE_CREACION_SIESA';
   }
 
   private async createRequestDeliveryProposal(
@@ -409,6 +409,9 @@ export class WasteRequestsService {
     actorUserId: string | null,
   ): Promise<{ scheduledServiceId: string }> {
     const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.status === 'PENDIENTE_CREACION_SIESA') {
+      throw new ConflictException(DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE);
+    }
     if (
       wasteRequest.requiresTransport ||
       wasteRequest.status !== 'PROGRAMADA' ||
@@ -573,14 +576,14 @@ export class WasteRequestsService {
     ]);
     const requiredDocumentCodes = this.resolveRequiredDocumentCodes(
       catalogs,
-      cartera,
+      !client.siesaVerified,
     );
     const [tariffs, vehicleTariffs] = await Promise.all([
       this.tarifasResiduoService.findSelectable(organizationId, client.id),
       this.tarifasVehiculoService.findSelectable(organizationId, client.id),
     ]);
     return {
-      isNewClient: !cartera.found,
+      isNewClient: !client.siesaVerified,
       hasOverdue: cartera.hasOverdue,
       carteraCheckFailed: cartera.checkFailed,
       requiredDocumentCodes,
@@ -650,7 +653,7 @@ export class WasteRequestsService {
         : Promise.resolve(client.idAssignedMember),
     ]);
     this.assertRutRule(catalogs, dto);
-    if (!cartera.found) {
+    if (!client.siesaVerified) {
       throw new BadRequestException(
         'Cliente nuevo: use el flujo de borrador con documentos obligatorios.',
       );
@@ -664,7 +667,7 @@ export class WasteRequestsService {
       organizationId,
       channel,
       dto,
-      client.id,
+      client,
       cartera,
       null,
       assignedMemberId,
@@ -700,7 +703,7 @@ export class WasteRequestsService {
     this.assertRutRule(catalogs, dto);
 
     const required = new Set<string>(
-      this.resolveRequiredDocumentCodes(catalogs, cartera),
+      this.resolveRequiredDocumentCodes(catalogs, !client.siesaVerified),
     );
     if (dto.requesterRut?.trim()) {
       required.add(RUT_DOCUMENT_CODE);
@@ -720,7 +723,7 @@ export class WasteRequestsService {
       organizationId,
       channel,
       dto,
-      client.id,
+      client,
       cartera,
       draft.id,
       assignedMemberId,
@@ -795,16 +798,13 @@ export class WasteRequestsService {
     organizationId: string,
     channel: 'PORTAL' | 'INTERNAL',
     dto: CreateWasteRequest,
-    clientId: string,
+    client: Client,
     cartera: CarteraCheckResult,
     draftId: string | null,
     assignedMemberId: string | null = null,
   ) {
-    const status = this.resolveStatus(
-      cartera.found,
-      cartera.hasOverdue,
-      cartera.checkFailed,
-    );
+    const clientId = client.id;
+    const entry = this.resolveEntry(client.siesaVerified, cartera);
     const items = await this.resolveItems(organizationId, clientId, dto.items);
     const delivery = await this.resolveDelivery(
       organizationId,
@@ -824,8 +824,9 @@ export class WasteRequestsService {
       ...dto,
       delivery: delivery ?? null,
       channel,
-      status,
-      statusReason: this.resolveCreationStatusReason(cartera),
+      status: entry.status,
+      statusReason: entry.statusReason,
+      pendienteDeProgramacion: entry.pendienteDeProgramacion,
       clientId,
       ...aggregate,
       items,
@@ -836,9 +837,14 @@ export class WasteRequestsService {
       assignedMemberId,
     });
 
-    if (status === 'BLOQUEADA') {
+    if (entry.status === 'BLOQUEADA') {
       let notification: Promise<void> | null = null;
-      if (cartera.checkFailed) {
+      if (!client.siesaVerified) {
+        notification = this.notificationsService.notifyNewClientToVerify(
+          organizationId,
+          created,
+        );
+      } else if (cartera.checkFailed) {
         notification = this.notificationsService.notifyPendingSiesaValidation(
           organizationId,
           created,
@@ -1215,24 +1221,40 @@ export class WasteRequestsService {
     return this.resolveKgUnitId(organizationId);
   }
 
-  private resolveStatus(
-    found: boolean,
-    hasOverdue: boolean,
-    checkFailed: boolean,
-  ): WasteRequestStatus {
-    if (checkFailed || hasOverdue) return 'BLOQUEADA';
-    return 'PENDIENTE';
-  }
-
-  private requiresNewClientDocuments(cartera: CarteraCheckResult): boolean {
-    return !cartera.found;
+  private resolveEntry(
+    siesaVerified: boolean,
+    cartera: CarteraCheckResult,
+  ): {
+    status: WasteRequestStatus;
+    statusReason: string | null;
+    pendienteDeProgramacion: boolean;
+  } {
+    if (!siesaVerified) {
+      return {
+        status: 'BLOQUEADA',
+        statusReason: NEW_CLIENT_ENTRY_REASON,
+        pendienteDeProgramacion: false,
+      };
+    }
+    if (cartera.checkFailed || cartera.hasOverdue) {
+      return {
+        status: 'BLOQUEADA',
+        statusReason: this.resolveCreationStatusReason(cartera),
+        pendienteDeProgramacion: false,
+      };
+    }
+    return {
+      status: 'PROGRAMADA',
+      statusReason: EXISTING_CLIENT_ENTRY_REASON,
+      pendienteDeProgramacion: true,
+    };
   }
 
   private resolveRequiredDocumentCodes(
     catalogs: WasteRequestCatalogs,
-    cartera: CarteraCheckResult,
+    newClient: boolean,
   ): string[] {
-    if (this.requiresNewClientDocuments(cartera)) {
+    if (newClient) {
       return this.catalogsService.requiredDocumentCodes(catalogs);
     }
     return [RUT_DOCUMENT_CODE];
@@ -1458,13 +1480,9 @@ export class WasteRequestsService {
     source: 'manual' | 'siesa-sync' = 'manual',
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    if (
-      wasteRequest.status !== 'BLOQUEADA' ||
-      wasteRequest.carteraHasOverdue === true ||
-      wasteRequest.carteraCheckFailed === true
-    ) {
+    if (wasteRequest.status !== 'PENDIENTE_CREACION_SIESA') {
       throw new BadRequestException(
-        'Solo aplica a solicitudes pendientes de validación de cliente.',
+        'Solo aplica a solicitudes pendientes de creación en Siesa.',
       );
     }
     const client = await this.requireClient(
@@ -1479,45 +1497,47 @@ export class WasteRequestsService {
     const cartera = await this.checkClientCartera(organizationId, client, {
       fresh: true,
     });
+    if (cartera.checkFailed) {
+      throw new BadRequestException(
+        'No fue posible consultar la cartera del cliente en Siesa; se reintentará en la próxima sincronización.',
+      );
+    }
+    const origin =
+      source === 'siesa-sync'
+        ? 'sincronización automática'
+        : 'revalidación manual';
 
-    if (
-      wasteRequest.quoteRespondedAt &&
-      cartera.found &&
-      !cartera.hasOverdue &&
-      !cartera.checkFailed
-    ) {
-      const scheduled = await this.wasteRequestRepository.updateStatus(id, {
-        status: 'PROGRAMADA',
-        pendienteDeProgramacion: true,
-        carteraHasOverdue: false,
+    if (cartera.hasOverdue) {
+      const blocked = await this.wasteRequestRepository.updateStatus(id, {
+        status: 'BLOQUEADA',
+        pendienteDeProgramacion: false,
+        carteraHasOverdue: true,
         carteraCheckFailed: false,
         carteraCheckedAt: new Date(),
-        statusReason:
-          source === 'siesa-sync'
-            ? 'Cliente validado y creado en Siesa (sincronización automática).'
-            : 'Cliente validado y creado en Siesa (revalidación manual).',
+        statusReason: `Cliente creado en Siesa con cartera pendiente (${origin}).`,
         statusChangedAt: new Date(),
         statusChangedBy: actorUserId,
       });
-
-      return scheduled;
+      try {
+        await this.notificationsService.notifyCarteraRetained(
+          organizationId,
+          blocked,
+        );
+      } catch (error) {
+        this.logger.warn(
+          `No se pudo enviar la notificación de cartera retenida ${blocked.folio}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return blocked;
     }
 
-    const newStatus = this.resolveStatus(
-      cartera.found,
-      cartera.hasOverdue,
-      cartera.checkFailed,
-    );
-
     return this.wasteRequestRepository.updateStatus(id, {
-      status: newStatus,
-      carteraHasOverdue: cartera.found ? cartera.hasOverdue : null,
-      carteraCheckFailed: cartera.checkFailed,
+      status: 'PROGRAMADA',
+      pendienteDeProgramacion: true,
+      carteraHasOverdue: cartera.found ? false : null,
+      carteraCheckFailed: false,
       carteraCheckedAt: new Date(),
-      statusReason:
-        newStatus === 'BLOQUEADA'
-          ? `${this.resolveCreationStatusReason(cartera)} (revalidación ${source === 'siesa-sync' ? 'automática tras sincronización con Siesa' : 'manual'})`
-          : `Cliente validado (revalidación ${source === 'siesa-sync' ? 'automática tras sincronización con Siesa' : 'manual'}).`,
+      statusReason: `Cliente validado y creado en Siesa (${origin}).`,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
     });
@@ -1834,43 +1854,52 @@ export class WasteRequestsService {
     actorUserId: string | null,
   ) {
     const wasteRequest = await this.findOne(id, organizationId);
-    const allowed = WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? [];
-    if (!allowed.includes(dto.status)) {
+    if (!isManualWasteRequestStatusTarget(wasteRequest.status, dto.status)) {
       throw new BadRequestException(
         `Transición de estado no permitida: ${wasteRequest.status} → ${dto.status}.`,
       );
     }
-    if (SYSTEM_OR_CLIENT_ONLY_STATUSES.includes(dto.status)) {
-      throw new BadRequestException(`${dto.status} no es un destino manual.`);
-    }
 
-    const leavingReview =
-      wasteRequest.status === 'BLOQUEADA' ||
-      dto.status === 'CERRADA' ||
-      dto.status === 'RECHAZADA';
-    if (leavingReview && !dto.reason?.trim()) {
+    const reasonOptional =
+      wasteRequest.status === 'PENDIENTE' &&
+      dto.status === 'PENDIENTE_COTIZACION';
+    if (!reasonOptional && !dto.reason?.trim()) {
       throw new BadRequestException(
-        'Debe indicar un motivo al salir de bloqueada, rechazar o cerrar manualmente.',
+        'Debe indicar un motivo para cambiar el estado de la solicitud.',
       );
     }
 
-    const approvingOverdueCarteraToQuote =
-      dto.status === 'PENDIENTE_COTIZACION' &&
+    const toScheduling = dto.status === 'PROGRAMADA';
+    if (toScheduling && !wasteRequest.clientSiesaVerified) {
+      throw new BadRequestException(
+        'Un cliente nuevo no puede pasar a pendiente de programación sin estar creado en Siesa.',
+      );
+    }
+
+    const backToQuote =
+      wasteRequest.status === 'PROGRAMADA' &&
+      dto.status === 'PENDIENTE_COTIZACION';
+    if (
+      backToQuote &&
+      (!wasteRequest.pendienteDeProgramacion || wasteRequest.scheduledServiceId)
+    ) {
+      throw new BadRequestException(
+        'La solicitud ya tiene un servicio programado; no se puede devolver a cotización.',
+      );
+    }
+
+    const approvingOverdueCartera =
+      (dto.status === 'PENDIENTE_COTIZACION' || toScheduling) &&
       wasteRequest.carteraHasOverdue === true;
-    if (approvingOverdueCarteraToQuote && !dto.reason?.trim()) {
-      throw new BadRequestException(
-        'Debe indicar un motivo al aprobar la cotización de un cliente con cartera vencida en Siesa.',
-      );
-    }
 
     const updated = await this.wasteRequestRepository.updateStatus(id, {
       status: dto.status,
       statusReason: dto.reason?.trim() || null,
       statusChangedAt: new Date(),
       statusChangedBy: actorUserId,
-      ...(approvingOverdueCarteraToQuote
-        ? { carteraOverdueApproved: true }
-        : {}),
+      ...(approvingOverdueCartera ? { carteraOverdueApproved: true } : {}),
+      ...(toScheduling ? { pendienteDeProgramacion: true } : {}),
+      ...(backToQuote ? { pendienteDeProgramacion: false } : {}),
     });
 
     return updated;
@@ -2424,7 +2453,7 @@ export class WasteRequestsService {
         const blocked = await this.wasteRequestRepository.acceptQuote(
           wasteRequest.id,
           {
-            status: 'BLOQUEADA',
+            status: 'PENDIENTE_CREACION_SIESA',
             carteraCheckFailed: false,
             statusReason:
               'Cliente nuevo: pendiente de validación y creación en Siesa.',
@@ -2498,7 +2527,7 @@ export class WasteRequestsService {
     const rejected = await this.wasteRequestRepository.updateStatus(
       wasteRequest.id,
       {
-        status: 'RECHAZADA',
+        status: 'RECHAZADA_CLIENTE',
         statusReason: reason?.trim() || null,
         statusChangedAt: new Date(),
         statusChangedBy: actorUserId,

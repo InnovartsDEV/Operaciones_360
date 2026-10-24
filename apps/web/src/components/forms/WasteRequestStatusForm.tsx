@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     WASTE_REQUEST_STATUS_LABEL,
     WASTE_REQUEST_STATUS_TRANSITIONS,
+    WASTE_REQUEST_SYSTEM_ONLY_STATUSES,
     type UpdateWasteRequestStatus,
     type WasteRequest,
     type WasteRequestStatus,
@@ -25,26 +26,44 @@ import {
 } from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
+function isAllowedDestination(wasteRequest: WasteRequest, to: WasteRequestStatus): boolean {
+    if (WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to)) return false;
+    if (to === 'PROGRAMADA') {
+        return wasteRequest.status === 'BLOQUEADA' && wasteRequest.clientSiesaVerified === true;
+    }
+    if (wasteRequest.status === 'PROGRAMADA' && to === 'PENDIENTE_COTIZACION') {
+        return wasteRequest.pendienteDeProgramacion && !wasteRequest.scheduledServiceId;
+    }
+    return true;
+}
+
+function destinationLabel(wasteRequest: WasteRequest, to: WasteRequestStatus): string {
+    if (to === 'PROGRAMADA') return 'Pendiente de programación';
+    if (to === 'PENDIENTE_COTIZACION' && wasteRequest.status === 'PROGRAMADA') return 'Volver a cotización';
+    if (to === 'PENDIENTE_COTIZACION' && wasteRequest.status === 'RECHAZADA_CLIENTE') {
+        return 'Renegociar (pendiente de cotizar)';
+    }
+    return WASTE_REQUEST_STATUS_LABEL[to];
+}
+
 export function WasteRequestStatusForm({
     wasteRequest,
+    initialStatus,
     onDone,
 }: {
     wasteRequest: WasteRequest;
+    initialStatus?: WasteRequestStatus;
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const [status, setStatus] = useState<WasteRequestStatus | ''>('');
+    const [status, setStatus] = useState<WasteRequestStatus | ''>(initialStatus ?? '');
     const [reason, setReason] = useState('');
 
-    const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter(
-        (s) => s !== 'PROGRAMADA' && s !== 'COTIZADA',
+    const destinations = (WASTE_REQUEST_STATUS_TRANSITIONS[wasteRequest.status] ?? []).filter((s) =>
+        isAllowedDestination(wasteRequest, s),
     );
-    const reasonRequired =
-        wasteRequest.status === 'BLOQUEADA' ||
-        status === 'CERRADA' ||
-        status === 'RECHAZADA' ||
-        (status === 'PENDIENTE_COTIZACION' && wasteRequest.carteraHasOverdue === true);
+    const reasonRequired = !(wasteRequest.status === 'PENDIENTE' && status === 'PENDIENTE_COTIZACION');
 
     const save = useMutation({
         mutationFn: () => {
@@ -103,7 +122,7 @@ export function WasteRequestStatusForm({
                         <SelectContent>
                             {destinations.map((s) => (
                                 <SelectItem key={s} value={s}>
-                                    {WASTE_REQUEST_STATUS_LABEL[s]}
+                                    {destinationLabel(wasteRequest, s)}
                                 </SelectItem>
                             ))}
                         </SelectContent>

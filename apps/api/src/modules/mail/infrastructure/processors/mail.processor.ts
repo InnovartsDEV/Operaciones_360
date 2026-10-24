@@ -41,6 +41,12 @@ export class MailProcessor extends WorkerHost {
           data.details,
         );
         break;
+      case 'sendWasteRequestNewClientVerificationAlert':
+        info = await this.mailer.sendWasteRequestNewClientVerificationAlert(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendWasteRequestCarteraRetainedAlert':
         info = await this.mailer.sendWasteRequestCarteraRetainedAlert(
           data.to,

@@ -16,6 +16,7 @@ import {
     type Member,
     type TreatmentWithWasteTypes,
     type WasteRequest,
+    type WasteRequestStatus,
     type WasteRequestDocument,
 } from '@repo/shared';
 import {
@@ -945,9 +946,7 @@ function WasteRequestsTable({
         ((role?.split(',').includes('admin') ?? false) || wr.assignedMember?.id === memberId);
 
     const canChangeStatus = (wr: WasteRequest) =>
-        can('wasteRequest', 'update') &&
-        !(wr.status === 'BLOQUEADA' && wr.carteraHasOverdue === true) &&
-        canChangeWasteRequestStatus(wr.status);
+        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wr.status);
 
     const canConfirmScheduling = (wr: WasteRequest) =>
         wr.status === 'PROGRAMADA' &&
@@ -1251,6 +1250,7 @@ function WasteRequestDetail({
     const { can, role, memberId } = usePermissions();
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
+    const [statusPreset, setStatusPreset] = useState<WasteRequestStatus | undefined>(undefined);
     const [showQuoteForm, setShowQuoteForm] = useState(false);
     const [showScheduleForm, setShowScheduleForm] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -1370,14 +1370,10 @@ function WasteRequestDetail({
         wasteRequest.status === 'BLOQUEADA' && wasteRequest.carteraHasOverdue === true;
     const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
     const canChangeStatus =
-        can('wasteRequest', 'update') &&
-        !isCarteraPending &&
-        canChangeWasteRequestStatus(wasteRequest.status);
+        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wasteRequest.status);
     const canRevalidateClient =
-        wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.carteraHasOverdue !== true &&
-        wasteRequest.carteraCheckFailed !== true &&
-        can('wasteRequest', 'validateClient');
+        wasteRequest.status === 'PENDIENTE_CREACION_SIESA' && can('wasteRequest', 'validateClient');
+    const isClientRejected = wasteRequest.status === 'RECHAZADA_CLIENTE';
     const canGenerateQuote =
         wasteRequest.status === 'PENDIENTE_COTIZACION' &&
         can('wasteRequest', 'update');
@@ -1448,7 +1444,12 @@ function WasteRequestDetail({
                                     </DropdownMenuItem>
                                 )}
                                 {canChangeStatus && (
-                                    <DropdownMenuItem onSelect={() => setShowStatusForm(true)}>
+                                    <DropdownMenuItem
+                                        onSelect={() => {
+                                            setStatusPreset(undefined);
+                                            setShowStatusForm(true);
+                                        }}
+                                    >
                                         <Settings2 />
                                         Cambiar estado
                                     </DropdownMenuItem>
@@ -1522,7 +1523,9 @@ function WasteRequestDetail({
             <ResponsiveDialog open={showStatusForm} onOpenChange={setShowStatusForm}>
                 <ResponsiveDialogContent>
                     <WasteRequestStatusForm
+                        key={statusPreset ?? 'manual'}
                         wasteRequest={wasteRequest}
+                        initialStatus={statusPreset}
                         onDone={() => setShowStatusForm(false)}
                     />
                 </ResponsiveDialogContent>
@@ -1590,6 +1593,41 @@ function WasteRequestDetail({
                         : []
                 }
             />
+
+            {isClientRejected && (
+                <Alert>
+                    <AlertTriangle />
+                    <AlertDescription className="flex flex-col gap-3">
+                        <span>
+                            El cliente rechazó la cotización
+                            {wasteRequest.statusReason ? `: ${wasteRequest.statusReason}` : '.'}
+                        </span>
+                        {canChangeStatus && (
+                            <span className="flex flex-wrap gap-2">
+                                <Button
+                                    size="sm"
+                                    onClick={() => {
+                                        setStatusPreset('PENDIENTE_COTIZACION');
+                                        setShowStatusForm(true);
+                                    }}
+                                >
+                                    Renegociar
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        setStatusPreset('RECHAZADA');
+                                        setShowStatusForm(true);
+                                    }}
+                                >
+                                    Cerrar como rechazada
+                                </Button>
+                            </span>
+                        )}
+                    </AlertDescription>
+                </Alert>
+            )}
 
             {editMode && canEditWasteRequest ? (
                 <div className="min-w-0">
