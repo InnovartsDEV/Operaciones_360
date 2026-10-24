@@ -256,16 +256,19 @@ export class PlateLookupService {
     openTrip: DisposalTrip | null,
   ): Promise<PlatePendingService[]> {
     if (!openTrip || openTrip.status !== 'PENDIENTE_INGRESO') return [];
-    const [detail, tripDayServices] = await Promise.all([
-      this.disposalTripsService.getDetail(organizationId, openTrip.id),
-      this.scheduledServices.findByVehicleAndDate(
-        organizationId,
-        openTrip.vehicleId,
-        openTrip.serviceDate,
-      ),
-    ]);
+    const detail = await this.disposalTripsService.getDetail(
+      organizationId,
+      openTrip.id,
+    );
+    const tripServices =
+      detail.services.length > 0
+        ? await this.scheduledServices.findByIds(
+            organizationId,
+            detail.services.map((service) => service.id),
+          )
+        : [];
     const originById = new Map(
-      tripDayServices.map((service) => [service.id, originOf(service)]),
+      tripServices.map((service) => [service.id, originOf(service)]),
     );
     return detail.services.map((service) => ({
       ...service,

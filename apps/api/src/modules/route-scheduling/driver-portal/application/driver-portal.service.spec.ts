@@ -120,6 +120,7 @@ function makeRepo(initial: ScheduledService[]) {
   const repo = {
     findById: jest.fn((id: string) => Promise.resolve(store.get(id) ?? null)),
     findForDriverOnDate: jest.fn(() => Promise.resolve([...store.values()])),
+    findForDriverAwaitingDisposal: jest.fn(() => Promise.resolve([])),
     findDriverUpcomingAdHoc: jest.fn(() =>
       Promise.resolve([...store.values()]),
     ),

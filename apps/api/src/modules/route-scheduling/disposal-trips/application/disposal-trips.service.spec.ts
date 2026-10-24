@@ -380,10 +380,10 @@ describe('DisposalTripsService', () => {
       expect(scheduledServices.findByVehicleForTrip).toHaveBeenCalledWith(
         ORG,
         'veh-1',
-        previousDay,
+        expect.any(Date),
       );
       expect(repository.takeOpenTrip).toHaveBeenCalledWith(
-        expect.objectContaining({ serviceDate: previousDay }),
+        expect.objectContaining({ vehicleId: 'veh-1' }),
       );
     });
   });

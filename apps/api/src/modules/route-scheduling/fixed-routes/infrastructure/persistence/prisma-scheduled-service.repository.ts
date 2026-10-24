@@ -451,6 +451,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         OR: [
           { serviceDate: date },
           { serviceDate: { lt: date }, isClientDelivery: true },
+          { serviceDate: { lt: date }, status: 'PENDIENTE_INGRESO' },
         ],
       },
       orderBy: { createdAt: 'asc' },
@@ -826,6 +827,34 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         status: { not: 'CANCELADO' },
       },
       orderBy: [{ pickupTime: 'asc' }, { createdAt: 'asc' }],
+      include: FULL_INCLUDE,
+    });
+    return this.toEntities(rows);
+  }
+
+  async findForDriverAwaitingDisposal(
+    scope: DriverServiceScope,
+    before: Date,
+  ): Promise<ScheduledService[]> {
+    const rows = await this.prisma.scheduledService.findMany({
+      where: {
+        AND: [
+          driverScopeWhere(scope),
+          { serviceDate: { lt: before } },
+          {
+            OR: [
+              { status: 'PENDIENTE_INGRESO' },
+              {
+                status: 'EJECUTADO',
+                disposalTripEntries: {
+                  some: { trip: { status: 'EN_PLANTA' } },
+                },
+              },
+            ],
+          },
+        ],
+      },
+      orderBy: [{ serviceDate: 'asc' }, { createdAt: 'asc' }],
       include: FULL_INCLUDE,
     });
     return this.toEntities(rows);

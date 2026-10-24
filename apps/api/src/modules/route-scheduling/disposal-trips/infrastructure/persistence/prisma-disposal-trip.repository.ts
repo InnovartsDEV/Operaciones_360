@@ -155,7 +155,7 @@ function countPendingServices(
     where: {
       organizationId,
       vehicleId,
-      serviceDate,
+      serviceDate: { lte: serviceDate },
       status: 'PENDIENTE_INGRESO',
     },
   });

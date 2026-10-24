@@ -487,12 +487,15 @@ export class DisposalTripsService implements OnApplicationBootstrap {
 
   async backfillOpenTrips(): Promise<number> {
     const awaiting = await this.disposalTrips.findVehiclesAwaitingTrip();
+    const seen = new Set<string>();
     let created = 0;
     for (const item of awaiting) {
+      const key = `${item.organizationId}:${item.vehicleId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const trip = await this.ensureOpenTrip(
         item.organizationId,
         item.vehicleId,
-        item.serviceDate,
       );
       if (trip) created += 1;
     }
@@ -720,6 +723,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     });
 
     await this.notifyServicesCompleted(updated, 'SALIDA_BASCULA');
+    await this.ensureOpenTripSafely(organizationId, updated.vehicleId);
 
     const [view] = await this.toViews(organizationId, [updated]);
     return view;
@@ -848,6 +852,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         },
       });
       await this.notifyServicesCompleted(updated, 'DESCARGA_SIN_PESAJE_SALIDA');
+      await this.ensureOpenTripSafely(trip.organizationId, trip.vehicleId);
     }
     return updated;
   }
@@ -892,20 +897,28 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     organizationId: string,
     trip: DisposalTrip,
   ): Promise<ScheduledService[]> {
-    const services = await this.scheduledServices.findByVehicleForTrip(
-      organizationId,
-      trip.vehicleId,
-      trip.serviceDate,
-    );
     if (trip.status === 'PENDIENTE_INGRESO') {
+      const services = await this.scheduledServices.findByVehicleForTrip(
+        organizationId,
+        trip.vehicleId,
+        trip.serviceDate,
+      );
       return services.filter(
         (service) => service.status === 'PENDIENTE_INGRESO',
       );
     }
-    const enteredIds = new Set(
+    const enteredIds = distinct(
       trip.entries.map((entry) => entry.scheduledServiceId),
     );
-    return services.filter((service) => enteredIds.has(service.id));
+    if (enteredIds.length === 0) return [];
+    const services = await this.scheduledServices.findByIds(
+      organizationId,
+      enteredIds,
+    );
+    const order = new Map(enteredIds.map((id, index) => [id, index]));
+    return services.sort(
+      (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+    );
   }
 
   private async resolveEntries(

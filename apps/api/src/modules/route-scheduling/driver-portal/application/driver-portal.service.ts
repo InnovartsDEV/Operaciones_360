@@ -839,10 +839,17 @@ export class DriverPortalService {
     const context = await this.resolveContext(userId);
     const organizationId = context.driver.organizationId;
     const today = bogotaToday(new Date());
-    const services = await this.servicesForDay(context, today);
-    if (services.some((s) => OPEN_STATUSES.includes(s.status))) {
+    const [todayServices, earlierServices] = await Promise.all([
+      this.servicesForDay(context, today),
+      this.scheduledServiceRepository.findForDriverAwaitingDisposal(
+        context.scope,
+        today,
+      ),
+    ]);
+    if (todayServices.some((s) => OPEN_STATUSES.includes(s.status))) {
       return NO_DISPOSAL;
     }
+    const services = [...earlierServices, ...todayServices];
 
     const pending = services.filter((s) => s.status === 'PENDIENTE_INGRESO');
     if (pending.length > 0) {
