@@ -8,10 +8,9 @@ import {
     Container,
     FileBadge2,
     Inbox,
-    LogOut,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api-client';
-import { signOutAndReload } from '../../lib/sign-out';
+import { NavUser } from '../NavUser';
 import { type ClientPortalOrganization } from '../../lib/portal';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 import {
@@ -140,14 +139,7 @@ export function PortalSidebar() {
                 </SidebarGroup>
             </SidebarContent>
             <SidebarFooter>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton onClick={signOutAndReload} tooltip="Cerrar sesión">
-                            <LogOut />
-                            <span>Cerrar sesión</span>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
+                <NavUser menuItems={null} />
             </SidebarFooter>
             <SidebarRail />
         </>

@@ -7,7 +7,7 @@ import type {
     GenerateQuote,
     WasteRequest,
 } from '@repo/shared';
-import { AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, DollarSign, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
@@ -172,8 +172,9 @@ export function WasteRequestQuoteForm({
     return (
         <>
             <DialogHeader>
-                <DialogTitle>Generar cotización</DialogTitle>
-                <DialogDescription>
+                <DialogTitle className="flex items-center gap-2">
+                    <DollarSign className='h-4 w-4'/>Generar cotización</DialogTitle>
+                <DialogDescription className='text-sm text-muted-foreground'>
                     Folio {wasteRequest.folio} — registra el valor cotizado y los datos del
                     contrato. Al confirmar se generan la cotización y el contrato en PDF y la
                     solicitud pasa a Cotizada.

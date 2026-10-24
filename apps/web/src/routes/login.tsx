@@ -92,6 +92,7 @@ function LoginPage() {
                         required
                         placeholder="usuario@correo.com o nombre de usuario"
                         value={identifier}
+                        className="h-10 px-3 md:text-foreground"
                         onChange={(e) => setIdentifier(e.target.value)}
                     />
                 </div>
@@ -104,7 +105,7 @@ function LoginPage() {
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password"
                         required
-                        className="pr-10"
+                        className="h-10 px-3 md:text-base"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                     />
@@ -125,7 +126,7 @@ function LoginPage() {
                 </Link>
             </div>
 
-                <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
+                <Button type="submit" size="lg" className="h-11 w-full" disabled={signIn.isPending}>
                     {signIn.isPending ? 'Ingresando…' : 'Iniciar sesión'}
                 </Button>
             </motion.form>
@@ -133,7 +134,7 @@ function LoginPage() {
             <motion.p variants={fadeUp} className="text-center text-sm text-muted-foreground">
                 
                 <Link to="/portal/registro" className="text-primary hover:underline">
-                    Crear cuenta 
+                    Registrarse como cliente
                 </Link>
             </motion.p>
         </AuthLayout>

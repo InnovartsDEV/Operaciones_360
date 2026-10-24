@@ -47,6 +47,7 @@ import {
     MoreHorizontal,
     ShieldCheck,
     XCircle,
+    DollarSign,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -1440,6 +1441,7 @@ function WasteRequestDetail({
                                 )}
                                 {canGenerateQuote && (
                                     <DropdownMenuItem onSelect={() => setShowQuoteForm(true)}>
+                                        <DollarSign />
                                         Generar cotización
                                     </DropdownMenuItem>
                                 )}

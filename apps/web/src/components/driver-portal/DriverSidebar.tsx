@@ -1,8 +1,9 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, CalendarCheck, ChevronDown, History, LifeBuoy, LogOut, Route, Truck, UserRound } from 'lucide-react';
+import { Bell, CalendarCheck, ChevronDown, History, LifeBuoy, Route, Truck, UserRound } from 'lucide-react';
 import { driverProfileQueryOptions } from '../../lib/driver-portal';
-import { signOutAndReload } from '../../lib/sign-out';
+import { NavUser } from '../NavUser';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
 import {
     SidebarContent,
@@ -150,14 +151,16 @@ export function DriverSidebar() {
                 </SidebarGroup>
             </SidebarContent>
             <SidebarFooter>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton onClick={signOutAndReload} tooltip="Cerrar sesión">
-                            <LogOut />
-                            <span>Cerrar sesión</span>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
+                <NavUser
+                    menuItems={
+                        <DropdownMenuItem asChild>
+                            <Link to="/conductor/perfil">
+                                <UserRound />
+                                Mi perfil
+                            </Link>
+                        </DropdownMenuItem>
+                    }
+                />
             </SidebarFooter>
             <SidebarRail />
         </>

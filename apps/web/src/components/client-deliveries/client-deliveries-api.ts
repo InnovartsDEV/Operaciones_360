@@ -20,15 +20,17 @@ export const clientDeliveryKeys = {
     units: (organizationId: string) => ['client-deliveries', organizationId, 'units'] as const,
 };
 
-export function useDeliveryReferences(organizationId: string) {
+export function useDeliveryReferences(organizationId: string, enabled = true) {
     return useQuery({
+        enabled,
         queryKey: clientDeliveryKeys.references(organizationId),
         queryFn: () => apiClient.get<ClientDeliveryReference[]>(`${deliveriesBasePath(organizationId)}/references`),
     });
 }
 
-export function useRecurringDeliveries(organizationId: string) {
+export function useRecurringDeliveries(organizationId: string, enabled = true) {
     return useQuery({
+        enabled,
         queryKey: clientDeliveryKeys.recurring(organizationId),
         queryFn: () => apiClient.get<ClientRecurringDelivery[]>(`${deliveriesBasePath(organizationId)}/recurring`),
     });

@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ChevronsUpDown, Lock, LogOut } from 'lucide-react';
 import { authClient } from '../lib/auth-client';
 import { signOutAndReload } from '../lib/sign-out';
-import { Avatar, AvatarFallback } from './ui/avatar';
+import { UserBlobatar } from './UserBlobatar';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,17 +14,25 @@ import {
 } from './ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from './ui/sidebar';
 
-function initials(name: string | undefined, email: string | undefined) {
-    const source = name?.trim() || email || '';
-    const parts = source.split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return '?';
-    if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-    return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
-}
+const DEFAULT_MENU_ITEMS = (
+    <DropdownMenuItem asChild>
+        <Link to="/settings/security">
+            <Lock />
+            Seguridad
+        </Link>
+    </DropdownMenuItem>
+);
 
-export function NavUser() {
+type NavUserProps = {
+    menuItems?: ReactNode;
+};
+
+export function NavUser({ menuItems = DEFAULT_MENU_ITEMS }: NavUserProps) {
     const { isMobile } = useSidebar();
     const { data: session } = authClient.useSession();
+    const user = session?.user;
+    const displayName = user?.name?.trim() || user?.username || user?.email;
+    const avatarSeed = user?.name?.trim() || user?.username;
 
     return (
         <SidebarMenu>
@@ -31,14 +40,14 @@ export function NavUser() {
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton size="lg">
-                            <Avatar className="size-8 rounded-lg">
-                                <AvatarFallback className="rounded-lg">
-                                    {initials(session?.user.name, session?.user.email)}
-                                </AvatarFallback>
-                            </Avatar>
+                            <UserBlobatar
+                                seed={avatarSeed}
+                                label={displayName}
+                                className="group-data-[collapsible=icon]:size-8!"
+                            />
                             <div className="flex min-w-0 flex-col">
                                 <span className="truncate text-sm font-medium text-foreground">
-                                    {session?.user.name ?? session?.user.email}
+                                    {displayName}
                                 </span>
                                 {session?.user.name && (
                                     <span className="truncate text-xs text-muted-foreground">
@@ -54,16 +63,19 @@ export function NavUser() {
                         align="end"
                         side={isMobile ? 'bottom' : 'right'}
                     >
-                        <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
-                            {session?.user.email}
+                        <DropdownMenuLabel className="flex items-center gap-3 font-normal">
+                            <UserBlobatar seed={avatarSeed} label={displayName} className="size-14!" />
+                            <div className="flex min-w-0 flex-col">
+                                <span className="truncate text-sm font-medium text-foreground">
+                                    {displayName}
+                                </span>
+                                <span className="truncate text-xs text-muted-foreground">
+                                    {session?.user.email}
+                                </span>
+                            </div>
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild>
-                            <Link to="/settings/security">
-                                <Lock />
-                                Seguridad
-                            </Link>
-                        </DropdownMenuItem>
+                        {menuItems}
                         <DropdownMenuItem onSelect={signOutAndReload}>
                             <LogOut />
                             Cerrar sesión

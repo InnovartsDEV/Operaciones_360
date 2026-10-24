@@ -28,7 +28,7 @@ import {
   Cog,
   Recycle,
   Container,
-  Bell,
+  Inbox,
   type LucideIcon,
 } from "lucide-react";
 
@@ -52,7 +52,7 @@ export const PINNED_NAV_LINKS: NavLink[] = [
   {
     to: "/delivery-proposals",
     label: "Notificaciones",
-    icon: Bell,
+    icon: Inbox,
     resource: "deliveryProposal",
   },
 ];

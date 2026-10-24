@@ -40,7 +40,7 @@ function DriverShell() {
                 <DriverSidebar />
             </Sidebar>
             <SidebarInset>
-                <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4 pt-[env(safe-area-inset-top)]">
+                <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 pt-[env(safe-area-inset-top)]">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mr-2" />
                     <p className="min-w-0 truncate text-sm font-medium">

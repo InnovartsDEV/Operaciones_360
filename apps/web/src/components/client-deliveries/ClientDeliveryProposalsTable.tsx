@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import { DELIVERY_PROPOSAL_KIND_LABELS, type DeliveryProposal, type DeliveryProposalTrip } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, type ApiError } from '@/lib/api-client';
 import { formatDateOnly } from '@/lib/date-only';
@@ -22,9 +23,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataTable } from '@/components/data-table';
+import { RowActions } from '@/components/row-actions';
 import { Textarea } from '@/components/ui/textarea';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { deliveriesBasePath, invalidateDeliveries } from './client-deliveries-api';
@@ -128,60 +129,95 @@ export function ClientDeliveryProposalsTable({
         cancel.reset();
     }
 
+    const columns = useMemo<ColumnDef<DeliveryProposal>[]>(
+        () => [
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                enableSorting: false,
+                cell: ({ row }) =>
+                    row.original.status === 'PENDIENTE' ? (
+                        <RowActions
+                            label={`Acciones de la programación ${row.original.folio}`}
+                            items={[
+                                {
+                                    label: 'Cancelar programación',
+                                    icon: XCircle,
+                                    destructive: true,
+                                    disabled: !isOnline,
+                                    onSelect: () => setCancelling(row.original),
+                                },
+                            ]}
+                        />
+                    ) : null,
+            },
+            {
+                id: 'folio',
+                header: 'Folio',
+                accessorFn: (proposal) => proposal.folio,
+                meta: { mobile: 'title' },
+                cell: ({ row }) => <span className="font-mono text-[13px] text-foreground">{row.original.folio}</span>,
+            },
+            {
+                id: 'kind',
+                header: 'Tipo',
+                accessorFn: (proposal) => DELIVERY_PROPOSAL_KIND_LABELS[proposal.kind],
+                meta: { mobileLabel: 'Tipo' },
+                cell: ({ row }) => (
+                    <div className="flex flex-col gap-0.5">
+                        <span className="flex flex-wrap items-center gap-1 text-[13px] text-foreground">
+                            {DELIVERY_PROPOSAL_KIND_LABELS[row.original.kind]}
+                            {row.original.isReplacement && <Badge variant="outline">Cambio</Badge>}
+                        </span>
+                        <span className="font-mono text-xs text-muted-foreground">{row.original.wasteRequestFolio}</span>
+                    </div>
+                ),
+            },
+            {
+                id: 'schedule',
+                header: 'Fecha y hora',
+                accessorFn: (proposal) => proposal.trips[0]?.date ?? proposal.recurringFrom ?? '',
+                meta: { mobile: 'subtitle' },
+                cell: ({ row }) => <span className="text-[13px]">{scheduleCell(row.original, row.original.trips[0])}</span>,
+            },
+            {
+                id: 'fleet',
+                header: 'Vehículo y conductor',
+                accessorFn: (proposal) => `${proposal.trips[0]?.vehiclePlate ?? ''} ${proposal.trips[0]?.driverName ?? ''}`,
+                meta: { mobileLabel: 'Vehículo' },
+                cell: ({ row }) => (
+                    <div className="flex flex-col gap-0.5">
+                        <span className="font-mono text-[13px] text-foreground">
+                            {row.original.trips[0]?.vehiclePlate ?? '—'}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                            {row.original.trips[0]?.driverName ?? 'Sin conductor'}
+                        </span>
+                    </div>
+                ),
+            },
+            {
+                id: 'status',
+                header: 'Estado',
+                accessorFn: (proposal) => deliveryProposalStatusLabel(proposal),
+                meta: { mobileLabel: 'Estado' },
+                cell: ({ row }) => statusCell(row.original, row.original.trips[0]),
+            },
+        ],
+        [isOnline],
+    );
+
     return (
-        <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-foreground">Programaciones enviadas</h3>
-            <div className="overflow-x-auto rounded-md border">
-                <Table>
-                    <TableHeader className="[&_th]:static">
-                        <TableRow>
-                            <TableHead>Folio</TableHead>
-                            <TableHead>Tipo</TableHead>
-                            <TableHead>Solicitud</TableHead>
-                            <TableHead>Fecha y hora</TableHead>
-                            <TableHead>Vehículo</TableHead>
-                            <TableHead>Conductor</TableHead>
-                            <TableHead>Estado</TableHead>
-                            <TableHead className="text-right">Acciones</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {proposals.map((proposal) => {
-                            const trip = proposal.trips[0];
-                            return (
-                                <TableRow key={proposal.id}>
-                                    <TableCell className="font-mono text-[13px]">{proposal.folio}</TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-wrap items-center gap-1">
-                                            <span>{DELIVERY_PROPOSAL_KIND_LABELS[proposal.kind]}</span>
-                                            {proposal.isReplacement && <Badge variant="outline">Cambio</Badge>}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>{proposal.wasteRequestFolio}</TableCell>
-                                    <TableCell>{scheduleCell(proposal, trip)}</TableCell>
-                                    <TableCell>{trip?.vehiclePlate ?? '—'}</TableCell>
-                                    <TableCell>{trip?.driverName ?? '—'}</TableCell>
-                                    <TableCell>{statusCell(proposal, trip)}</TableCell>
-                                    <TableCell>
-                                        <div className="flex justify-end gap-1">
-                                            {proposal.status === 'PENDIENTE' && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    disabled={!isOnline}
-                                                    onClick={() => setCancelling(proposal)}
-                                                >
-                                                    Cancelar
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
-            </div>
+        <>
+            <DataTable
+                columns={columns}
+                data={proposals}
+                getRowId={(proposal) => proposal.id}
+                enableColumnFilters={false}
+                pageSizeOptions={[10, 25, 50]}
+                defaultPageSize={10}
+                emptyMessage="Todavía no has enviado programaciones de entrega."
+            />
 
             <AlertDialog open={!!cancelling} onOpenChange={(open) => !open && closeCancel()}>
                 <AlertDialogContent>
@@ -222,6 +258,6 @@ export function ClientDeliveryProposalsTable({
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
+        </>
     );
 }
