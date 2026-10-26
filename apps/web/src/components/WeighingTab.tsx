@@ -24,6 +24,7 @@ import {
     fetchTripDetail,
     formatWeightKg,
     tripUsesTare,
+    tripExitAt,
     matchesTripSearch,
     weighingKeys,
     weighingTripsQueryOptions,
@@ -443,7 +444,7 @@ export function WeighingTab() {
                                     tripUsesTare(trip)
                                         ? {
                                               label: 'Tara',
-                                              value: `${formatWeightKg(trip.tareWeight)} · sin pesaje de salida`,
+                                              value: `${formatWeighingTime(tripExitAt(trip))} · ${formatWeightKg(trip.tareWeight)} (tara)`,
                                           }
                                         : {
                                               label: 'Salida',
@@ -515,7 +516,9 @@ export function WeighingTab() {
                                                 {tripUsesTare(trip) ? (
                                                     <>
                                                         <span>{formatWeightKg(trip.tareWeight)}</span>
-                                                        <span className="text-xs text-muted-foreground">Tara</span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {formatWeighingTime(tripExitAt(trip))} · Tara
+                                                        </span>
                                                     </>
                                                 ) : (
                                                     <>
@@ -648,7 +651,7 @@ export function WeighingTab() {
                                     <div>
                                         <dt className="text-xs text-muted-foreground">Tara del vehículo</dt>
                                         <dd className="text-foreground">
-                                            {formatWeightKg(detailTrip.tareWeight)} · sin pesaje de salida
+                                            {formatWeightKg(detailTrip.tareWeight)} · {formatWeighingTime(tripExitAt(detailTrip))}
                                         </dd>
                                     </div>
                                 ) : (

@@ -98,6 +98,20 @@ export function tripUsesTare(trip: { netWeightMethod: NetWeightMethod | null }):
     return trip.netWeightMethod === 'ENTRADA_TARA';
 }
 
+const TARE_EXIT_OFFSET_MS = 15 * 60 * 1000;
+
+export function tripExitAt(trip: {
+    status: DisposalTripStatus;
+    netWeightMethod: NetWeightMethod | null;
+    entryAt: string | null;
+    exitAt: string | null;
+}): string | null {
+    if (tripUsesTare(trip) && trip.status === 'FINALIZADO' && trip.entryAt) {
+        return new Date(new Date(trip.entryAt).getTime() + TARE_EXIT_OFFSET_MS).toISOString();
+    }
+    return trip.exitAt;
+}
+
 export function formatNetWeightMethod(method: NetWeightMethod | null): string {
     return method ? NET_WEIGHT_METHOD_LABEL[method] : '—';
 }
