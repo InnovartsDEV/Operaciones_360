@@ -108,6 +108,13 @@ function makeService(trip: DisposalTrip | null) {
     renderer as never,
     vehicles as never,
     { get: jest.fn().mockReturnValue('https://app.bioger.test/') } as never,
+    {
+      findByIds: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'ss-1', sourceType: 'FIXED_ROUTE', isClientDelivery: false },
+        ]),
+    } as never,
   );
   return {
     service,
@@ -153,6 +160,7 @@ describe('DisposalTripTicketService', () => {
         capacity: '99.999 kg',
         driver: 'Carlos Ramírez',
         product: 'Hormigón',
+        entryType: 'Ruta fija',
         origin: 'Obra',
         destination: 'Celda 1',
         note: '—',

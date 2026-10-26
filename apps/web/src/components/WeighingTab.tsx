@@ -31,6 +31,7 @@ import {
     type WeighingTripFilters,
 } from '../lib/weighing';
 import { rowFade, rowStagger } from '../lib/motion';
+import { ParkEntryTypeBadges } from './park-entry-type-badge';
 import { DisposalTripStatusBadge, UnloadPendingBadge } from './disposal-trip-status-badge';
 import { presentTicket } from '../lib/weighing-ticket';
 import { tripEvidencePhotoUrl, useTripEvidence } from '../lib/collection-evidence';
@@ -434,6 +435,7 @@ export function WeighingTab() {
                                 subtitle={`Viaje ${trip.tripNumber} · ${formatDateOnly(trip.serviceDate)}`}
                                 badge={<TripStatus trip={trip} />}
                                 fields={[
+                                    { label: 'Tipo de ingreso', value: <ParkEntryTypeBadges types={trip.parkEntryTypes} /> },
                                     { label: 'Clientes', value: renderGenerators(trip) },
                                     { label: 'Sitio', value: siteLabel(trip) },
                                     { label: 'Báscula', value: scaleLabel(trip) },
@@ -465,6 +467,7 @@ export function WeighingTab() {
                                     </TableHead>
                                     <TableHead className="text-center">Estado</TableHead>
                                     <TableHead className="text-center">Placa</TableHead>
+                                    <TableHead className="text-center">Tipo de ingreso</TableHead>
                                     <TableHead>Clientes</TableHead>
                                     <TableHead>Sitio · báscula</TableHead>
                                     <TableHead className="text-center">Entrada</TableHead>
@@ -489,6 +492,9 @@ export function WeighingTab() {
                                                     {formatDateOnly(trip.serviceDate)}
                                                 </span>
                                             </span>
+                                        </TableCell>
+                                        <TableCell className="text-center">
+                                            <ParkEntryTypeBadges types={trip.parkEntryTypes} />
                                         </TableCell>
                                         <TableCell>
                                             <div className="w-56 max-w-56" title={tripClients(trip).join(', ')}>
@@ -601,6 +607,12 @@ export function WeighingTab() {
                             )}
 
                             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border p-3 text-sm sm:grid-cols-3">
+                                <div>
+                                    <dt className="text-xs text-muted-foreground">Tipo de ingreso</dt>
+                                    <dd className="text-foreground">
+                                        <ParkEntryTypeBadges types={detailTrip.parkEntryTypes} />
+                                    </dd>
+                                </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Tipo de vehículo</dt>
                                     <dd className="text-foreground">{detailVehicleTypeName}</dd>

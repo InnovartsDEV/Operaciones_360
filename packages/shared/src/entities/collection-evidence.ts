@@ -1,5 +1,5 @@
 import type { ScheduledServiceExecutionResult, ScheduledServiceStatus } from './fixed-route';
-import type { DisposalTripStatus, NetWeightMethod } from './disposal-trip';
+import type { DisposalTripStatus, NetWeightMethod, ParkEntryType } from './disposal-trip';
 import type { WasteRequest, WasteRequestStatus } from './waste-request';
 
 export type CollectionEvidencePhoto = {
@@ -85,6 +85,7 @@ export type ClientPortalWeighing = {
     netWeightMethod: NetWeightMethod | null;
     unloadedAt: string | null;
     sharedTrip: boolean;
+    parkEntryTypes: ParkEntryType[];
     services: ClientPortalWeighingService[];
 };
 

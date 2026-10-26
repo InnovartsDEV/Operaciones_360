@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
     NET_WEIGHT_METHOD_LABEL,
+    PARK_ENTRY_TYPE_LABEL,
     type ClientPortalWeighing,
     type ClientPortalWeighingService,
     type DisposalTripStatus,
@@ -112,6 +113,14 @@ function PortalWeighingPage() {
 
             <Section title="Pesaje">
                 <Row label="Placa" value={weighing.plate} />
+                <Row
+                    label="Tipo de ingreso"
+                    value={
+                        weighing.parkEntryTypes.length > 0
+                            ? weighing.parkEntryTypes.map((type) => PARK_ENTRY_TYPE_LABEL[type]).join(' / ')
+                            : EMPTY
+                    }
+                />
                 <Row label="Tipo de vehículo" value={weighing.vehicleTypeName ?? EMPTY} />
                 <Row label="Conductor" value={weighing.driverName ?? EMPTY} />
                 <Row

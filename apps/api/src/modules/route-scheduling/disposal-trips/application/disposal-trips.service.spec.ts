@@ -240,6 +240,15 @@ function makeService(
     findByVehicleForTrip: jest
       .fn()
       .mockResolvedValue(options.services ?? [makeScheduledService()]),
+    findByIds: jest
+      .fn()
+      .mockImplementation((_org: string, ids: string[]) =>
+        Promise.resolve(
+          (options.services ?? [makeScheduledService()]).filter((service) =>
+            ids.includes(service.id),
+          ),
+        ),
+      ),
   };
   const clientDirectory = {
     findClientName: jest.fn(),

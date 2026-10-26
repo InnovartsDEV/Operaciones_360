@@ -21,6 +21,7 @@ function makeData(overrides: Partial<TicketData> = {}): TicketData {
     capacity: '99.999 kg',
     driver: 'SIN NOMBRE',
     product: 'PÉTREOS: HORMIGÓN, ARENAS, GRAVAS',
+    entryType: 'Ruta fija',
     origin: '—',
     destination: '—',
     note: '—',

@@ -21,7 +21,10 @@ import {
   type CodeNameRef,
   type RegisterClientArrival,
   normalizePlate,
+  parkEntryTypeOf,
+  sortParkEntryTypes,
   sumToKg,
+  type ParkEntryType,
   vehicleNeedsTare,
   type KgTotal,
   type DisposalTrip as DisposalTripView,
@@ -113,9 +116,21 @@ export function toDisposalTripView(
   trip: DisposalTrip,
   clientNames: Record<string, string> = {},
   disposalSites: Record<string, CodeNameRef> = {},
+  entryTypeByService: ReadonlyMap<string, ParkEntryType> = new Map(),
+  pendingEntryTypes: ParkEntryType[] = [],
 ): DisposalTripView {
   const siteOf = (id: string | null): CodeNameRef | null =>
     id ? (disposalSites[id] ?? null) : null;
+  const typeOf = (serviceId: string): ParkEntryType | null =>
+    entryTypeByService.get(serviceId) ?? null;
+  const parkEntryTypes =
+    trip.entries.length > 0
+      ? sortParkEntryTypes(
+          trip.entries
+            .map((entry) => typeOf(entry.scheduledServiceId))
+            .filter((type): type is ParkEntryType => type !== null),
+        )
+      : pendingEntryTypes;
   const tripSites = distinct(trip.entries.map((entry) => entry.disposalSiteId))
     .map((id) => siteOf(id))
     .filter((site): site is CodeNameRef => site !== null);
@@ -148,10 +163,12 @@ export function toDisposalTripView(
     dateReviewNeeded: trip.dateReviewNeeded,
     createdAt: trip.createdAt.toISOString(),
     updatedAt: trip.updatedAt.toISOString(),
+    parkEntryTypes,
     entries: trip.entries.map((entry) => ({
       id: entry.id,
       tripId: entry.tripId,
       scheduledServiceId: entry.scheduledServiceId,
+      parkEntryType: typeOf(entry.scheduledServiceId),
       clientId: entry.clientId,
       clientName: entry.clientId ? (clientNames[entry.clientId] ?? null) : null,
       generatorName: entry.generatorName,
@@ -293,21 +310,54 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         trip.entries.map((entry) => entry.disposalSiteId),
       ),
     );
-    const [clients, sites] = await Promise.all([
-      clientIds.length > 0
-        ? this.clientDirectory.findOrganizationClients(
-            organizationId,
-            clientIds,
-          )
-        : Promise.resolve({} as Record<string, DirectoryClient>),
-      siteIds.length > 0
-        ? this.disposalTrips.findDisposalSites(organizationId, siteIds)
-        : Promise.resolve({} as Record<string, CodeNameRef>),
-    ]);
+    const enteredServiceIds = distinct(
+      trips.flatMap((trip) =>
+        trip.entries.map((entry) => entry.scheduledServiceId),
+      ),
+    );
+    const pendingTrips = trips.filter(
+      (trip) =>
+        trip.status === 'PENDIENTE_INGRESO' && trip.entries.length === 0,
+    );
+    const [clients, sites, enteredServices, pendingServices] =
+      await Promise.all([
+        clientIds.length > 0
+          ? this.clientDirectory.findOrganizationClients(
+              organizationId,
+              clientIds,
+            )
+          : Promise.resolve({} as Record<string, DirectoryClient>),
+        siteIds.length > 0
+          ? this.disposalTrips.findDisposalSites(organizationId, siteIds)
+          : Promise.resolve({} as Record<string, CodeNameRef>),
+        enteredServiceIds.length > 0
+          ? this.scheduledServices.findByIds(organizationId, enteredServiceIds)
+          : Promise.resolve([] as ScheduledService[]),
+        Promise.all(
+          pendingTrips.map((trip) => this.tripServices(organizationId, trip)),
+        ),
+      ]);
     const names = Object.fromEntries(
       Object.values(clients).map((client) => [client.id, client.name]),
     );
-    return trips.map((trip) => toDisposalTripView(trip, names, sites));
+    const entryTypeByService = new Map(
+      enteredServices.map((service) => [service.id, parkEntryTypeOf(service)]),
+    );
+    const pendingTypesByTrip = new Map(
+      pendingTrips.map((trip, index) => [
+        trip.id,
+        sortParkEntryTypes(pendingServices[index].map(parkEntryTypeOf)),
+      ]),
+    );
+    return trips.map((trip) =>
+      toDisposalTripView(
+        trip,
+        names,
+        sites,
+        entryTypeByService,
+        pendingTypesByTrip.get(trip.id) ?? [],
+      ),
+    );
   }
 
   private readonly logger = new Logger(DisposalTripsService.name);

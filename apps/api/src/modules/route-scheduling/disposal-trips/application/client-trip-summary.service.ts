@@ -1,11 +1,18 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type {
-  ClientPortalWeighingLink,
-  DisposalTripTicketStage,
-  ClientPortalWeighing,
-  ClientPortalWeighingService,
-  CodeNameRef,
+import {
+  parkEntryTypeOf,
+  sortParkEntryTypes,
+  type ClientPortalWeighingLink,
+  type DisposalTripTicketStage,
+  type ClientPortalWeighing,
+  type ClientPortalWeighingService,
+  type CodeNameRef,
 } from '@repo/shared';
+import {
+  SCHEDULED_SERVICE_REPOSITORY,
+  type ScheduledServiceRepositoryPort,
+} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
 import { CollectionEvidenceService } from '../../scheduled-services/application/collection-evidence.service';
 import type { DisposalTrip } from '../domain/entities/disposal-trip.entity';
 import {
@@ -43,6 +50,8 @@ export class ClientTripSummaryService {
     private readonly disposalTrips: DisposalTripRepositoryPort,
     private readonly collectionEvidence: CollectionEvidenceService,
     private readonly ticketService: DisposalTripTicketService,
+    @Inject(SCHEDULED_SERVICE_REPOSITORY)
+    private readonly scheduledServices: ScheduledServiceRepositoryPort,
   ) {}
 
   async findWeighingForService(
@@ -88,31 +97,43 @@ export class ClientTripSummaryService {
     );
     const vehicleTypeId = vehicleTypeIds[trip.vehicleId] ?? null;
     const siteIds = distinctIds(entries.map((entry) => entry.disposalSiteId));
-    const [parameterNames, treatmentNames, sites, driverNames, evidence] =
-      await Promise.all([
-        this.disposalTrips.findParameterNames(
-          organizationId,
-          distinctIds([
-            vehicleTypeId,
-            ...entries.map((entry) => entry.wasteTypeId),
-            ...entries.map((entry) => entry.originId),
-          ]),
-        ),
-        this.disposalTrips.findTreatmentNames(
-          organizationId,
-          distinctIds(entries.map((entry) => entry.treatmentId)),
-        ),
-        siteIds.length > 0
-          ? this.disposalTrips.findDisposalSites(organizationId, siteIds)
-          : Promise.resolve({} as Record<string, CodeNameRef>),
-        trip.driverId
-          ? this.disposalTrips.findDriverNames(organizationId, [trip.driverId])
-          : Promise.resolve({} as Record<string, string>),
-        this.collectionEvidence.findForServices(
-          organizationId,
-          entries.map((entry) => entry.scheduledServiceId),
-        ),
-      ]);
+    const serviceIds = distinctIds(
+      entries.map((entry) => entry.scheduledServiceId),
+    );
+    const [
+      parameterNames,
+      treatmentNames,
+      sites,
+      driverNames,
+      evidence,
+      services,
+    ] = await Promise.all([
+      this.disposalTrips.findParameterNames(
+        organizationId,
+        distinctIds([
+          vehicleTypeId,
+          ...entries.map((entry) => entry.wasteTypeId),
+          ...entries.map((entry) => entry.originId),
+        ]),
+      ),
+      this.disposalTrips.findTreatmentNames(
+        organizationId,
+        distinctIds(entries.map((entry) => entry.treatmentId)),
+      ),
+      siteIds.length > 0
+        ? this.disposalTrips.findDisposalSites(organizationId, siteIds)
+        : Promise.resolve({} as Record<string, CodeNameRef>),
+      trip.driverId
+        ? this.disposalTrips.findDriverNames(organizationId, [trip.driverId])
+        : Promise.resolve({} as Record<string, string>),
+      this.collectionEvidence.findForServices(
+        organizationId,
+        entries.map((entry) => entry.scheduledServiceId),
+      ),
+      serviceIds.length > 0
+        ? this.scheduledServices.findByIds(organizationId, serviceIds)
+        : Promise.resolve([] as ScheduledService[]),
+    ]);
     const evidenceByService = new Map(
       evidence.map((item) => [item.scheduledServiceId, item.collection]),
     );
@@ -137,6 +158,7 @@ export class ClientTripSummaryService {
       netWeightMethod: trip.netWeightMethod,
       unloadedAt: trip.unloadedAt?.toISOString() ?? null,
       sharedTrip: entries.length < trip.entries.length,
+      parkEntryTypes: sortParkEntryTypes(services.map(parkEntryTypeOf)),
       services: entries.map((entry) => {
         const collection = evidenceByService.get(entry.scheduledServiceId);
         return {

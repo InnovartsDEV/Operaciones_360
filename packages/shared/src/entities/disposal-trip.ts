@@ -1,4 +1,4 @@
-import type { ScheduledServiceStatus } from './fixed-route';
+import type { ScheduledServiceSource, ScheduledServiceStatus } from './fixed-route';
 import type { CodeNameRef } from './treatment';
 import type { KgTotal } from '../lib/measurement-units';
 
@@ -30,10 +30,33 @@ export function normalizePlate(plate: string): string {
     return plate.replace(/[\s-]+/g, '').toUpperCase();
 }
 
+export const PARK_ENTRY_TYPES = ['RUTA_FIJA', 'PUNTUAL', 'SIN_SOLICITUD'] as const;
+export type ParkEntryType = (typeof PARK_ENTRY_TYPES)[number];
+
+export const PARK_ENTRY_TYPE_LABEL: Record<ParkEntryType, string> = {
+    RUTA_FIJA: 'Ruta fija',
+    PUNTUAL: 'Puntual',
+    SIN_SOLICITUD: 'Sin solicitud',
+};
+
+export function parkEntryTypeOf(service: {
+    sourceType: ScheduledServiceSource;
+    isClientDelivery?: boolean | null;
+}): ParkEntryType {
+    if (service.isClientDelivery) return 'SIN_SOLICITUD';
+    return service.sourceType === 'FIXED_ROUTE' ? 'RUTA_FIJA' : 'PUNTUAL';
+}
+
+export function sortParkEntryTypes(types: Iterable<ParkEntryType>): ParkEntryType[] {
+    const present = new Set(types);
+    return PARK_ENTRY_TYPES.filter((type) => present.has(type));
+}
+
 export type DisposalTripEntry = {
     id: string;
     tripId: string;
     scheduledServiceId: string;
+    parkEntryType: ParkEntryType | null;
     clientId: string | null;
     clientName: string | null;
     generatorName: string;
@@ -75,6 +98,7 @@ export type DisposalTrip = {
     dateReviewNeeded: boolean;
     createdAt: string;
     updatedAt: string;
+    parkEntryTypes: ParkEntryType[];
     entries: DisposalTripEntry[];
 };
 
@@ -125,8 +149,6 @@ export type WeighingTripService = {
     allowedWasteTypes: WeighingWasteTypeOption[] | null;
 };
 
-export type PlateServiceOrigin = 'RUTA_FIJA' | 'PUNTUAL' | 'SOLICITUD';
-
 export type PlateLookupVehicle = {
     id: string;
     plate: string;
@@ -151,7 +173,7 @@ export type PlateLookupOpenTrip = {
     netWeightMethod: NetWeightMethod | null;
 };
 
-export type PlatePendingService = WeighingTripService & { origin: PlateServiceOrigin };
+export type PlatePendingService = WeighingTripService & { parkEntryType: ParkEntryType };
 
 export type PlateUpcomingService = {
     id: string;
@@ -208,6 +230,7 @@ export type PlateHistoryItem = {
     tareWeight: number | null;
     netWeightMethod: NetWeightMethod | null;
     exitAt: string | null;
+    parkEntryTypes: ParkEntryType[];
     entries: PlateHistoryEntry[];
 };
 

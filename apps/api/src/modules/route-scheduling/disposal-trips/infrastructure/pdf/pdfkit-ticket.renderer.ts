@@ -50,6 +50,7 @@ function rowsOf(data: TicketData): TicketRow[][] {
     ],
     [
       ['Producto', data.product],
+      ['Tipo de ingreso', data.entryType],
       ['Origen', data.origin],
       ['Destino', data.destination],
       ['Nota', data.note],

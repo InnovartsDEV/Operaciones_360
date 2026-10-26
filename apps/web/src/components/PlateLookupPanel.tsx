@@ -9,7 +9,6 @@ import {
     type PlateHistoryItem,
     type PlateLookupResult,
     type PlatePendingService,
-    type PlateServiceOrigin,
     type PlateUpcomingService,
 } from '@repo/shared';
 import { AlertCircle, AlertTriangle, ChevronDown, LogIn, LogOut, PackageCheck, Search } from 'lucide-react';
@@ -17,6 +16,7 @@ import { apiClient } from '../lib/api-client';
 import { formatDateOnly } from '../lib/date-only';
 import { formatWeighingTime, formatWeightKg, tripUsesTare, weighingKeys } from '../lib/weighing';
 import { DisposalTripStatusBadge, UnloadPendingBadge } from './disposal-trip-status-badge';
+import { ParkEntryTypeBadge, ParkEntryTypeBadges } from './park-entry-type-badge';
 import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
 import { Alert, AlertDescription } from './ui/alert';
 import { Badge } from './ui/badge';
@@ -28,11 +28,6 @@ import { Label } from './ui/label';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Skeleton } from './ui/skeleton';
 
-const ORIGIN_LABEL: Record<PlateServiceOrigin, string> = {
-    RUTA_FIJA: 'Ruta fija',
-    PUNTUAL: 'Servicio puntual',
-    SOLICITUD: 'Solicitud',
-};
 
 const UPCOMING_STATUS_LABEL: Partial<Record<PlateUpcomingService['status'], string>> = {
     PROGRAMADO: 'Programado',
@@ -179,6 +174,7 @@ function HistoryRows({ items }: { items: PlateHistoryItem[] }) {
                         {item.ticketNumber !== null && (
                             <span className="text-muted-foreground">Tiquete {item.ticketNumber}</span>
                         )}
+                        <ParkEntryTypeBadges types={item.parkEntryTypes} emptyLabel={null} />
                         <span className="tabular-nums text-muted-foreground">
                             Lleno {formatWeightKg(item.entryWeight)} ·{' '}
                             {tripUsesTare(item)
@@ -420,7 +416,7 @@ function LookupResult({
                                 >
                                     <RadioGroupItem value={service.id} id={`plate-service-${service.id}`} />
                                     <span className="font-medium">{serviceTitle(service)}</span>
-                                    <Badge variant="outline">{ORIGIN_LABEL[service.origin]}</Badge>
+                                    <ParkEntryTypeBadge type={service.parkEntryType} />
                                     <span className="text-muted-foreground">{service.clientName ?? 'Sin cliente'}</span>
                                 </Label>
                             ))}

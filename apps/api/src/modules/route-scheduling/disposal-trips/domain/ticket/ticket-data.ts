@@ -21,6 +21,7 @@ export interface TicketData {
   capacity: string;
   driver: string;
   product: string;
+  entryType: string;
   origin: string;
   destination: string;
   note: string;

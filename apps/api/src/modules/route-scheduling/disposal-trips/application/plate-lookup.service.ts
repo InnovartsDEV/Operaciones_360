@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   normalizePlate,
+  parkEntryTypeOf,
   type PlateClientDelivery,
   type PlateClientOwner,
   type PlateHistoryItem,
@@ -9,7 +10,6 @@ import {
   type PlateLookupResult,
   type PlateLookupVehicle,
   type PlatePendingService,
-  type PlateServiceOrigin,
   type PlateUpcomingService,
   type ScheduledServiceStatus,
 } from '@repo/shared';
@@ -22,7 +22,6 @@ import {
   VEHICLE_CAPACITY_PORT,
   type VehicleCapacityPort,
 } from '../../domain/ports/vehicle-capacity.port';
-import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
   type ScheduledServiceRepositoryPort,
@@ -52,14 +51,6 @@ function toIsoDate(date: Date): string {
 
 function distinct(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((value): value is string => !!value))];
-}
-
-function originOf(service: ScheduledService): PlateServiceOrigin {
-  if (service.sourceType === 'FIXED_ROUTE') return 'RUTA_FIJA';
-  const requestLinked =
-    !!service.externalRequestId &&
-    !isNativeExternalRequestId(service.externalRequestId);
-  return requestLinked ? 'SOLICITUD' : 'PUNTUAL';
 }
 
 @Injectable()
@@ -267,12 +258,12 @@ export class PlateLookupService {
             detail.services.map((service) => service.id),
           )
         : [];
-    const originById = new Map(
-      tripServices.map((service) => [service.id, originOf(service)]),
+    const typeById = new Map(
+      tripServices.map((service) => [service.id, parkEntryTypeOf(service)]),
     );
     return detail.services.map((service) => ({
       ...service,
-      origin: originById.get(service.id) ?? 'PUNTUAL',
+      parkEntryType: typeById.get(service.id) ?? 'PUNTUAL',
     }));
   }
 
@@ -329,6 +320,7 @@ export class PlateLookupService {
       tareWeight: view.tareWeight,
       netWeightMethod: view.netWeightMethod,
       exitAt: view.exitAt,
+      parkEntryTypes: view.parkEntryTypes,
       entries: view.entries.map((entry) => ({
         clientName: entry.clientName,
         generatorName: entry.generatorName,

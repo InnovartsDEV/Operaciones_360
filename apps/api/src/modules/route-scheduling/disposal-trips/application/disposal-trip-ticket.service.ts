@@ -7,9 +7,17 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   NET_WEIGHT_METHOD_LABEL,
+  PARK_ENTRY_TYPE_LABEL,
+  parkEntryTypeOf,
+  sortParkEntryTypes,
   type CodeNameRef,
   type DisposalTripTicketStage,
 } from '@repo/shared';
+import {
+  SCHEDULED_SERVICE_REPOSITORY,
+  type ScheduledServiceRepositoryPort,
+} from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
@@ -66,6 +74,8 @@ export class DisposalTripTicketService {
     private readonly renderer: TicketRendererPort,
     private readonly vehicles: VehiclesService,
     private readonly config: ConfigService,
+    @Inject(SCHEDULED_SERVICE_REPOSITORY)
+    private readonly scheduledServices: ScheduledServiceRepositoryPort,
   ) {}
 
   async generate(
@@ -144,7 +154,10 @@ export class DisposalTripTicketService {
       ...trip.entries.map((entry) => entry.originId),
       vehicle?.vehicleTypeId,
     ]);
-    const [clients, sites, parameterNames, driverNames, capacity] =
+    const serviceIds = distinctIds(
+      trip.entries.map((entry) => entry.scheduledServiceId),
+    );
+    const [clients, sites, parameterNames, driverNames, capacity, services] =
       await Promise.all([
         clientIds.length > 0
           ? this.clientDirectory.findOrganizationClients(
@@ -162,7 +175,11 @@ export class DisposalTripTicketService {
         vehicle
           ? this.vehicleCapacity.getMaxCapacity(vehicle)
           : Promise.resolve(null),
+        serviceIds.length > 0
+          ? this.scheduledServices.findByIds(organizationId, serviceIds)
+          : Promise.resolve([] as ScheduledService[]),
       ]);
+    const entryTypes = sortParkEntryTypes(services.map(parkEntryTypeOf));
 
     const tripClients = trip.entries.map((entry) =>
       entry.clientId ? clients[entry.clientId] : undefined,
@@ -220,6 +237,10 @@ export class DisposalTripTicketService {
       product: joinDistinct(
         trip.entries.map((entry) => parameterNames[entry.wasteTypeId]),
       ),
+      entryType:
+        entryTypes.length > 0
+          ? entryTypes.map((type) => PARK_ENTRY_TYPE_LABEL[type]).join(' / ')
+          : TICKET_EMPTY_VALUE,
       origin: joinDistinct(
         trip.entries.map((entry) => parameterNames[entry.originId]),
       ),
