@@ -199,8 +199,8 @@ export function WasteRequestScheduleForm({
     }
 
     return (
-        <>
-            <DialogHeader>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <DialogHeader className="shrink-0 gap-1 border-b px-4 pt-4 pr-12 pb-3">
                 <DialogTitle>{TITLES[mode.kind]}</DialogTitle>
                 <DialogDescription>
                     Folio {wasteRequest.folio}
@@ -211,7 +211,7 @@ export function WasteRequestScheduleForm({
                         ` · Vehículo ${mode.service.requestSequence}`}
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
                 {carteraHasOverdue && (
                     <Alert className="border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                         <AlertTriangle />
@@ -238,7 +238,7 @@ export function WasteRequestScheduleForm({
                     </Alert>
                 )}
 
-                <div className="flex max-h-[55vh] flex-col gap-3 overflow-y-auto pr-1">
+                <div className="flex flex-col gap-3">
                     {rows.map((row, index) => (
                         <VehicleScheduleRow
                             key={row.key}
@@ -286,20 +286,19 @@ export function WasteRequestScheduleForm({
                         />
                     </div>
                 )}
-
-                <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={onDone}>
-                        Cancelar
-                    </Button>
-                    <Button type="submit" disabled={save.isPending || !canSubmit || !isOnline}>
-                        {save.isPending
-                            ? 'Guardando…'
-                            : multiRow
-                              ? `Confirmar ${rows.length} ${rows.length === 1 ? 'vehículo' : 'vehículos'}`
-                              : 'Guardar'}
-                    </Button>
-                </DialogFooter>
-            </form>
-        </>
+            </div>
+            <DialogFooter className="mx-0 mb-0 shrink-0 rounded-none pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-b-xl">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancelar
+                </Button>
+                <Button type="submit" disabled={save.isPending || !canSubmit || !isOnline}>
+                    {save.isPending
+                        ? 'Guardando…'
+                        : multiRow
+                          ? `Confirmar ${rows.length} ${rows.length === 1 ? 'vehículo' : 'vehículos'}`
+                          : 'Guardar'}
+                </Button>
+            </DialogFooter>
+        </form>
     );
 }

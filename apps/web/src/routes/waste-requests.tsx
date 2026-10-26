@@ -728,7 +728,7 @@ function WasteRequestsPage() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!scheduleTarget} onOpenChange={(open) => !open && setScheduleTarget(null)}>
-                <ResponsiveDialogContent>
+                <ResponsiveDialogContent fixedChrome>
                     {scheduleTarget && (
                         <WasteRequestScheduleForm
                             wasteRequest={scheduleTarget}
@@ -1550,7 +1550,7 @@ function WasteRequestDetail({
             </ResponsiveDialog>
 
             <ResponsiveDialog open={showScheduleForm} onOpenChange={setShowScheduleForm}>
-                <ResponsiveDialogContent>
+                <ResponsiveDialogContent fixedChrome>
                     <WasteRequestScheduleForm
                         wasteRequest={wasteRequest}
                         onDone={() => setShowScheduleForm(false)}
