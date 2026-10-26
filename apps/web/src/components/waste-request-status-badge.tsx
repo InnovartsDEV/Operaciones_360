@@ -9,6 +9,7 @@ import {
 } from '@repo/shared';
 import { AlarmClock } from 'lucide-react';
 import { Badge } from './ui/badge';
+import { formatDateOnly, todayInBogota } from '@/lib/date-only';
 import { cn } from '@/lib/utils';
 
 const TONE_BADGE_CLASS: Record<WasteRequestStatusTone, string> = {
@@ -63,6 +64,27 @@ export function WasteRequestStatusBadge({
         <Badge variant="outline" className={cn(TONE_BADGE_CLASS[tone], className)}>
             <span className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT_CLASS[tone])} />
             {WASTE_REQUEST_DISPLAY_STATUS_LABEL[display]}
+        </Badge>
+    );
+}
+
+const DAY_MS = 86_400_000;
+
+function daysUntil(isoDate: string): number {
+    const [ey, em, ed] = isoDate.slice(0, 10).split('-').map(Number);
+    const [ty, tm, td] = todayInBogota().split('-').map(Number);
+    return Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(ty, tm - 1, td)) / DAY_MS);
+}
+
+export function ContractValidityBadge({ endDate, className }: { endDate: string | null; className?: string }) {
+    if (!endDate) return null;
+    const days = daysUntil(endDate);
+    const tone: WasteRequestStatusTone = days <= 7 ? 'red' : days <= 30 ? 'yellow' : 'emerald';
+    const label = days <= 7 ? 'Por vencer' : days <= 30 ? 'Vence pronto' : 'Vigente';
+    return (
+        <Badge variant="outline" className={cn(TONE_BADGE_CLASS[tone], className)}>
+            <span className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT_CLASS[tone])} />
+            {label} · hasta {formatDateOnly(endDate)}
         </Badge>
     );
 }

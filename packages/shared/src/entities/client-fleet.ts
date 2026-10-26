@@ -1,4 +1,5 @@
 import type { WeekdayCode } from '../schemas/fixed-route';
+import type { WasteRequestStatus } from './waste-request';
 
 export type ClientFleetVehicle = {
     id: string;
@@ -42,6 +43,7 @@ export type ClientDeliveryReferenceWaste = {
 export type ClientDeliveryReference = {
     wasteRequestId: string;
     folio: string;
+    status: WasteRequestStatus;
     contractStartDate: string | null;
     contractEndDate: string | null;
     wastes: ClientDeliveryReferenceWaste[];

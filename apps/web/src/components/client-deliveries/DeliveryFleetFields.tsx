@@ -1,5 +1,7 @@
+import type { ClientDeliveryReference } from '@repo/shared';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ContractValidityBadge, WasteRequestStatusBadge } from '@/components/waste-request-status-badge';
 import { useClientFleetDrivers, useClientFleetVehicles } from '../client-fleet/client-fleet-api';
 
 export function DeliveryFleetFields({
@@ -74,7 +76,7 @@ export function ReferenceSelect({
     idPrefix,
     error,
 }: {
-    references: { wasteRequestId: string; folio: string; contractStartDate: string | null; contractEndDate: string | null }[];
+    references: Pick<ClientDeliveryReference, 'wasteRequestId' | 'folio' | 'status' | 'contractStartDate' | 'contractEndDate'>[];
     value: string;
     onChange: (value: string) => void;
     idPrefix: string;
@@ -92,7 +94,9 @@ export function ReferenceSelect({
                 <SelectContent>
                     {references.map((reference) => (
                         <SelectItem key={reference.wasteRequestId} value={reference.wasteRequestId}>
-                            {reference.folio} · contrato {reference.contractStartDate} a {reference.contractEndDate}
+                            <span className="font-medium">{reference.folio}</span>
+                            <WasteRequestStatusBadge status={reference.status} />
+                            <ContractValidityBadge endDate={reference.contractEndDate} />
                         </SelectItem>
                     ))}
                 </SelectContent>

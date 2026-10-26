@@ -61,6 +61,7 @@ export class ClientPortalDeliveriesService {
       select: {
         id: true,
         folio: true,
+        status: true,
         contractStartDate: true,
         contractEndDate: true,
         items: {
@@ -92,6 +93,7 @@ export class ClientPortalDeliveriesService {
       return {
         wasteRequestId: request.id,
         folio: request.folio,
+        status: request.status,
         contractStartDate: request.contractStartDate
           ? isoDate(request.contractStartDate)
           : null,
