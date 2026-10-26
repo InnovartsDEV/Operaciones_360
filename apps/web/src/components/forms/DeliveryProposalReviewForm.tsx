@@ -4,8 +4,10 @@ import {
   DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE,
   WEEKDAY_CODES,
   type ApproveDeliveryProposal,
+  type ApproveDeliveryProposalTrip,
   type ClientFleet,
   type DeliveryProposalDetail,
+  type DeliveryProposalTrip,
   type WeekdayCode,
 } from "@repo/shared";
 import { AlertCircle } from "lucide-react";
@@ -47,6 +49,13 @@ import { TimePicker } from "../ui/time-picker";
 
 type CompareRow = { label: string; values: string[]; span?: boolean };
 
+type TripAdjustment = {
+  date: string | null;
+  time: string | null;
+  vehicleId: string;
+  driverId: string;
+};
+
 function sameDays(a: readonly WeekdayCode[], b: readonly WeekdayCode[]) {
   return a.length === b.length && a.every((day) => b.includes(day));
 }
@@ -62,8 +71,10 @@ function periodLabel(
   return from && to ? `${formatDateOnly(from)} – ${formatDateOnly(to)}` : "—";
 }
 
-function buildCompareColumns(proposal: DeliveryProposalDetail) {
-  const trip = proposal.trips[0];
+function buildCompareColumns(
+  proposal: DeliveryProposalDetail,
+  trip: DeliveryProposalTrip,
+) {
   const recurring = proposal.kind === "ENTREGA_RECURRENTE";
   const showApproved =
     proposal.status === "APROBADA" && proposal.reviewAdjusted;
@@ -142,8 +153,14 @@ function buildCompareColumns(proposal: DeliveryProposalDetail) {
   return { titles, rows };
 }
 
-function CompareTable({ proposal }: { proposal: DeliveryProposalDetail }) {
-  const { titles, rows } = buildCompareColumns(proposal);
+function CompareTable({
+  proposal,
+  trip,
+}: {
+  proposal: DeliveryProposalDetail;
+  trip: DeliveryProposalTrip;
+}) {
+  const { titles, rows } = buildCompareColumns(proposal, trip);
   const gridStyle = {
     gridTemplateColumns: `8rem repeat(${titles.length}, minmax(0, 1fr))`,
   };
@@ -249,7 +266,6 @@ function ReviewBody({
   const isOnline = useOnlineStatus();
   const queryClient = useQueryClient();
   const { can } = usePermissions();
-  const trip = proposal.trips[0];
   const recurring = proposal.kind === "ENTREGA_RECURRENTE";
   const editable =
     proposal.status === "PENDIENTE" && can("deliveryProposal", "approve");
@@ -261,11 +277,18 @@ function ReviewBody({
     enabled: editable,
   });
 
+  const initialTrips: Record<string, TripAdjustment> = Object.fromEntries(
+    proposal.trips.map((trip) => [
+      trip.id,
+      {
+        date: trip.date ? trip.date.slice(0, 10) : null,
+        time: trip.time ?? null,
+        vehicleId: trip.vehicleId ?? "",
+        driverId: trip.driverId ?? "",
+      },
+    ]),
+  );
   const initial = {
-    date: trip?.date ? trip.date.slice(0, 10) : null,
-    time: trip?.time ?? null,
-    vehicleId: trip?.vehicleId ?? "",
-    driverId: trip?.driverId ?? "",
     weekdays: proposal.recurringWeekdays,
     startDate: proposal.recurringFrom
       ? proposal.recurringFrom.slice(0, 10)
@@ -273,10 +296,8 @@ function ReviewBody({
     endDate: proposal.recurringTo ? proposal.recurringTo.slice(0, 10) : "",
   };
 
-  const [date, setDate] = useState<string | null>(initial.date);
-  const [time, setTime] = useState<string | null>(initial.time);
-  const [vehicleId, setVehicleId] = useState(initial.vehicleId);
-  const [driverId, setDriverId] = useState(initial.driverId);
+  const [tripValues, setTripValues] =
+    useState<Record<string, TripAdjustment>>(initialTrips);
   const [weekdays, setWeekdays] = useState<WeekdayCode[]>(initial.weekdays);
   const [startDate, setStartDate] = useState(initial.startDate);
   const [endDate, setEndDate] = useState(initial.endDate);
@@ -284,26 +305,31 @@ function ReviewBody({
   const [reason, setReason] = useState("");
   const [reasonTouched, setReasonTouched] = useState(false);
 
-  const vehicleOptions = (fleet.data?.vehicles ?? [])
+  const activeVehicles = (fleet.data?.vehicles ?? [])
     .filter((vehicle) => vehicle.isActive)
     .map((vehicle) => ({ id: vehicle.id, label: vehicle.plate }));
-  if (
-    trip &&
-    trip.vehicleId &&
-    !vehicleOptions.some((option) => option.id === trip.vehicleId)
-  ) {
-    vehicleOptions.push({ id: trip.vehicleId, label: trip.vehiclePlate });
-  }
-  const driverOptions = (fleet.data?.drivers ?? [])
+  const activeDrivers = (fleet.data?.drivers ?? [])
     .filter((driver) => driver.isActive)
     .map((driver) => ({ id: driver.id, label: driver.name }));
-  if (
-    trip &&
+  const vehicleOptionsFor = (trip: DeliveryProposalTrip) =>
+    trip.vehicleId &&
+    !activeVehicles.some((option) => option.id === trip.vehicleId)
+      ? [...activeVehicles, { id: trip.vehicleId, label: trip.vehiclePlate }]
+      : activeVehicles;
+  const driverOptionsFor = (trip: DeliveryProposalTrip) =>
     trip.driverId &&
-    !driverOptions.some((option) => option.id === trip.driverId)
-  ) {
-    driverOptions.push({ id: trip.driverId, label: trip.driverName ?? "—" });
-  }
+    !activeDrivers.some((option) => option.id === trip.driverId)
+      ? [
+          ...activeDrivers,
+          { id: trip.driverId, label: trip.driverName ?? "—" },
+        ]
+      : activeDrivers;
+
+  const updateTrip = (tripId: string, patch: Partial<TripAdjustment>) =>
+    setTripValues((current) => ({
+      ...current,
+      [tripId]: { ...current[tripId], ...patch },
+    }));
 
   function toggleWeekday(day: WeekdayCode) {
     setWeekdays((current) =>
@@ -314,12 +340,17 @@ function ReviewBody({
   }
 
   const complete =
-    !!time &&
-    !!vehicleId &&
-    !!driverId &&
-    (recurring
-      ? weekdays.length > 0 && !!startDate && !!endDate && endDate >= startDate
-      : !!date);
+    proposal.trips.every((trip) => {
+      const value = tripValues[trip.id];
+      return (
+        !!value?.time &&
+        !!value.vehicleId &&
+        !!value.driverId &&
+        (recurring || !!value.date)
+      );
+    }) &&
+    (!recurring ||
+      (weekdays.length > 0 && !!startDate && !!endDate && endDate >= startDate));
 
   const trimmedReason = reason.trim();
   const reasonError =
@@ -329,12 +360,25 @@ function ReviewBody({
 
   function buildApproveBody(): ApproveDeliveryProposal {
     const body: ApproveDeliveryProposal = {};
-    if (vehicleId !== initial.vehicleId) body.vehicleId = vehicleId;
-    if (driverId !== initial.driverId) body.driverId = driverId;
-    if (time && time !== initial.time) body.time = time;
-    if (!recurring) {
-      if (date && date !== initial.date) body.date = date;
-    } else {
+    const trips: ApproveDeliveryProposalTrip[] = [];
+    for (const trip of proposal.trips) {
+      const value = tripValues[trip.id];
+      const before = initialTrips[trip.id];
+      const adjustment: ApproveDeliveryProposalTrip = {
+        position: trip.position,
+      };
+      if (value.vehicleId !== before.vehicleId)
+        adjustment.vehicleId = value.vehicleId;
+      if (value.driverId !== before.driverId)
+        adjustment.driverId = value.driverId;
+      if (value.time && value.time !== before.time)
+        adjustment.time = value.time;
+      if (!recurring && value.date && value.date !== before.date)
+        adjustment.date = value.date;
+      if (Object.keys(adjustment).length > 1) trips.push(adjustment);
+    }
+    if (trips.length > 0) body.trips = trips;
+    if (recurring) {
       if (!sameDays(weekdays, initial.weekdays)) body.weekdays = weekdays;
       if (startDate !== initial.startDate) body.startDate = startDate;
       if (endDate !== initial.endDate) body.endDate = endDate;
@@ -404,8 +448,6 @@ function ReviewBody({
     reject.reset();
     approve.mutate();
   }
-
-  const wastes = trip?.wastes ?? [];
 
   return (
     <>
@@ -483,32 +525,118 @@ function ReviewBody({
           </Alert>
         )}
 
-        <CompareTable proposal={proposal} />
-
-        <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-foreground">Residuos</h3>
-          {wastes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Sin residuos indicados.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-sm">
-              {wastes.map((waste) => (
-                <li
-                  key={waste.wasteTypeId}
-                  className="flex items-baseline justify-between gap-4"
-                >
-                  <span className="text-foreground">{waste.wasteTypeName}</span>
-                  <span className="text-muted-foreground">
-                    {waste.quantity != null
-                      ? `${waste.quantity} ${waste.measurementUnitName ?? ""}`.trim()
-                      : "—"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {proposal.trips.map((trip, index) => {
+          const value = tripValues[trip.id];
+          const multiple = proposal.trips.length > 1;
+          return (
+            <section
+              key={trip.id}
+              className="flex flex-col gap-3 rounded-lg border border-border p-3"
+            >
+              {multiple && (
+                <h3 className="text-sm font-semibold text-foreground">
+                  Vehículo {index + 1}
+                </h3>
+              )}
+              <CompareTable proposal={proposal} trip={trip} />
+              <div className="flex flex-col gap-2">
+                <h4 className="text-sm font-medium text-foreground">Residuos</h4>
+                {trip.wastes.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Sin residuos indicados.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {trip.wastes.map((waste) => (
+                      <li
+                        key={waste.wasteTypeId}
+                        className="flex items-baseline justify-between gap-4"
+                      >
+                        <span className="text-foreground">
+                          {waste.wasteTypeName}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {waste.quantity != null
+                            ? `${waste.quantity} ${waste.measurementUnitName ?? ""}`.trim()
+                            : "—"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {editable && value && (
+                <div className="grid gap-4 border-t border-border pt-3 sm:grid-cols-2">
+                  {!recurring && (
+                    <div className="grid gap-2">
+                      <Label htmlFor={`proposal-date-${trip.id}`}>Fecha</Label>
+                      <DatePicker
+                        id={`proposal-date-${trip.id}`}
+                        value={value.date}
+                        onChange={(date) => updateTrip(trip.id, { date })}
+                        minDate={todayInBogota()}
+                      />
+                    </div>
+                  )}
+                  <div className="grid gap-2">
+                    <Label htmlFor={`proposal-time-${trip.id}`}>Hora</Label>
+                    <TimePicker
+                      id={`proposal-time-${trip.id}`}
+                      value={value.time}
+                      onChange={(time) => updateTrip(trip.id, { time })}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor={`proposal-vehicle-${trip.id}`}>Vehículo</Label>
+                    <Select
+                      value={value.vehicleId || undefined}
+                      onValueChange={(vehicleId) =>
+                        updateTrip(trip.id, { vehicleId })
+                      }
+                    >
+                      <SelectTrigger
+                        id={`proposal-vehicle-${trip.id}`}
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Selecciona" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {vehicleOptionsFor(trip).map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor={`proposal-driver-${trip.id}`}>Conductor</Label>
+                    <Select
+                      value={value.driverId || undefined}
+                      onValueChange={(driverId) =>
+                        updateTrip(trip.id, { driverId })
+                      }
+                    >
+                      <SelectTrigger
+                        id={`proposal-driver-${trip.id}`}
+                        className="w-full"
+                      >
+                        <SelectValue placeholder="Selecciona" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {driverOptionsFor(trip).map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+            </section>
+          );
+        })}
 
         {proposal.observations && (
           <div className="flex flex-col gap-1">
@@ -521,110 +649,49 @@ function ReviewBody({
           </div>
         )}
 
-        {editable && (
+        {editable && recurring && (
           <div className="flex flex-col gap-3 border-t border-border pt-4">
             <h3 className="text-sm font-semibold text-foreground">
-              Ajustes de la revisión
+              Días y vigencia
             </h3>
+            <div className="grid gap-2">
+              <Label>Días</Label>
+              <div className="flex flex-wrap gap-2">
+                {WEEKDAY_CODES.map((day) => (
+                  <Button
+                    key={day}
+                    type="button"
+                    size="sm"
+                    variant={weekdays.includes(day) ? "default" : "outline"}
+                    aria-pressed={weekdays.includes(day)}
+                    className="min-w-12"
+                    onClick={() => toggleWeekday(day)}
+                  >
+                    {day}
+                  </Button>
+                ))}
+              </div>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              {!recurring && (
-                <div className="grid gap-2">
-                  <Label htmlFor="proposal-date">Fecha</Label>
-                  <DatePicker
-                    id="proposal-date"
-                    value={date}
-                    onChange={setDate}
-                    minDate={todayInBogota()}
-                  />
-                </div>
-              )}
               <div className="grid gap-2">
-                <Label htmlFor="proposal-time">Hora</Label>
-                <TimePicker
-                  id="proposal-time"
-                  value={time}
-                  onChange={setTime}
+                <Label htmlFor="proposal-start">Desde</Label>
+                <DatePicker
+                  id="proposal-start"
+                  value={startDate}
+                  minDate={todayInBogota()}
+                  onChange={(value) => setStartDate(value ?? "")}
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="proposal-vehicle">Vehículo</Label>
-                <Select
-                  value={vehicleId || undefined}
-                  onValueChange={setVehicleId}
-                >
-                  <SelectTrigger id="proposal-vehicle" className="w-full">
-                    <SelectValue placeholder="Selecciona" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {vehicleOptions.map((option) => (
-                      <SelectItem key={option.id} value={option.id}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="proposal-driver">Conductor</Label>
-                <Select
-                  value={driverId || undefined}
-                  onValueChange={setDriverId}
-                >
-                  <SelectTrigger id="proposal-driver" className="w-full">
-                    <SelectValue placeholder="Selecciona" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {driverOptions.map((option) => (
-                      <SelectItem key={option.id} value={option.id}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="proposal-end">Hasta</Label>
+                <DatePicker
+                  id="proposal-end"
+                  value={endDate}
+                  minDate={startDate || todayInBogota()}
+                  onChange={(value) => setEndDate(value ?? "")}
+                />
               </div>
             </div>
-            {recurring && (
-              <>
-                <div className="grid gap-2">
-                  <Label>Días</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {WEEKDAY_CODES.map((day) => (
-                      <Button
-                        key={day}
-                        type="button"
-                        size="sm"
-                        variant={weekdays.includes(day) ? "default" : "outline"}
-                        aria-pressed={weekdays.includes(day)}
-                        className="min-w-12"
-                        onClick={() => toggleWeekday(day)}
-                      >
-                        {day}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid gap-2">
-                    <Label htmlFor="proposal-start">Desde</Label>
-                    <DatePicker
-                      id="proposal-start"
-                      value={startDate}
-                      minDate={todayInBogota()}
-                      onChange={(value) => setStartDate(value ?? "")}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="proposal-end">Hasta</Label>
-                    <DatePicker
-                      id="proposal-end"
-                      value={endDate}
-                      minDate={startDate || todayInBogota()}
-                      onChange={(value) => setEndDate(value ?? "")}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
           </div>
         )}
 

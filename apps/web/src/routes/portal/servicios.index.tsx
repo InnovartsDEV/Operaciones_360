@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { AlertCircle, CalendarPlus, Info, Package, Package2, Repeat, Send, Truck } from 'lucide-react';
+import { AlertCircle, CalendarPlus, Info, Package, Repeat, Send } from 'lucide-react';
 import { apiClient, type ApiError } from '../../lib/api-client';
 import type { ClientPortalOrganization } from '../../lib/portal';
 import { useOnlineStatus } from '../../hooks/use-online-status';

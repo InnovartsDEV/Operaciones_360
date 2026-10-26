@@ -34,7 +34,8 @@ function dateLabel(value: string | null) {
     return value ? formatDateOnly(value) : '—';
 }
 
-function scheduleCell(proposal: DeliveryProposal, trip: DeliveryProposalTrip | undefined) {
+function scheduleCell(proposal: DeliveryProposal) {
+    const trip = proposal.trips.find((item) => !!item.time);
     if (proposal.kind === 'ENTREGA_RECURRENTE') {
         return (
             <div className="flex flex-col gap-0.5">
@@ -47,11 +48,34 @@ function scheduleCell(proposal: DeliveryProposal, trip: DeliveryProposalTrip | u
             </div>
         );
     }
+    const multiple = proposal.trips.length > 1;
     return (
-        <span className="whitespace-nowrap">
-            {dateLabel(trip?.date ?? null)}
-            {trip?.time ? ` · ${trip.time}` : ''}
-        </span>
+        <div className="flex flex-col gap-0.5">
+            {proposal.trips.map((item, index) => (
+                <span key={item.id} className="whitespace-nowrap">
+                    {multiple ? `${index + 1}. ` : ''}
+                    {dateLabel(item.date)}
+                    {item.time ? ` · ${item.time}` : ''}
+                </span>
+            ))}
+        </div>
+    );
+}
+
+function fleetCell(proposal: DeliveryProposal) {
+    const multiple = proposal.trips.length > 1;
+    return (
+        <div className="flex flex-col gap-1">
+            {proposal.trips.map((trip, index) => (
+                <div key={trip.id} className="flex flex-col gap-0.5">
+                    <span className="font-mono text-[13px] text-foreground">
+                        {multiple ? `${index + 1}. ` : ''}
+                        {trip.vehiclePlate || '—'}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{trip.driverName ?? 'Sin conductor'}</span>
+                </div>
+            ))}
+        </div>
     );
 }
 
@@ -73,8 +97,13 @@ function adjustmentLines(trip: DeliveryProposalTrip | undefined): string[] {
     return lines;
 }
 
-function statusCell(proposal: DeliveryProposal, trip: DeliveryProposalTrip | undefined) {
-    const adjustments = proposalWasAdjusted(proposal) ? adjustmentLines(trip) : [];
+function statusCell(proposal: DeliveryProposal) {
+    const multiple = proposal.trips.length > 1;
+    const adjustments = proposalWasAdjusted(proposal)
+        ? proposal.trips.flatMap((trip, index) =>
+              adjustmentLines(trip).map((line) => (multiple ? `Vehículo ${index + 1} · ${line}` : line)),
+          )
+        : [];
     return (
         <div className="flex min-w-48 flex-col gap-1">
             <div>
@@ -176,32 +205,30 @@ export function ClientDeliveryProposalsTable({
             {
                 id: 'schedule',
                 header: 'Fecha y hora',
-                accessorFn: (proposal) => proposal.trips[0]?.date ?? proposal.recurringFrom ?? '',
+                accessorFn: (proposal) =>
+                    proposal.trips
+                        .map((trip) => trip.date ?? '')
+                        .filter(Boolean)
+                        .sort()[0] ??
+                    proposal.recurringFrom ??
+                    '',
                 meta: { mobile: 'subtitle' },
-                cell: ({ row }) => <span className="text-[13px]">{scheduleCell(row.original, row.original.trips[0])}</span>,
+                cell: ({ row }) => <span className="text-[13px]">{scheduleCell(row.original)}</span>,
             },
             {
                 id: 'fleet',
                 header: 'Vehículo y conductor',
-                accessorFn: (proposal) => `${proposal.trips[0]?.vehiclePlate ?? ''} ${proposal.trips[0]?.driverName ?? ''}`,
+                accessorFn: (proposal) =>
+                    proposal.trips.map((trip) => `${trip.vehiclePlate} ${trip.driverName ?? ''}`).join(' '),
                 meta: { mobileLabel: 'Vehículo' },
-                cell: ({ row }) => (
-                    <div className="flex flex-col gap-0.5">
-                        <span className="font-mono text-[13px] text-foreground">
-                            {row.original.trips[0]?.vehiclePlate ?? '—'}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                            {row.original.trips[0]?.driverName ?? 'Sin conductor'}
-                        </span>
-                    </div>
-                ),
+                cell: ({ row }) => fleetCell(row.original),
             },
             {
                 id: 'status',
                 header: 'Estado',
                 accessorFn: (proposal) => deliveryProposalStatusLabel(proposal),
                 meta: { mobileLabel: 'Estado' },
-                cell: ({ row }) => statusCell(row.original, row.original.trips[0]),
+                cell: ({ row }) => statusCell(row.original),
             },
         ],
         [isOnline],

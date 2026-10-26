@@ -42,6 +42,7 @@ export interface ScheduledService {
   notificationEmail: string | null;
   notificationSentAt: Date | null;
   externalRequestId: string | null;
+  requestSequence?: number | null;
   isClientDelivery?: boolean;
   confirmedAt: Date | null;
   startedAt: Date | null;

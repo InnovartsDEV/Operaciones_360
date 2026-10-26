@@ -6,6 +6,7 @@ import type {
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
+import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 
 @Injectable()
 export class ClientPortalWeighingsService {
@@ -24,24 +25,26 @@ export class ClientPortalWeighingsService {
     const clientIds = accounts
       .filter((account) => account.organizationId === organizationId)
       .map((account) => account.clientId);
+    const requestIdOf = await requestIdsByService(
+      this.prisma,
+      services.map((service) => service.scheduledServiceId),
+    );
     const requests = await this.prisma.wasteRequest.findMany({
       where: {
         organizationId,
         clientId: { in: clientIds },
-        scheduledServiceId: {
-          in: services.map((service) => service.scheduledServiceId),
-        },
+        id: { in: [...new Set(requestIdOf.values())] },
       },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, folio: true, status: true, scheduledServiceId: true },
+      select: { id: true, folio: true, status: true },
     });
+    const requestById = new Map(
+      requests.map((request) => [request.id, request]),
+    );
     const requestByService = new Map<string, ClientPortalWeighingRequest>();
-    for (const request of requests) {
-      if (
-        request.scheduledServiceId &&
-        !requestByService.has(request.scheduledServiceId)
-      ) {
-        requestByService.set(request.scheduledServiceId, {
+    for (const [serviceId, requestId] of requestIdOf) {
+      const request = requestById.get(requestId);
+      if (request) {
+        requestByService.set(serviceId, {
           id: request.id,
           folio: request.folio,
           status: request.status,

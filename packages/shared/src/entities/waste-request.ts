@@ -2,6 +2,7 @@ import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa
 import type { TreatmentWithDisposalSite } from './treatment';
 import type { ScheduledServiceStatus } from './fixed-route';
 import type { DeliveryProposal } from './delivery-proposal';
+import type { DisposalTripStatus } from './disposal-trip';
 
 export type WasteRequestChannel = 'PORTAL' | 'INTERNAL';
 
@@ -20,13 +21,27 @@ export type WasteRequestStatus =
     | 'CERRADA'
     | 'RECHAZADA';
 
-export type WasteRequestServiceProgress = {
+export type WasteRequestService = {
+    id: string;
+    serviceNumber: string | null;
+    requestSequence: number | null;
     status: ScheduledServiceStatus;
+    isClientDelivery: boolean;
+    vehicleId: string;
+    vehiclePlate: string | null;
+    driverId: string | null;
+    driverName: string | null;
+    serviceDate: string;
+    pickupTime: string | null;
+    durationMinutes: number | null;
     confirmedAt: string | null;
     startedAt: string | null;
     arrivedAt: string | null;
     completedAt: string | null;
     weighedAt: string | null;
+    disposalTripId: string | null;
+    disposalTripStatus: DisposalTripStatus | null;
+    ticketNumber: number | null;
 };
 
 export type WasteRequestItem = {
@@ -60,13 +75,6 @@ export type WasteRequestDeliveryVehicle = {
     vehicleTypeName: string | null;
     isPrincipal: boolean;
     isActive: boolean;
-};
-
-export type WasteRequestDeliveryDriver = {
-    id: string;
-    name: string;
-    typeDocument: string;
-    numberDocument: string;
 };
 
 export type WasteRequest = {
@@ -133,15 +141,10 @@ export type WasteRequest = {
     deliveryPrincipalVehicleId: string | null;
     deliveryDate: string | null;
     deliveryVehicles?: WasteRequestDeliveryVehicle[];
-    deliveryDriver?: WasteRequestDeliveryDriver | null;
     deliveryProposal?: DeliveryProposal | null;
     deliveryProposals?: DeliveryProposal[];
-    scheduledVehicleId: string | null;
-    scheduledDriverName: string | null;
-    scheduledPickupDate: string | null;
-    scheduledPickupTime: string | null;
-    scheduledServiceId: string | null;
-    serviceProgress: WasteRequestServiceProgress | null;
+    services: WasteRequestService[];
+    nextService: WasteRequestService | null;
     overdue: boolean;
     docsPendientes?: boolean;
     statusReason: string | null;

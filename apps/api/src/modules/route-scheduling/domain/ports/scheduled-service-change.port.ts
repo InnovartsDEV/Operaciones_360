@@ -11,6 +11,13 @@ export interface ScheduledServiceChange {
   pickupTime: string | null;
 }
 
+export interface ScheduledServiceCancellation {
+  serviceId: string;
+  organizationId: string;
+  externalRequestId: string;
+}
+
 export interface ScheduledServiceChangePort {
   onServiceUpdated(change: ScheduledServiceChange): Promise<void>;
+  onServiceCancelled(cancellation: ScheduledServiceCancellation): Promise<void>;
 }

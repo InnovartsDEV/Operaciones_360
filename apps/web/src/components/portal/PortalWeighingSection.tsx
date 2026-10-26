@@ -8,15 +8,20 @@ import { Section } from './PortalDetailParts';
 type PortalWeighingSectionProps = {
     weighing: ClientPortalWeighingLink | null | undefined;
     sectionVariant?: 'card' | 'inline';
+    title?: string;
 };
 
-export function PortalWeighingSection({ weighing, sectionVariant }: PortalWeighingSectionProps) {
+export function PortalWeighingSection({
+    weighing,
+    sectionVariant,
+    title = 'Pesaje en báscula',
+}: PortalWeighingSectionProps) {
     if (!weighing) return null;
     const finalized = weighing.status === 'FINALIZADO';
     const ticketLabel = weighing.ticketNumber !== null ? `Tiquete No. ${weighing.ticketNumber}` : 'Tiquete de pesaje';
     return (
         <Section
-            title="Pesaje en báscula"
+            title={title}
             hint="Tiquete y resumen del pesaje de tus residuos en planta."
             variant={sectionVariant}
         >

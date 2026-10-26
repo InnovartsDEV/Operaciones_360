@@ -32,7 +32,10 @@ function isAllowedDestination(wasteRequest: WasteRequest, to: WasteRequestStatus
         return wasteRequest.status === 'BLOQUEADA' && wasteRequest.clientSiesaVerified === true;
     }
     if (wasteRequest.status === 'PROGRAMADA' && to === 'PENDIENTE_COTIZACION') {
-        return wasteRequest.pendienteDeProgramacion && !wasteRequest.scheduledServiceId;
+        return (
+            wasteRequest.pendienteDeProgramacion &&
+            wasteRequest.services.every((service) => service.status === 'CANCELADO')
+        );
     }
     return true;
 }

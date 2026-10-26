@@ -22,6 +22,7 @@ import {
 } from '../../delivery-proposals/application/delivery-eligibility.service';
 import { DeliveryProposalNotifier } from '../../delivery-proposals/application/delivery-proposal-notifier.service';
 import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
+import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 
 const ELIGIBLE_STATUSES = ELIGIBLE_REFERENCE_STATUSES;
 
@@ -120,34 +121,44 @@ export class ClientPortalDeliveriesService {
     dto: CreateClientDelivery,
   ): Promise<DeliveryProposal> {
     const clientId = await this.requireClientId(userId, organizationId);
-    this.eligibility.assertNotPast(dto.date);
+    const dates = dto.vehicles.map((vehicle) => vehicle.date).sort();
+    for (const date of dates) this.eligibility.assertNotPast(date);
     const reference = await this.eligibility.requireEligible(
       organizationId,
       clientId,
       dto.referenceWasteRequestId,
-      dto.date,
-      dto.date,
+      dates[0],
+      dates[dates.length - 1],
     );
-    await this.eligibility.assertWastes(organizationId, reference, dto.wastes);
-    await this.deliveries.assertFleetOwnership(
-      organizationId,
-      clientId,
-      dto.vehicleId,
-      dto.driverId,
-    );
+    const total = dto.vehicles.length;
+    for (const [index, vehicle] of dto.vehicles.entries()) {
+      await atVehiclePosition(index, total, async () => {
+        await this.eligibility.assertWastes(
+          organizationId,
+          reference,
+          vehicle.wastes,
+        );
+        await this.deliveries.assertFleetOwnership(
+          organizationId,
+          clientId,
+          vehicle.vehicleId,
+          vehicle.driverId,
+        );
+      });
+    }
     return this.proposals.create({
       organizationId,
       clientId,
       wasteRequestId: reference.id,
       kind: 'ENTREGA_ADICIONAL',
       proposedByUserId: userId,
-      trip: {
-        vehicleId: dto.vehicleId,
-        driverId: dto.driverId,
-        date: dto.date,
-        time: dto.time,
-        wastes: dto.wastes,
-      },
+      trips: dto.vehicles.map((vehicle) => ({
+        vehicleId: vehicle.vehicleId,
+        driverId: vehicle.driverId,
+        date: vehicle.date,
+        time: vehicle.time,
+        wastes: vehicle.wastes,
+      })),
     });
   }
 
@@ -190,13 +201,15 @@ export class ClientPortalDeliveriesService {
       recurringWeekdays: dto.weekdays,
       recurringFrom: dto.startDate,
       recurringTo: dto.endDate,
-      trip: {
-        vehicleId: dto.vehicleId,
-        driverId: dto.driverId,
-        date: null,
-        time: dto.time,
-        wastes: dto.wastes,
-      },
+      trips: [
+        {
+          vehicleId: dto.vehicleId,
+          driverId: dto.driverId,
+          date: null,
+          time: dto.time,
+          wastes: dto.wastes,
+        },
+      ],
     });
   }
 
@@ -312,13 +325,15 @@ export class ClientPortalDeliveriesService {
         proposedByUserId: userId,
         observations: dto.observations ?? null,
         replacesScheduledServiceId: service.id,
-        trip: {
-          vehicleId: dto.vehicleId,
-          driverId: dto.driverId,
-          date,
-          time: dto.time,
-          wastes: service.wastes,
-        },
+        trips: [
+          {
+            vehicleId: dto.vehicleId,
+            driverId: dto.driverId,
+            date,
+            time: dto.time,
+            wastes: service.wastes,
+          },
+        ],
       });
     }
 
@@ -358,13 +373,15 @@ export class ClientPortalDeliveriesService {
       recurringWeekdays: dto.weekdays ?? [],
       recurringFrom: startDate,
       recurringTo: endDate,
-      trip: {
-        vehicleId: dto.vehicleId,
-        driverId: dto.driverId,
-        date: null,
-        time: dto.time,
-        wastes,
-      },
+      trips: [
+        {
+          vehicleId: dto.vehicleId,
+          driverId: dto.driverId,
+          date: null,
+          time: dto.time,
+          wastes,
+        },
+      ],
     });
   }
 

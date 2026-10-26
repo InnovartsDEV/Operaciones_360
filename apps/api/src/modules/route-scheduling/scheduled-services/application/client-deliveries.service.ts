@@ -13,6 +13,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
 import { ScheduledServiceNumberService } from '../../fixed-routes/application/scheduled-service-number.service';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
+import { nextRequestSequence } from '../../fixed-routes/infrastructure/persistence/request-sequence';
+import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 
 const LOCKED_STATUSES: ScheduledServiceStatus[] = [
   ...SCHEDULED_SERVICE_COMPLETED_STATUSES,
@@ -37,12 +39,29 @@ export type ClientDeliveryInput = {
   wastes: ClientDeliveryWasteInput[];
 };
 
-export type ClientDeliveryForRequestInput = ClientDeliveryInput & {
+export type ClientDeliveryVehicleInput = Pick<
+  ClientDeliveryInput,
+  'vehicleId' | 'driverId' | 'serviceDate' | 'pickupTime' | 'wastes'
+>;
+
+export type ClientDeliveryBatchInput = {
+  organizationId: string;
+  clientId: string;
+  label: string | null;
+  vehicles: ClientDeliveryVehicleInput[];
+};
+
+export type ClientDeliveryForRequestInput = ClientDeliveryBatchInput & {
   externalRequestId: string;
 };
 
-export type AdditionalClientDeliveryInput = ClientDeliveryInput & {
+export type AdditionalClientDeliveryInput = ClientDeliveryBatchInput & {
   referenceWasteRequestId: string;
+};
+
+type DeliveryLink = {
+  externalRequestId?: string;
+  referenceWasteRequestId?: string;
 };
 
 export type ClientDeliveryScheduled = {
@@ -112,61 +131,79 @@ export class ClientDeliveriesService {
     return { vehicle, driver };
   }
 
-  async scheduleForRequest(
+  scheduleForRequest(
     input: ClientDeliveryForRequestInput,
-  ): Promise<ClientDeliveryScheduled> {
-    const { vehicle, driver } = await this.prepare(input, {
-      excludeRequestId: input.externalRequestId,
+  ): Promise<ClientDeliveryScheduled[]> {
+    return this.scheduleBatch(input, {
+      externalRequestId: input.externalRequestId,
     });
-    const row = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.scheduledService.findUnique({
-        where: { externalRequestId: input.externalRequestId },
-        select: { id: true, status: true },
-      });
-      if (existing) {
-        if (LOCKED_STATUSES.includes(existing.status)) {
-          throw new ConflictException(
-            'La entrega ya está en curso o finalizada; no se puede reprogramar.',
-          );
-        }
-        await tx.scheduledService.update({
-          where: { id: existing.id },
-          data: {
-            vehicleId: vehicle.id,
-            clientId: input.clientId,
-            driverId: driver.id,
-            driverName: driver.name,
-            serviceDate: parseServiceDate(input.serviceDate),
-            pickupTime: input.pickupTime,
-            label: input.label,
-            isClientDelivery: true,
-            status: 'PROGRAMADO',
-            confirmedAt: null,
-          },
-        });
-        await this.replaceWastes(tx, existing.id, input);
-        return tx.scheduledService.findUniqueOrThrow({
-          where: { id: existing.id },
-          select: { id: true, serviceNumber: true },
-        });
-      }
-      return this.createService(tx, input, vehicle.id, driver, {
-        externalRequestId: input.externalRequestId,
-      });
-    });
-    return this.toResult(row, vehicle, driver, input);
   }
 
-  async scheduleAdditional(
+  scheduleAdditional(
     input: AdditionalClientDeliveryInput,
-  ): Promise<ClientDeliveryScheduled> {
-    const { vehicle, driver } = await this.prepare(input, {});
-    const row = await this.prisma.$transaction((tx) =>
-      this.createService(tx, input, vehicle.id, driver, {
-        referenceWasteRequestId: input.referenceWasteRequestId,
-      }),
+  ): Promise<ClientDeliveryScheduled[]> {
+    return this.scheduleBatch(input, {
+      referenceWasteRequestId: input.referenceWasteRequestId,
+    });
+  }
+
+  private async scheduleBatch(
+    input: ClientDeliveryBatchInput,
+    link: DeliveryLink,
+  ): Promise<ClientDeliveryScheduled[]> {
+    const total = input.vehicles.length;
+    const prepared: {
+      delivery: ClientDeliveryInput;
+      vehicle: { id: string; plate: string };
+      driver: { id: string; name: string };
+    }[] = [];
+    const slots = new Set<string>();
+    for (const [index, vehicleInput] of input.vehicles.entries()) {
+      const slot = `${vehicleInput.vehicleId}|${vehicleInput.serviceDate}|${vehicleInput.pickupTime}`;
+      if (slots.has(slot)) {
+        await atVehiclePosition(index, total, () =>
+          Promise.reject(
+            new ConflictException(
+              'Este vehículo ya está en otra fila a la misma fecha y hora.',
+            ),
+          ),
+        );
+      }
+      slots.add(slot);
+      const delivery: ClientDeliveryInput = {
+        organizationId: input.organizationId,
+        clientId: input.clientId,
+        label: input.label,
+        ...vehicleInput,
+      };
+      const { vehicle, driver } = await atVehiclePosition(index, total, () =>
+        this.prepare(delivery),
+      );
+      prepared.push({ delivery, vehicle, driver });
+    }
+    const rows = await this.prisma.$transaction(async (tx) => {
+      const created: { id: string; serviceNumber: string | null }[] = [];
+      for (const item of prepared) {
+        created.push(
+          await this.createService(
+            tx,
+            item.delivery,
+            item.vehicle.id,
+            item.driver,
+            link,
+          ),
+        );
+      }
+      return created;
+    });
+    return rows.map((row, index) =>
+      this.toResult(
+        row,
+        prepared[index].vehicle,
+        prepared[index].driver,
+        prepared[index].delivery,
+      ),
     );
-    return this.toResult(row, vehicle, driver, input);
   }
 
   async findClientDeliveryService(
@@ -239,7 +276,7 @@ export class ClientDeliveriesService {
         clientId: input.clientId,
         isClientDelivery: true,
       },
-      select: { id: true, status: true, externalRequestId: true },
+      select: { id: true, status: true },
     });
     if (!current) {
       throw new BadRequestException('El servicio de entrega no existe.');
@@ -264,7 +301,7 @@ export class ClientDeliveriesService {
       vehicle.id,
       input.serviceDate,
       input.pickupTime,
-      current.externalRequestId ?? undefined,
+      current.id,
     );
     if (conflict) {
       throw new ConflictException(
@@ -290,27 +327,7 @@ export class ClientDeliveriesService {
     return this.toResult(row, vehicle, driver, input);
   }
 
-  async cancelForRequest(externalRequestId: string): Promise<void> {
-    const existing = await this.prisma.scheduledService.findUnique({
-      where: { externalRequestId },
-      select: { id: true, status: true },
-    });
-    if (!existing) return;
-    if (LOCKED_STATUSES.includes(existing.status)) {
-      throw new ConflictException(
-        'La entrega ya está en curso o finalizada; no se puede cancelar.',
-      );
-    }
-    await this.prisma.scheduledService.update({
-      where: { id: existing.id },
-      data: { status: 'CANCELADO' },
-    });
-  }
-
-  private async prepare(
-    input: ClientDeliveryInput,
-    exclude: { excludeRequestId?: string },
-  ) {
+  private async prepare(input: ClientDeliveryInput) {
     const { vehicle, driver } = await this.assertFleetOwnership(
       input.organizationId,
       input.clientId,
@@ -325,7 +342,6 @@ export class ClientDeliveriesService {
       vehicle.id,
       input.serviceDate,
       input.pickupTime,
-      exclude.excludeRequestId,
     );
     if (conflict) {
       throw new ConflictException(
@@ -343,11 +359,15 @@ export class ClientDeliveriesService {
     input: ClientDeliveryInput,
     vehicleId: string,
     driver: { id: string; name: string },
-    link: { externalRequestId?: string; referenceWasteRequestId?: string },
+    link: DeliveryLink,
   ) {
     const serviceNumber = await this.serviceNumbers.next(
       tx,
       input.organizationId,
+    );
+    const requestSequence = await nextRequestSequence(
+      tx,
+      link.externalRequestId,
     );
     return tx.scheduledService.create({
       data: {
@@ -365,6 +385,7 @@ export class ClientDeliveriesService {
         serviceNumber,
         isClientDelivery: true,
         externalRequestId: link.externalRequestId ?? null,
+        requestSequence,
         referenceWasteRequestId: link.referenceWasteRequestId ?? null,
         wasteTypes: {
           create: this.dedupe(input.wastes).map((waste) => ({
@@ -376,27 +397,6 @@ export class ClientDeliveriesService {
         },
       },
       select: { id: true, serviceNumber: true },
-    });
-  }
-
-  private async replaceWastes(
-    tx: Prisma.TransactionClient,
-    serviceId: string,
-    input: ClientDeliveryInput,
-  ) {
-    await tx.scheduledServiceWasteType.deleteMany({
-      where: { scheduledServiceId: serviceId },
-    });
-    const wastes = this.dedupe(input.wastes);
-    if (wastes.length === 0) return;
-    await tx.scheduledServiceWasteType.createMany({
-      data: wastes.map((waste) => ({
-        organizationId: input.organizationId,
-        scheduledServiceId: serviceId,
-        wasteTypeId: waste.wasteTypeId,
-        declaredQuantity: waste.quantity,
-        measurementUnitId: waste.measurementUnitId,
-      })),
     });
   }
 

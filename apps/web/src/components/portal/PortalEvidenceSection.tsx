@@ -7,17 +7,19 @@ type PortalEvidenceSectionProps = {
     wasteRequestId: string;
     evidence: CollectionEvidence | null | undefined;
     sectionVariant?: 'card' | 'inline';
+    title?: string;
 };
 
 export function PortalEvidenceSection({
     wasteRequestId,
     evidence,
     sectionVariant,
+    title = 'Evidencias de la recolección',
 }: PortalEvidenceSectionProps) {
     if (!evidence || evidence.photos.length === 0) return null;
     return (
         <Section
-            title="Evidencias de la recolección"
+            title={title}
             hint="Registro fotográfico y datos del servicio realizado."
             variant={sectionVariant}
         >

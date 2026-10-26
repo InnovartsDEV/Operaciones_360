@@ -9,8 +9,7 @@ import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
-import { PortalEvidenceSection } from './PortalEvidenceSection';
-import { PortalWeighingSection } from './PortalWeighingSection';
+import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import {
@@ -24,8 +23,7 @@ import {
 
 export function PortalDetailMobile({
     wasteRequest,
-    collectionEvidence,
-    weighing,
+    serviceDetails,
     documents,
     approvalDocuments,
     itemRows,
@@ -124,8 +122,7 @@ export function PortalDetailMobile({
                     />
                 )}
 
-                <PortalEvidenceSection wasteRequestId={wasteRequest.id} evidence={collectionEvidence} />
-                <PortalWeighingSection weighing={weighing} />
+                <PortalServiceDetailsSections wasteRequest={wasteRequest} serviceDetails={serviceDetails} />
 
                 <Section title="Residuos">
                     {itemRows.map((row, index) => (

@@ -718,15 +718,6 @@ model WasteRequest {
   deliveryPrincipalVehicleId String?   @map("delivery_principal_vehicle_id") @db.Uuid
   deliveryDate               DateTime? @map("delivery_date") @db.Date
 
-  scheduledVehicleId       String?           @map("scheduled_vehicle_id") @db.Uuid
-  scheduledVehicle         Vehicle?          @relation(fields: [scheduledVehicleId], references: [id], onDelete: SetNull)
-  scheduledDriverName      String?           @map("scheduled_driver_name")
-  scheduledPickupDate      DateTime?         @map("scheduled_pickup_date") @db.Date
-  scheduledPickupTime      String?           @map("scheduled_pickup_time")
-  scheduledDurationMinutes Int?              @map("scheduled_duration_minutes")
-  scheduledServiceId       String?           @map("scheduled_service_id") @db.Uuid
-  scheduledService         ScheduledService? @relation(fields: [scheduledServiceId], references: [id], onDelete: SetNull)
-
   statusReason    String?   @map("status_reason") @db.Text
   statusChangedAt DateTime? @map("status_changed_at")
   statusChangedBy String?   @map("status_changed_by")
@@ -745,8 +736,6 @@ model WasteRequest {
   @@index([status])
   @@index([clientId])
   @@index([assignedMemberId])
-  @@index([scheduledVehicleId])
-  @@index([scheduledServiceId])
   @@index([axleConfigurationId])
   @@index([organizationId, deletedAt, submittedAt])
   @@map("waste_requests")
@@ -1228,7 +1217,6 @@ model Vehicle {
   updatedAt            DateTime           @updatedAt @map("updated_at")
 
   fixedRoutes           FixedRoute[]
-  wasteRequests         WasteRequest[]
   vehicleAssigneds      VehicleAssigned[]
   routeDepartures       RouteDeparture[]
   vehicleDepartures     VehicleDeparture[]
@@ -1460,7 +1448,8 @@ model ScheduledService {
   notificationSentAt   DateTime? @map("notification_sent_at")
   collectionNotifiedAt DateTime? @map("collection_notified_at")
 
-  externalRequestId String? @unique @map("external_request_id")
+  externalRequestId String? @map("external_request_id")
+  requestSequence   Int?    @map("request_sequence")
 
   isClientDelivery        Boolean @default(false) @map("is_client_delivery")
   referenceWasteRequestId String? @map("reference_waste_request_id") @db.Uuid
@@ -1473,7 +1462,6 @@ model ScheduledService {
 
   createdAt DateTime @default(now()) @map("created_at")
 
-  wasteRequests         WasteRequest[]
   result                ScheduledServiceResult?
   crew                  ScheduledServiceCrewMember[]
   wasteTypes            ScheduledServiceWasteType[]
@@ -1483,6 +1471,8 @@ model ScheduledService {
   replacingProposals    WasteRequestDeliveryProposal[]    @relation("ProposalReplacesService")
 
   @@unique([fixedRouteStopId, serviceDate])
+  @@unique([externalRequestId, requestSequence])
+  @@index([externalRequestId])
   @@index([organizationId])
   @@index([organizationId, serviceDate])
   @@index([serviceDate])

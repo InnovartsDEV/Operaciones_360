@@ -16,12 +16,52 @@ const DECISION_NOTIFICATION_TYPE = 'DELIVERY_PROPOSAL_DECISION';
 
 type StaffEvent = DeliveryProposalStaffAlertDetails['event'];
 
+function joinUnique(values: (string | null)[]): string | null {
+  const unique = [
+    ...new Set(values.filter((value): value is string => !!value)),
+  ];
+  return unique.length > 0 ? unique.join(', ') : null;
+}
+
 function proposalSchedule(proposal: DeliveryProposal): string {
-  const trip = proposal.trips[0];
   if (proposal.kind === 'ENTREGA_RECURRENTE') {
     return `${proposal.recurringWeekdays.join(', ')} · del ${proposal.recurringFrom ?? '—'} al ${proposal.recurringTo ?? '—'}`;
   }
-  return trip?.date ?? '—';
+  return joinUnique(proposal.trips.map((trip) => trip.date)) ?? '—';
+}
+
+function proposalVehicles(proposal: DeliveryProposal) {
+  return {
+    pickupTime: joinUnique(proposal.trips.map((trip) => trip.time)),
+    vehiclePlate: joinUnique(proposal.trips.map((trip) => trip.vehiclePlate)),
+    driverName: joinUnique(proposal.trips.map((trip) => trip.driverName)),
+  };
+}
+
+function proposalWastes(proposal: DeliveryProposal) {
+  const byType = new Map<
+    string,
+    { wasteTypeName: string; quantity: number | null; unitName: string | null }
+  >();
+  for (const waste of proposal.trips.flatMap((trip) => trip.wastes)) {
+    const current = byType.get(waste.wasteTypeId);
+    if (!current) {
+      byType.set(waste.wasteTypeId, {
+        wasteTypeName: waste.wasteTypeName,
+        quantity: waste.quantity,
+        unitName: waste.measurementUnitName,
+      });
+      continue;
+    }
+    if (
+      current.quantity !== null &&
+      waste.quantity !== null &&
+      current.unitName === waste.measurementUnitName
+    ) {
+      current.quantity += waste.quantity;
+    }
+  }
+  return [...byType.values()];
 }
 
 @Injectable()
@@ -46,7 +86,6 @@ export class DeliveryProposalNotifier {
         proposal.wasteRequestId,
       );
       if (recipients.length === 0) return;
-      const trip = proposal.trips[0];
       await this.mailer.sendDeliveryProposalStaffAlert(
         recipients,
         {
@@ -56,14 +95,8 @@ export class DeliveryProposalNotifier {
           referenceFolio: proposal.wasteRequestFolio,
           kindLabel: `${DELIVERY_PROPOSAL_KIND_LABELS[proposal.kind]}${proposal.isReplacement ? ' (cambio)' : ''}`,
           schedule: proposalSchedule(proposal),
-          pickupTime: trip?.time ?? null,
-          vehiclePlate: trip?.vehiclePlate ?? null,
-          driverName: trip?.driverName ?? null,
-          wastes: (trip?.wastes ?? []).map((waste) => ({
-            wasteTypeName: waste.wasteTypeName,
-            quantity: waste.quantity,
-            unitName: waste.measurementUnitName,
-          })),
+          ...proposalVehicles(proposal),
+          wastes: proposalWastes(proposal),
           reason,
           reviewUrl:
             event === 'CANCELADA'
@@ -144,7 +177,10 @@ export class DeliveryProposalNotifier {
       });
       if (accounts.length === 0) return;
       const approved = proposal.status === 'APROBADA';
-      const trip = proposal.trips[0];
+      const vehicles = proposalVehicles(proposal);
+      const linkedServiceId =
+        proposal.trips.find((trip) => trip.scheduledServiceId)
+          ?.scheduledServiceId ?? null;
       const title = approved
         ? proposal.reviewAdjusted
           ? 'Entrega aprobada con cambios'
@@ -159,10 +195,10 @@ export class DeliveryProposalNotifier {
           type: DECISION_NOTIFICATION_TYPE,
           title,
           body: approved
-            ? `${proposal.folio} · ${schedule}${trip?.time ? ` ${trip.time}` : ''} · ${trip?.vehiclePlate ?? ''}`
+            ? `${proposal.folio} · ${schedule}${vehicles.pickupTime ? ` ${vehicles.pickupTime}` : ''} · ${vehicles.vehiclePlate ?? ''}`
             : `${proposal.folio} · ${proposal.rejectionReason ?? ''}`,
           scheduledServiceId:
-            trip?.scheduledServiceId ?? proposal.replacesScheduledServiceId,
+            linkedServiceId ?? proposal.replacesScheduledServiceId,
           wasteRequestId: proposal.wasteRequestId,
         })),
       });
@@ -186,9 +222,7 @@ export class DeliveryProposalNotifier {
               referenceFolio: proposal.wasteRequestFolio,
               kindLabel: DELIVERY_PROPOSAL_KIND_LABELS[proposal.kind],
               schedule,
-              pickupTime: trip?.time ?? null,
-              vehiclePlate: trip?.vehiclePlate ?? null,
-              driverName: trip?.driverName ?? null,
+              ...vehicles,
               reason: proposal.rejectionReason,
               portalUrl,
               organizationName,

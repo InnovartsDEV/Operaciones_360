@@ -74,7 +74,7 @@ export interface DriverServiceScope {
   vehicleIds: string[];
 }
 
-export interface AdHocScheduledServiceToUpsert {
+export interface AdHocScheduledServiceToCreate {
   organizationId: string;
   vehicleId: string;
   clientId: string | null;
@@ -219,11 +219,12 @@ export interface ScheduledServiceRepositoryPort {
   registerClientArrival(input: RegisterClientArrivalInput): Promise<string[]>;
   upsert(data: ScheduledServiceToUpsert): Promise<ScheduledService | null>;
   excludeStopOnDate(input: ExcludeStopOnDateInput): Promise<RouteExclusion>;
-  upsertAdHoc(data: AdHocScheduledServiceToUpsert): Promise<ScheduledService>;
+  createAdHoc(data: AdHocScheduledServiceToCreate): Promise<ScheduledService>;
   deleteByExternalRequestId(externalRequestId: string): Promise<void>;
-  findByExternalRequestId(
+  findAllByExternalRequestId(
     externalRequestId: string,
-  ): Promise<ScheduledService | null>;
+  ): Promise<ScheduledService[]>;
+  cancelRequestService(id: string): Promise<ScheduledService>;
   findById(id: string): Promise<ScheduledService | null>;
   findByIds(organizationId: string, ids: string[]): Promise<ScheduledService[]>;
   deleteById(id: string): Promise<void>;

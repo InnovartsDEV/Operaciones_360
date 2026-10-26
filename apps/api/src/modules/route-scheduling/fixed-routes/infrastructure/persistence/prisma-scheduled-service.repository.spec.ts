@@ -21,6 +21,7 @@ function makePrisma(lockedCount = 0) {
       wasteTypes: [],
     }),
     create: jest.fn(),
+    aggregate: jest.fn().mockResolvedValue({ _max: { requestSequence: null } }),
   };
   const scheduledServiceCrewMember = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -41,7 +42,7 @@ function makePrisma(lockedCount = 0) {
   };
   const repository = new PrismaScheduledServiceRepository(
     prisma as never,
-    {} as never,
+    { next: jest.fn().mockResolvedValue('SRV-1') } as never,
   );
   return { repository, scheduledService, scheduledServiceCrewMember };
 }
@@ -88,66 +89,53 @@ describe('PrismaScheduledServiceRepository', () => {
     });
   });
 
-  describe('upsertAdHoc', () => {
-    it('updates the vehicle, date and crew of a service not collected yet', async () => {
-      const { repository, scheduledService, scheduledServiceCrewMember } =
-        makePrisma();
-      scheduledService.findUnique.mockResolvedValue({
-        id: 'ss-1',
-        status: 'PROGRAMADO',
+  describe('createAdHoc', () => {
+    it('creates a new service with the next request sequence even when the request already has services', async () => {
+      const { repository, scheduledService } = makePrisma();
+      scheduledService.aggregate.mockResolvedValue({
+        _max: { requestSequence: 2 },
       });
-      scheduledService.updateMany.mockResolvedValue({ count: 1 });
+      scheduledService.create.mockResolvedValue({
+        id: 'ss-3',
+        result: null,
+        crew: [],
+        wasteTypes: [],
+      });
 
-      await repository.upsertAdHoc(adHocInput);
+      await repository.createAdHoc(adHocInput);
 
-      expect(scheduledService.updateMany).toHaveBeenCalledWith({
-        where: { id: 'ss-1', status: { notIn: COMPLETED } },
-        data: containing({
-          vehicleId: 'v-2',
-          serviceDate: adHocInput.serviceDate,
+      expect(scheduledService.findUnique).not.toHaveBeenCalled();
+      expect(scheduledService.updateMany).not.toHaveBeenCalled();
+      expect(scheduledService.aggregate).toHaveBeenCalledWith({
+        where: { externalRequestId: 'wr-1' },
+        _max: { requestSequence: true },
+      });
+      expect(scheduledService.create).toHaveBeenCalledWith(
+        containing({
+          data: containing({
+            externalRequestId: 'wr-1',
+            requestSequence: 3,
+            serviceNumber: 'SRV-1',
+            sourceType: 'AD_HOC',
+          }),
         }),
-      });
-      expect(scheduledServiceCrewMember.createMany).toHaveBeenCalledWith({
-        data: [
-          {
-            scheduledServiceId: 'ss-1',
-            name: 'Pedro',
-            documentNumber: '123',
-            role: null,
-            email: null,
-          },
-        ],
-      });
+      );
     });
 
-    it.each(COMPLETED)(
-      'throws ScheduledServiceLockedError and keeps a %s service untouched',
-      async (status) => {
-        const { repository, scheduledService, scheduledServiceCrewMember } =
-          makePrisma();
-        scheduledService.findUnique.mockResolvedValue({ id: 'ss-1', status });
-
-        await expect(repository.upsertAdHoc(adHocInput)).rejects.toBeInstanceOf(
-          ScheduledServiceLockedError,
-        );
-        expect(scheduledService.updateMany).not.toHaveBeenCalled();
-        expect(scheduledServiceCrewMember.deleteMany).not.toHaveBeenCalled();
-      },
-    );
-
-    it('throws ScheduledServiceLockedError when the collection is recorded concurrently', async () => {
-      const { repository, scheduledService, scheduledServiceCrewMember } =
-        makePrisma();
-      scheduledService.findUnique.mockResolvedValue({
+    it('starts the request sequence at 1', async () => {
+      const { repository, scheduledService } = makePrisma();
+      scheduledService.create.mockResolvedValue({
         id: 'ss-1',
-        status: 'RECOLECTANDO',
+        result: null,
+        crew: [],
+        wasteTypes: [],
       });
-      scheduledService.updateMany.mockResolvedValue({ count: 0 });
 
-      await expect(repository.upsertAdHoc(adHocInput)).rejects.toBeInstanceOf(
-        ScheduledServiceLockedError,
+      await repository.createAdHoc(adHocInput);
+
+      expect(scheduledService.create).toHaveBeenCalledWith(
+        containing({ data: containing({ requestSequence: 1 }) }),
       );
-      expect(scheduledServiceCrewMember.deleteMany).not.toHaveBeenCalled();
     });
   });
 

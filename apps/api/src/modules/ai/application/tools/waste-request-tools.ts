@@ -188,9 +188,16 @@ export class WasteRequestTools implements AiToolCollection {
           observacionesCotizacion: wr.quoteObservations,
           programacion: {
             pendienteDeProgramacion: wr.pendienteDeProgramacion,
-            vehiculoId: wr.scheduledVehicleId,
-            conductor: wr.scheduledDriverName,
-            fechaRecoleccion: wr.scheduledPickupDate,
+            vehiculos: wr.services
+              .filter((service) => service.status !== 'CANCELADO')
+              .map((service) => ({
+                numero: service.requestSequence,
+                placa: service.vehiclePlate,
+                conductor: service.driverName,
+                fecha: service.serviceDate,
+                hora: service.pickupTime,
+                estado: service.status,
+              })),
           },
           carteraPendiente: wr.carteraHasOverdue,
           carteraRevisadaEl: wr.carteraCheckedAt,

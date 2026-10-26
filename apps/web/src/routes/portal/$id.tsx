@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DELIVERY_PROPOSAL_SENT_MESSAGE,
-  type ClientDeliveryConfirmation,
+  type ClientDeliveryPlan,
   type ClientPortalWasteRequest,
   type ClientRespondWasteRequest,
   type AxleConfiguration,
@@ -155,7 +155,7 @@ function PortalDetailPage() {
 
   const [proposingDelivery, setProposingDelivery] = useState(false);
   const proposeDelivery = useMutation({
-    mutationFn: (body: ClientDeliveryConfirmation) =>
+    mutationFn: (body: ClientDeliveryPlan) =>
       apiClient.post(
         `/api/client-portal/waste-requests/${id}/delivery-proposal`,
         body,
@@ -212,10 +212,40 @@ function PortalDetailPage() {
   }));
 
   const deliveryProposal = wasteRequest.deliveryProposal ?? null;
-  const proposalTrip = deliveryProposal?.trips[0];
-  const principalVehicle = (wasteRequest.deliveryVehicles ?? []).find(
-    (vehicle) => vehicle.id === wasteRequest.deliveryPrincipalVehicleId,
+  const proposalTrips = [...(deliveryProposal?.trips ?? [])].sort((a, b) =>
+    `${a.proposedDate ?? ""} ${a.proposedTime ?? ""}`.localeCompare(
+      `${b.proposedDate ?? ""} ${b.proposedTime ?? ""}`,
+    ),
   );
+  const firstProposalTrip = proposalTrips[0];
+  const activeServices = wasteRequest.services.filter(
+    (service) => service.status !== "CANCELADO",
+  );
+  const vehicleRows: LabeledRow[] =
+    activeServices.length > 0
+      ? activeServices.map((service) => ({
+          label: `Vehículo ${service.requestSequence ?? ""}`.trim(),
+          value: [
+            formatDateOnly(service.serviceDate),
+            service.pickupTime,
+            service.vehiclePlate,
+            service.driverName,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }))
+      : proposalTrips.map((trip, index) => ({
+          label: `Vehículo ${index + 1}`,
+          value:
+            [
+              trip.date ? formatDateOnly(trip.date) : null,
+              trip.time,
+              trip.vehiclePlate,
+              trip.driverName,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "—",
+        }));
   const awaitingDelivery =
     !wasteRequest.requiresTransport &&
     ((wasteRequest.status === "PROGRAMADA" &&
@@ -229,10 +259,13 @@ function PortalDetailPage() {
   const proposalInReview =
     awaitingDelivery && deliveryProposal?.status === "PENDIENTE";
   const proposalInReviewWhen = [
-    proposalTrip?.proposedDate
-      ? formatDateOnly(proposalTrip.proposedDate)
+    firstProposalTrip?.proposedDate
+      ? formatDateOnly(firstProposalTrip.proposedDate)
       : null,
-    proposalTrip?.proposedTime ? `a las ${proposalTrip.proposedTime}` : null,
+    firstProposalTrip?.proposedTime
+      ? `a las ${firstProposalTrip.proposedTime}`
+      : null,
+    proposalTrips.length > 1 ? `(${proposalTrips.length} vehículos)` : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -251,19 +284,13 @@ function PortalDetailPage() {
           : null,
     },
     {
-      label: "Fecha de entrega",
-      value: proposalTrip?.date
-        ? formatDateOnly(proposalTrip.date)
-        : wasteRequest.deliveryDate
+      label: "Fecha estimada",
+      value:
+        vehicleRows.length === 0 && wasteRequest.deliveryDate
           ? formatDateOnly(wasteRequest.deliveryDate)
           : null,
     },
-    { label: "Hora", value: proposalTrip?.time ?? null },
-    {
-      label: "Vehículo",
-      value: proposalTrip?.vehiclePlate ?? principalVehicle?.plate ?? null,
-    },
-    { label: "Conductor", value: proposalTrip?.driverName ?? null },
+    ...vehicleRows,
     {
       label: "Vehículos elegidos",
       value:
@@ -294,15 +321,7 @@ function PortalDetailPage() {
               .join(", ") || "—",
         },
         { label: "Dirección", value: wasteRequest.pickupAddress ?? "—" },
-        ...keepFilled([
-          {
-            label: "Fecha de recolección",
-            value: wasteRequest.scheduledPickupDate
-              ? formatDateOnly(wasteRequest.scheduledPickupDate)
-              : null,
-          },
-          { label: "Conductor", value: wasteRequest.scheduledDriverName },
-        ]),
+        ...vehicleRows,
       ];
 
   const quoteRows = keepFilled([
@@ -398,8 +417,7 @@ function PortalDetailPage() {
 
   const viewProps = {
     wasteRequest,
-    collectionEvidence: wasteRequest.collectionEvidence,
-    weighing: wasteRequest.weighing,
+    serviceDetails: wasteRequest.serviceDetails,
     documents,
     approvalDocuments,
     itemRows,
@@ -441,7 +459,7 @@ function PortalDetailPage() {
           <AlertCircle />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>
-              Indícanos la fecha, el vehículo y el conductor de tu entrega en
+              Indícanos los vehículos, fechas y conductores de tu entrega en
               planta.
             </span>
             <Button

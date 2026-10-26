@@ -53,13 +53,15 @@ export type CreateProposalInput = {
   recurringTo?: string | null;
   replacesScheduledServiceId?: string | null;
   replacesFixedRouteId?: string | null;
-  trip: {
-    vehicleId: string;
-    driverId: string | null;
-    date: string | null;
-    time: string | null;
-    wastes: CreateProposalWaste[];
-  };
+  trips: CreateProposalTrip[];
+};
+
+export type CreateProposalTrip = {
+  vehicleId: string;
+  driverId: string | null;
+  date: string | null;
+  time: string | null;
+  wastes: CreateProposalWaste[];
 };
 
 type PrismaLike = Prisma.TransactionClient | PrismaService;
@@ -118,7 +120,6 @@ export class DeliveryProposalStore {
           update: { lastNumber: { increment: 1 } },
         });
         const folio = `${DELIVERY_PROPOSAL_FOLIO_PREFIX}${String(counter.lastNumber).padStart(6, '0')}`;
-        const date = dateOnly(input.trip.date);
         return tx.wasteRequestDeliveryProposal.create({
           data: {
             organizationId: input.organizationId,
@@ -136,24 +137,24 @@ export class DeliveryProposalStore {
             observations: input.observations?.trim() || null,
             proposedByUserId: input.proposedByUserId,
             trips: {
-              create: {
-                position: 1,
-                vehicleId: input.trip.vehicleId,
-                driverId: input.trip.driverId,
-                serviceDate: date,
-                serviceTime: input.trip.time,
-                proposedVehicleId: input.trip.vehicleId,
-                proposedDriverId: input.trip.driverId,
-                proposedDate: date,
-                proposedTime: input.trip.time,
+              create: input.trips.map((trip, index) => ({
+                position: index + 1,
+                vehicleId: trip.vehicleId,
+                driverId: trip.driverId,
+                serviceDate: dateOnly(trip.date),
+                serviceTime: trip.time,
+                proposedVehicleId: trip.vehicleId,
+                proposedDriverId: trip.driverId,
+                proposedDate: dateOnly(trip.date),
+                proposedTime: trip.time,
                 wastes: {
-                  create: this.dedupe(input.trip.wastes).map((waste) => ({
+                  create: this.dedupe(trip.wastes).map((waste) => ({
                     wasteTypeId: waste.wasteTypeId,
                     declaredQuantity: waste.quantity,
                     measurementUnitId: waste.measurementUnitId,
                   })),
                 },
-              },
+              })),
             },
           },
           include: PROPOSAL_INCLUDE,

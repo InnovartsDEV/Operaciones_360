@@ -96,7 +96,59 @@ export const clientDeliveryConfirmationSchema = z.object({
 });
 export type ClientDeliveryConfirmation = z.infer<typeof clientDeliveryConfirmationSchema>;
 
-export const rescheduleClientDeliverySchema = clientDeliveryConfirmationSchema;
+export const CLIENT_DELIVERY_MAX_VEHICLES = 20;
+
+export function refineDistinctDeliverySlots(
+    vehicles: readonly { vehicleId: string; date?: string | null; time: string }[],
+    ctx: z.RefinementCtx,
+    path: string,
+): void {
+    const seen = new Set<string>();
+    vehicles.forEach((vehicle, index) => {
+        if (!vehicle.vehicleId || !vehicle.time) return;
+        const key = `${vehicle.vehicleId}|${vehicle.date ?? ''}|${vehicle.time}`;
+        if (seen.has(key)) {
+            ctx.addIssue({
+                code: 'custom',
+                message: 'Este vehículo ya está en otra fila a la misma fecha y hora.',
+                path: [path, index, 'time'],
+            });
+        }
+        seen.add(key);
+    });
+}
+
+const deliveryVehicleWasteSchema = z.object({
+    wasteTypeId: z.string().min(1),
+    quantity: z.number().positive('La cantidad debe ser mayor que 0.').nullish(),
+    measurementUnitId: z.string().min(1).nullish(),
+});
+export type DeliveryVehicleWaste = z.infer<typeof deliveryVehicleWasteSchema>;
+
+export const clientDeliveryVehicleSchema = clientDeliveryConfirmationSchema.extend({
+    wastes: z
+        .array(deliveryVehicleWasteSchema)
+        .min(1, 'Agrega al menos un residuo.')
+        .max(50)
+        .refine((wastes) => new Set(wastes.map((w) => w.wasteTypeId)).size === wastes.length, {
+            message: 'Hay residuos repetidos.',
+        }),
+});
+export type ClientDeliveryVehicle = z.infer<typeof clientDeliveryVehicleSchema>;
+
+export const clientDeliveryVehiclesSchema = z
+    .array(clientDeliveryVehicleSchema)
+    .min(1, 'Agrega un vehículo.')
+    .max(CLIENT_DELIVERY_MAX_VEHICLES, `Máximo ${CLIENT_DELIVERY_MAX_VEHICLES} vehículos por entrega.`);
+
+export const clientDeliveryPlanSchema = z
+    .object({ vehicles: clientDeliveryVehiclesSchema })
+    .superRefine((data, ctx) => refineDistinctDeliverySlots(data.vehicles, ctx, 'vehicles'));
+export type ClientDeliveryPlan = z.infer<typeof clientDeliveryPlanSchema>;
+
+export const rescheduleClientDeliverySchema = clientDeliveryConfirmationSchema.extend({
+    scheduledServiceId: z.string().min(1),
+});
 export type RescheduleClientDelivery = z.infer<typeof rescheduleClientDeliverySchema>;
 
 export const clientDeliveryWasteSchema = z.object({
@@ -114,14 +166,20 @@ const deliveryWastesSchema = z
         message: 'Hay residuos repetidos.',
     });
 
-export const createClientDeliverySchema = z.object({
-    referenceWasteRequestId: z.string().min(1, 'Selecciona la solicitud de referencia.'),
-    date: dateOnlySchema,
-    time: timeSchema,
-    vehicleId: z.string().min(1, 'Selecciona el vehículo.'),
-    driverId: z.string().min(1, 'Selecciona el conductor.'),
+export const createClientDeliveryVehicleSchema = clientDeliveryConfirmationSchema.extend({
     wastes: deliveryWastesSchema,
 });
+export type CreateClientDeliveryVehicle = z.infer<typeof createClientDeliveryVehicleSchema>;
+
+export const createClientDeliverySchema = z
+    .object({
+        referenceWasteRequestId: z.string().min(1, 'Selecciona la solicitud de referencia.'),
+        vehicles: z
+            .array(createClientDeliveryVehicleSchema)
+            .min(1, 'Agrega un vehículo.')
+            .max(CLIENT_DELIVERY_MAX_VEHICLES, `Máximo ${CLIENT_DELIVERY_MAX_VEHICLES} vehículos por entrega.`),
+    })
+    .superRefine((data, ctx) => refineDistinctDeliverySlots(data.vehicles, ctx, 'vehicles'));
 export type CreateClientDelivery = z.infer<typeof createClientDeliverySchema>;
 
 export const createClientRecurringDeliverySchema = z

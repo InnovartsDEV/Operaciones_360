@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ClientFleet, WasteRequest } from "@repo/shared";
+import type {
+  ClientFleet,
+  WasteRequest,
+  WasteRequestService,
+} from "@repo/shared";
 import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, ApiError } from "../../lib/api-client";
@@ -29,9 +33,11 @@ import { useOnlineStatus } from "../../hooks/use-online-status";
 
 export function WasteRequestDeliveryRescheduleForm({
   wasteRequest,
+  service,
   onDone,
 }: {
   wasteRequest: WasteRequest;
+  service: WasteRequestService;
   onDone: () => void;
 }) {
   const isOnline = useOnlineStatus();
@@ -49,17 +55,11 @@ export function WasteRequestDeliveryRescheduleForm({
   );
 
   const [date, setDate] = useState<string | null>(
-    wasteRequest.deliveryDate ? wasteRequest.deliveryDate.slice(0, 10) : null,
+    service.serviceDate.slice(0, 10),
   );
-  const [time, setTime] = useState<string | null>(
-    wasteRequest.deliveryProposal?.trips[0]?.time ?? null,
-  );
-  const [vehicleId, setVehicleId] = useState(
-    wasteRequest.deliveryPrincipalVehicleId ?? "",
-  );
-  const [driverId, setDriverId] = useState(
-    wasteRequest.deliveryProposal?.trips[0]?.driverId ?? "",
-  );
+  const [time, setTime] = useState<string | null>(service.pickupTime);
+  const [vehicleId, setVehicleId] = useState(service.vehicleId);
+  const [driverId, setDriverId] = useState(service.driverId ?? "");
 
   const complete = !!date && !!time && !!vehicleId && !!driverId;
 
@@ -68,6 +68,7 @@ export function WasteRequestDeliveryRescheduleForm({
       apiClient.patch<WasteRequest>(
         `/api/waste-requests/${wasteRequest.id}/delivery`,
         {
+          scheduledServiceId: service.id,
           date,
           time,
           vehicleId,
@@ -79,7 +80,9 @@ export function WasteRequestDeliveryRescheduleForm({
       await queryClient.invalidateQueries({
         queryKey: ["waste-request", wasteRequest.id],
       });
-      toast.success(`Entrega de la solicitud ${result.folio} reprogramada.`);
+      toast.success(
+        `Vehículo ${service.requestSequence ?? ""} de la solicitud ${result.folio} reprogramado.`,
+      );
       onDone();
     },
   });
@@ -93,10 +96,12 @@ export function WasteRequestDeliveryRescheduleForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Reprogramar entrega</DialogTitle>
+        <DialogTitle>
+          Reprogramar vehículo {service.requestSequence ?? ""} de la entrega
+        </DialogTitle>
         <DialogDescription>
-          Cambia la fecha, hora, vehículo o conductor de la entrega en planta de
-          la solicitud {wasteRequest.folio}. Solo se pueden usar vehículos y
+          Cambia la fecha, hora, vehículo o conductor de este vehículo de la
+          entrega en planta de la solicitud {wasteRequest.folio}. Solo se pueden usar vehículos y
           conductores de la flota del cliente.
         </DialogDescription>
       </DialogHeader>

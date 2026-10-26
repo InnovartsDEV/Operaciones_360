@@ -6,8 +6,8 @@ import type {
 import type {
   ContractVehicle,
   DeliveryProposal,
+  DisposalTripStatus,
   ScheduledServiceStatus,
-  WasteRequestDeliveryDriver,
   WasteRequestDeliveryVehicle,
 } from '@repo/shared';
 
@@ -29,13 +29,27 @@ export interface WasteRequestItem {
   updatedAt: Date;
 }
 
-export interface WasteRequestServiceProgress {
+export interface WasteRequestService {
+  id: string;
+  serviceNumber: string | null;
+  requestSequence: number | null;
   status: ScheduledServiceStatus;
+  isClientDelivery: boolean;
+  vehicleId: string;
+  vehiclePlate: string | null;
+  driverId: string | null;
+  driverName: string | null;
+  serviceDate: Date;
+  pickupTime: string | null;
+  durationMinutes: number | null;
   confirmedAt: Date | null;
   startedAt: Date | null;
   arrivedAt: Date | null;
   completedAt: Date | null;
   weighedAt: Date | null;
+  disposalTripId: string | null;
+  disposalTripStatus: DisposalTripStatus | null;
+  ticketNumber: number | null;
 }
 
 export interface WasteRequest {
@@ -101,15 +115,10 @@ export interface WasteRequest {
   deliveryPrincipalVehicleId: string | null;
   deliveryDate: Date | null;
   deliveryVehicles?: WasteRequestDeliveryVehicle[];
-  deliveryDriver?: WasteRequestDeliveryDriver | null;
   deliveryProposal?: DeliveryProposal | null;
   deliveryProposals?: DeliveryProposal[];
-  scheduledVehicleId: string | null;
-  scheduledDriverName: string | null;
-  scheduledPickupDate: Date | null;
-  scheduledPickupTime: string | null;
-  scheduledServiceId: string | null;
-  serviceProgress: WasteRequestServiceProgress | null;
+  services: WasteRequestService[];
+  nextService: WasteRequestService | null;
   overdue: boolean;
   statusReason: string | null;
   statusChangedAt: Date | null;

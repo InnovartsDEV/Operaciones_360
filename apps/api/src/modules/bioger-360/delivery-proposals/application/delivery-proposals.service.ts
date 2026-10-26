@@ -15,6 +15,7 @@ import {
   type WeekdayCode,
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 import { ClientRecurringDeliveriesService } from '../../../route-scheduling/fixed-routes/application/client-recurring-deliveries.service';
 import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
@@ -25,18 +26,29 @@ import {
   type ProposalRow,
 } from './delivery-proposal-store.service';
 
-type FinalValues = {
+type FinalWaste = {
+  wasteTypeId: string;
+  quantity: number | null;
+  measurementUnitId: string | null;
+};
+
+type FinalTrip = {
+  tripId: string;
   vehicleId: string;
   driverId: string;
   date: string | null;
   time: string;
+  wastes: FinalWaste[];
+};
+
+type FinalRecurrence = {
   weekdays: WeekdayCode[];
   startDate: string | null;
   endDate: string | null;
 };
 
 type ApprovalOutcome = {
-  scheduledServiceId?: string | null;
+  scheduledServiceIds?: string[];
   createdFixedRouteId?: string | null;
 };
 
@@ -101,49 +113,83 @@ export class DeliveryProposalsService {
     if (row.status !== 'PENDIENTE') {
       throw new ConflictException(DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE);
     }
-    const trip = row.trips[0];
-    if (!trip)
-      throw new BadRequestException('La programación no tiene viajes.');
-    const final: FinalValues = {
-      vehicleId: dto.vehicleId ?? trip.vehicleId,
-      driverId: dto.driverId ?? trip.driverId ?? '',
-      date: dto.date ?? isoDate(trip.serviceDate),
-      time: dto.time ?? trip.serviceTime ?? '',
+    if (row.trips.length === 0) {
+      throw new BadRequestException('La programación no tiene vehículos.');
+    }
+    const adjustments = new Map(
+      (dto.trips ?? []).map((adjustment) => [adjustment.position, adjustment]),
+    );
+    const finals: FinalTrip[] = row.trips.map((trip) => {
+      const adjustment = adjustments.get(trip.position);
+      return {
+        tripId: trip.id,
+        vehicleId: adjustment?.vehicleId ?? trip.vehicleId,
+        driverId: adjustment?.driverId ?? trip.driverId ?? '',
+        date: adjustment?.date ?? isoDate(trip.serviceDate),
+        time: adjustment?.time ?? trip.serviceTime ?? '',
+        wastes: trip.wastes.map((waste) => ({
+          wasteTypeId: waste.wasteTypeId,
+          quantity:
+            waste.declaredQuantity === null
+              ? null
+              : Number(waste.declaredQuantity),
+          measurementUnitId: waste.measurementUnitId,
+        })),
+      };
+    });
+    const recurrence: FinalRecurrence = {
       weekdays: dto.weekdays ?? (row.recurringWeekdays as WeekdayCode[]),
       startDate: dto.startDate ?? isoDate(row.recurringFrom),
       endDate: dto.endDate ?? isoDate(row.recurringTo),
     };
-    if (!final.driverId) {
-      throw new BadRequestException('Selecciona el conductor de la entrega.');
+    for (const [index, final] of finals.entries()) {
+      await atVehiclePosition(index, finals.length, () => {
+        if (!final.driverId) {
+          throw new BadRequestException(
+            'Selecciona el conductor de la entrega.',
+          );
+        }
+        if (!final.time) throw new BadRequestException('Selecciona la hora.');
+        if (row.kind !== 'ENTREGA_RECURRENTE' && !final.date) {
+          throw new BadRequestException('Selecciona la fecha.');
+        }
+        return Promise.resolve();
+      });
     }
-    if (!final.time) throw new BadRequestException('Selecciona la hora.');
     if (row.kind === 'ENTREGA_RECURRENTE') {
-      if (!final.startDate || !final.endDate || final.weekdays.length === 0) {
+      if (
+        !recurrence.startDate ||
+        !recurrence.endDate ||
+        recurrence.weekdays.length === 0
+      ) {
         throw new BadRequestException('Indica días y vigencia.');
       }
-      if (final.endDate < final.startDate) {
+      if (recurrence.endDate < recurrence.startDate) {
         throw new BadRequestException(
           'La fecha de fin no puede ser anterior a la de inicio.',
         );
       }
-    } else if (!final.date) {
-      throw new BadRequestException('Selecciona la fecha.');
     }
     const adjusted =
-      final.vehicleId !== trip.proposedVehicleId ||
-      final.driverId !== (trip.proposedDriverId ?? '') ||
-      final.date !== isoDate(trip.proposedDate) ||
-      final.time !== (trip.proposedTime ?? '') ||
+      row.trips.some((trip, index) => {
+        const final = finals[index];
+        return (
+          final.vehicleId !== trip.proposedVehicleId ||
+          final.driverId !== (trip.proposedDriverId ?? '') ||
+          final.date !== isoDate(trip.proposedDate) ||
+          final.time !== (trip.proposedTime ?? '')
+        );
+      }) ||
       (row.kind === 'ENTREGA_RECURRENTE' &&
-        (!sameDays(final.weekdays, row.recurringWeekdays) ||
-          final.startDate !== isoDate(row.recurringFrom) ||
-          final.endDate !== isoDate(row.recurringTo)));
+        (!sameDays(recurrence.weekdays, row.recurringWeekdays) ||
+          recurrence.startDate !== isoDate(row.recurringFrom) ||
+          recurrence.endDate !== isoDate(row.recurringTo)));
 
     const memberId = await this.memberIdOf(organizationId, actorUserId);
     await this.store.claim(row.id, 'APROBADA', memberId);
     let outcome: ApprovalOutcome;
     try {
-      outcome = await this.execute(row, final, actorUserId);
+      outcome = await this.execute(row, finals, recurrence, actorUserId);
     } catch (error) {
       await this.store.releaseClaim(row.id);
       throw error;
@@ -155,9 +201,9 @@ export class DeliveryProposalsService {
           reviewAdjusted: adjusted,
           ...(row.kind === 'ENTREGA_RECURRENTE'
             ? {
-                recurringWeekdays: final.weekdays,
-                recurringFrom: dateOnly(final.startDate),
-                recurringTo: dateOnly(final.endDate),
+                recurringWeekdays: recurrence.weekdays,
+                recurringFrom: dateOnly(recurrence.startDate),
+                recurringTo: dateOnly(recurrence.endDate),
               }
             : {}),
           ...(outcome.createdFixedRouteId
@@ -165,18 +211,19 @@ export class DeliveryProposalsService {
             : {}),
         },
       }),
-      this.prisma.wasteRequestDeliveryProposalTrip.update({
-        where: { id: trip.id },
-        data: {
-          vehicleId: final.vehicleId,
-          driverId: final.driverId,
-          serviceDate:
-            row.kind === 'ENTREGA_RECURRENTE' ? null : dateOnly(final.date),
-          serviceTime: final.time,
-          ...(outcome.scheduledServiceId
-            ? { scheduledServiceId: outcome.scheduledServiceId }
-            : {}),
-        },
+      ...finals.map((final, index) => {
+        const scheduledServiceId = outcome.scheduledServiceIds?.[index];
+        return this.prisma.wasteRequestDeliveryProposalTrip.update({
+          where: { id: final.tripId },
+          data: {
+            vehicleId: final.vehicleId,
+            driverId: final.driverId,
+            serviceDate:
+              row.kind === 'ENTREGA_RECURRENTE' ? null : dateOnly(final.date),
+            serviceTime: final.time,
+            ...(scheduledServiceId ? { scheduledServiceId } : {}),
+          },
+        });
       }),
     ]);
     const result = await this.detail(organizationId, row.id);
@@ -203,30 +250,26 @@ export class DeliveryProposalsService {
 
   private async execute(
     row: ProposalRow,
-    final: FinalValues,
+    finals: FinalTrip[],
+    recurrence: FinalRecurrence,
     actorUserId: string,
   ): Promise<ApprovalOutcome> {
     const organizationId = row.organizationId;
-    const wastes = row.trips[0].wastes.map((waste) => ({
-      wasteTypeId: waste.wasteTypeId,
-      quantity:
-        waste.declaredQuantity === null ? null : Number(waste.declaredQuantity),
-      measurementUnitId: waste.measurementUnitId,
-    }));
+    const first = finals[0];
 
     if (row.kind === 'ENTREGA_SOLICITUD') {
-      const delivery = {
-        date: final.date as string,
-        time: final.time,
-        vehicleId: final.vehicleId,
-        driverId: final.driverId,
-      };
       if (row.replacesScheduledServiceId) {
         await this.assertServiceChangeable(row);
         await this.wasteRequests.rescheduleDelivery(
           row.wasteRequestId,
           organizationId,
-          delivery,
+          {
+            scheduledServiceId: row.replacesScheduledServiceId,
+            date: first.date as string,
+            time: first.time,
+            vehicleId: first.vehicleId,
+            driverId: first.driverId,
+          },
           actorUserId,
         );
         return {};
@@ -234,20 +277,26 @@ export class DeliveryProposalsService {
       return this.wasteRequests.approveRequestDelivery(
         row.wasteRequestId,
         organizationId,
-        delivery,
+        finals.map((final) => ({
+          vehicleId: final.vehicleId,
+          driverId: final.driverId,
+          date: final.date as string,
+          time: final.time,
+          wastes: final.wastes,
+        })),
         actorUserId,
       );
     }
 
     if (row.kind === 'ENTREGA_ADICIONAL') {
-      const date = final.date as string;
-      this.eligibility.assertNotPast(date);
+      const dates = finals.map((final) => final.date as string).sort();
+      for (const date of dates) this.eligibility.assertNotPast(date);
       const reference = await this.eligibility.requireEligible(
         organizationId,
         row.clientId,
         row.wasteRequestId,
-        date,
-        date,
+        dates[0],
+        dates[dates.length - 1],
       );
       if (row.replacesScheduledServiceId) {
         await this.assertServiceChangeable(row);
@@ -255,32 +304,42 @@ export class DeliveryProposalsService {
           serviceId: row.replacesScheduledServiceId,
           organizationId,
           clientId: row.clientId,
-          vehicleId: final.vehicleId,
-          driverId: final.driverId,
-          serviceDate: date,
-          pickupTime: final.time,
+          vehicleId: first.vehicleId,
+          driverId: first.driverId,
+          serviceDate: first.date as string,
+          pickupTime: first.time,
           label: null,
-          wastes,
+          wastes: first.wastes,
         });
         return {};
       }
-      await this.eligibility.assertWastes(organizationId, reference, wastes);
+      for (const [index, final] of finals.entries()) {
+        await atVehiclePosition(index, finals.length, () =>
+          this.eligibility.assertWastes(
+            organizationId,
+            reference,
+            final.wastes,
+          ),
+        );
+      }
       const scheduled = await this.clientDeliveries.scheduleAdditional({
         organizationId,
         clientId: row.clientId,
         referenceWasteRequestId: reference.id,
-        vehicleId: final.vehicleId,
-        driverId: final.driverId,
-        serviceDate: date,
-        pickupTime: final.time,
         label: `Entrega adicional ${reference.folio}`,
-        wastes,
+        vehicles: finals.map((final) => ({
+          vehicleId: final.vehicleId,
+          driverId: final.driverId,
+          serviceDate: final.date as string,
+          pickupTime: final.time,
+          wastes: final.wastes,
+        })),
       });
-      return { scheduledServiceId: scheduled.id };
+      return { scheduledServiceIds: scheduled.map((service) => service.id) };
     }
 
-    const startDate = final.startDate as string;
-    const endDate = final.endDate as string;
+    const startDate = recurrence.startDate as string;
+    const endDate = recurrence.endDate as string;
     this.eligibility.assertNotPast(startDate);
     const reference = await this.eligibility.requireEligible(
       organizationId,
@@ -289,12 +348,16 @@ export class DeliveryProposalsService {
       startDate,
       endDate,
     );
-    await this.eligibility.assertWastes(organizationId, reference, wastes);
+    await this.eligibility.assertWastes(
+      organizationId,
+      reference,
+      first.wastes,
+    );
     await this.clientDeliveries.assertFleetOwnership(
       organizationId,
       row.clientId,
-      final.vehicleId,
-      final.driverId,
+      first.vehicleId,
+      first.driverId,
     );
     if (row.replacesFixedRouteId) {
       const current = await this.recurring.findRoute(
@@ -321,14 +384,14 @@ export class DeliveryProposalsService {
       clientId: row.clientId,
       referenceWasteRequestId: reference.id,
       name: `Entregas ${reference.folio}`,
-      weekdays: final.weekdays,
-      time: final.time,
+      weekdays: recurrence.weekdays,
+      time: first.time,
       startDate,
       endDate,
-      vehicleId: final.vehicleId,
-      driverId: final.driverId,
+      vehicleId: first.vehicleId,
+      driverId: first.driverId,
       address: client?.address ?? null,
-      wastes: wastes.map((waste) => ({
+      wastes: first.wastes.map((waste) => ({
         wasteTypeId: waste.wasteTypeId,
         quantity: waste.quantity as number,
         measurementUnitId: waste.measurementUnitId as string,

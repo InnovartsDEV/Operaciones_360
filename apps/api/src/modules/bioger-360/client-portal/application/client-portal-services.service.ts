@@ -14,6 +14,7 @@ import {
   type ClientServiceSummary,
 } from '../../../route-scheduling/scheduled-services/application/client-services.service';
 import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
+import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 
 type ServiceEnrichment = {
   references: Map<string, string>;
@@ -181,21 +182,24 @@ export class ClientPortalServicesService {
   ): Promise<Map<string, RequestLink>> {
     const result = new Map<string, RequestLink>();
     if (services.length === 0) return result;
+    const requestIdOf = await requestIdsByService(
+      this.prisma,
+      services.map((service) => service.id),
+    );
+    if (requestIdOf.size === 0) return result;
     const requests = await this.prisma.wasteRequest.findMany({
       where: {
+        id: { in: [...new Set(requestIdOf.values())] },
         OR: services.map((service) => ({
           organizationId: service.organizationId,
           clientId: service.clientId,
-          scheduledServiceId: service.id,
         })),
         deletedAt: null,
       },
-      orderBy: { createdAt: 'asc' },
       select: {
         id: true,
         folio: true,
         status: true,
-        scheduledServiceId: true,
         items: {
           select: {
             approximateQuantity: true,
@@ -220,14 +224,13 @@ export class ClientPortalServicesService {
           })
         : [];
     const unitNames = new Map(units.map((unit) => [unit.id, unit.name]));
-    for (const request of requests) {
-      if (
-        !request.scheduledServiceId ||
-        result.has(request.scheduledServiceId)
-      ) {
-        continue;
-      }
-      result.set(request.scheduledServiceId, {
+    const requestById = new Map(
+      requests.map((request) => [request.id, request]),
+    );
+    for (const [serviceId, requestId] of requestIdOf) {
+      const request = requestById.get(requestId);
+      if (!request) continue;
+      result.set(serviceId, {
         id: request.id,
         folio: request.folio,
         status: request.status,

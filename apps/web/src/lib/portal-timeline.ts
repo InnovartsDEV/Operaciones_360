@@ -1,4 +1,9 @@
-import { CLIENT_DELIVERY_PENDING_LABEL, type WasteRequest, type WasteRequestDocument } from '@repo/shared';
+import {
+    CLIENT_DELIVERY_PENDING_LABEL,
+    type WasteRequest,
+    type WasteRequestDocument,
+    type WasteRequestService,
+} from '@repo/shared';
 import { formatDateOnly } from './date-only';
 import { portalDateTime } from './portal';
 import { statusPresentation } from './portal-status';
@@ -38,12 +43,29 @@ function formatTimestamp(value: string | null | undefined): string | null {
 
 const scheduledDateTimeFormatter = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 
-function scheduledLabel(wasteRequest: WasteRequest): string | null {
-    if (!wasteRequest.scheduledPickupDate) return null;
-    const match = wasteRequest.scheduledPickupTime?.match(/^(\d{1,2}):(\d{2})/);
-    if (!match) return formatDateOnly(wasteRequest.scheduledPickupDate);
-    const [year, month, day] = wasteRequest.scheduledPickupDate.slice(0, 10).split('-').map(Number);
+function serviceLabel(service: WasteRequestService): string {
+    const match = service.pickupTime?.match(/^(\d{1,2}):(\d{2})/);
+    if (!match) return formatDateOnly(service.serviceDate);
+    const [year, month, day] = service.serviceDate.slice(0, 10).split('-').map(Number);
     return scheduledDateTimeFormatter.format(new Date(year, month - 1, day, Number(match[1]), Number(match[2])));
+}
+
+function scheduledLabel(services: WasteRequestService[]): string | null {
+    if (services.length === 0) return null;
+    const first = [...services].sort((a, b) =>
+        `${a.serviceDate} ${a.pickupTime ?? ''}`.localeCompare(`${b.serviceDate} ${b.pickupTime ?? ''}`),
+    )[0];
+    const label = serviceLabel(first);
+    return services.length > 1 ? `${label} (${services.length} vehículos)` : label;
+}
+
+function latestOf(values: (string | null)[]): string | null {
+    const present = values.filter((value): value is string => !!value).sort();
+    return present.length > 0 ? present[present.length - 1] : null;
+}
+
+function isCollected(service: WasteRequestService): boolean {
+    return !!service.completedAt || service.status === 'PENDIENTE_INGRESO' || service.status === 'EJECUTADO';
 }
 
 function latestQuoteDate(documents: WasteRequestDocument[] | undefined): string | null {
@@ -62,11 +84,12 @@ export function buildPortalTimeline(
     wasteRequest: WasteRequest,
     documents?: WasteRequestDocument[],
 ): TimelineStep[] {
-    const progress = wasteRequest.serviceProgress;
+    const active = wasteRequest.services.filter((service) => service.status !== 'CANCELADO');
+    const vehiclesSuffix = active.length > 1 ? ` (${active.length} vehículos)` : '';
     const status = wasteRequest.status;
     const closed = status === 'CERRADA';
     const transport = wasteRequest.requiresTransport;
-    const scheduled = scheduledLabel(wasteRequest);
+    const scheduled = scheduledLabel(active);
     const quoteDate = latestQuoteDate(documents);
     const accepted =
         (!!wasteRequest.quoteRespondedAt && status !== 'RECHAZADA' && status !== 'RECHAZADA_CLIENTE') ||
@@ -75,16 +98,21 @@ export function buildPortalTimeline(
     const withoutQuote =
         !wasteRequest.quoteRespondedAt && !quoteDate && (status === 'PROGRAMADA' || closed);
     const isScheduled =
-        (status === 'PROGRAMADA' && !wasteRequest.pendienteDeProgramacion && !!wasteRequest.scheduledPickupDate) ||
+        (status === 'PROGRAMADA' && !wasteRequest.pendienteDeProgramacion && active.length > 0) ||
         closed;
-    const onTheWay =
-        !!progress?.startedAt ||
-        !!progress?.arrivedAt ||
-        progress?.status === 'EN_RUTA' ||
-        progress?.status === 'RECOLECTANDO';
-    const collected =
-        !!progress?.completedAt || progress?.status === 'PENDIENTE_INGRESO' || progress?.status === 'EJECUTADO';
-    const arrived = !!progress?.arrivedAt || progress?.status === 'RECOLECTANDO';
+    const onTheWay = active.some(
+        (service) =>
+            !!service.startedAt ||
+            !!service.arrivedAt ||
+            service.status === 'EN_RUTA' ||
+            service.status === 'RECOLECTANDO',
+    );
+    const collected = active.length > 0 && active.every(isCollected);
+    const arrived = active.some((service) => !!service.arrivedAt || service.status === 'RECOLECTANDO');
+    const weighed = active.length > 0 && active.every((service) => !!service.weighedAt);
+    const weighedAt = latestOf(active.map((service) => service.weighedAt));
+    const collectedAt = latestOf(active.map((service) => service.completedAt));
+    const onTheWayAt = latestOf(active.map((service) => service.arrivedAt ?? service.startedAt));
     const deliveryProposal = transport ? null : (wasteRequest.deliveryProposal ?? null);
     const deliveryPendingText =
         deliveryProposal?.status === 'PENDIENTE'
@@ -133,7 +161,7 @@ export function buildPortalTimeline(
                   {
                       key: 'en_camino',
                       reached: onTheWay,
-                      date: formatTimestamp(progress?.arrivedAt ?? progress?.startedAt),
+                      date: formatTimestamp(onTheWayAt),
                       title: arrived ? 'En sitio' : 'En camino',
                       doneText: arrived
                           ? 'El conductor llegó a tu dirección.'
@@ -143,9 +171,9 @@ export function buildPortalTimeline(
                   {
                       key: 'recolectada',
                       reached: collected,
-                      date: formatTimestamp(progress?.completedAt),
+                      date: formatTimestamp(collectedAt),
                       title: 'Recolectada',
-                      doneText: 'Recogimos tus residuos.',
+                      doneText: `Recogimos tus residuos${vehiclesSuffix}.`,
                       currentText: arrived
                           ? 'El conductor está recolectando tus residuos.'
                           : 'El conductor va camino a tu dirección.',
@@ -154,10 +182,10 @@ export function buildPortalTimeline(
             : []),
         {
             key: 'pesada',
-            reached: !!progress?.weighedAt,
-            date: formatTimestamp(progress?.weighedAt),
+            reached: weighed,
+            date: formatTimestamp(weighedAt),
             title: 'Pesada en planta',
-            doneText: 'Tus residuos se pesaron en el Parque Ambiental.',
+            doneText: `Tus residuos se pesaron en el Parque Ambiental${vehiclesSuffix}.`,
             currentText: transport
                 ? 'Tus residuos van camino al Parque Ambiental para su pesaje.'
                 : 'Esperamos tus residuos en el Parque Ambiental para su pesaje.',

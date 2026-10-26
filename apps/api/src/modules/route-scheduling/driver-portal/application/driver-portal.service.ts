@@ -1646,16 +1646,6 @@ export class DriverPortalService {
       this.clientDirectory && clientIds.length > 0
         ? await this.clientDirectory.findClientNames(clientIds)
         : {};
-    const linkedRequests =
-      services.length > 0
-        ? await this.prisma.wasteRequest.findMany({
-            where: { scheduledServiceId: { in: services.map((s) => s.id) } },
-            select: { scheduledServiceId: true },
-          })
-        : [];
-    const wasteRequestServiceIds = new Set(
-      linkedRequests.map((r) => r.scheduledServiceId),
-    );
     return services.map((s) => {
       const location = locations?.get(s.id);
       return {
@@ -1665,9 +1655,10 @@ export class DriverPortalService {
         pickupTime: s.pickupTime,
         status: s.status,
         sourceType: s.sourceType,
-        origin: wasteRequestServiceIds.has(s.id)
-          ? ('WASTE_REQUEST' as const)
-          : s.sourceType,
+        origin:
+          s.externalRequestId && !isNativeExternalRequestId(s.externalRequestId)
+            ? ('WASTE_REQUEST' as const)
+            : s.sourceType,
         clientName: s.clientId ? (names[s.clientId] ?? null) : null,
         label: s.label,
         address: location?.address ?? null,

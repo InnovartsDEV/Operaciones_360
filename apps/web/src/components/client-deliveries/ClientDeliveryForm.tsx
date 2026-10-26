@@ -1,11 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+    CLIENT_DELIVERY_MAX_VEHICLES,
     DELIVERY_PROPOSAL_SENT_MESSAGE,
     createClientDeliverySchema,
     type ClientDeliveryReference,
 } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, type ApiError } from '@/lib/api-client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -18,13 +19,27 @@ import { useOnlineStatus } from '../../hooks/use-online-status';
 import { deliveriesBasePath, invalidateDeliveries, useDeliveryUnits } from './client-deliveries-api';
 import { DeliveryFleetFields, ReferenceSelect } from './DeliveryFleetFields';
 import { DeliveryWastesField } from './DeliveryWastesField';
-import {
-    bogotaTodayIso,
-    buildWasteLines,
-    firstIssues,
-    wastesPayload,
-    type DeliveryWasteLine,
-} from './delivery-helpers';
+import { bogotaTodayIso, buildWasteLines, wastesPayload, type DeliveryWasteLine } from './delivery-helpers';
+
+type DeliveryVehicleRow = {
+    key: string;
+    date: string;
+    time: string;
+    vehicleId: string;
+    driverId: string;
+    lines: DeliveryWasteLine[];
+};
+
+function newRow(reference: ClientDeliveryReference | undefined, date = ''): DeliveryVehicleRow {
+    return {
+        key: crypto.randomUUID(),
+        date,
+        time: '',
+        vehicleId: '',
+        driverId: '',
+        lines: buildWasteLines(reference),
+    };
+}
 
 export function ClientDeliveryForm({
     organizationId,
@@ -40,30 +55,31 @@ export function ClientDeliveryForm({
     const units = useDeliveryUnits(organizationId);
     const today = bogotaTodayIso();
     const [referenceId, setReferenceId] = useState(references.length === 1 ? references[0].wasteRequestId : '');
-    const [date, setDate] = useState('');
-    const [time, setTime] = useState('');
-    const [vehicleId, setVehicleId] = useState('');
-    const [driverId, setDriverId] = useState('');
-    const [lines, setLines] = useState<DeliveryWasteLine[]>(() =>
-        buildWasteLines(references.length === 1 ? references[0] : undefined),
+    const reference = references.find((item) => item.wasteRequestId === referenceId);
+    const [rows, setRows] = useState<DeliveryVehicleRow[]>(() =>
+        [newRow(references.length === 1 ? references[0] : undefined)],
     );
     const [submitted, setSubmitted] = useState(false);
 
-    const reference = references.find((item) => item.wasteRequestId === referenceId);
     const payload = useMemo(
         () => ({
             referenceWasteRequestId: referenceId,
-            date,
-            time,
-            vehicleId,
-            driverId,
-            wastes: wastesPayload(lines),
+            vehicles: rows.map((row) => ({
+                date: row.date,
+                time: row.time,
+                vehicleId: row.vehicleId,
+                driverId: row.driverId,
+                wastes: wastesPayload(row.lines),
+            })),
         }),
-        [referenceId, date, time, vehicleId, driverId, lines],
+        [referenceId, rows],
     );
     const parsed = useMemo(() => createClientDeliverySchema.safeParse(payload), [payload]);
-    const errors = parsed.success ? {} : firstIssues(parsed.error.issues);
-    const showError = (field: string) => (submitted ? errors[field] : undefined);
+    const issues = parsed.success ? [] : parsed.error.issues;
+    const errorAt = (...path: (string | number)[]) =>
+        submitted
+            ? issues.find((issue) => path.every((segment, index) => issue.path[index] === segment))?.message
+            : undefined;
 
     const save = useMutation({
         mutationFn: () => apiClient.post(deliveriesBasePath(organizationId), payload),
@@ -74,9 +90,13 @@ export function ClientDeliveryForm({
         },
     });
 
+    const updateRow = (key: string, patch: Partial<DeliveryVehicleRow>) =>
+        setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+
     function selectReference(value: string) {
         setReferenceId(value);
-        setLines(buildWasteLines(references.find((item) => item.wasteRequestId === value)));
+        const selected = references.find((item) => item.wasteRequestId === value);
+        setRows((current) => current.map((row) => ({ ...row, lines: buildWasteLines(selected) })));
     }
 
     function handleSubmit(event: FormEvent) {
@@ -94,7 +114,8 @@ export function ClientDeliveryForm({
             <DialogHeader>
                 <DialogTitle>Programar entrega</DialogTitle>
                 <DialogDescription>
-                    Propón una entrega adicional de residuos en planta, dentro de la vigencia de tu contrato. Bioger la revisará y confirmará.
+                    Propón una entrega adicional de residuos en planta, dentro de la vigencia de tu contrato. Puedes
+                    enviar varios vehículos; Bioger revisará y confirmará la entrega completa.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -111,52 +132,101 @@ export function ClientDeliveryForm({
                     value={referenceId}
                     onChange={selectReference}
                     idPrefix="client-delivery"
-                    error={showError('referenceWasteRequestId')}
+                    error={errorAt('referenceWasteRequestId')}
                 />
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="grid gap-2">
-                        <Label htmlFor="client-delivery-date">
-                            Fecha<span className="text-destructive"> *</span>
-                        </Label>
-                        <DatePicker
-                            id="client-delivery-date"
-                            minDate={today}
-                            value={date}
-                            aria-invalid={!!showError('date')}
-                            onChange={(value) => setDate(value ?? '')}
-                        />
-                        {showError('date') && <p className="text-xs text-destructive">{errors.date}</p>}
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="client-delivery-time">
-                            Hora<span className="text-destructive"> *</span>
-                        </Label>
-                        <TimePicker id="client-delivery-time" value={time} onChange={setTime} />
-                        {showError('time') && <p className="text-xs text-destructive">{errors.time}</p>}
-                    </div>
+                <div className="flex max-h-[55vh] flex-col gap-3 overflow-y-auto pr-1">
+                    {rows.map((row, index) => {
+                        const prefix = `client-delivery-${row.key}`;
+                        return (
+                            <fieldset key={row.key} className="grid gap-3 rounded-md border border-border p-3">
+                                <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-medium">
+                                    <span>Vehículo {index + 1}</span>
+                                    {rows.length > 1 && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-7"
+                                            aria-label={`Quitar vehículo ${index + 1}`}
+                                            onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </Button>
+                                    )}
+                                </legend>
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor={`${prefix}-date`}>
+                                            Fecha<span className="text-destructive"> *</span>
+                                        </Label>
+                                        <DatePicker
+                                            id={`${prefix}-date`}
+                                            minDate={today}
+                                            value={row.date}
+                                            aria-invalid={!!errorAt('vehicles', index, 'date')}
+                                            onChange={(value) => updateRow(row.key, { date: value ?? '' })}
+                                        />
+                                        {errorAt('vehicles', index, 'date') && (
+                                            <p className="text-xs text-destructive">{errorAt('vehicles', index, 'date')}</p>
+                                        )}
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor={`${prefix}-time`}>
+                                            Hora<span className="text-destructive"> *</span>
+                                        </Label>
+                                        <TimePicker
+                                            id={`${prefix}-time`}
+                                            value={row.time}
+                                            onChange={(value) => updateRow(row.key, { time: value })}
+                                        />
+                                        {errorAt('vehicles', index, 'time') && (
+                                            <p className="text-xs text-destructive">{errorAt('vehicles', index, 'time')}</p>
+                                        )}
+                                    </div>
+                                </div>
+                                <DeliveryFleetFields
+                                    organizationId={organizationId}
+                                    vehicleId={row.vehicleId}
+                                    driverId={row.driverId}
+                                    onVehicleChange={(vehicleId) => updateRow(row.key, { vehicleId })}
+                                    onDriverChange={(driverId) => updateRow(row.key, { driverId })}
+                                    idPrefix={prefix}
+                                    error={{
+                                        vehicleId: errorAt('vehicles', index, 'vehicleId'),
+                                        driverId: errorAt('vehicles', index, 'driverId'),
+                                    }}
+                                />
+                                {reference && (
+                                    <div className="grid gap-2">
+                                        <Label>Residuos que lleva</Label>
+                                        <DeliveryWastesField
+                                            reference={reference}
+                                            lines={row.lines}
+                                            units={units.data ?? []}
+                                            onChange={(lines) => updateRow(row.key, { lines })}
+                                            idPrefix={`${prefix}-waste`}
+                                        />
+                                        {errorAt('vehicles', index, 'wastes') && (
+                                            <p className="text-xs text-destructive">
+                                                {errorAt('vehicles', index, 'wastes')}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </fieldset>
+                        );
+                    })}
                 </div>
-                <DeliveryFleetFields
-                    organizationId={organizationId}
-                    vehicleId={vehicleId}
-                    driverId={driverId}
-                    onVehicleChange={setVehicleId}
-                    onDriverChange={setDriverId}
-                    idPrefix="client-delivery"
-                    error={{ vehicleId: showError('vehicleId'), driverId: showError('driverId') }}
-                />
-                {reference && (
-                    <div className="grid gap-2">
-                        <Label>Residuos a entregar</Label>
-                        <DeliveryWastesField
-                            reference={reference}
-                            lines={lines}
-                            units={units.data ?? []}
-                            onChange={setLines}
-                            idPrefix="client-delivery-waste"
-                        />
-                        {showError('wastes') && <p className="text-xs text-destructive">{errors.wastes}</p>}
-                    </div>
-                )}
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="self-start"
+                    disabled={rows.length >= CLIENT_DELIVERY_MAX_VEHICLES}
+                    onClick={() => setRows((current) => [...current, newRow(reference, current[current.length - 1]?.date)])}
+                >
+                    <Plus />
+                    Agregar vehículo
+                </Button>
                 <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar

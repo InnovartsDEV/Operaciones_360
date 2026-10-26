@@ -84,11 +84,6 @@ export type WasteRequestStatusUpdate = {
   quotedValue?: number | null;
   quoteObservations?: string | null;
   quoteRespondedAt?: Date | null;
-  scheduledVehicleId?: string | null;
-  scheduledDriverName?: string | null;
-  scheduledPickupDate?: Date | null;
-  scheduledPickupTime?: string | null;
-  scheduledServiceId?: string | null;
   deliveryPrincipalVehicleId?: string | null;
   deliveryDate?: Date | null;
 };

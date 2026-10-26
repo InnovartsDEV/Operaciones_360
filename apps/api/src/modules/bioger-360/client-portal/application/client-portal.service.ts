@@ -104,29 +104,38 @@ export class ClientPortalService {
 
   async getMyRequestDetail(userId: string, id: string) {
     const wasteRequest = await this.getMyRequest(userId, id);
-    const [evidence, weighing] = await Promise.all([
-      this.collectionEvidence.findOne(
-        wasteRequest.organizationId,
-        wasteRequest.scheduledServiceId,
-      ),
-      this.tripSummaries.findWeighingForService(
-        wasteRequest.organizationId,
-        wasteRequest.scheduledServiceId,
-      ),
-    ]);
-    return { ...wasteRequest, collectionEvidence: evidence, weighing };
+    const serviceDetails = await Promise.all(
+      wasteRequest.services.map(async (service) => {
+        const [collectionEvidence, weighing] = await Promise.all([
+          this.collectionEvidence.findOne(
+            wasteRequest.organizationId,
+            service.id,
+          ),
+          this.tripSummaries.findWeighingForService(
+            wasteRequest.organizationId,
+            service.id,
+          ),
+        ]);
+        return { serviceId: service.id, collectionEvidence, weighing };
+      }),
+    );
+    return { ...wasteRequest, serviceDetails };
   }
 
   async getMyEvidencePhoto(userId: string, id: string, photoId: string) {
     const wasteRequest = await this.getMyRequest(userId, id);
-    if (!wasteRequest.scheduledServiceId) {
-      throw new NotFoundException('Evidencia no encontrada.');
+    for (const service of wasteRequest.services) {
+      try {
+        return await this.collectionEvidence.getPhoto(
+          wasteRequest.organizationId,
+          service.id,
+          photoId,
+        );
+      } catch (error) {
+        if (!(error instanceof NotFoundException)) throw error;
+      }
     }
-    return this.collectionEvidence.getPhoto(
-      wasteRequest.organizationId,
-      wasteRequest.scheduledServiceId,
-      photoId,
-    );
+    throw new NotFoundException('Evidencia no encontrada.');
   }
 
   async getMyRequestCatalogs(userId: string, id: string) {

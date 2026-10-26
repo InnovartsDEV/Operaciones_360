@@ -19,7 +19,6 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import type { WasteRequestStatus } from '@prisma/client';
 import type { WasteRequestDisplayStatus } from '@repo/shared';
 import type { Response } from 'express';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
@@ -31,6 +30,9 @@ import { WasteRequestDocumentsService } from '../../application/waste-request-do
 import { WasteRequestCatalogsService } from '../../application/waste-request-catalogs.service';
 import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.repository.port';
 import {
+  AddWasteRequestVehicleDto,
+  CancelWasteRequestVehicleDto,
+  UpdateWasteRequestVehicleDto,
   AssignWasteRequestMemberDto,
   CarteraDecisionDto,
   CreateInternalWasteRequestDto,
@@ -317,6 +319,60 @@ export class WasteRequestsController {
 
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/vehicles')
+  async addVehicle(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: AddWasteRequestVehicleDto,
+  ) {
+    const { wasteRequest, notification } =
+      await this.wasteRequestsService.addVehicle(
+        id,
+        session.session.activeOrganizationId!,
+        dto,
+        session.user.id,
+      );
+    return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/vehicles/:serviceId')
+  async rescheduleVehicle(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('serviceId') serviceId: string,
+    @Body() dto: UpdateWasteRequestVehicleDto,
+  ) {
+    const { wasteRequest, notification } =
+      await this.wasteRequestsService.rescheduleVehicle(
+        id,
+        session.session.activeOrganizationId!,
+        serviceId,
+        dto,
+      );
+    return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/vehicles/:serviceId/cancel')
+  cancelVehicle(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('serviceId') serviceId: string,
+    @Body() dto: CancelWasteRequestVehicleDto,
+  ) {
+    return this.wasteRequestsService.cancelVehicle(
+      id,
+      session.session.activeOrganizationId!,
+      serviceId,
+      dto.reason,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/delivery')
   rescheduleDelivery(
     @Session() session: UserSession,
@@ -343,6 +399,7 @@ export class WasteRequestsController {
       session.session.activeOrganizationId!,
       query.date,
       query.pickupTime,
+      query.serviceId,
     );
   }
 
@@ -354,6 +411,7 @@ export class WasteRequestsController {
     @Query('vehicleId') vehicleId: string,
     @Query('date') date: string,
     @Query('pickupTime') pickupTime?: string,
+    @Query('serviceId') serviceId?: string,
   ) {
     return this.wasteRequestsService.checkVehicleAvailability(
       id,
@@ -361,6 +419,7 @@ export class WasteRequestsController {
       vehicleId,
       date,
       pickupTime,
+      serviceId,
     );
   }
 

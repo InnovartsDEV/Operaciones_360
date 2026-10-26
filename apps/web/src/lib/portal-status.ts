@@ -1,6 +1,5 @@
 import type {
-    ClientPortalWeighingLink,
-    CollectionEvidence,
+    ClientPortalRequestServiceDetail,
     QuoteAuthorizationDocuments,
     WasteRequest,
     WasteRequestDocument,
@@ -19,8 +18,7 @@ export type StatusPresentation = {
 
 export type PortalDetailViewProps = {
     wasteRequest: WasteRequest;
-    collectionEvidence?: CollectionEvidence | null;
-    weighing?: ClientPortalWeighingLink | null;
+    serviceDetails?: ClientPortalRequestServiceDetail[];
     documents?: WasteRequestDocument[];
     approvalDocuments?: { label: string; url: string }[];
     itemRows: LabeledRow[];

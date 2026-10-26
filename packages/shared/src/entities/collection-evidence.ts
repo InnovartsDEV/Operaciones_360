@@ -41,9 +41,14 @@ export type ClientPortalWeighingLink = {
     exitAt: string | null;
 };
 
-export type ClientPortalWasteRequest = WasteRequest & {
+export type ClientPortalRequestServiceDetail = {
+    serviceId: string;
     collectionEvidence: CollectionEvidence | null;
     weighing: ClientPortalWeighingLink | null;
+};
+
+export type ClientPortalWasteRequest = WasteRequest & {
+    serviceDetails: ClientPortalRequestServiceDetail[];
 };
 
 export type ClientPortalWeighingRequest = {

@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { WEEKDAY_CODES } from "./fixed-route";
+import {
+  clientDeliveryVehiclesSchema,
+  refineDistinctDeliverySlots,
+} from "./client-fleet";
 
 export const DELIVERY_PROPOSAL_KINDS = [
   "ENTREGA_SOLICITUD",
@@ -36,7 +40,7 @@ export const DELIVERY_PROPOSAL_STATUS_LABELS: Record<
   CANCELADA: "Cancelada",
 };
 
-export const DELIVERY_PROPOSAL_MAX_TRIPS = 1;
+export const DELIVERY_PROPOSAL_MAX_TRIPS = 20;
 export const DELIVERY_PROPOSAL_FOLIO_PREFIX = "PRG-";
 export const DELIVERY_PROPOSAL_ALREADY_REVIEWED_MESSAGE =
   "Esta programación ya fue revisada.";
@@ -94,10 +98,10 @@ export const createDeliveryProposalSchema = z
     wasteRequestId: z.string().min(1),
     trips: z
       .array(deliveryProposalTripSchema)
-      .min(1, "Agrega un viaje.")
+      .min(1, "Agrega un vehículo.")
       .max(
         DELIVERY_PROPOSAL_MAX_TRIPS,
-        `Máximo ${DELIVERY_PROPOSAL_MAX_TRIPS} viaje por programación.`,
+        `Máximo ${DELIVERY_PROPOSAL_MAX_TRIPS} vehículos por programación.`,
       ),
     recurringWeekdays: z.array(z.enum(WEEKDAY_CODES)).optional(),
     recurringFrom: dateOnlySchema.nullish(),
@@ -107,6 +111,18 @@ export const createDeliveryProposalSchema = z
     observations: observationsSchema,
   })
   .superRefine((data, ctx) => {
+    refineDistinctDeliverySlots(data.trips, ctx, "trips");
+    const singleVehicle =
+      data.kind === "ENTREGA_RECURRENTE" ||
+      !!data.replacesScheduledServiceId ||
+      !!data.replacesFixedRouteId;
+    if (singleVehicle && data.trips.length !== 1) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Las entregas recurrentes y los cambios llevan un solo vehículo.",
+        path: ["trips"],
+      });
+    }
     if (data.replacesScheduledServiceId && data.replacesFixedRouteId) {
       ctx.addIssue({
         code: "custom",
@@ -178,13 +194,14 @@ export type CreateDeliveryProposal = z.infer<
   typeof createDeliveryProposalSchema
 >;
 
-export const proposeRequestDeliverySchema = z.object({
-  date: dateOnlySchema,
-  time: timeSchema,
-  vehicleId: z.string().min(1, "Selecciona el vehículo."),
-  driverId: z.string().min(1, "Selecciona el conductor."),
-  observations: observationsSchema,
-});
+export const proposeRequestDeliverySchema = z
+  .object({
+    vehicles: clientDeliveryVehiclesSchema,
+    observations: observationsSchema,
+  })
+  .superRefine((data, ctx) =>
+    refineDistinctDeliverySlots(data.vehicles, ctx, "vehicles"),
+  );
 export type ProposeRequestDelivery = z.infer<
   typeof proposeRequestDeliverySchema
 >;
@@ -249,12 +266,27 @@ export type CreateDeliveryReplacement = z.infer<
   typeof createDeliveryReplacementSchema
 >;
 
+export const approveDeliveryProposalTripSchema = z.object({
+  position: z.number().int().min(1),
+  vehicleId: z.string().min(1).optional(),
+  driverId: z.string().min(1).optional(),
+  date: dateOnlySchema.optional(),
+  time: timeSchema.optional(),
+});
+export type ApproveDeliveryProposalTrip = z.infer<
+  typeof approveDeliveryProposalTripSchema
+>;
+
 export const approveDeliveryProposalSchema = z
   .object({
-    vehicleId: z.string().min(1).optional(),
-    driverId: z.string().min(1).optional(),
-    date: dateOnlySchema.optional(),
-    time: timeSchema.optional(),
+    trips: z
+      .array(approveDeliveryProposalTripSchema)
+      .max(DELIVERY_PROPOSAL_MAX_TRIPS)
+      .refine(
+        (trips) => new Set(trips.map((t) => t.position)).size === trips.length,
+        { message: "Hay vehículos repetidos." },
+      )
+      .optional(),
     weekdays: z
       .array(z.enum(WEEKDAY_CODES))
       .min(1, "Selecciona al menos un día.")

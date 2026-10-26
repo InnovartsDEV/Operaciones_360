@@ -6,12 +6,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 const COMPLETED_SERVICE_STATUSES: readonly ScheduledServiceStatus[] = ['PENDIENTE_INGRESO', 'EJECUTADO'];
 
+export type WasteRequestOverdueService = {
+    serviceDate: string | Date;
+    pickupTime: string | null;
+    status: ScheduledServiceStatus;
+    completedAt: string | Date | null;
+};
+
 export type WasteRequestOverdueCandidate = {
     status: WasteRequestStatus;
-    scheduledPickupDate: string | Date | null;
-    scheduledPickupTime: string | null;
-    serviceStatus: ScheduledServiceStatus | null;
-    serviceCompletedAt: string | Date | null;
+    services: readonly WasteRequestOverdueService[];
 };
 
 function pickupDay(value: string | Date): string {
@@ -28,23 +32,35 @@ function minutesOf(time: string | null): number | null {
 }
 
 export function wasteRequestPickupDeadline(
-    scheduledPickupDate: string | Date,
-    scheduledPickupTime: string | null,
+    pickupDate: string | Date,
+    pickupTime: string | null,
 ): Date | null {
-    const dayStart = Date.parse(`${pickupDay(scheduledPickupDate)}T00:00:00Z`);
+    const dayStart = Date.parse(`${pickupDay(pickupDate)}T00:00:00Z`);
     if (Number.isNaN(dayStart)) return null;
-    const minutes = minutesOf(scheduledPickupTime);
+    const minutes = minutesOf(pickupTime);
     const offset = minutes === null ? DAY_MS : minutes * MINUTE_MS;
     return new Date(dayStart + BOGOTA_UTC_OFFSET_MS + offset);
 }
 
+function isPendingService(service: WasteRequestOverdueService): boolean {
+    if (service.status === 'CANCELADO' || service.completedAt) return false;
+    return !COMPLETED_SERVICE_STATUSES.includes(service.status);
+}
+
+export function isWasteRequestServiceOverdue(service: WasteRequestOverdueService, now: Date): boolean {
+    if (!isPendingService(service)) return false;
+    const deadline = wasteRequestPickupDeadline(service.serviceDate, service.pickupTime);
+    return deadline !== null && now.getTime() > deadline.getTime();
+}
+
 export function isWasteRequestOverdue(candidate: WasteRequestOverdueCandidate, now: Date): boolean {
     if (candidate.status !== 'PROGRAMADA') return false;
-    if (!candidate.scheduledPickupDate || !candidate.serviceStatus) return false;
-    if (candidate.serviceCompletedAt) return false;
-    if (COMPLETED_SERVICE_STATUSES.includes(candidate.serviceStatus)) return false;
-    const deadline = wasteRequestPickupDeadline(candidate.scheduledPickupDate, candidate.scheduledPickupTime);
-    return deadline !== null && now.getTime() > deadline.getTime();
+    return candidate.services.some((service) => isWasteRequestServiceOverdue(service, now));
+}
+
+export function nextWasteRequestService<T extends WasteRequestOverdueService>(services: readonly T[]): T | null {
+    const sortKey = (service: T) => `${pickupDay(service.serviceDate)} ${service.pickupTime ?? '99:99'}`;
+    return [...services.filter(isPendingService)].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))[0] ?? null;
 }
 
 export function bogotaPickupCutoff(now: Date): { today: string; minutes: number } {

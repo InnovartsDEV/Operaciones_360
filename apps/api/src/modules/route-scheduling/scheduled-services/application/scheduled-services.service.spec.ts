@@ -49,7 +49,7 @@ const existingService = {
 function makeService(overrides: {
   findOne?: jest.Mock;
   findTimeConflict?: jest.Mock;
-  upsertAdHoc?: jest.Mock;
+  createAdHoc?: jest.Mock;
   deleteByExternalRequestId?: jest.Mock;
   findById?: jest.Mock;
   deleteById?: jest.Mock;
@@ -85,8 +85,8 @@ function makeService(overrides: {
       jest.fn().mockResolvedValue({ id: 'drv-1', email: 'driver@example.com' }),
   } as unknown as DriversService;
   const scheduledServiceRepository = {
-    upsertAdHoc:
-      overrides.upsertAdHoc ??
+    createAdHoc:
+      overrides.createAdHoc ??
       jest.fn().mockImplementation((data) =>
         Promise.resolve({
           id: 'ss-new',
@@ -262,18 +262,18 @@ describe('ScheduledServicesService', () => {
   });
 
   it('upserts the ad-hoc scheduled service when there is no conflict', async () => {
-    const upsertAdHoc = jest.fn().mockResolvedValue({
+    const createAdHoc = jest.fn().mockResolvedValue({
       id: 'ss-1',
       sourceType: 'AD_HOC',
       externalRequestId: 'wr-1',
       crew: [],
       wasteTypes: [],
     });
-    const service = makeService({ upsertAdHoc });
+    const service = makeService({ createAdHoc });
 
     const result = await service.scheduleAdHoc(baseInput);
 
-    expect(upsertAdHoc).toHaveBeenCalledWith({
+    expect(createAdHoc).toHaveBeenCalledWith({
       organizationId: 'org-1',
       vehicleId: 'veh-1',
       clientId: 'client-1',
@@ -296,7 +296,7 @@ describe('ScheduledServicesService', () => {
     const withoutDriver = { ...baseInput, driverName: null };
 
     it('persists the single active assigned driver when none is given', async () => {
-      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+      const createAdHoc = jest.fn().mockImplementation((data) =>
         Promise.resolve({
           id: 'ss-new',
           sourceType: 'AD_HOC',
@@ -305,7 +305,7 @@ describe('ScheduledServicesService', () => {
         }),
       );
       const service = makeService({
-        upsertAdHoc,
+        createAdHoc,
         findActiveByVehicleId: jest
           .fn()
           .mockResolvedValue([{ driverId: 'drv-9' }]),
@@ -316,13 +316,13 @@ describe('ScheduledServicesService', () => {
 
       await service.scheduleAdHoc(withoutDriver);
 
-      expect(upsertAdHoc).toHaveBeenCalledWith(
+      expect(createAdHoc).toHaveBeenCalledWith(
         expect.objectContaining({ driverId: 'drv-9', driverName: 'Ana' }),
       );
     });
 
     it('leaves the driver empty when the vehicle has several active drivers', async () => {
-      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+      const createAdHoc = jest.fn().mockImplementation((data) =>
         Promise.resolve({
           id: 'ss-new',
           sourceType: 'AD_HOC',
@@ -331,7 +331,7 @@ describe('ScheduledServicesService', () => {
         }),
       );
       const service = makeService({
-        upsertAdHoc,
+        createAdHoc,
         findActiveByVehicleId: jest
           .fn()
           .mockResolvedValue([{ driverId: 'drv-1' }, { driverId: 'drv-2' }]),
@@ -344,13 +344,13 @@ describe('ScheduledServicesService', () => {
 
       await service.scheduleAdHoc(withoutDriver);
 
-      expect(upsertAdHoc).toHaveBeenCalledWith(
+      expect(createAdHoc).toHaveBeenCalledWith(
         expect.objectContaining({ driverId: null, driverName: null }),
       );
     });
 
     it('links the driver id when the typed name matches exactly one active driver', async () => {
-      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+      const createAdHoc = jest.fn().mockImplementation((data) =>
         Promise.resolve({
           id: 'ss-new',
           sourceType: 'AD_HOC',
@@ -359,7 +359,7 @@ describe('ScheduledServicesService', () => {
         }),
       );
       const service = makeService({
-        upsertAdHoc,
+        createAdHoc,
         findAllDrivers: jest.fn().mockResolvedValue([
           { id: 'drv-7', name: 'juan ', isActive: true, deletedAt: null },
           { id: 'drv-8', name: 'Pedro', isActive: true, deletedAt: null },
@@ -368,13 +368,13 @@ describe('ScheduledServicesService', () => {
 
       await service.scheduleAdHoc(baseInput);
 
-      expect(upsertAdHoc).toHaveBeenCalledWith(
+      expect(createAdHoc).toHaveBeenCalledWith(
         expect.objectContaining({ driverId: 'drv-7', driverName: 'Juan' }),
       );
     });
 
     it('leaves the driver id empty when the typed name is ambiguous or inactive', async () => {
-      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+      const createAdHoc = jest.fn().mockImplementation((data) =>
         Promise.resolve({
           id: 'ss-new',
           sourceType: 'AD_HOC',
@@ -383,7 +383,7 @@ describe('ScheduledServicesService', () => {
         }),
       );
       const service = makeService({
-        upsertAdHoc,
+        createAdHoc,
         findAllDrivers: jest.fn().mockResolvedValue([
           { id: 'drv-7', name: 'Juan', isActive: true, deletedAt: null },
           { id: 'drv-9', name: 'Juan', isActive: true, deletedAt: null },
@@ -393,13 +393,13 @@ describe('ScheduledServicesService', () => {
 
       await service.scheduleAdHoc(baseInput);
 
-      expect(upsertAdHoc).toHaveBeenCalledWith(
+      expect(createAdHoc).toHaveBeenCalledWith(
         expect.objectContaining({ driverId: null, driverName: 'Juan' }),
       );
     });
 
     it('keeps the typed driver name and ignores assignments when a name is provided', async () => {
-      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+      const createAdHoc = jest.fn().mockImplementation((data) =>
         Promise.resolve({
           id: 'ss-new',
           sourceType: 'AD_HOC',
@@ -408,7 +408,7 @@ describe('ScheduledServicesService', () => {
         }),
       );
       const service = makeService({
-        upsertAdHoc,
+        createAdHoc,
         findActiveByVehicleId: jest
           .fn()
           .mockResolvedValue([{ driverId: 'drv-9' }]),
@@ -419,18 +419,18 @@ describe('ScheduledServicesService', () => {
 
       await service.scheduleAdHoc(baseInput);
 
-      expect(upsertAdHoc).toHaveBeenCalledWith(
+      expect(createAdHoc).toHaveBeenCalledWith(
         expect.objectContaining({ driverId: null, driverName: 'Juan' }),
       );
     });
   });
 
   it('throws ConflictException and does not notify when the service was already collected', async () => {
-    const upsertAdHoc = jest
+    const createAdHoc = jest
       .fn()
       .mockRejectedValue(new ScheduledServiceLockedError());
     const notify = jest.fn();
-    const service = makeService({ upsertAdHoc, notify });
+    const service = makeService({ createAdHoc, notify });
 
     await expect(service.scheduleAdHoc(baseInput)).rejects.toBeInstanceOf(
       ConflictException,
@@ -517,7 +517,7 @@ describe('ScheduledServicesService', () => {
     });
   });
 
-  it('excludes its own prior booking from the conflict check', async () => {
+  it('checks conflicts against every other service, including the same request', async () => {
     const findTimeConflict = jest.fn().mockResolvedValue(null);
     const service = makeService({ findTimeConflict });
 
@@ -528,7 +528,6 @@ describe('ScheduledServicesService', () => {
       'veh-1',
       '2026-08-27',
       '09:00',
-      'wr-1',
     );
   });
 
@@ -1172,7 +1171,6 @@ describe('ScheduledServicesService', () => {
           'veh-1',
           '2026-08-29',
           '10:00',
-          undefined,
           'ss-1',
         );
         expect(updateService).not.toHaveBeenCalled();
@@ -1296,7 +1294,6 @@ describe('ScheduledServicesService', () => {
         'veh-1',
         '2026-08-27',
         '10:00',
-        undefined,
         'ss-1',
       );
     });
@@ -1438,7 +1435,7 @@ describe('ScheduledServicesService', () => {
     const findAllowed = () => jest.fn().mockResolvedValue(allowed);
 
     it('accepts allowed waste types and persists them', async () => {
-      const upsertAdHoc = jest.fn().mockImplementation((data) =>
+      const createAdHoc = jest.fn().mockImplementation((data) =>
         Promise.resolve({
           id: 'ss-new',
           sourceType: 'AD_HOC',
@@ -1448,7 +1445,7 @@ describe('ScheduledServicesService', () => {
         }),
       );
       const findAllowedWasteTypes = findAllowed();
-      const service = makeService({ upsertAdHoc, findAllowedWasteTypes });
+      const service = makeService({ createAdHoc, findAllowedWasteTypes });
 
       await service.scheduleAdHoc({
         ...native,
@@ -1460,22 +1457,22 @@ describe('ScheduledServicesService', () => {
         'client-1',
         '2026-08-27',
       );
-      expect(upsertAdHoc).toHaveBeenCalledWith(
+      expect(createAdHoc).toHaveBeenCalledWith(
         expect.objectContaining({ wasteTypeIds: ['wt-1', 'wt-2'] }),
       );
     });
 
     it('rejects a waste type that is not allowed for the client', async () => {
-      const upsertAdHoc = jest.fn();
+      const createAdHoc = jest.fn();
       const service = makeService({
-        upsertAdHoc,
+        createAdHoc,
         findAllowedWasteTypes: findAllowed(),
       });
 
       await expect(
         service.scheduleAdHoc({ ...native, wasteTypeIds: ['wt-9'] }),
       ).rejects.toBeInstanceOf(BadRequestException);
-      expect(upsertAdHoc).not.toHaveBeenCalled();
+      expect(createAdHoc).not.toHaveBeenCalled();
     });
 
     it('rejects duplicated waste types', async () => {
@@ -1673,7 +1670,7 @@ describe('ScheduledServicesService', () => {
       });
       const service = makeService({
         notify,
-        upsertAdHoc: jest.fn().mockResolvedValue({
+        createAdHoc: jest.fn().mockResolvedValue({
           id: 'ss-1',
           organizationId: 'org-1',
           vehicleId: 'veh-1',

@@ -270,7 +270,7 @@ describe('VehicleAvailabilityService', () => {
       });
     });
 
-    it('excludes the booking matching excludeRequestId', async () => {
+    it('detects a booking of the same request at the same time', async () => {
       const service = makeService({
         findByVehicleAndDate: jest
           .fn()
@@ -282,7 +282,23 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-08-27',
         '09:00',
-        'wr-self',
+      );
+
+      expect(result).not.toBeNull();
+    });
+
+    it('ignores cancelled bookings', async () => {
+      const service = makeService({
+        findByVehicleAndDate: jest
+          .fn()
+          .mockResolvedValue([booking({ status: 'CANCELADO' })]),
+      });
+
+      const result = await service.findTimeConflict(
+        'org-1',
+        'veh-1',
+        '2026-08-27',
+        '09:00',
       );
 
       expect(result).toBeNull();
@@ -298,7 +314,6 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-08-27',
         '09:00',
-        undefined,
         'wr-1',
       );
 
@@ -324,7 +339,6 @@ describe('VehicleAvailabilityService', () => {
         'veh-1',
         '2026-10-29',
         '08:00',
-        undefined,
         'ss-moved',
       );
 

@@ -6,6 +6,7 @@ import type {
   CollectionNotificationPort,
   CollectionRecordedNotification,
 } from '../../../route-scheduling/domain/ports/collection-notification.port';
+import { requestIdsByService } from '../../waste-requests/infrastructure/persistence/request-ids-by-service';
 
 const COLLECTION_RECORDED_TYPE = 'COLLECTION_RECORDED';
 
@@ -31,16 +32,20 @@ export class PortalCollectionNotificationAdapter implements CollectionNotificati
     });
     if (accounts.length === 0) return;
 
+    const requestId = (
+      await requestIdsByService(this.prisma, [scheduledServiceId])
+    ).get(scheduledServiceId);
     const [client, wasteRequest] = await Promise.all([
       this.prisma.client.findFirst({
         where: { id: clientId, organizationId },
         select: { name: true },
       }),
-      this.prisma.wasteRequest.findFirst({
-        where: { organizationId, clientId, scheduledServiceId },
-        orderBy: { createdAt: 'asc' },
-        select: { id: true, folio: true },
-      }),
+      requestId
+        ? this.prisma.wasteRequest.findFirst({
+            where: { id: requestId, organizationId, clientId },
+            select: { id: true, folio: true },
+          })
+        : Promise.resolve(null),
     ]);
 
     const reference =

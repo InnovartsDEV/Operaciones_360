@@ -121,6 +121,15 @@ function timeConflictMessage(conflict: VehicleTimeConflict): string {
   );
 }
 
+function isRequestLinkedService(
+  service: ScheduledService,
+): service is ScheduledService & { externalRequestId: string } {
+  return (
+    !!service.externalRequestId &&
+    !isNativeExternalRequestId(service.externalRequestId)
+  );
+}
+
 function formatServiceDay(date: Date): string {
   const [year, month, day] = date.toISOString().slice(0, 10).split('-');
   return `${day}/${month}/${year}`;
@@ -226,7 +235,6 @@ export class ScheduledServicesService {
       input.vehicleId,
       input.serviceDate,
       input.pickupTime,
-      input.externalRequestId,
     );
     if (conflict) {
       throw new ConflictException(timeConflictMessage(conflict));
@@ -234,7 +242,7 @@ export class ScheduledServicesService {
 
     let service: ScheduledService;
     try {
-      service = await this.scheduledServiceRepository.upsertAdHoc({
+      service = await this.scheduledServiceRepository.createAdHoc({
         organizationId: input.organizationId,
         vehicleId: input.vehicleId,
         clientId: input.clientId,
@@ -417,7 +425,6 @@ export class ScheduledServicesService {
         vehicleId,
         dateKey,
         pickupTime ?? undefined,
-        undefined,
         id,
       );
       if (conflict) {
@@ -820,15 +827,74 @@ export class ScheduledServicesService {
         'No se puede cancelar un servicio que ya tiene la recolección registrada.',
       );
     }
+    if (isRequestLinkedService(service)) {
+      await this.cancelRequestService(
+        id,
+        organizationId,
+        service.externalRequestId,
+      );
+      return;
+    }
     await this.scheduledServiceRepository.deleteById(id);
   }
 
-  findByExternalRequestId(
+  findAllByExternalRequestId(
     externalRequestId: string,
-  ): Promise<ScheduledService | null> {
-    return this.scheduledServiceRepository.findByExternalRequestId(
+  ): Promise<ScheduledService[]> {
+    return this.scheduledServiceRepository.findAllByExternalRequestId(
       externalRequestId,
     );
+  }
+
+  async cancelRequestService(
+    id: string,
+    organizationId: string,
+    externalRequestId: string,
+  ): Promise<ScheduledService> {
+    const service = await this.scheduledServiceRepository.findById(id);
+    if (
+      !service ||
+      service.organizationId !== organizationId ||
+      service.externalRequestId !== externalRequestId
+    ) {
+      throw new NotFoundException('Servicio no encontrado.');
+    }
+    if (service.status === 'CANCELADO') {
+      throw new ConflictException('Este vehículo ya está cancelado.');
+    }
+    let cancelled: ScheduledService;
+    try {
+      cancelled =
+        await this.scheduledServiceRepository.cancelRequestService(id);
+    } catch (error) {
+      if (error instanceof ScheduledServiceLockedError) {
+        throw new ConflictException(
+          'Este vehículo ya fue ejecutado o ingresó a báscula; no se puede cancelar.',
+        );
+      }
+      throw error;
+    }
+    await this.syncCancellation(cancelled, externalRequestId);
+    return cancelled;
+  }
+
+  private async syncCancellation(
+    service: ScheduledService,
+    externalRequestId: string,
+  ): Promise<void> {
+    if (!this.changePort) return;
+    try {
+      await this.changePort.onServiceCancelled({
+        serviceId: service.id,
+        organizationId: service.organizationId,
+        externalRequestId,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to sync scheduled service ${service.id} cancellation`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   async updateStatus(
@@ -863,13 +929,24 @@ export class ScheduledServicesService {
         'El servicio se completa cuando el vehículo ingresa a báscula.',
       );
     }
+    if (status === 'CANCELADO' && isRequestLinkedService(service)) {
+      return this.cancelRequestService(
+        id,
+        organizationId,
+        service.externalRequestId,
+      );
+    }
     const completedAt =
       status === 'EJECUTADO' ? (service.completedAt ?? new Date()) : null;
-    return this.scheduledServiceRepository.updateStatus(
+    const updated = await this.scheduledServiceRepository.updateStatus(
       id,
       status,
       completedAt,
     );
+    if (service.status === 'CANCELADO' && isRequestLinkedService(updated)) {
+      await this.syncChange(updated);
+    }
+    return updated;
   }
 
   async recordResult(

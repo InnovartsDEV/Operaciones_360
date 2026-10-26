@@ -20,7 +20,7 @@ import {
   ScheduledServiceStatus,
 } from '../../domain/entities/scheduled-service.entity';
 import {
-  AdHocScheduledServiceToUpsert,
+  AdHocScheduledServiceToCreate,
   CompleteWithResultInput,
   RegisterClientArrivalInput,
   DriverServiceScope,
@@ -45,6 +45,7 @@ import { ScheduledServiceNumberService } from '../../application/scheduled-servi
 import { isUniqueViolation } from '../../../domain/unique-violation';
 import { routeServesStopOn } from './fixed-route-active.where';
 import { lockFixedRouteStop } from './fixed-route-stop-lock';
+import { nextRequestSequence } from './request-sequence';
 
 const STAGE_TIMESTAMP: Partial<
   Record<ScheduledServiceStatus, 'confirmedAt' | 'startedAt' | 'arrivedAt'>
@@ -654,66 +655,25 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     }
   }
 
-  async upsertAdHoc(
-    data: AdHocScheduledServiceToUpsert,
+  async createAdHoc(
+    data: AdHocScheduledServiceToCreate,
   ): Promise<ScheduledService> {
     const { crew, wasteTypeIds, ...rest } = data;
     const row = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.scheduledService.findUnique({
-        where: { externalRequestId: data.externalRequestId },
-      });
-      if (existing) {
-        if (COMPLETED_STATUSES.includes(existing.status)) {
-          throw new ScheduledServiceLockedError();
-        }
-        const { count } = await tx.scheduledService.updateMany({
-          where: { id: existing.id, status: { notIn: COMPLETED_STATUSES } },
-          data: {
-            vehicleId: rest.vehicleId,
-            clientId: rest.clientId,
-            serviceDate: rest.serviceDate,
-            pickupTime: rest.pickupTime,
-            driverId: rest.driverId,
-            driverName: rest.driverName,
-            label: rest.label,
-            estimatedLoad: rest.estimatedLoad,
-            notificationEmail: rest.notificationEmail,
-            priority: rest.priority,
-          },
-        });
-        if (count === 0) throw new ScheduledServiceLockedError();
-        await tx.scheduledServiceCrewMember.deleteMany({
-          where: { scheduledServiceId: existing.id },
-        });
-        if (crew.length > 0) {
-          await tx.scheduledServiceCrewMember.createMany({
-            data: crew.map((member) => ({
-              scheduledServiceId: existing.id,
-              ...toCrewCreate(member),
-            })),
-          });
-        }
-        await replaceWasteTypes(
-          tx,
-          existing.id,
-          existing.organizationId,
-          wasteTypeIds,
-        );
-        return tx.scheduledService.findUniqueOrThrow({
-          where: { id: existing.id },
-          include: FULL_INCLUDE,
-        });
-      }
-
       const serviceNumber = await this.scheduledServiceNumberService.next(
         tx,
         data.organizationId,
+      );
+      const requestSequence = await nextRequestSequence(
+        tx,
+        data.externalRequestId,
       );
       return tx.scheduledService.create({
         data: {
           ...rest,
           sourceType: 'AD_HOC',
           serviceNumber,
+          requestSequence,
           crew: { create: crew.map(toCrewCreate) },
           wasteTypes: {
             create: wasteTypeIds.map((wasteTypeId) => ({
@@ -740,14 +700,37 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     });
   }
 
-  async findByExternalRequestId(
+  async findAllByExternalRequestId(
     externalRequestId: string,
-  ): Promise<ScheduledService | null> {
-    const row = await this.prisma.scheduledService.findUnique({
+  ): Promise<ScheduledService[]> {
+    const rows = await this.prisma.scheduledService.findMany({
       where: { externalRequestId },
       include: FULL_INCLUDE,
+      orderBy: [{ requestSequence: 'asc' }, { createdAt: 'asc' }],
     });
-    return this.toEntityOrNull(row);
+    return Promise.all(rows.map((row) => this.toEntity(row)));
+  }
+
+  async cancelRequestService(id: string): Promise<ScheduledService> {
+    const row = await this.prisma.$transaction(async (tx) => {
+      const entries = await tx.disposalTripEntry.count({
+        where: { scheduledServiceId: id },
+      });
+      if (entries > 0) throw new ScheduledServiceLockedError();
+      const { count } = await tx.scheduledService.updateMany({
+        where: {
+          id,
+          status: { notIn: [...COMPLETED_STATUSES, 'CANCELADO'] },
+        },
+        data: { status: 'CANCELADO' },
+      });
+      if (count === 0) throw new ScheduledServiceLockedError();
+      return tx.scheduledService.findUniqueOrThrow({
+        where: { id },
+        include: FULL_INCLUDE,
+      });
+    });
+    return this.toEntity(row);
   }
 
   async findById(id: string): Promise<ScheduledService | null> {

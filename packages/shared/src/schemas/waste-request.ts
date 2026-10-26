@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { WasteRequestStatus } from '../entities/waste-request';
 import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 import { getCitiesByDepartment } from '../const/colombia-divipola';
-import { clientDeliveryConfirmationSchema, wasteRequestDeliverySchema } from './client-fleet';
+import { clientDeliveryPlanSchema, wasteRequestDeliverySchema } from './client-fleet';
 
 export const wasteRequestChannelSchema = z.enum(['PORTAL', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
@@ -226,15 +226,54 @@ export const generateQuoteSchema = z.object({
 });
 export type GenerateQuote = z.infer<typeof generateQuoteSchema>;
 
-export const scheduleWasteRequestSchema = z.object({
+export const WASTE_REQUEST_MAX_VEHICLES = 20;
+
+export const scheduleVehicleSchema = z.object({
     vehicleId: z.string().min(1),
     driverId: z.string().min(1).optional(),
     driverName: z.string().trim().min(1),
     pickupDate: z.string().min(1),
     pickupTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (HH:mm).'),
+});
+export type ScheduleVehicle = z.infer<typeof scheduleVehicleSchema>;
+
+export const scheduleWasteRequestSchema = z
+    .object({
+        vehicles: z
+            .array(scheduleVehicleSchema)
+            .min(1, 'Agrega un vehículo.')
+            .max(WASTE_REQUEST_MAX_VEHICLES, `Máximo ${WASTE_REQUEST_MAX_VEHICLES} vehículos por solicitud.`),
+        notificationEmail: z.email().optional(),
+    })
+    .superRefine((data, ctx) => {
+        const seen = new Set<string>();
+        data.vehicles.forEach((vehicle, index) => {
+            if (!vehicle.vehicleId || !vehicle.pickupTime) return;
+            const key = `${vehicle.vehicleId}|${vehicle.pickupDate}|${vehicle.pickupTime}`;
+            if (seen.has(key)) {
+                ctx.addIssue({
+                    code: 'custom',
+                    message: 'Este vehículo ya está en otra fila a la misma fecha y hora.',
+                    path: ['vehicles', index, 'pickupTime'],
+                });
+            }
+            seen.add(key);
+        });
+    });
+export type ScheduleWasteRequest = z.infer<typeof scheduleWasteRequestSchema>;
+
+export const addWasteRequestVehicleSchema = scheduleVehicleSchema.extend({
     notificationEmail: z.email().optional(),
 });
-export type ScheduleWasteRequest = z.infer<typeof scheduleWasteRequestSchema>;
+export type AddWasteRequestVehicle = z.infer<typeof addWasteRequestVehicleSchema>;
+
+export const updateWasteRequestVehicleSchema = scheduleVehicleSchema;
+export type UpdateWasteRequestVehicle = z.infer<typeof updateWasteRequestVehicleSchema>;
+
+export const cancelWasteRequestVehicleSchema = z.object({
+    reason: z.string().trim().min(1, 'Indica el motivo.').max(500),
+});
+export type CancelWasteRequestVehicle = z.infer<typeof cancelWasteRequestVehicleSchema>;
 
 export const carteraDecisionSchema = z.object({
     decision: z.enum(['APROBAR', 'RECHAZAR']),
@@ -435,7 +474,7 @@ export const clientRespondWasteRequestSchema = z
     .object({
         decision: z.enum(['ACEPTADA_CLIENTE', 'RECHAZADA_CLIENTE']),
         reason: z.string().trim().max(500).optional(),
-        delivery: clientDeliveryConfirmationSchema.optional(),
+        delivery: clientDeliveryPlanSchema.optional(),
     })
     .refine((data) => data.decision !== 'RECHAZADA_CLIENTE' || !!data.reason?.trim(), {
         message: 'Debe indicar un motivo de rechazo.',

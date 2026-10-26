@@ -10,16 +10,21 @@ export function deliveryProposalDetailQueryKey(id: string) {
 
 export function formatProposalPeriod(proposal: DeliveryProposal): string {
     if (proposal.kind !== 'ENTREGA_RECURRENTE') {
-        const trip = proposal.trips[0];
-        if (!trip?.date) return '—';
-        return trip.time ? `${formatDateOnly(trip.date)} ${trip.time}` : formatDateOnly(trip.date);
+        const dated = proposal.trips
+            .filter((trip) => !!trip.date)
+            .sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`));
+        const first = dated[0];
+        if (!first?.date) return '—';
+        const when = first.time ? `${formatDateOnly(first.date)} ${first.time}` : formatDateOnly(first.date);
+        const others = proposal.trips.length - 1;
+        return others > 0 ? `${when} · +${others} ${others === 1 ? 'vehículo' : 'vehículos'}` : when;
     }
     const days = proposal.recurringWeekdays.length > 0 ? proposal.recurringWeekdays.join(', ') : '—';
     const validity =
         proposal.recurringFrom && proposal.recurringTo
             ? `${formatDateOnly(proposal.recurringFrom)} – ${formatDateOnly(proposal.recurringTo)}`
             : null;
-    const time = proposal.trips[0]?.time;
+    const time = proposal.trips.find((trip) => trip.time)?.time;
     return [days, validity, time].filter(Boolean).join(' · ');
 }
 
