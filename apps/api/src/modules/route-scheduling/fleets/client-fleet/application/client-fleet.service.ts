@@ -244,6 +244,9 @@ export class ClientFleetService {
     clientId: string,
     dto: CreateClientVehicle,
   ): Promise<ClientFleetVehicle> {
+    if (vehicleNeedsTare(dto)) {
+      throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
+    }
     const plate = this.requirePlate(dto.plate);
     await this.assertPlateFree(organizationId, plate);
     const { vehicleTypeId, axleConfigurationId } =
@@ -291,8 +294,6 @@ export class ClientFleetService {
       current.tareWeight === null ? null : Number(current.tareWeight);
     if (
       vehicleNeedsTare({
-        requiresExitWeighing:
-          dto.requiresExitWeighing ?? current.requiresExitWeighing,
         tareWeight: dto.tareWeight !== undefined ? dto.tareWeight : currentTare,
       })
     ) {

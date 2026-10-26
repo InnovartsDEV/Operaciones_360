@@ -80,6 +80,9 @@ export class VehiclesService {
   }
 
   async create(organizationId: string, dto: CreateVehicle) {
+    if (vehicleNeedsTare(dto)) {
+      throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
+    }
     const plate = this.requirePlate(dto.plate);
     await this.assertUniquePlate(organizationId, plate);
     const axle = await this.resolveAxleConfiguration(
@@ -123,8 +126,6 @@ export class VehiclesService {
     const current = await this.findOwned(id, organizationId);
     if (
       vehicleNeedsTare({
-        requiresExitWeighing:
-          dto.requiresExitWeighing ?? current.requiresExitWeighing,
         tareWeight:
           dto.tareWeight !== undefined ? dto.tareWeight : current.tareWeight,
       })

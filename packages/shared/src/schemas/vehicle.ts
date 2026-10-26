@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-export const VEHICLE_TARE_REQUIRED_MESSAGE =
-    'Configure la tara del vehículo cuando no requiere pesaje de salida.';
+export const VEHICLE_TARE_REQUIRED_MESSAGE = 'Configure la tara del vehículo.';
 
 export const VEHICLE_TARE_MISSING_MESSAGE =
     'El vehículo no tiene una tara configurada. Configure la tara del vehículo antes de realizar el cálculo del peso neto.';
@@ -22,8 +21,8 @@ const vehicleBaseSchema = z.object({
     tareWeight: tareWeightSchema,
 });
 
-export function vehicleNeedsTare(vehicle: { requiresExitWeighing?: boolean | null; tareWeight?: number | null }): boolean {
-    return vehicle.requiresExitWeighing === false && (vehicle.tareWeight == null || vehicle.tareWeight <= 0);
+export function vehicleNeedsTare(vehicle: { tareWeight?: number | null }): boolean {
+    return vehicle.tareWeight == null || vehicle.tareWeight <= 0;
 }
 
 export const createVehicleSchema = vehicleBaseSchema.superRefine((value, ctx) => {

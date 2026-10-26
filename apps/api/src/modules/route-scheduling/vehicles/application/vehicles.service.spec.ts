@@ -35,6 +35,7 @@ function build(options: BuildOptions = {}) {
       organizationId: ORG,
       plate: currentPlate,
       isActive: true,
+      tareWeight: 12340,
     }),
     findByPlate: jest.fn().mockResolvedValue(existing),
     findAxleConfiguration: jest
@@ -54,7 +55,7 @@ const baseDto: CreateVehicle = {
   plate: 'abc-123',
   axleConfigurationId: 'axle-1',
   requiresExitWeighing: true,
-  tareWeight: null,
+  tareWeight: 12340,
 };
 
 describe('VehiclesService plate uniqueness', () => {

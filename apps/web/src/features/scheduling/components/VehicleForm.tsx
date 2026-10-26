@@ -105,7 +105,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
     const tareError =
         tareInput.trim() && (tareWeight === null || tareWeight <= 0)
             ? 'Ingresa una tara válida mayor que 0.'
-            : !form.requiresExitWeighing && tareWeight === null
+            : tareWeight === null
               ? VEHICLE_TARE_REQUIRED_MESSAGE
               : null;
 
@@ -250,7 +250,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                         </fieldset>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="vehicle-tare">
-                                Tara (kg){!form.requiresExitWeighing && <span className="text-destructive"> *</span>}
+                                Tara (kg)<span className="text-destructive"> *</span>
                             </Label>
                             <Input
                                 id="vehicle-tare"
@@ -268,7 +268,7 @@ export function VehicleForm({ vehicle, onDone }: { vehicle?: Vehicle; onDone: ()
                                 {submitted && tareError
                                     ? tareError
                                     : form.requiresExitWeighing
-                                      ? 'Opcional. Solo se usa cuando el vehículo no requiere pesaje de salida.'
+                                      ? 'Peso del vehículo vacío. Obligatoria; el peso neto se calcula con el pesaje de salida.'
                                       : 'Peso del vehículo vacío. Se usa para calcular el peso neto.'}
                             </p>
                         </div>

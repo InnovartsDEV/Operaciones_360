@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ClientFleetDriver, ClientFleetVehicle } from '@repo/shared';
+import { vehicleNeedsTare, type ClientFleetDriver, type ClientFleetVehicle } from '@repo/shared';
 import { AlertCircle, Pencil, Plus, Power, PowerOff, Search, Truck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, type ApiError } from '@/lib/api-client';
@@ -269,19 +269,18 @@ function ClientVehiclesSection({
                 header: 'Pesaje de salida',
                 accessorFn: (vehicle) => (vehicle.requiresExitWeighing ? 'Sí' : 'No'),
                 meta: { mobileLabel: 'Pesaje de salida' },
-                cell: ({ row }) =>
-                    row.original.requiresExitWeighing ? (
-                        <span className="text-[13px]">Sí</span>
-                    ) : (
-                        <div className="flex flex-col gap-0.5">
-                            <span className="text-[13px]">No</span>
-                            {row.original.tareWeight !== null && (
-                                <span className="text-xs text-muted-foreground">
-                                    Tara {kgFormat.format(row.original.tareWeight)} kg
-                                </span>
-                            )}
-                        </div>
-                    ),
+                cell: ({ row }) => (
+                    <div className="flex flex-col items-start gap-0.5">
+                        <span className="text-[13px]">{row.original.requiresExitWeighing ? 'Sí' : 'No'}</span>
+                        {vehicleNeedsTare(row.original) ? (
+                            <Badge variant="destructive">Falta tara</Badge>
+                        ) : (
+                            <span className="text-xs text-muted-foreground">
+                                Tara {kgFormat.format(row.original.tareWeight as number)} kg
+                            </span>
+                        )}
+                    </div>
+                ),
             },
             {
                 id: 'status',

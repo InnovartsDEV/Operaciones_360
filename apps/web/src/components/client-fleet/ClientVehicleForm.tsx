@@ -73,7 +73,7 @@ export function ClientVehicleForm({
     const tareError =
         tareInput.trim() && (tareWeight === null || tareWeight <= 0)
             ? 'Ingresa una tara válida mayor que 0.'
-            : !requiresExitWeighing && tareWeight === null
+            : tareWeight === null
               ? VEHICLE_TARE_REQUIRED_MESSAGE
               : null;
     const plateError = plate.trim() ? null : 'La placa es obligatoria.';
@@ -232,7 +232,7 @@ export function ClientVehicleForm({
                     </fieldset>
                     <div className="grid gap-2 sm:col-span-2">
                         <Label htmlFor="client-vehicle-tare">
-                            Tara (kg){!requiresExitWeighing && <span className="text-destructive"> *</span>}
+                            Tara (kg)<span className="text-destructive"> *</span>
                         </Label>
                         <Input
                             id="client-vehicle-tare"
@@ -250,7 +250,7 @@ export function ClientVehicleForm({
                             {submitted && tareError
                                 ? tareError
                                 : requiresExitWeighing
-                                  ? 'Opcional. Solo se usa cuando el vehículo no requiere pesaje de salida.'
+                                  ? 'Peso del vehículo vacío. Obligatoria; el peso neto se calcula con el pesaje de salida.'
                                   : 'Peso del vehículo vacío. Se usa para calcular el peso neto.'}
                         </p>
                     </div>

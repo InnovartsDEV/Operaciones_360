@@ -98,7 +98,10 @@ export class VehicleTools implements AiToolCollection {
         additionalProperties: false,
       },
       execute: async (args: { activosSolo?: boolean }, ctx) => {
-        const vehicles = await this.vehiclesService.findAll(ctx.organizationId, 'bioger');
+        const vehicles = await this.vehiclesService.findAll(
+          ctx.organizationId,
+          'bioger',
+        );
         return vehicles
           .filter((v) => !args.activosSolo || v.isActive)
           .map((v) => ({
@@ -126,7 +129,10 @@ export class VehicleTools implements AiToolCollection {
         args: { id?: string; placa?: string },
         ctx,
       ): Promise<unknown> => {
-        const vehicles = await this.vehiclesService.findAll(ctx.organizationId, 'bioger');
+        const vehicles = await this.vehiclesService.findAll(
+          ctx.organizationId,
+          'bioger',
+        );
         const vehicle = vehicles.find((v) =>
           args.id
             ? v.id === args.id
@@ -170,8 +176,13 @@ export class VehicleTools implements AiToolCollection {
             type: 'string',
             description: 'Código RUNT del vehículo, opcional',
           },
+          taraKg: {
+            type: 'number',
+            description:
+              'Tara (peso vacío) del vehículo en kg, mayor que 0 y máximo 2 decimales. Obligatoria: pídesela al usuario si no la indicó.',
+          },
         },
-        required: ['placa'],
+        required: ['placa', 'taraKg'],
         additionalProperties: false,
       },
       execute: async (
@@ -181,6 +192,7 @@ export class VehicleTools implements AiToolCollection {
           tipoVehiculoId?: string;
           configuracionEjesId?: string;
           codigoRunt?: string;
+          taraKg: number;
         },
         ctx,
       ) => {
@@ -197,7 +209,7 @@ export class VehicleTools implements AiToolCollection {
           axleConfigurationId,
           codigoRunt: args.codigoRunt ?? null,
           requiresExitWeighing: true,
-          tareWeight: null,
+          tareWeight: args.taraKg,
         });
       },
     },
@@ -221,6 +233,11 @@ export class VehicleTools implements AiToolCollection {
               'Nueva configuración de ejes. Opcional si el nuevo tipo tiene una sola.',
           },
           codigoRunt: { type: 'string', description: 'Nuevo código RUNT' },
+          taraKg: {
+            type: 'number',
+            description:
+              'Nueva tara (peso vacío) en kg, mayor que 0 y máximo 2 decimales',
+          },
         },
         required: ['id'],
         additionalProperties: false,
@@ -233,6 +250,7 @@ export class VehicleTools implements AiToolCollection {
           tipoVehiculoId?: string;
           configuracionEjesId?: string;
           codigoRunt?: string;
+          taraKg?: number;
         },
         ctx,
       ) => {
@@ -254,6 +272,7 @@ export class VehicleTools implements AiToolCollection {
           }),
           ...(axleConfigurationId !== undefined && { axleConfigurationId }),
           ...(args.codigoRunt !== undefined && { codigoRunt: args.codigoRunt }),
+          ...(args.taraKg !== undefined && { tareWeight: args.taraKg }),
         });
       },
     },
