@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type ChangeEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ChangeEvent, type ReactNode } from 'react';
 import { formatWeightInput, parseWeightInput, type Scale } from '@repo/shared';
 import { formatWeightKg } from '../../lib/weighing';
 import { Radio } from 'lucide-react';
@@ -76,6 +76,7 @@ export function WeightField({
     onRead,
     reading = false,
     readDisabled = false,
+    labelAdornment,
 }: {
     id: string;
     label: string;
@@ -86,6 +87,7 @@ export function WeightField({
     onRead?: () => void;
     reading?: boolean;
     readDisabled?: boolean;
+    labelAdornment?: ReactNode;
 }) {
     const inputRef = useRef<HTMLInputElement>(null);
     const pendingCaret = useRef<number | null>(null);
@@ -123,7 +125,10 @@ export function WeightField({
 
     return (
         <div className="grid gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <div className="flex items-center gap-1.5">
+                <Label htmlFor={id}>{label}</Label>
+                {labelAdornment}
+            </div>
             <div className="flex gap-2">
             <div className="relative flex-1">
                 <Input

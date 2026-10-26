@@ -1,5 +1,6 @@
 import type {
   CodeNameRef,
+  MeasurementUnitLike,
   NetWeightMethod,
   WasteTypeFlags,
 } from '@repo/shared';
@@ -194,6 +195,10 @@ export interface DisposalTripRepositoryPort {
     organizationId: string,
     ids: string[],
   ): Promise<Record<string, CodeNameRef>>;
+  findMeasurementUnits(
+    organizationId: string,
+    ids: string[],
+  ): Promise<MeasurementUnitLike[]>;
   findOrigins(organizationId: string): Promise<CatalogItemRecord[]>;
   findDriverNames(
     organizationId: string,

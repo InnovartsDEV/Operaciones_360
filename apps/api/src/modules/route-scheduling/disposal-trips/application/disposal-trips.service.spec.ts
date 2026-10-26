@@ -173,7 +173,7 @@ function makeService(
             plate: 'ABC-123',
             name: null,
             requiresExitWeighing: true,
-            tareWeight: null,
+            tareWeight: 12340,
           }
         : options.vehicle,
     ),
@@ -213,6 +213,11 @@ function makeService(
     findOrigins: jest
       .fn()
       .mockResolvedValue([{ id: 'origin-1', name: 'Domiciliario' }]),
+    findMeasurementUnits: jest
+      .fn()
+      .mockResolvedValue([
+        { id: 'unit-kg', attributes: { factor_conversion: 1 } },
+      ]),
     findDriverNames: jest
       .fn()
       .mockResolvedValue({ 'drv-1': 'Ana', 'drv-2': 'Luis' }),
@@ -461,7 +466,7 @@ describe('DisposalTripsService', () => {
         plate: 'ABC-123',
         name: null,
         requiresExitWeighing: true,
-        tareWeight: null,
+        tareWeight: 12340,
       });
     });
 

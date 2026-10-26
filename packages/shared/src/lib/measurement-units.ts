@@ -52,6 +52,35 @@ export function convertQuantity(
     return (quantity * fromFactor) / toFactor;
 }
 
+export type KgTotal = {
+    kg: number | null;
+    convertedCount: number;
+    unconvertedCount: number;
+};
+
+export function sumToKg(
+    items: readonly { quantity: number; measurementUnitId: string | null }[],
+    unitsById: ReadonlyMap<string, MeasurementUnitLike>,
+): KgTotal {
+    let total = 0;
+    let convertedCount = 0;
+    let unconvertedCount = 0;
+    for (const item of items) {
+        const factor = item.measurementUnitId ? unitFactor(unitsById.get(item.measurementUnitId)) : null;
+        if (factor === null || !Number.isFinite(item.quantity)) {
+            unconvertedCount += 1;
+            continue;
+        }
+        total += item.quantity * factor;
+        convertedCount += 1;
+    }
+    return {
+        kg: convertedCount > 0 ? Math.round(total * 100) / 100 : null,
+        convertedCount,
+        unconvertedCount,
+    };
+}
+
 export function sumInUnit(
     items: readonly QuantityLike[],
     target: MeasurementUnitLike,

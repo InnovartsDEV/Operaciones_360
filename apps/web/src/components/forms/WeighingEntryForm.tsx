@@ -13,6 +13,7 @@ import {
     missingEntryDraftField,
     parseWeightInput,
     registerEntrySchema,
+    vehicleNeedsTare,
     wasteTypeNotAllowedMessage,
     weightInputError,
     type Client,
@@ -28,7 +29,7 @@ import {
     type WeighingTripService,
     type WeighingWasteTypeOption,
 } from '@repo/shared';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CircleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { formatDateOnly } from '../../lib/date-only';
@@ -52,6 +53,7 @@ import { WasteTypeCombobox } from '../driver-portal/WasteTypeCombobox';
 import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
 import { Badge } from '../ui/badge';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 type ClientChoice = { id: string; name: string; documentNumber: string | null };
 
@@ -117,6 +119,33 @@ function dischargeSummary(service: WeighingTripService, wasteTypeId: string): st
     return parts.length > 0 ? parts.join(' + ') : null;
 }
 
+function declaredWeightToInput(kg: number | null): string {
+    return kg === null ? '' : formatWeightInput(String(kg).replace('.', ','));
+}
+
+function DeclaredWeightIcon({ declared }: { declared: WeighingTripDetail['declaredWeight'] }) {
+    if (declared.kg === null) return null;
+    const unconverted =
+        declared.unconvertedCount > 0
+            ? ` ${declared.unconvertedCount} ${declared.unconvertedCount === 1 ? 'residuo' : 'residuos'} sin conversión a kg no ${declared.unconvertedCount === 1 ? 'está incluido' : 'están incluidos'}.`
+            : '';
+    const message = `Peso declarado en ruta: ${formatWeightKg(declared.kg)}. Verifica con la báscula y ajústalo si es necesario.${unconverted}`;
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <button
+                    type="button"
+                    aria-label={message}
+                    className="inline-flex size-5 items-center justify-center rounded-full text-amber-600 outline-none hover:text-amber-700 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 dark:hover:text-amber-300"
+                >
+                    <CircleAlert className="size-4" />
+                </button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs">{message}</TooltipContent>
+        </Tooltip>
+    );
+}
+
 function distinctNames(values: (string | null | undefined)[]): string[] {
     return [...new Set(values.filter((value): value is string => !!value && !!value.trim()))];
 }
@@ -136,7 +165,7 @@ export function WeighingEntryForm({
     const [drafts, setDrafts] = useState<WeighingEntryDraft[]>(() => buildWeighingEntryDrafts(services));
     const [clientByService, setClientByService] = useState<Record<string, ClientChoice | null>>({});
     const [scaleId, setScaleId] = useState('');
-    const [weightInput, setWeightInput] = useState('');
+    const [weightInput, setWeightInput] = useState(() => declaredWeightToInput(detail.declaredWeight.kg));
     const [observations, setObservations] = useState('');
     const [submitted, setSubmitted] = useState(false);
 
@@ -250,7 +279,7 @@ export function WeighingEntryForm({
     }
 
     const usesTare = !vehicle.requiresExitWeighing;
-    const missingTare = usesTare && (vehicle.tareWeight === null || vehicle.tareWeight <= 0);
+    const missingTare = vehicleNeedsTare(vehicle);
     const tareNetWeight =
         usesTare && !missingTare && weight !== null ? computeTripNetWeight(weight, vehicle.tareWeight as number) : null;
     const belowTare = tareNetWeight !== null && tareNetWeight < 0;
@@ -303,6 +332,7 @@ export function WeighingEntryForm({
                         onRead={() => readScale.mutate()}
                         reading={readScale.isPending}
                         readDisabled={!selectedScale || !isOnline}
+                        labelAdornment={<DeclaredWeightIcon declared={detail.declaredWeight} />}
                     />
                 </fieldset>
 

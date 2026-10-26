@@ -1,5 +1,6 @@
 import type { ScheduledServiceStatus } from './fixed-route';
 import type { CodeNameRef } from './treatment';
+import type { KgTotal } from '../lib/measurement-units';
 
 export const DISPOSAL_TRIP_STATUSES = ['PENDIENTE_INGRESO', 'EN_PLANTA', 'FINALIZADO'] as const;
 export type DisposalTripStatus = (typeof DISPOSAL_TRIP_STATUSES)[number];
@@ -234,6 +235,7 @@ export type WeighingTripDetail = {
     vehicle: WeighingVehicle;
     services: WeighingTripService[];
     origins: WeighingCatalogItem[];
+    declaredWeight: KgTotal;
 };
 
 export type ScheduledServiceWeighingInfo = {

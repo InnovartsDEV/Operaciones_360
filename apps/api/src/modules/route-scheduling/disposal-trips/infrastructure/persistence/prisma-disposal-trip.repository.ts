@@ -9,6 +9,7 @@ import {
   DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
   type CodeNameRef,
   type WasteTypeFlags,
+  type MeasurementUnitLike,
   isHazardousWasteType,
   normalizePlate,
 } from '@repo/shared';
@@ -599,6 +600,25 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     return Object.fromEntries(
       [...parameters, ...wasteTypes].map((row) => [row.id, row.name]),
     );
+  }
+
+  async findMeasurementUnits(
+    organizationId: string,
+    ids: string[],
+  ): Promise<MeasurementUnitLike[]> {
+    const uuids = [...new Set(ids)].filter(isUuid);
+    if (uuids.length === 0) return [];
+    const rows = await this.prisma.parameter.findMany({
+      where: { organizationId, id: { in: uuids } },
+      select: { id: true, attributes: true },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      attributes:
+        row.attributes && typeof row.attributes === 'object'
+          ? (row.attributes as Record<string, unknown>)
+          : null,
+    }));
   }
 
   async findDisposalSites(

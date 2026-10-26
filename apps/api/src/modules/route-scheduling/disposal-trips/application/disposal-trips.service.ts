@@ -21,6 +21,9 @@ import {
   type CodeNameRef,
   type RegisterClientArrival,
   normalizePlate,
+  sumToKg,
+  vehicleNeedsTare,
+  type KgTotal,
   type DisposalTrip as DisposalTripView,
   type DisposalTripListQuery,
   type RegisterEntry,
@@ -527,10 +530,10 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       trip.vehicleId,
     );
     if (!vehicle) throw new NotFoundException('Vehículo no encontrado.');
-    const usesTare = !vehicle.requiresExitWeighing;
-    if (usesTare && (vehicle.tareWeight === null || vehicle.tareWeight <= 0)) {
+    if (vehicleNeedsTare(vehicle)) {
       throw new ConflictException(VEHICLE_TARE_MISSING_MESSAGE);
     }
+    const usesTare = !vehicle.requiresExitWeighing;
     const tareWeight = usesTare ? vehicle.tareWeight : null;
     const netWeight =
       tareWeight !== null ? computeNetWeight(input.weight, tareWeight) : null;
@@ -576,10 +579,10 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     ) {
       throw new BadRequestException(`${HAZARDOUS_MANIFEST_MESSAGE}.`);
     }
-    const memberId = await this.disposalTrips.findMemberId(
-      organizationId,
-      actorUserId,
-    );
+    const [memberId, declaredWeight] = await Promise.all([
+      this.disposalTrips.findMemberId(organizationId, actorUserId),
+      this.declaredWeightOf(organizationId, services),
+    ]);
     const serviceIds = services.map((service) => service.id);
 
     let updated: DisposalTrip;
@@ -620,6 +623,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           plate: trip.plate,
           scaleId: scale.id,
           entryWeight: input.weight,
+          declaredWeightKg: declaredWeight.kg,
           netWeightMethod: usesTare ? 'ENTRADA_TARA' : 'ENTRADA_SALIDA',
           ...(usesTare ? { tareWeight, netWeight } : {}),
           serviceIds,
@@ -1047,31 +1051,39 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     const clientIds = distinct(services.map((service) => service.clientId));
     const driverIds = distinct(services.map((service) => service.driverId));
 
-    const [names, treatments, clients, origins, driverNames, hazardousIds] =
-      await Promise.all([
-        this.disposalTrips.findParameterNames(organizationId, [
-          ...wasteTypeIds,
-          ...unitIds,
-        ]),
-        wasteTypeIds.length > 0
-          ? this.treatmentCatalog.findTreatmentsByWasteTypes(
-              organizationId,
-              wasteTypeIds,
-            )
-          : Promise.resolve({} as Record<string, CatalogTreatment[]>),
-        clientIds.length > 0
-          ? this.clientDirectory.findOrganizationClients(
-              organizationId,
-              clientIds,
-            )
-          : Promise.resolve({} as Record<string, DirectoryClient>),
-        this.disposalTrips.findOrigins(organizationId),
-        this.disposalTrips.findDriverNames(organizationId, driverIds),
-        this.disposalTrips.findHazardousWasteTypeIds(
-          organizationId,
-          wasteTypeIds,
-        ),
-      ]);
+    const [
+      names,
+      treatments,
+      clients,
+      origins,
+      driverNames,
+      hazardousIds,
+      declaredWeight,
+    ] = await Promise.all([
+      this.disposalTrips.findParameterNames(organizationId, [
+        ...wasteTypeIds,
+        ...unitIds,
+      ]),
+      wasteTypeIds.length > 0
+        ? this.treatmentCatalog.findTreatmentsByWasteTypes(
+            organizationId,
+            wasteTypeIds,
+          )
+        : Promise.resolve({} as Record<string, CatalogTreatment[]>),
+      clientIds.length > 0
+        ? this.clientDirectory.findOrganizationClients(
+            organizationId,
+            clientIds,
+          )
+        : Promise.resolve({} as Record<string, DirectoryClient>),
+      this.disposalTrips.findOrigins(organizationId),
+      this.disposalTrips.findDriverNames(organizationId, driverIds),
+      this.disposalTrips.findHazardousWasteTypeIds(
+        organizationId,
+        wasteTypeIds,
+      ),
+      this.declaredWeightOf(organizationId, services),
+    ]);
     const hazardousSet = new Set(hazardousIds);
     const allowedByService = new Map(
       await Promise.all(
@@ -1132,6 +1144,27 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       vehicle: toWeighingVehicle(vehicle),
       services: tripServices,
       origins,
+      declaredWeight,
     };
+  }
+
+  private async declaredWeightOf(
+    organizationId: string,
+    services: ScheduledService[],
+  ): Promise<KgTotal> {
+    const discharges = services.flatMap(
+      (service) => service.result?.discharges ?? [],
+    );
+    const units = await this.disposalTrips.findMeasurementUnits(
+      organizationId,
+      distinct(discharges.map((discharge) => discharge.measurementUnitId)),
+    );
+    return sumToKg(
+      discharges.map((discharge) => ({
+        quantity: Number(discharge.quantity),
+        measurementUnitId: discharge.measurementUnitId ?? null,
+      })),
+      new Map(units.map((unit) => [unit.id, unit])),
+    );
   }
 }
