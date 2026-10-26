@@ -178,9 +178,9 @@ export function WasteRequestEditForm({
       apiClient.get<WasteTypeCatalog>(
         `/api/waste-requests/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(
           wasteTypeId,
-        )}&documentNumber=${encodeURIComponent(documentNumber)}`,
+        )}&clientId=${encodeURIComponent(wasteRequest.clientId)}`,
       ),
-    [documentNumber],
+    [wasteRequest.clientId],
   );
 
   const requestedWasteTypeIds = useMemo(

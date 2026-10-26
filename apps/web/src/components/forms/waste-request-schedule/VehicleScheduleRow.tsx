@@ -1,3 +1,4 @@
+import { newUuid } from "@/lib/uuid";
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Driver, Vehicle, VehicleAvailability, VehicleAvailabilitySummary } from '@repo/shared';
@@ -23,7 +24,7 @@ export type VehicleScheduleRowValue = {
 
 export function emptyVehicleScheduleRow(pickupDate = ''): VehicleScheduleRowValue {
     return {
-        key: crypto.randomUUID(),
+        key: newUuid(),
         vehicleId: '',
         driverId: '',
         driverName: '',

@@ -1,3 +1,4 @@
+import { newUuid } from "@/lib/uuid";
 import { useState } from 'react';
 import {
     CLIENT_DELIVERY_MAX_VEHICLES,
@@ -60,7 +61,7 @@ function initialRows(wasteRequest: WasteRequest, vehicleIds: string[], allWasteT
     const principal = wasteRequest.deliveryVehicles?.find((vehicle) => vehicle.isPrincipal && vehicle.isActive);
     return [
         {
-            key: crypto.randomUUID(),
+            key: newUuid(),
             date: wasteRequest.deliveryDate ? wasteRequest.deliveryDate.slice(0, 10) : null,
             time: null,
             vehicleId: principal?.id ?? vehicleIds[0] ?? '',
@@ -145,7 +146,7 @@ export function PortalAcceptDeliveryDialog({
         setRows((current) => [
             ...current,
             {
-                key: crypto.randomUUID(),
+                key: newUuid(),
                 date: current[current.length - 1]?.date ?? null,
                 time: null,
                 vehicleId: '',

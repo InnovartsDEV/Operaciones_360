@@ -1,3 +1,4 @@
+import { newUuid } from "@/lib/uuid";
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,7 +33,7 @@ type DeliveryVehicleRow = {
 
 function newRow(reference: ClientDeliveryReference | undefined, date = ''): DeliveryVehicleRow {
     return {
-        key: crypto.randomUUID(),
+        key: newUuid(),
         date,
         time: '',
         vehicleId: '',

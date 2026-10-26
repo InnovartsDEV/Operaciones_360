@@ -568,7 +568,9 @@ export class WasteRequestsService {
     organizationId: string,
     clientId: string,
   ): Promise<Client> {
-    const client = await this.clientRepository.findById(clientId);
+    const client = clientId
+      ? await this.clientRepository.findById(clientId)
+      : null;
     if (!client || client.organizationId !== organizationId) {
       throw new NotFoundException('Cliente no encontrado.');
     }
