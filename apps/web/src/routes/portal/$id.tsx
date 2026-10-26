@@ -437,16 +437,16 @@ function PortalDetailPage() {
   return (
     <>
       {canProposeAgain && (
-        <Alert variant="destructive" className="mx-auto mb-4 w-full">
+        <Alert variant="destructive" className="mx-auto mb-4 w-full items-center *:[svg]:row-span-1 *:[svg]:translate-y-0">
           <AlertCircle />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>
               Bioger no aprobó la entrega:{" "}
               {deliveryProposal?.rejectionReason ?? "sin motivo indicado"}.
             </span>
             <Button
-              size="sm"
-              variant="outline"
+              size="lg"
+              className="w-full sm:w-auto"
               onClick={() => setProposingDelivery(true)}
             >
               Proponer entrega
@@ -455,16 +455,17 @@ function PortalDetailPage() {
         </Alert>
       )}
       {canProposeFirst && (
-        <Alert className="mx-auto mb-4 w-full">
+        <Alert className="mx-auto mb-4 w-full items-center *:[svg]:row-span-1 *:[svg]:translate-y-0">
           <AlertCircle />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+
+          <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>
               Indícanos los vehículos, fechas y conductores de tu entrega en
               planta.
             </span>
             <Button
-              size="sm"
-              variant="outline"
+              size="lg"
+              className="w-full sm:w-auto"
               onClick={() => setProposingDelivery(true)}
             >
               Proponer entrega
