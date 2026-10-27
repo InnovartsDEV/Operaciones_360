@@ -1,6 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { UpdateWasteRequestNotificationSettings } from '@repo/shared';
+import {
+  WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
+  type UpdateWasteRequestNotificationSettings,
+  type WasteRequestProgressNotice,
+} from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   MAIL_PORT,
@@ -29,6 +33,9 @@ export class WasteRequestNotificationsService {
     return {
       commercialEmails: settings?.commercialEmails ?? [],
       accountingEmails: settings?.accountingEmails ?? [],
+      closeTolerancePercent: settings
+        ? Number(settings.closeTolerancePercent)
+        : WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
     };
   }
 
@@ -36,22 +43,71 @@ export class WasteRequestNotificationsService {
     organizationId: string,
     dto: UpdateWasteRequestNotificationSettings,
   ) {
+    const tolerance =
+      dto.closeTolerancePercent !== undefined
+        ? { closeTolerancePercent: dto.closeTolerancePercent }
+        : {};
     const settings = await this.prisma.wasteRequestNotificationSettings.upsert({
       where: { organizationId },
       update: {
         commercialEmails: dto.commercialEmails,
         accountingEmails: dto.accountingEmails,
+        ...tolerance,
       },
       create: {
         organizationId,
         commercialEmails: dto.commercialEmails,
         accountingEmails: dto.accountingEmails,
+        ...tolerance,
       },
     });
     return {
       commercialEmails: settings.commercialEmails,
       accountingEmails: settings.accountingEmails,
+      closeTolerancePercent: Number(settings.closeTolerancePercent),
     };
+  }
+
+  async notifyProgress(
+    organizationId: string,
+    input: {
+      notice: WasteRequestProgressNotice;
+      folio: string;
+      clientName: string;
+      progress: {
+        requestedKg: number | null;
+        deliveredKg: number;
+        shortfallKg: number | null;
+        overageKg: number | null;
+        tolerancePercent: number;
+      };
+    },
+  ): Promise<void> {
+    const { commercialEmails } = await this.getSettings(organizationId);
+    if (commercialEmails.length === 0) {
+      this.logger.warn(
+        `Aviso ${input.notice} de la solicitud ${input.folio} sin enviar: no hay correos comerciales configurados para la organización ${organizationId}.`,
+      );
+      return;
+    }
+    const webUrl =
+      this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+    await this.mailer.sendWasteRequestProgressNotice(
+      commercialEmails,
+      {
+        notice: input.notice,
+        folio: input.folio,
+        clientName: input.clientName,
+        organizationName: await this.organizationName(organizationId),
+        requestedKg: input.progress.requestedKg,
+        deliveredKg: input.progress.deliveredKg,
+        shortfallKg: input.progress.shortfallKg,
+        overageKg: input.progress.overageKg,
+        tolerancePercent: input.progress.tolerancePercent,
+        requestUrl: `${webUrl}/waste-requests`,
+      },
+      { organizationId },
+    );
   }
 
   async notifyNewClientBlocked(

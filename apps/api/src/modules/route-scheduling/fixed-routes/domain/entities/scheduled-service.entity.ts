@@ -52,7 +52,12 @@ export interface ScheduledService {
   createdAt: Date;
   result?: ScheduledServiceResult | null;
   crew: ScheduledServiceCrewMember[];
-  wasteTypes: { id: string; name: string }[];
+  wasteTypes: {
+    id: string;
+    name: string;
+    declaredQuantity?: number | null;
+    measurementUnitId?: string | null;
+  }[];
 }
 
 export interface RouteExclusion {

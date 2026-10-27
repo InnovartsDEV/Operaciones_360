@@ -17,6 +17,7 @@ export interface TicketData {
   secondWeight: string;
   netWeight: string;
   netWeightMethod: string;
+  allocation: string;
   vehicleType: string;
   capacity: string;
   driver: string;

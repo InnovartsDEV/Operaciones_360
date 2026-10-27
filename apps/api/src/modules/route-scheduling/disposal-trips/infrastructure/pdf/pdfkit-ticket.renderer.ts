@@ -42,6 +42,7 @@ function rowsOf(data: TicketData): TicketRow[][] {
       [data.secondWeightLabel, data.secondWeight],
       ['Peso Neto', data.netWeight],
       ['Método', data.netWeightMethod],
+      ['Reparto neto', data.allocation],
     ],
     [
       ['Tipo de vehículo', data.vehicleType],

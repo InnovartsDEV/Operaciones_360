@@ -16,6 +16,7 @@ export type WasteRequestStatus =
     | 'PENDIENTE_COTIZACION'
     | 'COTIZADA'
     | 'PROGRAMADA'
+    | 'EN_EJECUCION'
     | 'PENDIENTE_CREACION_SIESA'
     | 'RECHAZADA_CLIENTE'
     | 'CERRADA'
@@ -59,6 +60,39 @@ export type WasteRequestItem = {
     treatment?: { id: string; name: string; active: boolean } | null;
     disposalSiteId: string | null;
 };
+
+export type WasteRequestProgressItem = {
+    itemId: string;
+    wasteTypeId: string;
+    wasteTypeName: string | null;
+    requestedKg: number | null;
+    deliveredKg: number;
+};
+
+export type WasteRequestProgressTrip = {
+    tripId: string;
+    ticketNumber: number | null;
+    plate: string;
+    serviceDate: string;
+    allocatedKg: number;
+};
+
+export type WasteRequestProgress = {
+    requestedKg: number | null;
+    deliveredKg: number;
+    shortfallKg: number | null;
+    overageKg: number | null;
+    percent: number | null;
+    tolerancePercent: number;
+    closeSuggested: boolean;
+    items: WasteRequestProgressItem[];
+    otherKg: number;
+    trips: WasteRequestProgressTrip[];
+    updatedAt: string | null;
+};
+
+export const WASTE_REQUEST_PROGRESS_NOTICES = ['CLOSE_SUGGESTED', 'OVERAGE', 'SHORTFALL', 'ALL_WEIGHED'] as const;
+export type WasteRequestProgressNotice = (typeof WASTE_REQUEST_PROGRESS_NOTICES)[number];
 
 export type ContractVehicle = {
     plate: string;
@@ -130,6 +164,7 @@ export type WasteRequest = {
         user: { name: string; email: string | null };
     } | null;
     pendienteDeProgramacion: boolean;
+    progress?: WasteRequestProgress;
     quotedValue: number | null;
     quoteObservations: string | null;
     quoteRespondedAt: string | null;

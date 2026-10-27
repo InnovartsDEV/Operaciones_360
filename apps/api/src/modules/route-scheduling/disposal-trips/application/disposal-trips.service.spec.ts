@@ -551,6 +551,8 @@ describe('DisposalTripsService', () => {
         treatmentId: 'treat-a',
         disposalSiteId: CELL_A.id,
         manifestNumber: 'M-ss-1',
+        declaredKg: 10,
+        declaredKgSource: 'CONDUCTOR',
       });
       expect(auditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -634,17 +636,98 @@ describe('DisposalTripsService', () => {
       )[0][0] as { metadata: { body: Record<string, unknown> } };
       expect(audited.metadata.body.entries).toEqual([
         {
+          scheduledServiceId: 'ss-1',
           wasteTypeId: WASTE_A,
           treatmentId: 'treat-a',
           disposalSiteId: CELL_A.id,
+          declaredKg: 10,
+          declaredKgSource: 'CONDUCTOR',
         },
         {
+          scheduledServiceId: 'ss-1',
           wasteTypeId: WASTE_B,
           treatmentId: 'treat-b',
           disposalSiteId: CELL_B.id,
+          declaredKg: 11,
+          declaredKgSource: 'CONDUCTOR',
         },
       ]);
       expect(audited.metadata.body).not.toHaveProperty('disposalSiteId');
+      expect(audited.metadata.body).not.toHaveProperty('declaredKgOverrides');
+    });
+
+    it('rejects entries whose quantity cannot be converted to kg until the operator types them', async () => {
+      const { service, repository } = makeService({
+        services: [
+          makeScheduledService({ id: 'ss-1', wasteTypeIds: [WASTE_A] }),
+        ],
+      });
+      repository.findMeasurementUnits.mockResolvedValue([]);
+
+      await expect(
+        service.registerEntry(
+          ORG,
+          'trip-1',
+          baseEntry([entry('ss-1', WASTE_A)]),
+          'user-1',
+        ),
+      ).rejects.toThrow(
+        /Digita los kg declarados de: .+ de Generador S\.A\.S\./,
+      );
+      expect(repository.registerEntry).not.toHaveBeenCalled();
+
+      await service.registerEntry(
+        ORG,
+        'trip-1',
+        baseEntry([entry('ss-1', WASTE_A, { declaredKg: 320 })]),
+        'user-1',
+      );
+      const call = (
+        repository.registerEntry.mock.calls as unknown[][]
+      )[0][0] as {
+        entries: { declaredKg: number; declaredKgSource: string }[];
+      };
+      expect(call.entries[0]).toMatchObject({
+        declaredKg: 320,
+        declaredKgSource: 'BASCULA',
+      });
+    });
+
+    it('audits operator changes to the suggested declared kg', async () => {
+      const { service, repository, auditLogService } = makeService({
+        services: [
+          makeScheduledService({ id: 'ss-1', wasteTypeIds: [WASTE_A] }),
+        ],
+      });
+
+      await service.registerEntry(
+        ORG,
+        'trip-1',
+        baseEntry([entry('ss-1', WASTE_A, { declaredKg: 250 })]),
+        'user-1',
+      );
+
+      const call = (
+        repository.registerEntry.mock.calls as unknown[][]
+      )[0][0] as {
+        entries: { declaredKg: number; declaredKgSource: string }[];
+      };
+      expect(call.entries[0]).toMatchObject({
+        declaredKg: 250,
+        declaredKgSource: 'BASCULA',
+      });
+      const audited = (
+        auditLogService.record.mock.calls as unknown[][]
+      )[0][0] as { metadata: { body: Record<string, unknown> } };
+      expect(audited.metadata.body.declaredKgOverrides).toEqual([
+        {
+          scheduledServiceId: 'ss-1',
+          wasteTypeId: WASTE_A,
+          suggestedKg: 10,
+          suggestedSource: 'CONDUCTOR',
+          declaredKg: 250,
+        },
+      ]);
     });
 
     it('stores the manifest and the served services counter', async () => {
@@ -985,6 +1068,9 @@ describe('DisposalTripsService', () => {
             treatmentId: 'treat-a',
             disposalSiteId: CELL_A.id,
             manifestNumber: null,
+            declaredKg: null,
+            declaredKgSource: null,
+            allocatedNetWeight: null,
             createdAt: TODAY,
           },
         ],
@@ -1220,6 +1306,9 @@ describe('DisposalTripsService', () => {
         treatmentId: 'treat-a',
         disposalSiteId: null,
         manifestNumber: null,
+        declaredKg: null,
+        declaredKgSource: null,
+        allocatedNetWeight: null,
         createdAt: TODAY,
       };
       repository.findMany.mockResolvedValueOnce([
@@ -1271,6 +1360,9 @@ describe('DisposalTripsService', () => {
         treatmentId: 'treat-a',
         disposalSiteId: siteId,
         manifestNumber: null,
+        declaredKg: null,
+        declaredKgSource: null,
+        allocatedNetWeight: null,
         createdAt: TODAY,
       });
       repository.findMany.mockResolvedValueOnce([

@@ -3,14 +3,14 @@ import type {
   ServiceCompletionPort,
   ServicesCompleted,
 } from '../../../route-scheduling/domain/ports/service-completion.port';
-import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
+import { WasteRequestProgressService } from '../../waste-requests/application/waste-request-progress.service';
 
 @Injectable()
 export class WasteRequestCompletionAdapter implements ServiceCompletionPort {
-  constructor(private readonly wasteRequests: WasteRequestsService) {}
+  constructor(private readonly progress: WasteRequestProgressService) {}
 
   async onServicesCompleted(completion: ServicesCompleted): Promise<void> {
-    await this.wasteRequests.closeForCompletedServices({
+    await this.progress.recomputeForServices({
       organizationId: completion.organizationId,
       serviceIds: completion.serviceIds,
       tripId: completion.tripId,

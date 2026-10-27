@@ -8,15 +8,21 @@ import {
   type OnApplicationBootstrap,
   Optional,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   DISPOSAL_ENTRY_BELOW_TARE_MESSAGE,
+  disposalOverCapacityMessage,
+  exceedsVehicleMaxLoad,
+  vehicleMaxLoadKg,
   DISPOSAL_EXIT_NOT_REQUIRED_MESSAGE,
   DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE,
   DISPOSAL_UNLOAD_PENDING_MESSAGE,
   HAZARDOUS_MANIFEST_MESSAGE,
   VEHICLE_TARE_MISSING_MESSAGE,
   type DisposalUnloadSource,
+  type DeclaredKgSource,
+  type WeighingDeclaredKgSuggestion,
   type ClientArrivalResult,
   type CodeNameRef,
   type RegisterClientArrival,
@@ -39,6 +45,7 @@ import {
   type WeighingWasteTypeOption,
 } from '@repo/shared';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
+import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import {
   SERVICE_COMPLETION_PORT,
   type ServiceCompletionPort,
@@ -85,6 +92,11 @@ import {
   findCoverageIssue,
   type CoverageIssue,
 } from '../domain/weighing-rules';
+import {
+  resolveDeclaredKg,
+  suggestDeclaredKg,
+  type DeclaredKgInput,
+} from '../domain/net-weight-allocation';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -93,6 +105,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+function weighingEligibilityDate(serviceDate: string): string {
+  const today = toIsoDate(bogotaToday(new Date()));
+  return serviceDate > today ? serviceDate : today;
+}
+
+type ResolvedEntry = Omit<
+  DisposalTripEntryToCreate,
+  'declaredKg' | 'declaredKgSource'
+>;
+
+type DeclaredKgOverride = {
+  scheduledServiceId: string;
+  wasteTypeId: string;
+  suggestedKg: number | null;
+  suggestedSource: DeclaredKgSource | null;
+  declaredKg: number;
+};
 
 function distinct(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((value): value is string => !!value))];
@@ -178,6 +208,9 @@ export function toDisposalTripView(
       treatmentId: entry.treatmentId,
       disposalSite: siteOf(entry.disposalSiteId),
       manifestNumber: entry.manifestNumber,
+      declaredKg: entry.declaredKg,
+      declaredKgSource: entry.declaredKgSource,
+      allocatedNetWeight: entry.allocatedNetWeight,
       createdAt: entry.createdAt.toISOString(),
     })),
   };
@@ -201,6 +234,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     @Optional()
     @Inject(SERVICE_COMPLETION_PORT)
     private readonly serviceCompletion?: ServiceCompletionPort,
+    @Optional()
+    private readonly vehicles?: VehiclesService,
   ) {}
 
   async findClientWasteTypeOptions(
@@ -214,7 +249,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       this.clientWasteTypes,
       organizationId,
       clientId,
-      serviceDate,
+      weighingEligibilityDate(serviceDate),
       plannedWasteTypeIds,
     );
     if (wasteTypes.length === 0) return [];
@@ -231,7 +266,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
   private async assertEntriesEligible(
     organizationId: string,
     services: ScheduledService[],
-    entries: DisposalTripEntryToCreate[],
+    entries: ResolvedEntry[],
   ): Promise<void> {
     if (!this.clientWasteTypes) return;
     const serviceById = new Map(
@@ -250,7 +285,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       if (!entry.clientId) continue;
       const service = serviceById.get(entry.scheduledServiceId);
       if (!service) continue;
-      const serviceDate = service.serviceDate.toISOString().slice(0, 10);
+      const serviceDate = weighingEligibilityDate(
+        service.serviceDate.toISOString().slice(0, 10),
+      );
       const key = `${entry.clientId}|${serviceDate}`;
       const group = groups.get(key) ?? {
         clientId: entry.clientId,
@@ -595,6 +632,12 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       input.scaleId,
       input.weight,
     );
+    const overCapacity = await this.checkVehicleMaxLoad(
+      organizationId,
+      trip.vehicleId,
+      netWeight,
+      input.confirmOverCapacity === true,
+    );
 
     const services = await this.tripServices(organizationId, trip);
     if (services.length === 0) {
@@ -629,6 +672,12 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     ) {
       throw new BadRequestException(`${HAZARDOUS_MANIFEST_MESSAGE}.`);
     }
+    const { entries: entriesWithKg, overrides } = await this.withDeclaredKg(
+      organizationId,
+      services,
+      entries,
+      input.entries,
+    );
     const [memberId, declaredWeight] = await Promise.all([
       this.disposalTrips.findMemberId(organizationId, actorUserId),
       this.declaredWeightOf(organizationId, services),
@@ -647,7 +696,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         memberId,
         observations: input.observations ?? null,
         servedRequestsCount: services.length,
-        entries,
+        entries: entriesWithKg,
         tareWeight,
         netWeight,
         netWeightMethod: usesTare ? 'ENTRADA_TARA' : 'ENTRADA_SALIDA',
@@ -676,14 +725,19 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           declaredWeightKg: declaredWeight.kg,
           netWeightMethod: usesTare ? 'ENTRADA_TARA' : 'ENTRADA_SALIDA',
           ...(usesTare ? { tareWeight, netWeight } : {}),
+          ...(overCapacity ? { overCapacityConfirmed: true } : {}),
           serviceIds,
           servedRequestsCount: services.length,
           manifests: entries.map((entry) => entry.manifestNumber),
-          entries: entries.map((entry) => ({
+          entries: entriesWithKg.map((entry) => ({
+            scheduledServiceId: entry.scheduledServiceId,
             wasteTypeId: entry.wasteTypeId,
             treatmentId: entry.treatmentId,
             disposalSiteId: entry.disposalSiteId,
+            declaredKg: entry.declaredKg,
+            declaredKgSource: entry.declaredKgSource,
           })),
+          ...(overrides.length > 0 ? { declaredKgOverrides: overrides } : {}),
         },
       },
     });
@@ -721,6 +775,12 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         'El peso de salida no puede ser mayor al peso de ingreso.',
       );
     }
+    const overCapacity = await this.checkVehicleMaxLoad(
+      organizationId,
+      trip.vehicleId,
+      netWeight,
+      input.confirmOverCapacity === true,
+    );
     const now = new Date();
     const exitAt = input.exitAt ? new Date(input.exitAt) : now;
     if (exitAt.getTime() > now.getTime() + FUTURE_TOLERANCE_MS) {
@@ -772,6 +832,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           netWeight,
           exitAt: exitAt.toISOString(),
           dateReviewNeeded,
+          ...(overCapacity ? { overCapacityConfirmed: true } : {}),
         },
       },
     });
@@ -927,6 +988,39 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     return trip;
   }
 
+  private async checkVehicleMaxLoad(
+    organizationId: string,
+    vehicleId: string,
+    netWeight: number | null,
+    confirmed: boolean,
+  ): Promise<boolean> {
+    if (netWeight === null || !this.vehicles) return false;
+    let axle: {
+      pesoMaximoKg: number | null;
+      toleranciaPositivaPct: number | null;
+    } | null;
+    try {
+      const vehicle = await this.vehicles.findOne(vehicleId, organizationId);
+      axle = vehicle.axleConfiguration;
+    } catch (error) {
+      if (error instanceof NotFoundException) return false;
+      throw error;
+    }
+    const maxLoad = vehicleMaxLoadKg(
+      axle?.pesoMaximoKg ?? null,
+      axle?.toleranciaPositivaPct ?? null,
+    );
+    if (maxLoad === null || !exceedsVehicleMaxLoad(netWeight, maxLoad)) {
+      return false;
+    }
+    if (!confirmed) {
+      throw new UnprocessableEntityException(
+        disposalOverCapacityMessage(netWeight, maxLoad),
+      );
+    }
+    return true;
+  }
+
   private async resolveScale(
     organizationId: string,
     scaleId: string,
@@ -979,7 +1073,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     organizationId: string,
     services: ScheduledService[],
     inputs: RegisterEntry['entries'],
-  ): Promise<DisposalTripEntryToCreate[]> {
+  ): Promise<ResolvedEntry[]> {
     const serviceById = new Map(
       services.map((service) => [service.id, service]),
     );
@@ -1060,6 +1154,115 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     });
   }
 
+  private async declaredKgInputs(
+    organizationId: string,
+    services: ScheduledService[],
+  ): Promise<
+    (scheduledServiceId: string, wasteTypeId: string) => DeclaredKgInput
+  > {
+    const unitIds = distinct([
+      ...services.flatMap((service) =>
+        (service.result?.discharges ?? []).map(
+          (discharge) => discharge.measurementUnitId,
+        ),
+      ),
+      ...services.flatMap((service) =>
+        service.wasteTypes.map((wasteType) => wasteType.measurementUnitId),
+      ),
+    ]);
+    const units =
+      unitIds.length > 0
+        ? await this.disposalTrips.findMeasurementUnits(organizationId, unitIds)
+        : [];
+    const unitsById = new Map(units.map((unit) => [unit.id, unit]));
+    const serviceById = new Map(
+      services.map((service) => [service.id, service]),
+    );
+    return (scheduledServiceId, wasteTypeId) => {
+      const service = serviceById.get(scheduledServiceId);
+      const declared = service?.wasteTypes.find(
+        (wasteType) => wasteType.id === wasteTypeId,
+      );
+      return {
+        discharges: (service?.result?.discharges ?? [])
+          .filter((discharge) => discharge.wasteTypeId === wasteTypeId)
+          .map((discharge) => ({
+            quantity: Number(discharge.quantity),
+            measurementUnitId: discharge.measurementUnitId ?? null,
+          })),
+        dischargeSource: service?.isClientDelivery ? 'CLIENTE' : 'CONDUCTOR',
+        serviceDeclared: declared?.declaredQuantity
+          ? {
+              quantity: declared.declaredQuantity,
+              measurementUnitId: declared.measurementUnitId ?? null,
+            }
+          : null,
+        unitsById,
+      };
+    };
+  }
+
+  private async withDeclaredKg(
+    organizationId: string,
+    services: ScheduledService[],
+    entries: ResolvedEntry[],
+    inputs: RegisterEntry['entries'],
+  ): Promise<{
+    entries: DisposalTripEntryToCreate[];
+    overrides: DeclaredKgOverride[];
+  }> {
+    const inputFor = await this.declaredKgInputs(organizationId, services);
+    const overrides: DeclaredKgOverride[] = [];
+    const missing: ResolvedEntry[] = [];
+    const resolved = entries.map((entry, index) => {
+      const input = inputFor(entry.scheduledServiceId, entry.wasteTypeId);
+      const suggestion = suggestDeclaredKg(input);
+      const declared = resolveDeclaredKg({
+        ...input,
+        operatorKg: inputs[index]?.declaredKg ?? null,
+      });
+      if (!declared) {
+        missing.push(entry);
+        return null;
+      }
+      if (declared.source === 'BASCULA') {
+        overrides.push({
+          scheduledServiceId: entry.scheduledServiceId,
+          wasteTypeId: entry.wasteTypeId,
+          suggestedKg: suggestion?.kg ?? null,
+          suggestedSource: suggestion?.source ?? null,
+          declaredKg: declared.kg,
+        });
+      }
+      return {
+        ...entry,
+        declaredKg: declared.kg,
+        declaredKgSource: declared.source,
+      };
+    });
+    if (missing.length > 0) {
+      const names = await this.disposalTrips.findParameterNames(
+        organizationId,
+        distinct(missing.map((entry) => entry.wasteTypeId)),
+      );
+      const detail = missing
+        .map(
+          (entry) =>
+            `${names[entry.wasteTypeId] ?? entry.wasteTypeId} de ${entry.generatorName}`,
+        )
+        .join(', ');
+      throw new BadRequestException(
+        `Digita los kg declarados de: ${detail}. La cantidad registrada no se puede convertir a kg.`,
+      );
+    }
+    return {
+      entries: resolved.filter(
+        (entry): entry is DisposalTripEntryToCreate => entry !== null,
+      ),
+      overrides,
+    };
+  }
+
   private async coverageMessage(
     organizationId: string,
     services: ScheduledService[],
@@ -1134,6 +1337,10 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       ),
       this.declaredWeightOf(organizationId, services),
     ]);
+    const declaredInputFor = await this.declaredKgInputs(
+      organizationId,
+      services,
+    );
     const hazardousSet = new Set(hazardousIds);
     const allowedByService = new Map(
       await Promise.all(
@@ -1186,6 +1393,15 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           suggestedTreatments: treatments[discharge.wasteTypeId] ?? [],
         })),
         allowedWasteTypes: allowedByService.get(service.id) ?? null,
+        declaredKgSuggestions: distinct([
+          ...dischargedWasteTypeIds(service),
+          ...service.wasteTypes.map((wasteType) => wasteType.id),
+        ]).flatMap((wasteTypeId): WeighingDeclaredKgSuggestion[] => {
+          const suggestion = suggestDeclaredKg(
+            declaredInputFor(service.id, wasteTypeId),
+          );
+          return suggestion ? [{ wasteTypeId, ...suggestion }] : [];
+        }),
       };
     });
 

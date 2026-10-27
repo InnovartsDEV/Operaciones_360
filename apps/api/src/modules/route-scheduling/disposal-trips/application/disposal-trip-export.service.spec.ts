@@ -19,6 +19,9 @@ function makeEntry(overrides: Partial<DisposalTrip['entries'][number]> = {}) {
     treatmentId: 'treat-1',
     disposalSiteId: 'site-1',
     manifestNumber: 'MAN-1',
+    declaredKg: null,
+    declaredKgSource: null,
+    allocatedNetWeight: null,
     createdAt: ENTRY_AT,
     ...overrides,
   };
@@ -117,7 +120,7 @@ function makeService(trips: DisposalTrip[]) {
 const QUERY = { from: '2026-08-24', to: '2026-08-26' };
 
 describe('DisposalTripExportService', () => {
-  it('maps and formats one entry into the 23 export fields', async () => {
+  it('maps and formats one entry into the 26 export fields', async () => {
     const { service } = makeService([makeTrip()]);
 
     const rows = await service.buildRows(ORG, QUERY);
@@ -147,9 +150,34 @@ describe('DisposalTripExportService', () => {
         metodo_calculo: 'Entrada – salida',
         observaciones: 'Sin novedad',
         consecutivo_manual: 41,
+        kg_declarados: null,
+        fuente_kg_declarados: '',
+        peso_neto_asignado: null,
       },
     ]);
-    expect(Object.keys(rows[0])).toHaveLength(23);
+    expect(Object.keys(rows[0])).toHaveLength(26);
+  });
+
+  it('exports the declared and allocated kg of each entry', async () => {
+    const { service } = makeService([
+      makeTrip({
+        entries: [
+          makeEntry({
+            declaredKg: 18000,
+            declaredKgSource: 'BASCULA',
+            allocatedNetWeight: 18129.5,
+          }),
+        ],
+      }),
+    ]);
+
+    const [row] = await service.buildRows(ORG, QUERY);
+
+    expect(row).toMatchObject({
+      kg_declarados: 18000,
+      fuente_kg_declarados: 'Báscula',
+      peso_neto_asignado: 18129.5,
+    });
   });
 
   it('leaves the manual consecutive null when the entry has no discharge', async () => {

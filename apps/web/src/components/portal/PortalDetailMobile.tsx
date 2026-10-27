@@ -10,6 +10,7 @@ import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
 import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
+import { PortalProgressSection } from './PortalProgressSection';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import {
@@ -122,6 +123,7 @@ export function PortalDetailMobile({
                     />
                 )}
 
+                <PortalProgressSection wasteRequest={wasteRequest} />
                 <PortalServiceDetailsSections wasteRequest={wasteRequest} serviceDetails={serviceDetails} />
 
                 <Section title="Residuos">

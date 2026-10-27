@@ -22,6 +22,9 @@ function makeEntry(overrides: Partial<DisposalTrip['entries'][number]> = {}) {
     treatmentId: 'treat-1',
     disposalSiteId: 'site-1',
     manifestNumber: null,
+    declaredKg: null,
+    declaredKgSource: null,
+    allocatedNetWeight: null,
     createdAt: ENTRY_AT,
     ...overrides,
   };
@@ -156,6 +159,7 @@ describe('DisposalTripTicketService', () => {
         secondWeight: '10.970 kg',
         netWeight: '18.130 kg',
         netWeightMethod: 'Entrada - salida',
+        allocation: '—',
         vehicleType: 'Volqueta',
         capacity: '99.999 kg',
         driver: 'Carlos Ramírez',
@@ -223,6 +227,44 @@ describe('DisposalTripTicketService', () => {
           destination: 'Celda 1',
         }),
       );
+    });
+
+    it('prints the net allocated to each entry once the trip is finalized', async () => {
+      const trip = makeTrip({
+        entries: [
+          makeEntry({ allocatedNetWeight: 10878 }),
+          makeEntry({
+            id: 'e-2',
+            scheduledServiceId: 'ss-2',
+            clientId: null,
+            generatorName: 'OTRO GENERADOR',
+            wasteTypeId: 'wt-2',
+            allocatedNetWeight: 7252,
+          }),
+        ],
+      });
+      const { service, renderer } = makeService(trip);
+
+      await service.generate(ORG, 'trip-1', 'exit');
+
+      expect(renderedData(renderer).allocation).toBe(
+        'Hormigón · Servicios Industriales SAS: 10.878 kg, Arenas · OTRO GENERADOR: 7.252 kg',
+      );
+    });
+
+    it('leaves the allocation empty in the entry stage', async () => {
+      const trip = makeTrip({
+        status: 'EN_PLANTA',
+        exitWeight: null,
+        exitAt: null,
+        netWeight: null,
+        entries: [makeEntry({ allocatedNetWeight: 100 })],
+      });
+      const { service, renderer } = makeService(trip);
+
+      await service.generate(ORG, 'trip-1', 'entry');
+
+      expect(renderedData(renderer).allocation).toBe('—');
     });
 
     it('shows SIN NOMBRE when the trip has no driver', async () => {

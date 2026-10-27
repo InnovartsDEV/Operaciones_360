@@ -29,6 +29,8 @@ import { WasteRequestClientFinalDestinationAdapter } from './adapters/waste-requ
 import { WasteRequestServiceLocationAdapter } from './adapters/waste-request-service-location.adapter';
 import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
 import { PortalCollectionNotificationAdapter } from './adapters/portal-collection-notification.adapter';
+import { CLIENT_CONTRACT_COVERAGE_PORT } from '../../route-scheduling/domain/ports/client-contract-coverage.port';
+import { ClientContractCoverageAdapter } from './adapters/client-contract-coverage.adapter';
 
 @Global()
 @Module({
@@ -82,6 +84,10 @@ import { PortalCollectionNotificationAdapter } from './adapters/portal-collectio
       provide: SERVICE_COMPLETION_PORT,
       useClass: WasteRequestCompletionAdapter,
     },
+    {
+      provide: CLIENT_CONTRACT_COVERAGE_PORT,
+      useClass: ClientContractCoverageAdapter,
+    },
   ],
   exports: [
     EXCLUSIVE_DEMAND_PORT,
@@ -97,6 +103,7 @@ import { PortalCollectionNotificationAdapter } from './adapters/portal-collectio
     SCHEDULED_SERVICE_CHANGE_PORT,
     COLLECTION_NOTIFICATION_PORT,
     SERVICE_COMPLETION_PORT,
+    CLIENT_CONTRACT_COVERAGE_PORT,
   ],
 })
 export class SchedulingIntegrationModule {}

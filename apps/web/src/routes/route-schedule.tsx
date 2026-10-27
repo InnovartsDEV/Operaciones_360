@@ -16,6 +16,7 @@ import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { cn } from '../lib/utils';
+import { formatDateOnly } from '../lib/date-only';
 import { useParametersForType, WASTE_REQUEST_CATALOG_CODES } from '../lib/waste-request-catalogs';
 import {
     schedulingKeys,
@@ -63,7 +64,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Skeleton } from '../components/ui/skeleton';
-import { Alert, AlertDescription } from '../components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { useOnlineStatus } from '../hooks/use-online-status';
 import { InstallBanner } from '../components/pwa/InstallBanner';
@@ -180,6 +181,14 @@ function RouteSchedulePage() {
         return [...byDate.values()];
     }, [week, cachedWeeks]);
     const fromCache = !isOnline || (apiPage.isError && scheduleDays.length > 0);
+    const outOfContract = useMemo(
+        () =>
+            scheduleDays
+                .filter((day) => day.date >= rangeFrom && day.date <= rangeTo)
+                .flatMap((day) => (day.outOfContract ?? []).map((stop) => ({ ...stop, date: day.date })))
+                .sort((a, b) => a.date.localeCompare(b.date)),
+        [scheduleDays, rangeFrom, rangeTo],
+    );
 
     const localRows = useMemo(
         () => (fromCache ? buildLocalScheduleRows(scheduleDays, vehicles, drivers, routes) : []),
@@ -566,6 +575,23 @@ function RouteSchedulePage() {
                     <AlertCircle />
                     <AlertDescription>
                         {(weekError as ApiError).message ?? 'No se pudo cargar la programación.'}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {outOfContract.length > 0 && (
+                <Alert className="border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                    <AlertTriangle />
+                    <AlertTitle>Fuera de vigencia del contrato</AlertTitle>
+                    <AlertDescription className="text-amber-900 dark:text-amber-200">
+                        <p>Estas paradas de ruta fija no generaron servicio porque el contrato del cliente no cubre la fecha:</p>
+                        <ul className="mt-1 list-disc pl-5">
+                            {outOfContract.map((stop) => (
+                                <li key={`${stop.date}:${stop.fixedRouteStopId}`}>
+                                    {formatDateOnly(stop.date)} · {stop.clientName ?? 'Cliente'}
+                                    {stop.fixedRouteName ? ` · ${stop.fixedRouteName}` : ''}
+                                </li>
+                            ))}
+                        </ul>
                     </AlertDescription>
                 </Alert>
             )}

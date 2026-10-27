@@ -110,6 +110,14 @@ export type ScheduledServiceCrewMember = {
     email: string | null;
 };
 
+export type ScheduleOutOfContractStop = {
+    fixedRouteId: string;
+    fixedRouteName: string | null;
+    fixedRouteStopId: string;
+    clientId: string;
+    clientName: string | null;
+};
+
 export type ScheduledService = {
     id: string;
     organizationId: string;

@@ -1,7 +1,11 @@
 import type { NetWeightMethod } from '@repo/shared';
-import type { DisposalTripStatus, DisposalUnloadSource } from '@repo/shared';
+import type {
+  DeclaredKgSource,
+  DisposalTripStatus,
+  DisposalUnloadSource,
+} from '@repo/shared';
 
-export type { DisposalTripStatus, DisposalUnloadSource };
+export type { DeclaredKgSource, DisposalTripStatus, DisposalUnloadSource };
 
 export interface DisposalTripEntry {
   id: string;
@@ -16,6 +20,9 @@ export interface DisposalTripEntry {
   treatmentId: string;
   disposalSiteId: string | null;
   manifestNumber: string | null;
+  declaredKg: number | null;
+  declaredKgSource: DeclaredKgSource | null;
+  allocatedNetWeight: number | null;
   createdAt: Date;
 }
 

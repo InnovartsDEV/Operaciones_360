@@ -248,3 +248,57 @@ describe('FixedRoutesService.update validity dates', () => {
     expect(update).not.toHaveBeenCalled();
   });
 });
+
+describe('FixedRoutesService.contractWarnings', () => {
+  function build(windows: Map<string, { start: string; end: string }[]>) {
+    const notUsed = undefined as never;
+    return new FixedRoutesService(
+      notUsed,
+      notUsed,
+      notUsed,
+      notUsed,
+      notUsed,
+      notUsed,
+      undefined,
+      undefined,
+      undefined,
+      {
+        findClientNames: jest.fn().mockResolvedValue({ 'c-2': 'Cliente Dos' }),
+      } as never,
+      { findContractWindows: jest.fn().mockResolvedValue(windows) },
+    );
+  }
+  const route = {
+    id: 'route-1',
+    clientId: null,
+    startDate: new Date('2026-09-01T00:00:00.000Z'),
+    endDate: new Date('2026-12-31T00:00:00.000Z'),
+    stops: [{ clientId: 'c-1' }, { clientId: 'c-2' }, { clientId: 'c-3' }],
+  } as never;
+
+  it('warns about clients whose contract does not cover the whole route', async () => {
+    const service = build(
+      new Map([
+        ['c-1', [{ start: '2026-01-01', end: '2026-12-31' }]],
+        ['c-2', [{ start: '2026-01-01', end: '2026-10-31' }]],
+      ]),
+    );
+
+    await expect(service.contractWarnings('org-1', route)).resolves.toEqual([
+      'El cliente Cliente Dos no tiene contrato vigente en todo el rango de la ruta; los días fuera de vigencia no generarán servicio.',
+    ]);
+  });
+
+  it('does not warn for client-fleet routes', async () => {
+    const service = build(
+      new Map([['c-2', [{ start: '2020-01-01', end: '2020-01-02' }]]]),
+    );
+
+    await expect(
+      service.contractWarnings('org-1', {
+        ...(route as object),
+        clientId: 'c-9',
+      } as never),
+    ).resolves.toEqual([]);
+  });
+});

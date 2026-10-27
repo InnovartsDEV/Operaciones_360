@@ -11,7 +11,11 @@ import {
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import { PrismaService } from '../../../prisma/prisma.service';
 
-export const ELIGIBLE_REFERENCE_STATUSES = ['PROGRAMADA', 'CERRADA'] as const;
+export const ELIGIBLE_REFERENCE_STATUSES = [
+  'PROGRAMADA',
+  'EN_EJECUCION',
+  'CERRADA',
+] as const;
 
 export type EligibleRequest = {
   id: string;

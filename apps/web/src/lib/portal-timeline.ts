@@ -1,10 +1,12 @@
 import {
     CLIENT_DELIVERY_PENDING_LABEL,
+    isWasteRequestInProgress,
     type WasteRequest,
     type WasteRequestDocument,
     type WasteRequestService,
 } from '@repo/shared';
 import { formatDateOnly } from './date-only';
+import { formatWeightKg } from './weighing';
 import { portalDateTime } from './portal';
 import { statusPresentation } from './portal-status';
 
@@ -88,17 +90,18 @@ export function buildPortalTimeline(
     const vehiclesSuffix = active.length > 1 ? ` (${active.length} vehículos)` : '';
     const status = wasteRequest.status;
     const closed = status === 'CERRADA';
+    const inProgress = isWasteRequestInProgress(status);
     const transport = wasteRequest.requiresTransport;
     const scheduled = scheduledLabel(active);
     const quoteDate = latestQuoteDate(documents);
     const accepted =
         (!!wasteRequest.quoteRespondedAt && status !== 'RECHAZADA' && status !== 'RECHAZADA_CLIENTE') ||
-        status === 'PROGRAMADA' ||
+        inProgress ||
         closed;
     const withoutQuote =
-        !wasteRequest.quoteRespondedAt && !quoteDate && (status === 'PROGRAMADA' || closed);
+        !wasteRequest.quoteRespondedAt && !quoteDate && (inProgress || closed);
     const isScheduled =
-        (status === 'PROGRAMADA' && !wasteRequest.pendienteDeProgramacion && active.length > 0) ||
+        (inProgress && active.length > 0 && (!wasteRequest.pendienteDeProgramacion || status === 'EN_EJECUCION')) ||
         closed;
     const onTheWay = active.some(
         (service) =>
@@ -111,6 +114,13 @@ export function buildPortalTimeline(
     const arrived = active.some((service) => !!service.arrivedAt || service.status === 'RECOLECTANDO');
     const weighed = active.length > 0 && active.every((service) => !!service.weighedAt);
     const weighedAt = latestOf(active.map((service) => service.weighedAt));
+    const progress = wasteRequest.progress;
+    const partialWeighText =
+        progress && progress.deliveredKg > 0
+            ? progress.requestedKg !== null
+                ? `Llevamos ${formatWeightKg(progress.deliveredKg)} de ${formatWeightKg(progress.requestedKg)} pesados en el Parque Ambiental.`
+                : `Llevamos ${formatWeightKg(progress.deliveredKg)} pesados en el Parque Ambiental.`
+            : null;
     const collectedAt = latestOf(active.map((service) => service.completedAt));
     const onTheWayAt = latestOf(active.map((service) => service.arrivedAt ?? service.startedAt));
     const deliveryProposal = transport ? null : (wasteRequest.deliveryProposal ?? null);
@@ -186,9 +196,11 @@ export function buildPortalTimeline(
             date: formatTimestamp(weighedAt),
             title: 'Pesada en planta',
             doneText: `Tus residuos se pesaron en el Parque Ambiental${vehiclesSuffix}.`,
-            currentText: transport
-                ? 'Tus residuos van camino al Parque Ambiental para su pesaje.'
-                : 'Esperamos tus residuos en el Parque Ambiental para su pesaje.',
+            currentText:
+                partialWeighText ??
+                (transport
+                    ? 'Tus residuos van camino al Parque Ambiental para su pesaje.'
+                    : 'Esperamos tus residuos en el Parque Ambiental para su pesaje.'),
         },
         {
             key: 'completada',

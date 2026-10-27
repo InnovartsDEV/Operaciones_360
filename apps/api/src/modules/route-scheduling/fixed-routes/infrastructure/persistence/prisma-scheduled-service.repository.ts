@@ -100,7 +100,16 @@ function toScheduledService(
 ): ScheduledService {
   const wasteTypes = row.wasteTypes.flatMap((item) => {
     const name = wasteTypeNames.get(item.wasteTypeId);
-    return name === undefined ? [] : [{ id: item.wasteTypeId, name }];
+    return name === undefined
+      ? []
+      : [
+          {
+            id: item.wasteTypeId,
+            name,
+            declaredQuantity: item.declaredQuantity?.toNumber() ?? null,
+            measurementUnitId: item.measurementUnitId,
+          },
+        ];
   });
   if (!row.result) return { ...row, wasteTypes, result: null };
   return {

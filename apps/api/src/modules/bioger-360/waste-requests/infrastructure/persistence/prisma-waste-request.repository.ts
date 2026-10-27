@@ -3,6 +3,7 @@ import {
   Prisma,
   type WasteRequest as PrismaWasteRequest,
   type WasteRequestItem as PrismaWasteRequestItem,
+  type WasteRequestStatus,
 } from '@prisma/client';
 import {
   bogotaPickupCutoff,
@@ -72,7 +73,14 @@ function toItem(item: PrismaWasteRequestItemWithTreatment) {
     listTariffValue:
       item.listTariffValue === null ? null : item.listTariffValue.toNumber(),
     lineValue: item.lineValue === null ? null : item.lineValue.toNumber(),
+    requestedKg: decimalOrNull(item.requestedKg),
+    deliveredKg: item.deliveredKg.toNumber(),
   };
+}
+
+function keepEarlierValidFrom(existing: Date | null, today: Date): Date | null {
+  if (existing === null) return null;
+  return existing.getTime() <= today.getTime() ? existing : today;
 }
 
 function decimalOrNull(value: { toNumber(): number } | null): number | null {
@@ -121,9 +129,16 @@ function toWasteRequest(
     transportValue,
     tariffValue,
     quotedValue: row.quotedValue === null ? null : row.quotedValue.toNumber(),
+    requestedKg: decimalOrNull(row.requestedKg),
+    deliveredKg: row.deliveredKg.toNumber(),
     contractVehicles: row.contractVehicles as ContractVehicle[] | null,
   };
 }
+
+const IN_PROGRESS_STATUSES: WasteRequestStatus[] = [
+  'PROGRAMADA',
+  'EN_EJECUCION',
+];
 
 async function overdueRequestIds(
   client: Prisma.TransactionClient,
@@ -222,6 +237,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               axleConfigurationId: data.axleConfigurationId,
               manualTrips: data.manualTrips,
               tripsCount: data.tripsCount,
+              requestedKg: data.requestedKg,
               tarifaVehiculoId: data.tarifaVehiculoId,
               vehicleTariffValue: data.vehicleTariffValue,
               listVehicleTariffValue: data.listVehicleTariffValue,
@@ -260,6 +276,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                   tariffValue: item.tariffValue,
                   listTariffValue: item.listTariffValue,
                   lineValue: item.lineValue,
+                  requestedKg: item.requestedKg,
                   treatmentId: item.treatmentId,
                   disposalSiteId: item.disposalSiteId,
                 })),
@@ -298,9 +315,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       organizationId,
       deletedAt: null,
       ...(query.status === 'PENDIENTE_PROGRAMACION'
-        ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: true }
-        : query.status === 'PROGRAMADA'
-          ? { status: 'PROGRAMADA' as const, pendienteDeProgramacion: false }
+        ? {
+            status: { in: IN_PROGRESS_STATUSES },
+            pendienteDeProgramacion: true,
+          }
+        : query.status === 'PROGRAMADA' || query.status === 'EN_EJECUCION'
+          ? { status: query.status, pendienteDeProgramacion: false }
           : query.status
             ? { status: query.status }
             : {}),
@@ -356,9 +376,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       );
       where.AND = [
         query.overdue
-          ? { status: 'PROGRAMADA', id: { in: overdueIds } }
+          ? { status: { in: IN_PROGRESS_STATUSES }, id: { in: overdueIds } }
           : {
-              NOT: { status: 'PROGRAMADA', id: { in: overdueIds } },
+              NOT: {
+                status: { in: IN_PROGRESS_STATUSES },
+                id: { in: overdueIds },
+              },
             },
       ];
     }
@@ -410,6 +433,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           axleConfigurationId: data.axleConfigurationId,
           manualTrips: data.manualTrips,
           tripsCount: data.tripsCount,
+          requestedKg: data.requestedKg,
           tarifaVehiculoId: data.tarifaVehiculoId,
           vehicleTariffValue: data.vehicleTariffValue,
           listVehicleTariffValue: data.listVehicleTariffValue,
@@ -447,6 +471,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               tariffValue: item.tariffValue,
               listTariffValue: item.listTariffValue,
               lineValue: item.lineValue,
+              requestedKg: item.requestedKg,
               treatmentId: item.treatmentId,
               disposalSiteId: item.disposalSiteId,
             })),
@@ -529,7 +554,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
             where: { id: existing.id },
             data: {
               negotiatedValue: residuo.negotiatedValue,
-              validFrom: today,
+              validFrom: keepEarlierValidFrom(existing.validFrom, today),
               validUntil: null,
             },
           });
@@ -567,7 +592,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
             where: { id: existing.id },
             data: {
               negotiatedValue: vehiculo.negotiatedValue,
-              validFrom: today,
+              validFrom: keepEarlierValidFrom(existing.validFrom, today),
               validUntil: null,
             },
           });

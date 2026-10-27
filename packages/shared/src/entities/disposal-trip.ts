@@ -16,11 +16,37 @@ export const NET_WEIGHT_METHOD_LABEL: Record<NetWeightMethod, string> = {
 export const DISPOSAL_EXIT_NOT_REQUIRED_MESSAGE = 'Este vehículo no requiere pesaje de salida.';
 export const DISPOSAL_ENTRY_BELOW_TARE_MESSAGE = 'El peso de entrada no puede ser menor a la tara del vehículo.';
 
+export const DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX = 'El peso neto supera la capacidad del vehículo';
+
+export function vehicleMaxLoadKg(pesoMaximoKg: number | null, toleranciaPositivaPct: number | null): number | null {
+    if (pesoMaximoKg === null || !Number.isFinite(pesoMaximoKg) || pesoMaximoKg <= 0) return null;
+    const tolerance = toleranciaPositivaPct !== null && toleranciaPositivaPct > 0 ? toleranciaPositivaPct : 0;
+    return Math.round(pesoMaximoKg * (1 + tolerance / 100) * 100) / 100;
+}
+
+export function exceedsVehicleMaxLoad(netWeight: number | null, maxLoadKg: number | null): boolean {
+    return netWeight !== null && maxLoadKg !== null && netWeight > maxLoadKg;
+}
+
+export function disposalOverCapacityMessage(netWeight: number, maxLoadKg: number): string {
+    const format = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+    return `${DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX}: ${format.format(netWeight)} kg netos frente a ${format.format(maxLoadKg)} kg permitidos con tolerancia. Verifica el peso digitado; si es correcto, confirma para guardarlo.`;
+}
+
 export const DISPOSAL_UNLOAD_SOURCES = ['CONDUCTOR', 'BASCULA'] as const;
 export type DisposalUnloadSource = (typeof DISPOSAL_UNLOAD_SOURCES)[number];
 
 export const DISPOSAL_UNLOAD_PENDING_MESSAGE = 'El conductor aún no confirma la descarga en celda.';
 export const DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE = 'La descarga de este viaje ya fue confirmada.';
+
+export const DECLARED_KG_SOURCES = ['CONDUCTOR', 'CLIENTE', 'BASCULA'] as const;
+export type DeclaredKgSource = (typeof DECLARED_KG_SOURCES)[number];
+
+export const DECLARED_KG_SOURCE_LABEL: Record<DeclaredKgSource, string> = {
+    CONDUCTOR: 'Conductor',
+    CLIENTE: 'Cliente',
+    BASCULA: 'Báscula',
+};
 
 export const DISPOSAL_TRIP_OPEN_STATUSES: readonly DisposalTripStatus[] = ['PENDIENTE_INGRESO', 'EN_PLANTA'];
 
@@ -66,6 +92,9 @@ export type DisposalTripEntry = {
     treatmentId: string;
     disposalSite: CodeNameRef | null;
     manifestNumber: string | null;
+    declaredKg: number | null;
+    declaredKgSource: DeclaredKgSource | null;
+    allocatedNetWeight: number | null;
     createdAt: string;
 };
 
@@ -123,6 +152,12 @@ export type WeighingServiceDischarge = {
     suggestedTreatments: WeighingSuggestedTreatment[];
 };
 
+export type WeighingDeclaredKgSuggestion = {
+    wasteTypeId: string;
+    kg: number;
+    source: DeclaredKgSource;
+};
+
 export type WeighingWasteTypeOption = {
     id: string;
     code: string;
@@ -147,6 +182,7 @@ export type WeighingTripService = {
     manifestNumber: string | null;
     discharges: WeighingServiceDischarge[];
     allowedWasteTypes: WeighingWasteTypeOption[] | null;
+    declaredKgSuggestions: WeighingDeclaredKgSuggestion[];
 };
 
 export type PlateLookupVehicle = {

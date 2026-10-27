@@ -11,9 +11,10 @@ import {
     type WasteRequestCarteraStatus,
     type WasteRequestService,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Plus } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Plus, Scale } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
+import { formatWeightKg } from '../../lib/weighing';
 import {
     useActiveVehicles,
     useDrivers,
@@ -140,6 +141,17 @@ export function WasteRequestScheduleForm({
             }
         }
     }
+    const progress = wasteRequest.progress;
+    const shortfallKg =
+        mode.kind !== 'reschedule' && progress && progress.deliveredKg > 0 && progress.shortfallKg !== null
+            ? progress.shortfallKg
+            : null;
+    const vehicleById = new Map((activeVehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
+    const chosenCapacityKg = rows.reduce(
+        (sum, row) => sum + (vehicleById.get(row.vehicleId)?.axleConfiguration?.pesoMaximoKg ?? 0),
+        0,
+    );
+    const capacityShort = shortfallKg !== null && shortfallKg > 0 && chosenCapacityKg < shortfallKg;
     const allFilled = rows.every(isVehicleScheduleRowFilled);
     const anyBlocked = rows.some((row) => blockedRows[row.key]);
     const canSubmit = allFilled && !anyBlocked && duplicateErrors.size === 0;
@@ -205,6 +217,7 @@ export function WasteRequestScheduleForm({
                 <DialogDescription>
                     Folio {wasteRequest.folio}
                     {multiRow &&
+                        shortfallKg === null &&
                         ` · Cada vehículo tiene su conductor, fecha y hora. Sugerimos ${Math.max(1, wasteRequest.tripsCount ?? 1)} según la cotización.`}
                     {mode.kind === 'reschedule' &&
                         mode.service.requestSequence !== null &&
@@ -228,6 +241,22 @@ export function WasteRequestScheduleForm({
                             El cliente pidió la recolección para el{' '}
                             {new Date(`${requestedDate}T00:00:00`).toLocaleDateString('es-CO')}, una fecha que ya pasó.
                             Acuerda una nueva antes de confirmar.
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {shortfallKg !== null && (
+                    <Alert
+                        className={
+                            capacityShort
+                                ? 'border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200'
+                                : undefined
+                        }
+                    >
+                        <Scale />
+                        <AlertDescription className={capacityShort ? 'text-amber-900 dark:text-amber-200' : undefined}>
+                            Faltan {formatWeightKg(shortfallKg)} por llevar. Capacidad de los vehículos elegidos:{' '}
+                            {formatWeightKg(chosenCapacityKg)}.
+                            {capacityShort && ' No alcanza a cubrir el faltante; puedes agregar otro vehículo.'}
                         </AlertDescription>
                     </Alert>
                 )}

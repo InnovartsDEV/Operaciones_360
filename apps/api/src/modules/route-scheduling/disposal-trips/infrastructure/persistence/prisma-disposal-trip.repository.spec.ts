@@ -68,6 +68,7 @@ function makePrisma() {
   };
   const disposalTripEntry = {
     createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    update: jest.fn().mockResolvedValue({}),
   };
   const disposalTripTicketCounter = {
     upsert: jest.fn().mockResolvedValue({ lastNumber: 7 }),
@@ -139,6 +140,8 @@ const entryInput = {
       treatmentId: 'treat-1',
       disposalSiteId: 'site-1',
       manifestNumber: 'MAN-1',
+      declaredKg: 4000,
+      declaredKgSource: 'CONDUCTOR' as const,
     },
     {
       scheduledServiceId: 'ss-2',
@@ -150,6 +153,8 @@ const entryInput = {
       treatmentId: 'treat-2',
       disposalSiteId: 'site-2',
       manifestNumber: null,
+      declaredKg: 2500,
+      declaredKgSource: 'BASCULA' as const,
     },
   ],
 };
@@ -614,6 +619,112 @@ describe('PrismaDisposalTripRepository', () => {
           }),
         }),
       );
+    });
+
+    it('splits the net weight between the entries proportionally to the declared kg', async () => {
+      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
+      disposalTrip.findUniqueOrThrow
+        .mockResolvedValueOnce({
+          netWeight: 4500,
+          entries: [
+            { id: 'e-a', declaredKg: 2000 },
+            { id: 'e-b', declaredKg: 3000 },
+          ],
+        })
+        .mockResolvedValueOnce(tripRow());
+
+      await repository.registerExit({
+        tripId: 'trip-1',
+        organizationId: 'org-1',
+        scaleId: 'scale-1',
+        weight: 8000,
+        netWeight: 4500,
+        exitAt: TODAY,
+        dateReviewNeeded: false,
+        memberId: null,
+        observations: null,
+      });
+
+      expect(disposalTripEntry.update).toHaveBeenCalledWith({
+        where: { id: 'e-a' },
+        data: { allocatedNetWeight: 1800 },
+      });
+      expect(disposalTripEntry.update).toHaveBeenCalledWith({
+        where: { id: 'e-b' },
+        data: { allocatedNetWeight: 2700 },
+      });
+    });
+
+    it('skips the split for trips registered without declared kg', async () => {
+      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
+      disposalTrip.findUniqueOrThrow
+        .mockResolvedValueOnce({
+          netWeight: 4500,
+          entries: [{ id: 'e-a', declaredKg: null }],
+        })
+        .mockResolvedValueOnce(tripRow());
+
+      await repository.registerExit({
+        tripId: 'trip-1',
+        organizationId: 'org-1',
+        scaleId: 'scale-1',
+        weight: 8000,
+        netWeight: 4500,
+        exitAt: TODAY,
+        dateReviewNeeded: false,
+        memberId: null,
+        observations: null,
+      });
+
+      expect(disposalTripEntry.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('confirmUnload', () => {
+    const unloadInput = {
+      tripId: 'trip-1',
+      organizationId: 'org-1',
+      unloadedAt: TODAY,
+      source: 'BASCULA' as const,
+      driverId: null,
+      memberId: 'member-1',
+      lat: null,
+      lng: null,
+    };
+
+    it('splits the net weight when the unload finalizes a tare trip', async () => {
+      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
+      disposalTrip.findUniqueOrThrow
+        .mockResolvedValueOnce({
+          netWeight: 6000,
+          entries: [{ id: 'e-a', declaredKg: 5000 }],
+        })
+        .mockResolvedValueOnce(tripRow());
+
+      await repository.confirmUnload({ ...unloadInput, finalize: true });
+
+      expect(disposalTripEntry.update).toHaveBeenCalledWith({
+        where: { id: 'e-a' },
+        data: { allocatedNetWeight: 6000 },
+      });
+    });
+
+    it('does not split while the trip still waits for the exit weighing', async () => {
+      const { repository, disposalTripEntry } = makePrisma();
+
+      await repository.confirmUnload({ ...unloadInput, finalize: false });
+
+      expect(disposalTripEntry.update).not.toHaveBeenCalled();
+    });
+
+    it('returns null when the unload was already confirmed', async () => {
+      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
+      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        repository.confirmUnload({ ...unloadInput, finalize: true }),
+      ).resolves.toBeNull();
+      expect(disposalTripEntry.update).not.toHaveBeenCalled();
     });
   });
 

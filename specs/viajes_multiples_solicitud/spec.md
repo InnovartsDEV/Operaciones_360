@@ -1,6 +1,6 @@
 # Viajes múltiples por solicitud
 
-> Estado: **Etapa 1 (varios vehículos) en curso** — ver [plan.md](./plan.md) y [tasks.md](./tasks.md). La Etapa 2 (avance en kg, reparto del neto, cierre por faltante, `EN_EJECUCION`, vigencia de contrato) sigue **en pausa** y se conserva abajo como diseño de referencia. La aprobación de propuestas vive en [`aprobacion_programacion_cliente`](../aprobacion_programacion_cliente/spec.md), fuente de verdad del modelo de propuesta.
+> Estado: **Etapa 1 (varios vehículos) implementada**, pendiente revisión manual (T6.2). **Etapa 2** (avance en kg, reparto del neto, `EN_EJECUCION`, cierre manual con avisos, vigencia de contrato) **diseñada para construir** — ver más abajo, [plan.md](./plan.md) fases 7–13 y [tasks.md](./tasks.md). La aprobación de propuestas vive en [`aprobacion_programacion_cliente`](../aprobacion_programacion_cliente/spec.md), fuente de verdad del modelo de propuesta.
 
 ---
 
@@ -129,89 +129,104 @@ model WasteRequest {
 
 ---
 
-# Etapa 2 (en pausa) — Diseño original de referencia
+# Etapa 2 — Avance en kg, reparto del neto, `EN_EJECUCION` y vigencia
 
-> Las decisiones de la Etapa 1 prevalecen donde choquen con este borrador (p. ej. `exclusiveTrip` se descartó el 2026-10-24 y las columnas `scheduled*` ya se eliminan en la Etapa 1).
+> Estado: **spec aprobada para construir (2026-10-27)**. Plan en [plan.md](./plan.md) (fases 7–13), requisitos en [tasks.md](./tasks.md), escenarios de prueba en [pruebas-etapa2.md](./pruebas-etapa2.md). Reemplaza el borrador original (viaje exclusivo, cierre automático por faltante, tabla de vehículos del contrato), descartado el 2026-10-24.
 
-## Historia de usuario
+## Modelo operativo (punto de partida)
 
-1. **Cantidades exorbitantes**: un cliente pide recoger más residuo del que cabe en cualquier vehículo. Hoy la solicitud genera un solo servicio y se cierra en el primer pesaje. Se necesita programar varios viajes o varios vehiculos para la misma solicitud, saber cuánto se ha llevado (kg pesados en báscula) y cuánto falta, y cerrarla cuando se complete.
-2. **Varios vehículos del cliente**: un cliente con flota propia debe poder enviar varios vehículos (y varios viajes) para la misma solicitud, no solo un vehículo principal.
-3. **Aprobación**: toda programación que propone el cliente con sus vehículos debe ser aprobada por Bioger antes de existir como servicio.
+- Una **solicitud** es única y pertenece a un solo cliente. Puede atenderse con varios vehículos (Etapa 1), en uno o varios días.
+- Un **vehículo/conductor** atiende en el mismo día varias solicitudes, servicios adicionales del cliente y paradas de ruta fija, según la capacidad del vehículo.
+- El vehículo **entra y sale de báscula varias veces al día**. Cada entrada es un `DisposalTrip` (`tripNumber` 1..n por vehículo y día). Al registrar la entrada, el viaje toma todos los servicios del vehículo en `PENDIENTE_INGRESO`. Por eso un viaje puede mezclar solicitudes de distintos clientes, servicios adicionales y rutas fijas.
+- Todo esto ya funciona hoy. La Etapa 2 no cambia cómo se forman los viajes: agrega **cuántos kg le tocan a cada uno** y qué pasa con la solicitud según eso.
 
-## Contexto técnico (estado actual)
+## Historias de usuario
 
-- `ScheduledService.externalRequestId` es `@unique`: **una solicitud = un servicio**. `WasteRequest.scheduledServiceId`, `scheduledVehicleId`, `scheduledDriverName`, `scheduledPickupDate/Time`, `scheduledDurationMinutes` describen ese único servicio.
-- `WasteRequest.tripsCount` (`ceil(totalKg / pesoMaximoKg)`) solo se usa para cotizar; no genera viajes.
-- Flota del cliente (spec `flota_cliente`): `deliveryVehicleIds` + `deliveryPrincipalVehicleId` + `deliveryDriverId` + `deliveryDate/Time` en `WasteRequest`; al aceptar se programa solo (sin aprobación). Entregas adicionales (`isClientDelivery`, `referenceWasteRequestId`) y rutas fijas del cliente (`FixedRoute.clientId`) tampoco piden aprobación.
-- Báscula: el peso neto vive en `DisposalTrip.netWeight` (viaje completo). Un viaje puede tener varias `DisposalTripEntry` (servicio × residuo) de varias solicitudes. No hay peso por entrada.
-- Cierre automático (spec `cierre_automatico_solicitud`): la solicitud pasa a `CERRADA` cuando el viaje que contiene su servicio queda `FINALIZADO`.
-- Conversión de unidades a kg: ya existe (`sumInUnit`, atributos del parámetro de unidad de medida, unidad `KG`).
+1. **Avance**: como comercial y como cliente quiero ver cuántos kg se pidieron, cuántos se han llevado (pesados en báscula), cuántos faltan o sobran, por residuo y por vehículo/tiquete.
+2. **Reparto justo**: como operador de báscula, cuando un viaje lleva residuos de varias solicitudes, quiero que el neto se reparta según lo declarado de cada una, y poder digitar los kg cuando no hay una cantidad convertible.
+3. **Cierre controlado**: como comercial quiero que la solicitud no se cierre sola. Quiero un aviso cuando ya se llevó lo pedido (con tolerancia), cuando hay excedente o cuando se acabaron los vehículos y falta peso. Y quiero cerrarla a mano con motivo.
+4. **Vigencia**: como comercial no quiero programar servicios de un cliente fuera de la vigencia de su contrato.
 
 ## Decisiones confirmadas
 
 | Tema | Decisión |
 |---|---|
-| Aprobación | **Tabla de propuesta**. El cliente crea una propuesta con sus viajes; al aprobarla se crean los `ScheduledService`. Báscula, vista semanal, atrasos y portal del conductor no cambian: solo ven servicios aprobados |
-| Reparto del peso | **Viaje exclusivo**: los servicios de una solicitud de varios viajes no comparten viaje de báscula con otras solicitudes; el neto va completo a esa solicitud. Si el viaje lleva varios residuos, se reparte proporcional a lo declarado (kg) |
-| Cierre | Automático cuando lo pesado ≥ lo solicitado (faltante ≤ 0). Si queda faltante, el comercial cierra a mano con motivo |
-| Programación de viajes | **Incremental**: se programan uno o varios viajes; tras cada pesaje se ve el faltante y se programan más. `tripsCount` queda como estimado |
+| Viajes compartidos | Permitidos (sin `exclusiveTrip`). El neto del viaje se reparte entre **todas** sus entradas (servicio × residuo) en proporción a los kg declarados |
+| Entrada sin kg declarados | **El operador de báscula digita los kg** de esa entrada al registrar el ingreso. No se reparte en partes iguales |
+| Servicios adicionales | **Van aparte**: lo pesado de una entrega adicional (`referenceWasteRequestId`) no suma al avance de la solicitud de referencia |
+| Rutas fijas | Sus entradas reciben su parte del neto (reparto correcto del viaje), pero no suman a ninguna solicitud |
+| Cierre | **Nunca automático.** Cierre manual con motivo. Al cerrar se cancelan los vehículos no ejecutados y las propuestas pendientes |
+| Tolerancia | **Un % global por organización** en la configuración de solicitudes (`/waste-requests/settings`). Por defecto 5 % |
+| Sugerencia de cierre | Cuando `llevado ≥ solicitado × (1 − tolerancia)`, se avisa una vez al comercial |
+| Excedente | Se muestra en el avance **y se avisa** una vez al comercial. No cambia el cobro |
+| Faltante sin vehículos | Si todos los vehículos no cancelados ya se pesaron y el llevado no alcanza el umbral, la solicitud vuelve a `pendienteDeProgramacion` y se avisa al comercial |
+| Nuevo estado | `EN_EJECUCION` tras el primer viaje `FINALIZADO` con entradas de la solicitud |
+| Vigencia del contrato | Entra en esta etapa. Bloquea programar fuera de vigencia todo servicio del cliente. Si el cliente no tiene fechas de contrato, se programa libremente |
+| `tripsCount` | No se modifica (es lo cotizado). La sugerencia de vehículos se calcula con el faltante real |
+| Pruebas | Pruebas automáticas (Jest) del reparto, el avance y las decisiones de estado y avisos (excepción acordada a la regla de no escribir pruebas nuevas), matriz de escenarios manual y script de datos de prueba |
 
 ## Decisiones adicionales (a validar si no convienen)
 
-- **Dónde vive la propuesta**: en `bioger-360` (ligada a `WasteRequest`, como `confirmScheduling`). Al aprobar, `bioger-360` llama a `route-scheduling` (dirección permitida). `route-scheduling` no conoce las propuestas.
-- **Alcance de la aprobación**: aplica a los tres usos de la flota del cliente — entrega de la solicitud (al aceptar la cotización), entrega adicional y entregas recurrentes. Los viajes con vehículos de Bioger los programa el comercial directamente, sin propuesta.
-- **Aprobación de la propuesta completa**: se aprueba o rechaza entera. Antes de aprobar, el comercial puede ajustar fecha, hora, vehículo o conductor de cada viaje (siempre de la flota de ese cliente). Rechazo con motivo obligatorio. El cliente puede cancelar una propuesta pendiente.
-- **Sin vehículo principal**: se elimina el concepto. Los vehículos del contrato pasan a una tabla propia; cada viaje propuesto elige su vehículo.
-- **Viaje exclusivo**: se marca en el servicio (`exclusiveTrip`). La báscula abre un viaje propio para ese servicio aunque el vehículo tenga otros pendientes. Se marca en todo servicio de solicitud (`externalRequestId`) de Bioger con más de un viaje estimado y en toda entrega del cliente.
-- **Peso solicitado**: cada ítem guarda su cantidad convertida a kg (`requestedKg`) al crear/editar la solicitud. Si la unidad no es convertible a kg, queda `null` y esa solicitud solo se cierra a mano.
-- **Avance en caché**: `deliveredKg` en ítem y solicitud se **recalcula** (suma, no incremento) cada vez que un viaje con entradas de la solicitud queda `FINALIZADO` o se corrige un peso. La fuente de verdad es `DisposalTripEntry.allocatedNetWeight`.
-- **Excedente**: si lo pesado supera lo solicitado, se muestra como excedente; no cambia el cobro en este spec.
-- **Columnas `scheduled*` de `WasteRequest`**: quedan obsoletas (los viajes se leen de los servicios por `externalRequestId`). Se mantienen solo durante la transición y se eliminan al final del plan. `pendienteDeProgramacion` pasa a significar "falta peso y no hay viajes pendientes por ejecutar".
+- **Kg declarados por entrada**: se toman en este orden:
+  1. Descargas del conductor de ese servicio y residuo, convertidas a kg (`CONDUCTOR`).
+  2. Si no hay, la cantidad declarada en `ScheduledServiceWasteType` (entregas del cliente o rutas fijas) (`CLIENTE`).
+  3. Si ninguna convierte a kg, el operador **debe** digitarlos (`BASCULA`).
+
+  El formulario de ingreso muestra todos prellenados y editables. Si el operador cambia un valor, la fuente pasa a `BASCULA` y queda auditado.
+- **Momento del reparto**: cuando el viaje pasa a `FINALIZADO` (salida registrada, o descarga confirmada en vehículos con tara). Antes no hay `allocatedNetWeight`.
+- **Redondeo**: 2 decimales. La diferencia de redondeo se suma a la entrada con más kg declarados, para que la suma sea exactamente el neto. Neto 0 → todas las entradas en 0.
+- **Avance por residuo**: una entrada suma al ítem de la solicitud con su mismo `wasteTypeId`. Si el residuo no está en la solicitud, suma solo al total y se muestra como "Otros residuos".
+- **Solicitado sin kg**: si algún ítem no convierte a kg, `WasteRequest.requestedKg = null`. Sin solicitado no hay % de avance, ni sugerencia de cierre, ni excedente. Cuando todos los vehículos se pesan, se avisa "Todos los vehículos fueron pesados, revisa y cierra". El avance por ítem sí se muestra en los ítems que convierten.
+- **Recálculo**: `deliveredKg` (ítem y solicitud) se **recalcula sumando** desde `DisposalTripEntry.allocatedNetWeight` cada vez que finaliza un viaje con entradas de la solicitud. No se incrementa. Hoy no existe corrección de pesos; si se agrega después, debe llamar al mismo recálculo.
+- **`EN_EJECUCION`**: estado del sistema (no se elige a mano). Transiciones: `PROGRAMADA → EN_EJECUCION` (sistema), `EN_EJECUCION → CERRADA` (manual). En `EN_EJECUCION` se pueden agregar, reprogramar y cancelar vehículos, proponer y aprobar entregas del cliente, y la solicitud sirve de referencia para entregas adicionales y recurrentes, igual que en `PROGRAMADA`.
+- **`pendienteDeProgramacion`**: `true` cuando la solicitud (`PROGRAMADA` o `EN_EJECUCION`) no tiene vehículos no cancelados por ejecutar o pesar **y** (no tiene ninguno, o el llevado no alcanza el umbral con `requestedKg` conocido). Agregar un vehículo lo pone en `false`.
+- **Avisos** (un correo a `commercialEmails`, una sola vez cada uno, marcados con fecha en la solicitud): sugerencia de cierre (`closeSuggestedAt`), excedente (`overageNotifiedAt`), faltante sin vehículos o "todos pesados" (`shortfallNotifiedAt`, se limpia al agregar un vehículo para que pueda volver a avisar).
+- **Cierre manual**: desde `PROGRAMADA` o `EN_EJECUCION`, con motivo obligatorio y permiso `wasteRequest:update`. Se rechaza (409) si algún vehículo está `EN_RUTA`, `RECOLECTANDO`, `PENDIENTE_INGRESO` o en un viaje de báscula sin finalizar. Los vehículos `PROGRAMADO`/`CONFIRMADO` se cancelan y las propuestas pendientes se cancelan.
+- **Vigencia en solicitudes**: si la solicitud tiene `contractStartDate`/`contractEndDate`, toda fecha de servicio debe caer dentro, y si no, 400 "La fecha debe estar dentro de la vigencia del contrato (dd/mm/aaaa – dd/mm/aaaa)". Aplica a:
+  - `confirmScheduling` (por fila);
+  - agregar y reprogramar vehículo;
+  - aprobación de propuestas con ajustes;
+  - reprogramar entrega del cliente.
+
+  La aceptación del cliente y las entregas adicionales/recurrentes ya lo validan hoy.
+- **Vigencia en rutas fijas de Bioger**: la parada de un cliente se cubre en una fecha si alguna solicitud del cliente en `PROGRAMADA`, `EN_EJECUCION` o `CERRADA` tiene contrato con esa fecha dentro de su vigencia. Un cliente sin ninguna solicitud con fechas de contrato no tiene restricción.
+  - Al generar los servicios del día, una parada no cubierta **no genera servicio**, queda registrada en el log y la vista semanal la marca "Fuera de vigencia".
+  - Al crear o editar la ruta, se muestra una advertencia (no bloquea) por cada cliente sin vigencia en el rango de la ruta.
+  - `route-scheduling` lo consulta por un puerto nuevo (`CLIENT_CONTRACT_COVERAGE_PORT`) que implementa `scheduling-integration`.
+- **Sugerencia en el diálogo de programación**: antes del primer pesaje sigue precargando `max(1, tripsCount)` filas. Después muestra "Faltan X kg" y la capacidad sumada de las filas (`Σ pesoMaximoKg`), con aviso no bloqueante si la capacidad no cubre el faltante. No crea filas sola.
+
+## Contexto técnico (estado actual)
+
+- `DisposalTripEntry` es por servicio × residuo (`@@unique([scheduledServiceId, wasteTypeId])`), sin peso propio. El neto vive en `DisposalTrip.netWeight`.
+- Los kg declarados ya se calculan para el viaje completo (`declaredWeightOf` con `sumToKg`, solo descargas del conductor), pero no por entrada.
+- La finalización del viaje avisa a bioger por `SERVICE_COMPLETION` → `WasteRequestCompletionAdapter` → `closeForCompletedServices` → `closeIfFullyWeighed` (cierre automático actual, que se elimina).
+- `syncAfterServiceChange` también cierra automáticamente al cancelar vehículos. Se elimina.
+- Las entregas adicionales tienen `externalRequestId` propio y `referenceWasteRequestId` hacia la solicitud. El avance solo cuenta servicios con `externalRequestId = WasteRequest.id`.
+- `WasteRequestNotificationSettings` (por organización) guarda los correos comerciales/contables y es lo que edita `/waste-requests/settings`.
+- La vigencia ya se valida en la aceptación del cliente (`waste-requests.service.ts` ~L285) y en entregas adicionales/recurrentes (`DeliveryEligibilityService.requireEligible`).
+- Muchos puntos comparan `status === 'PROGRAMADA'`: vehículos, propuestas, atraso, línea de tiempo del portal, filtros, IA, exportaciones, `ELIGIBLE_REFERENCE_STATUSES`. Todos deben aceptar también `EN_EJECUCION`.
 
 ## Diseño de base de datos
 
-### 1. `ScheduledService` — varios servicios por solicitud
-
 ```prisma
-model ScheduledService {
+enum WasteRequestStatus {
   // ...
-  externalRequestId String? @map("external_request_id")        // deja de ser @unique
-  tripSequence      Int?    @map("trip_sequence")              // viaje N.º k de la solicitud
-  exclusiveTrip     Boolean @default(false) @map("exclusive_trip")
-
-  @@unique([externalRequestId, tripSequence])
-  @@index([externalRequestId])
-  @@index([referenceWasteRequestId])
+  EN_EJECUCION
 }
-```
 
-- `tripSequence` se asigna con `max + 1` por `externalRequestId` (o por `referenceWasteRequestId` en entregas adicionales) dentro de la transacción. Un servicio cancelado conserva su número; no se reutiliza.
-- Migración: datos existentes quedan con `tripSequence = 1` donde `externalRequestId` no es nulo.
-
-### 2. `DisposalTripEntry` — peso asignado por entrada
-
-```prisma
-enum WeightAllocationMethod {
-  COMPLETO        // viaje exclusivo con un solo residuo
-  PROPORCIONAL    // reparto por cantidad declarada en kg
+enum DeclaredKgSource {
+  CONDUCTOR
+  CLIENTE
+  BASCULA
 }
 
 model DisposalTripEntry {
   // ...
-  declaredKg         Decimal?                @map("declared_kg") @db.Decimal(12, 2)
-  allocatedNetWeight Decimal?                @map("allocated_net_weight") @db.Decimal(12, 2)
-  allocationMethod   WeightAllocationMethod? @map("allocation_method")
+  declaredKg         Decimal?          @map("declared_kg") @db.Decimal(12, 2)
+  declaredKgSource   DeclaredKgSource? @map("declared_kg_source")
+  allocatedNetWeight Decimal?          @map("allocated_net_weight") @db.Decimal(12, 2)
 }
-```
 
-- Se llena al quedar el viaje `FINALIZADO` (salida o descarga con tara). `declaredKg` = cantidad declarada del residuo del servicio convertida a kg.
-- Si ninguna entrada tiene `declaredKg`, el neto se reparte en partes iguales (`PROPORCIONAL`).
-- Viajes antiguos: `null` (no se recalculan).
-
-### 3. `WasteRequest` / `WasteRequestItem` — solicitado vs. llevado
-
-```prisma
 model WasteRequestItem {
   // ...
   requestedKg Decimal? @map("requested_kg") @db.Decimal(12, 2)
@@ -220,148 +235,93 @@ model WasteRequestItem {
 
 model WasteRequest {
   // ...
-  requestedKg        Decimal?  @map("requested_kg") @db.Decimal(12, 2)   // suma de ítems; null si algún ítem no convierte
-  deliveredKg        Decimal   @default(0) @map("delivered_kg") @db.Decimal(12, 2)
-  progressUpdatedAt  DateTime? @map("progress_updated_at")
+  requestedKg         Decimal?  @map("requested_kg") @db.Decimal(12, 2)
+  deliveredKg         Decimal   @default(0) @map("delivered_kg") @db.Decimal(12, 2)
+  progressUpdatedAt   DateTime? @map("progress_updated_at")
+  closeSuggestedAt    DateTime? @map("close_suggested_at")
+  overageNotifiedAt   DateTime? @map("overage_notified_at")
+  shortfallNotifiedAt DateTime? @map("shortfall_notified_at")
+}
 
-  deliveryVehicles   WasteRequestDeliveryVehicle[]
-  deliveryProposals  WasteRequestDeliveryProposal[]
+model WasteRequestNotificationSettings {
+  // ...
+  closeTolerancePercent Decimal @default(5) @map("close_tolerance_percent") @db.Decimal(5, 2)
 }
 ```
 
-- Faltante = `requestedKg − deliveredKg` (calculado, no se guarda).
-- Se eliminan (al final del plan): `deliveryVehicleIds`, `deliveryPrincipalVehicleId`, `deliveryDriverId`, `deliveryDate`, `deliveryTime` y las columnas `scheduled*`.
+- Migración: columnas nuevas y valor `EN_EJECUCION`. `requestedKg` de ítems y solicitudes existentes se llena con un script de recálculo. Como los datos son desechables, también vale reiniciar la base. Los viajes ya finalizados no se reparten.
+- Faltante = `max(0, requestedKg − deliveredKg)` y excedente = `max(0, deliveredKg − requestedKg)`. Se calculan, no se guardan.
 
-### 4. Vehículos del contrato (reemplaza `deliveryVehicleIds` + principal)
+## Lógica de dominio (funciones puras, con pruebas Jest)
 
-```prisma
-model WasteRequestDeliveryVehicle {
-  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  wasteRequestId String       @map("waste_request_id") @db.Uuid
-  wasteRequest   WasteRequest @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade)
-  vehicleId      String       @map("vehicle_id") @db.Uuid
-  vehicle        Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
-  createdAt      DateTime     @default(now()) @map("created_at")
+- `route-scheduling/disposal-trips/domain/net-weight-allocation.ts`
+  - `resolveDeclaredKg(entry, discharges, serviceWasteTypes, units, operatorKg?) → { kg, source } | null`
+  - `allocateNetWeight(netWeight, entries[{ id, declaredKg }]) → Map<id, allocated>`: proporcional, 2 decimales, residuo a la mayor.
+- `bioger-360/waste-requests/domain/waste-request-progress.ts`
+  - `computeProgress(items, entries) → { items[{ itemId, requestedKg, deliveredKg }], otherKg, requestedKg, deliveredKg, shortfallKg, overageKg, percent }`
+  - `decideProgressActions({ status, progress, tolerancePercent, pendingServices, activeServices, flags }) → { nextStatus?, pendienteDeProgramacion, notify: ('CLOSE_SUGGESTED' | 'OVERAGE' | 'SHORTFALL' | 'ALL_WEIGHED')[] }`
 
-  @@unique([wasteRequestId, vehicleId])
-  @@index([vehicleId])
-  @@map("waste_request_delivery_vehicles")
-}
-```
+## Contratos (`@repo/shared`)
 
-### 5. Propuesta de programación del cliente
+- `WASTE_REQUEST_STATUSES` con `EN_EJECUCION`, etiqueta "En ejecución", badge, y transiciones `PROGRAMADA: [..., 'EN_EJECUCION']`, `EN_EJECUCION: ['CERRADA']`. `EN_EJECUCION` va en `WASTE_REQUEST_SYSTEM_ONLY_STATUSES`. Helper `isWasteRequestInProgress(status)` = `PROGRAMADA | EN_EJECUCION`.
+- `disposalTripEntryInputSchema.declaredKg?: number > 0`.
+- Vista del viaje: por entrada `declaredKg`, `declaredKgSource`, `allocatedNetWeight`, y en el ingreso las sugerencias `suggestedDeclaredKg`/`suggestedSource`.
+- `WasteRequest` (detalle, lista y portal): `progress: { requestedKg, deliveredKg, shortfallKg, overageKg, percent, tolerancePercent, closeSuggested, items[], otherKg, trips[{ tripId, ticketNumber, plate, serviceDate, allocatedKg }] }`.
+- `closeWasteRequestSchema = { reason: string (min 5) }`.
+- Configuración: `closeTolerancePercent` (0–50) en el schema de la configuración de solicitudes.
 
-```prisma
-enum DeliveryProposalKind {
-  ENTREGA_SOLICITUD    // al aceptar la cotización
-  ENTREGA_ADICIONAL
-  ENTREGA_RECURRENTE
-}
+## API
 
-enum DeliveryProposalStatus {
-  PENDIENTE
-  APROBADA
-  RECHAZADA
-  CANCELADA
-}
+- Báscula `registerEntry`: acepta `declaredKg` por entrada, resuelve los kg declarados y rechaza (400, indicando generador y residuo) si alguna entrada queda sin kg. Guarda `declaredKg`/`declaredKgSource`.
+- Finalización del viaje (`registerExit`, `confirmUnload` con tara): reparte el neto en la misma transacción y luego avisa por `SERVICE_COMPLETION`.
+- `closeForCompletedServices` → `recomputeProgressForServices`: recalcula el avance, pasa a `EN_EJECUCION`, actualiza `pendienteDeProgramacion` y envía avisos. No cierra.
+- `POST /api/waste-requests/:id/close` (`wasteRequest:update`, auditado): cierre manual. `changeStatus` a `CERRADA` usa el mismo camino.
+- Vigencia: validación común `assertWithinContract(wasteRequest, dates[])` en todos los puntos de programación listados arriba. Puerto `CLIENT_CONTRACT_COVERAGE_PORT` para las rutas fijas.
+- `GET`/`PATCH` de la configuración de solicitudes con `closeTolerancePercent`.
+- Correo: nuevos métodos en `MailPort` (`sendWasteRequestProgressNotice` con tipo `CLOSE_SUGGESTED | OVERAGE | SHORTFALL | ALL_WEIGHED`) encolados como los demás.
 
-model WasteRequestDeliveryProposal {
-  id             String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId String                 @map("organization_id")
-  folio          String                                         // p. ej. PRG-000123
-  wasteRequestId String                 @map("waste_request_id") @db.Uuid
-  wasteRequest   WasteRequest           @relation(fields: [wasteRequestId], references: [id], onDelete: Restrict)
-  clientId       String                 @map("client_id") @db.Uuid
-  client         Client                 @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  kind           DeliveryProposalKind
-  status         DeliveryProposalStatus @default(PENDIENTE)
+## UI
 
-  recurringWeekdays String[]  @default([]) @map("recurring_weekdays")
-  recurringFrom     DateTime? @map("recurring_from") @db.Date
-  recurringTo       DateTime? @map("recurring_to") @db.Date
-  fixedRouteId      String?   @map("fixed_route_id") @db.Uuid     // ruta creada al aprobar (recurrente)
+**Interno**
+- Detalle de la solicitud: bloque **Avance**:
+  - barra solicitado/llevado con marca de tolerancia;
+  - faltante o excedente;
+  - tabla por residuo;
+  - tabla por viaje/tiquete con kg asignados.
 
-  observations      String?   @db.Text
-  proposedByUserId  String    @map("proposed_by_user_id")
-  proposedAt        DateTime  @default(now()) @map("proposed_at")
-  reviewedByMemberId String?  @map("reviewed_by_member_id") @db.Uuid
-  reviewedAt        DateTime? @map("reviewed_at")
-  rejectionReason   String?   @map("rejection_reason") @db.Text
-  cancelledAt       DateTime? @map("cancelled_at")
+  Banner cuando hay sugerencia de cierre, excedente o faltante sin vehículos. Botón **Cerrar solicitud** (motivo obligatorio) para `PROGRAMADA`/`EN_EJECUCION`.
+- Lista de solicitudes: estado `EN_EJECUCION` con su badge y % de avance. Filtro por estado incluye "En ejecución".
+- Diálogo de programación: "Faltan X kg" y capacidad sumada de las filas con aviso no bloqueante. Error de vigencia por fila.
+- Báscula (`WeighingEntryForm`): columna **Kg declarados** por entrada, prellenada con la fuente, editable, obligatoria si está vacía. El detalle del viaje finalizado muestra los kg asignados por entrada.
+- Tiquete PDF: columna de kg asignados por línea.
+- `/waste-requests/settings`: campo "Tolerancia para sugerir cierre (%)".
+- Rutas fijas: advertencia de vigencia al crear o editar. La vista semanal marca las paradas "Fuera de vigencia".
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+**Portal**
+- Detalle `/portal/:id`: barra de avance (solicitado/llevado/faltante), kg por residuo y por tiquete. Estado "En ejecución" en la lista y la línea de tiempo.
 
-  trips WasteRequestDeliveryProposalTrip[]
+## Criterios de aceptación
 
-  @@unique([organizationId, folio])
-  @@index([organizationId, status])
-  @@index([wasteRequestId])
-  @@index([clientId])
-  @@map("waste_request_delivery_proposals")
-}
+1. Una solicitud de 10.000 kg con dos vehículos de 7.000 kg: el primer viaje (neto 6.800) la pasa a `EN_EJECUCION` con 68 %. El segundo (neto 3.000) deja 98 % y avisa sugerencia de cierre. No se cierra sola.
+2. Un viaje con A (2.000 kg declarados) y B (3.000 kg) y neto 4.500 asigna A = 1.800 y B = 2.700. Cada solicitud suma solo lo suyo.
+3. Un viaje con A + parada de ruta fija + entrega adicional de A reparte el neto entre las tres entradas. A suma solo su entrada.
+4. Una entrada sin kg convertibles impide registrar el ingreso hasta que el operador digite los kg. La fuente queda `BASCULA`.
+5. El mismo vehículo con tres entradas en el día reparte cada tiquete por separado.
+6. Todos los vehículos pesados con 70 % → `pendienteDeProgramacion = true` y aviso de faltante. Agregar un vehículo lo limpia.
+7. Pesar 11.000 de 10.000 avisa excedente y sugerencia de cierre una sola vez cada uno.
+8. El vehículo con tara reparte al confirmar la descarga.
+9. El redondeo suma exactamente el neto (1.000 entre tres iguales → 333,33 / 333,33 / 333,34).
+10. El cierre manual con un vehículo en báscula se rechaza. Con vehículos `PROGRAMADO` los cancela y cierra con el motivo.
+11. Con `requestedKg = null` no hay % ni sugerencia. Al pesar todo se avisa "todos pesados".
+12. Programar, agregar, reprogramar o aprobar fuera de vigencia → 400. Un cliente sin contrato programa libre. Una parada de ruta fija fuera de vigencia no genera servicio y se marca en la vista semanal.
+13. En `EN_EJECUCION` se pueden agregar, reprogramar y cancelar vehículos y aprobar propuestas.
+14. El portal muestra el avance y el estado "En ejecución".
+15. Cambiar la tolerancia a 0 % hace que la sugerencia solo aparezca al 100 %.
+16. `check-types`, lint, la suite existente y las pruebas nuevas de reparto, avance y decisiones en verde.
 
-model WasteRequestDeliveryProposalTrip {
-  id                 String                       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  proposalId         String                       @map("proposal_id") @db.Uuid
-  proposal           WasteRequestDeliveryProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
-  position           Int
-  vehicleId          String                       @map("vehicle_id") @db.Uuid
-  vehicle            Vehicle                      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
-  driverId           String?                      @map("driver_id") @db.Uuid
-  driver             Drivers?                     @relation(fields: [driverId], references: [id], onDelete: Restrict)
-  serviceDate        DateTime?                    @map("service_date") @db.Date   // null en recurrente
-  serviceTime        String?                      @map("service_time")
-  scheduledServiceId String?                      @unique @map("scheduled_service_id") @db.Uuid
-  scheduledService   ScheduledService?            @relation(fields: [scheduledServiceId], references: [id], onDelete: SetNull)
-
-  wasteLines WasteRequestDeliveryProposalTripWaste[]
-
-  @@unique([proposalId, position])
-  @@index([vehicleId])
-  @@index([driverId])
-  @@map("waste_request_delivery_proposal_trips")
-}
-
-model WasteRequestDeliveryProposalTripWaste {
-  id                 String                           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tripId             String                           @map("trip_id") @db.Uuid
-  trip               WasteRequestDeliveryProposalTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  wasteRequestItemId String                           @map("waste_request_item_id") @db.Uuid
-  wasteRequestItem   WasteRequestItem                 @relation(fields: [wasteRequestItemId], references: [id], onDelete: Restrict)
-  declaredQuantity   Decimal                          @map("declared_quantity") @db.Decimal(10, 2)
-  measurementUnitId  String                           @map("measurement_unit_id")
-
-  @@unique([tripId, wasteRequestItemId])
-  @@map("waste_request_delivery_proposal_trip_wastes")
-}
-```
-
-- Cada viaje propuesto = un vehículo + conductor + fecha/hora + residuos (ítems de la solicitud, para que la tarifa sea la de esa solicitud). Varios viajes pueden usar el mismo o distintos vehículos.
-- Al aprobar: por cada viaje se crea un `ScheduledService` (`isClientDelivery`, `exclusiveTrip = true`, `tripSequence` siguiente, residuos en `ScheduledServiceWasteType`) y se guarda `scheduledServiceId`. En `ENTREGA_RECURRENTE` se crea la `FixedRoute` del cliente con el único viaje como plantilla y se guarda `fixedRouteId`.
-- Folio con contador propio (`DeliveryProposalCounter`, mismo patrón que `FolioCounter`).
-
-### Diagrama de relaciones
-
-```
-WasteRequest 1─* WasteRequestItem ─────────────┐ requestedKg / deliveredKg
-     │ 1─* WasteRequestDeliveryVehicle ─* Vehicle (flota cliente)
-     │ 1─* WasteRequestDeliveryProposal 1─* ProposalTrip 1─* ProposalTripWaste ─* WasteRequestItem
-     │                                        │ 0..1
-     │ externalRequestId / referenceWasteRequestId (string, sin FK)
-     └──────────────* ScheduledService (tripSequence, exclusiveTrip)
-                           │ 1─*
-                     DisposalTripEntry (declaredKg, allocatedNetWeight) *─1 DisposalTrip (netWeight)
-```
-
-## Fuera de alcance (de este diseño)
+## Fuera de alcance (Etapa 2)
 
 - Cobro por excedente o por viaje real (la cotización sigue igual).
-- Aprobación parcial de una propuesta (por viaje).
-- Viajes exclusivos para rutas fijas de Bioger.
-- Recalcular viajes antiguos ya finalizados.
-
-## Pendiente para la siguiente etapa
-
-- Flujos: aceptación en el portal → propuesta; bandeja de aprobación del comercial; programar viaje adicional de Bioger desde el detalle; panel de avance (solicitado / llevado / faltante / viajes) en interno y portal; cierre automático por faltante; reparto del neto en báscula.
-- `plan.md` y `tasks.md` (EARS).
+- Corrección de pesos de viajes finalizados.
+- Repartir viajes finalizados antes de esta etapa.
+- Avance de las entregas adicionales como solicitud propia.

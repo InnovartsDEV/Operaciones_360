@@ -5,7 +5,8 @@ import type {
     WasteRequestDocument,
     WasteRequestStatus,
 } from '@repo/shared';
-import { AlarmClock, AlertTriangle, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
+import { AlarmClock, AlertTriangle, CheckCircle2, Clock, FileText, Truck, XCircle } from 'lucide-react';
+import { formatWeightKg } from './weighing';
 
 export type LabeledRow = { label: string; value: string };
 
@@ -51,6 +52,15 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
         };
     }
 
+    if (wasteRequest.status === 'EN_EJECUCION' && wasteRequest.pendienteDeProgramacion) {
+        return {
+            icon: Clock,
+            heading: 'Estamos programando la siguiente recolección',
+            description: 'Ya pesamos parte de tus residuos. Pronto te confirmaremos el siguiente vehículo.',
+            tone: 'primary',
+        };
+    }
+
     if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
         return {
             icon: Clock,
@@ -93,6 +103,19 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
             icon: CheckCircle2,
             heading: 'Recolección programada',
             description: 'Tu solicitud fue aceptada y está lista para ejecutarse.',
+            tone: 'primary',
+        },
+        EN_EJECUCION: {
+            icon: Truck,
+            heading: 'Servicio en ejecución',
+            description:
+                wasteRequest.progress && wasteRequest.progress.deliveredKg > 0
+                    ? `Llevamos ${formatWeightKg(wasteRequest.progress.deliveredKg)}${
+                          wasteRequest.progress.requestedKg !== null
+                              ? ` de ${formatWeightKg(wasteRequest.progress.requestedKg)}`
+                              : ''
+                      } pesados en planta. Te avisaremos cuando el servicio se complete.`
+                    : 'Ya pesamos parte de tus residuos en planta. Te avisaremos cuando el servicio se complete.',
             tone: 'primary',
         },
         PENDIENTE_CREACION_SIESA: {

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     CLIENT_WITHOUT_WASTE_TYPES_MESSAGE,
     DISPOSAL_ENTRY_BELOW_TARE_MESSAGE,
+    DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX,
     HAZARDOUS_MANIFEST_MESSAGE,
     REQUIRED_FIELDS_MESSAGE,
     VEHICLE_TARE_MISSING_MESSAGE,
@@ -22,7 +23,9 @@ import {
     type RegisterEntry,
     type Scale,
     type TreatmentWithWasteTypes,
+    DECLARED_KG_SOURCE_LABEL,
     type WeighingCatalogItem,
+    type WeighingDeclaredKgSuggestion,
     type WeighingEntryDraft,
     type WeighingSuggestedTreatment,
     type WeighingTripDetail,
@@ -40,7 +43,7 @@ import { STALE } from '../../lib/query-config';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { useVehicle } from '../../features/scheduling';
-import { Alert, AlertDescription } from '../ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -119,6 +122,20 @@ function dischargeSummary(service: WeighingTripService, wasteTypeId: string): st
     return parts.length > 0 ? parts.join(' + ') : null;
 }
 
+const DECLARED_KG_REQUIRED_MESSAGE = 'Digita los kg declarados: la cantidad registrada no se puede convertir a kg.';
+
+function declaredKgSuggestion(
+    service: WeighingTripService | undefined,
+    wasteTypeId: string,
+): WeighingDeclaredKgSuggestion | null {
+    if (!service || !wasteTypeId) return null;
+    return service.declaredKgSuggestions.find((item) => item.wasteTypeId === wasteTypeId) ?? null;
+}
+
+function draftDeclaredKg(draft: WeighingEntryDraft, service: WeighingTripService | undefined): number | null {
+    return parseWeightInput(draft.declaredKg) ?? declaredKgSuggestion(service, draft.wasteTypeId)?.kg ?? null;
+}
+
 function declaredWeightToInput(kg: number | null): string {
     return kg === null ? '' : formatWeightInput(String(kg).replace('.', ','));
 }
@@ -168,6 +185,7 @@ export function WeighingEntryForm({
     const [weightInput, setWeightInput] = useState(() => declaredWeightToInput(detail.declaredWeight.kg));
     const [observations, setObservations] = useState('');
     const [submitted, setSubmitted] = useState(false);
+    const [overCapacity, setOverCapacity] = useState<{ message: string; weightInput: string } | null>(null);
 
     const activeScales = useMemo(() => scales.filter((scale) => scale.active), [scales]);
     const selectedScale = activeScales.find((scale) => scale.id === scaleId) ?? null;
@@ -187,6 +205,9 @@ export function WeighingEntryForm({
         [drafts, serviceById, treatments],
     );
     const cellIssue = draftCells.find((cell) => cell.issue)?.issue ?? null;
+    const declaredKgMissing = drafts.some(
+        (draft) => draft.wasteTypeId && draftDeclaredKg(draft, serviceById.get(draft.scheduledServiceId)) === null,
+    );
 
     const clientNames = distinctNames(
         services.map((service) => service.clientName ?? clientByService[service.id]?.name ?? null),
@@ -224,6 +245,10 @@ export function WeighingEntryForm({
         },
         onError: async (error) => {
             const apiError = error as ApiError;
+            if (apiError.statusCode === 422 && apiError.message.startsWith(DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX)) {
+                setOverCapacity({ message: apiError.message, weightInput });
+                return;
+            }
             toast.error(apiError.message ?? 'No se pudo registrar el pesaje lleno.');
             if (apiError.statusCode === 409) {
                 await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
@@ -249,6 +274,10 @@ export function WeighingEntryForm({
             toast.error(cellIssue);
             return;
         }
+        if (declaredKgMissing) {
+            toast.error(DECLARED_KG_REQUIRED_MESSAGE);
+            return;
+        }
         if (draftIssue || scaleError || weightError || weight === null) {
             toast.error(REQUIRED_FIELDS_MESSAGE);
             return;
@@ -268,6 +297,7 @@ export function WeighingEntryForm({
                     originId: draft.originId,
                     treatmentId: draft.treatmentId,
                     manifestNumber: draft.manifestNumber.trim() || null,
+                    declaredKg: parseWeightInput(draft.declaredKg),
                 };
             }),
         });
@@ -389,6 +419,24 @@ export function WeighingEntryForm({
                             </p>
                         )}
                     </dl>
+                )}
+                {overCapacity && overCapacity.weightInput === weightInput && save.variables && (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertTitle>Peso neto fuera de lo esperado</AlertTitle>
+                        <AlertDescription className="flex flex-col items-start gap-2">
+                            <span>{overCapacity.message}</span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={save.isPending || !isOnline}
+                                onClick={() => save.variables && save.mutate({ ...save.variables, confirmOverCapacity: true })}
+                            >
+                                Guardar de todos modos
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
                 )}
                 {services.length === 0 && (
                     <Alert variant="destructive">
@@ -639,6 +687,16 @@ function EntryDraftFields({
     const originError = submitted && !draft.originId ? DRAFT_FIELD_MESSAGE.originId : null;
     const manifestError =
         submitted && draft.hazardous && !draft.manifestNumber.trim() ? DRAFT_FIELD_MESSAGE.manifestNumber : null;
+    const kgSuggestion = declaredKgSuggestion(service, draft.wasteTypeId);
+    const kgError =
+        submitted && draft.wasteTypeId && draftDeclaredKg(draft, service) === null
+            ? DECLARED_KG_REQUIRED_MESSAGE
+            : null;
+    const kgHint = kgSuggestion
+        ? `Sugerido por ${DECLARED_KG_SOURCE_LABEL[kgSuggestion.source].toLowerCase()}: ${formatWeightKg(kgSuggestion.kg)}. Déjalo vacío para usarlo o corrígelo; se usa para repartir el peso neto.`
+        : draft.wasteTypeId
+          ? 'La cantidad registrada no se puede convertir a kg: digita los kg de este residuo.'
+          : null;
 
     return (
         <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3">
@@ -701,6 +759,16 @@ function EntryDraftFields({
                         </p>
                     )}
                     <FieldError id={`${idPrefix}-manifest-error`} message={manifestError} />
+                </div>
+                <div className="sm:col-span-2">
+                    <WeightField
+                        id={`${idPrefix}-declared-kg`}
+                        label={kgSuggestion ? 'Kg declarados (opcional)' : 'Kg declarados'}
+                        value={draft.declaredKg}
+                        onChange={(declaredKg) => onChange({ declaredKg })}
+                        hint={kgHint}
+                        error={kgError}
+                    />
                 </div>
                 <CatalogSelectField
                     id={`${idPrefix}-origin`}

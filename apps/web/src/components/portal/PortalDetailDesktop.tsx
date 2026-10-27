@@ -18,6 +18,7 @@ import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
+import { PortalProgressSection } from './PortalProgressSection';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
 import {
     AcceptBlockedNotice,
@@ -247,6 +248,8 @@ export function PortalDetailDesktop({
                             </p>
                         </Section>
                     )}
+
+                    <PortalProgressSection wasteRequest={wasteRequest} variant="inline" />
 
                     <PortalServiceDetailsSections
                         wasteRequest={wasteRequest}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    DECLARED_KG_SOURCE_LABEL,
     DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
     type DisposalTrip,
     type DisposalTripEntry,
@@ -724,6 +725,22 @@ export function WeighingTab() {
                                                             Tratamiento:{' '}
                                                             {treatmentNameById.get(entry.treatmentId) ?? entry.treatmentId}
                                                         </span>
+                                                        {(entry.declaredKg !== null || entry.allocatedNetWeight !== null) && (
+                                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                                {entry.declaredKg !== null &&
+                                                                    `Declarado: ${formatWeightKg(entry.declaredKg)}${
+                                                                        entry.declaredKgSource
+                                                                            ? ` (${DECLARED_KG_SOURCE_LABEL[entry.declaredKgSource].toLowerCase()})`
+                                                                            : ''
+                                                                    }`}
+                                                                {entry.declaredKg !== null && entry.allocatedNetWeight !== null && ' · '}
+                                                                {entry.allocatedNetWeight !== null && (
+                                                                    <span className="font-medium text-foreground">
+                                                                        Neto asignado: {formatWeightKg(entry.allocatedNetWeight)}
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                        )}
                                                     </li>
                                                 ))}
                                             </ul>

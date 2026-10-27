@@ -3,6 +3,7 @@ import {
   DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE,
   DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE,
   DELIVERY_PROPOSAL_PENDING_EXISTS_MESSAGE,
+  DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX,
   DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE,
   DISPOSAL_UNLOAD_PENDING_MESSAGE,
   DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE,
@@ -147,6 +148,7 @@ const SCHEDULED_SERVICE_PASS_THROUGH_RULES: PatternRule[] = [
 const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
   ...SCHEDULED_SERVICE_PASS_THROUGH_RULES,
   ...WASTE_ELIGIBILITY_MESSAGE_PATTERNS.map((test) => ({ test })),
+  { test: new RegExp(`^${escapeRegExp(DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX)}`) },
   { test: /^La placa .+ no está registrada en la flota\.$/ },
   { test: /^Esta placa ya está registrada\. Comunícate con Bioger\.$/ },
   { test: /^Ya existe un conductor con el documento .+\.$/ },
@@ -501,7 +503,7 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
     test: /^No fue posible consultar la cartera del cliente en Siesa; se reintentará en la próxima sincronización\.$/,
   },
   {
-    test: /^Solo aplica a solicitudes (bloqueadas|pendientes de cotización|programadas pendientes de confirmación)\.$/,
+    test: /^Solo aplica a solicitudes (bloqueadas|pendientes de cotización|programadas pendientes de confirmación|programadas o en ejecución pendientes de programación)\.$/,
   },
   {
     test: /^Esta acción solo aplica a solicitudes bloqueadas por cartera pendiente\.$/,
@@ -517,11 +519,26 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
     test: /^La solicitud debe estar programada y pendiente de programación para aprobar su entrega\.$/,
   },
   {
-    test: /^Solo se puede reprogramar la entrega de una solicitud programada\.$/,
+    test: /^Solo se puede reprogramar la entrega de una solicitud programada( o en ejecución)?\.$/,
   },
   { test: /^Solo aplica a solicitudes sin recogida \(entrega en planta\)\.$/ },
   {
-    test: /^La fecha de entrega (no puede ser anterior a hoy|debe estar dentro de la vigencia del contrato)\.$/,
+    test: /^(Vehículo \d+: )?La fecha de (entrega|recolección) (no puede ser anterior a hoy|debe estar dentro de la vigencia del contrato( \([^)]+\))?)\.$/,
+  },
+  {
+    test: /^Solo se pueden (gestionar|cancelar) vehículos de una solicitud programada( o en ejecución)?\.$/,
+  },
+  { test: /^Solo se pueden cerrar solicitudes programadas o en ejecución\.$/ },
+  { test: /^Indica el motivo del cierre \(mínimo 5 caracteres\)\.$/ },
+  {
+    test: /^No se puede cerrar la solicitud: el vehículo .+ está en curso o en báscula\. Espera a que termine o cancélalo\.$/,
+  },
+  {
+    test: /^Digita los kg declarados de: .+\. La cantidad registrada no se puede convertir a kg\.$/,
+  },
+  { test: /^Los kg declarados deben ser mayores a cero\.$/ },
+  {
+    test: /^La tolerancia no puede (ser negativa|superar \d+ %)\.$/,
   },
   { test: /^El vehículo debe ser uno de los elegidos en la solicitud\.$/ },
   {

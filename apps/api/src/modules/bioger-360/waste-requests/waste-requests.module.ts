@@ -29,6 +29,7 @@ import { WasteRequestDocumentsService } from './application/waste-request-docume
 import { WasteRequestCatalogsService } from './application/waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './application/waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './application/waste-request-notifications.service';
+import { WasteRequestProgressService } from './application/waste-request-progress.service';
 import { QuoteAuthorizationDocumentsService } from './application/quote-authorization-documents.service';
 import { QuoteDocumentGenerationService } from './application/quote-document-generation.service';
 import { FolioService } from './application/folio.service';
@@ -73,6 +74,7 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
     WasteRequestCatalogsService,
     WasteRequestDraftsService,
     WasteRequestNotificationsService,
+    WasteRequestProgressService,
     QuoteAuthorizationDocumentsService,
     QuoteDocumentGenerationService,
     FolioService,
@@ -93,6 +95,7 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
   ],
   exports: [
     WasteRequestsService,
+    WasteRequestProgressService,
     WasteRequestDocumentsService,
     WasteRequestCatalogsService,
     WasteRequestDraftsService,

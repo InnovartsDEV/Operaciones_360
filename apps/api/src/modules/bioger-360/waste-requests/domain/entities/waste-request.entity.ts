@@ -9,6 +9,7 @@ import type {
   DisposalTripStatus,
   ScheduledServiceStatus,
   WasteRequestDeliveryVehicle,
+  WasteRequestProgress,
 } from '@repo/shared';
 
 export interface WasteRequestItem {
@@ -22,6 +23,8 @@ export interface WasteRequestItem {
   tariffValue: number | null;
   listTariffValue: number | null;
   lineValue: number | null;
+  requestedKg: number | null;
+  deliveredKg: number;
   treatmentId: string | null;
   treatment: { id: string; name: string; active: boolean } | null;
   disposalSiteId: string | null;
@@ -104,6 +107,13 @@ export interface WasteRequest {
     user: { name: string; email: string | null };
   } | null;
   pendienteDeProgramacion: boolean;
+  requestedKg: number | null;
+  deliveredKg: number;
+  progressUpdatedAt: Date | null;
+  closeSuggestedAt: Date | null;
+  overageNotifiedAt: Date | null;
+  shortfallNotifiedAt: Date | null;
+  progress?: WasteRequestProgress;
   quotedValue: number | null;
   quoteObservations: string | null;
   quoteRespondedAt: Date | null;

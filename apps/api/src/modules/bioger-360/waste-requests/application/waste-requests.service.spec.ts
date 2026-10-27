@@ -89,6 +89,7 @@ function build() {
       currentRequestProposal: jest.fn().mockResolvedValue(null),
       listForRequest: jest.fn().mockResolvedValue([]),
     } as never,
+    {} as never,
   );
   const target = service as unknown as { resolveDisposalSiteId: Resolver };
   const resolveDisposalSiteId: Resolver = (
@@ -291,6 +292,7 @@ function buildCartera(
       currentRequestProposal: jest.fn().mockResolvedValue(null),
       listForRequest: jest.fn().mockResolvedValue([]),
     } as never,
+    {} as never,
   );
   return {
     service,
@@ -412,5 +414,250 @@ describe('WasteRequestsService scheduling cartera write-through', () => {
       'wr-1',
       expect.objectContaining({ carteraHasOverdue: true }),
     );
+  });
+});
+
+function buildClosing(
+  services: Record<string, unknown>[],
+  status = 'EN_EJECUCION',
+  overrides: Record<string, unknown> = {},
+) {
+  const base = {
+    id: 'wr-1',
+    organizationId: 'org-1',
+    folio: 'SOL-0001',
+    clientId: 'client-1',
+    clientSiesaVerified: true,
+    status,
+    statusReason: null,
+    statusChangedBy: null,
+    pendienteDeProgramacion: false,
+    services,
+    ...overrides,
+  };
+  const wasteRequestRepository = {
+    findById: jest.fn().mockResolvedValue(base),
+    updateStatus: jest
+      .fn()
+      .mockImplementation((_id: string, data: Record<string, unknown>) =>
+        Promise.resolve({ ...base, ...data }),
+      ),
+  };
+  const scheduledServicesService = {
+    cancelRequestService: jest.fn().mockResolvedValue(undefined),
+  };
+  const prisma = { user: { findUnique: jest.fn() } };
+  const service = new WasteRequestsService(
+    wasteRequestRepository as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    prisma as unknown as PrismaService,
+    {} as never,
+    {} as never,
+    scheduledServicesService as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {
+      currentRequestProposal: jest.fn().mockResolvedValue(null),
+      listForRequest: jest.fn().mockResolvedValue([]),
+    } as never,
+    {} as never,
+  );
+  return { service, wasteRequestRepository, scheduledServicesService };
+}
+
+function vehicle(overrides: Record<string, unknown>) {
+  return {
+    id: 'ss-1',
+    serviceNumber: 'SRV-1',
+    vehiclePlate: 'ABC123',
+    status: 'PROGRAMADO',
+    disposalTripId: null,
+    disposalTripStatus: null,
+    ...overrides,
+  };
+}
+
+describe('WasteRequestsService.closeManually', () => {
+  it('closes with the reason and cancels the vehicles that did not start', async () => {
+    const { service, wasteRequestRepository, scheduledServicesService } =
+      buildClosing([
+        vehicle({
+          id: 'ss-1',
+          status: 'EJECUTADO',
+          disposalTripId: 'trip-1',
+          disposalTripStatus: 'FINALIZADO',
+        }),
+        vehicle({ id: 'ss-2', status: 'PROGRAMADO' }),
+        vehicle({ id: 'ss-3', status: 'CONFIRMADO' }),
+        vehicle({ id: 'ss-4', status: 'CANCELADO' }),
+      ]);
+
+    await service.closeManually(
+      'wr-1',
+      'org-1',
+      '  Cliente no entrega más  ',
+      'user-1',
+    );
+
+    expect(wasteRequestRepository.updateStatus).toHaveBeenCalledWith(
+      'wr-1',
+      expect.objectContaining({
+        status: 'CERRADA',
+        statusReason: 'Cliente no entrega más',
+        statusChangedBy: 'user-1',
+        pendienteDeProgramacion: false,
+      }),
+    );
+    expect(
+      scheduledServicesService.cancelRequestService.mock.calls.map(
+        (call: unknown[]) => call[0],
+      ),
+    ).toEqual(['ss-2', 'ss-3']);
+  });
+
+  it.each([
+    ['EN_RUTA', null, null],
+    ['RECOLECTANDO', null, null],
+    ['PENDIENTE_INGRESO', null, null],
+    ['EJECUTADO', 'trip-1', 'EN_PLANTA'],
+  ])(
+    'rejects closing while a vehicle is %s',
+    async (status, disposalTripId, disposalTripStatus) => {
+      const { service, wasteRequestRepository } = buildClosing([
+        vehicle({ status, disposalTripId, disposalTripStatus }),
+      ]);
+
+      await expect(
+        service.closeManually('wr-1', 'org-1', 'Motivo válido', 'user-1'),
+      ).rejects.toThrow(/el vehículo ABC123 está en curso o en báscula/);
+      expect(wasteRequestRepository.updateStatus).not.toHaveBeenCalled();
+    },
+  );
+
+  it('requires a reason', async () => {
+    const { service } = buildClosing([]);
+
+    await expect(
+      service.closeManually('wr-1', 'org-1', ' ok ', 'user-1'),
+    ).rejects.toThrow('Indica el motivo del cierre (mínimo 5 caracteres).');
+  });
+
+  it('only closes programmed or in-progress requests', async () => {
+    const { service } = buildClosing([], 'COTIZADA');
+
+    await expect(
+      service.closeManually('wr-1', 'org-1', 'Motivo válido', 'user-1'),
+    ).rejects.toThrow(
+      'Solo se pueden cerrar solicitudes programadas o en ejecución.',
+    );
+  });
+
+  it('closes through the manual status change too', async () => {
+    const { service, scheduledServicesService } = buildClosing(
+      [vehicle({ id: 'ss-9', status: 'PROGRAMADO' })],
+      'PROGRAMADA',
+    );
+
+    await service.changeStatus(
+      'wr-1',
+      'org-1',
+      { status: 'CERRADA', reason: 'Cierre por cliente' },
+      'user-1',
+    );
+
+    expect(scheduledServicesService.cancelRequestService).toHaveBeenCalledWith(
+      'ss-9',
+      'org-1',
+      'wr-1',
+    );
+  });
+
+  it('does not allow choosing EN_EJECUCION manually', async () => {
+    const { service } = buildClosing([], 'PROGRAMADA');
+
+    await expect(
+      service.changeStatus(
+        'wr-1',
+        'org-1',
+        { status: 'EN_EJECUCION', reason: 'Forzar' },
+        'user-1',
+      ),
+    ).rejects.toThrow(
+      'Transición de estado no permitida: PROGRAMADA → EN_EJECUCION.',
+    );
+  });
+});
+
+describe('WasteRequestsService contract validity on Bioger scheduling', () => {
+  const contract = {
+    requiresTransport: true,
+    pendienteDeProgramacion: true,
+    contractStartDate: new Date('2098-01-01T00:00:00.000Z'),
+    contractEndDate: new Date('2098-12-31T00:00:00.000Z'),
+  };
+  const row = {
+    driverName: 'Pedro',
+    pickupTime: '08:00',
+  };
+
+  it('rejects confirming a vehicle outside the contract, naming the row', async () => {
+    const { service } = buildClosing([], 'PROGRAMADA', contract);
+
+    await expect(
+      service.confirmScheduling(
+        'wr-1',
+        'org-1',
+        {
+          vehicles: [
+            { ...row, vehicleId: 'veh-1', pickupDate: '2098-06-01' },
+            { ...row, vehicleId: 'veh-2', pickupDate: '2099-01-02' },
+          ],
+        },
+        'user-1',
+      ),
+    ).rejects.toThrow(
+      'Vehículo 2: La fecha de recolección debe estar dentro de la vigencia del contrato (01/01/2098 – 31/12/2098).',
+    );
+  });
+
+  it('rejects adding a vehicle outside the contract', async () => {
+    const { service } = buildClosing([], 'EN_EJECUCION', contract);
+
+    await expect(
+      service.addVehicle(
+        'wr-1',
+        'org-1',
+        { ...row, vehicleId: 'veh-1', pickupDate: '2099-03-01' },
+        'user-1',
+      ),
+    ).rejects.toThrow(
+      'La fecha de recolección debe estar dentro de la vigencia del contrato (01/01/2098 – 31/12/2098).',
+    );
+  });
+
+  it('rejects rescheduling a vehicle outside the contract', async () => {
+    const { service } = buildClosing(
+      [vehicle({ id: 'ss-1', status: 'PROGRAMADO' })],
+      'PROGRAMADA',
+      contract,
+    );
+
+    await expect(
+      service.rescheduleVehicle('wr-1', 'org-1', 'ss-1', {
+        ...row,
+        vehicleId: 'veh-1',
+        pickupDate: '2099-03-01',
+      }),
+    ).rejects.toThrow(/dentro de la vigencia del contrato/);
   });
 });

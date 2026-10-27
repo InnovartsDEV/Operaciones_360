@@ -15,6 +15,8 @@ function makeService(overrides: {
   findExcludedStopIds?: jest.Mock;
   findRescheduledOrigins?: jest.Mock;
   excludeStopOnDate?: jest.Mock;
+  findContractWindows?: jest.Mock;
+  findClientNames?: jest.Mock;
 }) {
   const fixedRouteRepository = {
     findActiveByWeekday:
@@ -47,7 +49,8 @@ function makeService(overrides: {
 
   const clientDirectory = {
     findClientName: jest.fn().mockResolvedValue(null),
-    findClientNames: jest.fn().mockResolvedValue({}),
+    findClientNames:
+      overrides.findClientNames ?? jest.fn().mockResolvedValue({}),
     findOrganizationClients: jest.fn().mockResolvedValue({}),
     findClientIdsBySearch: jest.fn().mockResolvedValue([]),
   };
@@ -64,6 +67,9 @@ function makeService(overrides: {
     notUsed,
     notUsed,
     clientDirectory,
+    overrides.findContractWindows
+      ? { findContractWindows: overrides.findContractWindows }
+      : undefined,
   );
 }
 
@@ -304,5 +310,84 @@ describe('RouteScheduleService', () => {
 
       await expect(service.excludeService('org-1', dto)).rejects.toBe(boom);
     });
+  });
+});
+
+describe('RouteScheduleService contract validity', () => {
+  const biogerRoute = {
+    id: 'route-1',
+    name: 'Ruta Norte',
+    vehicleId: 'veh-1',
+    driverId: 'drv-1',
+    clientId: null,
+    stops: [
+      {
+        id: 'stop-1',
+        fixedRouteId: 'route-1',
+        clientId: 'c-1',
+        wasteTypes: [],
+      },
+      {
+        id: 'stop-2',
+        fixedRouteId: 'route-1',
+        clientId: 'c-2',
+        wasteTypes: [],
+      },
+      {
+        id: 'stop-3',
+        fixedRouteId: 'route-1',
+        clientId: 'c-3',
+        wasteTypes: [],
+      },
+    ],
+  };
+
+  it('does not generate services for stops outside the client contract and reports them', async () => {
+    const upsert = jest.fn().mockResolvedValue({});
+    const findContractWindows = jest.fn().mockResolvedValue(
+      new Map([
+        ['c-1', [{ start: '2026-01-01', end: '2026-12-31' }]],
+        ['c-2', [{ start: '2026-01-01', end: '2026-08-26' }]],
+      ]),
+    );
+    const service = makeService({
+      findActiveByWeekday: jest.fn().mockResolvedValue([biogerRoute]),
+      upsert,
+      findContractWindows,
+      findClientNames: jest.fn().mockResolvedValue({ 'c-2': 'Cliente Dos' }),
+    });
+
+    const day = await service.getSchedule('org-1', '2026-08-27');
+
+    expect(
+      upsert.mock.calls.map((call: [{ clientId: string }]) => call[0].clientId),
+    ).toEqual(['c-1', 'c-3']);
+    expect(day.outOfContract).toEqual([
+      {
+        fixedRouteId: 'route-1',
+        fixedRouteName: 'Ruta Norte',
+        fixedRouteStopId: 'stop-2',
+        clientId: 'c-2',
+        clientName: 'Cliente Dos',
+      },
+    ]);
+  });
+
+  it('keeps client-fleet routes out of the contract check', async () => {
+    const upsert = jest.fn().mockResolvedValue({});
+    const findContractWindows = jest.fn().mockResolvedValue(new Map());
+    const service = makeService({
+      findActiveByWeekday: jest
+        .fn()
+        .mockResolvedValue([{ ...biogerRoute, clientId: 'c-9' }]),
+      upsert,
+      findContractWindows,
+    });
+
+    const day = await service.getSchedule('org-1', '2026-08-27');
+
+    expect(findContractWindows).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledTimes(3);
+    expect(day.outOfContract).toEqual([]);
   });
 });

@@ -1,3 +1,5 @@
+import type { WasteRequestProgressNotice } from '@repo/shared';
+
 export const MAIL_PORT = Symbol('MAIL_PORT');
 
 export type MailSendResult = {
@@ -26,6 +28,19 @@ export type WasteRequestCarteraRetainedAlertDetails = {
   requesterName: string;
   requesterDocumentNumber: string;
   organizationName: string;
+};
+
+export type WasteRequestProgressNoticeDetails = {
+  notice: WasteRequestProgressNotice;
+  folio: string;
+  clientName: string;
+  organizationName: string;
+  requestedKg: number | null;
+  deliveredKg: number;
+  shortfallKg: number | null;
+  overageKg: number | null;
+  tolerancePercent: number;
+  requestUrl: string;
 };
 
 export type WasteRequestPendingSiesaValidationAlertDetails = {
@@ -235,6 +250,11 @@ export interface MailPort {
   sendWasteRequestCarteraRetainedAlert(
     to: string[],
     details: WasteRequestCarteraRetainedAlertDetails,
+    context?: MailJobContext,
+  ): Promise<void | MailSendResult>;
+  sendWasteRequestProgressNotice(
+    to: string[],
+    details: WasteRequestProgressNoticeDetails,
     context?: MailJobContext,
   ): Promise<void | MailSendResult>;
   sendWasteRequestPendingSiesaValidationAlert(

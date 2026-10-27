@@ -17,6 +17,7 @@ function makeData(overrides: Partial<TicketData> = {}): TicketData {
     secondWeight: '10.970 kg',
     netWeight: '18.130 kg',
     netWeightMethod: 'Entrada – salida',
+    allocation: 'PÉTREOS · DISTRISERVICES SA: 18.130 kg',
     vehicleType: 'Volqueta',
     capacity: '99.999 kg',
     driver: 'SIN NOMBRE',

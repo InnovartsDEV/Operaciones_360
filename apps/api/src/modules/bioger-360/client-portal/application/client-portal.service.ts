@@ -103,7 +103,11 @@ export class ClientPortalService {
   }
 
   async getMyRequestDetail(userId: string, id: string) {
-    const wasteRequest = await this.getMyRequest(userId, id);
+    const wasteRequest =
+      await this.wasteRequestsService.findOneForClientPortalWithProgress(
+        id,
+        await this.myAccounts(userId),
+      );
     const serviceDetails = await Promise.all(
       wasteRequest.services.map(async (service) => {
         const [collectionEvidence, weighing] = await Promise.all([

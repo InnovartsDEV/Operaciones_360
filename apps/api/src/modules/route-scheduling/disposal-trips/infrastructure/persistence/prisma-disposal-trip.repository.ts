@@ -14,6 +14,7 @@ import {
   normalizePlate,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { allocateNetWeight } from '../../domain/net-weight-allocation';
 import type {
   DisposalTrip,
   DisposalTripStatus,
@@ -114,9 +115,43 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
       treatmentId: entry.treatmentId,
       disposalSiteId: entry.disposalSiteId,
       manifestNumber: entry.manifestNumber,
+      declaredKg: entry.declaredKg === null ? null : Number(entry.declaredKg),
+      declaredKgSource: entry.declaredKgSource,
+      allocatedNetWeight:
+        entry.allocatedNetWeight === null
+          ? null
+          : Number(entry.allocatedNetWeight),
       createdAt: entry.createdAt,
     })),
   };
+}
+
+async function allocateTripNetWeightInTx(
+  tx: Prisma.TransactionClient,
+  tripId: string,
+): Promise<void> {
+  const trip = await tx.disposalTrip.findUniqueOrThrow({
+    where: { id: tripId },
+    select: {
+      netWeight: true,
+      entries: { select: { id: true, declaredKg: true } },
+    },
+  });
+  if (trip.netWeight === null || trip.entries.length === 0) return;
+  if (trip.entries.some((entry) => entry.declaredKg === null)) return;
+  const allocation = allocateNetWeight(
+    Number(trip.netWeight),
+    trip.entries.map((entry) => ({
+      id: entry.id,
+      declaredKg: Number(entry.declaredKg),
+    })),
+  );
+  for (const [entryId, allocatedNetWeight] of allocation) {
+    await tx.disposalTripEntry.update({
+      where: { id: entryId },
+      data: { allocatedNetWeight },
+    });
+  }
 }
 
 async function nextTicketNumber(
@@ -715,6 +750,8 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             treatmentId: entry.treatmentId,
             disposalSiteId: entry.disposalSiteId,
             manifestNumber: entry.manifestNumber,
+            declaredKg: entry.declaredKg,
+            declaredKgSource: entry.declaredKgSource,
           })),
         });
 
@@ -757,6 +794,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       if (trip.count === 0) {
         throw new DisposalTripConflictError(TRIP_ALREADY_EXITED_MESSAGE);
       }
+      await allocateTripNetWeightInTx(tx, input.tripId);
       return tx.disposalTrip.findUniqueOrThrow({
         where: { id: input.tripId },
         include: ENTRIES_INCLUDE,
@@ -768,31 +806,34 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   async confirmUnload(
     input: ConfirmTripUnloadInput,
   ): Promise<DisposalTrip | null> {
-    const updated = await this.prisma.disposalTrip.updateMany({
-      where: {
-        id: input.tripId,
-        organizationId: input.organizationId,
-        status: 'EN_PLANTA',
-        unloadedAt: null,
-      },
-      data: {
-        unloadedAt: input.unloadedAt,
-        unloadedSource: input.source,
-        unloadedByDriverId: input.driverId,
-        unloadedByMemberId: input.memberId,
-        unloadLat: input.lat,
-        unloadLng: input.lng,
-        ...(input.finalize
-          ? { status: 'FINALIZADO' as const, exitAt: input.unloadedAt }
-          : {}),
-      },
+    const row = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.disposalTrip.updateMany({
+        where: {
+          id: input.tripId,
+          organizationId: input.organizationId,
+          status: 'EN_PLANTA',
+          unloadedAt: null,
+        },
+        data: {
+          unloadedAt: input.unloadedAt,
+          unloadedSource: input.source,
+          unloadedByDriverId: input.driverId,
+          unloadedByMemberId: input.memberId,
+          unloadLat: input.lat,
+          unloadLng: input.lng,
+          ...(input.finalize
+            ? { status: 'FINALIZADO' as const, exitAt: input.unloadedAt }
+            : {}),
+        },
+      });
+      if (updated.count === 0) return null;
+      if (input.finalize) await allocateTripNetWeightInTx(tx, input.tripId);
+      return tx.disposalTrip.findUniqueOrThrow({
+        where: { id: input.tripId },
+        include: ENTRIES_INCLUDE,
+      });
     });
-    if (updated.count === 0) return null;
-    const row = await this.prisma.disposalTrip.findUniqueOrThrow({
-      where: { id: input.tripId },
-      include: ENTRIES_INCLUDE,
-    });
-    return toDisposalTrip(row);
+    return row ? toDisposalTrip(row) : null;
   }
 
   async ensureTicketNumber(

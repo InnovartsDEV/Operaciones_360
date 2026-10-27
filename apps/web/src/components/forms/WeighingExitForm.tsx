@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     computeTripNetWeight,
+    DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX,
     exitWeightError,
     formatWeightInput,
     isExitBeforeEntry,
@@ -20,6 +21,7 @@ import { presentTicket } from '../../lib/weighing-ticket';
 import { useWasteTypesByIds } from '../../lib/waste-types';
 import { useDrivers } from '../../features/scheduling';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -53,6 +55,7 @@ export function WeighingExitForm({
     const [submitted, setSubmitted] = useState(false);
     const [exitAtInput, setExitAtInput] = useState(() => toLocalInput(new Date()));
     const [exitAtEdited, setExitAtEdited] = useState(false);
+    const [overCapacity, setOverCapacity] = useState<{ message: string; weightInput: string } | null>(null);
     const { data: drivers } = useDrivers();
     const wasteTypes = useWasteTypesByIds(trip.entries.map((entry) => entry.wasteTypeId));
     const selectedScale = activeScales.find((scale) => scale.id === scaleId) ?? null;
@@ -86,6 +89,10 @@ export function WeighingExitForm({
         },
         onError: async (error) => {
             const apiError = error as ApiError;
+            if (apiError.statusCode === 422 && apiError.message.startsWith(DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX)) {
+                setOverCapacity({ message: apiError.message, weightInput });
+                return;
+            }
             toast.error(apiError.message ?? 'No se pudo registrar la salida.');
             if (apiError.statusCode === 409) {
                 await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
@@ -167,6 +174,25 @@ export function WeighingExitForm({
                     reading={readScale.isPending}
                     readDisabled={!selectedScale || !isOnline}
                 />
+
+                {overCapacity && overCapacity.weightInput === weightInput && save.variables && (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertTitle>Peso neto fuera de lo esperado</AlertTitle>
+                        <AlertDescription className="flex flex-col items-start gap-2">
+                            <span>{overCapacity.message}</span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={save.isPending || !isOnline}
+                                onClick={() => save.variables && save.mutate({ ...save.variables, confirmOverCapacity: true })}
+                            >
+                                Guardar de todos modos
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 <div className="grid gap-2">
                     <Label htmlFor="weighing-exit-at">Fecha y hora de salida</Label>

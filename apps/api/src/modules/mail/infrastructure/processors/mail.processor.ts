@@ -53,6 +53,12 @@ export class MailProcessor extends WorkerHost {
           data.details,
         );
         break;
+      case 'sendWasteRequestProgressNotice':
+        info = await this.mailer.sendWasteRequestProgressNotice(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendWasteRequestPendingSiesaValidationAlert':
         info = await this.mailer.sendWasteRequestPendingSiesaValidationAlert(
           data.to,

@@ -3,13 +3,22 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   AssignmentNotificationSummary,
   ExcludeService,
   ReassignVehicle,
+  ScheduleOutOfContractStop,
 } from '@repo/shared';
+import {
+  CLIENT_CONTRACT_COVERAGE_PORT,
+  type ClientContractCoveragePort,
+  type ContractWindow,
+} from '../../domain/ports/client-contract-coverage.port';
+import { isDateCovered } from '../../domain/contract-coverage';
 import type { ScheduledService } from '../domain/entities/scheduled-service.entity';
 import {
   FIXED_ROUTE_REPOSITORY,
@@ -47,10 +56,14 @@ import {
 export type DaySchedule = {
   date: string;
   services: ScheduledService[];
+  outOfContract: ScheduleOutOfContractStop[];
 };
 
 @Injectable()
 export class RouteScheduleService {
+  private readonly logger = new Logger('App - RouteSchedule');
+  private readonly reportedOutOfContract = new Set<string>();
+
   constructor(
     @Inject(FIXED_ROUTE_REPOSITORY)
     private readonly fixedRouteRepository: FixedRouteRepositoryPort,
@@ -65,6 +78,9 @@ export class RouteScheduleService {
     private readonly assignmentNotifications: AssignmentNotificationsService,
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectory: ClientDirectoryPort,
+    @Optional()
+    @Inject(CLIENT_CONTRACT_COVERAGE_PORT)
+    private readonly contractCoverage?: ClientContractCoveragePort,
   ) {}
 
   async getSchedule(
@@ -72,12 +88,16 @@ export class RouteScheduleService {
     dateParam: string,
   ): Promise<DaySchedule> {
     const date = parseServiceDate(dateParam);
-    await this.materializeForDate(organizationId, date);
+    const outOfContract = await this.materializeForDate(organizationId, date);
     const services = await this.scheduledServiceRepository.findByDate(
       organizationId,
       date,
     );
-    const day = { date: date.toISOString().slice(0, 10), services };
+    const day = {
+      date: date.toISOString().slice(0, 10),
+      services,
+      outOfContract,
+    };
     await Promise.all([
       this.attachClientNames([day]),
       this.attachRescheduledOrigins([day]),
@@ -98,12 +118,19 @@ export class RouteScheduleService {
 
     const days: DaySchedule[] = await Promise.all(
       dates.map(async (date) => {
-        await this.materializeForDate(organizationId, date);
+        const outOfContract = await this.materializeForDate(
+          organizationId,
+          date,
+        );
         const services = await this.scheduledServiceRepository.findByDate(
           organizationId,
           date,
         );
-        return { date: date.toISOString().slice(0, 10), services };
+        return {
+          date: date.toISOString().slice(0, 10),
+          services,
+          outOfContract,
+        };
       }),
     );
 
@@ -132,10 +159,10 @@ export class RouteScheduleService {
   private async attachClientNames(days: DaySchedule[]) {
     const clientIds = [
       ...new Set(
-        days
-          .flatMap((day) => day.services)
-          .map((service) => service.clientId)
-          .filter((id): id is string => !!id),
+        [
+          ...days.flatMap((day) => day.services).map((s) => s.clientId),
+          ...days.flatMap((day) => day.outOfContract).map((s) => s.clientId),
+        ].filter((id): id is string => !!id),
       ),
     ];
     if (clientIds.length === 0) return;
@@ -145,10 +172,16 @@ export class RouteScheduleService {
         const name = service.clientId ? names[service.clientId] : undefined;
         if (name) service.clientName = name;
       }
+      for (const stop of day.outOfContract) {
+        stop.clientName = names[stop.clientId] ?? null;
+      }
     }
   }
 
-  async materializeForDate(organizationId: string, date: Date) {
+  async materializeForDate(
+    organizationId: string,
+    date: Date,
+  ): Promise<ScheduleOutOfContractStop[]> {
     const weekday = weekdayCodeFor(date);
     const routes = await this.fixedRouteRepository.findActiveByWeekday(
       organizationId,
@@ -156,15 +189,46 @@ export class RouteScheduleService {
       date,
     );
 
-    if (routes.length === 0) return;
+    if (routes.length === 0) return [];
 
     const excludedStopIds = new Set(
       await this.routeExclusionRepository.findExcludedStopIds(date),
     );
+    const isoDate = date.toISOString().slice(0, 10);
+    const biogerClientIds = routes
+      .filter((route) => !route.clientId)
+      .flatMap((route) => route.stops.map((stop) => stop.clientId));
+    const windows =
+      this.contractCoverage && biogerClientIds.length > 0
+        ? await this.contractCoverage.findContractWindows(
+            organizationId,
+            biogerClientIds,
+          )
+        : new Map<string, ContractWindow[]>();
+    const outOfContract: ScheduleOutOfContractStop[] = [];
 
     for (const route of routes) {
       for (const stop of route.stops) {
         if (excludedStopIds.has(stop.id)) continue;
+        if (
+          !route.clientId &&
+          !isDateCovered(windows.get(stop.clientId), isoDate)
+        ) {
+          outOfContract.push({
+            fixedRouteId: route.id,
+            fixedRouteName: route.name ?? null,
+            fixedRouteStopId: stop.id,
+            clientId: stop.clientId,
+            clientName: null,
+          });
+          this.reportOutOfContract(
+            organizationId,
+            isoDate,
+            route.id,
+            stop.clientId,
+          );
+          continue;
+        }
 
         await this.scheduledServiceRepository.upsert({
           organizationId,
@@ -192,6 +256,21 @@ export class RouteScheduleService {
         });
       }
     }
+    return outOfContract;
+  }
+
+  private reportOutOfContract(
+    organizationId: string,
+    isoDate: string,
+    fixedRouteId: string,
+    clientId: string,
+  ): void {
+    const key = `${organizationId}:${isoDate}:${fixedRouteId}:${clientId}`;
+    if (this.reportedOutOfContract.has(key)) return;
+    this.reportedOutOfContract.add(key);
+    this.logger.warn(
+      `Ruta fija ${fixedRouteId}: no se generó el servicio del cliente ${clientId} el ${isoDate} porque está fuera de la vigencia de su contrato.`,
+    );
   }
 
   async excludeService(organizationId: string, dto: ExcludeService) {

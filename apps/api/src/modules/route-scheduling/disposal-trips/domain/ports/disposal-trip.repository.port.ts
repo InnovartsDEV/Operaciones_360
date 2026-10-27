@@ -5,6 +5,7 @@ import type {
   WasteTypeFlags,
 } from '@repo/shared';
 import type {
+  DeclaredKgSource,
   DisposalTrip,
   DisposalTripStatus,
   DisposalUnloadSource,
@@ -67,6 +68,8 @@ export interface DisposalTripEntryToCreate {
   treatmentId: string;
   disposalSiteId: string;
   manifestNumber: string | null;
+  declaredKg: number;
+  declaredKgSource: DeclaredKgSource;
 }
 
 export interface RegisterTripEntryInput {

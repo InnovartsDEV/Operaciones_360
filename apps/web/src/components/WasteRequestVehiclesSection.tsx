@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { WasteRequest, WasteRequestService } from '@repo/shared';
+import { isWasteRequestInProgress, type WasteRequest, type WasteRequestService } from '@repo/shared';
 import { AlertCircle, CalendarClock, Pencil, Plus, Truck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -35,7 +35,7 @@ export function WasteRequestVehiclesSection({
     const [scheduleMode, setScheduleMode] = useState<WasteRequestScheduleMode | null>(null);
     const [deliveryTarget, setDeliveryTarget] = useState<WasteRequestService | null>(null);
     const [cancelTarget, setCancelTarget] = useState<WasteRequestService | null>(null);
-    const editable = canManage && wasteRequest.status === 'PROGRAMADA';
+    const editable = canManage && isWasteRequestInProgress(wasteRequest.status);
     const canAdd = editable && wasteRequest.requiresTransport;
 
     if (wasteRequest.services.length === 0 && !canAdd) return null;

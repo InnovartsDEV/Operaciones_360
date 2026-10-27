@@ -19,6 +19,11 @@ export const disposalTripEntryInputSchema = z.object({
     originId: z.string().min(1, 'Selecciona el origen.'),
     treatmentId: z.string().min(1, 'Selecciona el tratamiento.'),
     manifestNumber: z.string().trim().max(100).nullish(),
+    declaredKg: z
+        .number({ error: 'Ingresa los kg declarados.' })
+        .positive('Los kg declarados deben ser mayores a cero.')
+        .max(999_999_999.99)
+        .nullish(),
 });
 export type DisposalTripEntryInput = z.infer<typeof disposalTripEntryInputSchema>;
 
@@ -27,6 +32,7 @@ export const registerEntrySchema = z
         scaleId: z.uuid('Selecciona una báscula válida.'),
         weight: weightSchema,
         observations: observationsSchema,
+        confirmOverCapacity: z.boolean().optional(),
         entries: z
             .array(disposalTripEntryInputSchema)
             .min(1, 'Registra al menos un residuo.')
@@ -53,6 +59,7 @@ export const registerExitSchema = z.object({
     weight: weightSchema,
     exitAt: z.iso.datetime({ offset: true, error: 'La fecha y hora de salida no es válida.' }).nullish(),
     observations: observationsSchema,
+    confirmOverCapacity: z.boolean().optional(),
 });
 export type RegisterExit = z.infer<typeof registerExitSchema>;
 

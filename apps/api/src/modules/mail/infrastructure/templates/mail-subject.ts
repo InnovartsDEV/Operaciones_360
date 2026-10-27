@@ -1,5 +1,6 @@
 import type { AssignmentNoticeDetails } from '../../domain/ports/mail.port';
 import type { MailJobPayload } from '../../domain/mail-job';
+import type { WasteRequestProgressNotice } from '@repo/shared';
 
 const ASSIGNMENT_CHANGE_LABELS: Record<
   AssignmentNoticeDetails['change'],
@@ -18,6 +19,13 @@ const ASSIGNMENT_KIND_LABELS: Record<AssignmentNoticeDetails['kind'], string> =
     VEHICULO: 'vehículo',
   };
 
+const PROGRESS_NOTICE_SUBJECT: Record<WasteRequestProgressNotice, string> = {
+  CLOSE_SUGGESTED: 'Solicitud lista para cerrar',
+  OVERAGE: 'Solicitud con excedente',
+  SHORTFALL: 'Solicitud con faltante sin vehículos',
+  ALL_WEIGHED: 'Solicitud con todos los vehículos pesados',
+};
+
 export function getMailSubject(job: MailJobPayload): string {
   switch (job.type) {
     case 'sendVerificationEmail':
@@ -32,6 +40,8 @@ export function getMailSubject(job: MailJobPayload): string {
       return `Cliente nuevo por verificar — ${job.details.folio}`;
     case 'sendWasteRequestCarteraRetainedAlert':
       return `Solicitud retenida por cartera — ${job.details.folio}`;
+    case 'sendWasteRequestProgressNotice':
+      return `${PROGRESS_NOTICE_SUBJECT[job.details.notice]} — ${job.details.folio}`;
     case 'sendWasteRequestPendingSiesaValidationAlert':
       return `Solicitud pendiente de validación de cartera — ${job.details.folio}`;
     case 'sendClientPortalInvitation':

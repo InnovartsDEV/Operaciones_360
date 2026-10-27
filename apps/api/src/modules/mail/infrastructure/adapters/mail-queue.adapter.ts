@@ -19,6 +19,7 @@ import type {
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
+  WasteRequestProgressNoticeDetails,
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
@@ -126,6 +127,17 @@ export class MailQueueAdapter implements MailPort {
   ) {
     return this.enqueue(
       { type: 'sendWasteRequestCarteraRetainedAlert', to, details },
+      context,
+    );
+  }
+
+  sendWasteRequestProgressNotice(
+    to: string[],
+    details: WasteRequestProgressNoticeDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendWasteRequestProgressNotice', to, details },
       context,
     );
   }

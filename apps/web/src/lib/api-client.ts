@@ -8,7 +8,7 @@ type ApiEnvelope<T> = {
     message?: string;
     data?: T;
     error?: string | string[];
-    meta?: { warning?: string; notification?: AssignmentNotificationSummary };
+    meta?: { warning?: string; notification?: AssignmentNotificationSummary; contractWarnings?: string[] };
 };
 
 export class ApiError extends Error {

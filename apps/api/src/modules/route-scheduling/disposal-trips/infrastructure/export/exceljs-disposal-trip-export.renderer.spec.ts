@@ -26,6 +26,9 @@ const HEADERS = [
   'metodo_calculo',
   'observaciones',
   'consecutivo_manual',
+  'kg_declarados',
+  'fuente_kg_declarados',
+  'peso_neto_asignado',
 ];
 
 function makeRow(
@@ -52,6 +55,9 @@ function makeRow(
     peso_salida: 10970.5,
     peso_neto: 18129.5,
     tara: null,
+    kg_declarados: 4000,
+    fuente_kg_declarados: 'Conductor',
+    peso_neto_asignado: 18129.5,
     metodo_calculo: 'Entrada – salida',
     observaciones: 'Sin novedad',
     consecutivo_manual: 12,
@@ -87,7 +93,7 @@ describe('ExceljsDisposalTripExportRenderer', () => {
     const sheet = workbook.getWorksheet('Pesaje')!;
 
     expect(sheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
-    expect(sheet.autoFilter).toBe('A1:W1');
+    expect(sheet.autoFilter).toBe('A1:Z1');
   });
 
   it('writes the manual consecutive as an integer cell and leaves it empty when absent', async () => {

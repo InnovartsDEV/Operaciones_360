@@ -54,7 +54,7 @@ export function isWasteRequestServiceOverdue(service: WasteRequestOverdueService
 }
 
 export function isWasteRequestOverdue(candidate: WasteRequestOverdueCandidate, now: Date): boolean {
-    if (candidate.status !== 'PROGRAMADA') return false;
+    if (candidate.status !== 'PROGRAMADA' && candidate.status !== 'EN_EJECUCION') return false;
     return candidate.services.some((service) => isWasteRequestServiceOverdue(service, now));
 }
 

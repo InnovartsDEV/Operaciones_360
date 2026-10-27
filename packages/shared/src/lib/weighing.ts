@@ -10,6 +10,7 @@ export type WeighingEntryDraft = {
     treatmentId: string;
     manifestNumber: string;
     hazardous: boolean;
+    declaredKg: string;
 };
 
 export type WeighingEntryDraftField = 'wasteTypeId' | 'generatorName' | 'originId' | 'treatmentId' | 'manifestNumber';
@@ -84,6 +85,7 @@ export function buildWeighingEntryDrafts(services: WeighingTripService[]): Weigh
             generatorDocument: service.clientDocumentNumber ?? '',
             originId: '',
             manifestNumber: service.manifestNumber ?? '',
+            declaredKg: '',
         };
         const seen = new Set<string>();
         const discharges = service.discharges.filter((discharge) => {

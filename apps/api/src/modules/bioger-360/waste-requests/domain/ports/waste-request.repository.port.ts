@@ -38,6 +38,7 @@ export type WasteRequestItemToCreate = {
   tariffValue: number | null;
   listTariffValue: number | null;
   lineValue: number | null;
+  requestedKg: number | null;
   treatmentId: string | null;
   disposalSiteId: string | null;
 };
@@ -51,6 +52,7 @@ export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
   clientId: string;
   tariffValue: number | null;
   tripsCount: number | null;
+  requestedKg: number | null;
   tarifaVehiculoId: string | null;
   vehicleTariffValue: number | null;
   listVehicleTariffValue: number | null;
@@ -93,6 +95,7 @@ export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {
   items: WasteRequestItemToCreate[];
   tariffValue: number | null;
   tripsCount: number | null;
+  requestedKg: number | null;
   tarifaVehiculoId: string | null;
   vehicleTariffValue: number | null;
   listVehicleTariffValue: number | null;

@@ -33,6 +33,7 @@ function service(
     manifestNumber: null,
     discharges: [],
     allowedWasteTypes: null,
+    declaredKgSuggestions: [],
     ...overrides,
   };
 }
@@ -170,6 +171,7 @@ describe('buildWeighingEntryDrafts', () => {
         treatmentId: 'treat-1',
         manifestNumber: '',
         hazardous: false,
+        declaredKg: '',
       },
       {
         scheduledServiceId: SERVICE_ID,
@@ -181,6 +183,7 @@ describe('buildWeighingEntryDrafts', () => {
         treatmentId: '',
         manifestNumber: '',
         hazardous: false,
+        declaredKg: '',
       },
     ]);
   });
@@ -220,6 +223,7 @@ describe('buildWeighingEntryDrafts', () => {
         treatmentId: '',
         manifestNumber: '',
         hazardous: false,
+        declaredKg: '',
       },
     ]);
     expect(missingEntryDraftField(drafts[0])).toBe('wasteTypeId');
@@ -237,6 +241,7 @@ describe('missingEntryDraftField', () => {
     treatmentId: 'treat-1',
     manifestNumber: '',
     hazardous: false,
+    declaredKg: '',
   };
 
   it('requires the manifest only for hazardous wastes', () => {

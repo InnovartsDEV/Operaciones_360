@@ -12,6 +12,7 @@ import {
     resolveWasteRequestDisplayStatus,
     type WasteRequestDisplayStatus,
     canChangeWasteRequestStatus,
+    isWasteRequestInProgress,
     type CarteraDecision,
     type Member,
     type TreatmentWithWasteTypes,
@@ -71,6 +72,7 @@ import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteReques
 import { WasteRequestQuoteForm } from '../components/forms/WasteRequestQuoteForm';
 import { WasteRequestScheduleForm } from '../components/forms/WasteRequestScheduleForm';
 import { WasteRequestVehiclesSection } from '../components/WasteRequestVehiclesSection';
+import { WasteRequestProgressInline, WasteRequestProgressSection } from '../components/WasteRequestProgressSection';
 import { WasteRequestDeliveryProposalsSection } from '../components/WasteRequestDeliveryProposalsSection';
 import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
 import { WasteRequestAssigneeForm } from '../components/forms/WasteRequestAssigneeForm';
@@ -943,7 +945,7 @@ function WasteRequestsTable({
         can('wasteRequest', 'update') && canChangeWasteRequestStatus(wr.status);
 
     const canConfirmScheduling = (wr: WasteRequest) =>
-        wr.status === 'PROGRAMADA' &&
+        isWasteRequestInProgress(wr.status) &&
         wr.requiresTransport &&
         wr.pendienteDeProgramacion &&
         can('wasteRequest', 'update');
@@ -1034,6 +1036,7 @@ function WasteRequestsTable({
                             carteraCheckFailed={row.original.carteraCheckFailed}
                         />
                         <WasteRequestOverdueBadge overdue={row.original.overdue} requiresTransport={row.original.requiresTransport} />
+                        <WasteRequestProgressInline wasteRequest={row.original} />
                     </div>
                 ),
             },
@@ -1387,7 +1390,7 @@ function WasteRequestDetail({
         wasteRequest.status === 'PENDIENTE_COTIZACION' &&
         can('wasteRequest', 'update');
     const canConfirmScheduling =
-        wasteRequest.status === 'PROGRAMADA' &&
+        isWasteRequestInProgress(wasteRequest.status) &&
         wasteRequest.requiresTransport &&
         wasteRequest.pendienteDeProgramacion &&
         can('wasteRequest', 'update');
@@ -1860,6 +1863,11 @@ function WasteRequestDetail({
                                                       proposals={wasteRequest.deliveryProposals}
                                                   />
                                               )}
+
+                                              <WasteRequestProgressSection
+                                                  wasteRequest={wasteRequest}
+                                                  canClose={can('wasteRequest', 'update')}
+                                              />
 
                                               <WasteRequestVehiclesSection
                                                   wasteRequest={wasteRequest}

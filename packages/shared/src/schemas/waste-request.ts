@@ -19,6 +19,7 @@ export const wasteRequestStatusSchema = z.enum([
     'PENDIENTE_COTIZACION',
     'COTIZADA',
     'PROGRAMADA',
+    'EN_EJECUCION',
     'PENDIENTE_CREACION_SIESA',
     'RECHAZADA_CLIENTE',
     'CERRADA',
@@ -34,14 +35,21 @@ export const WASTE_REQUEST_STATUS_TRANSITIONS: Record<
     BLOQUEADA: ['PENDIENTE_COTIZACION', 'PROGRAMADA', 'CERRADA', 'RECHAZADA'],
     PENDIENTE_COTIZACION: ['COTIZADA', 'CERRADA', 'RECHAZADA'],
     COTIZADA: ['CERRADA', 'RECHAZADA'],
-    PROGRAMADA: ['PENDIENTE_COTIZACION', 'CERRADA', 'RECHAZADA'],
+    PROGRAMADA: ['PENDIENTE_COTIZACION', 'EN_EJECUCION', 'CERRADA', 'RECHAZADA'],
+    EN_EJECUCION: ['CERRADA'],
     PENDIENTE_CREACION_SIESA: ['CERRADA', 'RECHAZADA'],
     RECHAZADA_CLIENTE: ['PENDIENTE_COTIZACION', 'RECHAZADA'],
     CERRADA: [],
     RECHAZADA: [],
 };
 
-export const WASTE_REQUEST_SYSTEM_ONLY_STATUSES: WasteRequestStatus[] = ['COTIZADA', 'PENDIENTE_CREACION_SIESA'];
+export const WASTE_REQUEST_SYSTEM_ONLY_STATUSES: WasteRequestStatus[] = ['COTIZADA', 'PENDIENTE_CREACION_SIESA', 'EN_EJECUCION'];
+
+export const WASTE_REQUEST_IN_PROGRESS_STATUSES: WasteRequestStatus[] = ['PROGRAMADA', 'EN_EJECUCION'];
+
+export function isWasteRequestInProgress(status: WasteRequestStatus): boolean {
+    return WASTE_REQUEST_IN_PROGRESS_STATUSES.includes(status);
+}
 
 export const WASTE_REQUEST_CONDITIONAL_MANUAL_STATUSES: WasteRequestStatus[] = ['PROGRAMADA'];
 
@@ -67,6 +75,7 @@ export const WASTE_REQUEST_STATUS_LABEL: Record<WasteRequestStatus, string> = {
     PENDIENTE_COTIZACION: 'Pendiente de cotizar',
     COTIZADA: 'Cotizada',
     PROGRAMADA: 'Programada',
+    EN_EJECUCION: 'En ejecución',
     PENDIENTE_CREACION_SIESA: 'Pendiente de creación en Siesa',
     RECHAZADA_CLIENTE: 'Rechazada por el cliente',
     CERRADA: 'Cerrada',
@@ -79,6 +88,7 @@ export const WASTE_REQUEST_STATUS_VARIANT: Record<WasteRequestStatus, WasteReque
     PENDIENTE_COTIZACION: 'secondary',
     COTIZADA: 'default',
     PROGRAMADA: 'default',
+    EN_EJECUCION: 'default',
     PENDIENTE_CREACION_SIESA: 'secondary',
     RECHAZADA_CLIENTE: 'destructive',
     CERRADA: 'outline',
@@ -96,6 +106,7 @@ export const WASTE_REQUEST_DISPLAY_STATUSES: WasteRequestDisplayStatus[] = [
     'PENDIENTE_CREACION_SIESA',
     'PENDIENTE_PROGRAMACION',
     'PROGRAMADA',
+    'EN_EJECUCION',
     'CERRADA',
     'RECHAZADA',
 ];
@@ -106,7 +117,7 @@ export function resolveWasteRequestDisplayStatus(wasteRequest: {
     clientSiesaVerified?: boolean | null;
     carteraCheckFailed?: boolean | null;
 }): WasteRequestDisplayStatus {
-    if (wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion) {
+    if (isWasteRequestInProgress(wasteRequest.status) && wasteRequest.pendienteDeProgramacion) {
         return 'PENDIENTE_PROGRAMACION';
     }
     return wasteRequest.status;
@@ -125,6 +136,7 @@ export type WasteRequestStatusTone =
     | 'amber'
     | 'orange'
     | 'sky'
+    | 'teal'
     | 'emerald'
     | 'zinc';
 
@@ -138,6 +150,7 @@ export const WASTE_REQUEST_STATUS_TONE: Record<WasteRequestDisplayStatus, WasteR
     COTIZADA: 'sky',
     PENDIENTE_PROGRAMACION: 'orange',
     PROGRAMADA: 'emerald',
+    EN_EJECUCION: 'teal',
     CERRADA: 'zinc',
 };
 
@@ -462,9 +475,26 @@ export const createWasteRequestDraftSchema = z.object({
 });
 export type CreateWasteRequestDraft = z.infer<typeof createWasteRequestDraftSchema>;
 
+export const WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT = 5;
+export const WASTE_REQUEST_MAX_CLOSE_TOLERANCE_PERCENT = 50;
+
+export const closeWasteRequestSchema = z.object({
+    reason: z
+        .string()
+        .trim()
+        .min(5, 'Indica el motivo del cierre (mínimo 5 caracteres).')
+        .max(500),
+});
+export type CloseWasteRequest = z.infer<typeof closeWasteRequestSchema>;
+
 export const updateWasteRequestNotificationSettingsSchema = z.object({
     commercialEmails: z.array(z.string().email()).max(10),
     accountingEmails: z.array(z.string().email()).max(10),
+    closeTolerancePercent: z
+        .number({ error: 'Ingresa el porcentaje de tolerancia.' })
+        .min(0, 'La tolerancia no puede ser negativa.')
+        .max(WASTE_REQUEST_MAX_CLOSE_TOLERANCE_PERCENT, `La tolerancia no puede superar ${WASTE_REQUEST_MAX_CLOSE_TOLERANCE_PERCENT} %.`)
+        .optional(),
 });
 export type UpdateWasteRequestNotificationSettings = z.infer<
     typeof updateWasteRequestNotificationSettingsSchema

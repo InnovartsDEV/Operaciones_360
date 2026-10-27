@@ -225,6 +225,20 @@ export class DisposalTripTicketService {
       netWeightMethod: NET_WEIGHT_METHOD_LABEL[
         trip.netWeightMethod ?? 'ENTRADA_SALIDA'
       ].replace(/[–−]/g, '-'),
+      allocation:
+        (isExit &&
+          trip.entries
+            .flatMap((entry, index) =>
+              entry.allocatedNetWeight === null
+                ? []
+                : [
+                    `${parameterNames[entry.wasteTypeId] ?? 'Residuo'} · ${
+                      tripClients[index]?.name ?? entry.generatorName
+                    }: ${formatTicketWeight(entry.allocatedNetWeight)}`,
+                  ],
+            )
+            .join(', ')) ||
+        TICKET_EMPTY_VALUE,
       vehicleType: vehicle?.vehicleTypeId
         ? (parameterNames[vehicle.vehicleTypeId] ?? TICKET_EMPTY_VALUE)
         : TICKET_EMPTY_VALUE,

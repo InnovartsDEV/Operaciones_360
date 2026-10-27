@@ -28,6 +28,11 @@ import {
 import { findWasteEligibilityError } from '../../domain/waste-eligibility';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
 import {
+  CLIENT_CONTRACT_COVERAGE_PORT,
+  type ClientContractCoveragePort,
+} from '../../domain/ports/client-contract-coverage.port';
+import { rangeHasCoverageGap } from '../../domain/contract-coverage';
+import {
   RECURRING_DEMAND_PORT,
   type ClientRecurringReference,
   type RecurringDemandPort,
@@ -100,6 +105,9 @@ export class FixedRoutesService {
     @Optional()
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectory?: ClientDirectoryPort,
+    @Optional()
+    @Inject(CLIENT_CONTRACT_COVERAGE_PORT)
+    private readonly contractCoverage?: ClientContractCoveragePort,
   ) {}
 
   async findClientWasteTypeOptions(
@@ -225,6 +233,7 @@ export class FixedRoutesService {
   ): Promise<{
     fixedRoute: FixedRoute;
     notification: AssignmentNotificationSummary;
+    contractWarnings: string[];
   }> {
     const vehicle = await this.assertVehicleOwned(
       organizationId,
@@ -266,7 +275,11 @@ export class FixedRoutesService {
       },
     );
 
-    return { fixedRoute, notification };
+    return {
+      fixedRoute,
+      notification,
+      contractWarnings: await this.contractWarnings(organizationId, fixedRoute),
+    };
   }
 
   async findAll(
@@ -309,6 +322,7 @@ export class FixedRoutesService {
   ): Promise<{
     fixedRoute: FixedRoute;
     notification: AssignmentNotificationSummary;
+    contractWarnings: string[];
   }> {
     const before = await this.findOwned(id, organizationId);
 
@@ -393,7 +407,38 @@ export class FixedRoutesService {
       Boolean(dto.crew),
     );
 
-    return { fixedRoute, notification };
+    return {
+      fixedRoute,
+      notification,
+      contractWarnings: await this.contractWarnings(organizationId, fixedRoute),
+    };
+  }
+
+  async contractWarnings(
+    organizationId: string,
+    route: FixedRoute,
+  ): Promise<string[]> {
+    if (route.clientId || !this.contractCoverage) return [];
+    const clientIds = [...new Set(route.stops.map((stop) => stop.clientId))];
+    if (clientIds.length === 0) return [];
+    const windows = await this.contractCoverage.findContractWindows(
+      organizationId,
+      clientIds,
+    );
+    const from = (route.startDate ?? bogotaTodayDate())
+      .toISOString()
+      .slice(0, 10);
+    const to = route.endDate ? route.endDate.toISOString().slice(0, 10) : null;
+    const uncovered = clientIds.filter((clientId) =>
+      rangeHasCoverageGap(windows.get(clientId), from, to),
+    );
+    if (uncovered.length === 0) return [];
+    const names =
+      (await this.clientDirectory?.findClientNames(uncovered)) ?? {};
+    return uncovered.map(
+      (clientId) =>
+        `El cliente ${names[clientId] ?? clientId} no tiene contrato vigente en todo el rango de la ruta; los días fuera de vigencia no generarán servicio.`,
+    );
   }
 
   private async assertRemovedStopsWithoutHistory(

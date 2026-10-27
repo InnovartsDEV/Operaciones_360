@@ -637,6 +637,7 @@ enum WasteRequestStatus {
   PENDIENTE_COTIZACION
   COTIZADA
   PROGRAMADA
+  EN_EJECUCION
   PENDIENTE_CREACION_SIESA
   RECHAZADA_CLIENTE
   CERRADA
@@ -704,6 +705,13 @@ model WasteRequest {
 
   pendienteDeProgramacion Boolean @default(false) @map("pendiente_de_programacion")
 
+  requestedKg         Decimal?  @map("requested_kg") @db.Decimal(12, 2)
+  deliveredKg         Decimal   @default(0) @map("delivered_kg") @db.Decimal(12, 2)
+  progressUpdatedAt   DateTime? @map("progress_updated_at")
+  closeSuggestedAt    DateTime? @map("close_suggested_at")
+  overageNotifiedAt   DateTime? @map("overage_notified_at")
+  shortfallNotifiedAt DateTime? @map("shortfall_notified_at")
+
   quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
   quoteObservations String?  @map("quote_observations") @db.Text
 
@@ -750,6 +758,8 @@ model WasteRequestItem {
   wasteType           TipoResiduo @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   approximateQuantity Decimal     @map("approximate_quantity") @db.Decimal(10, 2)
   measurementUnitId   String      @map("measurement_unit_id")
+  requestedKg         Decimal?    @map("requested_kg") @db.Decimal(12, 2)
+  deliveredKg         Decimal     @default(0) @map("delivered_kg") @db.Decimal(12, 2)
 
   tariffId    String?  @map("tariff_id") @db.Uuid
   tariff      Tariff?  @relation(fields: [tariffId], references: [id], onDelete: SetNull)
@@ -939,8 +949,11 @@ model WasteRequestNotificationSettings {
   organizationId   String   @unique @map("organization_id")
   commercialEmails String[] @default([]) @map("commercial_emails")
   accountingEmails String[] @default([]) @map("accounting_emails")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  closeTolerancePercent Decimal @default(5) @map("close_tolerance_percent") @db.Decimal(5, 2)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("waste_request_notification_settings")
 }
@@ -1595,6 +1608,12 @@ enum NetWeightMethod {
   ENTRADA_TARA
 }
 
+enum DeclaredKgSource {
+  CONDUCTOR
+  CLIENTE
+  BASCULA
+}
+
 enum DisposalUnloadSource {
   CONDUCTOR
   BASCULA
@@ -1659,23 +1678,26 @@ model DisposalTripTicketCounter {
 }
 
 model DisposalTripEntry {
-  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId     String           @map("organization_id")
-  tripId             String           @map("trip_id") @db.Uuid
-  trip               DisposalTrip     @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  scheduledServiceId String           @map("scheduled_service_id") @db.Uuid
-  scheduledService   ScheduledService @relation(fields: [scheduledServiceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  clientId           String?          @map("client_id")
-  generatorName      String           @map("generator_name")
-  generatorDocument  String?          @map("generator_document")
-  wasteTypeId        String           @map("waste_type_id") @db.Uuid
-  wasteType          TipoResiduo      @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  originId           String           @map("origin_id")
-  treatmentId        String           @map("treatment_id")
-  disposalSiteId     String?          @map("disposal_site_id") @db.Uuid
-  disposalSite       DisposalSite?    @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  manifestNumber     String?          @map("manifest_number")
-  createdAt          DateTime         @default(now()) @map("created_at")
+  id                 String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId     String            @map("organization_id")
+  tripId             String            @map("trip_id") @db.Uuid
+  trip               DisposalTrip      @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  scheduledServiceId String            @map("scheduled_service_id") @db.Uuid
+  scheduledService   ScheduledService  @relation(fields: [scheduledServiceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  clientId           String?           @map("client_id")
+  generatorName      String            @map("generator_name")
+  generatorDocument  String?           @map("generator_document")
+  wasteTypeId        String            @map("waste_type_id") @db.Uuid
+  wasteType          TipoResiduo       @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  originId           String            @map("origin_id")
+  treatmentId        String            @map("treatment_id")
+  disposalSiteId     String?           @map("disposal_site_id") @db.Uuid
+  disposalSite       DisposalSite?     @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  manifestNumber     String?           @map("manifest_number")
+  declaredKg         Decimal?          @map("declared_kg") @db.Decimal(12, 2)
+  declaredKgSource   DeclaredKgSource? @map("declared_kg_source")
+  allocatedNetWeight Decimal?          @map("allocated_net_weight") @db.Decimal(12, 2)
+  createdAt          DateTime          @default(now()) @map("created_at")
 
   @@unique([scheduledServiceId, wasteTypeId])
   @@index([tripId])

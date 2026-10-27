@@ -19,6 +19,7 @@ const TONE_BADGE_CLASS: Record<WasteRequestStatusTone, string> = {
     amber: 'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300',
     orange: 'border-orange-500/40 bg-orange-500/18 text-orange-700 dark:border-orange-400/40 dark:bg-orange-400/18 dark:text-orange-300',
     sky: 'border-sky-500/30 bg-sky-500/12 text-sky-700 dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-300',
+    teal: 'border-teal-500/30 bg-teal-500/12 text-teal-700 dark:border-teal-400/35 dark:bg-teal-400/15 dark:text-teal-300',
     emerald: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-300',
     zinc: 'border-zinc-400/30 bg-zinc-500/10 text-zinc-600 dark:border-zinc-500/35 dark:bg-zinc-400/10 dark:text-zinc-400',
 }
@@ -30,6 +31,7 @@ const TONE_DOT_CLASS: Record<WasteRequestStatusTone, string> = {
     amber: 'bg-amber-500',
     orange: 'bg-orange-500',
     sky: 'bg-sky-500',
+    teal: 'bg-teal-500',
     emerald: 'bg-emerald-500',
     zinc: 'bg-zinc-500',
 }

@@ -348,6 +348,9 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         },
         onSuccess: async ({ meta }) => {
             assignmentToast(fixedRoute ? 'Ruta fija actualizada.' : 'Ruta fija creada.', meta?.notification);
+            for (const warning of meta?.contractWarnings ?? []) {
+                toast.warning(warning, { duration: 12000 });
+            }
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
             onDone();
         },

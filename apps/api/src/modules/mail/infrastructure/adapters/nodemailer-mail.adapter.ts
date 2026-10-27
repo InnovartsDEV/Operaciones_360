@@ -20,6 +20,7 @@ import {
   WasteRequestClientValidationAlertDetails,
   WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
+  WasteRequestProgressNoticeDetails,
 } from '../../domain/ports/mail.port';
 import {
   escapeHtml,
@@ -365,6 +366,54 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           `Documento: ${details.requesterDocumentNumber}`,
           'Revisa la cartera del cliente y aprueba la continuidad del flujo desde el tablero de solicitudes.',
         ],
+      }),
+    );
+  }
+
+  async sendWasteRequestProgressNotice(
+    to: string[],
+    details: WasteRequestProgressNoticeDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendWasteRequestProgressNotice',
+      to,
+      details,
+    });
+    const kg = (value: number | null) =>
+      value === null ? 'sin dato' : `${collectionQuantity.format(value)} kg`;
+    const intro: Record<WasteRequestProgressNoticeDetails['notice'], string> = {
+      CLOSE_SUGGESTED: `La solicitud ${details.folio} de ${details.clientName} ya llevó lo solicitado (tolerancia ${collectionQuantity.format(details.tolerancePercent)} %). Puedes cerrarla.`,
+      OVERAGE: `La solicitud ${details.folio} de ${details.clientName} superó la cantidad solicitada.`,
+      SHORTFALL: `Todos los vehículos de la solicitud ${details.folio} de ${details.clientName} ya se pesaron y todavía falta peso. Programa otro vehículo o ciérrala con motivo.`,
+      ALL_WEIGHED: `Todos los vehículos de la solicitud ${details.folio} de ${details.clientName} ya se pesaron. Revisa el avance y ciérrala.`,
+    };
+    const lines = [
+      intro[details.notice],
+      `Solicitado: ${kg(details.requestedKg)}`,
+      `Llevado: ${kg(details.deliveredKg)}`,
+      ...(details.overageKg ? [`Excedente: ${kg(details.overageKg)}`] : []),
+      ...(details.shortfallKg ? [`Faltante: ${kg(details.shortfallKg)}`] : []),
+    ];
+    const cta = { label: 'Ver solicitud', url: details.requestUrl };
+    const [first, ...rest] = lines;
+    const bodyHtml = `<p>${escapeHtml(first)}</p>
+       <ul>${rest.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+       <p>Organización: ${escapeHtml(details.organizationName)}</p>`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: details.notice === 'SHORTFALL' ? 'amber' : 'orange',
+        logoUrl: this.logoUrl,
+        cta,
+      }),
+      renderEmailText({
+        title,
+        lines: [...lines, `Organización: ${details.organizationName}`],
+        cta,
       }),
     );
   }

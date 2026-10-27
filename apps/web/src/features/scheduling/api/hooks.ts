@@ -7,6 +7,7 @@ import type {
     FixedRoute,
     FixedRouteWasteTypeOptions,
     PlannedRoute,
+    ScheduleOutOfContractStop,
     ScheduledService,
     ScheduledServicePriority,
     ScheduledServiceSource,
@@ -135,6 +136,7 @@ export function useAssignedDrivers(vehicleId: string) {
 export type ScheduleWeekDay = {
     date: string;
     services: ScheduledService[];
+    outOfContract?: ScheduleOutOfContractStop[];
 };
 
 export function useRouteScheduleWeek(startIso: string) {

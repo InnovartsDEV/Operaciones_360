@@ -35,11 +35,15 @@ export class FixedRoutesController {
     @Session() session: UserSession,
     @Body() dto: CreateFixedRouteDto,
   ) {
-    const { fixedRoute, notification } = await this.fixedRoutesService.create(
-      session.session.activeOrganizationId!,
-      dto,
-    );
-    return ApiResponseDto.ok(fixedRoute, 'OK', { notification });
+    const { fixedRoute, notification, contractWarnings } =
+      await this.fixedRoutesService.create(
+        session.session.activeOrganizationId!,
+        dto,
+      );
+    return ApiResponseDto.ok(fixedRoute, 'OK', {
+      notification,
+      contractWarnings,
+    });
   }
 
   @Get()
@@ -111,12 +115,16 @@ export class FixedRoutesController {
     @Param('id') id: string,
     @Body() dto: UpdateFixedRouteDto,
   ) {
-    const { fixedRoute, notification } = await this.fixedRoutesService.update(
-      id,
-      session.session.activeOrganizationId!,
-      dto,
-    );
-    return ApiResponseDto.ok(fixedRoute, 'OK', { notification });
+    const { fixedRoute, notification, contractWarnings } =
+      await this.fixedRoutesService.update(
+        id,
+        session.session.activeOrganizationId!,
+        dto,
+      );
+    return ApiResponseDto.ok(fixedRoute, 'OK', {
+      notification,
+      contractWarnings,
+    });
   }
 
   @Audited('FixedRoute')

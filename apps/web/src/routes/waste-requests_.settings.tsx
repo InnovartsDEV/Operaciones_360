@@ -108,10 +108,11 @@ function NotificationSettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Notificaciones de validación de cliente</DialogTitle>
+          <DialogTitle>Notificaciones de solicitudes</DialogTitle>
           <DialogDescription>
             Correos que reciben aviso cuando una solicitud queda bloqueada por
-            un cliente nuevo, para validarlo y crearlo en SIESA.
+            un cliente nuevo, y avisos de avance (lista para cerrar, excedente,
+            faltante) que llegan a comercial.
           </DialogDescription>
         </DialogHeader>
 

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   isHazardousWasteType,
+  DECLARED_KG_SOURCE_LABEL,
   NET_WEIGHT_METHOD_LABEL,
   type DisposalTripExportQuery,
 } from '@repo/shared';
@@ -168,6 +169,11 @@ export class DisposalTripExportService {
         peso_salida: trip.exitWeight,
         peso_neto: trip.netWeight,
         tara: trip.tareWeight,
+        kg_declarados: item.declaredKg,
+        fuente_kg_declarados: item.declaredKgSource
+          ? DECLARED_KG_SOURCE_LABEL[item.declaredKgSource]
+          : '',
+        peso_neto_asignado: item.allocatedNetWeight,
         metodo_calculo: trip.netWeightMethod
           ? NET_WEIGHT_METHOD_LABEL[trip.netWeightMethod]
           : '',

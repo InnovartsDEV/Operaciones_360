@@ -38,6 +38,9 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { key: 'metodo_calculo', width: 26 },
   { key: 'observaciones', width: 40 },
   { key: 'consecutivo_manual', width: 20, integer: true },
+  { key: 'kg_declarados', width: 16, numeric: true },
+  { key: 'fuente_kg_declarados', width: 20 },
+  { key: 'peso_neto_asignado', width: 20, numeric: true },
 ];
 
 @Injectable()

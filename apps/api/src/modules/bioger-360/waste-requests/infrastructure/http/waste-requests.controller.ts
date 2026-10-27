@@ -32,6 +32,7 @@ import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.
 import {
   AddWasteRequestVehicleDto,
   CancelWasteRequestVehicleDto,
+  CloseWasteRequestDto,
   UpdateWasteRequestVehicleDto,
   AssignWasteRequestMemberDto,
   CarteraDecisionDto,
@@ -256,7 +257,7 @@ export class WasteRequestsController {
   @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
   @Get(':id')
   findOne(@Session() session: UserSession, @Param('id') id: string) {
-    return this.wasteRequestsService.findOne(
+    return this.wasteRequestsService.findOneWithProgress(
       id,
       session.session.activeOrganizationId!,
     );
@@ -472,6 +473,22 @@ export class WasteRequestsController {
       id,
       session.session.activeOrganizationId!,
       dto,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/close')
+  close(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: CloseWasteRequestDto,
+  ) {
+    return this.wasteRequestsService.closeManually(
+      id,
+      session.session.activeOrganizationId!,
+      dto.reason,
       session.user.id,
     );
   }
