@@ -33,5 +33,6 @@ export interface WasteTypeRepositoryPort {
     organizationId: string,
     parameterId: string,
   ): Promise<boolean>;
+  findKgUnitId(organizationId: string): Promise<string | null>;
   countReferences(id: string): Promise<number>;
 }

@@ -16,6 +16,7 @@ import {
 } from '@repo/shared';
 import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
 import { TIPO_VEHICULO_DEFAULTS } from './seed-data/tipo-vehiculo';
+import { CELDA_TRATAMIENTO_DEFAULTS } from './seed-data/celda-tratamiento';
 import { ensureStandardMeasurementUnits } from '../src/lib/measurement-units';
 
 const SUPERADMIN_EMAIL = 'superadmin@bioger.com';
@@ -417,6 +418,30 @@ async function main() {
     });
     console.log(`Tipo de residuo creado: ${item.code}`);
   }
+  for (const item of CELDA_TRATAMIENTO_DEFAULTS) {
+    const existingSite = await prisma.disposalSite.findFirst({
+      where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
+    });
+    if (existingSite) {
+      console.log(`Celda de disposición ya existe: ${item.code}, se omite`);
+    } else {
+      await prisma.disposalSite.create({
+        data: { organizationId: seededOrg.id, code: item.code, name: item.name },
+      });
+      console.log(`Celda de disposición creada: ${item.code}`);
+    }
+    const existingTreatment = await prisma.tratamiento.findFirst({
+      where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
+    });
+    if (existingTreatment) {
+      console.log(`Tratamiento ya existe: ${item.code}, se omite`);
+    } else {
+      await prisma.tratamiento.create({
+        data: { organizationId: seededOrg.id, code: item.code, name: item.name },
+      });
+      console.log(`Tratamiento creado: ${item.code}`);
+    }
+  }
   await seedOrgParameters(
     DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
     ORIGEN_RESIDUO_DEFAULTS,
@@ -434,6 +459,27 @@ async function main() {
     if (units.deactivated.length > 0) {
       console.log(
         `  Desactivadas (revisar remapeo): ${units.deactivated.join(', ')}`,
+      );
+    }
+    const kgUnit = await prisma.parameter.findFirst({
+      where: {
+        organizationId: organization.id,
+        code: 'KG',
+        deletedAt: null,
+        parameterType: { code: 'UNIDAD_MEDIDA' },
+      },
+      select: { id: true },
+    });
+    if (kgUnit) {
+      const filled = await prisma.tipoResiduo.updateMany({
+        where: {
+          organizationId: organization.id,
+          defaultMeasurementUnitId: null,
+        },
+        data: { defaultMeasurementUnitId: kgUnit.id },
+      });
+      console.log(
+        `Tipos de residuo con KG por defecto en ${organization.name}: ${filled.count}`,
       );
     }
   }

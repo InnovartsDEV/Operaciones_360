@@ -169,6 +169,19 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
     return count > 0;
   }
 
+  async findKgUnitId(organizationId: string): Promise<string | null> {
+    const unit = await this.prisma.parameter.findFirst({
+      where: {
+        organizationId,
+        code: 'KG',
+        deletedAt: null,
+        parameterType: { code: WASTE_REQUEST_CATALOG_CODES.measurementUnit },
+      },
+      select: { id: true },
+    });
+    return unit?.id ?? null;
+  }
+
   async countReferences(id: string): Promise<number> {
     const counts = await Promise.all([
       this.prisma.tratamientoTipoResiduo.count({ where: { wasteTypeId: id } }),

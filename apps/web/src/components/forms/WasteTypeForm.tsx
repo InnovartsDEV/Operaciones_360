@@ -19,8 +19,6 @@ import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
-const NO_DEFAULT_UNIT = '__none__';
-
 const emptyForm: CreateWasteType = {
     code: '',
     name: '',
@@ -37,6 +35,7 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const { data: measurementUnits } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
+    const kgUnitId = measurementUnits?.find((unit) => unit.code === 'KG')?.id ?? null;
     const [form, setForm] = useState<CreateWasteType>(
         wasteType
             ? {
@@ -53,13 +52,16 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
             : emptyForm,
     );
 
+    const selectedUnitId = form.defaultMeasurementUnitId ?? kgUnitId ?? '';
+
     const save = useMutation({
         mutationFn: async () => {
             const payload: CreateWasteType = {
                 ...form,
+                defaultMeasurementUnitId: selectedUnitId || null,
                 description: form.description?.trim() ? form.description : null,
                 codigoRespel: form.codigoRespel?.trim() ? form.codigoRespel.trim() : null,
-                lockMeasurementUnit: form.defaultMeasurementUnitId ? (form.lockMeasurementUnit ?? false) : false,
+                lockMeasurementUnit: selectedUnitId ? (form.lockMeasurementUnit ?? false) : false,
             };
             if (wasteType) {
                 return apiClient.patch<WasteType>(`/api/waste-types/${wasteType.id}`, payload);
@@ -81,7 +83,7 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
         save.mutate();
     }
 
-    const hasDefaultUnit = !!form.defaultMeasurementUnitId;
+    const hasDefaultUnit = !!selectedUnitId;
 
     return (
         <>
@@ -161,23 +163,15 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
                     </div>
                     <div className="grid gap-3 border-t border-border pt-4 sm:max-w-xs">
                         <div className="grid gap-2">
-                            <Label htmlFor="waste-type-default-unit">Unidad de medida por defecto (opcional)</Label>
+                            <Label htmlFor="waste-type-default-unit">Unidad de medida por defecto</Label>
                             <Select
-                                value={form.defaultMeasurementUnitId ?? NO_DEFAULT_UNIT}
-                                onValueChange={(value) =>
-                                    setForm({
-                                        ...form,
-                                        defaultMeasurementUnitId: value === NO_DEFAULT_UNIT ? null : value,
-                                        lockMeasurementUnit:
-                                            value === NO_DEFAULT_UNIT ? false : form.lockMeasurementUnit,
-                                    })
-                                }
+                                value={selectedUnitId}
+                                onValueChange={(value) => setForm({ ...form, defaultMeasurementUnitId: value })}
                             >
                                 <SelectTrigger id="waste-type-default-unit" className="w-full">
-                                    <SelectValue placeholder="Sin unidad por defecto" />
+                                    <SelectValue placeholder="Selecciona la unidad" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value={NO_DEFAULT_UNIT}>Sin unidad por defecto</SelectItem>
                                     {measurementUnits?.map((unit) => (
                                         <SelectItem key={unit.id} value={unit.id}>
                                             {unit.name}

@@ -31,7 +31,12 @@ export class WasteTypesService {
   async create(organizationId: string, dto: CreateWasteType) {
     await this.assertUniqueCode(organizationId, dto.code);
     await this.assertValidUnit(organizationId, dto.defaultMeasurementUnitId);
-    return this.wasteTypeRepository.create(organizationId, this.normalize(dto));
+    const data = this.normalize(dto);
+    if (!data.defaultMeasurementUnitId) {
+      data.defaultMeasurementUnitId =
+        await this.wasteTypeRepository.findKgUnitId(organizationId);
+    }
+    return this.wasteTypeRepository.create(organizationId, data);
   }
 
   findAll(organizationId: string, query: WasteTypeListQuery) {
@@ -69,6 +74,10 @@ export class WasteTypesService {
     }
     await this.assertValidUnit(organizationId, dto.defaultMeasurementUnitId);
     const data = this.normalize(dto);
+    if ('defaultMeasurementUnitId' in data && !data.defaultMeasurementUnitId) {
+      data.defaultMeasurementUnitId =
+        await this.wasteTypeRepository.findKgUnitId(organizationId);
+    }
     const effectiveUnit =
       dto.defaultMeasurementUnitId !== undefined
         ? dto.defaultMeasurementUnitId
