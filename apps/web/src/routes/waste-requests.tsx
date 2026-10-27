@@ -192,6 +192,7 @@ function buildListPath(
     clientStatusFilter: ClientStatusFilterValue,
     assignedMemberFilter: string,
     overdueOnly: boolean,
+    readyToCloseOnly: boolean,
 ) {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
@@ -201,6 +202,7 @@ function buildListPath(
     if (clientStatusFilter !== FILTER_ALL) params.set('clientStatus', clientStatusFilter);
     if (assignedMemberFilter !== FILTER_ALL) params.set('assignedMemberId', assignedMemberFilter);
     if (overdueOnly) params.set('overdue', 'true');
+    if (readyToCloseOnly) params.set('readyToClose', 'true');
     const qs = params.toString();
     return `/api/waste-requests${qs ? `?${qs}` : ''}`;
 }
@@ -229,6 +231,7 @@ function WasteRequestsPage() {
     const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
     const [assignedMemberFilter, setAssignedMemberFilter] = useState<string>(FILTER_ALL);
     const [overdueOnly, setOverdueOnly] = useState(false);
+    const [readyToCloseOnly, setReadyToCloseOnly] = useState(false);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestDisplayStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
     const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
@@ -277,6 +280,7 @@ function WasteRequestsPage() {
             clientStatusFilter,
             assignedMemberFilter,
             overdueOnly,
+            readyToCloseOnly,
         ],
         queryFn: () =>
             apiClient.get<WasteRequestsResponse>(
@@ -288,6 +292,7 @@ function WasteRequestsPage() {
                     clientStatusFilter,
                     assignedMemberFilter,
                     overdueOnly,
+                    readyToCloseOnly,
                 ),
             ),
         enabled: tab === 'listado',
@@ -440,6 +445,8 @@ function WasteRequestsPage() {
                         members={membersQuery.data}
                         overdueOnly={overdueOnly}
                         onOverdueOnlyChange={setOverdueOnly}
+                        readyToCloseOnly={readyToCloseOnly}
+                        onReadyToCloseOnlyChange={setReadyToCloseOnly}
                     />
 
                     {listQuery.error && (
@@ -486,6 +493,8 @@ function WasteRequestsPage() {
                                 wasteTypeFilter,
                                 clientStatusFilter,
                                 assignedMemberFilter,
+                                overdueOnly,
+                                readyToCloseOnly,
                             ].join('|')}
                             emptyMessage={`No hay solicitudes para mostrar (${listTotal} en total).`}
                         />
@@ -775,6 +784,8 @@ function WasteRequestsListFilters({
     members,
     overdueOnly,
     onOverdueOnlyChange,
+    readyToCloseOnly,
+    onReadyToCloseOnlyChange,
 }: {
     search: string;
     onSearchChange: (value: string) => void;
@@ -792,6 +803,8 @@ function WasteRequestsListFilters({
     members: Member[] | undefined;
     overdueOnly: boolean;
     onOverdueOnlyChange: (value: boolean) => void;
+    readyToCloseOnly: boolean;
+    onReadyToCloseOnlyChange: (value: boolean) => void;
 }) {
     return (
         <div className="@container w-full">
@@ -893,6 +906,14 @@ function WasteRequestsListFilters({
                     onCheckedChange={(checked) => onOverdueOnlyChange(checked === true)}
                 />
                 <Label htmlFor="filter-overdue">Solo atrasadas</Label>
+            </div>
+            <div className="flex min-h-9 items-center gap-2 @sm:order-8 @7xl:order-0">
+                <Checkbox
+                    id="filter-ready-to-close"
+                    checked={readyToCloseOnly}
+                    onCheckedChange={(checked) => onReadyToCloseOnlyChange(checked === true)}
+                />
+                <Label htmlFor="filter-ready-to-close">Listas para cerrar</Label>
             </div>
         </div>
         </div>

@@ -8,6 +8,7 @@ import { cn } from '../lib/utils';
 import { WasteRequestCloseForm } from './forms/WasteRequestCloseForm';
 import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 
 const percentFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
@@ -198,8 +199,15 @@ export function WasteRequestProgressInline({ wasteRequest }: { wasteRequest: Was
         progress.percent !== null
             ? `${percentFormatter.format(progress.percent)} % llevado${(progress.overageKg ?? 0) > 0 ? ` · +${formatWeightKg(progress.overageKg ?? 0)}` : ''}`
             : `${formatWeightKg(progress.deliveredKg)} llevados`;
+    const readyToClose = isWasteRequestInProgress(wasteRequest.status) && progress.closeSuggested;
     return (
         <span className="flex w-full max-w-36 flex-col gap-1">
+            {readyToClose && (
+                <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 />
+                    Lista para cerrar
+                </Badge>
+            )}
             <span className="text-xs tabular-nums text-muted-foreground">{label}</span>
             {progress.percent !== null && <WasteRequestProgressBar progress={progress} className="h-1.5" />}
         </span>

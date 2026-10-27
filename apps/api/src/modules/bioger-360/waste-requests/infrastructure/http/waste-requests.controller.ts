@@ -184,9 +184,17 @@ export class WasteRequestsController {
     @Query('clientStatus') clientStatus?: WasteRequestClientStatus,
     @Query('assignedMemberId') assignedMemberId?: string,
     @Query('overdue') overdue?: string,
+    @Query('readyToClose') readyToClose?: string,
   ) {
     if (overdue !== undefined && overdue !== 'true' && overdue !== 'false') {
       throw new BadRequestException('overdue debe ser true o false.');
+    }
+    if (
+      readyToClose !== undefined &&
+      readyToClose !== 'true' &&
+      readyToClose !== 'false'
+    ) {
+      throw new BadRequestException('readyToClose debe ser true o false.');
     }
     return this.wasteRequestsService.findAll(
       session.session.activeOrganizationId!,
@@ -200,6 +208,7 @@ export class WasteRequestsController {
       clientStatus,
       assignedMemberId,
       overdue === undefined ? undefined : overdue === 'true',
+      readyToClose === undefined ? undefined : readyToClose === 'true',
     );
   }
 
