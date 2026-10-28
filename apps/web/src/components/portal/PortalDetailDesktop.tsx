@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { quoteTotalWithVat } from '@repo/shared';
 import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../waste-request-status-badge';
 import { ChevronDown, ChevronLeft, Info } from 'lucide-react';
 import { portalCurrency, portalDate, wasteSummary } from '../../lib/portal';
@@ -20,6 +21,8 @@ import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal
 import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
 import { PortalProgressSection } from './PortalProgressSection';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
+import { PortalQuoteContractSection } from './PortalQuoteContractSection';
+import { splitQuoteContractDocuments } from '../../lib/portal-quote-contract';
 import {
     AcceptBlockedNotice,
     DocumentLink,
@@ -52,6 +55,7 @@ export function PortalDetailDesktop({
 
     const presentation = statusPresentation(wasteRequest);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
+    const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 
     function openRejectDialog() {
         setRejecting(true);
@@ -129,10 +133,14 @@ export function PortalDetailDesktop({
                             <div className="flex flex-wrap items-start justify-between gap-4">
                                 <div className="flex flex-col gap-1">
                                     <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                                        Valor cotizado
+                                        {wasteRequest.quoteVatValue != null
+                                            ? 'Valor cotizado (IVA incluido)'
+                                            : 'Valor cotizado'}
                                     </span>
                                     <span className="text-3xl font-semibold tracking-tight text-foreground">
-                                        {portalCurrency.format(wasteRequest.quotedValue)}
+                                        {portalCurrency.format(
+                                            quoteTotalWithVat(wasteRequest) ?? wasteRequest.quotedValue,
+                                        )}
                                     </span>
                                     <p className="text-[13px] text-muted-foreground">
                                         {wasteRequest.paymentTerms === 'CREDITO'
@@ -189,6 +197,24 @@ export function PortalDetailDesktop({
                             uploadingKind={uploadingQuoteDocumentKind}
                             onUpload={onUploadQuoteDocument}
                             sectionVariant="inline"
+                        />
+                    )}
+
+                    <PortalQuoteContractSection
+                        wasteRequestId={wasteRequest.id}
+                        documents={quoteContract}
+                        awaitingResponse={awaitingResponse}
+                        sectionVariant="inline"
+                    />
+
+                    {awaitingResponse && (
+                        <PortalQuoteDocumentsSection
+                            wasteRequestId={wasteRequest.id}
+                            quoteDocuments={quoteDocuments}
+                            uploadingKind={uploadingQuoteDocumentKind}
+                            onUpload={onUploadQuoteDocument}
+                            sectionVariant="inline"
+                            scope="optional"
                         />
                     )}
 
@@ -262,14 +288,14 @@ export function PortalDetailDesktop({
                         hint="Soportes cargados y documentos generados en el proceso."
                         variant="inline"
                     >
-                        {!documents?.length && (
+                        {!otherDocuments.length && (
                             <p className="text-sm text-muted-foreground">
                                 Sin documentos disponibles.
                             </p>
                         )}
-                        {!!documents?.length && (
+                        {!!otherDocuments.length && (
                             <div className="grid grid-cols-2 gap-3">
-                                {documents.map((doc) => (
+                                {otherDocuments.map((doc) => (
                                     <DocumentLink
                                         key={doc.id}
                                         wasteRequestId={wasteRequest.id}

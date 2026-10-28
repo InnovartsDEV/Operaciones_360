@@ -2,6 +2,7 @@ import type { QuoteDocument, QuoteRequiredDocument } from '@repo/shared';
 import { Download, Eye, FileCheck2, FileUp } from 'lucide-react';
 import { Button } from '../ui/button';
 import { quoteDocumentUploadLabel } from '../../lib/quote-documents';
+import { cn } from '../../lib/utils';
 
 export function QuoteDocumentRow({
     doc,
@@ -10,6 +11,7 @@ export function QuoteDocumentRow({
     disabled,
     onView,
     onUpload,
+    highlight = false,
 }: {
     doc: QuoteRequiredDocument;
     uploaded: QuoteDocument[];
@@ -17,6 +19,7 @@ export function QuoteDocumentRow({
     disabled: boolean;
     onView: (documentId: string) => void;
     onUpload: (file: File) => void;
+    highlight?: boolean;
 }) {
     const inputId = `quote-doc-${doc.code}`;
     const hasUploaded = uploaded.length > 0;
@@ -81,7 +84,10 @@ export function QuoteDocumentRow({
                     </Button>
                 ) : (
                     <Button asChild variant={hasUploaded ? 'outline' : 'default'} size="sm" disabled={disabled}>
-                        <label htmlFor={inputId} className="cursor-pointer">
+                        <label
+                            htmlFor={inputId}
+                            className={cn('cursor-pointer', highlight && !hasUploaded && !disabled && 'heartbeat-ring')}
+                        >
                             <FileUp />
                             {actionLabel}
                             <input

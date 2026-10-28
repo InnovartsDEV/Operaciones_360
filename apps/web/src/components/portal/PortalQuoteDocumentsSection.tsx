@@ -12,16 +12,20 @@ export function PortalQuoteDocumentsSection({
     uploadingKind,
     onUpload,
     sectionVariant,
+    scope = 'required',
 }: {
     wasteRequestId: string;
     quoteDocuments: QuoteAuthorizationDocuments | undefined;
     uploadingKind: string | null;
     onUpload: (documentKind: string, file: File) => void;
     sectionVariant?: 'card' | 'inline';
+    scope?: 'required' | 'optional';
 }) {
     const [viewingId, setViewingId] = useState<string | null>(null);
+    const optional = scope === 'optional';
 
     if (!quoteDocuments) {
+        if (optional) return null;
         return (
             <Section title="Documentos para autorizar" variant={sectionVariant}>
                 <Skeleton className="h-16 w-full rounded-lg" />
@@ -29,14 +33,14 @@ export function PortalQuoteDocumentsSection({
         );
     }
 
-    const hasRequired = quoteDocuments.quoteDocumentCatalog.length > 0;
-    const hasOptional = quoteDocuments.optionalDocumentCatalog.length > 0;
-    if (!hasRequired && !hasOptional) return null;
+    const catalog = optional
+        ? quoteDocuments.optionalDocumentCatalog
+        : quoteDocuments.quoteDocumentCatalog;
+    if (!catalog.length) return null;
 
-    const uploaded = [
-        ...quoteDocuments.uploadedQuoteDocuments,
-        ...quoteDocuments.uploadedOptionalDocuments,
-    ];
+    const uploaded = optional
+        ? quoteDocuments.uploadedOptionalDocuments
+        : quoteDocuments.uploadedQuoteDocuments;
     const uploadedByCode = groupByKind(uploaded);
     const viewing = uploaded.find((doc) => doc.id === viewingId) ?? null;
     const busy = uploadingKind !== null;
@@ -50,33 +54,32 @@ export function PortalQuoteDocumentsSection({
             disabled={busy}
             onView={setViewingId}
             onUpload={(file) => onUpload(doc.code, file)}
+            highlight={!optional}
         />
     );
 
     return (
         <>
-            <Section
-                title="Documentos para autorizar"
-                hint="Adjunta los soportes que habilitan la ejecución del servicio."
-                variant={sectionVariant}
-            >
-                {hasRequired && (
-                    <>
-                        <p className="text-sm text-muted-foreground">
-                            {requiredQuoteDocumentsHint(quoteDocuments.quoteDocumentCatalog)}
-                        </p>
-                        {quoteDocuments.quoteDocumentCatalog.map(renderRow)}
-                    </>
-                )}
-                {hasOptional && (
-                    <>
-                        <p className="pt-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                            Documentos adicionales
-                        </p>
-                        {quoteDocuments.optionalDocumentCatalog.map(renderRow)}
-                    </>
-                )}
-            </Section>
+            {optional ? (
+                <Section
+                    title="Documentos adicionales (opcional)"
+                    hint="No son obligatorios para aceptar la cotización. Cárgalos solo si los tienes."
+                    variant={sectionVariant}
+                >
+                    {catalog.map(renderRow)}
+                </Section>
+            ) : (
+                <Section
+                    title="Documentos para autorizar"
+                    hint="Adjunta los soportes que habilitan la ejecución del servicio."
+                    variant={sectionVariant}
+                >
+                    <p className="text-sm text-muted-foreground">
+                        {requiredQuoteDocumentsHint(catalog)}
+                    </p>
+                    {catalog.map(renderRow)}
+                </Section>
+            )}
             <DocumentViewerDialog
                 open={viewing !== null}
                 onOpenChange={(open) => !open && setViewingId(null)}

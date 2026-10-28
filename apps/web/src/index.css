@@ -244,7 +244,21 @@
     }
 }
 
+@keyframes heartbeat-ring {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.025);
+    }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+    .heartbeat-ring {
+        animation: heartbeat-ring 1.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+        will-change: transform;
+    }
     .truck-sway {
         animation: truck-sway 2.8s ease-in-out infinite;
     }

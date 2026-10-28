@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { quoteTotalWithVat } from '@repo/shared';
 import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../waste-request-status-badge';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
 import { portalCurrency } from '../../lib/portal';
@@ -13,6 +14,8 @@ import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
 import { PortalProgressSection } from './PortalProgressSection';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
 import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
+import { PortalQuoteContractSection } from './PortalQuoteContractSection';
+import { splitQuoteContractDocuments } from '../../lib/portal-quote-contract';
 import {
     AcceptBlockedNotice,
     DocumentLink,
@@ -44,6 +47,7 @@ export function PortalDetailMobile({
 
     const presentation = statusPresentation(wasteRequest);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
+    const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 
     return (
         <div className="mx-auto flex w-full max-w-2xl flex-col">
@@ -94,10 +98,14 @@ export function PortalDetailMobile({
                         <CardContent className="flex flex-col gap-3">
                             <div className="flex flex-col gap-0.5">
                                 <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                                    Valor cotizado
+                                    {wasteRequest.quoteVatValue != null
+                                        ? 'Valor cotizado (IVA incluido)'
+                                        : 'Valor cotizado'}
                                 </span>
                                 <span className="text-3xl font-semibold tracking-tight text-foreground">
-                                    {portalCurrency.format(wasteRequest.quotedValue)}
+                                    {portalCurrency.format(
+                                        quoteTotalWithVat(wasteRequest) ?? wasteRequest.quotedValue,
+                                    )}
                                 </span>
                             </div>
                             <div className="flex flex-col gap-2 border-t border-border pt-2.5 text-[13px]">
@@ -114,12 +122,32 @@ export function PortalDetailMobile({
                     </Card>
                 )}
 
+                {awaitingResponse && acceptBlockedNotice && (
+                    <AcceptBlockedNotice message={acceptBlockedNotice} />
+                )}
+
                 {awaitingResponse && (
                     <PortalQuoteDocumentsSection
                         wasteRequestId={wasteRequest.id}
                         quoteDocuments={quoteDocuments}
                         uploadingKind={uploadingQuoteDocumentKind}
                         onUpload={onUploadQuoteDocument}
+                    />
+                )}
+
+                <PortalQuoteContractSection
+                    wasteRequestId={wasteRequest.id}
+                    documents={quoteContract}
+                    awaitingResponse={awaitingResponse}
+                />
+
+                {awaitingResponse && (
+                    <PortalQuoteDocumentsSection
+                        wasteRequestId={wasteRequest.id}
+                        quoteDocuments={quoteDocuments}
+                        uploadingKind={uploadingQuoteDocumentKind}
+                        onUpload={onUploadQuoteDocument}
+                        scope="optional"
                     />
                 )}
 
@@ -145,10 +173,10 @@ export function PortalDetailMobile({
                 )}
 
                 <Section title="Documentos">
-                    {!documents?.length && (
+                    {!otherDocuments.length && (
                         <p className="text-sm text-muted-foreground">Sin documentos disponibles.</p>
                     )}
-                    {documents?.map((doc) => (
+                    {otherDocuments.map((doc) => (
                         <DocumentLink key={doc.id} wasteRequestId={wasteRequest.id} document={doc} />
                     ))}
                 </Section>
@@ -184,9 +212,6 @@ export function PortalDetailMobile({
 
             {awaitingResponse && (
                 <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-                    {!rejecting && acceptBlockedNotice && (
-                        <AcceptBlockedNotice message={acceptBlockedNotice} className="mb-2 px-3 py-2 text-xs" />
-                    )}
                     {!rejecting && (
                         <div className="flex gap-2">
                             <Button
