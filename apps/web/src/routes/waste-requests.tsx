@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
+import type { ColumnDef, RowSelectionState, VisibilityState } from '@tanstack/react-table';
 import { motion } from 'motion/react';
 import {
     NIT_DOCUMENT_TYPE_CODE,
@@ -123,7 +123,17 @@ import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../components
 import { RowActions } from '../components/row-actions';
 
 
+type WasteRequestsSearch = {
+    solicitud?: string;
+    cotizar?: boolean;
+};
+
 export const Route = createFileRoute('/waste-requests')({
+    validateSearch: (search: Record<string, unknown>): WasteRequestsSearch => ({
+        solicitud:
+            typeof search.solicitud === 'string' && search.solicitud.trim() ? search.solicitud : undefined,
+        cotizar: search.cotizar === true || search.cotizar === 'true' ? true : undefined,
+    }),
     beforeLoad: async ({ context }) => {
         await requirePermission(context.queryClient, 'wasteRequest');
     },
@@ -144,6 +154,17 @@ function loadHiddenColumns(): Set<WasteRequestDisplayStatus> {
         return new Set(parsed.filter((s) => STATUS_COLUMNS.includes(s)));
     } catch {
         return new Set(DEFAULT_HIDDEN_STATUSES);
+    }
+}
+
+const LIST_COLUMN_VISIBILITY_STORAGE_KEY = 'waste-requests-list-column-visibility';
+
+function loadListColumnVisibility(): VisibilityState {
+    try {
+        const raw = localStorage.getItem(LIST_COLUMN_VISIBILITY_STORAGE_KEY);
+        return raw ? (JSON.parse(raw) as VisibilityState) : {};
+    } catch {
+        return {};
     }
 }
 
@@ -178,6 +199,14 @@ const CLIENT_STATUS_FILTER_OPTIONS: { label: string; value: ClientStatusFilterVa
     { label: 'Cliente existente', value: 'EXISTING' },
 ];
 
+type RequiresTransportFilterValue = 'YES' | 'NO' | typeof FILTER_ALL;
+
+const REQUIRES_TRANSPORT_FILTER_OPTIONS: { label: string; value: RequiresTransportFilterValue }[] = [
+    { label: 'Todas', value: FILTER_ALL },
+    { label: 'Sí', value: 'YES' },
+    { label: 'No', value: 'NO' },
+];
+
 type WasteRequestsResponse = { items: WasteRequest[]; total: number };
 
 const currencyFormatter = new Intl.NumberFormat('es-CO', {
@@ -193,10 +222,13 @@ function buildListPath(
     wasteTypeFilter: string,
     clientStatusFilter: ClientStatusFilterValue,
     assignedMemberFilter: string,
+    requiresTransportFilter: RequiresTransportFilterValue,
     overdueOnly: boolean,
     readyToCloseOnly: boolean,
 ) {
     const params = new URLSearchParams();
+    if (requiresTransportFilter !== FILTER_ALL)
+        params.set('requiresTransport', requiresTransportFilter === 'YES' ? 'true' : 'false');
     if (search) params.set('search', search);
     if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
     if (treatmentFilter !== FILTER_ALL) params.set('treatmentId', treatmentFilter);
@@ -232,10 +264,21 @@ function WasteRequestsPage() {
     const [wasteTypeFilter, setWasteTypeFilter] = useState<string>(FILTER_ALL);
     const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
     const [assignedMemberFilter, setAssignedMemberFilter] = useState<string>(FILTER_ALL);
+    const [requiresTransportFilter, setRequiresTransportFilter] =
+        useState<RequiresTransportFilterValue>(FILTER_ALL);
     const [overdueOnly, setOverdueOnly] = useState(false);
     const [readyToCloseOnly, setReadyToCloseOnly] = useState(false);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestDisplayStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
+    const routeSearch = Route.useSearch();
+    const navigateRoute = Route.useNavigate();
+    const [deepLink, setDeepLink] = useState<{ id: string; quote: boolean } | null>(() =>
+        routeSearch.solicitud ? { id: routeSearch.solicitud, quote: !!routeSearch.cotizar } : null,
+    );
+
+    useEffect(() => {
+        if (routeSearch.solicitud) void navigateRoute({ search: {}, replace: true });
+    }, [routeSearch.solicitud, navigateRoute]);
     const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
     const [statusTarget, setStatusTarget] = useState<WasteRequest | null>(null);
     const [scheduleTarget, setScheduleTarget] = useState<WasteRequest | null>(null);
@@ -281,6 +324,7 @@ function WasteRequestsPage() {
             wasteTypeFilter,
             clientStatusFilter,
             assignedMemberFilter,
+            requiresTransportFilter,
             overdueOnly,
             readyToCloseOnly,
         ],
@@ -293,6 +337,7 @@ function WasteRequestsPage() {
                     wasteTypeFilter,
                     clientStatusFilter,
                     assignedMemberFilter,
+                    requiresTransportFilter,
                     overdueOnly,
                     readyToCloseOnly,
                 ),
@@ -445,6 +490,8 @@ function WasteRequestsPage() {
                         assignedMemberFilter={assignedMemberFilter}
                         onAssignedMemberFilterChange={setAssignedMemberFilter}
                         members={membersQuery.data}
+                        requiresTransportFilter={requiresTransportFilter}
+                        onRequiresTransportFilterChange={setRequiresTransportFilter}
                         overdueOnly={overdueOnly}
                         onOverdueOnlyChange={setOverdueOnly}
                         readyToCloseOnly={readyToCloseOnly}
@@ -495,6 +542,7 @@ function WasteRequestsPage() {
                                 wasteTypeFilter,
                                 clientStatusFilter,
                                 assignedMemberFilter,
+                                requiresTransportFilter,
                                 overdueOnly,
                                 readyToCloseOnly,
                             ].join('|')}
@@ -706,12 +754,24 @@ function WasteRequestsPage() {
                 </TabsContent>
             </Tabs>
 
-            <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
+            <ResponsiveDialog
+                open={!!detailTarget || !!deepLink}
+                onOpenChange={(open) => {
+                    if (open) return;
+                    setDetailTarget(null);
+                    setDeepLink(null);
+                }}
+            >
                 <ResponsiveDialogContent size="detail" className="max-h-[88vh] w-full overflow-y-auto">
-                    {detailTarget && (
+                    {(detailTarget || deepLink) && (
                         <WasteRequestDetail
-                            wasteRequestId={detailTarget.id}
-                            onDeleted={() => setDetailTarget(null)}
+                            key={detailTarget?.id ?? deepLink?.id}
+                            wasteRequestId={(detailTarget?.id ?? deepLink?.id) as string}
+                            openQuoteOnMount={!detailTarget && !!deepLink?.quote}
+                            onDeleted={() => {
+                                setDetailTarget(null);
+                                setDeepLink(null);
+                            }}
                         />
                     )}
                 </ResponsiveDialogContent>
@@ -784,6 +844,8 @@ function WasteRequestsListFilters({
     assignedMemberFilter,
     onAssignedMemberFilterChange,
     members,
+    requiresTransportFilter,
+    onRequiresTransportFilterChange,
     overdueOnly,
     onOverdueOnlyChange,
     readyToCloseOnly,
@@ -803,6 +865,8 @@ function WasteRequestsListFilters({
     assignedMemberFilter: string;
     onAssignedMemberFilterChange: (value: string) => void;
     members: Member[] | undefined;
+    requiresTransportFilter: RequiresTransportFilterValue;
+    onRequiresTransportFilterChange: (value: RequiresTransportFilterValue) => void;
     overdueOnly: boolean;
     onOverdueOnlyChange: (value: boolean) => void;
     readyToCloseOnly: boolean;
@@ -901,7 +965,25 @@ function WasteRequestsListFilters({
                     </SelectContent>
                 </Select>
             </div>
-            <div className="flex min-h-9 items-center gap-2 @sm:order-7 @7xl:order-0">
+            <div className="grid gap-2 @sm:order-7 @sm:w-full @7xl:order-0 @7xl:w-44">
+                <Label htmlFor="filter-requires-transport">Requiere vehículo</Label>
+                <Select
+                    value={requiresTransportFilter}
+                    onValueChange={(v) => onRequiresTransportFilterChange(v as RequiresTransportFilterValue)}
+                >
+                    <SelectTrigger id="filter-requires-transport" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {REQUIRES_TRANSPORT_FILTER_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="flex min-h-9 items-center gap-2 @sm:order-8 @7xl:order-0">
                 <Checkbox
                     id="filter-overdue"
                     checked={overdueOnly}
@@ -909,7 +991,7 @@ function WasteRequestsListFilters({
                 />
                 <Label htmlFor="filter-overdue">Solo atrasadas</Label>
             </div>
-            <div className="flex min-h-9 items-center gap-2 @sm:order-8 @7xl:order-0">
+            <div className="flex min-h-9 items-center gap-2 @sm:order-9 @7xl:order-0">
                 <Checkbox
                     id="filter-ready-to-close"
                     checked={readyToCloseOnly}
@@ -953,10 +1035,19 @@ function WasteRequestsTable({
     const navigate = useNavigate();
     const [selectionMode, setSelectionMode] = useState(false);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(loadListColumnVisibility);
 
     useEffect(() => {
         setRowSelection({});
     }, [filterKey]);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(LIST_COLUMN_VISIBILITY_STORAGE_KEY, JSON.stringify(columnVisibility));
+        } catch {
+            return;
+        }
+    }, [columnVisibility]);
 
     const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
 
@@ -1117,6 +1208,15 @@ function WasteRequestsTable({
                 ),
             },
             {
+                accessorKey: 'requiresTransport',
+                header: 'Requiere vehículo',
+                cell: ({ row }) => (
+                    <Badge variant={row.original.requiresTransport ? 'default' : 'secondary'}>
+                        {row.original.requiresTransport ? 'Sí' : 'No'}
+                    </Badge>
+                ),
+            },
+            {
                 id: 'pickupFrequency',
                 header: 'Frecuencia',
                 cell: ({ row }) => (
@@ -1185,10 +1285,54 @@ function WasteRequestsTable({
 
     const canBulkAssign = can('wasteRequest', 'assignMember');
 
+    const hideableColumns = columns.filter(
+        (column): column is ColumnDef<WasteRequest> & { header: string } =>
+            typeof column.header === 'string' && column.id !== 'actions',
+    );
+    const columnKey = (column: ColumnDef<WasteRequest>) =>
+        column.id ?? ('accessorKey' in column ? String(column.accessorKey) : '');
+    const hiddenCount = hideableColumns.filter((column) => columnVisibility[columnKey(column)] === false).length;
+
     return (
         <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" variant="outline" size="sm">
+                            <Columns3 />
+                            Columnas{hiddenCount > 0 ? ` (${hiddenCount} ocultas)` : ''}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-56">
+                        <DropdownMenuLabel>Columnas visibles</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {hideableColumns.map((column) => {
+                            const key = columnKey(column);
+                            return (
+                                <DropdownMenuCheckboxItem
+                                    key={key}
+                                    checked={columnVisibility[key] !== false}
+                                    onSelect={(e) => e.preventDefault()}
+                                    onCheckedChange={(checked) =>
+                                        setColumnVisibility((prev) => ({ ...prev, [key]: checked === true }))
+                                    }
+                                >
+                                    {column.header}
+                                </DropdownMenuCheckboxItem>
+                            );
+                        })}
+                        {hiddenCount > 0 && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => setColumnVisibility({})}>
+                                    Mostrar todas
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             {canBulkAssign && (
-                <div className="flex flex-wrap items-center gap-2">
+                <>
                     <Button
                         type="button"
                         variant={selectionMode ? 'secondary' : 'outline'}
@@ -1230,8 +1374,9 @@ function WasteRequestsTable({
                             </Button>
                         </div>
                     )}
-                </div>
+                </>
             )}
+            </div>
             <DataTable
                 columns={columns}
                 data={requests}
@@ -1240,6 +1385,8 @@ function WasteRequestsTable({
                 enableRowSelection={selectionMode}
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
                 getRowId={(wr) => wr.id}
             />
         </div>
@@ -1284,16 +1431,18 @@ function WasteRequestFlags({
 
 function WasteRequestDetail({
     wasteRequestId,
+    openQuoteOnMount = false,
     onDeleted,
 }: {
     wasteRequestId: string;
+    openQuoteOnMount?: boolean;
     onDeleted: () => void;
 }) {
     const { can, role, memberId } = usePermissions();
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
     const [statusPreset, setStatusPreset] = useState<WasteRequestStatus | undefined>(undefined);
-    const [showQuoteForm, setShowQuoteForm] = useState(false);
+    const [showQuoteForm, setShowQuoteForm] = useState(openQuoteOnMount);
     const [showScheduleForm, setShowScheduleForm] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [carteraDecision, setCarteraDecision] = useState<CarteraDecision['decision'] | null>(
@@ -1326,6 +1475,20 @@ function WasteRequestDetail({
         onError: (error) =>
             toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
     });
+
+    const refreshTariffs = useMutation({
+        mutationFn: () =>
+            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequestId}/refresh-tariffs`, {}),
+        onSuccess: async (result) => {
+            queryClient.setQueryData(['waste-request', wasteRequestId], result);
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+        },
+    });
+    const { mutate: refreshTariffsMutate } = refreshTariffs;
+
+    useEffect(() => {
+        if (openQuoteOnMount) refreshTariffsMutate();
+    }, [openQuoteOnMount, refreshTariffsMutate]);
 
     const refreshCartera = useMutation<WasteRequest, Error, { silent: boolean }>({
         mutationFn: () =>
@@ -1473,7 +1636,14 @@ function WasteRequestDetail({
                                     </DropdownMenuItem>
                                 )}
                                 {canGenerateQuote && (
-                                    <DropdownMenuItem onSelect={() => setShowQuoteForm(true)}>
+                                    <DropdownMenuItem
+                                        onSelect={() => {
+                                            setShowQuoteForm(true);
+                                            if (wasteRequest.items.some((item) => !item.tarifaResiduoId)) {
+                                                refreshTariffs.mutate();
+                                            }
+                                        }}
+                                    >
                                         <DollarSign />
                                         Generar cotización
                                     </DropdownMenuItem>
@@ -1566,9 +1736,13 @@ function WasteRequestDetail({
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
-            <ResponsiveDialog open={showQuoteForm} onOpenChange={setShowQuoteForm}>
+            <ResponsiveDialog
+                open={showQuoteForm && canGenerateQuote && !refreshTariffs.isPending}
+                onOpenChange={setShowQuoteForm}
+            >
                 <ResponsiveDialogContent size="wide">
                     <WasteRequestQuoteForm
+                        key={wasteRequest.items.map((item) => item.tarifaResiduoId ?? '').join('|')}
                         wasteRequest={wasteRequest}
                         onDone={() => setShowQuoteForm(false)}
                     />

@@ -14,6 +14,7 @@ import {
     getSortedRowModel,
     type SortingState,
     type Table as TanstackTable,
+    type VisibilityState,
     useReactTable,
 } from '@tanstack/react-table';
 import {
@@ -80,6 +81,8 @@ type DataTableProps<TData, TV> = {
     rowSelection?: RowSelectionState;
     onRowSelectionChange?: OnChangeFn<RowSelectionState>;
     getRowId?: (row: TData) => string;
+    columnVisibility?: VisibilityState;
+    onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
     renderMobileCard?: (row: Row<TData>) => React.ReactNode;
     /** Paginación en servidor: la tabla deja de trocear `data` y avisa de los cambios de página. */
     manualPagination?: boolean;
@@ -232,6 +235,8 @@ export function DataTable<TData, TV = unknown>({
     rowSelection,
     onRowSelectionChange,
     getRowId,
+    columnVisibility,
+    onColumnVisibilityChange,
     renderMobileCard,
     manualPagination = false,
     rowCount: serverRowCount,
@@ -285,7 +290,14 @@ export function DataTable<TData, TV = unknown>({
     const table = useReactTable({
         data,
         columns: tableColumns,
-        state: { sorting, columnFilters, pagination, ...(rowSelection ? { rowSelection } : {}) },
+        state: {
+            sorting,
+            columnFilters,
+            pagination,
+            ...(rowSelection ? { rowSelection } : {}),
+            ...(columnVisibility ? { columnVisibility } : {}),
+        },
+        onColumnVisibilityChange,
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
         onPaginationChange: setPagination,

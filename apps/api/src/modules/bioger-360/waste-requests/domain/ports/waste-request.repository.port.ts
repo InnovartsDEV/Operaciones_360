@@ -22,6 +22,7 @@ export type WasteRequestListQuery = {
   assignedMemberId?: string;
   overdue?: boolean;
   readyToClose?: boolean;
+  requiresTransport?: boolean;
   limit: number;
   offset: number;
 };
@@ -111,6 +112,16 @@ export type WasteRequestQuotePricing = {
   transportValue?: number | null;
 };
 
+export type WasteRequestItemTariffAssignment = {
+  id: string;
+  tarifaResiduoId: string;
+  tariffValue: number;
+  listTariffValue: number;
+  lineValue: number;
+  treatmentId: string;
+  disposalSiteId: string | null;
+};
+
 export type WasteRequestContractData = {
   startDate: string;
   endDate: string;
@@ -163,4 +174,8 @@ export interface WasteRequestRepositoryPort {
     status: WasteRequestStatusUpdate,
     tariffs: NegotiatedClientTariffs,
   ): Promise<WasteRequest>;
+  assignItemTariffs(
+    id: string,
+    items: WasteRequestItemTariffAssignment[],
+  ): Promise<void>;
 }

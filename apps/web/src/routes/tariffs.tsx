@@ -46,6 +46,7 @@ type TariffsSearch = {
     wasteTypeId?: string;
     tratamientoId?: string;
     measurementUnitId?: string;
+    volverSolicitud?: string;
 };
 
 const searchString = (value: unknown) =>
@@ -57,6 +58,7 @@ export const Route = createFileRoute('/tariffs')({
         wasteTypeId: searchString(search.wasteTypeId),
         tratamientoId: searchString(search.tratamientoId),
         measurementUnitId: searchString(search.measurementUnitId),
+        volverSolicitud: searchString(search.volverSolicitud),
     }),
     beforeLoad: async ({ context }) => {
         await requirePermission(context.queryClient, 'tariff');
@@ -211,11 +213,13 @@ function ResiduoTab({
     setShowForm,
     defaults,
     onDefaultsUsed,
+    onCreatedFromDefaults,
 }: {
     showForm: boolean;
     setShowForm: (open: boolean) => void;
-    defaults?: Omit<TariffsSearch, 'crear'>;
+    defaults?: Omit<TariffsSearch, 'crear' | 'volverSolicitud'>;
     onDefaultsUsed: () => void;
+    onCreatedFromDefaults?: () => void;
 }) {
     const { can } = usePermissions();
     const [editing, setEditing] = useState<TarifaResiduo | null>(null);
@@ -350,6 +354,7 @@ function ResiduoTab({
                         key={editing?.id ?? (defaults ? 'new-prefilled' : 'new')}
                         tarifa={editing ?? undefined}
                         defaults={editing ? undefined : defaults}
+                        onSaved={!editing && defaults ? onCreatedFromDefaults : undefined}
                         onDone={() => {
                             setShowForm(false);
                             setEditing(null);
@@ -551,6 +556,15 @@ function TariffsPage() {
                         setShowForm={setShowResiduoForm}
                         defaults={prefill}
                         onDefaultsUsed={clearPrefill}
+                        onCreatedFromDefaults={
+                            search.volverSolicitud
+                                ? () =>
+                                      void navigate({
+                                          to: '/waste-requests',
+                                          search: { solicitud: search.volverSolicitud, cotizar: true },
+                                      })
+                                : undefined
+                        }
                     />
                 </TabsContent>
                 <TabsContent value="vehiculo" className="flex flex-col gap-4">

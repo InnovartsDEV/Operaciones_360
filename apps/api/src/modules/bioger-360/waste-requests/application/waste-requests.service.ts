@@ -77,6 +77,7 @@ import {
   type NegotiatedClientTariffs,
   type WasteRequestItemToCreate,
   type WasteRequestQuotePricing,
+  type WasteRequestItemTariffAssignment,
   type WasteRequestRepositoryPort,
 } from '../domain/ports/waste-request.repository.port';
 import {
@@ -1447,6 +1448,7 @@ export class WasteRequestsService {
     assignedMemberId?: string,
     overdue?: boolean,
     readyToClose?: boolean,
+    requiresTransport?: boolean,
   ) {
     const page = await this.wasteRequestRepository.findAll(organizationId, {
       status,
@@ -1458,6 +1460,7 @@ export class WasteRequestsService {
       assignedMemberId,
       overdue,
       readyToClose,
+      requiresTransport,
       limit: Math.min(limit ?? DEFAULT_LIMIT, MAX_LIMIT),
       offset: offset ?? 0,
     });
@@ -1738,6 +1741,58 @@ export class WasteRequestsService {
       return wasteRequest;
     }
     return this.findOne(id, organizationId);
+  }
+
+  async refreshMissingTariffs(id: string, organizationId: string) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
+      return this.progressService.withProgress(wasteRequest);
+    }
+    const assignments: WasteRequestItemTariffAssignment[] = [];
+    for (const item of wasteRequest.items) {
+      if (item.tarifaResiduoId) continue;
+      const candidates = await this.tarifasResiduoService.findSelectable(
+        organizationId,
+        wasteRequest.clientId,
+        {
+          wasteTypeId: item.wasteTypeId,
+          ...(item.treatmentId ? { tratamientoId: item.treatmentId } : {}),
+        },
+      );
+      const tariff =
+        candidates.find(
+          (candidate) => candidate.measurementUnitId === item.measurementUnitId,
+        ) ?? candidates[0];
+      if (!tariff) continue;
+      const treatmentId = item.treatmentId ?? tariff.tratamientoId;
+      const disposalSiteId = item.treatmentId
+        ? item.disposalSiteId
+        : await this.resolveDisposalSiteId(
+            item.wasteTypeId,
+            treatmentId,
+            undefined,
+          );
+      const converted = await this.convertToTariffUnit(
+        Number(item.approximateQuantity),
+        item.measurementUnitId,
+        tariff.measurementUnitId,
+        tariff.name,
+      );
+      assignments.push({
+        id: item.id,
+        tarifaResiduoId: tariff.id,
+        tariffValue: roundMoney(tariff.value),
+        listTariffValue: roundMoney(tariff.listValue),
+        lineValue: roundMoney(converted * tariff.value),
+        treatmentId,
+        disposalSiteId,
+      });
+    }
+    if (assignments.length === 0) {
+      return this.progressService.withProgress(wasteRequest);
+    }
+    await this.wasteRequestRepository.assignItemTariffs(id, assignments);
+    return this.findOneWithProgress(id, organizationId);
   }
 
   async checkCarteraForScheduling(

@@ -48,10 +48,12 @@ export function TarifaResiduoForm({
     tarifa,
     defaults,
     onDone,
+    onSaved,
 }: {
     tarifa?: TarifaResiduo;
     defaults?: Partial<Pick<CreateTarifaResiduo, 'wasteTypeId' | 'tratamientoId' | 'measurementUnitId'>>;
     onDone: () => void;
+    onSaved?: () => void;
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
@@ -97,6 +99,10 @@ export function TarifaResiduoForm({
         onSuccess: async () => {
             toast.success(tarifa ? 'Tarifa actualizada.' : 'Tarifa creada.');
             await queryClient.invalidateQueries({ queryKey: tarifasResiduoQueryKey });
+            if (onSaved) {
+                onSaved();
+                return;
+            }
             onDone();
         },
     });

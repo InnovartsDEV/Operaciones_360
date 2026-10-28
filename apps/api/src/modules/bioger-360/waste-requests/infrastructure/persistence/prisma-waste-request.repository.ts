@@ -30,6 +30,7 @@ import {
   WasteRequestCarteraUpdate,
   WasteRequestStatusUpdate,
   WasteRequestQuotePricing,
+  WasteRequestItemTariffAssignment,
   WasteRequestContractData,
   NegotiatedClientTariffs,
   WasteRequestToCreate,
@@ -372,6 +373,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       ...(query.assignedMemberId
         ? { assignedMemberId: query.assignedMemberId }
         : {}),
+      ...(query.requiresTransport !== undefined
+        ? { requiresTransport: query.requiresTransport }
+        : {}),
     };
     if (query.overdue !== undefined) {
       const overdueIds = await overdueRequestIds(
@@ -537,6 +541,27 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         });
       }
       return this.writeStatus(tx, id, status);
+    });
+  }
+
+  async assignItemTariffs(
+    id: string,
+    items: WasteRequestItemTariffAssignment[],
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of items) {
+        await tx.wasteRequestItem.update({
+          where: { id: item.id, wasteRequestId: id },
+          data: {
+            tarifaResiduoId: item.tarifaResiduoId,
+            tariffValue: item.tariffValue,
+            listTariffValue: item.listTariffValue,
+            lineValue: item.lineValue,
+            treatmentId: item.treatmentId,
+            disposalSiteId: item.disposalSiteId,
+          },
+        });
+      }
     });
   }
 

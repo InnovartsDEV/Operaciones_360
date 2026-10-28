@@ -59,6 +59,7 @@ export function WasteRequestQuoteForm({
         wasteTypeId: item.wasteTypeId,
         ...(item.treatmentId ? { tratamientoId: item.treatmentId } : {}),
         measurementUnitId: item.measurementUnitId,
+        volverSolicitud: wasteRequest.id,
     });
     const { data: catalogs } = useWasteRequestCatalogs();
     const pricedItems = wasteRequest.items.filter(

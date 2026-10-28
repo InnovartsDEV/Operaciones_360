@@ -185,7 +185,15 @@ export class WasteRequestsController {
     @Query('assignedMemberId') assignedMemberId?: string,
     @Query('overdue') overdue?: string,
     @Query('readyToClose') readyToClose?: string,
+    @Query('requiresTransport') requiresTransport?: string,
   ) {
+    if (
+      requiresTransport !== undefined &&
+      requiresTransport !== 'true' &&
+      requiresTransport !== 'false'
+    ) {
+      throw new BadRequestException('requiresTransport debe ser true o false.');
+    }
     if (overdue !== undefined && overdue !== 'true' && overdue !== 'false') {
       throw new BadRequestException('overdue debe ser true o false.');
     }
@@ -209,6 +217,9 @@ export class WasteRequestsController {
       assignedMemberId,
       overdue === undefined ? undefined : overdue === 'true',
       readyToClose === undefined ? undefined : readyToClose === 'true',
+      requiresTransport === undefined
+        ? undefined
+        : requiresTransport === 'true',
     );
   }
 
@@ -449,6 +460,16 @@ export class WasteRequestsController {
   @Post(':id/refresh-cartera')
   refreshCartera(@Session() session: UserSession, @Param('id') id: string) {
     return this.wasteRequestsService.refreshCartera(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/refresh-tariffs')
+  refreshTariffs(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.refreshMissingTariffs(
       id,
       session.session.activeOrganizationId!,
     );

@@ -160,6 +160,35 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   const isEditorCatalogLoading =
     !!editorWasteTypeId && !editorCatalog && editorCatalogQuery.isFetching;
 
+  const [defaultedWasteTypeId, setDefaultedWasteTypeId] = useState<
+    string | null
+  >(null);
+  if (
+    editor &&
+    editorCatalog &&
+    editorWasteTypeId &&
+    defaultedWasteTypeId !== editorWasteTypeId
+  ) {
+    setDefaultedWasteTypeId(editorWasteTypeId);
+    if (!editor.item.treatmentId && editorCatalog.treatments.length === 1) {
+      const treatmentId = editorCatalog.treatments[0].id;
+      const firstTariff = editorCatalog.tariffs.find(
+        (t) =>
+          t.wasteTypeId === editorWasteTypeId &&
+          t.tratamientoId === treatmentId,
+      );
+      setEditor({
+        ...editor,
+        item: {
+          ...editor.item,
+          treatmentId,
+          tarifaResiduoId: editor.item.tarifaResiduoId ?? firstTariff?.id ?? null,
+          disposalSiteId: resolveItemDisposalSiteId(editorCatalog, treatmentId),
+        },
+      });
+    }
+  }
+
   const handlePickupLocationChange = useCallback(
     ({ lat, lng }: { lat: number; lng: number }) =>
       setForm((prev) => ({ ...prev, pickupLat: lat, pickupLng: lng })),
@@ -191,7 +220,8 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   const isMeasurementUnitLocked = (wasteTypeId: string) =>
     wasteTypeOf(wasteTypeId)?.lockMeasurementUnit === true;
 
-  const openEditor = (index: number | null) =>
+  const openEditor = (index: number | null) => {
+    setDefaultedWasteTypeId(null);
     setEditor({
       index,
       item:
@@ -206,6 +236,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             }
           : form.items[index],
     });
+  };
 
   const updateEditor = (patch: Partial<WasteRequestFormItem>) =>
     setEditor((prev) =>
