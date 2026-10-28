@@ -380,7 +380,7 @@ export function PortalDetailDesktop({
                                     type="button"
                                     variant="destructive"
                                     disabled={!reason.trim() || responding}
-                                    onClick={() => onReject(reason.trim())}
+                                    onClick={() => onReject(reason.trim(), closeQuoteDetail)}
                                 >
                                     Confirmar rechazo
                                 </Button>

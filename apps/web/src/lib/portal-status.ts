@@ -31,7 +31,7 @@ export type PortalDetailViewProps = {
     onUploadQuoteDocument: (documentKind: string, file: File) => void;
     acceptBlockedNotice: string | null;
     onAccept: () => void;
-    onReject: (reason: string) => void;
+    onReject: (reason: string, onDone: () => void) => void;
 };
 
 export const statusToneClasses: Record<StatusPresentation['tone'], string> = {

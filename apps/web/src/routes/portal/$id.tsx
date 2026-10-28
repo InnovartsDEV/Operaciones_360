@@ -430,8 +430,11 @@ function PortalDetailPage() {
     acceptBlockedNotice,
     responding: respond.isPending,
     onAccept: () => setConfirmingAccept(true),
-    onReject: (reason: string) =>
-      respond.mutate({ decision: "RECHAZADA_CLIENTE", reason }),
+    onReject: (reason: string, onDone: () => void) =>
+      respond.mutate(
+        { decision: "RECHAZADA_CLIENTE", reason },
+        { onSuccess: onDone },
+      ),
   };
 
   return (

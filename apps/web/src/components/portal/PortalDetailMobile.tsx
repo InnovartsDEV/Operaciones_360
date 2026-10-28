@@ -234,7 +234,12 @@ export function PortalDetailMobile({
                                 <Button
                                     variant="destructive"
                                     disabled={!reason.trim() || responding}
-                                    onClick={() => onReject(reason.trim())}
+                                    onClick={() =>
+                                        onReject(reason.trim(), () => {
+                                            setRejecting(false);
+                                            setReason('');
+                                        })
+                                    }
                                 >
                                     Confirmar rechazo
                                 </Button>
