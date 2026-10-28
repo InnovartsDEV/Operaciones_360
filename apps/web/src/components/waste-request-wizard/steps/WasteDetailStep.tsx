@@ -485,7 +485,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">Cantidad total</span>
               <span className="font-medium text-foreground">
-                {Number(totalQuantity.toFixed(2))}
+                {Number(totalQuantity.toFixed(2))} kg
               </span>
             </div>
             {form.items.map((item, index) => {
