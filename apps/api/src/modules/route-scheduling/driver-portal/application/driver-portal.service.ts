@@ -195,6 +195,7 @@ type ActiveDriver = {
 type DriverContext = {
   driver: ActiveDriver;
   routes: FixedRoute[];
+  assignedVehicleIds: string[];
   scope: DriverServiceScope;
 };
 
@@ -753,14 +754,17 @@ export class DriverPortalService {
   }
 
   private async resolveDriverVehicle(context: DriverContext): Promise<Vehicle> {
-    const route = resolveDriverVehicleRoute(
-      context.routes,
-      bogotaToday(new Date()),
-    );
-    if (!route) throw new NotFoundException(DRIVER_WITHOUT_VEHICLE_MESSAGE);
+    const today = bogotaToday(new Date());
+    const activeRoutes = context.routes.filter((r) => r.isActive);
+    const todayRoute = activeRoutes.find((r) => routeRunsOnDate(r, today));
+    const vehicleId =
+      todayRoute?.vehicleId ??
+      context.assignedVehicleIds[0] ??
+      resolveDriverVehicleRoute(context.routes, today)?.vehicleId;
+    if (!vehicleId) throw new NotFoundException(DRIVER_WITHOUT_VEHICLE_MESSAGE);
     try {
       return await this.vehicleDocuments.findOwned(
-        route.vehicleId,
+        vehicleId,
         context.driver.organizationId,
       );
     } catch (error) {
@@ -1574,17 +1578,18 @@ export class DriverPortalService {
         isActive: true,
         deletedAt: null,
       },
+      orderBy: { createdAt: 'desc' },
       select: { vehicleId: true },
     });
-    const vehicleIds = [
-      ...new Set([
-        ...assignments.map((a) => a.vehicleId),
-        ...routes.map((r) => r.vehicleId),
-      ]),
-    ];
+    const assignedVehicleIds = distinct(assignments.map((a) => a.vehicleId));
+    const vehicleIds = distinct([
+      ...assignedVehicleIds,
+      ...routes.map((r) => r.vehicleId),
+    ]);
     return {
       driver,
       routes,
+      assignedVehicleIds,
       scope: {
         organizationId: driver.organizationId,
         driverId: driver.id,
