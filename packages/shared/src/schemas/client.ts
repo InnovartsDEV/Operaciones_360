@@ -51,6 +51,7 @@ export const clientPortalRegisterSchema = z
         contact: z.string().trim().max(150).optional(),
         email: z.email('Correo inválido.').trim().toLowerCase(),
         phone: z.string().trim().min(7, 'Ingresa un teléfono válido.').max(20),
+        address: z.string().trim().min(5, 'Ingresa la dirección.').max(200),
         password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').max(128),
         confirmPassword: z.string(),
     })

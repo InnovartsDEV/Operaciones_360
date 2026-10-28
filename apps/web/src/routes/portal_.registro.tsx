@@ -24,6 +24,7 @@ const EMPTY_FORM: ClientPortalRegister = {
     contact: '',
     email: '',
     phone: '',
+    address: '',
     password: '',
     confirmPassword: '',
 };
@@ -139,6 +140,7 @@ function ClientRegisterPage() {
                     })}
                     {field('phone', 'Teléfono', { type: 'tel', autoComplete: 'tel', required: true })}
                 </div>
+                {field('address', 'Dirección', { autoComplete: 'street-address', required: true })}
                 <div className="grid gap-4 sm:grid-cols-2">
                     {field('password', 'Contraseña', {
                         type: showPassword ? 'text' : 'password',

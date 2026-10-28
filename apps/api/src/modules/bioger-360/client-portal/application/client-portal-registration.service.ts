@@ -105,6 +105,7 @@ export class ClientPortalRegistrationService {
             documentNumber,
             email,
             phone: dto.phone,
+            address: dto.address,
             contact: dto.contact?.trim() ?? '',
             isActive: true,
             siesaVerified: false,
