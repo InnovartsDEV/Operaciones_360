@@ -45,16 +45,7 @@ export const emptyWasteRequestForm: CreateWasteRequest = {
     contractType: null,
     isWasteGenerator: false,
     wasteGeneratorName: null,
-    items: [
-        {
-            wasteTypeId: '',
-            approximateQuantity: 0,
-            measurementUnitId: '',
-            tarifaResiduoId: null,
-            treatmentId: null,
-            disposalSiteId: null,
-        },
-    ],
+    items: [],
     requiresTransport: false,
     vehicleTypeId: null,
     axleConfigurationId: null,
