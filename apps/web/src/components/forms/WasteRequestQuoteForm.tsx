@@ -67,6 +67,7 @@ export function WasteRequestQuoteForm({
     const isPriced = (item: WasteRequest['items'][number]) =>
         !!item.tarifaResiduoId && item.tariffValue != null;
     const unpricedItems = wasteRequest.items.filter((item) => !isPriced(item));
+    const hasUnpricedItems = unpricedItems.length > 0;
     const hasVehicleTariff =
         !!wasteRequest.tarifaVehiculoId && wasteRequest.vehicleTariffValue != null;
     const [itemValues, setItemValues] = useState<Record<string, number | null>>(() =>
@@ -143,7 +144,12 @@ export function WasteRequestQuoteForm({
             (studyStatus === 'RECHAZADO' && !rejectionReason.trim()));
 
     const isValueValid =
-        value != null && Number.isFinite(value) && value > 0 && !invalidUnitValue && !!contract;
+        !hasUnpricedItems &&
+        value != null &&
+        Number.isFinite(value) &&
+        value > 0 &&
+        !invalidUnitValue &&
+        !!contract;
 
     const save = useMutation({
         mutationFn: async () => {
@@ -219,23 +225,23 @@ export function WasteRequestQuoteForm({
                         </AlertDescription>
                     </Alert>
                 )}
-                {unpricedItems.length > 0 && (
+                {hasUnpricedItems && (
                     <Alert>
                         <AlertCircle />
                         <AlertDescription>
                             <span>
                                 {unpricedItems.length === 1
-                                    ? 'Este residuo no tiene tarifa y no suma al total sugerido: '
-                                    : 'Estos residuos no tienen tarifa y no suman al total sugerido: '}
+                                    ? 'Este residuo no tiene tarifa: '
+                                    : 'Estos residuos no tienen tarifa: '}
                                 <span className="font-medium text-foreground">
                                     {unpricedItems
                                         .map((item) => item.wasteType?.name ?? 'Residuo')
                                         .join(', ')}
                                 </span>
-                                . Inclúyelos en el total cotizado si aplica
+                                . Para cotizar, todos los residuos deben tener su tarifa creada
                                 {canCreateTariff
-                                    ? ' o haz clic en el residuo para crear su tarifa.'
-                                    : '.'}
+                                    ? '. Haz clic en el residuo para crear su tarifa.'
+                                    : '. Pide a un usuario con permiso que la cree.'}
                             </span>
                         </AlertDescription>
                     </Alert>
@@ -381,7 +387,7 @@ export function WasteRequestQuoteForm({
                 <div className="grid gap-2">
                     <div className="flex items-baseline justify-between gap-2">
                         <Label htmlFor="wr-quote-value">Total cotizado</Label>
-                        {manualTotal != null && suggestedTotal != null && (
+                        {!hasUnpricedItems && manualTotal != null && suggestedTotal != null && (
                             <Button
                                 type="button"
                                 variant="link"
@@ -397,6 +403,7 @@ export function WasteRequestQuoteForm({
                         id="wr-quote-value"
                         value={value}
                         onValueChange={setManualTotal}
+                        disabled={hasUnpricedItems}
                         required
                     />
                     {adjustment !== null && (
