@@ -17,6 +17,7 @@ import {
 import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
 import { TIPO_VEHICULO_DEFAULTS } from './seed-data/tipo-vehiculo';
 import { CELDA_TRATAMIENTO_DEFAULTS } from './seed-data/celda-tratamiento';
+import { TIPO_RESIDUO_CELDA_DEFAULTS } from './seed-data/tipo-residuo-celda';
 import { ensureStandardMeasurementUnits } from '../src/lib/measurement-units';
 
 const SUPERADMIN_EMAIL = 'superadmin@bioger.com';
@@ -426,7 +427,11 @@ async function main() {
       console.log(`Celda de disposición ya existe: ${item.code}, se omite`);
     } else {
       await prisma.disposalSite.create({
-        data: { organizationId: seededOrg.id, code: item.code, name: item.name },
+        data: {
+          organizationId: seededOrg.id,
+          code: item.code,
+          name: item.name,
+        },
       });
       console.log(`Celda de disposición creada: ${item.code}`);
     }
@@ -437,11 +442,67 @@ async function main() {
       console.log(`Tratamiento ya existe: ${item.code}, se omite`);
     } else {
       await prisma.tratamiento.create({
-        data: { organizationId: seededOrg.id, code: item.code, name: item.name },
+        data: {
+          organizationId: seededOrg.id,
+          code: item.code,
+          name: item.name,
+        },
       });
       console.log(`Tratamiento creado: ${item.code}`);
     }
   }
+  const celdaCodes = CELDA_TRATAMIENTO_DEFAULTS.map((item) => item.code);
+  const [seededSites, seededTreatments, seededWasteTypes] = await Promise.all([
+    prisma.disposalSite.findMany({
+      where: {
+        organizationId: seededOrg.id,
+        code: { in: celdaCodes },
+        deletedAt: null,
+      },
+      select: { id: true, code: true },
+    }),
+    prisma.tratamiento.findMany({
+      where: {
+        organizationId: seededOrg.id,
+        code: { in: celdaCodes },
+        deletedAt: null,
+      },
+      select: { id: true, code: true },
+    }),
+    prisma.tipoResiduo.findMany({
+      where: {
+        organizationId: seededOrg.id,
+        code: { in: Object.keys(TIPO_RESIDUO_CELDA_DEFAULTS) },
+        deletedAt: null,
+      },
+      select: { id: true, code: true },
+    }),
+  ]);
+  const siteByCode = new Map(seededSites.map((site) => [site.code, site.id]));
+  const treatmentByCode = new Map(seededTreatments.map((t) => [t.code, t.id]));
+  let linkedWasteTypes = 0;
+  for (const wasteType of seededWasteTypes) {
+    const celdaCode = TIPO_RESIDUO_CELDA_DEFAULTS[wasteType.code];
+    const tratamientoId = treatmentByCode.get(celdaCode);
+    const disposalSiteId = siteByCode.get(celdaCode);
+    if (!tratamientoId || !disposalSiteId) {
+      console.log(
+        `Celda/tratamiento no encontrado para ${wasteType.code}: ${celdaCode}`,
+      );
+      continue;
+    }
+    await prisma.tratamientoTipoResiduo.upsert({
+      where: {
+        tratamientoId_wasteTypeId: { tratamientoId, wasteTypeId: wasteType.id },
+      },
+      create: { tratamientoId, wasteTypeId: wasteType.id, disposalSiteId },
+      update: { disposalSiteId },
+    });
+    linkedWasteTypes++;
+  }
+  console.log(
+    `Tipos de residuo vinculados a tratamiento y celda: ${linkedWasteTypes}`,
+  );
   await seedOrgParameters(
     DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
     ORIGEN_RESIDUO_DEFAULTS,
