@@ -11,6 +11,8 @@ import {
   type QuoteAuthorizationDocuments,
   type WasteRequest,
   type WasteRequestDocument,
+  quoteTotalWithVat,
+  formatVatRate,
 } from "@repo/shared";
 import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -386,6 +388,23 @@ function PortalDetailPage() {
             )
           : null,
     },
+    {
+      label: "Subtotal (antes de IVA)",
+      value:
+        wasteRequest.quoteVatValue != null && wasteRequest.quotedValue !== null
+          ? portalCurrency.format(wasteRequest.quotedValue)
+          : null,
+    },
+    {
+      label:
+        wasteRequest.quoteVatRate != null
+          ? `IVA (${formatVatRate(wasteRequest.quoteVatRate)}%)`
+          : "IVA",
+      value:
+        wasteRequest.quoteVatValue != null
+          ? portalCurrency.format(wasteRequest.quoteVatValue)
+          : null,
+    },
   ]);
 
   const approvalDocuments = (catalogs?.approvalDocument ?? [])
@@ -529,7 +548,7 @@ function PortalDetailPage() {
             <AlertDialogDescription>
               Vas a aceptar la cotización de la solicitud {wasteRequest.folio}
               {wasteRequest.quotedValue !== null
-                ? ` por ${portalCurrency.format(wasteRequest.quotedValue)}`
+                ? ` por ${portalCurrency.format(quoteTotalWithVat(wasteRequest) ?? wasteRequest.quotedValue)}${wasteRequest.quoteVatValue != null ? " (IVA incluido)" : ""}`
                 : ""}
               . Una vez aceptada no podrás cambiar tu respuesta.
             </AlertDialogDescription>

@@ -85,6 +85,8 @@ export type WasteRequestStatusUpdate = {
   assignedMemberId?: string | null;
   pendienteDeProgramacion?: boolean;
   quotedValue?: number | null;
+  quoteVatRate?: number | null;
+  quoteVatValue?: number | null;
   quoteObservations?: string | null;
   quoteRespondedAt?: Date | null;
   deliveryPrincipalVehicleId?: string | null;

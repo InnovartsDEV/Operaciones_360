@@ -102,6 +102,9 @@ export type QuotationReadyBreakdown = {
   transportValue: number | null;
   total: number | null;
   quotedValue: number | null;
+  vatRate?: number | null;
+  vatValue?: number | null;
+  totalWithVat?: number | null;
   adjustment?: number | null;
 };
 

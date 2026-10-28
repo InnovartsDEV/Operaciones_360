@@ -19,6 +19,8 @@ import {
     type WasteRequest,
     type WasteRequestStatus,
     type WasteRequestDocument,
+    quoteTotalWithVat,
+    formatVatRate,
 } from '@repo/shared';
 import {
     Plus,
@@ -1807,6 +1809,12 @@ function WasteRequestDetail({
                                                 )}
                                             {wasteRequest.quotedValue !== null && (
                                                 <DetailRow label="Valor cotizado" value={currencyFormatter.format(wasteRequest.quotedValue)} />
+                                            )}
+                                            {wasteRequest.quoteVatValue != null && (
+                                                <>
+                                                    <DetailRow label={wasteRequest.quoteVatRate != null ? `IVA (${formatVatRate(wasteRequest.quoteVatRate)}%)` : 'IVA'} value={currencyFormatter.format(wasteRequest.quoteVatValue)} />
+                                                    <DetailRow label="Total con IVA" value={currencyFormatter.format(quoteTotalWithVat(wasteRequest) ?? 0)} />
+                                                </>
                                             )}
                                             {wasteRequest.quoteObservations && (
                                                 <DetailRow label="Observaciones de cotización" value={wasteRequest.quoteObservations} />

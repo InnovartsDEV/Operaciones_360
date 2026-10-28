@@ -713,6 +713,8 @@ model WasteRequest {
   shortfallNotifiedAt DateTime? @map("shortfall_notified_at")
 
   quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
+  quoteVatRate      Decimal? @map("quote_vat_rate") @db.Decimal(5, 2)
+  quoteVatValue     Decimal? @map("quote_vat_value") @db.Decimal(14, 2)
   quoteObservations String?  @map("quote_observations") @db.Text
 
   quoteRespondedAt DateTime? @map("quote_responded_at")

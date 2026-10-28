@@ -115,6 +115,8 @@ export interface WasteRequest {
   shortfallNotifiedAt: Date | null;
   progress?: WasteRequestProgress;
   quotedValue: number | null;
+  quoteVatRate: number | null;
+  quoteVatValue: number | null;
   quoteObservations: string | null;
   quoteRespondedAt: Date | null;
   contractStartDate: Date | null;

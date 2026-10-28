@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { WasteRequest } from '@repo/shared';
+import { quoteTotalWithVat, type WasteRequest } from '@repo/shared';
 import { AlertCircle, FileText, Inbox } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api-client';
 import {
@@ -87,7 +87,9 @@ function PortalListPage() {
                     <div className="flex items-center justify-between gap-3">
                         <span className="text-[22px] font-semibold text-foreground">
                             {awaiting[0].quotedValue !== null
-                                ? portalCurrency.format(awaiting[0].quotedValue)
+                                ? portalCurrency.format(
+                                      quoteTotalWithVat(awaiting[0]) ?? awaiting[0].quotedValue,
+                                  )
                                 : ''}
                         </span>
                         <Button asChild>

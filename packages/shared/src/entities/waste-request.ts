@@ -166,6 +166,8 @@ export type WasteRequest = {
     pendienteDeProgramacion: boolean;
     progress?: WasteRequestProgress;
     quotedValue: number | null;
+    quoteVatRate: number | null;
+    quoteVatValue: number | null;
     quoteObservations: string | null;
     quoteRespondedAt: string | null;
     contractStartDate: string | null;

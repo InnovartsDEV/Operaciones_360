@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
     Client,
@@ -7,7 +8,10 @@ import type {
     GenerateQuote,
     WasteRequest,
 } from '@repo/shared';
-import { AlertCircle, CheckCircle2, DollarSign, XCircle } from 'lucide-react';
+import { DEFAULT_QUOTE_VAT_RATE, formatVatRate, quoteVatValue } from '@repo/shared';
+import { Checkbox } from '../ui/checkbox';
+import { Input } from '../ui/input';
+import { AlertCircle, CheckCircle2, ChevronRight, DollarSign, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
@@ -49,10 +53,20 @@ export function WasteRequestQuoteForm({
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const canNegotiate = can('wasteRequest', 'negotiateTariff');
+    const canCreateTariff = can('tariff', 'create');
+    const createTariffSearch = (item: WasteRequest['items'][number]) => ({
+        crear: 'residuo' as const,
+        wasteTypeId: item.wasteTypeId,
+        ...(item.treatmentId ? { tratamientoId: item.treatmentId } : {}),
+        measurementUnitId: item.measurementUnitId,
+    });
     const { data: catalogs } = useWasteRequestCatalogs();
     const pricedItems = wasteRequest.items.filter(
         (item) => item.tarifaResiduoId && item.tariffValue != null,
     );
+    const isPriced = (item: WasteRequest['items'][number]) =>
+        !!item.tarifaResiduoId && item.tariffValue != null;
+    const unpricedItems = wasteRequest.items.filter((item) => !isPriced(item));
     const hasVehicleTariff =
         !!wasteRequest.tarifaVehiculoId && wasteRequest.vehicleTariffValue != null;
     const [itemValues, setItemValues] = useState<Record<string, number | null>>(() =>
@@ -63,6 +77,8 @@ export function WasteRequestQuoteForm({
     );
     const [manualTotal, setManualTotal] = useState<number | null>(null);
     const [observations, setObservations] = useState('');
+    const [applyVat, setApplyVat] = useState(false);
+    const [vatRateInput, setVatRateInput] = useState(String(DEFAULT_QUOTE_VAT_RATE));
     const { data: client } = useQuery({
         queryKey: ['client', wasteRequest.clientId],
         queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest.clientId}`),
@@ -94,6 +110,19 @@ export function WasteRequestQuoteForm({
             : round(lines.reduce((sum, line) => sum + line, 0) + (transportValue ?? 0));
 
     const value = manualTotal ?? suggestedTotal;
+    const parsedVatRate = Number(vatRateInput.replace(',', '.'));
+    const vatRate =
+        vatRateInput.trim() !== '' &&
+        Number.isFinite(parsedVatRate) &&
+        parsedVatRate > 0 &&
+        parsedVatRate <= 100
+            ? Math.round(parsedVatRate * 100) / 100
+            : null;
+    const invalidVatRate = applyVat && vatRate === null;
+    const vatValue =
+        applyVat && vatRate !== null && value != null && value > 0
+            ? quoteVatValue(value, vatRate)
+            : null;
     const adjustment =
         value != null && suggestedTotal != null && round(value - suggestedTotal) !== 0
             ? round(value - suggestedTotal)
@@ -130,6 +159,7 @@ export function WasteRequestQuoteForm({
             }
             const body: GenerateQuote = {
                 value: value as number,
+                ...(applyVat && vatRate !== null ? { vatRate } : {}),
                 contract: contract as NonNullable<typeof contract>,
                 ...(observations.trim() ? { observations: observations.trim() } : {}),
                 ...(canNegotiate && pricedItems.length > 0
@@ -165,7 +195,7 @@ export function WasteRequestQuoteForm({
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        if (!isValueValid || studyIncomplete || needsObservation) return;
+        if (!isValueValid || studyIncomplete || needsObservation || invalidVatRate) return;
         save.mutate();
     }
 
@@ -189,7 +219,28 @@ export function WasteRequestQuoteForm({
                         </AlertDescription>
                     </Alert>
                 )}
-                {(pricedItems.length > 0 || hasVehicleTariff) && (
+                {unpricedItems.length > 0 && (
+                    <Alert>
+                        <AlertCircle />
+                        <AlertDescription>
+                            <span>
+                                {unpricedItems.length === 1
+                                    ? 'Este residuo no tiene tarifa y no suma al total sugerido: '
+                                    : 'Estos residuos no tienen tarifa y no suman al total sugerido: '}
+                                <span className="font-medium text-foreground">
+                                    {unpricedItems
+                                        .map((item) => item.wasteType?.name ?? 'Residuo')
+                                        .join(', ')}
+                                </span>
+                                . Inclúyelos en el total cotizado si aplica
+                                {canCreateTariff
+                                    ? ' o haz clic en el residuo para crear su tarifa.'
+                                    : '.'}
+                            </span>
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {(wasteRequest.items.length > 0 || hasVehicleTariff) && (
                     <div className="flex flex-col gap-2">
                         <div className="flex items-baseline justify-between gap-2">
                             <Label>Tarifas de la cotización</Label>
@@ -200,7 +251,55 @@ export function WasteRequestQuoteForm({
                             )}
                         </div>
                         <div className="flex flex-col divide-y divide-border rounded-md border border-border">
-                            {pricedItems.map((item) => {
+                            {wasteRequest.items.map((item) => {
+                                if (!isPriced(item)) {
+                                    const content = (
+                                        <>
+                                            <div className="flex min-w-0 flex-col gap-0.5">
+                                                <span className="flex items-center gap-2 font-medium text-foreground">
+                                                    <span className="truncate">
+                                                        {item.wasteType?.name ?? 'Residuo'}
+                                                    </span>
+                                                    <Badge variant="outline">Sin tarifa</Badge>
+                                                </span>
+                                                <span className="text-xs text-muted-foreground">
+                                                    {item.treatment?.name ? `${item.treatment.name} · ` : ''}
+                                                    {item.approximateQuantity} {unitName(item.measurementUnitId)}
+                                                </span>
+                                            </div>
+                                            <span className="text-xs text-muted-foreground sm:text-right">
+                                                {canCreateTariff ? (
+                                                    <span className="inline-flex items-center gap-1 font-medium text-primary">
+                                                        Crear tarifa
+                                                        <ChevronRight className="size-3.5" />
+                                                    </span>
+                                                ) : (
+                                                    'Sin valor unitario'
+                                                )}
+                                            </span>
+                                            <span className="text-right text-muted-foreground tabular-nums">
+                                                —
+                                            </span>
+                                        </>
+                                    );
+                                    const rowClass =
+                                        'grid gap-2 p-3 text-sm sm:grid-cols-[1fr_9rem_8rem] sm:items-center';
+                                    return canCreateTariff ? (
+                                        <Link
+                                            key={item.id}
+                                            to="/tariffs"
+                                            search={createTariffSearch(item)}
+                                            className={`${rowClass} transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none`}
+                                            aria-label={`Crear tarifa para ${item.wasteType?.name ?? 'residuo'}`}
+                                        >
+                                            {content}
+                                        </Link>
+                                    ) : (
+                                        <div key={item.id} className={rowClass}>
+                                            {content}
+                                        </div>
+                                    );
+                                }
                                 const current = itemValues[item.id];
                                 const negotiated =
                                     item.listTariffValue != null &&
@@ -309,6 +408,55 @@ export function WasteRequestQuoteForm({
                             sobre el total sugerido. Indica el motivo en las observaciones.
                         </p>
                     )}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
+                        <div className="flex items-center gap-2">
+                            <Checkbox
+                                id="wr-quote-apply-vat"
+                                checked={applyVat}
+                                onCheckedChange={(checked) => setApplyVat(checked === true)}
+                            />
+                            <Label htmlFor="wr-quote-apply-vat" className="font-normal">
+                                Aplicar IVA
+                            </Label>
+                        </div>
+                        {applyVat && (
+                            <div className="flex items-center gap-1.5">
+                                <Input
+                                    id="wr-quote-vat-rate"
+                                    aria-label="Porcentaje de IVA"
+                                    inputMode="decimal"
+                                    className="h-8 w-20 text-right tabular-nums"
+                                    value={vatRateInput}
+                                    onChange={(e) => setVatRateInput(e.target.value)}
+                                    aria-invalid={invalidVatRate}
+                                />
+                                <span className="text-sm text-muted-foreground">%</span>
+                            </div>
+                        )}
+                    </div>
+                    {invalidVatRate && (
+                        <p className="text-xs text-destructive">
+                            Escribe un porcentaje de IVA mayor a 0 y hasta 100.
+                        </p>
+                    )}
+                    {vatValue != null && vatRate !== null && value != null && (
+                        <div className="flex flex-col gap-1 rounded-md border border-border p-3 text-sm">
+                            <div className="flex items-baseline justify-between gap-4">
+                                <span className="text-muted-foreground">
+                                    IVA ({formatVatRate(vatRate)}%)
+                                </span>
+                                <span className="tabular-nums text-foreground">
+                                    {tariffCurrency.format(vatValue)}
+                                </span>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-4">
+                                <span className="font-medium text-foreground">Total con IVA</span>
+                                <span className="font-semibold tabular-nums text-foreground">
+                                    {tariffCurrency.format(round(value + vatValue))}
+                                </span>
+                            </div>
+                        </div>
+                    )}
                 </div>
                 <QuoteContractFields
                     wasteRequest={wasteRequest}
@@ -412,6 +560,7 @@ export function WasteRequestQuoteForm({
                             !isValueValid ||
                             studyIncomplete ||
                             needsObservation ||
+                            invalidVatRate ||
                             !isOnline
                         }>
                         {save.isPending ? 'Generando documentos…' : 'Confirmar'}

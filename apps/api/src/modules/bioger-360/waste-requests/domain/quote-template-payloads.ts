@@ -114,7 +114,8 @@ function quoteItems(context: QuotePayloadContext) {
 
 function buildQuotePayload(context: QuotePayloadContext) {
   const { wasteRequest, client, breakdown } = context;
-  const total = breakdown.quotedValue ?? breakdown.total ?? 0;
+  const subtotal = breakdown.quotedValue ?? breakdown.total ?? 0;
+  const impuestos = breakdown.vatValue ?? 0;
   const comments = present(wasteRequest.quoteObservations);
   return {
     fecha: context.today,
@@ -124,9 +125,10 @@ function buildQuotePayload(context: QuotePayloadContext) {
       correo: wasteRequest.requesterEmail,
     },
     items: quoteItems(context),
-    subtotal: total,
-    impuestos: 0,
-    total,
+    subtotal,
+    porcentajeIva: breakdown.vatRate ?? 0,
+    impuestos,
+    total: round(subtotal + impuestos),
     ...(comments ? { comentarios: comments } : {}),
     formaPago: PAYMENT_TERMS_LABEL[wasteRequest.paymentTerms],
   };
@@ -145,7 +147,9 @@ function buildContractBase(context: QuotePayloadContext) {
       telefono: present(client.phone) ?? '',
       correo: present(client.email) ?? '',
     },
-    valorContrato: wasteRequest.quotedValue ?? 0,
+    valorContrato: round(
+      (wasteRequest.quotedValue ?? 0) + (wasteRequest.quoteVatValue ?? 0),
+    ),
     duracionMeses: contract.durationMonths,
     fechaInicio: contract.startDate,
     fechaTerminacion: contract.endDate,

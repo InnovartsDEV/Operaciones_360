@@ -56,6 +56,7 @@ import {
   type WasteRequestReportsSummary,
   type WasteTypeCatalog,
   unitFactor,
+  quoteVatValue,
 } from '@repo/shared';
 import { buildQuoteBreakdown } from '../domain/quote-breakdown';
 import {
@@ -2323,6 +2324,9 @@ export class WasteRequestsService {
     );
     const observations = dto.observations?.trim() || null;
     const quotedValue = roundMoney(dto.value);
+    const vatRate = dto.vatRate ?? null;
+    const vatValue =
+      vatRate !== null ? quoteVatValue(quotedValue, vatRate) : null;
     if (
       pricing.total !== null &&
       quotedValue !== pricing.total &&
@@ -2345,6 +2349,7 @@ export class WasteRequestsService {
       wasteRequest,
       pricing.update,
       quotedValue,
+      { rate: vatRate, value: vatValue },
       observations,
     );
     const generatedDocuments = await this.quoteDocumentGeneration.generate({
@@ -2366,6 +2371,8 @@ export class WasteRequestsService {
           statusChangedAt: new Date(),
           statusChangedBy: actorUserId,
           quotedValue,
+          quoteVatRate: vatRate,
+          quoteVatValue: vatValue,
           quoteObservations: observations,
           quoteRespondedAt: null,
         },
@@ -2420,6 +2427,7 @@ export class WasteRequestsService {
     wasteRequest: WasteRequest,
     pricing: WasteRequestQuotePricing,
     quotedValue: number,
+    vat: { rate: number | null; value: number | null },
     observations: string | null,
   ): WasteRequest {
     const edits = new Map(pricing.items.map((item) => [item.id, item]));
@@ -2442,6 +2450,8 @@ export class WasteRequestsService {
           }
         : {}),
       quotedValue,
+      quoteVatRate: vat.rate,
+      quoteVatValue: vat.value,
       quoteObservations: observations,
     };
   }

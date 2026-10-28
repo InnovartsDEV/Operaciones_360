@@ -41,7 +41,23 @@ import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
 import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
+type TariffsSearch = {
+    crear?: 'residuo';
+    wasteTypeId?: string;
+    tratamientoId?: string;
+    measurementUnitId?: string;
+};
+
+const searchString = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value : undefined;
+
 export const Route = createFileRoute('/tariffs')({
+    validateSearch: (search: Record<string, unknown>): TariffsSearch => ({
+        crear: search.crear === 'residuo' ? 'residuo' : undefined,
+        wasteTypeId: searchString(search.wasteTypeId),
+        tratamientoId: searchString(search.tratamientoId),
+        measurementUnitId: searchString(search.measurementUnitId),
+    }),
     beforeLoad: async ({ context }) => {
         await requirePermission(context.queryClient, 'tariff');
     },
@@ -190,7 +206,17 @@ function expiresCell(value: string | null) {
     return value ? formatDateOnly(value) : '—';
 }
 
-function ResiduoTab({ showForm, setShowForm }: { showForm: boolean; setShowForm: (open: boolean) => void }) {
+function ResiduoTab({
+    showForm,
+    setShowForm,
+    defaults,
+    onDefaultsUsed,
+}: {
+    showForm: boolean;
+    setShowForm: (open: boolean) => void;
+    defaults?: Omit<TariffsSearch, 'crear'>;
+    onDefaultsUsed: () => void;
+}) {
     const { can } = usePermissions();
     const [editing, setEditing] = useState<TarifaResiduo | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<TarifaResiduo | null>(null);
@@ -313,16 +339,21 @@ function ResiduoTab({ showForm, setShowForm }: { showForm: boolean; setShowForm:
                 open={showForm}
                 onOpenChange={(open) => {
                     setShowForm(open);
-                    if (!open) setEditing(null);
+                    if (!open) {
+                        setEditing(null);
+                        onDefaultsUsed();
+                    }
                 }}
             >
                 <ResponsiveDialogContent size="form">
                     <TarifaResiduoForm
-                        key={editing?.id ?? 'new'}
+                        key={editing?.id ?? (defaults ? 'new-prefilled' : 'new')}
                         tarifa={editing ?? undefined}
+                        defaults={editing ? undefined : defaults}
                         onDone={() => {
                             setShowForm(false);
                             setEditing(null);
+                            onDefaultsUsed();
                         }}
                     />
                 </ResponsiveDialogContent>
@@ -477,8 +508,21 @@ function VehiculoTab({ showForm, setShowForm }: { showForm: boolean; setShowForm
 function TariffsPage() {
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
+    const search = Route.useSearch();
+    const navigate = Route.useNavigate();
+    const prefill =
+        search.crear === 'residuo' && can('tariff', 'create')
+            ? {
+                  wasteTypeId: search.wasteTypeId,
+                  tratamientoId: search.tratamientoId,
+                  measurementUnitId: search.measurementUnitId,
+              }
+            : undefined;
     const [tab, setTab] = useState<TarifaKind>('residuo');
     const [showResiduoForm, setShowResiduoForm] = useState(false);
+    const clearPrefill = () => {
+        if (search.crear) void navigate({ search: {}, replace: true });
+    };
     const [showVehiculoForm, setShowVehiculoForm] = useState(false);
 
     return (
@@ -496,13 +540,18 @@ function TariffsPage() {
                 )}
             </div>
 
-            <Tabs value={tab} onValueChange={(value) => setTab(value as TarifaKind)}>
+            <Tabs value={prefill ? 'residuo' : tab} onValueChange={(value) => setTab(value as TarifaKind)}>
                 <TabsList>
                     <TabsTrigger value="residuo">Residuo</TabsTrigger>
                     <TabsTrigger value="vehiculo">Vehículo</TabsTrigger>
                 </TabsList>
                 <TabsContent value="residuo" className="flex flex-col gap-4">
-                    <ResiduoTab showForm={showResiduoForm} setShowForm={setShowResiduoForm} />
+                    <ResiduoTab
+                        showForm={showResiduoForm || !!prefill}
+                        setShowForm={setShowResiduoForm}
+                        defaults={prefill}
+                        onDefaultsUsed={clearPrefill}
+                    />
                 </TabsContent>
                 <TabsContent value="vehiculo" className="flex flex-col gap-4">
                     <VehiculoTab showForm={showVehiculoForm} setShowForm={setShowVehiculoForm} />

@@ -129,6 +129,8 @@ function toWasteRequest(
     transportValue,
     tariffValue,
     quotedValue: row.quotedValue === null ? null : row.quotedValue.toNumber(),
+    quoteVatRate: decimalOrNull(row.quoteVatRate),
+    quoteVatValue: decimalOrNull(row.quoteVatValue),
     requestedKg: decimalOrNull(row.requestedKg),
     deliveredKg: row.deliveredKg.toNumber(),
     contractVehicles: row.contractVehicles as ContractVehicle[] | null,
@@ -659,6 +661,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           : {}),
         ...(data.quotedValue !== undefined
           ? { quotedValue: data.quotedValue }
+          : {}),
+        ...(data.quoteVatRate !== undefined
+          ? { quoteVatRate: data.quoteVatRate }
+          : {}),
+        ...(data.quoteVatValue !== undefined
+          ? { quoteVatValue: data.quoteVatValue }
           : {}),
         ...(data.quoteObservations !== undefined
           ? { quoteObservations: data.quoteObservations }

@@ -229,8 +229,29 @@ export const quoteContractSchema = z
     });
 export type QuoteContract = z.infer<typeof quoteContractSchema>;
 
+export const DEFAULT_QUOTE_VAT_RATE = 19;
+
+export const quoteVatValue = (quotedValue: number, vatRate: number): number =>
+    Math.round(quotedValue * vatRate) / 100;
+
+export const formatVatRate = (vatRate: number): string =>
+    new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(vatRate);
+
+export const quoteTotalWithVat = (wasteRequest: {
+    quotedValue: number | null;
+    quoteVatValue: number | null;
+}): number | null =>
+    wasteRequest.quotedValue === null
+        ? null
+        : Math.round((wasteRequest.quotedValue + (wasteRequest.quoteVatValue ?? 0)) * 100) / 100;
+
 export const generateQuoteSchema = z.object({
     value: z.number().positive(),
+    vatRate: z
+        .number()
+        .positive('El IVA debe ser mayor a 0.')
+        .max(100, 'El IVA no puede superar el 100%.')
+        .optional(),
     observations: z.string().trim().max(1000).optional(),
     creditStudy: creditStudyDecisionSchema.optional(),
     items: z.array(quoteItemTariffSchema).optional(),

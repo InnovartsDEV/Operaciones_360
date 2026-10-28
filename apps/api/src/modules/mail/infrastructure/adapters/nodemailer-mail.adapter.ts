@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
+import { formatVatRate } from '@repo/shared';
 import {
   AssignmentNoticeDetails,
   CollectionRecordedDetails,
@@ -77,6 +78,21 @@ function quotationBreakdownLines(
       label: 'Valor cotizado',
       value: currencyCOP.format(breakdown.quotedValue),
     });
+  }
+  if (breakdown.vatValue != null && breakdown.vatValue > 0) {
+    lines.push({
+      label:
+        breakdown.vatRate != null
+          ? `IVA (${formatVatRate(breakdown.vatRate)}%)`
+          : 'IVA',
+      value: currencyCOP.format(breakdown.vatValue),
+    });
+    if (breakdown.totalWithVat != null) {
+      lines.push({
+        label: 'Total con IVA',
+        value: currencyCOP.format(breakdown.totalWithVat),
+      });
+    }
   }
   return lines;
 }

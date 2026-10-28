@@ -47,6 +47,15 @@ export function buildQuoteBreakdown(
     transportValue: wasteRequest.transportValue,
     total: wasteRequest.tariffValue,
     quotedValue: wasteRequest.quotedValue,
+    vatRate: wasteRequest.quoteVatRate,
+    vatValue: wasteRequest.quoteVatValue,
+    totalWithVat:
+      wasteRequest.quotedValue === null
+        ? null
+        : Math.round(
+            (wasteRequest.quotedValue + (wasteRequest.quoteVatValue ?? 0)) *
+              100,
+          ) / 100,
     adjustment:
       wasteRequest.quotedValue !== null &&
       wasteRequest.tariffValue !== null &&

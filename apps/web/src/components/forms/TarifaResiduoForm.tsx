@@ -44,10 +44,20 @@ function toForm(tarifa: TarifaResiduo): CreateTarifaResiduo {
     };
 }
 
-export function TarifaResiduoForm({ tarifa, onDone }: { tarifa?: TarifaResiduo; onDone: () => void }) {
+export function TarifaResiduoForm({
+    tarifa,
+    defaults,
+    onDone,
+}: {
+    tarifa?: TarifaResiduo;
+    defaults?: Partial<Pick<CreateTarifaResiduo, 'wasteTypeId' | 'tratamientoId' | 'measurementUnitId'>>;
+    onDone: () => void;
+}) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const [form, setForm] = useState<CreateTarifaResiduo>(tarifa ? toForm(tarifa) : emptyForm);
+    const [form, setForm] = useState<CreateTarifaResiduo>(
+        tarifa ? toForm(tarifa) : { ...emptyForm, ...defaults },
+    );
 
     const units = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const treatments = useQuery({
