@@ -76,10 +76,13 @@ export function WasteTypeSelect({
                     <ChevronsUpDown className="opacity-50" />
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+            <PopoverContent
+                className="w-[min(36rem,calc(100vw-2rem))] min-w-(--radix-popover-trigger-width) p-0"
+                align="start"
+            >
                 <Command shouldFilter={false}>
                     <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={setSearch} />
-                    <CommandList>
+                    <CommandList className="max-h-[min(26rem,50vh)]">
                         {!results.isPending && options.length === 0 && !showClear && (
                             <CommandEmpty>Sin resultados.</CommandEmpty>
                         )}
