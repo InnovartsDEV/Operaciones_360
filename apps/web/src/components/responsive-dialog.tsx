@@ -9,12 +9,13 @@ export function ResponsiveDialog(props: ComponentProps<typeof Dialog>) {
     return isMobile ? <Sheet {...props} /> : <Dialog {...props} />;
 }
 
-export type ResponsiveDialogSize = 'form' | 'wide' | 'detail';
+export type ResponsiveDialogSize = 'form' | 'wide' | 'detail' | 'viewer';
 
 const SIZE_CLASS: Record<ResponsiveDialogSize, string> = {
     form: 'sm:max-w-[40rem]',
     wide: 'sm:max-w-3xl',
     detail: 'sm:max-w-5xl',
+    viewer: 'sm:h-[92vh] sm:max-h-[92vh] sm:max-w-[min(96vw,90rem)]',
 };
 
 export function ResponsiveDialogContent({
@@ -32,6 +33,7 @@ export function ResponsiveDialogContent({
                 className={cn(
                     'gap-4 p-4 pt-3',
                     fixedChrome && 'gap-0 overflow-hidden p-0 data-[side=bottom]:pb-0',
+                    size === 'viewer' && 'h-[92svh]',
                 )}
                 {...props}
             >

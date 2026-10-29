@@ -16,6 +16,7 @@ import {
   SYSTEM_TEMPLATE_OPERATIONS,
   type QuoteBreakdown,
   type QuoteContract,
+  type QuotePreviewDocument,
   type SystemTemplateCode,
 } from '@repo/shared';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
@@ -42,6 +43,7 @@ import {
 
 export const TEMPLATE_ENGINE_POLL_INTERVAL_MS = 1000;
 export const TEMPLATE_ENGINE_TIMEOUT_MS = 45000;
+export const QUOTE_PREVIEW_NUMBER = 'POR ASIGNAR';
 
 const GENERATION_FAILED_MESSAGE =
   'No se pudo generar la cotización y el contrato. La solicitud sigue pendiente de cotización; intenta de nuevo en unos minutos.';
@@ -179,6 +181,45 @@ export class QuoteDocumentGenerationService {
       throw error;
     }
     return created;
+  }
+
+  async buildPreview(
+    input: QuoteDocumentGenerationInput,
+  ): Promise<QuotePreviewDocument[]> {
+    const { wasteRequest, client } = input;
+    const codes = this.templateCodesFor(wasteRequest.requiresTransport);
+    this.assertClientData(client, wasteRequest, codes);
+    const today = isoDate(bogotaTodayDate());
+
+    try {
+      return await Promise.all(
+        codes.map(async (code) => {
+          const template = await this.templateEngine.resolveByCode(code);
+          if (template.versionNumber === null) {
+            throw new TemplateEngineUnavailableError(
+              `La plantilla ${code} no tiene una versión publicada.`,
+            );
+          }
+          return {
+            templateCode: code,
+            label: isQuoteTemplate(code) ? 'Cotización' : 'Contrato',
+            templateId: template.id,
+            versionNumber: template.versionNumber,
+            payload: QUOTE_TEMPLATE_PAYLOAD_BUILDERS[code]({
+              wasteRequest,
+              client,
+              breakdown: input.breakdown,
+              today,
+              contract: input.contract,
+              billingUnitNames: input.billingUnitNames,
+              quoteNumber: QUOTE_PREVIEW_NUMBER,
+            }),
+          };
+        }),
+      );
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
   }
 
   async discard(documents: WasteRequestDocument[]): Promise<void> {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -6,6 +6,7 @@ import type {
     ClientCreditStudyStatus,
     CreditStudyDecision,
     GenerateQuote,
+    QuotePreviewDocument,
     WasteRequest,
 } from '@repo/shared';
 import { DEFAULT_QUOTE_VAT_RATE, formatVatRate, quoteVatValue } from '@repo/shared';
@@ -25,6 +26,8 @@ import { useOnlineStatus } from '../../hooks/use-online-status';
 import { usePermissions } from '../../lib/permissions';
 import { tariffCurrency } from '../../lib/tariffs';
 import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
+import { previewTemplatePdfs } from '../../lib/plantillas-client';
+import { WasteRequestQuoteReview, type QuotePreviewFile } from './WasteRequestQuoteReview';
 import { Badge } from '../ui/badge';
 import { QuoteContractFields } from './QuoteContractFields';
 import {
@@ -45,9 +48,11 @@ function billableQuantity(item: WasteRequest['items'][number]): number {
 export function WasteRequestQuoteForm({
     wasteRequest,
     onDone,
+    onReviewChange,
 }: {
     wasteRequest: WasteRequest;
     onDone: () => void;
+    onReviewChange?: (reviewing: boolean) => void;
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
@@ -152,8 +157,59 @@ export function WasteRequestQuoteForm({
         !invalidUnitValue &&
         !!contract;
 
-    const save = useMutation({
+    const buildBody = (): GenerateQuote => ({
+        value: value as number,
+        ...(applyVat && vatRate !== null ? { vatRate } : {}),
+        contract: contract as NonNullable<typeof contract>,
+        ...(observations.trim() ? { observations: observations.trim() } : {}),
+        ...(canNegotiate && pricedItems.length > 0
+            ? {
+                  items: pricedItems.map((item) => ({
+                      itemId: item.id,
+                      tariffValue: itemValues[item.id] as number,
+                  })),
+              }
+            : {}),
+        ...(canNegotiate && hasVehicleTariff && vehicleValue != null
+            ? { vehicleTariffValue: vehicleValue }
+            : {}),
+    });
+
+    const [preview, setPreview] = useState<{ body: GenerateQuote; files: QuotePreviewFile[] } | null>(
+        null,
+    );
+
+    useEffect(() => {
+        if (!preview) return;
+        return () => preview.files.forEach((file) => URL.revokeObjectURL(file.url));
+    }, [preview]);
+
+    const prepare = useMutation({
         mutationFn: async () => {
+            const body = buildBody();
+            const documents = await apiClient.post<QuotePreviewDocument[]>(
+                `/api/waste-requests/${wasteRequest.id}/quote/preview`,
+                body,
+            );
+            const blobs = await previewTemplatePdfs(documents);
+            return {
+                body,
+                files: documents.map((document, index) => ({
+                    templateCode: document.templateCode,
+                    label: document.label,
+                    url: URL.createObjectURL(blobs[index]!),
+                })),
+            };
+        },
+        onSuccess: (result) => {
+            send.reset();
+            setPreview(result);
+            onReviewChange?.(true);
+        },
+    });
+
+    const send = useMutation({
+        mutationFn: async (body: GenerateQuote) => {
             if (canRecordStudy && studyStatus) {
                 const decision: CreditStudyDecision =
                     studyStatus === 'APROBADO'
@@ -164,30 +220,13 @@ export function WasteRequestQuoteForm({
                     decision,
                 );
             }
-            const body: GenerateQuote = {
-                value: value as number,
-                ...(applyVat && vatRate !== null ? { vatRate } : {}),
-                contract: contract as NonNullable<typeof contract>,
-                ...(observations.trim() ? { observations: observations.trim() } : {}),
-                ...(canNegotiate && pricedItems.length > 0
-                    ? {
-                          items: pricedItems.map((item) => ({
-                              itemId: item.id,
-                              tariffValue: itemValues[item.id] as number,
-                          })),
-                      }
-                    : {}),
-                ...(canNegotiate && hasVehicleTariff && vehicleValue != null
-                    ? { vehicleTariffValue: vehicleValue }
-                    : {}),
-            };
             return apiClient.patch<WasteRequest>(
                 `/api/waste-requests/${wasteRequest.id}/quote`,
                 body,
             );
         },
         onSuccess: async () => {
-            toast.success('Cotización registrada.');
+            toast.success('Cotización enviada al cliente.');
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
             await queryClient.invalidateQueries({
                 queryKey: ['waste-request', wasteRequest.id],
@@ -203,375 +242,404 @@ export function WasteRequestQuoteForm({
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
         if (!isValueValid || studyIncomplete || needsObservation || invalidVatRate) return;
-        save.mutate();
+        prepare.mutate();
+    }
+
+    if (preview) {
+        return (
+            <WasteRequestQuoteReview
+                wasteRequest={wasteRequest}
+                files={preview.files}
+                sending={send.isPending}
+                sendError={
+                    send.error
+                        ? ((send.error as ApiError).message ?? 'No se pudo enviar la cotización.')
+                        : null
+                }
+                disabled={!isOnline}
+                onBack={() => {
+                    send.reset();
+                    prepare.reset();
+                    setPreview(null);
+                    onReviewChange?.(false);
+                }}
+                onSend={() => send.mutate(preview.body)}
+            />
+        );
     }
 
     return (
         <>
-            <DialogHeader>
+            <DialogHeader className="shrink-0 gap-1 border-b px-4 pt-4 pr-12 pb-3">
                 <DialogTitle className="flex items-center gap-2">
                     <DollarSign className='h-4 w-4'/>Generar cotización</DialogTitle>
                 <DialogDescription className='text-sm text-muted-foreground'>
                     Folio {wasteRequest.folio} — registra el valor cotizado y los datos del
-                    contrato. Al confirmar se generan la cotización y el contrato en PDF y la
-                    solicitud pasa a Cotizada.
+                    contrato. Antes de enviarlos al cliente revisas la cotización y el contrato
+                    en PDF.
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                {save.error && (
-                    <Alert variant="destructive">
-                        <AlertCircle />
-                        <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo registrar la cotización.'}
-                        </AlertDescription>
-                    </Alert>
-                )}
-                {hasUnpricedItems && (
-                    <Alert>
-                        <AlertCircle />
-                        <AlertDescription>
-                            <span>
-                                {unpricedItems.length === 1
-                                    ? 'Este residuo no tiene tarifa: '
-                                    : 'Estos residuos no tienen tarifa: '}
-                                <span className="font-medium text-foreground">
-                                    {unpricedItems
-                                        .map((item) => item.wasteType?.name ?? 'Residuo')
-                                        .join(', ')}
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+                    <fieldset disabled={prepare.isPending} className="contents">
+                    {hasUnpricedItems && (
+                        <Alert>
+                            <AlertCircle />
+                            <AlertDescription>
+                                <span>
+                                    {unpricedItems.length === 1
+                                        ? 'Este residuo no tiene tarifa: '
+                                        : 'Estos residuos no tienen tarifa: '}
+                                    <span className="font-medium text-foreground">
+                                        {unpricedItems
+                                            .map((item) => item.wasteType?.name ?? 'Residuo')
+                                            .join(', ')}
+                                    </span>
+                                    . Para cotizar, todos los residuos deben tener su tarifa creada
+                                    {canCreateTariff
+                                        ? '. Haz clic en el residuo para crear su tarifa.'
+                                        : '. Pide a un usuario con permiso que la cree.'}
                                 </span>
-                                . Para cotizar, todos los residuos deben tener su tarifa creada
-                                {canCreateTariff
-                                    ? '. Haz clic en el residuo para crear su tarifa.'
-                                    : '. Pide a un usuario con permiso que la cree.'}
-                            </span>
-                        </AlertDescription>
-                    </Alert>
-                )}
-                {(wasteRequest.items.length > 0 || hasVehicleTariff) && (
-                    <div className="flex flex-col gap-2">
-                        <div className="flex items-baseline justify-between gap-2">
-                            <Label>Tarifas de la cotización</Label>
-                            {!canNegotiate && (
-                                <span className="text-xs text-muted-foreground">
-                                    Sin permiso para negociar tarifas
-                                </span>
-                            )}
-                        </div>
-                        <div className="flex flex-col divide-y divide-border rounded-md border border-border">
-                            {wasteRequest.items.map((item) => {
-                                if (!isPriced(item)) {
-                                    const content = (
-                                        <>
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    {(wasteRequest.items.length > 0 || hasVehicleTariff) && (
+                        <div className="flex flex-col gap-2">
+                            <div className="flex items-baseline justify-between gap-2">
+                                <Label>Tarifas de la cotización</Label>
+                                {!canNegotiate && (
+                                    <span className="text-xs text-muted-foreground">
+                                        Sin permiso para negociar tarifas
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex flex-col divide-y divide-border rounded-md border border-border">
+                                {wasteRequest.items.map((item) => {
+                                    if (!isPriced(item)) {
+                                        const content = (
+                                            <>
+                                                <div className="flex min-w-0 flex-col gap-0.5">
+                                                    <span className="flex items-center gap-2 font-medium text-foreground">
+                                                        <span className="truncate">
+                                                            {item.wasteType?.name ?? 'Residuo'}
+                                                        </span>
+                                                        <Badge variant="outline">Sin tarifa</Badge>
+                                                    </span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {item.treatment?.name ? `${item.treatment.name} · ` : ''}
+                                                        {item.approximateQuantity} {unitName(item.measurementUnitId)}
+                                                    </span>
+                                                </div>
+                                                <span className="text-xs text-muted-foreground sm:text-right">
+                                                    {canCreateTariff ? (
+                                                        <span className="inline-flex items-center gap-1 font-medium text-primary">
+                                                            Crear tarifa
+                                                            <ChevronRight className="size-3.5" />
+                                                        </span>
+                                                    ) : (
+                                                        'Sin valor unitario'
+                                                    )}
+                                                </span>
+                                                <span className="text-right text-muted-foreground tabular-nums">
+                                                    —
+                                                </span>
+                                            </>
+                                        );
+                                        const rowClass =
+                                            'grid gap-2 p-3 text-sm sm:grid-cols-[1fr_9rem_8rem] sm:items-center';
+                                        return canCreateTariff ? (
+                                            <Link
+                                                key={item.id}
+                                                to="/tariffs"
+                                                search={createTariffSearch(item)}
+                                                className={`${rowClass} transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none`}
+                                                aria-label={`Crear tarifa para ${item.wasteType?.name ?? 'residuo'}`}
+                                            >
+                                                {content}
+                                            </Link>
+                                        ) : (
+                                            <div key={item.id} className={rowClass}>
+                                                {content}
+                                            </div>
+                                        );
+                                    }
+                                    const current = itemValues[item.id];
+                                    const negotiated =
+                                        item.listTariffValue != null &&
+                                        current != null &&
+                                        current !== item.listTariffValue;
+                                    const line = lineFor(item);
+                                    return (
+                                        <div
+                                            key={item.id}
+                                            className="grid gap-2 p-3 text-sm sm:grid-cols-[1fr_9rem_8rem] sm:items-center"
+                                        >
                                             <div className="flex min-w-0 flex-col gap-0.5">
                                                 <span className="flex items-center gap-2 font-medium text-foreground">
                                                     <span className="truncate">
                                                         {item.wasteType?.name ?? 'Residuo'}
                                                     </span>
-                                                    <Badge variant="outline">Sin tarifa</Badge>
+                                                    {negotiated && <Badge variant="secondary">Negociado</Badge>}
                                                 </span>
                                                 <span className="text-xs text-muted-foreground">
                                                     {item.treatment?.name ? `${item.treatment.name} · ` : ''}
                                                     {item.approximateQuantity} {unitName(item.measurementUnitId)}
+                                                    {item.listTariffValue != null &&
+                                                        ` · Lista ${tariffCurrency.format(item.listTariffValue)}`}
                                                 </span>
                                             </div>
-                                            <span className="text-xs text-muted-foreground sm:text-right">
-                                                {canCreateTariff ? (
-                                                    <span className="inline-flex items-center gap-1 font-medium text-primary">
-                                                        Crear tarifa
-                                                        <ChevronRight className="size-3.5" />
-                                                    </span>
-                                                ) : (
-                                                    'Sin valor unitario'
-                                                )}
+                                            <CurrencyInput
+                                                aria-label={`Valor unitario de ${item.wasteType?.name ?? 'residuo'}`}
+                                                value={current ?? null}
+                                                onValueChange={(next) =>
+                                                    setItemValues((prev) => ({ ...prev, [item.id]: next }))
+                                                }
+                                                disabled={!canNegotiate}
+                                            />
+                                            <span className="text-right font-medium text-foreground tabular-nums">
+                                                {line != null ? tariffCurrency.format(line) : '—'}
                                             </span>
-                                            <span className="text-right text-muted-foreground tabular-nums">
-                                                —
-                                            </span>
-                                        </>
-                                    );
-                                    const rowClass =
-                                        'grid gap-2 p-3 text-sm sm:grid-cols-[1fr_9rem_8rem] sm:items-center';
-                                    return canCreateTariff ? (
-                                        <Link
-                                            key={item.id}
-                                            to="/tariffs"
-                                            search={createTariffSearch(item)}
-                                            className={`${rowClass} transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none`}
-                                            aria-label={`Crear tarifa para ${item.wasteType?.name ?? 'residuo'}`}
-                                        >
-                                            {content}
-                                        </Link>
-                                    ) : (
-                                        <div key={item.id} className={rowClass}>
-                                            {content}
                                         </div>
                                     );
-                                }
-                                const current = itemValues[item.id];
-                                const negotiated =
-                                    item.listTariffValue != null &&
-                                    current != null &&
-                                    current !== item.listTariffValue;
-                                const line = lineFor(item);
-                                return (
-                                    <div
-                                        key={item.id}
-                                        className="grid gap-2 p-3 text-sm sm:grid-cols-[1fr_9rem_8rem] sm:items-center"
-                                    >
+                                })}
+                                {hasVehicleTariff && (
+                                    <div className="grid gap-2 p-3 text-sm sm:grid-cols-[1fr_9rem_8rem] sm:items-center">
                                         <div className="flex min-w-0 flex-col gap-0.5">
                                             <span className="flex items-center gap-2 font-medium text-foreground">
-                                                <span className="truncate">
-                                                    {item.wasteType?.name ?? 'Residuo'}
-                                                </span>
-                                                {negotiated && <Badge variant="secondary">Negociado</Badge>}
+                                                Transporte
+                                                {wasteRequest.listVehicleTariffValue != null &&
+                                                    vehicleValue != null &&
+                                                    vehicleValue !== wasteRequest.listVehicleTariffValue && (
+                                                        <Badge variant="secondary">Negociado</Badge>
+                                                    )}
                                             </span>
                                             <span className="text-xs text-muted-foreground">
-                                                {item.treatment?.name ? `${item.treatment.name} · ` : ''}
-                                                {item.approximateQuantity} {unitName(item.measurementUnitId)}
-                                                {item.listTariffValue != null &&
-                                                    ` · Lista ${tariffCurrency.format(item.listTariffValue)}`}
+                                                {wasteRequest.tripsCount ?? '—'} viaje(s)
+                                                {wasteRequest.listVehicleTariffValue != null &&
+                                                    ` · Lista ${tariffCurrency.format(wasteRequest.listVehicleTariffValue)} por viaje`}
                                             </span>
                                         </div>
                                         <CurrencyInput
-                                            aria-label={`Valor unitario de ${item.wasteType?.name ?? 'residuo'}`}
-                                            value={current ?? null}
-                                            onValueChange={(next) =>
-                                                setItemValues((prev) => ({ ...prev, [item.id]: next }))
-                                            }
+                                            aria-label="Valor por viaje"
+                                            value={vehicleValue}
+                                            onValueChange={setVehicleValue}
                                             disabled={!canNegotiate}
                                         />
                                         <span className="text-right font-medium text-foreground tabular-nums">
-                                            {line != null ? tariffCurrency.format(line) : '—'}
+                                            {transportValue != null ? tariffCurrency.format(transportValue) : '—'}
                                         </span>
                                     </div>
-                                );
-                            })}
-                            {hasVehicleTariff && (
-                                <div className="grid gap-2 p-3 text-sm sm:grid-cols-[1fr_9rem_8rem] sm:items-center">
-                                    <div className="flex min-w-0 flex-col gap-0.5">
-                                        <span className="flex items-center gap-2 font-medium text-foreground">
-                                            Transporte
-                                            {wasteRequest.listVehicleTariffValue != null &&
-                                                vehicleValue != null &&
-                                                vehicleValue !== wasteRequest.listVehicleTariffValue && (
-                                                    <Badge variant="secondary">Negociado</Badge>
-                                                )}
-                                        </span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {wasteRequest.tripsCount ?? '—'} viaje(s)
-                                            {wasteRequest.listVehicleTariffValue != null &&
-                                                ` · Lista ${tariffCurrency.format(wasteRequest.listVehicleTariffValue)} por viaje`}
+                                )}
+                                {suggestedTotal != null && (
+                                    <div className="flex items-baseline justify-between gap-4 p-3 text-sm">
+                                        <span className="font-medium text-foreground">Total sugerido</span>
+                                        <span className="font-semibold text-foreground tabular-nums">
+                                            {tariffCurrency.format(suggestedTotal)}
                                         </span>
                                     </div>
-                                    <CurrencyInput
-                                        aria-label="Valor por viaje"
-                                        value={vehicleValue}
-                                        onValueChange={setVehicleValue}
-                                        disabled={!canNegotiate}
-                                    />
-                                    <span className="text-right font-medium text-foreground tabular-nums">
-                                        {transportValue != null ? tariffCurrency.format(transportValue) : '—'}
-                                    </span>
-                                </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                    <div className="grid gap-2">
+                        <div className="flex items-baseline justify-between gap-2">
+                            <Label htmlFor="wr-quote-value">Total cotizado</Label>
+                            {!hasUnpricedItems && manualTotal != null && suggestedTotal != null && (
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    size="sm"
+                                    className="h-auto p-0"
+                                    onClick={() => setManualTotal(null)}
+                                >
+                                    Usar total sugerido
+                                </Button>
                             )}
-                            {suggestedTotal != null && (
-                                <div className="flex items-baseline justify-between gap-4 p-3 text-sm">
-                                    <span className="font-medium text-foreground">Total sugerido</span>
-                                    <span className="font-semibold text-foreground tabular-nums">
-                                        {tariffCurrency.format(suggestedTotal)}
-                                    </span>
-                                </div>
-                            )}
                         </div>
-                    </div>
-                )}
-                <div className="grid gap-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                        <Label htmlFor="wr-quote-value">Total cotizado</Label>
-                        {!hasUnpricedItems && manualTotal != null && suggestedTotal != null && (
-                            <Button
-                                type="button"
-                                variant="link"
-                                size="sm"
-                                className="h-auto p-0"
-                                onClick={() => setManualTotal(null)}
-                            >
-                                Usar total sugerido
-                            </Button>
-                        )}
-                    </div>
-                    <CurrencyInput
-                        id="wr-quote-value"
-                        value={value}
-                        onValueChange={setManualTotal}
-                        disabled={hasUnpricedItems}
-                        required
-                    />
-                    {adjustment !== null && (
-                        <p className="text-xs text-muted-foreground">
-                            Ajuste comercial de{' '}
-                            <span className="font-medium text-foreground">
-                                {tariffCurrency.format(adjustment)}
-                            </span>{' '}
-                            sobre el total sugerido. Indica el motivo en las observaciones.
-                        </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
-                        <div className="flex items-center gap-2">
-                            <Checkbox
-                                id="wr-quote-apply-vat"
-                                checked={applyVat}
-                                onCheckedChange={(checked) => setApplyVat(checked === true)}
-                            />
-                            <Label htmlFor="wr-quote-apply-vat" className="font-normal">
-                                Aplicar IVA
-                            </Label>
-                        </div>
-                        {applyVat && (
-                            <div className="flex items-center gap-1.5">
-                                <Input
-                                    id="wr-quote-vat-rate"
-                                    aria-label="Porcentaje de IVA"
-                                    inputMode="decimal"
-                                    className="h-8 w-20 text-right tabular-nums"
-                                    value={vatRateInput}
-                                    onChange={(e) => setVatRateInput(e.target.value)}
-                                    aria-invalid={invalidVatRate}
-                                />
-                                <span className="text-sm text-muted-foreground">%</span>
-                            </div>
-                        )}
-                    </div>
-                    {invalidVatRate && (
-                        <p className="text-xs text-destructive">
-                            Escribe un porcentaje de IVA mayor a 0 y hasta 100.
-                        </p>
-                    )}
-                    {vatValue != null && vatRate !== null && value != null && (
-                        <div className="flex flex-col gap-1 rounded-md border border-border p-3 text-sm">
-                            <div className="flex items-baseline justify-between gap-4">
-                                <span className="text-muted-foreground">
-                                    IVA ({formatVatRate(vatRate)}%)
-                                </span>
-                                <span className="tabular-nums text-foreground">
-                                    {tariffCurrency.format(vatValue)}
-                                </span>
-                            </div>
-                            <div className="flex items-baseline justify-between gap-4">
-                                <span className="font-medium text-foreground">Total con IVA</span>
-                                <span className="font-semibold tabular-nums text-foreground">
-                                    {tariffCurrency.format(round(value + vatValue))}
-                                </span>
-                            </div>
-                        </div>
-                    )}
-                </div>
-                <QuoteContractFields
-                    wasteRequest={wasteRequest}
-                    client={client}
-                    values={contractValues}
-                    onChange={(patch) => setContractEdits((prev) => ({ ...prev, ...patch }))}
-                />
-                {isCredit && (
-                    <div className="grid gap-3 rounded-lg border border-border p-3">
-                        <div className="grid gap-1">
-                            <Label>Estado de estudio de crédito</Label>
+                        <CurrencyInput
+                            id="wr-quote-value"
+                            value={value}
+                            onValueChange={setManualTotal}
+                            disabled={hasUnpricedItems}
+                            required
+                        />
+                        {adjustment !== null && (
                             <p className="text-xs text-muted-foreground">
-                                La solicitud es a crédito. El resultado queda guardado en el
-                                cliente y se le informa en el correo de la cotización.
+                                Ajuste comercial de{' '}
+                                <span className="font-medium text-foreground">
+                                    {tariffCurrency.format(adjustment)}
+                                </span>{' '}
+                                sobre el total sugerido. Indica el motivo en las observaciones.
                             </p>
-                        </div>
-                        {!canRecordStudy ? (
-                            <p className="text-sm text-muted-foreground">
-                                No tienes permiso para registrar el estudio de crédito.
-                            </p>
-                        ) : (
-                            <>
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    <Button
-                                        type="button"
-                                        variant={studyStatus === 'APROBADO' ? 'default' : 'outline'}
-                                        onClick={() =>
-                                            setStudyStatus(
-                                                studyStatus === 'APROBADO' ? '' : 'APROBADO',
-                                            )
-                                        }
-                                    >
-                                        <CheckCircle2 />
-                                        Aprobar
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant={
-                                            studyStatus === 'RECHAZADO' ? 'destructive' : 'outline'
-                                        }
-                                        onClick={() =>
-                                            setStudyStatus(
-                                                studyStatus === 'RECHAZADO' ? '' : 'RECHAZADO',
-                                            )
-                                        }
-                                    >
-                                        <XCircle />
-                                        Rechazar
-                                    </Button>
+                        )}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    id="wr-quote-apply-vat"
+                                    checked={applyVat}
+                                    onCheckedChange={(checked) => setApplyVat(checked === true)}
+                                />
+                                <Label htmlFor="wr-quote-apply-vat" className="font-normal">
+                                    Aplicar IVA
+                                </Label>
+                            </div>
+                            {applyVat && (
+                                <div className="flex items-center gap-1.5">
+                                    <Input
+                                        id="wr-quote-vat-rate"
+                                        aria-label="Porcentaje de IVA"
+                                        inputMode="decimal"
+                                        className="h-8 w-20 text-right tabular-nums"
+                                        value={vatRateInput}
+                                        onChange={(e) => setVatRateInput(e.target.value)}
+                                        aria-invalid={invalidVatRate}
+                                    />
+                                    <span className="text-sm text-muted-foreground">%</span>
                                 </div>
-                                {studyStatus === 'APROBADO' && (
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="wr-quote-credit-limit">
-                                            Cupo de crédito aprobado
-                                        </Label>
-                                        <CurrencyInput
-                                            id="wr-quote-credit-limit"
-                                            value={creditLimit}
-                                            onValueChange={setCreditLimit}
-                                        />
-                                    </div>
-                                )}
-                                {studyStatus === 'RECHAZADO' && (
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="wr-quote-rejection-reason">
-                                            Motivo del rechazo
-                                        </Label>
-                                        <Textarea
-                                            id="wr-quote-rejection-reason"
-                                            value={rejectionReason}
-                                            onChange={(e) => setRejectionReason(e.target.value)}
-                                            maxLength={500}
-                                            rows={3}
-                                            placeholder="Se le envía al cliente tal cual lo escribas."
-                                        />
-                                    </div>
-                                )}
-                            </>
+                            )}
+                        </div>
+                        {invalidVatRate && (
+                            <p className="text-xs text-destructive">
+                                Escribe un porcentaje de IVA mayor a 0 y hasta 100.
+                            </p>
+                        )}
+                        {vatValue != null && vatRate !== null && value != null && (
+                            <div className="flex flex-col gap-1 rounded-md border border-border p-3 text-sm">
+                                <div className="flex items-baseline justify-between gap-4">
+                                    <span className="text-muted-foreground">
+                                        IVA ({formatVatRate(vatRate)}%)
+                                    </span>
+                                    <span className="tabular-nums text-foreground">
+                                        {tariffCurrency.format(vatValue)}
+                                    </span>
+                                </div>
+                                <div className="flex items-baseline justify-between gap-4">
+                                    <span className="font-medium text-foreground">Total con IVA</span>
+                                    <span className="font-semibold tabular-nums text-foreground">
+                                        {tariffCurrency.format(round(value + vatValue))}
+                                    </span>
+                                </div>
+                            </div>
                         )}
                     </div>
-                )}
-                <div className="grid gap-2">
-                    <Label htmlFor="wr-quote-observations">
-                        {adjustment !== null ? 'Observaciones (motivo del ajuste)' : 'Observaciones (opcional)'}
-                    </Label>
-                    <Textarea
-                        id="wr-quote-observations"
-                        value={observations}
-                        onChange={(e) => setObservations(e.target.value)}
-                        maxLength={1000}
-                        rows={3}
-                        aria-invalid={needsObservation}
+                    <QuoteContractFields
+                        wasteRequest={wasteRequest}
+                        client={client}
+                        values={contractValues}
+                        onChange={(patch) => setContractEdits((prev) => ({ ...prev, ...patch }))}
                     />
+                    {isCredit && (
+                        <div className="grid gap-3 rounded-lg border border-border p-3">
+                            <div className="grid gap-1">
+                                <Label>Estado de estudio de crédito</Label>
+                                <p className="text-xs text-muted-foreground">
+                                    La solicitud es a crédito. El resultado queda guardado en el
+                                    cliente y se le informa en el correo de la cotización.
+                                </p>
+                            </div>
+                            {!canRecordStudy ? (
+                                <p className="text-sm text-muted-foreground">
+                                    No tienes permiso para registrar el estudio de crédito.
+                                </p>
+                            ) : (
+                                <>
+                                    <div className="grid gap-2 sm:grid-cols-2">
+                                        <Button
+                                            type="button"
+                                            variant={studyStatus === 'APROBADO' ? 'default' : 'outline'}
+                                            onClick={() =>
+                                                setStudyStatus(
+                                                    studyStatus === 'APROBADO' ? '' : 'APROBADO',
+                                                )
+                                            }
+                                        >
+                                            <CheckCircle2 />
+                                            Aprobar
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant={
+                                                studyStatus === 'RECHAZADO' ? 'destructive' : 'outline'
+                                            }
+                                            onClick={() =>
+                                                setStudyStatus(
+                                                    studyStatus === 'RECHAZADO' ? '' : 'RECHAZADO',
+                                                )
+                                            }
+                                        >
+                                            <XCircle />
+                                            Rechazar
+                                        </Button>
+                                    </div>
+                                    {studyStatus === 'APROBADO' && (
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="wr-quote-credit-limit">
+                                                Cupo de crédito aprobado
+                                            </Label>
+                                            <CurrencyInput
+                                                id="wr-quote-credit-limit"
+                                                value={creditLimit}
+                                                onValueChange={setCreditLimit}
+                                            />
+                                        </div>
+                                    )}
+                                    {studyStatus === 'RECHAZADO' && (
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="wr-quote-rejection-reason">
+                                                Motivo del rechazo
+                                            </Label>
+                                            <Textarea
+                                                id="wr-quote-rejection-reason"
+                                                value={rejectionReason}
+                                                onChange={(e) => setRejectionReason(e.target.value)}
+                                                maxLength={500}
+                                                rows={3}
+                                                placeholder="Se le envía al cliente tal cual lo escribas."
+                                            />
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    )}
+                    <div className="grid gap-2">
+                        <Label htmlFor="wr-quote-observations">
+                            {adjustment !== null ? 'Observaciones (motivo del ajuste)' : 'Observaciones (opcional)'}
+                        </Label>
+                        <Textarea
+                            id="wr-quote-observations"
+                            value={observations}
+                            onChange={(e) => setObservations(e.target.value)}
+                            maxLength={1000}
+                            rows={3}
+                            aria-invalid={needsObservation}
+                        />
+                    </div>
+                    </fieldset>
                 </div>
-                <DialogFooter>
+                {prepare.error && (
+                    <div className="shrink-0 border-t px-4 py-3">
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {(prepare.error as ApiError).message ?? 'No se pudo preparar la vista previa.'}
+                            </AlertDescription>
+                        </Alert>
+                    </div>
+                )}
+                <DialogFooter className="mx-0 mb-0 shrink-0 rounded-none pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-b-xl">
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
                     <Button type="submit" disabled={
-                            save.isPending ||
+                            prepare.isPending ||
                             !isValueValid ||
                             studyIncomplete ||
                             needsObservation ||
                             invalidVatRate ||
                             !isOnline
                         }>
-                        {save.isPending ? 'Generando documentos…' : 'Confirmar'}
+                        {prepare.isPending ? 'Preparando vista previa…' : 'Previsualizar'}
                     </Button>
                 </DialogFooter>
             </form>

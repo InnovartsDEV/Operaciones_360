@@ -57,6 +57,7 @@ import {
   type WasteTypeCatalog,
   unitFactor,
   quoteVatValue,
+  type QuotePreviewDocument,
 } from '@repo/shared';
 import { buildQuoteBreakdown } from '../domain/quote-breakdown';
 import {
@@ -92,7 +93,10 @@ import {
 } from './waste-request-catalogs.service';
 import { WasteRequestDraftsService } from './waste-request-drafts.service';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
-import { QuoteDocumentGenerationService } from './quote-document-generation.service';
+import {
+  QuoteDocumentGenerationService,
+  type QuoteDocumentGenerationInput,
+} from './quote-document-generation.service';
 import { TarifasResiduoService } from '../../tariffs/application/tarifas-residuo.service';
 import { TarifasVehiculoService } from '../../tariffs/application/tarifas-vehiculo.service';
 import { TreatmentsService } from '../../treatments/application/treatments.service';
@@ -2350,70 +2354,40 @@ export class WasteRequestsService {
     return updated;
   }
 
+  async previewQuote(
+    id: string,
+    organizationId: string,
+    dto: GenerateQuote,
+    actorUserId: string | null,
+  ): Promise<QuotePreviewDocument[]> {
+    const prepared = await this.prepareQuote(
+      id,
+      organizationId,
+      dto,
+      actorUserId,
+    );
+    return this.quoteDocumentGeneration.buildPreview(prepared.input);
+  }
+
   async generateQuote(
     id: string,
     organizationId: string,
     dto: GenerateQuote,
     actorUserId: string | null,
   ) {
-    const wasteRequest = await this.findOne(id, organizationId);
-    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
-      throw new BadRequestException(
-        'Solo aplica a solicitudes pendientes de cotización.',
-      );
-    }
-    const portalAccounts = await this.prisma.clientPortalAccount.count({
-      where: { organizationId, clientId: wasteRequest.clientId },
-    });
-    if (portalAccounts === 0) {
-      throw new ConflictException(
-        'El cliente no tiene acceso al portal; envíale la invitación antes de cotizar.',
-      );
-    }
-
-    const pricing = await this.resolveQuotePricing(
-      organizationId,
-      wasteRequest,
-      dto,
-      actorUserId,
-    );
-    const observations = dto.observations?.trim() || null;
-    const quotedValue = roundMoney(dto.value);
-    const vatRate = dto.vatRate ?? null;
-    const vatValue =
-      vatRate !== null ? quoteVatValue(quotedValue, vatRate) : null;
-    if (
-      pricing.total !== null &&
-      quotedValue !== pricing.total &&
-      !observations
-    ) {
-      throw new BadRequestException(
-        'Indica en las observaciones el motivo del ajuste al total cotizado.',
-      );
-    }
-
-    const [client, catalogs] = await Promise.all([
-      this.requireClient(organizationId, wasteRequest.clientId),
-      this.catalogsService.forOrganization(organizationId),
-    ]);
-    const contract = await this.resolveQuoteContract(
-      wasteRequest,
-      dto.contract,
-    );
-    const projected = this.projectQuote(
-      wasteRequest,
-      pricing.update,
+    const {
+      pricing,
       quotedValue,
-      { rate: vatRate, value: vatValue },
+      vatRate,
+      vatValue,
       observations,
-    );
-    const generatedDocuments = await this.quoteDocumentGeneration.generate({
-      wasteRequest: projected,
       client,
-      breakdown: buildQuoteBreakdown(projected, catalogs),
+      catalogs,
       contract,
-      billingUnitNames: await this.billingUnitNames(projected, catalogs),
-    });
+      input,
+    } = await this.prepareQuote(id, organizationId, dto, actorUserId);
+    const generatedDocuments =
+      await this.quoteDocumentGeneration.generate(input);
 
     let updated: WasteRequest;
     try {
@@ -2476,6 +2450,83 @@ export class WasteRequestsService {
     }
 
     return updated;
+  }
+
+  private async prepareQuote(
+    id: string,
+    organizationId: string,
+    dto: GenerateQuote,
+    actorUserId: string | null,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
+      throw new BadRequestException(
+        'Solo aplica a solicitudes pendientes de cotización.',
+      );
+    }
+    const portalAccounts = await this.prisma.clientPortalAccount.count({
+      where: { organizationId, clientId: wasteRequest.clientId },
+    });
+    if (portalAccounts === 0) {
+      throw new ConflictException(
+        'El cliente no tiene acceso al portal; envíale la invitación antes de cotizar.',
+      );
+    }
+
+    const pricing = await this.resolveQuotePricing(
+      organizationId,
+      wasteRequest,
+      dto,
+      actorUserId,
+    );
+    const observations = dto.observations?.trim() || null;
+    const quotedValue = roundMoney(dto.value);
+    const vatRate = dto.vatRate ?? null;
+    const vatValue =
+      vatRate !== null ? quoteVatValue(quotedValue, vatRate) : null;
+    if (
+      pricing.total !== null &&
+      quotedValue !== pricing.total &&
+      !observations
+    ) {
+      throw new BadRequestException(
+        'Indica en las observaciones el motivo del ajuste al total cotizado.',
+      );
+    }
+
+    const [client, catalogs] = await Promise.all([
+      this.requireClient(organizationId, wasteRequest.clientId),
+      this.catalogsService.forOrganization(organizationId),
+    ]);
+    const contract = await this.resolveQuoteContract(
+      wasteRequest,
+      dto.contract,
+    );
+    const projected = this.projectQuote(
+      wasteRequest,
+      pricing.update,
+      quotedValue,
+      { rate: vatRate, value: vatValue },
+      observations,
+    );
+    const input: QuoteDocumentGenerationInput = {
+      wasteRequest: projected,
+      client,
+      breakdown: buildQuoteBreakdown(projected, catalogs),
+      contract,
+      billingUnitNames: await this.billingUnitNames(projected, catalogs),
+    };
+    return {
+      pricing,
+      quotedValue,
+      vatRate,
+      vatValue,
+      observations,
+      client,
+      catalogs,
+      contract,
+      input,
+    };
   }
 
   private projectQuote(

@@ -1,3 +1,5 @@
+import type { SystemTemplateCode } from '../const/system-templates';
+
 export type QuoteDocument = {
     id: string;
     name: string;
@@ -46,4 +48,12 @@ export type QuoteAuthorizationDocuments = {
     signableDocuments: QuoteDocument[];
     optionalDocumentCatalog: QuoteRequiredDocument[];
     uploadedOptionalDocuments: QuoteDocument[];
+};
+
+export type QuotePreviewDocument = {
+    templateCode: SystemTemplateCode;
+    label: string;
+    templateId: string;
+    versionNumber: number;
+    payload: Record<string, unknown>;
 };

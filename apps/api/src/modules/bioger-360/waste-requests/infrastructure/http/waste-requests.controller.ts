@@ -491,6 +491,21 @@ export class WasteRequestsController {
     );
   }
 
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/quote/preview')
+  previewQuote(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: GenerateQuoteDto,
+  ) {
+    return this.wasteRequestsService.previewQuote(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+    );
+  }
+
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/quote')

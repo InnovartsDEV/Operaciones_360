@@ -1443,6 +1443,7 @@ function WasteRequestDetail({
     const [showStatusForm, setShowStatusForm] = useState(false);
     const [statusPreset, setStatusPreset] = useState<WasteRequestStatus | undefined>(undefined);
     const [showQuoteForm, setShowQuoteForm] = useState(openQuoteOnMount);
+    const [quoteReviewing, setQuoteReviewing] = useState(false);
     const [showScheduleForm, setShowScheduleForm] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [carteraDecision, setCarteraDecision] = useState<CarteraDecision['decision'] | null>(
@@ -1738,13 +1739,20 @@ function WasteRequestDetail({
 
             <ResponsiveDialog
                 open={showQuoteForm && canGenerateQuote && !refreshTariffs.isPending}
-                onOpenChange={setShowQuoteForm}
+                onOpenChange={(open) => {
+                    setShowQuoteForm(open);
+                    if (!open) setQuoteReviewing(false);
+                }}
             >
-                <ResponsiveDialogContent size="wide">
+                <ResponsiveDialogContent size={quoteReviewing ? 'viewer' : 'wide'} fixedChrome>
                     <WasteRequestQuoteForm
                         key={wasteRequest.items.map((item) => item.tarifaResiduoId ?? '').join('|')}
                         wasteRequest={wasteRequest}
-                        onDone={() => setShowQuoteForm(false)}
+                        onReviewChange={setQuoteReviewing}
+                        onDone={() => {
+                            setShowQuoteForm(false);
+                            setQuoteReviewing(false);
+                        }}
                     />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

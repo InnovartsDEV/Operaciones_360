@@ -113,6 +113,7 @@ export const comercialPermissions = {
     formSubmission: ['create', 'read'],
     reports: ['read'],
     notification: ['read'],
+    plantillas: ['read'],
 } as const;
 
 export const basculaPermissions = {
