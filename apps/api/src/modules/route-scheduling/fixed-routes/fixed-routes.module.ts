@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { DisposalSitesModule } from '../../parameters/disposal-sites/disposal-sites.module';
+import { ZonesModule } from '../../parameters/zones/zones.module';
 import { DriversModule } from '../fleets/drivers/drivers.module';
 import { VehicleAssignmentsModule } from '../fleets/vehicle-assignments/vehicle-assignments.module';
 import { AuditModule } from '../../audit/audit.module';
@@ -13,7 +14,10 @@ import { PrismaScheduledServiceResultRepository } from './infrastructure/persist
 import { PrismaRouteExclusionRepository } from './infrastructure/persistence/prisma-route-exclusion.repository';
 import { FixedRoutesService } from './application/fixed-routes.service';
 import { RouteScheduleService } from './application/route-schedule.service';
+import { ClientRecurringDeliveriesService } from './application/client-recurring-deliveries.service';
 import { PlannedRouteService } from './application/planned-route.service';
+import { ScheduleServicesService } from './application/schedule-services.service';
+import { ServiceAddressResolver } from './application/service-address.resolver';
 import { ScheduledServiceNumberService } from './application/scheduled-service-number.service';
 import { FIXED_ROUTE_REPOSITORY } from './domain/ports/fixed-route.repository.port';
 import { SCHEDULED_SERVICE_REPOSITORY } from './domain/ports/scheduled-service.repository.port';
@@ -24,6 +28,7 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
   imports: [
     VehiclesModule,
     DisposalSitesModule,
+    ZonesModule,
     DriversModule,
     VehicleAssignmentsModule,
     AuditModule,
@@ -34,6 +39,9 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
     FixedRoutesService,
     RouteScheduleService,
     PlannedRouteService,
+    ClientRecurringDeliveriesService,
+    ScheduleServicesService,
+    ServiceAddressResolver,
     ScheduledServiceNumberService,
     { provide: FIXED_ROUTE_REPOSITORY, useClass: PrismaFixedRouteRepository },
     {
@@ -55,6 +63,9 @@ import { ROUTE_EXCLUSION_REPOSITORY } from './domain/ports/route-exclusion.repos
     SCHEDULED_SERVICE_RESULT_REPOSITORY,
     FixedRoutesService,
     RouteScheduleService,
+    PlannedRouteService,
+    ClientRecurringDeliveriesService,
+    ServiceAddressResolver,
   ],
 })
 export class FixedRoutesModule {}

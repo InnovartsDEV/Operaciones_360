@@ -7,24 +7,72 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type { AssignmentNotificationSummary } from '@repo/shared';
+import {
+  isScheduledServiceCompleted,
+  SCHEDULED_SERVICE_CLIENT_REQUIRED_FOR_WASTE_TYPES_MESSAGE,
+  SCHEDULED_SERVICE_FIXED_ROUTE_CLIENT_LOCKED_MESSAGE,
+  SCHEDULED_SERVICE_FIXED_ROUTE_NO_WASTE_TYPES_MESSAGE,
+  SCHEDULED_SERVICE_HAS_RESULT_MESSAGE,
+  SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE,
+  SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE,
+  SCHEDULED_SERVICE_NOT_EDITABLE_MESSAGE,
+  SCHEDULED_SERVICE_REQUEST_FIELDS_LOCKED_MESSAGE,
+  SCHEDULED_SERVICE_REQUEST_WASTE_TYPES_LOCKED_MESSAGE,
+  SCHEDULED_SERVICE_RESCHEDULE_NO_STOP_MESSAGE,
+  SCHEDULED_SERVICE_RESCHEDULE_PAST_DATE_MESSAGE,
+  SCHEDULED_SERVICE_RESCHEDULE_SAME_DATE_MESSAGE,
+  SCHEDULED_SERVICE_STALE_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_OUTDATED_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+  scheduledServiceRescheduleReason,
+  scheduledServiceRouteConflictMessage,
+  scheduledServiceStopOccupiedMessage,
+  scheduledServiceTimeConflictMessage,
+  type AssignmentNotificationSummary,
+  type ScheduledServiceStatus,
+  type UpdateScheduledService,
+  type VehicleTimeConflict,
+} from '@repo/shared';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import type { Vehicle } from '../../vehicles/domain/entities/vehicle.entity';
 import { VehicleAvailabilityService } from '../../availability/application/vehicle-availability.service';
 import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
 import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity';
-import { addMinutesToTime } from '../../domain/time-window';
 import { parseServiceDate } from '../../fixed-routes/domain/parse-service-date';
 import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
 import {
   crewRecipients,
   driverRecipient,
+  emptyNotificationSummary,
+  mergeNotificationSummaries,
+  type AssignmentRecipient,
 } from '../../notifications/domain/recipients';
 import {
+  FixedRouteRescheduleConflictError,
+  FixedRouteStopOccupiedError,
   SCHEDULED_SERVICE_REPOSITORY,
+  ScheduledServiceHasResultError,
+  ScheduledServiceLockedError,
+  ScheduledServiceStaleError,
+  type FixedRouteReschedule,
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
+import { bogotaTodayDate } from '../../../../common/date/bogota-date';
+import { isNativeExternalRequestId } from '../../domain/external-request-id';
+import {
+  assertDriverFleetAllowed,
+  assertVehicleFleetAllowed,
+} from '../../domain/fleet-owner';
+import {
+  findWasteEligibilityError,
+  plannedWasteTypeIdsOf,
+} from '../../domain/waste-eligibility';
+import {
+  SCHEDULED_SERVICE_CHANGE_PORT,
+  type ScheduledServiceChangePort,
+} from '../../domain/ports/scheduled-service-change.port';
 import type { CrewMemberInput } from '../../fixed-routes/domain/ports/fixed-route.repository.port';
 import {
   SCHEDULED_SERVICE_RESULT_REPOSITORY,
@@ -43,6 +91,10 @@ import {
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
 import {
+  CLIENT_WASTE_TYPES_PORT,
+  type ClientWasteTypesPort,
+} from '../../domain/ports/client-waste-types.port';
+import {
   SCHEDULING_NOTIFICATION_PORT,
   type SchedulingNotificationPort,
 } from '../../domain/ports/scheduling-notification.port';
@@ -52,6 +104,37 @@ const CREW_NOTIFIED_PRIORITIES: ScheduledServicePriority[] = [
   'URGENTE',
 ];
 
+const EDITABLE_STATUSES: ScheduledServiceStatus[] = [
+  'PROGRAMADO',
+  'CONFIRMADO',
+];
+
+const DRIVER_OPERATED_STATUSES: ScheduledServiceStatus[] = [
+  'EN_RUTA',
+  'RECOLECTANDO',
+];
+
+function timeConflictMessage(conflict: VehicleTimeConflict): string {
+  return scheduledServiceTimeConflictMessage(
+    conflict.label,
+    conflict.pickupTime,
+  );
+}
+
+function isRequestLinkedService(
+  service: ScheduledService,
+): service is ScheduledService & { externalRequestId: string } {
+  return (
+    !!service.externalRequestId &&
+    !isNativeExternalRequestId(service.externalRequestId)
+  );
+}
+
+function formatServiceDay(date: Date): string {
+  const [year, month, day] = date.toISOString().slice(0, 10).split('-');
+  return `${day}/${month}/${year}`;
+}
+
 export type ScheduleAdHocInput = {
   organizationId: string;
   externalRequestId: string;
@@ -59,7 +142,6 @@ export type ScheduleAdHocInput = {
   clientId: string | null;
   serviceDate: string;
   pickupTime: string;
-  durationMinutes: number;
   driverId?: string | null;
   driverName: string | null;
   label: string | null;
@@ -67,6 +149,7 @@ export type ScheduleAdHocInput = {
   notificationEmail?: string | null;
   priority: ScheduledServicePriority;
   crew?: CrewMemberInput[];
+  wasteTypeIds: string[];
 };
 
 @Injectable()
@@ -84,10 +167,15 @@ export class ScheduledServicesService {
     private readonly scheduledServiceResultRepository: ScheduledServiceResultRepositoryPort,
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectoryPort: ClientDirectoryPort,
+    @Inject(CLIENT_WASTE_TYPES_PORT)
+    private readonly clientWasteTypesPort: ClientWasteTypesPort,
     private readonly assignmentNotifications: AssignmentNotificationsService,
     @Optional()
     @Inject(SCHEDULING_NOTIFICATION_PORT)
     private readonly notificationPort?: SchedulingNotificationPort,
+    @Optional()
+    @Inject(SCHEDULED_SERVICE_CHANGE_PORT)
+    private readonly changePort?: ScheduledServiceChangePort,
   ) {}
 
   async scheduleAdHoc(input: ScheduleAdHocInput): Promise<{
@@ -101,8 +189,15 @@ export class ScheduledServicesService {
         input.organizationId,
       );
     } catch {
-      throw new BadRequestException(
-        'Vehículo no válido para esta organización.',
+      throw new BadRequestException(SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE);
+    }
+
+    if (isNativeExternalRequestId(input.externalRequestId)) {
+      await this.validateWasteTypes(
+        input.organizationId,
+        input.clientId,
+        input.serviceDate,
+        input.wasteTypeIds,
       );
     }
 
@@ -114,10 +209,25 @@ export class ScheduledServicesService {
           input.organizationId,
         );
       } catch {
-        throw new BadRequestException(
-          'Conductor no válido para esta organización.',
-        );
+        throw new BadRequestException(SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE);
       }
+    }
+
+    let assignedDriver: Driver | null = null;
+    if (!input.driverId && !input.driverName) {
+      const assignedDrivers = await this.findAssignedDrivers(
+        input.organizationId,
+        input.vehicleId,
+      );
+      if (assignedDrivers.length === 1) assignedDriver = assignedDrivers[0];
+    }
+
+    let namedDriverId: string | null = null;
+    if (!input.driverId && input.driverName) {
+      namedDriverId = await this.findDriverIdByName(
+        input.organizationId,
+        input.driverName,
+      );
     }
 
     const conflict = await this.vehicleAvailabilityService.findTimeConflict(
@@ -125,39 +235,502 @@ export class ScheduledServicesService {
       input.vehicleId,
       input.serviceDate,
       input.pickupTime,
-      input.durationMinutes,
-      input.externalRequestId,
     );
     if (conflict) {
-      throw new ConflictException(
-        `El vehículo ya tiene la recolección ${conflict.label} programada de ${conflict.pickupTime} a ${addMinutesToTime(conflict.pickupTime, conflict.durationMinutes)}. Elige otra hora o vehículo.`,
-      );
+      throw new ConflictException(timeConflictMessage(conflict));
     }
 
-    const service = await this.scheduledServiceRepository.upsertAdHoc({
-      organizationId: input.organizationId,
-      vehicleId: input.vehicleId,
-      clientId: input.clientId,
-      serviceDate: parseServiceDate(input.serviceDate),
-      pickupTime: input.pickupTime,
-      durationMinutes: input.durationMinutes,
-      driverId: input.driverId ?? null,
-      driverName: input.driverName,
-      label: input.label,
-      estimatedLoad: input.estimatedLoad,
-      notificationEmail: input.notificationEmail ?? null,
-      externalRequestId: input.externalRequestId,
-      priority: input.priority,
-      crew: input.crew ?? [],
-    });
+    let service: ScheduledService;
+    try {
+      service = await this.scheduledServiceRepository.createAdHoc({
+        organizationId: input.organizationId,
+        vehicleId: input.vehicleId,
+        clientId: input.clientId,
+        serviceDate: parseServiceDate(input.serviceDate),
+        pickupTime: input.pickupTime,
+        driverId: input.driverId ?? assignedDriver?.id ?? namedDriverId,
+        driverName: input.driverName ?? assignedDriver?.name ?? null,
+        label: input.label,
+        estimatedLoad: input.estimatedLoad,
+        notificationEmail: input.notificationEmail ?? null,
+        externalRequestId: input.externalRequestId,
+        priority: input.priority,
+        crew: input.crew ?? [],
+        wasteTypeIds: input.wasteTypeIds,
+      });
+    } catch (error) {
+      if (error instanceof ScheduledServiceLockedError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
 
     if (CREW_NOTIFIED_PRIORITIES.includes(input.priority)) {
       await this.notifyCrew(service);
     }
 
-    const notification = await this.notifyAssignment(service, vehicle, driver);
+    const notification = await this.notifyAssignment(
+      service,
+      vehicle,
+      driver ?? assignedDriver,
+    );
 
     return { service, notification };
+  }
+
+  async update(
+    id: string,
+    organizationId: string,
+    dto: UpdateScheduledService,
+  ): Promise<{
+    service: ScheduledService;
+    notification: AssignmentNotificationSummary;
+  }> {
+    const existing = await this.scheduledServiceRepository.findById(id);
+    if (!existing || existing.organizationId !== organizationId) {
+      throw new NotFoundException('Servicio no encontrado.');
+    }
+    if (!EDITABLE_STATUSES.includes(existing.status)) {
+      throw new ConflictException(SCHEDULED_SERVICE_NOT_EDITABLE_MESSAGE);
+    }
+
+    const isFixedRoute = existing.sourceType === 'FIXED_ROUTE';
+    const isRequestLinked =
+      existing.sourceType === 'AD_HOC' &&
+      !!existing.externalRequestId &&
+      !isNativeExternalRequestId(existing.externalRequestId);
+    if (isFixedRoute && dto.clientId !== undefined) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_FIXED_ROUTE_CLIENT_LOCKED_MESSAGE,
+      );
+    }
+    if (
+      isRequestLinked &&
+      (dto.clientId !== undefined ||
+        dto.label !== undefined ||
+        dto.estimatedLoad !== undefined)
+    ) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_REQUEST_FIELDS_LOCKED_MESSAGE,
+      );
+    }
+
+    if (dto.wasteTypeIds !== undefined && (isRequestLinked || isFixedRoute)) {
+      throw new BadRequestException(
+        isFixedRoute
+          ? SCHEDULED_SERVICE_FIXED_ROUTE_NO_WASTE_TYPES_MESSAGE
+          : SCHEDULED_SERVICE_REQUEST_WASTE_TYPES_LOCKED_MESSAGE,
+      );
+    }
+
+    const vehicleId = dto.vehicleId ?? existing.vehicleId;
+    const vehicleChanged = vehicleId !== existing.vehicleId;
+    let vehicle: Vehicle;
+    try {
+      vehicle = await this.vehiclesService.findOne(vehicleId, organizationId);
+    } catch {
+      throw new BadRequestException(SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE);
+    }
+
+    assertVehicleFleetAllowed(vehicle, [
+      dto.clientId !== undefined ? dto.clientId : existing.clientId,
+    ]);
+
+    const pickupTime =
+      dto.pickupTime !== undefined ? dto.pickupTime : existing.pickupTime;
+    const serviceDate = dto.serviceDate
+      ? parseServiceDate(dto.serviceDate)
+      : existing.serviceDate;
+    const dateKey = serviceDate.toISOString().slice(0, 10);
+    const dateChanged =
+      dateKey !== existing.serviceDate.toISOString().slice(0, 10);
+    const timeChanged = pickupTime !== existing.pickupTime;
+    const reschedule =
+      isFixedRoute && dto.serviceDate !== undefined
+        ? this.buildFixedRouteReschedule(existing, serviceDate, dateChanged)
+        : undefined;
+
+    const clientId =
+      dto.clientId !== undefined ? dto.clientId : existing.clientId;
+    const clientChanged = clientId !== existing.clientId;
+    const isNativeAdHoc = !isFixedRoute && !isRequestLinked;
+    if (isNativeAdHoc) {
+      if (dto.wasteTypeIds !== undefined) {
+        await this.validateWasteTypes(
+          organizationId,
+          clientId,
+          dateKey,
+          dto.wasteTypeIds,
+        );
+      } else if (
+        (clientChanged || dateChanged) &&
+        existing.wasteTypes.length > 0
+      ) {
+        const stillValid = await this.storedWasteTypesAreAllowed(
+          organizationId,
+          clientId,
+          dateKey,
+          existing.wasteTypes.map((wasteType) => wasteType.id),
+        );
+        if (!stillValid) {
+          throw new BadRequestException(
+            SCHEDULED_SERVICE_WASTE_TYPES_OUTDATED_MESSAGE,
+          );
+        }
+      }
+    }
+
+    let driver: Driver | null = null;
+    let driverId = existing.driverId;
+    let driverName = existing.driverName;
+    const driverInput =
+      dto.driverId !== undefined || dto.driverName !== undefined;
+    if (driverInput || vehicleChanged) {
+      if (dto.driverId) {
+        try {
+          driver = await this.driversService.findOne(
+            dto.driverId,
+            organizationId,
+          );
+        } catch {
+          throw new BadRequestException(
+            SCHEDULED_SERVICE_INVALID_DRIVER_MESSAGE,
+          );
+        }
+        assertDriverFleetAllowed(driver, [clientId]);
+        driverId = driver.id;
+        driverName = dto.driverName ?? driver.name;
+      } else if (dto.driverName) {
+        driverId = await this.findDriverIdByName(
+          organizationId,
+          dto.driverName,
+        );
+        driverName = dto.driverName;
+      } else {
+        const assigned = await this.findAssignedDrivers(
+          organizationId,
+          vehicleId,
+        );
+        driver = assigned.length === 1 ? assigned[0] : null;
+        driverId = driver?.id ?? null;
+        driverName = driver?.name ?? null;
+      }
+    }
+    const driverChanged =
+      driverId !== existing.driverId || driverName !== existing.driverName;
+
+    if (dateChanged || timeChanged || vehicleChanged) {
+      const conflict = await this.vehicleAvailabilityService.findTimeConflict(
+        organizationId,
+        vehicleId,
+        dateKey,
+        pickupTime ?? undefined,
+        id,
+      );
+      if (conflict) {
+        throw new ConflictException(timeConflictMessage(conflict));
+      }
+    }
+
+    const previousVehicle = vehicleChanged
+      ? await this.vehiclesService
+          .findOne(existing.vehicleId, organizationId)
+          .catch(() => null)
+      : null;
+
+    let service: ScheduledService;
+    try {
+      service = await this.scheduledServiceRepository.updateService(
+        id,
+        {
+          vehicleId,
+          serviceDate,
+          pickupTime,
+          driverId,
+          driverName,
+          clientId: dto.clientId,
+          label: dto.label,
+          estimatedLoad: dto.estimatedLoad,
+          notificationEmail: dto.notificationEmail,
+          crew: dto.crew,
+          wasteTypeIds: dto.wasteTypeIds,
+        },
+        reschedule,
+      );
+    } catch (error) {
+      if (error instanceof ScheduledServiceLockedError) {
+        throw new ConflictException(SCHEDULED_SERVICE_NOT_EDITABLE_MESSAGE);
+      }
+      if (error instanceof ScheduledServiceStaleError) {
+        throw new ConflictException(SCHEDULED_SERVICE_STALE_MESSAGE);
+      }
+      if (error instanceof ScheduledServiceHasResultError) {
+        throw new ConflictException(SCHEDULED_SERVICE_HAS_RESULT_MESSAGE);
+      }
+      if (error instanceof FixedRouteStopOccupiedError) {
+        throw new ConflictException(
+          scheduledServiceStopOccupiedMessage(
+            formatServiceDay(serviceDate),
+            error.serviceNumber,
+          ),
+        );
+      }
+      if (error instanceof FixedRouteRescheduleConflictError) {
+        throw new ConflictException(
+          scheduledServiceRouteConflictMessage(formatServiceDay(serviceDate)),
+        );
+      }
+      throw error;
+    }
+
+    const operationalChange =
+      dateChanged || timeChanged || vehicleChanged || driverChanged;
+    if (!operationalChange) {
+      return { service, notification: emptyNotificationSummary() };
+    }
+
+    await this.syncChange(service);
+    const notification = await this.notifyModification(
+      existing,
+      service,
+      vehicle,
+      previousVehicle,
+      driver,
+      vehicleChanged || driverChanged,
+    );
+    return { service, notification };
+  }
+
+  private buildFixedRouteReschedule(
+    existing: ScheduledService,
+    serviceDate: Date,
+    dateChanged: boolean,
+  ): FixedRouteReschedule {
+    if (!dateChanged) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_RESCHEDULE_SAME_DATE_MESSAGE,
+      );
+    }
+    if (serviceDate.getTime() < bogotaTodayDate().getTime()) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_RESCHEDULE_PAST_DATE_MESSAGE,
+      );
+    }
+    if (!existing.fixedRouteStopId) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_RESCHEDULE_NO_STOP_MESSAGE,
+      );
+    }
+    return {
+      organizationId: existing.organizationId,
+      fixedRouteStopId: existing.fixedRouteStopId,
+      fromDate: existing.serviceDate,
+      toDate: serviceDate,
+      reason: scheduledServiceRescheduleReason(formatServiceDay(serviceDate)),
+    };
+  }
+
+  findClientWasteTypes(
+    organizationId: string,
+    clientId: string,
+    serviceDate: string,
+  ) {
+    return this.clientWasteTypesPort.findAllowedWasteTypes(
+      organizationId,
+      clientId,
+      serviceDate,
+    );
+  }
+
+  private async validateWasteTypes(
+    organizationId: string,
+    clientId: string | null,
+    serviceDate: string,
+    wasteTypeIds: string[],
+  ): Promise<void> {
+    if (!clientId) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_CLIENT_REQUIRED_FOR_WASTE_TYPES_MESSAGE,
+      );
+    }
+    if (wasteTypeIds.length === 0) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+      );
+    }
+    if (new Set(wasteTypeIds).size !== wasteTypeIds.length) {
+      throw new BadRequestException(
+        SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+      );
+    }
+    const eligibilityError = await findWasteEligibilityError(
+      this.clientWasteTypesPort,
+      organizationId,
+      clientId,
+      serviceDate,
+      wasteTypeIds,
+    );
+    if (eligibilityError) throw new BadRequestException(eligibilityError);
+  }
+
+  private async storedWasteTypesAreAllowed(
+    organizationId: string,
+    clientId: string | null,
+    serviceDate: string,
+    wasteTypeIds: string[],
+  ): Promise<boolean> {
+    if (!clientId) return false;
+    const allowed = new Set(
+      (
+        await this.clientWasteTypesPort.findAllowedWasteTypes(
+          organizationId,
+          clientId,
+          serviceDate,
+        )
+      ).map((wasteType) => wasteType.id),
+    );
+    return wasteTypeIds.every((id) => allowed.has(id));
+  }
+
+  private async syncChange(service: ScheduledService): Promise<void> {
+    if (!this.changePort) return;
+    try {
+      await this.changePort.onServiceUpdated({
+        serviceId: service.id,
+        organizationId: service.organizationId,
+        vehicleId: service.vehicleId,
+        driverName: service.driverName,
+        serviceDate: service.serviceDate,
+        pickupTime: service.pickupTime,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to sync scheduled service ${service.id} change`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
+  private async notifyModification(
+    previous: ScheduledService,
+    service: ScheduledService,
+    vehicle: Vehicle,
+    previousVehicle: Vehicle | null,
+    explicitDriver: Driver | null,
+    resourcesChanged: boolean,
+  ): Promise<AssignmentNotificationSummary> {
+    const currentDrivers = explicitDriver
+      ? [explicitDriver]
+      : await this.findAssignedDrivers(
+          service.organizationId,
+          service.vehicleId,
+        );
+    const clientName = service.clientId
+      ? await this.clientDirectoryPort.findClientName(service.clientId)
+      : null;
+    const { recipients: crewRecips, skipped } = crewRecipients(service.crew);
+    const currentRecipients = [
+      ...currentDrivers.flatMap(driverRecipient),
+      ...crewRecips,
+    ];
+
+    const summaries: AssignmentNotificationSummary[] = [
+      await this.assignmentNotifications.notify(currentRecipients, skipped, {
+        kind: 'SERVICIO',
+        change: 'MODIFICACION',
+        wasteTypeNames: service.wasteTypes.map((t) => t.name),
+        reference: service.serviceNumber,
+        vehiclePlate: vehicle.plate,
+        previousVehiclePlate: previousVehicle?.plate ?? null,
+        driverName: currentDrivers[0]?.name ?? service.driverName ?? null,
+        serviceDate: service.serviceDate,
+        pickupTime: service.pickupTime,
+        clientName,
+        weekdays: null,
+        crew: service.crew.map((c) => ({ name: c.name, role: c.role })),
+        reason: null,
+      }),
+    ];
+
+    if (resourcesChanged) {
+      const previousDrivers = previous.driverId
+        ? await this.driversService
+            .findOne(previous.driverId, previous.organizationId)
+            .then((driver) => [driver])
+            .catch(() => [] as Driver[])
+        : await this.findAssignedDrivers(
+            previous.organizationId,
+            previous.vehicleId,
+          );
+      const currentEmails = new Set(
+        currentRecipients.map((recipient) => recipient.email),
+      );
+      const released: AssignmentRecipient[] = [
+        ...previousDrivers.flatMap(driverRecipient),
+        ...crewRecipients(previous.crew).recipients,
+      ].filter((recipient) => !currentEmails.has(recipient.email));
+      if (released.length > 0) {
+        summaries.push(
+          await this.assignmentNotifications.notify(released, [], {
+            kind: 'SERVICIO',
+            change: 'DESASIGNACION',
+            reference: previous.serviceNumber,
+            vehiclePlate: previousVehicle?.plate ?? vehicle.plate,
+            previousVehiclePlate: null,
+            driverName: null,
+            serviceDate: previous.serviceDate,
+            pickupTime: previous.pickupTime,
+            clientName,
+            weekdays: null,
+            crew: [],
+            reason: null,
+          }),
+        );
+      }
+    }
+
+    return mergeNotificationSummaries(summaries);
+  }
+
+  private async findDriverIdByName(
+    organizationId: string,
+    name: string,
+  ): Promise<string | null> {
+    const normalized = name.trim().toLowerCase();
+    const matches = (
+      await this.driversService.findAll(organizationId, 'bioger')
+    ).filter(
+      (candidate) =>
+        candidate.isActive &&
+        !candidate.deletedAt &&
+        candidate.name.trim().toLowerCase() === normalized,
+    );
+    return matches.length === 1 ? matches[0].id : null;
+  }
+
+  private async findAssignedDrivers(
+    organizationId: string,
+    vehicleId: string,
+  ): Promise<Driver[]> {
+    const assignments =
+      await this.vehicleAssignmentsService.findActiveByVehicleId(
+        organizationId,
+        vehicleId,
+      );
+    const drivers: Driver[] = [];
+    for (const assignment of assignments) {
+      try {
+        drivers.push(
+          await this.driversService.findOne(
+            assignment.driverId,
+            organizationId,
+          ),
+        );
+      } catch {
+        continue;
+      }
+    }
+    return drivers;
   }
 
   private async notifyAssignment(
@@ -165,28 +738,12 @@ export class ScheduledServicesService {
     vehicle: Vehicle,
     explicitDriver: Driver | null,
   ): Promise<AssignmentNotificationSummary> {
-    const drivers: Driver[] = [];
-    if (explicitDriver) {
-      drivers.push(explicitDriver);
-    } else {
-      const assignments =
-        await this.vehicleAssignmentsService.findActiveByVehicleId(
+    const drivers = explicitDriver
+      ? [explicitDriver]
+      : await this.findAssignedDrivers(
           service.organizationId,
           service.vehicleId,
         );
-      for (const assignment of assignments) {
-        try {
-          drivers.push(
-            await this.driversService.findOne(
-              assignment.driverId,
-              service.organizationId,
-            ),
-          );
-        } catch {
-          // conductor eliminado desde la asignación; se omite del envío
-        }
-      }
-    }
 
     const clientName = service.clientId
       ? await this.clientDirectoryPort.findClientName(service.clientId)
@@ -195,11 +752,12 @@ export class ScheduledServicesService {
     const { recipients: crewRecips, skipped } = crewRecipients(service.crew);
 
     return this.assignmentNotifications.notify(
-      [...drivers.map(driverRecipient), ...crewRecips],
+      [...drivers.flatMap(driverRecipient), ...crewRecips],
       skipped,
       {
         kind: 'SERVICIO',
         change: 'ASIGNACION',
+        wasteTypeNames: service.wasteTypes.map((t) => t.name),
         reference: service.serviceNumber,
         vehiclePlate: vehicle.plate,
         previousVehiclePlate: null,
@@ -235,6 +793,7 @@ export class ScheduledServicesService {
             assignment.driverId,
             service.organizationId,
           );
+          if (!driver.email) return;
           await this.notificationPort!.notifyUrgentServiceToCrew(driver.email, {
             serviceNumber: service.serviceNumber,
             serviceDate: service.serviceDate,
@@ -263,27 +822,131 @@ export class ScheduledServicesService {
         'Solo se pueden cancelar servicios puntuales (AD_HOC).',
       );
     }
+    if (isScheduledServiceCompleted(service.status)) {
+      throw new ConflictException(
+        'No se puede cancelar un servicio que ya tiene la recolección registrada.',
+      );
+    }
+    if (isRequestLinkedService(service)) {
+      await this.cancelRequestService(
+        id,
+        organizationId,
+        service.externalRequestId,
+      );
+      return;
+    }
     await this.scheduledServiceRepository.deleteById(id);
   }
 
-  findByExternalRequestId(
+  findAllByExternalRequestId(
     externalRequestId: string,
-  ): Promise<ScheduledService | null> {
-    return this.scheduledServiceRepository.findByExternalRequestId(
+  ): Promise<ScheduledService[]> {
+    return this.scheduledServiceRepository.findAllByExternalRequestId(
       externalRequestId,
     );
+  }
+
+  async cancelRequestService(
+    id: string,
+    organizationId: string,
+    externalRequestId: string,
+  ): Promise<ScheduledService> {
+    const service = await this.scheduledServiceRepository.findById(id);
+    if (
+      !service ||
+      service.organizationId !== organizationId ||
+      service.externalRequestId !== externalRequestId
+    ) {
+      throw new NotFoundException('Servicio no encontrado.');
+    }
+    if (service.status === 'CANCELADO') {
+      throw new ConflictException('Este vehículo ya está cancelado.');
+    }
+    let cancelled: ScheduledService;
+    try {
+      cancelled =
+        await this.scheduledServiceRepository.cancelRequestService(id);
+    } catch (error) {
+      if (error instanceof ScheduledServiceLockedError) {
+        throw new ConflictException(
+          'Este vehículo ya fue ejecutado o ingresó a báscula; no se puede cancelar.',
+        );
+      }
+      throw error;
+    }
+    await this.syncCancellation(cancelled, externalRequestId);
+    return cancelled;
+  }
+
+  private async syncCancellation(
+    service: ScheduledService,
+    externalRequestId: string,
+  ): Promise<void> {
+    if (!this.changePort) return;
+    try {
+      await this.changePort.onServiceCancelled({
+        serviceId: service.id,
+        organizationId: service.organizationId,
+        externalRequestId,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to sync scheduled service ${service.id} cancellation`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   async updateStatus(
     id: string,
     organizationId: string,
-    status: 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO',
+    status: ScheduledServiceStatus,
   ): Promise<ScheduledService> {
     const service = await this.scheduledServiceRepository.findById(id);
     if (!service || service.organizationId !== organizationId) {
       throw new NotFoundException('Servicio no encontrado.');
     }
-    return this.scheduledServiceRepository.updateStatus(id, status);
+    if (status === 'PENDIENTE_INGRESO') {
+      throw new BadRequestException(
+        'El estado "Pendiente de ingreso" solo se asigna al registrar la recolección.',
+      );
+    }
+    if (service.status === 'PENDIENTE_INGRESO') {
+      throw new ConflictException(
+        'El servicio está pendiente de ingreso a báscula; su estado cambia al registrar el pesaje.',
+      );
+    }
+    if (await this.scheduledServiceRepository.hasDisposalTripEntry(id)) {
+      throw new ConflictException(
+        'El servicio ya ingresó a báscula; su estado no se puede modificar.',
+      );
+    }
+    if (
+      status === 'EJECUTADO' &&
+      DRIVER_OPERATED_STATUSES.includes(service.status)
+    ) {
+      throw new ConflictException(
+        'El servicio se completa cuando el vehículo ingresa a báscula.',
+      );
+    }
+    if (status === 'CANCELADO' && isRequestLinkedService(service)) {
+      return this.cancelRequestService(
+        id,
+        organizationId,
+        service.externalRequestId,
+      );
+    }
+    const completedAt =
+      status === 'EJECUTADO' ? (service.completedAt ?? new Date()) : null;
+    const updated = await this.scheduledServiceRepository.updateStatus(
+      id,
+      status,
+      completedAt,
+    );
+    if (service.status === 'CANCELADO' && isRequestLinkedService(updated)) {
+      await this.syncChange(updated);
+    }
+    return updated;
   }
 
   async recordResult(
@@ -293,12 +956,27 @@ export class ScheduledServicesService {
     input: {
       executionResult: ScheduledServiceExecutionResult;
       servicesAttendedCount: number;
-      discharges: { wasteTypeId: string; quantity: number }[];
+      discharges: {
+        wasteTypeId: string;
+        quantity: number;
+        measurementUnitId?: string;
+      }[];
     },
   ): Promise<ScheduledServiceResult> {
     const service = await this.scheduledServiceRepository.findById(id);
     if (!service || service.organizationId !== organizationId) {
       throw new NotFoundException('Servicio no encontrado.');
+    }
+    if (service.clientId) {
+      const eligibilityError = await findWasteEligibilityError(
+        this.clientWasteTypesPort,
+        organizationId,
+        service.clientId,
+        service.serviceDate.toISOString().slice(0, 10),
+        input.discharges.map((discharge) => discharge.wasteTypeId),
+        plannedWasteTypeIdsOf(service),
+      );
+      if (eligibilityError) throw new BadRequestException(eligibilityError);
     }
     return this.scheduledServiceResultRepository.upsert({
       organizationId,

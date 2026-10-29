@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { UpdateWasteRequestNotificationSettings } from '@repo/shared';
+import {
+    WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
+    WASTE_REQUEST_MAX_CLOSE_TOLERANCE_PERCENT,
+    type UpdateWasteRequestNotificationSettings,
+} from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
@@ -31,7 +35,16 @@ export function WasteRequestNotificationSettingsForm({
     const queryClient = useQueryClient();
     const [commercialText, setCommercialText] = useState(settings.commercialEmails.join('\n'));
     const [accountingText, setAccountingText] = useState(settings.accountingEmails.join('\n'));
-    const [quoteTokenTtlDays, setQuoteTokenTtlDays] = useState(settings.quoteTokenTtlDays);
+    const [toleranceText, setToleranceText] = useState(
+        String(settings.closeTolerancePercent ?? WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT).replace('.', ','),
+    );
+    const tolerance = Number(toleranceText.trim().replace(',', '.'));
+    const toleranceError =
+        toleranceText.trim() === '' || !Number.isFinite(tolerance)
+            ? 'Ingresa el porcentaje de tolerancia.'
+            : tolerance < 0 || tolerance > WASTE_REQUEST_MAX_CLOSE_TOLERANCE_PERCENT
+              ? `La tolerancia debe estar entre 0 y ${WASTE_REQUEST_MAX_CLOSE_TOLERANCE_PERCENT} %.`
+              : null;
 
     const save = useMutation({
         mutationFn: () =>
@@ -40,11 +53,11 @@ export function WasteRequestNotificationSettingsForm({
                 {
                     commercialEmails: parseEmails(commercialText),
                     accountingEmails: parseEmails(accountingText),
-                    quoteTokenTtlDays,
+                    closeTolerancePercent: tolerance,
                 } satisfies UpdateWasteRequestNotificationSettings,
             ),
         onSuccess: async () => {
-            toast.success('Correos de notificación actualizados.');
+            toast.success('Configuración de notificaciones actualizada.');
             await queryClient.invalidateQueries({
                 queryKey: wasteRequestNotificationSettingsQueryKey,
             });
@@ -53,6 +66,7 @@ export function WasteRequestNotificationSettingsForm({
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
+        if (toleranceError) return;
         save.mutate();
     }
 
@@ -89,22 +103,26 @@ export function WasteRequestNotificationSettingsForm({
                 <p className="text-xs text-muted-foreground">Uno por línea o separados por coma.</p>
             </div>
             <div className="grid gap-2">
-                <Label htmlFor="quote-token-ttl-days">Vigencia del enlace de cotización (días)</Label>
+                <Label htmlFor="close-tolerance-percent">Tolerancia para sugerir cierre (%)</Label>
                 <Input
-                    id="quote-token-ttl-days"
-                    type="number"
-                    min={1}
-                    max={90}
-                    value={quoteTokenTtlDays}
-                    onChange={(e) => setQuoteTokenTtlDays(Number(e.target.value) || 1)}
+                    id="close-tolerance-percent"
+                    inputMode="decimal"
                     className="max-w-32"
+                    value={toleranceText}
+                    onChange={(e) => setToleranceText(e.target.value)}
+                    aria-invalid={!!toleranceError}
+                    aria-describedby="close-tolerance-percent-hint"
                 />
-                <p className="text-xs text-muted-foreground">
-                    Días que el cliente tiene para ver y responder una cotización desde el enlace público, sin iniciar sesión.
+                <p
+                    id="close-tolerance-percent-hint"
+                    className={toleranceError ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+                >
+                    {toleranceError ??
+                        'Cuando lo llevado llegue a lo solicitado menos este porcentaje, se avisa a comercial para cerrar la solicitud.'}
                 </p>
             </div>
             <div className="flex justify-end">
-                <Button type="submit" disabled={save.isPending || !isOnline}>
+                <Button type="submit" disabled={save.isPending || !isOnline || !!toleranceError}>
                     {save.isPending ? 'Guardando…' : 'Guardar'}
                 </Button>
             </div>

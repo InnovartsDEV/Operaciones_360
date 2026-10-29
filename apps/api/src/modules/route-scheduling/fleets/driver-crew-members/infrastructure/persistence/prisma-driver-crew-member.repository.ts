@@ -38,6 +38,15 @@ export class PrismaDriverCrewMemberRepository implements DriverCrewMemberReposit
     return this.prisma.driverCrewMember.findUnique({ where: { id } });
   }
 
+  findByDocument(
+    organizationId: string,
+    documentNumber: string,
+  ): Promise<DriverCrewMember | null> {
+    return this.prisma.driverCrewMember.findFirst({
+      where: { organizationId, documentNumber },
+    });
+  }
+
   update(id: string, dto: UpdateDriverCrewMember): Promise<DriverCrewMember> {
     return this.prisma.driverCrewMember.update({
       where: { id },

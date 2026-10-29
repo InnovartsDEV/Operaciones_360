@@ -3,17 +3,25 @@ import { join } from 'node:path';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
+import { formatVatRate } from '@repo/shared';
 import {
   AssignmentNoticeDetails,
+  CollectionRecordedDetails,
   MailPort,
+  QuotationReadyBreakdown,
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
+  ClientDeliveryScheduledAlertDetails,
+  DeliveryProposalDecisionDetails,
+  DeliveryProposalStaffAlertDetails,
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
+  WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
+  WasteRequestProgressNoticeDetails,
 } from '../../domain/ports/mail.port';
 import {
   escapeHtml,
@@ -23,6 +31,81 @@ import {
 import { getMailSubject } from '../templates/mail-subject';
 
 const LOGO_CID = 'logo';
+
+function quotationBreakdownLines(
+  breakdown: QuotationReadyBreakdown,
+): { label: string; value: string }[] {
+  const lines: { label: string; value: string }[] = [];
+  for (const item of breakdown.items) {
+    if (item.lineValue === null) continue;
+    const treatment = item.treatmentName ? ` (${item.treatmentName})` : '';
+    lines.push({
+      label: `Disposición: ${item.wasteTypeName}${treatment} — ${item.quantity} ${item.unitName}`,
+      value: currencyCOP.format(item.lineValue),
+    });
+  }
+  if (breakdown.disposalSubtotal !== null) {
+    lines.push({
+      label: 'Subtotal disposición',
+      value: currencyCOP.format(breakdown.disposalSubtotal),
+    });
+  }
+  if (breakdown.transportValue !== null) {
+    const trips =
+      breakdown.tripsCount !== null ? ` (${breakdown.tripsCount} viajes)` : '';
+    lines.push({
+      label: `Transporte${trips}`,
+      value: currencyCOP.format(breakdown.transportValue),
+    });
+  }
+  if (breakdown.total !== null) {
+    lines.push({
+      label: 'Total tarifas',
+      value: currencyCOP.format(breakdown.total),
+    });
+  }
+  if (breakdown.adjustment != null && breakdown.adjustment !== 0) {
+    lines.push({
+      label: 'Ajuste comercial',
+      value: currencyCOP.format(breakdown.adjustment),
+    });
+  }
+  if (
+    breakdown.quotedValue !== null &&
+    breakdown.quotedValue !== breakdown.total
+  ) {
+    lines.push({
+      label: 'Valor cotizado',
+      value: currencyCOP.format(breakdown.quotedValue),
+    });
+  }
+  if (breakdown.vatValue != null && breakdown.vatValue > 0) {
+    lines.push({
+      label:
+        breakdown.vatRate != null
+          ? `IVA (${formatVatRate(breakdown.vatRate)}%)`
+          : 'IVA',
+      value: currencyCOP.format(breakdown.vatValue),
+    });
+    if (breakdown.totalWithVat != null) {
+      lines.push({
+        label: 'Total con IVA',
+        value: currencyCOP.format(breakdown.totalWithVat),
+      });
+    }
+  }
+  return lines;
+}
+
+const collectionDateTime = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota',
+  dateStyle: 'long',
+  timeStyle: 'short',
+});
+
+const collectionQuantity = new Intl.NumberFormat('es-CO', {
+  maximumFractionDigits: 2,
+});
 
 const currencyCOP = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -199,12 +282,12 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       to,
       details,
     });
-    const bodyHtml = `<p>La solicitud <strong>${escapeHtml(details.folio)}</strong> de <strong>${escapeHtml(details.organizationName)}</strong> quedó bloqueada porque el solicitante no está registrado como cliente.</p>
+    const bodyHtml = `<p>La solicitud <strong>${escapeHtml(details.folio)}</strong> de <strong>${escapeHtml(details.organizationName)}</strong> quedó pendiente de creación en SIESA: el cliente nuevo aceptó la cotización.</p>
        <ul>
          <li>Solicitante: ${escapeHtml(details.requesterName)}</li>
          <li>Documento: ${escapeHtml(details.requesterDocumentNumber)}</li>
        </ul>
-       <p>Valida al cliente y créalo en SIESA. Cuando aparezca, revalida la solicitud desde el tablero de solicitudes para continuar el flujo.</p>`;
+       <p>Valida al cliente y créalo en SIESA. Cuando la sincronización de clientes lo encuentre, la solicitud pasará a pendiente de programación.</p>`;
     return this.send(
       to,
       title,
@@ -217,11 +300,51 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       renderEmailText({
         title,
         lines: [
-          `La solicitud ${details.folio} de ${details.organizationName} quedó bloqueada porque el solicitante no está registrado como cliente.`,
+          `La solicitud ${details.folio} de ${details.organizationName} quedó pendiente de creación en SIESA: el cliente nuevo aceptó la cotización.`,
           `Solicitante: ${details.requesterName}`,
           `Documento: ${details.requesterDocumentNumber}`,
-          'Valida al cliente y créalo en SIESA. Cuando aparezca, revalida la solicitud desde el tablero de solicitudes para continuar el flujo.',
+          'Valida al cliente y créalo en SIESA. Cuando la sincronización de clientes lo encuentre, la solicitud pasará a pendiente de programación.',
         ],
+      }),
+    );
+  }
+
+  async sendWasteRequestNewClientVerificationAlert(
+    to: string[],
+    details: WasteRequestNewClientVerificationAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendWasteRequestNewClientVerificationAlert',
+      to,
+      details,
+    });
+    const bodyHtml = `<p>Un cliente nuevo creó la solicitud <strong>${escapeHtml(details.folio)}</strong> en <strong>${escapeHtml(details.organizationName)}</strong>. Quedó bloqueada hasta que un comercial la verifique.</p>
+       <ul>
+         <li>Solicitante: ${escapeHtml(details.requesterName)}</li>
+         <li>Documento: ${escapeHtml(details.requesterDocumentNumber)}</li>
+       </ul>
+       <p>Revisa los datos y documentos y, si todo está en orden, muévela a pendiente de cotización.</p>`;
+    const cta = { label: 'Ver solicitudes', url: details.requestsUrl };
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'amber',
+        logoUrl: this.logoUrl,
+        cta,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `Un cliente nuevo creó la solicitud ${details.folio} en ${details.organizationName}. Quedó bloqueada hasta que un comercial la verifique.`,
+          `Solicitante: ${details.requesterName}`,
+          `Documento: ${details.requesterDocumentNumber}`,
+          'Revisa los datos y documentos y, si todo está en orden, muévela a pendiente de cotización.',
+        ],
+        cta,
       }),
     );
   }
@@ -259,6 +382,54 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           `Documento: ${details.requesterDocumentNumber}`,
           'Revisa la cartera del cliente y aprueba la continuidad del flujo desde el tablero de solicitudes.',
         ],
+      }),
+    );
+  }
+
+  async sendWasteRequestProgressNotice(
+    to: string[],
+    details: WasteRequestProgressNoticeDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendWasteRequestProgressNotice',
+      to,
+      details,
+    });
+    const kg = (value: number | null) =>
+      value === null ? 'sin dato' : `${collectionQuantity.format(value)} kg`;
+    const intro: Record<WasteRequestProgressNoticeDetails['notice'], string> = {
+      CLOSE_SUGGESTED: `La solicitud ${details.folio} de ${details.clientName} ya llevó lo solicitado (tolerancia ${collectionQuantity.format(details.tolerancePercent)} %). Puedes cerrarla.`,
+      OVERAGE: `La solicitud ${details.folio} de ${details.clientName} superó la cantidad solicitada.`,
+      SHORTFALL: `Todos los vehículos de la solicitud ${details.folio} de ${details.clientName} ya se pesaron y todavía falta peso. Programa otro vehículo o ciérrala con motivo.`,
+      ALL_WEIGHED: `Todos los vehículos de la solicitud ${details.folio} de ${details.clientName} ya se pesaron. Revisa el avance y ciérrala.`,
+    };
+    const lines = [
+      intro[details.notice],
+      `Solicitado: ${kg(details.requestedKg)}`,
+      `Llevado: ${kg(details.deliveredKg)}`,
+      ...(details.overageKg ? [`Excedente: ${kg(details.overageKg)}`] : []),
+      ...(details.shortfallKg ? [`Faltante: ${kg(details.shortfallKg)}`] : []),
+    ];
+    const cta = { label: 'Ver solicitud', url: details.requestUrl };
+    const [first, ...rest] = lines;
+    const bodyHtml = `<p>${escapeHtml(first)}</p>
+       <ul>${rest.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+       <p>Organización: ${escapeHtml(details.organizationName)}</p>`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: details.notice === 'SHORTFALL' ? 'amber' : 'green',
+        logoUrl: this.logoUrl,
+        cta,
+      }),
+      renderEmailText({
+        title,
+        lines: [...lines, `Organización: ${details.organizationName}`],
+        cta,
       }),
     );
   }
@@ -378,13 +549,41 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         bodyHtml:
           '<p>Te habilitamos acceso a tu portal de cliente. Crea tu contraseña para entrar:</p>',
         cta,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
         title,
         lines: [
           'Te habilitamos acceso a tu portal de cliente. Crea tu contraseña con el siguiente enlace:',
+        ],
+        cta,
+      }),
+    );
+  }
+
+  async sendDriverPortalInvitation(to: string, url: string) {
+    const title = getMailSubject({
+      type: 'sendDriverPortalInvitation',
+      to,
+      url,
+    });
+    const cta = { label: 'Crear contraseña', url };
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml:
+          '<p>Te habilitamos acceso a la app de conductores. Crea tu contraseña para consultar tus servicios y tu desempeño del día:</p>',
+        cta,
+        accent: 'green',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          'Te habilitamos acceso a la app de conductores. Crea tu contraseña con el siguiente enlace:',
         ],
         cta,
       }),
@@ -402,7 +601,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         bodyHtml:
           '<p>Restablece tu contraseña del portal de cliente haciendo click en el siguiente botón:</p>',
         cta,
-        accent: 'orange',
+        accent: 'green',
         logoUrl: this.logoUrl,
       }),
       renderEmailText({
@@ -441,8 +640,19 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           }</p>`
         : `<p><strong>Estudio de crédito rechazado.</strong> El servicio queda a pago anticipado.</p>
            ${creditStudy.reason ? `<p>Motivo: ${escapeHtml(creditStudy.reason)}</p>` : ''}`;
+    const breakdown = details.breakdown ?? null;
+    const breakdownLines = breakdown ? quotationBreakdownLines(breakdown) : [];
+    const breakdownHtml = breakdownLines.length
+      ? `<table style="width:100%;border-collapse:collapse">${breakdownLines
+          .map(
+            (line) =>
+              `<tr><td style="padding:4px 0">${escapeHtml(line.label)}</td><td style="padding:4px 0;text-align:right;white-space:nowrap">${escapeHtml(line.value)}</td></tr>`,
+          )
+          .join('')}</table>`
+      : '';
     const bodyHtml = `<p>La cotización de tu solicitud <strong>${escapeHtml(details.folio)}</strong> con <strong>${escapeHtml(details.organizationName)}</strong> ya está lista.</p>
        <p>En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.</p>
+       ${breakdownHtml}
        ${creditStudyHtml}
        ${documentsListHtml ? `<p>Documentos de la organización:</p>${documentsListHtml}` : ''}`;
     return this.send(
@@ -460,6 +670,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
         lines: [
           `La cotización de tu solicitud ${details.folio} con ${details.organizationName} ya está lista.`,
           'En tu portal puedes ver la cotización, los anexos de tu solicitud, y aceptar o rechazar la propuesta.',
+          ...breakdownLines.map((line) => `${line.label}: ${line.value}`),
           ...(creditStudy
             ? creditStudy.status === 'APROBADO'
               ? [
@@ -587,6 +798,178 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     );
   }
 
+  async sendClientDeliveryScheduledAlert(
+    to: string[],
+    details: ClientDeliveryScheduledAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendClientDeliveryScheduledAlert',
+      to,
+      details,
+    });
+    const kindLabel =
+      details.kind === 'ADICIONAL'
+        ? 'Entrega adicional'
+        : 'Entregas recurrentes';
+    const wasteLines = details.wastes.map(
+      (waste) =>
+        `${waste.wasteTypeName}: ${waste.quantity}${waste.unitName ? ` ${waste.unitName}` : ''}`,
+    );
+    const bodyHtml = `<p>El cliente <strong>${escapeHtml(details.clientName)}</strong> programó una entrega en <strong>${escapeHtml(details.organizationName)}</strong>.</p>
+       <ul>
+         <li>Tipo: ${escapeHtml(kindLabel)}</li>
+         <li>Solicitud de referencia: ${escapeHtml(details.referenceFolio)}</li>
+         <li>Fecha: ${escapeHtml(details.schedule)}</li>
+         <li>Hora: ${escapeHtml(details.pickupTime)}</li>
+         <li>Vehículo: ${escapeHtml(details.vehiclePlate)}</li>
+         <li>Conductor: ${escapeHtml(details.driverName)}</li>
+       </ul>
+       <p>Residuos:</p>
+       <ul>${wasteLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: 'green',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `El cliente ${details.clientName} programó una entrega en ${details.organizationName}.`,
+          `Tipo: ${kindLabel}`,
+          `Solicitud de referencia: ${details.referenceFolio}`,
+          `Fecha: ${details.schedule}`,
+          `Hora: ${details.pickupTime}`,
+          `Vehículo: ${details.vehiclePlate}`,
+          `Conductor: ${details.driverName}`,
+          ...wasteLines.map((line) => `Residuo – ${line}`),
+        ],
+      }),
+    );
+  }
+
+  async sendDeliveryProposalStaffAlert(
+    to: string[],
+    details: DeliveryProposalStaffAlertDetails,
+  ) {
+    if (to.length === 0) return;
+    const title = getMailSubject({
+      type: 'sendDeliveryProposalStaffAlert',
+      to,
+      details,
+    });
+    const intro: Record<DeliveryProposalStaffAlertDetails['event'], string> = {
+      NUEVA: 'envió una programación de entrega que requiere tu aprobación',
+      REEMPLAZO:
+        'solicitó un cambio sobre una entrega aprobada que requiere tu aprobación',
+      CANCELADA: 'canceló una programación de entrega pendiente',
+      RUTA_PAUSADA: 'pausó sus entregas recurrentes',
+      RUTA_REANUDADA: 'reanudó sus entregas recurrentes',
+      RUTA_TERMINADA: 'terminó sus entregas recurrentes',
+    };
+    const rows = [
+      ['Tipo', details.kindLabel],
+      ['Programación', details.proposalFolio],
+      ['Solicitud de referencia', details.referenceFolio],
+      ['Fecha', details.schedule],
+      ['Hora', details.pickupTime],
+      ['Vehículo', details.vehiclePlate],
+      ['Conductor', details.driverName],
+      ['Motivo', details.reason],
+    ].filter((row): row is [string, string] => !!row[1]);
+    const wasteLines = details.wastes.map(
+      (waste) =>
+        `${waste.wasteTypeName}${waste.quantity !== null ? `: ${waste.quantity}${waste.unitName ? ` ${waste.unitName}` : ''}` : ''}`,
+    );
+    const bodyHtml = `<p>El cliente <strong>${escapeHtml(details.clientName)}</strong> ${escapeHtml(intro[details.event])} en <strong>${escapeHtml(details.organizationName)}</strong>.</p>
+       <ul>${rows.map(([label, value]) => `<li>${escapeHtml(label)}: ${escapeHtml(value)}</li>`).join('')}</ul>
+       ${wasteLines.length > 0 ? `<p>Residuos:</p><ul>${wasteLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>` : ''}
+       ${details.reviewUrl ? `<p><a href="${escapeHtml(details.reviewUrl)}">Revisar programaciones por aprobar</a></p>` : ''}`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent:
+          details.event === 'CANCELADA' || details.event === 'RUTA_TERMINADA'
+            ? 'amber'
+            : 'green',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `El cliente ${details.clientName} ${intro[details.event]} en ${details.organizationName}.`,
+          ...rows.map(([label, value]) => `${label}: ${value}`),
+          ...wasteLines.map((line) => `Residuo – ${line}`),
+          ...(details.reviewUrl ? [`Revisar: ${details.reviewUrl}`] : []),
+        ],
+      }),
+    );
+  }
+
+  async sendDeliveryProposalDecision(
+    to: string,
+    details: DeliveryProposalDecisionDetails,
+  ) {
+    const title = getMailSubject({
+      type: 'sendDeliveryProposalDecision',
+      to,
+      details,
+    });
+    const approved = details.decision === 'APROBADA';
+    const greeting = details.clientName
+      ? `Hola ${details.clientName},`
+      : 'Hola,';
+    const summary = approved
+      ? details.adjusted
+        ? 'Bioger aprobó tu programación de entrega con algunos cambios. Estos son los datos confirmados:'
+        : 'Bioger aprobó tu programación de entrega. Estos son los datos confirmados:'
+      : 'Bioger no aprobó tu programación de entrega.';
+    const rows = [
+      ['Programación', details.proposalFolio],
+      ['Tipo', details.kindLabel],
+      ['Solicitud', details.referenceFolio],
+      ['Fecha', details.schedule],
+      ['Hora', details.pickupTime],
+      ['Vehículo', details.vehiclePlate],
+      ['Conductor', details.driverName],
+      ['Motivo', approved ? null : details.reason],
+    ].filter((row): row is [string, string] => !!row[1]);
+    const bodyHtml = `<p>${escapeHtml(greeting)}</p>
+       <p>${escapeHtml(summary)}</p>
+       <ul>${rows.map(([label, value]) => `<li>${escapeHtml(label)}: ${escapeHtml(value)}</li>`).join('')}</ul>
+       ${approved ? '' : '<p>Puedes enviar una nueva programación desde el portal.</p>'}
+       <p><a href="${escapeHtml(details.portalUrl)}">Ver en el portal</a></p>`;
+    return this.send(
+      [to],
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        accent: approved ? 'green' : 'red',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          greeting,
+          summary,
+          ...rows.map(([label, value]) => `${label}: ${value}`),
+          ...(approved
+            ? []
+            : ['Puedes enviar una nueva programación desde el portal.']),
+          `Portal: ${details.portalUrl}`,
+        ],
+      }),
+    );
+  }
+
   async sendAssignmentNotice(to: string, details: AssignmentNoticeDetails) {
     const kindLabel: Record<AssignmentNoticeDetails['kind'], string> = {
       SERVICIO: 'servicio',
@@ -596,6 +979,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     const changeLabel: Record<AssignmentNoticeDetails['change'], string> = {
       ASIGNACION: 'Nueva asignación',
       REASIGNACION: 'Reasignación',
+      MODIFICACION: 'Modificación',
       DESASIGNACION: 'Desasignación',
     };
     const accent: Record<
@@ -604,6 +988,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     > = {
       ASIGNACION: 'green',
       REASIGNACION: 'amber',
+      MODIFICACION: 'amber',
       DESASIGNACION: 'red',
     };
     const title = getMailSubject({ type: 'sendAssignmentNotice', to, details });
@@ -623,12 +1008,24 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           .join(', ')
       : null;
 
+    const wasteTypeNames =
+      details.kind === 'SERVICIO' &&
+      (details.change === 'ASIGNACION' || details.change === 'MODIFICACION')
+        ? (details.wasteTypeNames ?? [])
+        : [];
+
     const rows: [string, string | null][] = [
       ['Referencia', details.reference ? escapeHtml(details.reference) : null],
       ['Vehículo', vehicleLine],
       ['Fecha', details.serviceDate ? escapeHtml(details.serviceDate) : null],
       ['Hora', details.pickupTime ? escapeHtml(details.pickupTime) : null],
       ['Cliente', details.clientName ? escapeHtml(details.clientName) : null],
+      [
+        'Residuo(s)',
+        wasteTypeNames.length
+          ? wasteTypeNames.map(escapeHtml).join(', ')
+          : null,
+      ],
       [
         'Días',
         details.weekdays?.length
@@ -669,6 +1066,73 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
           `${greeting}, se registró ${changeLabel[details.change].toLowerCase()} de ${kindLabel[details.kind]} que te involucra.`,
           ...textLines,
         ],
+      }),
+    );
+  }
+
+  async sendCollectionRecordedEmail(
+    to: string,
+    details: CollectionRecordedDetails,
+  ) {
+    const title = getMailSubject({
+      type: 'sendCollectionRecordedEmail',
+      to,
+      details,
+    });
+    const cta = { label: 'Ver reporte', url: details.portalUrl };
+    const recordedAt = collectionDateTime.format(new Date(details.recordedAt));
+    const greeting = details.clientName
+      ? `Hola, ${details.clientName}.`
+      : 'Hola.';
+    const rows = details.discharges.map((discharge) => ({
+      wasteTypeName: discharge.wasteTypeName,
+      disposalCellName: discharge.disposalCellName ?? '—',
+      quantity: `${collectionQuantity.format(discharge.quantity)}${discharge.unitName ? ` ${discharge.unitName}` : ''}`,
+    }));
+    const cell =
+      'padding:6px 8px;border-bottom:1px solid #e4e4e7;text-align:left';
+    const tableHtml = rows.length
+      ? `<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="${cell}">Tipo de residuo</th><th style="${cell}">Celda de disposición</th><th style="${cell};text-align:right">Cantidad</th></tr></thead><tbody>${rows
+          .map(
+            (row) =>
+              `<tr><td style="${cell}">${escapeHtml(row.wasteTypeName)}</td><td style="${cell}">${escapeHtml(row.disposalCellName)}</td><td style="${cell};text-align:right;white-space:nowrap">${escapeHtml(row.quantity)}</td></tr>`,
+          )
+          .join('')}</tbody></table>`
+      : '';
+    const bodyHtml = `<p>${escapeHtml(greeting)} Registramos la recolección de tu servicio.</p>
+       <ul>
+         <li>Número de servicio: ${escapeHtml(details.serviceNumber ?? 'N/A')}</li>
+         ${details.folio ? `<li>Solicitud: ${escapeHtml(details.folio)}</li>` : ''}
+         <li>Fecha y hora de recolección: ${escapeHtml(recordedAt)}</li>
+         <li>Número de manifiesto: ${escapeHtml(details.manifestNumber ?? 'N/A')}</li>
+       </ul>
+       ${tableHtml}
+       <p>Consulta el reporte completo y las evidencias fotográficas en tu portal de cliente.</p>`;
+    return this.send(
+      to,
+      title,
+      renderEmailLayout({
+        title,
+        bodyHtml,
+        cta,
+        accent: 'green',
+        logoUrl: this.logoUrl,
+      }),
+      renderEmailText({
+        title,
+        lines: [
+          `${greeting} Registramos la recolección de tu servicio.`,
+          `Número de servicio: ${details.serviceNumber ?? 'N/A'}`,
+          ...(details.folio ? [`Solicitud: ${details.folio}`] : []),
+          `Fecha y hora de recolección: ${recordedAt}`,
+          `Número de manifiesto: ${details.manifestNumber ?? 'N/A'}`,
+          ...rows.map(
+            (row) =>
+              `${row.wasteTypeName} · Celda de disposición: ${row.disposalCellName} · ${row.quantity}`,
+          ),
+          'Consulta el reporte completo en tu portal de cliente:',
+        ],
+        cta,
       }),
     );
   }

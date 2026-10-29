@@ -1,15 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-    WASTE_REQUEST_CATALOG_CODES,
-    isSupportDocument,
-    type Parameter,
-    type WasteRequestDocument,
-} from '@repo/shared';
-import { Eye, FileUp, Trash2 } from 'lucide-react';
+import { isSupportDocument, type Parameter, type WasteRequestDocument } from '@repo/shared';
+import { Download, Eye, FileUp, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
 import { Button } from '../ui/button';
 import { WizardSection } from '../waste-request-wizard/WizardSection';
 import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
@@ -25,6 +20,7 @@ function formatBytes(bytes: number) {
 
 function DocumentRow({
     label,
+    templateUrl,
     uploaded,
     canManage,
     isPending,
@@ -34,6 +30,7 @@ function DocumentRow({
     onView,
 }: {
     label: string;
+    templateUrl?: string | null;
     uploaded: WasteRequestDocument | undefined;
     canManage: boolean;
     isPending: boolean;
@@ -56,6 +53,14 @@ function DocumentRow({
                 </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+                {templateUrl && (
+                    <Button asChild variant="outline" size="sm">
+                        <a href={templateUrl} target="_blank" rel="noreferrer">
+                            <Download />
+                            Plantilla
+                        </a>
+                    </Button>
+                )}
                 {uploaded && (
                     <Button type="button" variant="ghost" size="icon-sm" onClick={onView}>
                         <Eye />
@@ -127,16 +132,24 @@ export function WasteRequestEditDocuments({
             apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
     });
 
-    const catalog = useParametersForType(WASTE_REQUEST_CATALOG_CODES.requiredDocument);
-    const requiredDocuments = catalog.data?.filter((p) => !isSupportDocument(p.attributes)) ?? [];
-    const supportDocuments = catalog.data?.filter((p) => isSupportDocument(p.attributes)) ?? [];
+    const { data: catalogs } = useWasteRequestCatalogs();
+    const catalogItems = catalogs?.requiredDocument ?? [];
+    const requiredDocuments = catalogItems.filter((p) => !isSupportDocument(p.attributes));
+    const supportDocuments = catalogItems.filter((p) => isSupportDocument(p.attributes));
+    const quoteDocuments = catalogs?.requiredQuoteDocument ?? [];
+    const signableDocuments = catalogs?.signableDocument ?? [];
 
     const uploadedByKind: Record<string, WasteRequestDocument> = {};
     for (const document of documents ?? []) {
         uploadedByKind[document.documentKind] = document;
     }
-    const catalogKinds = new Set([...requiredDocuments, ...supportDocuments].map((p) => p.code));
+    const catalogKinds = new Set(
+        [...requiredDocuments, ...supportDocuments, ...quoteDocuments].map((p) => p.code),
+    );
     const extraDocuments = (documents ?? []).filter((d) => !catalogKinds.has(d.documentKind));
+    const nameByCode = (code: string) =>
+        [...catalogItems, ...quoteDocuments, ...signableDocuments].find((p) => p.code === code)
+            ?.name ?? code;
 
     const upload = useMutation({
         mutationFn: ({ documentKind, file }: { documentKind: string; file: File }) => {
@@ -183,6 +196,9 @@ export function WasteRequestEditDocuments({
                         <DocumentRow
                             key={item.id}
                             label={item.name}
+                            templateUrl={
+                                typeof item.attributes.url === 'string' ? item.attributes.url : null
+                            }
                             uploaded={uploadedByKind[item.code]}
                             canManage={canManage}
                             isPending={pendingKind === item.code}
@@ -203,13 +219,14 @@ export function WasteRequestEditDocuments({
         <div className="flex flex-col gap-6">
             {renderGroup('Documentos obligatorios', requiredDocuments)}
             {renderGroup('Documentos de soporte', supportDocuments)}
+            {renderGroup('Documentos para autorizar la cotización', quoteDocuments)}
             {extraDocuments.length > 0 && (
                 <WizardSection title="Otros documentos">
                     <div className="flex flex-col gap-2">
                         {extraDocuments.map((document) => (
                             <DocumentRow
                                 key={document.id}
-                                label={document.documentKind}
+                                label={nameByCode(document.documentKind)}
                                 uploaded={document}
                                 canManage={canManage}
                                 isPending={pendingKind === document.documentKind}

@@ -38,7 +38,6 @@ const SNAPSHOT_METHODS = new Set(['PATCH', 'PUT', 'DELETE']);
 const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
   Role: 'organizationRole',
   Treatment: 'tratamiento',
-  TreatmentWasteType: 'tratamientoTipoResiduo',
   UserSession: null,
   OrganizationSupportAccess: null,
   SiesaSync: null,

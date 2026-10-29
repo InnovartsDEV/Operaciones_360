@@ -1,0 +1,1 @@
+ALTER TYPE "ScheduledServiceStatus" ADD VALUE 'PENDIENTE_INGRESO';

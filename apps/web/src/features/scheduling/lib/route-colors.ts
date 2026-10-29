@@ -1,6 +1,6 @@
 
 const ROUTE_PALETTE = [
-    { hex: '#f97316', strokeClass: 'stroke-[#f97316]' },
+    { hex: '#055114', strokeClass: 'stroke-[#055114]' },
     { hex: '#3b82f6', strokeClass: 'stroke-[#3b82f6]' },
     { hex: '#22c55e', strokeClass: 'stroke-[#22c55e]' },
     { hex: '#a855f7', strokeClass: 'stroke-[#a855f7]' },

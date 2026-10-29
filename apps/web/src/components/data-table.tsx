@@ -14,6 +14,7 @@ import {
     getSortedRowModel,
     type SortingState,
     type Table as TanstackTable,
+    type VisibilityState,
     useReactTable,
 } from '@tanstack/react-table';
 import {
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { pageItems } from '@/lib/pagination';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -52,9 +54,7 @@ import {
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MotionTableBody, MotionTableRow } from '@/components/motion-table';
 import { rowFade, rowStagger } from '@/lib/motion';
-
-const DEFAULT_PAGE_SIZE_OPTIONS = [5, 10, 15, 20];
-const DEFAULT_PAGE_SIZE = 5;
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/page-size';
 
 export type DataTableFilterOption = { label: string; value: string };
 
@@ -71,7 +71,7 @@ const CLEAR_FILTER_VALUE = '__all__';
 type DataTableProps<TData, TV> = {
     columns: ColumnDef<TData, TV>[];
     data: TData[];
-    pageSizeOptions?: number[];
+    pageSizeOptions?: readonly number[];
     defaultPageSize?: number;
     enableColumnFilters?: boolean;
     toolbar?: React.ReactNode;
@@ -81,6 +81,8 @@ type DataTableProps<TData, TV> = {
     rowSelection?: RowSelectionState;
     onRowSelectionChange?: OnChangeFn<RowSelectionState>;
     getRowId?: (row: TData) => string;
+    columnVisibility?: VisibilityState;
+    onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
     renderMobileCard?: (row: Row<TData>) => React.ReactNode;
     /** Paginación en servidor: la tabla deja de trocear `data` y avisa de los cambios de página. */
     manualPagination?: boolean;
@@ -89,24 +91,6 @@ type DataTableProps<TData, TV> = {
     pagination?: { pageIndex: number; pageSize: number };
     onPaginationChange?: OnChangeFn<{ pageIndex: number; pageSize: number }>;
 };
-
-function pageItems(pageIndex: number, pageCount: number): (number | 'ellipsis')[] {
-    const pages = new Set<number>();
-    pages.add(0);
-    pages.add(pageCount - 1);
-    for (let i = Math.max(0, pageIndex - 1); i <= Math.min(pageCount - 1, pageIndex + 1); i++) {
-        pages.add(i);
-    }
-    const sorted = [...pages].sort((a, b) => a - b);
-    const items: (number | 'ellipsis')[] = [];
-    let previous = -2;
-    for (const page of sorted) {
-        if (page - previous > 1) items.push('ellipsis');
-        items.push(page);
-        previous = page;
-    }
-    return items;
-}
 
 function columnMeta<TData>(column: Column<TData, unknown>): DataTableMeta | undefined {
     return column.columnDef.meta as DataTableMeta | undefined;
@@ -230,7 +214,7 @@ function DefaultMobileCard<TData>({
                 </CardContent>
             )}
             {actionsCell && (
-                <CardFooter className="justify-end gap-1 py-2">
+                <CardFooter className="justify-start gap-1 py-2">
                     {flexRender(actionsCell.column.columnDef.cell, actionsCell.getContext())}
                 </CardFooter>
             )}
@@ -241,7 +225,7 @@ function DefaultMobileCard<TData>({
 export function DataTable<TData, TV = unknown>({
     columns,
     data,
-    pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+    pageSizeOptions = PAGE_SIZE_OPTIONS,
     defaultPageSize = DEFAULT_PAGE_SIZE,
     enableColumnFilters = true,
     toolbar,
@@ -251,6 +235,8 @@ export function DataTable<TData, TV = unknown>({
     rowSelection,
     onRowSelectionChange,
     getRowId,
+    columnVisibility,
+    onColumnVisibilityChange,
     renderMobileCard,
     manualPagination = false,
     rowCount: serverRowCount,
@@ -269,7 +255,6 @@ export function DataTable<TData, TV = unknown>({
     const setPagination = onControlledPaginationChange ?? setInternalPagination;
 
     const tableColumns = React.useMemo<ColumnDef<TData, TV>[]>(() => {
-        if (!enableRowSelection) return columns;
         const selectColumn: ColumnDef<TData, TV> = {
             id: 'select',
             header: ({ table }) => (
@@ -293,13 +278,26 @@ export function DataTable<TData, TV = unknown>({
             enableSorting: false,
             enableColumnFilter: false,
         };
-        return [selectColumn, ...columns];
+        const base = enableRowSelection ? [selectColumn, ...columns] : columns;
+        const actionsIndex = base.findIndex((column) => column.id === 'actions');
+        if (actionsIndex < 0) return base;
+        const actionsColumn = base[actionsIndex];
+        const rest = base.filter((_, index) => index !== actionsIndex);
+        const insertAt = enableRowSelection ? 1 : 0;
+        return [...rest.slice(0, insertAt), actionsColumn, ...rest.slice(insertAt)];
     }, [columns, enableRowSelection]);
 
     const table = useReactTable({
         data,
         columns: tableColumns,
-        state: { sorting, columnFilters, pagination, ...(rowSelection ? { rowSelection } : {}) },
+        state: {
+            sorting,
+            columnFilters,
+            pagination,
+            ...(rowSelection ? { rowSelection } : {}),
+            ...(columnVisibility ? { columnVisibility } : {}),
+        },
+        onColumnVisibilityChange,
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
         onPaginationChange: setPagination,
@@ -434,40 +432,42 @@ export function DataTable<TData, TV = unknown>({
                                         <TableRow>
                                             {headerGroup.headers.map((header) => (
                                                 <TableHead key={header.id} colSpan={header.colSpan}>
-                                                    {header.isPlaceholder ? null : (
+                                                    {header.isPlaceholder ? null : header.column.getCanSort() ? (
                                                         <button
                                                             type="button"
-                                                            className={cn(
-                                                                'flex items-center gap-1',
-                                                                header.column.getCanSort() &&
-                                                                    'cursor-pointer select-none',
-                                                            )}
+                                                            className="flex cursor-pointer select-none items-center gap-1"
                                                             onClick={header.column.getToggleSortingHandler()}
                                                         >
                                                             {flexRender(
                                                                 header.column.columnDef.header,
                                                                 header.getContext(),
                                                             )}
-                                                            {header.column.getCanSort() &&
-                                                                (header.column.getIsSorted() === 'asc' ? (
-                                                                    <ArrowUp className="size-3.5" />
-                                                                ) : header.column.getIsSorted() ===
-                                                                  'desc' ? (
-                                                                    <ArrowDown className="size-3.5" />
-                                                                ) : (
-                                                                    <ArrowUpDown className="size-3.5 opacity-50" />
-                                                                ))}
+                                                            {header.column.getIsSorted() === 'asc' ? (
+                                                                <ArrowUp className="size-3.5" />
+                                                            ) : header.column.getIsSorted() ===
+                                                              'desc' ? (
+                                                                <ArrowDown className="size-3.5" />
+                                                            ) : (
+                                                                <ArrowUpDown className="size-3.5 opacity-50" />
+                                                            )}
                                                         </button>
+                                                    ) : (
+                                                        <div className="flex items-center gap-1">
+                                                            {flexRender(
+                                                                header.column.columnDef.header,
+                                                                header.getContext(),
+                                                            )}
+                                                        </div>
                                                     )}
                                                 </TableHead>
                                             ))}
                                         </TableRow>
                                         {hasFilterRow && (
-                                            <TableRow className="border-border bg-muted/40 hover:bg-muted/40">
+                                            <TableRow className="border-border bg-muted hover:bg-muted">
                                                 {headerGroup.headers.map((header) => (
                                                     <TableHead
                                                         key={`${header.id}-filter`}
-                                                        className="h-auto py-1.5 font-normal"
+                                                        className="top-24 h-auto bg-muted py-1.5 font-normal"
                                                     >
                                                         {isFilterableColumn(
                                                             header.column,

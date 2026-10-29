@@ -21,21 +21,29 @@ export class PrismaRouteExclusionRepository implements RouteExclusionRepositoryP
     });
   }
 
-  async existsForStopAndDate(
-    fixedRouteStopId: string,
-    date: Date,
-  ): Promise<boolean> {
-    const count = await this.prisma.routeExclusion.count({
-      where: { fixedRouteStopId, date },
-    });
-    return count > 0;
-  }
-
   async findExcludedStopIds(date: Date): Promise<string[]> {
     const rows = await this.prisma.routeExclusion.findMany({
       where: { date },
       select: { fixedRouteStopId: true },
     });
     return rows.map((row) => row.fixedRouteStopId);
+  }
+
+  async findRescheduledOrigins(
+    serviceIds: string[],
+  ): Promise<Map<string, Date>> {
+    if (serviceIds.length === 0) return new Map();
+    const rows = await this.prisma.routeExclusion.findMany({
+      where: { rescheduledServiceId: { in: serviceIds } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { rescheduledServiceId: true, date: true },
+    });
+    const origins = new Map<string, Date>();
+    for (const row of rows) {
+      if (row.rescheduledServiceId && !origins.has(row.rescheduledServiceId)) {
+        origins.set(row.rescheduledServiceId, row.date);
+      }
+    }
+    return origins;
   }
 }

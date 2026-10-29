@@ -7,6 +7,7 @@ import { apiClient, ApiError } from '../../lib/api-client';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { useOnlineStatus } from '../../hooks/use-online-status';
@@ -65,7 +66,7 @@ export function FormForm({ form: existingForm, onDone }: { form?: Form; onDone: 
                         </AlertDescription>
                     </Alert>
                 )}
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="form-code">Código</Label>
                         <Input
@@ -85,10 +86,11 @@ export function FormForm({ form: existingForm, onDone }: { form?: Form; onDone: 
                             onChange={(e) => setForm({ ...form, name: e.target.value })}
                         />
                     </div>
-                    <div className="grid gap-2 sm:col-span-2">
+                    <div className="grid gap-2">
                         <Label htmlFor="form-description">Descripción</Label>
-                        <Input
+                        <Textarea
                             id="form-description"
+                            className="min-h-20"
                             value={form.description ?? ''}
                             onChange={(e) => setForm({ ...form, description: e.target.value })}
                         />

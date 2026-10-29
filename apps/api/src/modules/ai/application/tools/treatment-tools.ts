@@ -14,7 +14,7 @@ export class TreatmentTools implements AiToolCollection {
     {
       name: 'listar_tratamientos',
       description:
-        'Lista los tratamientos de residuos de la organización activa con su código, nombre, descripción, si están activos y los tipos de residuo que cubren. Requiere el permiso treatment:read. Parámetros opcionales: incluirInactivos (boolean) y busqueda.',
+        'Lista los tratamientos de residuos de la organización activa con su código, nombre, descripción, si están activos y los pares tipo de residuo y celda de disposición que cubren. Requiere el permiso treatment:read. Parámetros opcionales: incluirInactivos (boolean) y busqueda.',
       parameters: {
         type: 'object',
         properties: {
@@ -45,7 +45,18 @@ export class TreatmentTools implements AiToolCollection {
           nombre: t.name,
           descripcion: t.description,
           activo: t.active,
-          tiposResiduoIds: t.wasteTypeIds,
+          tiposResiduo: t.wasteTypes.map((link) => ({
+            tipoResiduo: {
+              codigo: link.wasteType.code,
+              nombre: link.wasteType.name,
+            },
+            celda: link.disposalSite
+              ? {
+                  codigo: link.disposalSite.code,
+                  nombre: link.disposalSite.name,
+                }
+              : null,
+          })),
         }));
       },
     },
@@ -200,68 +211,6 @@ export class TreatmentTools implements AiToolCollection {
           ctx.organizationId,
           args.activo,
         );
-      },
-    },
-    {
-      name: 'asignar_tipo_residuo_tratamiento',
-      description:
-        'Asocia un tipo de residuo a un tratamiento. Requiere el permiso treatment:assignWasteType. Usa listar_parametros para obtener los ids de tipos de residuo.',
-      parameters: {
-        type: 'object',
-        properties: {
-          tratamientoId: { type: 'string', description: 'Id del tratamiento' },
-          tipoResiduoId: {
-            type: 'string',
-            description: 'Id del parámetro de tipo de residuo',
-          },
-        },
-        required: ['tratamientoId', 'tipoResiduoId'],
-        additionalProperties: false,
-      },
-      execute: async (
-        args: { tratamientoId: string; tipoResiduoId: string },
-        ctx,
-      ) => {
-        await this.permissionGate.require(ctx.headers, {
-          treatment: ['assignWasteType'],
-        });
-        await this.treatmentsService.assignWasteType(
-          args.tratamientoId,
-          ctx.organizationId,
-          args.tipoResiduoId,
-        );
-        return { asignado: true };
-      },
-    },
-    {
-      name: 'desasignar_tipo_residuo_tratamiento',
-      description:
-        'Quita la asociación entre un tipo de residuo y un tratamiento. Requiere el permiso treatment:assignWasteType.',
-      parameters: {
-        type: 'object',
-        properties: {
-          tratamientoId: { type: 'string', description: 'Id del tratamiento' },
-          tipoResiduoId: {
-            type: 'string',
-            description: 'Id del parámetro de tipo de residuo',
-          },
-        },
-        required: ['tratamientoId', 'tipoResiduoId'],
-        additionalProperties: false,
-      },
-      execute: async (
-        args: { tratamientoId: string; tipoResiduoId: string },
-        ctx,
-      ) => {
-        await this.permissionGate.require(ctx.headers, {
-          treatment: ['assignWasteType'],
-        });
-        await this.treatmentsService.unassignWasteType(
-          args.tratamientoId,
-          ctx.organizationId,
-          args.tipoResiduoId,
-        );
-        return { desasignado: true };
       },
     },
   ];

@@ -4,8 +4,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authClient } from '../lib/auth-client';
+import { safeRedirect } from '../lib/safe-redirect';
 import { sessionQueryKey, sessionQueryOptions } from '../lib/session';
-import { isClient } from '../lib/roles';
+import { externalHomePath } from '../lib/roles';
 import { resolvePostLoginPath } from '../lib/organization';
 import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
@@ -20,7 +21,7 @@ type LoginSearch = {
 
 export const Route = createFileRoute('/login')({
     validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-        redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+        redirect: safeRedirect(search.redirect),
     }),
     component: LoginPage,
 });
@@ -45,8 +46,8 @@ function LoginPage() {
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
             const session = await queryClient.ensureQueryData(sessionQueryOptions());
-            const isClientAccount = isClient(session?.user.role);
-            const destination = isClientAccount ? '/portal' : await resolvePostLoginPath(queryClient);
+            const destination =
+                externalHomePath(session?.user.role) ?? (await resolvePostLoginPath(queryClient));
             window.location.assign(redirect ?? destination);
         },
     });
@@ -91,6 +92,7 @@ function LoginPage() {
                         required
                         placeholder="usuario@correo.com o nombre de usuario"
                         value={identifier}
+                        className="h-10 px-3 md:text-foreground"
                         onChange={(e) => setIdentifier(e.target.value)}
                     />
                 </div>
@@ -103,7 +105,7 @@ function LoginPage() {
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password"
                         required
-                        className="pr-10"
+                        className="h-10 px-3 md:text-base"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                     />
@@ -124,14 +126,15 @@ function LoginPage() {
                 </Link>
             </div>
 
-                <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
+                <Button type="submit" size="lg" className="h-11 w-full" disabled={signIn.isPending}>
                     {signIn.isPending ? 'Ingresando…' : 'Iniciar sesión'}
                 </Button>
             </motion.form>
 
             <motion.p variants={fadeUp} className="text-center text-sm text-muted-foreground">
-                <Link to="/register" className="text-primary hover:underline">
-                    Crear cuenta
+                
+                <Link to="/portal/registro" className="text-primary hover:underline">
+                    Registrarse como cliente
                 </Link>
             </motion.p>
         </AuthLayout>

@@ -10,6 +10,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { PrismaService } from './modules/prisma/prisma.service';
+import { RedisModule } from './modules/redis/redis.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MAIL_PORT } from './modules/mail/domain/ports/mail.port';
 import type { MailPort } from './modules/mail/domain/ports/mail.port';
@@ -27,6 +28,8 @@ import { OrganizationBrandingModule } from './modules/organization-branding/orga
 import { UsersModule } from './modules/users/users.module';
 import { ZonesModule } from './modules/parameters/zones/zones.module';
 import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
+import { WasteTypesModule } from './modules/parameters/waste-types/waste-types.module';
+import { AxleConfigurationsModule } from './modules/parameters/axle-configurations/axle-configurations.module';
 import { ScalesModule } from './modules/parameters/scales/scales.module';
 import { ClientsModule } from './modules/bioger-360/clients/clients.module';
 import { SiesaModule } from './modules/bioger-360/siesa/siesa.module';
@@ -34,6 +37,7 @@ import { TariffsModule } from './modules/bioger-360/tariffs/tariffs.module';
 import { TreatmentsModule } from './modules/bioger-360/treatments/treatments.module';
 import { WasteRequestsModule } from './modules/bioger-360/waste-requests/waste-requests.module';
 import { ClientPortalModule } from './modules/bioger-360/client-portal/client-portal.module';
+import { DeliveryProposalsModule } from './modules/bioger-360/delivery-proposals/delivery-proposals.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AiModule } from './modules/ai/ai.module';
 import { RouteSchedulingModule } from './modules/route-scheduling/route-scheduling.module';
@@ -41,6 +45,7 @@ import { SchedulingIntegrationModule } from './modules/bioger-360/scheduling-int
 import { UserPreferencesModule } from './modules/user-preferences/user-preferences.module';
 import { FormsModule } from './modules/forms/forms.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PermissionsModule } from './modules/permissions/permissions.module';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 
 @Module({
@@ -54,6 +59,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
       }),
     }),
     PrismaModule,
+    RedisModule,
     MailModule,
     AuthModule.forRootAsync({
       imports: [MailModule],
@@ -74,6 +80,8 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     UsersModule,
     ZonesModule,
     DisposalSitesModule,
+    WasteTypesModule,
+    AxleConfigurationsModule,
     ScalesModule,
     ClientsModule,
     SiesaModule,
@@ -83,11 +91,13 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     RouteSchedulingModule,
     WasteRequestsModule,
     ClientPortalModule,
+    DeliveryProposalsModule,
     SystemSettingsModule,
     AiModule,
     UserPreferencesModule,
     FormsModule,
     NotificationsModule,
+    PermissionsModule,
   ],
   controllers: [MeController, HealthController],
   providers: [],
@@ -106,11 +116,27 @@ export class AppModule implements NestModule {
           method: RequestMethod.POST,
         },
         {
-          path: 'public/waste-requests/:orgSlug/drafts/:draftId/documents',
+          path: 'client-portal/organizations/:organizationId/drafts/:draftId/documents',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'client-portal/waste-requests/:id/documents',
           method: RequestMethod.POST,
         },
         {
           path: 'parameters/attribute-files',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'driver-portal/services/:id/collection',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'driver-portal/vehicle/documents/:type',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'vehicles/:id/documents/:type',
           method: RequestMethod.POST,
         },
       )

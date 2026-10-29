@@ -1,6 +1,7 @@
 export const TIPO_RESIDUO_DEFAULTS: {
   code: string;
   name: string;
+  description?: string;
   attributes: Record<string, unknown>;
 }[] = [
   {
@@ -8,7 +9,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODO DE CANALES/DRAGADO. NO PELIGROSO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -16,7 +17,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ARENA DE SANDBLASTING",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -24,7 +25,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "VÍSCERAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -32,7 +33,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SUBPRODUCTOS ORGÁNICOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -40,7 +41,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SANGRE (INDUSTRIA AGROPECUARIA)",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -48,7 +49,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE TRAMPA DE GRASA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -56,7 +57,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLLINAZA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -64,7 +65,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLUMAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -72,7 +73,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS SÉPTICOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -80,7 +81,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS PPP",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -88,7 +89,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS AGRÍCOLAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -96,7 +97,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODO NPK",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -104,7 +105,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODO DE NICA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -112,7 +113,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "JARABE DE MALTOSA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -120,7 +121,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "GRASA ANIMAL",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -128,31 +129,34 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE ORIGEN ANIMAL (POLLINAZA,DECOMISO, PLUMAS) (INDUSTRIA AGROPECUARIA)",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_1_3_A",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 1.3 (A)",
+    "description": "1.3 Pétreos: hormigón, arenas, gravas, gravillas, cantos, pétreos asfalticos, trozos de ladrillos y bloques, cerámicas, sobrantes de mezcla de cementos y concretos hidráulicos, entre otros.",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "1.3 Pétreos: hormigón, arenas, gravas, gravillas, cantos, pétreos asfalticos, trozos de ladrillos y bloques, cerámicas, sobrantes de mezcla de cementos y concretos hidráulicos, entre otros."
+      "ordinario": false
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_1_2_A",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 1.2 (A)",
+    "description": "1.2 Productos de cimentaciones y pilotajes: arcillas, bentonitas y demás.",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "1.2 Productos de cimentaciones y pilotajes: arcillas, bentonitas y demás."
+      "ordinario": false
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_1_1_A",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 1.1 (A)",
+    "description": "1.1 Productos de excavación y sobrantes de la adecuación del terreno: coberturas vegetales, tierras, limos y materiales pétreos productos de la excavación, entre otros.",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "1.1 Productos de excavación y sobrantes de la adecuación del terreno: coberturas vegetales, tierras, limos y materiales pétreos productos de la excavación, entre otros."
+      "ordinario": false
     }
   },
   {
@@ -160,7 +164,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS DESECHOS DE MEZCLAS DE ACEITE/AGUA - A3020.7",
     "attributes": {
       "codigo_respel": "A3020.7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -168,7 +173,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS DESECHOS DE MEZCLAS DE ACEITE/AGUA - Y8.7",
     "attributes": {
       "codigo_respel": "Y8.7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -176,7 +182,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS DESECH DE MEZCLA/EMULSION HC/AGUA - A4060.6",
     "attributes": {
       "codigo_respel": "A4060.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -184,7 +191,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLAS DESECH DE ACEITE Y AGUA - A3020.4",
     "attributes": {
       "codigo_respel": "A3020.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -192,7 +200,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLAS DE DESECHOS ACEITE Y AGUA - Y8.4",
     "attributes": {
       "codigo_respel": "Y8.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -200,7 +209,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLAS DE AGUA CON HIDROCARBURO - A4060.4",
     "attributes": {
       "codigo_respel": "A4060.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -208,7 +218,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLA DE AGUA E HIDROCARBURO - Y9.4",
     "attributes": {
       "codigo_respel": "Y9.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -216,7 +227,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLA DE ACEITE LUBRICANTE USADO Y AGUA - A3020.4",
     "attributes": {
       "codigo_respel": "A3020.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -224,7 +236,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLA DE ACEITE LUBRICANTE USADO Y AGUA - Y8.4",
     "attributes": {
       "codigo_respel": "Y8.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -232,7 +245,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS Y AGUAS CONTAMINADAS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -240,7 +254,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS IMPREGNADOS DE ACEITE USADO - Y8.3",
     "attributes": {
       "codigo_respel": "Y8.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -248,7 +263,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE HIDROCARURO Y AGUA - Y9.4",
     "attributes": {
       "codigo_respel": "Y9.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -256,7 +272,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS ACEITE NO APTO PARA USO INICIAL - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -264,7 +281,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDOR CONTAMINADO CON ACEITE USADO - Y8.6",
     "attributes": {
       "codigo_respel": "Y8.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -272,7 +290,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGUAS HIDROCARBURADAS - KG - A4060.4",
     "attributes": {
       "codigo_respel": "A4060.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -280,7 +299,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGUAS HIDROCARBURADAS - Y9.4",
     "attributes": {
       "codigo_respel": "Y9.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -288,7 +308,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGUAS DE FORMACION - Y9.4",
     "attributes": {
       "codigo_respel": "Y9.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -296,7 +317,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITES USADOS - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -304,7 +326,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITES AMONIACALES - A4090",
     "attributes": {
       "codigo_respel": "A4090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -312,7 +335,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITES AMONIACALES - Y35",
     "attributes": {
       "codigo_respel": "Y35",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -320,7 +344,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITE MINERAL USADO - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -328,7 +353,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITE LUBRICANTE USADO - A3020.1",
     "attributes": {
       "codigo_respel": "A3020.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -336,7 +362,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITE LUBRICANTE USADO - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -344,7 +371,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITE LUBRICANTE SINTÉTICO USADO - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -352,7 +380,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITE LUBRICANTE MINERAL USADO - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -360,7 +389,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITE LUBRICANTE CONTAMINADO - Y8.7",
     "attributes": {
       "codigo_respel": "Y8.7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -368,7 +398,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TRANSFORMADORES - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -376,7 +407,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RAEE - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -384,7 +416,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "P V C",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -392,7 +424,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLIMEROS, PLASTICOS, PET, PP, ETC",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -400,7 +432,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLEGADIZA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -408,7 +440,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PILAS Y ACUMULADORES - A1170",
     "attributes": {
       "codigo_respel": "A1170",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -416,7 +449,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PILAS Y ACUMULADORES - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -424,7 +458,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PILAS Y ACUMULADORES - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -432,7 +467,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PAPEL",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -440,7 +475,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "NEUMATICOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -448,7 +483,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODO PTAR MEXICHEM",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -456,7 +491,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LLANTAS USADAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -464,7 +499,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LLANTAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -472,7 +507,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "HIERRO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -480,7 +515,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FOTOCELDA - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -488,7 +524,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EQUIPOS ELECTROMÉDICOS - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -496,7 +533,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EQUIPOS DE TELECOMUNICACIONES - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -504,7 +542,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EQUIPO ELECTRICO PARA  VEHÍCULOS - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -512,7 +551,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE TONER - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -520,7 +560,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COMPUTADORES Y TRATAMIENTO DATOS - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -528,7 +569,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COMPONENTES ELECTRÓNICOS - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -536,7 +578,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CIRCUITOS ELECTRÓNICOS - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -544,7 +587,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CHATARRA NO FERROSA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -552,7 +595,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CHATARRA FERROSA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -560,7 +603,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CHATARRA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -568,7 +611,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CAUCHO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -576,7 +619,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CARTON",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -584,7 +627,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ARENA DE SANDBLASTING, APROVECHAMIENTO COBERTURA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -592,7 +635,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ARCHIVO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -600,7 +643,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ANTENAS PARA TELECOMUNICACIONES - A1180",
     "attributes": {
       "codigo_respel": "A1180",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -608,7 +652,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ALUMINIO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -616,7 +660,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACUMULADORES PLOMO ÁCIDO - A1160",
     "attributes": {
       "codigo_respel": "A1160",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -624,7 +669,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACUMULADORES DE PLOMO / BATERÍAS - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -632,7 +678,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACERO INOXIDABLE",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -640,7 +686,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "VIDRIO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -648,7 +694,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "UREA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -656,7 +702,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TUBOS PVC",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -664,7 +710,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TORTA NICA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -672,7 +718,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TEXTILES",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -680,7 +726,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SILICA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -688,7 +734,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SALDOS DE DISCO DE CORTE",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -696,7 +742,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RETAL DE LIJA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -704,7 +750,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESINA UREICA LÍQUIDA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -712,7 +758,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESINA UREICA GELADA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -720,7 +766,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESINA MELANIMICA LÍQUIDA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -728,7 +774,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESINA MELANIMICA GELADA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -736,7 +782,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS Y MATERIALES EN PVC",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -744,7 +790,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS NO PELIGROSOS SOLIDOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -752,7 +798,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS NO PELIGROSOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -760,7 +806,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS NO APROVECHABLES",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -768,7 +814,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ESPECIALES NO PELIGROSOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -776,7 +822,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ESPECIALES DE BARRIDOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -784,7 +830,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ESPECIALES",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -792,7 +838,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE TRAMPA DE GRASA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -800,7 +846,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE PROCESO ESTERILIZACION",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -808,7 +854,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE PODA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -816,7 +862,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE PLÁSTICO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -824,7 +870,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE PAPEL",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -832,7 +878,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE CEMENTOS Y ESCOMBRO PLANTA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -840,7 +886,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE CEMENTOS Y ESCOMBRO MUELLE",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -848,7 +894,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE BINES",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -856,7 +902,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTO TERMINADO NO CONFORME NO PELIGROSO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -864,7 +910,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTO NO PELIGROSO PROTECCION DE MARCA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -872,7 +918,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLVO PARTICULAS  MATERIALES NO FERREOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -880,7 +926,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLVO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -888,7 +934,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLVILLO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -896,7 +942,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PIMIENTO ROJO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -904,7 +950,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PICADILLO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -912,7 +958,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PARTE DE MOTOR",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -920,7 +966,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "METAL Y LATAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -928,7 +974,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEMBRANAS PLASTICAS Y GEOTEXTILES",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -936,7 +982,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAS PRIMAS VENCIDAS NO PELIGROSAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -944,7 +990,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAL PUBLICITARIO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -952,7 +998,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MANGUERAS NO CONTAMINADAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -960,7 +1006,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MADERA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -968,7 +1014,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS DE CONCRETOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -976,7 +1022,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODO BASE AGUA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -984,7 +1030,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÁMINAS PLÁSTICAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -992,7 +1038,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ICOPOR",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1000,7 +1046,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "IBC PLASTICO NO CONTAMINADO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1008,7 +1054,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "HILOS DE ACERO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1016,7 +1062,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "GRANALLA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1024,7 +1070,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS PAPEL CONTAMINADOS CON POLVO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1032,7 +1078,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS DE AIRE NO CONTAMINADOS CON ACEITE",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1040,7 +1086,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FIBRA DE VIDRIO E",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1048,7 +1094,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESTIBAS NO CONTAMINADAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1056,7 +1102,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPUMAS NO PELIGROSAS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1064,7 +1110,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPUMA DE POLIURETANO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1072,7 +1118,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESCORIA DE FUNDICION NO PELIGROSO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1080,7 +1126,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DRYWALL",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1088,7 +1134,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DOTACIONES Y/O EPIS NO PELIGROSOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1096,7 +1142,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DOTACIÓNES Y EPPIS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1104,7 +1150,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CORTOPUNZANTE DESACTIVADO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1112,7 +1158,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COLILLAS DE SOLDADURA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1120,7 +1166,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CLORURO DE COLINA 60% ST - SC25",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1128,7 +1174,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CBWAX SENTRY PEG-1450 FLAKE PT - SC22.68",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1136,7 +1182,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CARBÓN (NO PELIGROSO)",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1144,7 +1190,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CARACOLEJO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1152,7 +1198,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BIOSANITARIO DESACTIVADO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1160,7 +1206,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BEBIDA MONSTER ULTRA VIOLET CO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1168,7 +1214,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BEBIDA MONSTER JUICE PIPELINE PUNCH CO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1176,7 +1222,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BARREDURA PRODUCTO NO PELIGROSO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1184,7 +1230,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ALIMENTOS NO APTOS PARA CONSUMO HUMANO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1192,7 +1238,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS PRODUCCIÓN FÁRMACOS - Y2",
     "attributes": {
       "codigo_respel": "Y2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1200,7 +1247,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLCIONES PRODUCCIÓN FARMACÉUTICOS - Y2",
     "attributes": {
       "codigo_respel": "Y2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1208,7 +1256,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS FITOFARMACEUTICOS - A4030.3",
     "attributes": {
       "codigo_respel": "A4030.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1216,7 +1265,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE BOTIQUÍN - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1224,7 +1274,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RECIPIENTE CONTAMINADO-FITOFARMACEUTICO - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1232,7 +1283,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "REACTIVO CON SUSTANCIAS INFECCIOSAS(I) - Y1.1",
     "attributes": {
       "codigo_respel": "Y1.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1240,7 +1292,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTOS FITOFARMACÉUTICOS SÓLIDOS - Y4.1",
     "attributes": {
       "codigo_respel": "Y4.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1248,7 +1301,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTOS FITOFARMACÉUTICOS SÓLIDOS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1256,7 +1310,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS RESIDUOS DE FITOFARMACÉUTICOS - A4030.6",
     "attributes": {
       "codigo_respel": "A4030.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1264,7 +1319,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEDICAMENTOS Y FÁRMACOS SÓLIDOS - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1272,7 +1328,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEDICAMENTOS Y FÁRMACOS LÍQUIDOS - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1280,7 +1337,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEDICAMENTOS VENCIDOS - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1288,7 +1346,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS  PRODUCCIÓN FÁRMACOS - Y2",
     "attributes": {
       "codigo_respel": "Y2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1296,7 +1355,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE USO DE FÁRMACEUTICOS - A4010",
     "attributes": {
       "codigo_respel": "A4010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1304,7 +1364,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "INSTRUMENTACIÓN DE ATENCIÓN EN SALUD(I) - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1312,7 +1373,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FARMACOS VARIOS PRODUC TERMIN Y3 INC - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1320,7 +1382,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES Y EMPAQUES FARMACEUTICOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1328,7 +1391,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTO IMPREGNADO CON FITOFARMACÉUTICO - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1336,7 +1400,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DISPOSITIVOS MÉDICOS O PROTÉSIS (I) - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1344,7 +1409,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS MICROBIOLÓGICOS(I) - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1352,7 +1418,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS ANATOMOPATOLÓGICOS - A4020.1",
     "attributes": {
       "codigo_respel": "A4020.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1360,7 +1427,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE PRODUCTOS  FARMACEUTICOS - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1368,7 +1436,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE MEDICAMENTOS - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1376,7 +1445,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE ANIMALES - Y1.4",
     "attributes": {
       "codigo_respel": "Y1.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1384,7 +1454,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE ANIMALES - A4020.4",
     "attributes": {
       "codigo_respel": "A4020.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1392,7 +1463,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CORTOPUNZANTES NO BIOLOGICO(I)",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1400,7 +1471,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS ANATOMOPATOLÓGICOS - Y1.1",
     "attributes": {
       "codigo_respel": "Y1.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1408,7 +1480,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CORTOPUNZANTES(I) - Y1.3",
     "attributes": {
       "codigo_respel": "Y1.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1416,7 +1489,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BIOSANITARIO(I) - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1424,7 +1498,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ANATOMOPATOLÓGICO - Y1.1",
     "attributes": {
       "codigo_respel": "Y1.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1432,7 +1507,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGARES Y MEDIOS DE CULTIVO BIOLÓGICOS - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1440,7 +1516,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "REACTIVO CON SUSTANCIAS INFECCIOSAS - Y1.1",
     "attributes": {
       "codigo_respel": "Y1.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1448,7 +1525,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "INSTRUMENTACIÓN DE ATENCIÓN EN SALUD - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1456,7 +1534,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DISPOSITIVOS MÉDICOS O PROTÉSIS  - Y3",
     "attributes": {
       "codigo_respel": "Y3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1464,7 +1543,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS MICROBIOLÓGICOS - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1472,7 +1552,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CORTOPUNZANTES NO BIOLOGICO",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1480,7 +1560,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CORTOPUNZANTES - Y1.3",
     "attributes": {
       "codigo_respel": "Y1.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1488,7 +1569,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COLCHÓN RIESGO BIOLOGICO - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1496,7 +1578,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BIOSANITARIO - Y1.2",
     "attributes": {
       "codigo_respel": "Y1.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1504,7 +1587,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGUAS RESIDUALES DOMESTICAS ARD",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1512,7 +1595,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLUCIONES BÁSICAS - Y35",
     "attributes": {
       "codigo_respel": "Y35",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1520,7 +1604,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLUCIONES BÁSICAS - A4090",
     "attributes": {
       "codigo_respel": "A4090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1528,7 +1613,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLUCIONES ACIDAS DE COBRE DISUELTO - A1130",
     "attributes": {
       "codigo_respel": "A1130",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1536,7 +1622,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SALMUERA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -1544,7 +1630,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS LÍQUIDOS NUEVOS INVESTIGACIÓN - A4150",
     "attributes": {
       "codigo_respel": "A4150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1552,7 +1639,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS LÍQUIDOS NUEVOS DE ENSEÑANZA - A4150",
     "attributes": {
       "codigo_respel": "A4150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1560,7 +1648,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS LÍQUIDOS NO ESPECIFICADOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1568,7 +1657,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS LÍQUIDOS-FINES FOTOGRÁFICOS - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1576,7 +1666,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS LÍQUIDOS CADUCADOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1584,7 +1675,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTOS FITOFARMACÉUTICOS LÍQUIDOS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1592,7 +1684,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLAS LÍQUIDAS DE QUÍMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1600,7 +1693,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLA DE AGUA E HIDROCARBURO - Y9.4",
     "attributes": {
       "codigo_respel": "Y9.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1608,7 +1702,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS-TRATAMIENTO SUPERFICIE METÁLICA - Y17",
     "attributes": {
       "codigo_respel": "Y17",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1616,7 +1711,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS TÉRMICOS ORGÁNICOS CON METALES - A3040",
     "attributes": {
       "codigo_respel": "A3040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1624,7 +1720,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS TÉRMICOS CON COMPONTE ORGÁNICO - A3040",
     "attributes": {
       "codigo_respel": "A3040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1632,7 +1729,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS QUÍMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1640,7 +1738,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS QUE CONTENGAN FENOLES - A3070",
     "attributes": {
       "codigo_respel": "A3070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1648,7 +1747,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS QUE CONTENGAN FENOLES - Y39",
     "attributes": {
       "codigo_respel": "Y39",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1656,7 +1756,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS PRODUCCIÓN-MATERIAL FOTOGRAFIA - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1664,7 +1765,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE PRODUCCIÓN O USO DE TINTAS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1672,7 +1774,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE PRODUCCIÓN O USO DE TINTAS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1680,7 +1783,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE PRODUCCIÓN O USO DE PINTURAS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1688,7 +1792,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE PRODUCCIÓN O USO DE PINTURAS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1696,7 +1801,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE PRODUCCIÓN O USO DE LACAS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1704,7 +1810,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE PRODUCCIÓN O USO DE LACAS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1712,7 +1819,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE PRODUCCIÓN DE FÁRMACOS - A4010",
     "attributes": {
       "codigo_respel": "A4010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1720,7 +1828,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DEL CONTROL CONTAMINACIÓN AIRE - A4100",
     "attributes": {
       "codigo_respel": "A4100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1728,7 +1837,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS DE DESECHO DEL DECAPAJE METALES - A1060",
     "attributes": {
       "codigo_respel": "A1060",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1736,7 +1846,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS CONTAMINADOS CON SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1744,7 +1855,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS CONTAMINADOS CON PERÓXIDOS - A4120",
     "attributes": {
       "codigo_respel": "A4120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1752,7 +1864,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS CON METALES CARBONILOS  - A1040",
     "attributes": {
       "codigo_respel": "A1040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1760,7 +1873,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDOS CON METALES CARBONILOS - Y19",
     "attributes": {
       "codigo_respel": "Y19",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1768,7 +1882,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDO ELIMINACIÓN-DESECHO INDUSTRIAL - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1776,7 +1891,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDO DE FRENOS - A3020.1",
     "attributes": {
       "codigo_respel": "A3020.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1784,7 +1900,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LÍQUIDO CONTROL CONTAMINACIÓN INDUSTRIAL - A4100",
     "attributes": {
       "codigo_respel": "A4100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1792,7 +1909,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN TELURIO - Y28",
     "attributes": {
       "codigo_respel": "Y28",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1800,7 +1918,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN TELURIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1808,7 +1927,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN TALIO - Y30",
     "attributes": {
       "codigo_respel": "Y30",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1816,7 +1936,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN TALIO - A1030",
     "attributes": {
       "codigo_respel": "A1030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1824,7 +1945,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN SELENIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1832,7 +1954,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN SELENIO - Y25",
     "attributes": {
       "codigo_respel": "Y25",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1840,7 +1963,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN PLOMO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1848,7 +1972,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN MERCURIO - A1030",
     "attributes": {
       "codigo_respel": "A1030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1856,7 +1981,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN ARSÉNICO - Y24",
     "attributes": {
       "codigo_respel": "Y24",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1864,7 +1990,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTIENEN ARSÉNICO - A1030",
     "attributes": {
       "codigo_respel": "A1030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1872,7 +1999,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTENGAN BERILIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1880,7 +2008,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS QUE CONTENGAN BERILIO - Y20",
     "attributes": {
       "codigo_respel": "Y20",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1888,7 +2017,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS INORGÁNICOS DE FLUOR - Y32",
     "attributes": {
       "codigo_respel": "Y32",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1896,7 +2026,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DICLOROETANO - A3170",
     "attributes": {
       "codigo_respel": "A3170",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1904,7 +2035,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE REVELADOR - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1912,7 +2044,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE PERÓXIDOS - A4120",
     "attributes": {
       "codigo_respel": "A4120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1920,7 +2053,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE FIJADOR - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1928,7 +2062,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE FENOLES - Y39",
     "attributes": {
       "codigo_respel": "Y39",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1936,7 +2071,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE FENOLES - A3070",
     "attributes": {
       "codigo_respel": "A3070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1944,7 +2080,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE CROMO HEXAVALENTE - Y21",
     "attributes": {
       "codigo_respel": "Y21",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1952,7 +2089,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE CROMO HEXAVALENTE - A1040",
     "attributes": {
       "codigo_respel": "A1040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1960,7 +2098,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE CLORURO DE VINILO - A3170",
     "attributes": {
       "codigo_respel": "A3170",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1968,7 +2107,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE CLORURO DE ALILO - A3170",
     "attributes": {
       "codigo_respel": "A3170",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1976,7 +2116,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE CATALIZADORES - A2030",
     "attributes": {
       "codigo_respel": "A2030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1984,7 +2125,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS DE ÁCIDOS - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -1992,7 +2134,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS CONTAMINADOS CON  PCT - A3180.5",
     "attributes": {
       "codigo_respel": "A3180.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2000,7 +2143,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS CONTAMINADOS CON  PCT - Y10.5",
     "attributes": {
       "codigo_respel": "Y10.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2008,7 +2152,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS CONTAMINADOS CON  PBB - Y10.5",
     "attributes": {
       "codigo_respel": "Y10.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2016,7 +2161,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS CON COMPUESTOS DE ZINC - Y23",
     "attributes": {
       "codigo_respel": "Y23",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2024,7 +2170,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDOS ACTIVIDAD FOTOGRAFIA - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2032,7 +2179,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDO QUE CONTIENEN ANTIMONIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2040,7 +2188,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LÍQUIDO QUE CONTIENEN ANTIMONIO - Y27",
     "attributes": {
       "codigo_respel": "Y27",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2048,7 +2197,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE SOLUCIONES BÁSICAS - Y35",
     "attributes": {
       "codigo_respel": "Y35",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2056,7 +2206,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO LÍQUIDO DE RESINA,LATEX,ADHESIVO - A3050",
     "attributes": {
       "codigo_respel": "A3050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2064,7 +2215,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO LÍQUIDO DE RESINA,LATEX,ADHESIVO - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2072,7 +2224,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO LÍQUIDO CON COMPUESTO DE COBRE - Y22",
     "attributes": {
       "codigo_respel": "Y22",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2080,7 +2233,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COMPUESTOS LÍQUIDOS ORGÁNICOS DE FÓSFORO - Y37",
     "attributes": {
       "codigo_respel": "Y37",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2088,7 +2242,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COMPUESTOS LÍQUIDOS ORGÁNICOS DE FÓSFORO - A3130",
     "attributes": {
       "codigo_respel": "A3130",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2096,7 +2251,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CIAUROS ORGÁNICOS LÍQUIDOS - Y38",
     "attributes": {
       "codigo_respel": "Y38",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2104,7 +2260,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CIAUROS INORGÁNICOS LÍQUIDOS - Y33",
     "attributes": {
       "codigo_respel": "Y33",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2112,7 +2269,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ALQUITRANADOS  LÍQUIDOS TTO PRIROLITICO - Y11",
     "attributes": {
       "codigo_respel": "Y11",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2120,47 +2278,53 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGUAS DE FORMACIÓN - Y9.4",
     "attributes": {
       "codigo_respel": "Y9.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_2_2",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 2.2",
+    "description": "2.2 Los que por su estado no pueden ser aprovechados",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "2.2 Los que por su estado no pueden ser aprovechados"
+      "ordinario": false
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_1_4",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 1.4",
+    "description": "1.4 No pétreos: vidrio, metales como acero, hierro, cobre, aluminio, con o sin recubrimiento de zinc o estaño, plásticos tales como: PVC, polietileno, policarbonato, acrílico, espumas de poliestireno y de poliuretano, gomas y cauchos, madera y compuestos de madera, cartón-yeso (drywall), entre otros.",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "1.4 No pétreos: vidrio, metales como acero, hierro, cobre, aluminio, con o sin recubrimiento de zinc o estaño, plásticos tales como: PVC, polietileno, policarbonato, acrílico, espumas de poliestireno y de poliuretano, gomas y cauchos, madera y compuestos de madera, cartón-yeso (drywall), entre otros."
+      "ordinario": false
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_1_3",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 1.3",
+    "description": "1.3 Pétreos: hormigón, arenas, gravas, gravillas, cantos, pétreos asfalticos, trozos de ladrillos y bloques, cerámicas, sobrantes de mezcla de cementos y concretos hidráulicos, entre otros.",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "1.3 Pétreos: hormigón, arenas, gravas, gravillas, cantos, pétreos asfalticos, trozos de ladrillos y bloques, cerámicas, sobrantes de mezcla de cementos y concretos hidráulicos, entre otros."
+      "ordinario": false
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_1_2",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 1.2",
+    "description": "1.2 Productos de cimentaciones y pilotajes: arcillas, bentonitas y demás.",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "1.2 Productos de cimentaciones y pilotajes: arcillas, bentonitas y demás."
+      "ordinario": false
     }
   },
   {
     "code": "RESIDUOS_DE_CONSTRUCCION_Y_DEMOLICION_1_1",
     "name": "RESIDUOS DE CONSTRUCCIÓN Y DEMOLICIÓN 1.1",
+    "description": "1.1 Productos de excavación y sobrantes de la adecuación del terreno: coberturas vegetales, tierras, limos y materiales pétreos productos de la excavación, entre otros.",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": "1.1 Productos de excavación y sobrantes de la adecuación del terreno: coberturas vegetales, tierras, limos y materiales pétreos productos de la excavación, entre otros."
+      "ordinario": false
     }
   },
   {
@@ -2168,7 +2332,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "XILOL - Y42",
     "attributes": {
       "codigo_respel": "Y42",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2176,7 +2341,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "XILENO - Y42",
     "attributes": {
       "codigo_respel": "Y42",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2184,7 +2350,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "WYPES CONTAMINADOS CON SODA CAUSTICA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2192,7 +2359,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "WYPES CONTAMINADOS CON LESS 28% - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2200,7 +2368,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "WYPES CONTAMINADOS CON ESSENTIAL 28% - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2208,7 +2377,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "WAIPES Y GUANTES CONTAMINADOS CON MATERIAL LECITINA DE SOYA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2216,7 +2386,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "WAIPES Y GUANTES CONTAMINADOS CON MATERIAL ESSENTIAL  - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2224,7 +2395,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "WAIPES SUCIOS CON DIPROPILENGLICOL - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2232,7 +2404,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "VIDRIO FRACTURADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2240,7 +2413,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "VIDRIO DE TUBOS DE RAYOS CATÓDICOS - A2010",
     "attributes": {
       "codigo_respel": "A2010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2248,7 +2422,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "VIDRIO CONTAMINADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2256,7 +2431,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "VIDRIO CONTAMINADO - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2264,7 +2440,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "VERSENE NA2 CRYSTALS - SC25 - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2272,7 +2449,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "UREA AUTOMOTRIZ",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -2280,7 +2457,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TONER Y CARTUCHOS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2288,7 +2466,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TONER Y CARTUCHOS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2296,7 +2475,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TONER / CARTUCHOS IMPRESORAS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2304,7 +2484,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TINTAS DE IMPRESORAS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2312,7 +2493,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TIETANOLAMINA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2320,7 +2502,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TIERRA IMPREGNADA DE ACEITE USADO - Y8.3",
     "attributes": {
       "codigo_respel": "Y8.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2328,7 +2511,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TIERRA IMPREGNADA DE ACEITE LUBRIC USADO - A3020.3",
     "attributes": {
       "codigo_respel": "A3020.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2336,7 +2520,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TERGISTOL - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2344,7 +2529,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TEJAS DE ASBESTO - Y36",
     "attributes": {
       "codigo_respel": "Y36",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2352,7 +2538,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "TARROS DE PINTURA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2360,7 +2547,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SUSTANCIA QUÍMICA FUERA DE ESPECIFICACIONES - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2368,7 +2556,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SUSTANCIA QUÍMICA EN ESTADO SÓLIDO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2376,7 +2565,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SUELO CON HIDROCARBUROS - Y9.3",
     "attributes": {
       "codigo_respel": "Y9.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2384,7 +2574,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLVENTES - ALCOHOLES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2392,7 +2583,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLUCIONES BÁSICAS - A4150",
     "attributes": {
       "codigo_respel": "A4150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2400,7 +2592,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLUCIONES ÁCIDAS - A4090",
     "attributes": {
       "codigo_respel": "A4090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2408,7 +2601,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLUCIONES ÁCIDAS - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2416,7 +2610,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS-TRATAMIENTO SUPERFICIE PLÁSTICA - Y17",
     "attributes": {
       "codigo_respel": "Y17",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2424,7 +2619,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS PRODUCCIÓN-MATERIAL FOTOGRAFIA - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2432,7 +2628,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS IMPREGNADOS CON HIDROCARBUROS - Y9.3",
     "attributes": {
       "codigo_respel": "Y9.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2440,7 +2637,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS IMPREGNADOS CON HIDROCARBUROS - A4060.3",
     "attributes": {
       "codigo_respel": "A4060.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2448,7 +2646,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE USO DE FÁRMACEUTICOS - A4010",
     "attributes": {
       "codigo_respel": "A4010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2456,7 +2655,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE RECUPERACIÓN DE DISOLVENTES - A3160",
     "attributes": {
       "codigo_respel": "A3160",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2464,7 +2664,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE PRODUCCIÓN O USO DE TINTAS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2472,7 +2673,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE PRODUCCIÓN O USO DE TINTAS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2480,7 +2682,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE PRODUCCIÓN O USO DE PINTURAS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2488,7 +2691,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE PRODUCCIÓN O USO DE PINTURAS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2496,7 +2700,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE PRODUCCIÓN O USO DE LACAS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2504,7 +2709,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE PRODUCCIÓN O USO DE LACAS - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2512,7 +2718,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE PRODUCCIÓN DE FÁRMACOS - A4010",
     "attributes": {
       "codigo_respel": "A4010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2520,7 +2727,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS DE DESTILACIÓN DE DISOLVENTES - A3160",
     "attributes": {
       "codigo_respel": "A3160",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2528,7 +2736,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTROL CONTAMINACIÓN INDUSTRIAL - A4100",
     "attributes": {
       "codigo_respel": "A4100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2536,7 +2745,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTROL CONTAMINACIÓN DEL AIRE - A4100",
     "attributes": {
       "codigo_respel": "A4100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2544,7 +2754,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLIDOS CONT. CON HC Y/O DERIVADOS   - Y9.3",
     "attributes": {
       "codigo_respel": "Y9.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2552,7 +2763,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON TINTES/LACAS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2560,7 +2772,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLIDOS CONTAMINADOS CON SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2568,7 +2781,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLIDOS CONTAMINADOS CON SOLVENTE - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2576,7 +2790,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON RESINAS Y OTROS - A3050",
     "attributes": {
       "codigo_respel": "A3050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2584,7 +2799,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON RESINAS Y OTROS - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2592,7 +2808,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLIDOS CONTAMINADOS CON QUIMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2600,7 +2817,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON PINTURA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2608,7 +2826,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON PERÓXIDOS - A4120",
     "attributes": {
       "codigo_respel": "A4120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2616,7 +2835,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON MERCURIO - Y29.3",
     "attributes": {
       "codigo_respel": "Y29.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2624,7 +2844,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLIDOS CONTAMINADOS CON HC   - Y9.3",
     "attributes": {
       "codigo_respel": "Y9.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2632,7 +2853,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON CARBÓN ACTIVADO - A4160",
     "attributes": {
       "codigo_respel": "A4160",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2640,7 +2862,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON ÁCIDO - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2648,7 +2871,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON ACEITE USADO - Y8.2",
     "attributes": {
       "codigo_respel": "Y8.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2656,7 +2880,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADOS CON ACEITE - Y8.2",
     "attributes": {
       "codigo_respel": "Y8.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2664,7 +2889,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SOLIDOS CONTAMINADOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2672,7 +2898,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CONTAMINADO CON  SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2680,7 +2907,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CON METALES CARBONILOS  - A1040",
     "attributes": {
       "codigo_respel": "A1040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2688,7 +2916,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDOS CON METALES CARBONILOS - Y19",
     "attributes": {
       "codigo_respel": "Y19",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2696,7 +2925,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDO METALICO CONTAMINADO CON PINTURA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2704,7 +2934,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDO ELIMINACIÓN DESECHOS INDUSTRIALES - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2712,7 +2943,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDO ELIMINACIÓN DE DESECHO INDUSTRIAL - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2720,7 +2952,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDO CONTAMINADO CON DESECHOS PINTURA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2728,7 +2961,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SÓLIDA CONTAMINADA CON PERÓXIDO - A4120",
     "attributes": {
       "codigo_respel": "A4120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2736,7 +2970,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SERVILLETAS CONTAMINADAS - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2744,7 +2979,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEMISÓLIDOS IMPREGNADOS CON HIDROCARBURO - A4060.3",
     "attributes": {
       "codigo_respel": "A4060.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2752,7 +2988,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEMISÓLIDOS IMPREGNADOS CON HIDROCARBURO - Y9.3",
     "attributes": {
       "codigo_respel": "Y9.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2760,7 +2997,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS FITOFARMACEUTICOS - Y4.3",
     "attributes": {
       "codigo_respel": "Y4.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2768,7 +3006,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS DE ACEITE USADO - A3020.3",
     "attributes": {
       "codigo_respel": "A3020.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2776,7 +3015,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS CON PLAGUICIDAS - Y4.3",
     "attributes": {
       "codigo_respel": "Y4.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2784,7 +3024,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS CON PLAGUICIDAS - A4030.3",
     "attributes": {
       "codigo_respel": "A4030.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2792,7 +3033,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS CON BIOCIDAS - A4030.3",
     "attributes": {
       "codigo_respel": "A4030.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2800,7 +3042,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS CON BIOCIDAS - Y4.3",
     "attributes": {
       "codigo_respel": "Y4.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2808,7 +3051,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SEDIMENTOS IMPREGNADOS CON ACEITE USADO - Y8.3",
     "attributes": {
       "codigo_respel": "Y8.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2816,7 +3060,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SALES Y RESIDUOS DE EVAPORACION - A4150",
     "attributes": {
       "codigo_respel": "A4150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2824,7 +3069,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SALES INORGÁNICAS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2832,7 +3078,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SACOS CONTAMINADOS CON VERDE MALAQUITA - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2840,7 +3087,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "SACOS CONTAMINADOS - a4140",
     "attributes": {
       "codigo_respel": "a4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2848,7 +3096,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RUBITHERM LP 18472 - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2856,7 +3105,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESINAS DE PURIFICACION - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2864,7 +3114,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESINA FENÓLICA LÍQUIDA - Y39",
     "attributes": {
       "codigo_respel": "Y39",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2872,7 +3123,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESINA FENÓLICA GELADA - Y39",
     "attributes": {
       "codigo_respel": "Y39",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2880,7 +3132,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ESTEARINA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2888,7 +3141,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ELIMINACIÓN DESECHO INDUSTRIAL - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2896,7 +3150,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE TRAMPA DE GRASA (RESPEL) - Y8.4",
     "attributes": {
       "codigo_respel": "Y8.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2904,7 +3159,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE SOLVENTE - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2912,7 +3168,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE PVC - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2920,7 +3177,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DEPURACIÓN GASES FUNDICIÓN CU - A1100",
     "attributes": {
       "codigo_respel": "A1100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2928,7 +3186,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE NIQUEL  - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2936,7 +3195,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE LIXIVIACIÓN TRATAMIENTO ZINC - A1070",
     "attributes": {
       "codigo_respel": "A1070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2944,7 +3204,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE LABORATORIO - Y14",
     "attributes": {
       "codigo_respel": "Y14",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2952,7 +3213,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE HIERRO - Y14",
     "attributes": {
       "codigo_respel": "Y14",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2960,7 +3222,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE ENCAPSULAMIENTO - Y22",
     "attributes": {
       "codigo_respel": "Y22",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2968,7 +3231,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE ENCAPSULAMIENTO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2976,7 +3240,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE CIANUROS DE TERMOMETALURGIA - Y7",
     "attributes": {
       "codigo_respel": "Y7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2984,7 +3249,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS  DE CIANUROS DE FUNDICIÓN - Y7",
     "attributes": {
       "codigo_respel": "Y7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -2992,7 +3258,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE CEMENTO - Y36",
     "attributes": {
       "codigo_respel": "Y36",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3000,7 +3267,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE CEMENTO - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3008,7 +3276,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE BARREDURA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3016,7 +3285,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE AMINAS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3024,7 +3294,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS CONTAMINADOS CON SIKA - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3032,7 +3303,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS CONTAMINADOS CON PIRETROIDE  - A4030",
     "attributes": {
       "codigo_respel": "A4030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3040,7 +3312,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS CONTAMINADOS CON MONOCLOROACETATO (EMPAQUES) - A4040",
     "attributes": {
       "codigo_respel": "A4040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3048,7 +3321,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS CONTAMINADOS CON MALAQUITA - A4030",
     "attributes": {
       "codigo_respel": "A4030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3056,7 +3330,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS CON PLATA Y NITRATO DE PLATA - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3064,7 +3339,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUO DE CIANUROS TRATAMIENTO TÉRMICO - Y7",
     "attributes": {
       "codigo_respel": "Y7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3072,7 +3348,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "REFRIGERANTE - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3080,7 +3357,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RECIPIENTES CONTAMINADOS CON QUÍMICOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3088,7 +3366,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RECIPIENTES CONTAMINADOS CON ACEITE  - Y8.6",
     "attributes": {
       "codigo_respel": "Y8.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3096,7 +3375,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RECIPIENTE CONTAMINADO-FITOFARMACEUTICO - Y4.5",
     "attributes": {
       "codigo_respel": "Y4.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3104,7 +3384,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RECIPIENTE CONTAMINADO CON  PLAGUICIDAS - Y4.5",
     "attributes": {
       "codigo_respel": "Y4.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3112,7 +3393,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RECIPIENTE CONTAMINADO CON  PLAGUICIDAS - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3120,7 +3402,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "REACTIVOS QUÍMICOS DE INVESTIGACIÓN - A4150",
     "attributes": {
       "codigo_respel": "A4150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3128,7 +3411,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "REACTIVOS QUÍMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3136,7 +3420,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "REACTIVOS  ALCALINOS DE LABORATORIO - Y35",
     "attributes": {
       "codigo_respel": "Y35",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3144,7 +3429,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RAEDURAS DE CUERO CON CROMO - A3100",
     "attributes": {
       "codigo_respel": "A3100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3152,7 +3438,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RAEDURAS DE CUERO CON BIOCIDAS - A3100",
     "attributes": {
       "codigo_respel": "A3100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3160,7 +3447,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍM SÓLIDOS SIN IDENTIFICAR-INVESTIGACI - Y14",
     "attributes": {
       "codigo_respel": "Y14",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3168,7 +3456,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUIMISOL USADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3176,7 +3465,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS SÓLIDOS NUEVOS-INVESTIGACIÓN - Y14",
     "attributes": {
       "codigo_respel": "Y14",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3184,7 +3474,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS SÓLIDOS NUEVOS DE INVESTIGACIÓN - A4150",
     "attributes": {
       "codigo_respel": "A4150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3192,7 +3483,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS SÓLIDOS NUEVOS DE ENSEÑANZA - A4150",
     "attributes": {
       "codigo_respel": "A4150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3200,7 +3492,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS SÓLIDOS NO ESPECIFICADOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3208,7 +3501,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS SÓLIDOS-FINES FOTOGRÁFICOS - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3216,7 +3510,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS SÓLIDOS CADUCADOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3224,7 +3519,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS LÍQUIDOS CADUCADOS S - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3232,7 +3528,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS LÍQUIDOS CADUCADOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3240,7 +3537,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "QUÍMICOS FUERA DE ESPECIFICACIONES - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3248,7 +3546,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PROPILENGLICOL - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3256,7 +3555,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTOS QUÍMICOS PRESERVACIÓN MADERA - Y5",
     "attributes": {
       "codigo_respel": "Y5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3264,7 +3564,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTOS QUÍMICOS PRESERVACIÓN MADERA - A4040",
     "attributes": {
       "codigo_respel": "A4040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3272,7 +3573,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTOS QUÍMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3280,7 +3582,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PRODUCTOS FITOFARMACÉUTICOS LÍQUIDOS - Y4.1",
     "attributes": {
       "codigo_respel": "Y4.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3288,7 +3591,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PROBLEND ST 70 - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3296,7 +3600,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLYSTAB ZC 601 - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3304,7 +3609,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLVOS DEPURACIÓN GASES FUNDICIÓN COBRE - A1100",
     "attributes": {
       "codigo_respel": "A1100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3312,7 +3618,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLVO DE BARRIDO - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3320,7 +3627,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLVO DE ASBESTO - Y36",
     "attributes": {
       "codigo_respel": "Y36",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3328,7 +3636,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLVO DE AMIANTO /ASBESTO - A2050",
     "attributes": {
       "codigo_respel": "A2050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3336,7 +3645,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "POLIURETANO CONTAM CON CLORU METIL Y43 - Y43",
     "attributes": {
       "codigo_respel": "Y43",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3344,7 +3654,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLÁSTICO CONTAMINADO CON PINTURA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3352,7 +3663,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLASTICO CONTAMINADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3360,7 +3672,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLAGUICIDAS OBSOLETOS ORGANOFOSFORADOS - Y4.1",
     "attributes": {
       "codigo_respel": "Y4.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3368,7 +3681,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLAGUICIDAS OBSOLETOS ORGANOFOSFORADOS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3376,7 +3690,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLAGUICIDAS OBSOLETOS ORGANOCLORADOS - Y4.1",
     "attributes": {
       "codigo_respel": "Y4.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3384,7 +3699,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PLAGUICIDAS OBSOLETOS ORGANOCLORADOS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3392,7 +3708,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PIPETAS REFRIGERANTES - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3400,7 +3717,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PELÍCULA CONTAMINADA CON ETILENGLICOL Y FORMAMIDA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3408,7 +3726,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PASTILLAS TERMOEVAPORABLES NO RECUPERABLES  - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3416,7 +3735,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PASTILLAS KATORI - VENCIDAS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3424,7 +3744,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PASTA DE KATORI ESPIRAL NO CONFORME (HONGO) - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3432,7 +3753,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PAPEL METALIZADO  - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3440,7 +3762,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PAPEL INSECTICIDA NO CONFORME - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3448,7 +3771,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PAPEL CONTAMINADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3456,7 +3780,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "PAPEL/CARTÓN CONTAMINADO CON PINTURA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3464,7 +3789,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS VIDRIOS ACTIVADOS - A2010",
     "attributes": {
       "codigo_respel": "A2010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3472,7 +3798,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS RESIDUOS DE PLAGUICIDAS - A4030.6",
     "attributes": {
       "codigo_respel": "A4030.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3480,7 +3807,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS RESIDUOS DE PLAGUICIDAS - Y4.6",
     "attributes": {
       "codigo_respel": "Y4.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3488,7 +3816,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS RESIDUOS DE FITOFARMACÉUTICOS - Y4.6",
     "attributes": {
       "codigo_respel": "Y4.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3496,7 +3825,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS RESIDUOS DE BIOCIDAS - Y4.6",
     "attributes": {
       "codigo_respel": "Y4.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3504,7 +3834,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS RESIDUOS DE BIOCIDAS - A4030.6",
     "attributes": {
       "codigo_respel": "A4030.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3512,7 +3843,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OTROS DESECHOS CON SOLVENTES. ORG HALOGE - Y41.2",
     "attributes": {
       "codigo_respel": "Y41.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3520,7 +3852,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "OBJETOS CONTAMIANDOS CON HC - Y9.2",
     "attributes": {
       "codigo_respel": "Y9.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3528,7 +3861,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLAS Y EMULSIONES DE DESECHOS DE ACEITE Y AGUA O DE HIDROCARBUROS Y AGUA - Y9",
     "attributes": {
       "codigo_respel": "Y9",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3536,7 +3870,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLAS SÓLIDAS DE QUÍMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3544,7 +3879,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLAS DISOLVENTES ORGÁNICOS NO HALOGEN - A3140",
     "attributes": {
       "codigo_respel": "A3140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3552,7 +3888,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MEZCLA DE MATERIA PRIMAS EN DESUSO  - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3560,7 +3897,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "METANOL QUIMICO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3568,7 +3906,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MERCURIO METÁLICO - Y29.1",
     "attributes": {
       "codigo_respel": "Y29.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3576,7 +3915,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAS PRIMAS PINTURA/TINTAS/BARNICES - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3584,7 +3924,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAS PRIMAS DE SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3592,7 +3933,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIA PRIMA ELAB PROD FARMA Y2 INC - Y2",
     "attributes": {
       "codigo_respel": "Y2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3600,7 +3942,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAL VEGETAL CONTAMINADO CON HIDROCARBUROS - Y9.3 - Y9.3",
     "attributes": {
       "codigo_respel": "Y9.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3608,7 +3951,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIALES SÓLIDOS QUE CONTIENEN ASBESTO - Y36",
     "attributes": {
       "codigo_respel": "Y36",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3616,7 +3960,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIALES SÓLIDOS CON AMIANTO/ASBESTO - A2050",
     "attributes": {
       "codigo_respel": "A2050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3624,7 +3969,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIALES CONTAMINADOS CON SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3632,7 +3978,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIALES CONTAMINADOS CON PERÓXIDOS - A4120",
     "attributes": {
       "codigo_respel": "A4120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3640,7 +3987,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIALES CONTAMINADOS CON HIDROCARBURO - Y9.2",
     "attributes": {
       "codigo_respel": "Y9.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3648,7 +3996,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAL DE EMPAQUE DE PROBLEND ST 70 - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3656,7 +4005,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAL CONTAMINADO CON PERÓXIDO - A4120",
     "attributes": {
       "codigo_respel": "A4120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3664,7 +4014,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAL ACIDO CITRICO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3672,7 +4023,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MATERIAL ABSORBENTE CON HIDROCARBURO - Y9.3",
     "attributes": {
       "codigo_respel": "Y9.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3680,7 +4032,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MANTO ASFÁLTICO - A3190",
     "attributes": {
       "codigo_respel": "A3190",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3688,7 +4041,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MALLA FUNDIDA CON ESPIRAL - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3696,7 +4050,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "MADERA CONTAMINADA - A4040",
     "attributes": {
       "codigo_respel": "A4040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3704,7 +4059,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LUBRICANTES USADOS - A3020.1",
     "attributes": {
       "codigo_respel": "A3020.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3712,7 +4068,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LUBRICANTES - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3720,7 +4077,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS Y BORRAS ACEITOSOS - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3728,7 +4086,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS PINTURA/TINTAS/BARNICES/PIGMENTOS - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3736,7 +4095,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS IMPREGNADOS DE ACEITE LUBR. USADO - A3020.3",
     "attributes": {
       "codigo_respel": "A3020.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3744,7 +4104,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS GALVÁNICOS - A1050",
     "attributes": {
       "codigo_respel": "A1050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3752,7 +4113,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS DE SOLVENTES ORGÁNICOS HALOGENADOS - A3150",
     "attributes": {
       "codigo_respel": "A3150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3760,7 +4122,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS DE PTAR (RESIDUO PELIGROSO)  - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3768,7 +4131,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS DE PINTURAS / TINTES - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3776,7 +4140,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS DE PERFORACIÓN BASE ACEITE - A4060.1",
     "attributes": {
       "codigo_respel": "A4060.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3784,7 +4149,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS DE PERFORACIÓN - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3792,7 +4158,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS/CORTES DE PERFORACIÓN BASE ACEITE - A4060.1",
     "attributes": {
       "codigo_respel": "A4060.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3800,7 +4167,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS/CORTES DE PERFORACIÓN BASE ACEITE - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3808,7 +4176,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS CONTAMINADOS CON METALES PESADOS - A1050",
     "attributes": {
       "codigo_respel": "A1050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3816,7 +4185,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS CONTAMINADOS CON METALES PESADOS - A1070",
     "attributes": {
       "codigo_respel": "A1070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3824,7 +4194,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS CONTAMINADOS CON HC - Y9.2",
     "attributes": {
       "codigo_respel": "Y9.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3832,7 +4203,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS CON SUSTANCIAS QUÍMICAS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3840,7 +4212,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS CON HIDROCARBUROS - A4060.1",
     "attributes": {
       "codigo_respel": "A4060.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3848,7 +4221,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS CON HIDROCARBUROS - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3856,7 +4230,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS CON COMPUESTOS DE FLUOR - A2020",
     "attributes": {
       "codigo_respel": "A2020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3864,7 +4239,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS ÁCIDOS PTAR - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3872,7 +4248,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS ÁCIDOS  - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3880,7 +4257,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODOS ÁCIDOS - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3888,7 +4266,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LODO ALQUITRANADO TRATAMIENTO PIROLÍTICO - A3190",
     "attributes": {
       "codigo_respel": "A3190",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3896,7 +4275,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "LIQUIDOS REVELADOR - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3904,7 +4284,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "KARL FISHER - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3912,7 +4293,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "JABONES Y DETERGENTES - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3920,7 +4302,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ICOPOR CONTAMINADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3928,7 +4311,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "HIPOCLORITO DE SODIO - A4090",
     "attributes": {
       "codigo_respel": "A4090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3936,7 +4320,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "GRASA CONTAMINADA - a4140",
     "attributes": {
       "codigo_respel": "a4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3944,7 +4329,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "GRANALLA DE ACERO - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3952,7 +4338,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "GOMA SUCIA - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3960,7 +4347,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "GLICERINA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3968,7 +4356,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "GASES REFRIGERANTES - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3976,7 +4365,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FRASCOS IMPREGNADOS CON SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3984,7 +4374,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FORMOL - Y42",
     "attributes": {
       "codigo_respel": "Y42",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -3992,7 +4383,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS IMPREGNADOS CON ACEITE - A3020.2",
     "attributes": {
       "codigo_respel": "A3020.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4000,7 +4392,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS IMPREGNADOS CON ACEITE - A4060.2",
     "attributes": {
       "codigo_respel": "A4060.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4008,7 +4401,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS DE AIRE CONTAMINADOS CON ALU - Y8.2",
     "attributes": {
       "codigo_respel": "Y8.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4016,7 +4410,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS DE AIRE CON ACEITE USADO - Y8.2",
     "attributes": {
       "codigo_respel": "Y8.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4024,7 +4419,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS CONTAMINADOS CON ACEITE  - Y8.2",
     "attributes": {
       "codigo_respel": "Y8.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4032,7 +4428,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTROS ACEITE  - Y8.2",
     "attributes": {
       "codigo_respel": "Y8.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4040,7 +4437,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FILTRO DE AIRE - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4048,7 +4446,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FIBRA DE VIDRIO - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4056,7 +4455,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FIBRA DE VIDRIO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4064,7 +4464,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FIBRA DE VIDRIO - A3120",
     "attributes": {
       "codigo_respel": "A3120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4072,7 +4473,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FIBRA DE  ASBESTO - Y36",
     "attributes": {
       "codigo_respel": "Y36",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4080,7 +4482,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FIBRA DE AMIANTO /ASBESTO - A2050",
     "attributes": {
       "codigo_respel": "A2050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4088,7 +4491,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "FIBRA CERÁMICA - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4096,7 +4500,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPUMA DE POLIURETANO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4104,7 +4509,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPUMA CONTRAINCENDIOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4112,7 +4518,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPIRAL NO CONFORME (NO RECUPERABLE POR HONGO) - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4120,7 +4527,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPIRAL NO CONFORME (HONGO) - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4128,7 +4536,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPIRAL NO CONFORME  - A4030",
     "attributes": {
       "codigo_respel": "A4030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4136,7 +4545,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESPIRAL NO CONFORME - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4144,7 +4554,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESCORIA - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4152,7 +4563,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ESCOMBROS CONTAMINADOS - A41040",
     "attributes": {
       "codigo_respel": "A41040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4160,7 +4572,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EQUIPOS DE ILUMINACIÓN - A2010",
     "attributes": {
       "codigo_respel": "A2010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4168,7 +4581,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EQUIPOS DE ILUMINACIÓN - Y29.2",
     "attributes": {
       "codigo_respel": "Y29.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4176,7 +4590,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EQUIPOS DE ALUMBRADO  - Y29.2",
     "attributes": {
       "codigo_respel": "Y29.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4184,7 +4599,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EPPS CONTAMINADOS CON PINTURA - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4192,7 +4608,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EPPS CONTAMINADOS CON PINTURA - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4200,7 +4617,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EPPS CONTAMINADOS - A4060.2",
     "attributes": {
       "codigo_respel": "A4060.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4208,7 +4626,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EPP CONTAMINADOS CON SUSTANCIAS QUÍMICAS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4216,7 +4635,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EPP CONTAMINADO  - Y9.2",
     "attributes": {
       "codigo_respel": "Y9.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4224,7 +4644,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EPP CONTAMINADO - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4232,7 +4653,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES Y EMPAQUES QUIMICOS    - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4240,7 +4662,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES Y EMPAQUES CONTAMINADOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4248,7 +4671,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES VIDRIO CONTAMINADOS CON ISOPROPANOL - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4256,7 +4680,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES QUÍMICOS DE BISULFITO - A4130",
     "attributes": {
       "codigo_respel": "A4130",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4264,7 +4689,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES METALICOS VACIOS DE D-FENODRINA - A4030",
     "attributes": {
       "codigo_respel": "A4030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4272,7 +4698,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES METALICOS VACIOS DE D-ALETRINA  - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4280,7 +4707,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES METALICOS VACIOS DE D-ALETRINA - A4030",
     "attributes": {
       "codigo_respel": "A4030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4288,7 +4716,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES METALICOS CONTAMINADOS CON PIRETROIDE - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4296,7 +4725,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES DE REACTIVOS QUIMICOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4304,7 +4734,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES DE PLASTICO VACIO - A4130",
     "attributes": {
       "codigo_respel": "A4130",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4312,7 +4743,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES DE INSUMOS QUÍMICOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4320,7 +4752,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES  DE AGROQUIMICOS, BIOCIDAS Y PRODUCTOS FITOFARMACEUTICOS - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4328,7 +4761,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES CONTAMINADOS CON SOLVENTES - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4336,7 +4770,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES CONTAMINADOS CON QUÍMICOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4344,7 +4779,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES CONTAMINADOS CON PINTURA - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4352,7 +4788,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASES CONTAMINADOS CON ACEITE - Y8.6",
     "attributes": {
       "codigo_respel": "Y8.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4360,7 +4797,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASE PLASTICO VACIO DE VERDE MALAQUITA - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4368,7 +4806,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASE PLASTICO CONTAMINADO CON PIRETROIDE - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4376,7 +4815,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASE METALICO VACIO DE KATORI AEROSOL - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4384,7 +4824,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASE METALICO VACIO DE D-TETRAMETRINA - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4392,7 +4833,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENVASE METALICO VACIO DE D-FENOTRINA - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4400,7 +4842,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ENCENDEDORES",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -4408,7 +4850,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EMPAQUES CONTAMINADOS CON QUÍMICOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4416,7 +4859,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EMPAQUES CONTAMINADOS CON PINTURA - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4424,7 +4868,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EMPAQUE DE SULFATO DE POTASIO  - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4432,7 +4877,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "EMPAQUE CONTAMINADO CON QUÍMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4440,7 +4886,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS QUE CONTIENEN ASBESTO - Y36",
     "attributes": {
       "codigo_respel": "Y36",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4448,7 +4895,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS IMPREGNADOS CON PLAGUICIDA - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4456,7 +4904,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS IMPREGNADOS CON PLAGUICIDA - Y4.2",
     "attributes": {
       "codigo_respel": "Y4.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4464,7 +4913,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS IMPREGNADOS CON BIOCIDAS - Y4.2",
     "attributes": {
       "codigo_respel": "Y4.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4472,7 +4922,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS IMPREGNADOS CON BIOCIDAS - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4480,7 +4931,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS DADOS DE BAJA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4488,7 +4940,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS CONTAMINADOS CON SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4496,7 +4949,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS CONTAMINADOS CON QUÍMICOS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4504,7 +4958,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS CONTAMINADOS CON HIDROCARBUROS - A4060.2",
     "attributes": {
       "codigo_respel": "A4060.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4512,7 +4967,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS CONTAMINADOS CON HIDROCARBUROS - Y9.2",
     "attributes": {
       "codigo_respel": "Y9.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4520,7 +4976,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS CONTAMINADOS CON ACEITE USADO - A3020.2",
     "attributes": {
       "codigo_respel": "A3020.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4528,7 +4985,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTOS CONTAMINADOS CON ACEITE USADO - Y8.3",
     "attributes": {
       "codigo_respel": "Y8.3",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4536,7 +4994,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTO IMPREGNADO CON FITOFARMACÉUTICO - Y4.2",
     "attributes": {
       "codigo_respel": "Y4.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4544,7 +5003,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ELEMENTO CONTAMINADOS CON  HIDROCARBUROS - A4060.2",
     "attributes": {
       "codigo_respel": "A4060.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4552,7 +5012,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DRYWALL - A2040",
     "attributes": {
       "codigo_respel": "A2040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4560,7 +5021,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DOTACIÓN ELIMINACIÓN DESECHO INDUSTRIAL - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4568,7 +5030,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DISOLVENTES ORGÁNICOS NO HALOGENADOS - Y42",
     "attributes": {
       "codigo_respel": "Y42",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4576,7 +5039,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DISOLVENTES ORGÁNICOS NO HALOGENADOS - A3140",
     "attributes": {
       "codigo_respel": "A3140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4584,7 +5048,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DISOLVENTES ORGANICOS - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4592,7 +5057,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DIETILENGLICOL - TP225 - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4600,7 +5066,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN TELURIO - Y28",
     "attributes": {
       "codigo_respel": "Y28",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4608,7 +5075,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN TELURIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4616,7 +5084,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN TALIO - A1030",
     "attributes": {
       "codigo_respel": "A1030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4624,7 +5093,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN TALIO - Y30",
     "attributes": {
       "codigo_respel": "Y30",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4632,7 +5102,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN SELENIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4640,7 +5111,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN SELENIO - Y25",
     "attributes": {
       "codigo_respel": "Y25",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4648,7 +5120,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN PLOMO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4656,7 +5129,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN PLOMO - Y31",
     "attributes": {
       "codigo_respel": "Y31",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4664,7 +5138,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN MERCURIO - A1030",
     "attributes": {
       "codigo_respel": "A1030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4672,7 +5147,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN CADMIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4680,7 +5156,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN CADMIO - Y26",
     "attributes": {
       "codigo_respel": "Y26",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4688,7 +5165,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN ARSÉNICO - Y24",
     "attributes": {
       "codigo_respel": "Y24",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4696,7 +5174,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTIENEN ARSÉNICO - A1030",
     "attributes": {
       "codigo_respel": "A1030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4704,7 +5183,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTENGAN BERILIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4712,7 +5192,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTENGAN BERILIO - Y20",
     "attributes": {
       "codigo_respel": "Y20",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4720,7 +5201,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTENGAN ANTIMONIO - A1020",
     "attributes": {
       "codigo_respel": "A1020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4728,7 +5210,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS QUE CONTENGAN ANTIMONIO - Y27",
     "attributes": {
       "codigo_respel": "Y27",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4736,7 +5219,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS DE FENOLES - Y39",
     "attributes": {
       "codigo_respel": "Y39",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4744,7 +5228,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS DE FENOLES - A3070",
     "attributes": {
       "codigo_respel": "A3070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4752,7 +5237,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS DE CROMO HEXAVALENTE - A1040",
     "attributes": {
       "codigo_respel": "A1040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4760,7 +5246,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS DE CROMO HEXAVALENTE - Y21",
     "attributes": {
       "codigo_respel": "Y21",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4768,7 +5255,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS DE CATALIZADORES - A2030",
     "attributes": {
       "codigo_respel": "A2030",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4776,7 +5264,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS DE ÁCIDOS - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4784,7 +5273,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS CON COMPUESTO DE ZINC - Y23",
     "attributes": {
       "codigo_respel": "Y23",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4792,7 +5282,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS ANATOMOPATOLÓGICOS - A4020.1",
     "attributes": {
       "codigo_respel": "A4020.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4800,7 +5291,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS SÓLIDOS ACTIVIDAD FOTOGRAFÍA - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4808,7 +5300,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS QUÍMICOS DE MATERIAS PRIMAS - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4816,7 +5309,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS PRODUCCIÓN PINTURAS/BARNICES - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4824,7 +5318,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS PLÁSTICOS - A3210",
     "attributes": {
       "codigo_respel": "A3210",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4832,7 +5327,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO SÓLIDO DE RESINA,LATEX,ADHESIVO - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4840,7 +5336,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO SÓLIDO DE RESINA,LATEX,ADHESIVO - A3050",
     "attributes": {
       "codigo_respel": "A3050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4848,7 +5345,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO SÓLIDO CON COMPUESTOS DE COBRE - Y22",
     "attributes": {
       "codigo_respel": "Y22",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4856,7 +5354,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACIONES CON TALIO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4864,7 +5363,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACIONES CON PLOMO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4872,7 +5372,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACIONES CON CADMIO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4880,7 +5381,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACION CON TELURIO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4888,7 +5390,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACION CON SELENIO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4896,7 +5399,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACION CON MERCURIO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4904,7 +5408,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACION CON BERILIO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4912,7 +5417,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICOS/ALEACION CON ARSÉNICO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4920,7 +5426,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS METALICO/ALEACION CON ANTIMONIO - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4928,7 +5435,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS LIQUIDOS DE REVELADOR (CS) - Y16",
     "attributes": {
       "codigo_respel": "Y16",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4936,7 +5444,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS INORGANICOS DE FLUOR - A2020",
     "attributes": {
       "codigo_respel": "A2020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4944,7 +5453,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO SEMISÓLIDO INORGÁNICO DE FLUOR - Y32",
     "attributes": {
       "codigo_respel": "Y32",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4952,7 +5462,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DISOLVENTE ORGÁNICO HALOGENADO - A3150",
     "attributes": {
       "codigo_respel": "A3150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4960,7 +5471,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE ZINC CON PLOMO Y CADMIO - A1080",
     "attributes": {
       "codigo_respel": "A1080",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4968,7 +5480,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE YESO DE INDUSTRIA QUÍMICA - A2040",
     "attributes": {
       "codigo_respel": "A2040",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4976,7 +5489,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE XILOL - A3140",
     "attributes": {
       "codigo_respel": "A3140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4984,7 +5498,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE XILENO - A3140",
     "attributes": {
       "codigo_respel": "A3140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -4992,7 +5507,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE TUBOS Y RAYOS CATODICOS - A2010",
     "attributes": {
       "codigo_respel": "A2010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5000,7 +5516,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE TINTAS/PINTURAS/BARNICES - Y12",
     "attributes": {
       "codigo_respel": "Y12",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5008,7 +5525,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE SUSTANCIAS ÁCIDAS - A4090",
     "attributes": {
       "codigo_respel": "A4090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5016,7 +5534,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE RESINA - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5024,7 +5543,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE RESIDUOS ALQUITRANADOS - A3190",
     "attributes": {
       "codigo_respel": "A3190",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5032,7 +5552,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE PIGMENTOS Y COLORANTES - A4070",
     "attributes": {
       "codigo_respel": "A4070",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5040,7 +5561,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE PARAFINA - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5048,7 +5570,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE MASILLAS  Y ADHESIVOS - A3050",
     "attributes": {
       "codigo_respel": "A3050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5056,7 +5579,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE LA PROD O TRA DE COQUE - A3010",
     "attributes": {
       "codigo_respel": "A3010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5064,7 +5588,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE LA PROD DE COSMETICOS - A4010",
     "attributes": {
       "codigo_respel": "A4010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5072,7 +5597,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE INSECTICIDAS - Y4.1",
     "attributes": {
       "codigo_respel": "Y4.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5080,7 +5606,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE GRASA - Y8.7",
     "attributes": {
       "codigo_respel": "Y8.7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5088,7 +5615,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE GRASA - A3020.7",
     "attributes": {
       "codigo_respel": "A3020.7",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5096,7 +5624,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE FORMOL - A3140",
     "attributes": {
       "codigo_respel": "A3140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5104,7 +5633,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE EQUIPOS ELÉCTRICOS Y ELECTRÓNICOS - A1181",
     "attributes": {
       "codigo_respel": "A1181",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5112,7 +5642,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE DISOLVENTES ORGÁNICOS - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5120,7 +5651,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE COMPUESTO DE MERCURIO - Y29.2",
     "attributes": {
       "codigo_respel": "Y29.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5128,7 +5660,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE COMBUSTIBLE - Y9.6",
     "attributes": {
       "codigo_respel": "Y9.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5136,7 +5669,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE CIANUROS INORGANICOS - Y33",
     "attributes": {
       "codigo_respel": "Y33",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5144,7 +5678,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE BIOCIDAS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5152,7 +5687,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE BASES EN FORMA SÓLIDA - Y35",
     "attributes": {
       "codigo_respel": "Y35",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5160,7 +5696,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE BASES EN ESTADO SÓLIDO - Y35",
     "attributes": {
       "codigo_respel": "Y35",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5168,7 +5705,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE ASFALTO - A3190",
     "attributes": {
       "codigo_respel": "A3190",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5176,7 +5714,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE ALCOHOLES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5184,7 +5723,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CON METALES PESADOS - A1010",
     "attributes": {
       "codigo_respel": "A1010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5192,7 +5732,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CON MERCURIO - TERMÓMETROS - Y29.2",
     "attributes": {
       "codigo_respel": "Y29.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5200,7 +5741,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CON MERCURIO - MANÓMETROS - Y29.2",
     "attributes": {
       "codigo_respel": "Y29.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5208,7 +5750,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CON MERCURIO - AMALGAMA DENTAL - Y29.2",
     "attributes": {
       "codigo_respel": "Y29.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5216,7 +5759,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CATALIZADORES CLORURO CUPRICO - A1140",
     "attributes": {
       "codigo_respel": "A1140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5224,7 +5768,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS CATALIZADORES CIANURO DE COBRE - A1140",
     "attributes": {
       "codigo_respel": "A1140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5232,7 +5777,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS ÁCIDOS EN FORMA SÓLIDA - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5240,7 +5786,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO RESULT PRODUCC DE ASFALTO - A3010",
     "attributes": {
       "codigo_respel": "A3010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5248,7 +5795,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO DE DESMENUZAMIENTO-PELUSAS - A3120",
     "attributes": {
       "codigo_respel": "A3120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5256,7 +5804,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO DE CLORUROS - A4010",
     "attributes": {
       "codigo_respel": "A4010",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5264,7 +5813,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHO CONTAMINADOS CON PEROXIDOS - A4120",
     "attributes": {
       "codigo_respel": "A4120",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5272,7 +5822,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CURTIDO DE PIELES CON SUSTANCIAS INFECCIOSA - A3110",
     "attributes": {
       "codigo_respel": "A3110",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5280,7 +5831,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CURTIDO DE PIELES CON CROMO - A3110",
     "attributes": {
       "codigo_respel": "A3110",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5288,7 +5840,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CURTIDO DE PIELES CON BIOCIDAS - A3110",
     "attributes": {
       "codigo_respel": "A3110",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5296,7 +5849,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CUERO REGENERADO CON CROMO - A3100",
     "attributes": {
       "codigo_respel": "A3100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5304,7 +5858,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CUERO REGENERADO CON BIOCIDAS - A3100",
     "attributes": {
       "codigo_respel": "A3100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5312,7 +5867,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COSTRA DE AGLUTINANTE - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5320,7 +5876,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COSMETICOS - Y2",
     "attributes": {
       "codigo_respel": "Y2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5328,7 +5885,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CORTOPUNZANTE NO BIOLÓGICO - A4020",
     "attributes": {
       "codigo_respel": "A4020",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5336,7 +5894,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CORTES DE PERFORACION - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5344,7 +5903,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDORES VACÍOS DE EXTINTORES - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5352,7 +5912,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDORES PRESURIZADOS CON FÁRMACOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5360,7 +5921,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDORES DE EXTINTORES - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5368,7 +5930,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDORES CONTAMINADOS HIDROCARBUROS - A4060.5",
     "attributes": {
       "codigo_respel": "A4060.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5376,7 +5939,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDORES CONTAMINADOS HIDROCARBUROS - Y9.5",
     "attributes": {
       "codigo_respel": "Y9.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5384,7 +5948,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDORES CON SUSTANCIAS DEL ANEXO 1 - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5392,7 +5957,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDOR CONTAMINADO CON BIOCIDA - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5400,7 +5966,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDOR CONTAMINADO CON BIOCIDA - Y4.5",
     "attributes": {
       "codigo_respel": "Y4.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5408,7 +5975,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CONTENEDOR CONTAMINADO CON ACEITE USADO - A3020.6",
     "attributes": {
       "codigo_respel": "A3020.6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5416,7 +5984,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COMPUESTOS SÓLIDOS ORGÁNICOS DE FÓSFORO - Y37",
     "attributes": {
       "codigo_respel": "Y37",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5424,7 +5993,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COMPUESTOS SÓLIDOS ORGÁNICOS DE FÓSFORO - A3130",
     "attributes": {
       "codigo_respel": "A3130",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5432,7 +6002,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COMPUESTOS DE MERCURIO - Y29.1",
     "attributes": {
       "codigo_respel": "Y29.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5440,7 +6011,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "COLILLAS DE SOLDADURA P - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5448,7 +6020,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CILINDROS DE GAS REFRIGERANTE - Y45",
     "attributes": {
       "codigo_respel": "Y45",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5456,7 +6029,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CIANUROS ORGÁNICOS SÓLIDOS - A4050",
     "attributes": {
       "codigo_respel": "A4050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5464,7 +6038,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CIANUROS ORGÁNICOS SÓLIDOS - Y38",
     "attributes": {
       "codigo_respel": "Y38",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5472,7 +6047,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CIANUROS INORGÁNICOS SÓLIDOS - Y33",
     "attributes": {
       "codigo_respel": "Y33",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5480,7 +6056,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CIANUROS INORGÁNICOS SÓLIDOS - A4050",
     "attributes": {
       "codigo_respel": "A4050",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5488,7 +6065,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CENIZAS Y HOLLIN - A4100",
     "attributes": {
       "codigo_respel": "A4100",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5496,7 +6074,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CENIZAS METALES PRECIOSOS DE CIRCUITOS - A1150",
     "attributes": {
       "codigo_respel": "A1150",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5504,7 +6083,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CENIZAS INCINERACIÓN DE CABLES DE COBRE - A1090",
     "attributes": {
       "codigo_respel": "A1090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5512,7 +6092,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CENIZAS DE CENTRAL ELÉCTRICA DE CARBÓN - A2060",
     "attributes": {
       "codigo_respel": "A2060",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5520,7 +6101,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CENIZAS - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5528,7 +6110,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CAUCHO CONTAMINADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5536,7 +6119,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CARTÓN CONTAMINADO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5544,7 +6128,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "CARBON ACTIVADO - A4160",
     "attributes": {
       "codigo_respel": "A4160",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5552,7 +6137,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BORRAS Y LODOS ACEITOSOS - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5560,7 +6146,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BORRAS Y LODOS ACEITOSOS - A4060.1",
     "attributes": {
       "codigo_respel": "A4060.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5568,7 +6155,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BORRAS ACEITOSAS - A4060.1",
     "attributes": {
       "codigo_respel": "A4060.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5576,7 +6164,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BORRAS ACEITOSAS - Y9.1",
     "attributes": {
       "codigo_respel": "Y9.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5584,7 +6173,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOPP NO CONFORME CONTAMINADO CON PIRETROIDES - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5592,7 +6182,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSAS CONTAMINADAS CON QUÍMICOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5600,7 +6191,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSA PLÁSTICA CONTAMINADA-PLAGUICIDA - A4030.4",
     "attributes": {
       "codigo_respel": "A4030.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5608,7 +6200,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSA PLÁSTICA CONTAMINADA-PLAGUICIDA - Y4.4",
     "attributes": {
       "codigo_respel": "Y4.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5616,7 +6209,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSA PLÁSTICA CONTAMINADA CON BIOCIDAS - Y4.4",
     "attributes": {
       "codigo_respel": "Y4.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5624,7 +6218,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSA PLÁSTICA CONTAMINADA CON BIOCIDAS - A4030.4",
     "attributes": {
       "codigo_respel": "A4030.4",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5632,7 +6227,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSA DE PAPEL CONTAMINADA CON VERDE MALAQUITA - A4030.5",
     "attributes": {
       "codigo_respel": "A4030.5",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5640,7 +6236,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSA DE FLEXITANQUE ACEITE MINERAL 70NF - Y8",
     "attributes": {
       "codigo_respel": "Y8",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5648,7 +6245,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BOLSA DE CEMENTO - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5656,7 +6254,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BIOCIDAS  OBSOLETOS ORGÁNICOS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5664,7 +6263,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BIOCIDAS  OBSOLETOS ORGÁNICOS - Y4.1",
     "attributes": {
       "codigo_respel": "Y4.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5672,7 +6272,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BIOCIDAS OBSOLETOS INORGÁNICOS - Y4.1",
     "attributes": {
       "codigo_respel": "Y4.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5680,7 +6281,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BIOCIDAS OBSOLETOS INORGÁNICOS - A4030.1",
     "attributes": {
       "codigo_respel": "A4030.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5688,7 +6290,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BASES EN FORMA SÓLIDA - Y35",
     "attributes": {
       "codigo_respel": "Y35",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5696,7 +6299,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BASES EN FORMA SÓLIDA - A4090",
     "attributes": {
       "codigo_respel": "A4090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5704,7 +6308,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BARREDURA DE METIONINA - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5712,7 +6317,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BARREDURA DE LESS 70% - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5720,7 +6326,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BARREDURA DE GLUCONATO DE SODIO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5728,7 +6335,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "BARREDURA DE CARBOWAX SENTRY - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5736,7 +6344,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ASERRIN CONTAMINADO CON PIRETROIDE - A4030.2",
     "attributes": {
       "codigo_respel": "A4030.2",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5744,7 +6353,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ALQUITRAN DE HULLA - Y11",
     "attributes": {
       "codigo_respel": "Y11",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5752,7 +6362,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ALQUITRANADOS SÓLIDOS TTO PRIROLITICO - Y11",
     "attributes": {
       "codigo_respel": "Y11",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5760,7 +6371,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ALQUITRANADOS SÓLIDOS TTO PRIROLITICO - A3190",
     "attributes": {
       "codigo_respel": "A3190",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5768,7 +6380,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ALCOHOLES / SOLVENTES - Y6",
     "attributes": {
       "codigo_respel": "Y6",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5776,7 +6389,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGUA DE LIXIVIADO - Y18",
     "attributes": {
       "codigo_respel": "Y18",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5784,7 +6398,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AGENTE RELEASE - Y13",
     "attributes": {
       "codigo_respel": "Y13",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5792,7 +6407,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "AEROSOLES VACÍOS - A4130.1",
     "attributes": {
       "codigo_respel": "A4130.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5800,7 +6416,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ÁCIDOS EN FORMA SÓLIDA - Y34",
     "attributes": {
       "codigo_respel": "Y34",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5808,7 +6425,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ÁCIDOS EN FORMA SÓLIDA - A4090",
     "attributes": {
       "codigo_respel": "A4090",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5816,7 +6434,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ÁCIDO ESTEARICO - A4140",
     "attributes": {
       "codigo_respel": "A4140",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5824,7 +6443,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ACEITE USADO NO APTO APROVECHAMIENTO - Y8.1",
     "attributes": {
       "codigo_respel": "Y8.1",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5832,7 +6452,8 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "ABSORBENTE DE CONTEN DECAPAJES MET - A1060",
     "attributes": {
       "codigo_respel": "A1060",
-      "tipo_residuo": null
+      "ordinario": false,
+      "peligroso": true
     }
   },
   {
@@ -5840,7 +6461,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ORGANICOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -5848,7 +6469,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ORDINARIOS NO APROVECHABLES",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -5856,7 +6477,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS ORDINARIOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -5864,7 +6485,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "RESIDUOS DE LIMPIEZA URBANA: CESPED, PODA",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   },
   {
@@ -5872,7 +6493,7 @@ export const TIPO_RESIDUO_DEFAULTS: {
     "name": "DESECHOS DE ALIMENTOS",
     "attributes": {
       "codigo_respel": null,
-      "tipo_residuo": null
+      "ordinario": false
     }
   }
 ];

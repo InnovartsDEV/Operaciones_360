@@ -5,7 +5,7 @@ import type { DisposalSite, FixedRoute, Vehicle } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Plus, AlertCircle } from 'lucide-react';
+import { Plus, AlertCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -19,6 +19,7 @@ const FixedRoutesMap = lazy(() =>
 );
 import {
     FixedRouteCard,
+    FixedRouteForm,
     routeColor,
     routeStrokeClass,
     schedulingKeys,
@@ -29,7 +30,10 @@ import {
 } from '../features/scheduling';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { Skeleton } from '../components/ui/skeleton';
+import { ResponsiveDialog, ResponsiveDialogContent } from '../components/responsive-dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
@@ -37,6 +41,7 @@ import { Label } from '../components/ui/label';
 import { DatePicker } from '../components/ui/date-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { useClientFinalDestinations } from '../features/scheduling/integration/client-final-destination';
+import { useDebouncedValue } from '../hooks/use-debounced-value';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -55,11 +60,12 @@ export const Route = createFileRoute('/fixed-routes')({
     component: FixedRoutesPage,
 });
 
-function buildPath(vehicleId: string, weekday: string, driverId: string) {
+function buildPath(vehicleId: string, weekday: string, driverId: string, search: string) {
     const params = new URLSearchParams();
     if (vehicleId) params.set('vehicleId', vehicleId);
     if (weekday) params.set('weekday', weekday);
     if (driverId) params.set('driverId', driverId);
+    if (search) params.set('search', search);
     const qs = params.toString();
     return `/api/fixed-routes${qs ? `?${qs}` : ''}`;
 }
@@ -72,11 +78,14 @@ function FixedRoutesPage() {
     const [vehicleFilter, setVehicleFilter] = useState('');
     const [weekdayFilter, setWeekdayFilter] = useState('');
     const [driverFilter, setDriverFilter] = useState('');
+    const [searchInput, setSearchInput] = useState('');
     const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
     const [showClientDestinations, setShowClientDestinations] = useState(false);
     const [showPlannedRoute, setShowPlannedRoute] = useState(false);
     const [plannedDate, setPlannedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
     const [deleteTarget, setDeleteTarget] = useState<FixedRoute | null>(null);
+    const [showForm, setShowForm] = useState(false);
+    const search = useDebouncedValue(searchInput, 300);
 
     const { data: vehicles } = useQuery({
         queryKey: schedulingKeys.vehicles(),
@@ -102,10 +111,11 @@ function FixedRoutesPage() {
         error: listError,
         refetch: refetchFixedRoutes,
     } = useQuery({
-        queryKey: [...schedulingKeys.fixedRoutes(), vehicleFilter, weekdayFilter, driverFilter],
-        queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter, driverFilter)),
+        queryKey: [...schedulingKeys.fixedRoutes(), vehicleFilter, weekdayFilter, driverFilter, search],
+        queryFn: () => apiClient.get<FixedRoute[]>(buildPath(vehicleFilter, weekdayFilter, driverFilter, search)),
     });
     const showOfflineEmptyState = !isOnline && isPending && !fixedRoutes;
+    const hasFilters = !!(search || vehicleFilter || weekdayFilter || driverFilter);
 
     const selectedRoute = fixedRoutes?.find((r) => r.id === selectedRouteId);
     const effectiveShowClientDestinations = showClientDestinations && !!selectedRoute;
@@ -199,7 +209,7 @@ function FixedRoutesPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
                 {can('fixedRoute', 'create') && (
-                    <Button disabled={!isOnline} onClick={() => navigate({ to: '/fixed-routes/new' })}>
+                    <Button disabled={!isOnline} onClick={() => setShowForm(true)}>
                         <Plus />
                         Crear ruta fija
                     </Button>
@@ -208,7 +218,31 @@ function FixedRoutesPage() {
 
             {stats && <StatStrip stats={stats} />}
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+                <Label htmlFor="fixed-routes-search" className="sr-only">
+                    Buscar
+                </Label>
+                <Input
+                    id="fixed-routes-search"
+                    type="search"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Placa, conductor, tripulante o parada"
+                    className="w-72"
+                    maxLength={100}
+                    autoComplete="off"
+                />
+                {searchInput && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setSearchInput('')}
+                        aria-label="Limpiar búsqueda"
+                    >
+                        <X />
+                    </Button>
+                )}
                 <Select value={vehicleFilter || 'all'} onValueChange={(v) => setVehicleFilter(v === 'all' ? '' : v)}>
                     <SelectTrigger className="w-56">
                         <SelectValue placeholder="Todos los vehículos" />
@@ -278,17 +312,19 @@ function FixedRoutesPage() {
             )}
 
             {!isPending && (!fixedRoutes || fixedRoutes.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay rutas fijas.</p>
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                    {hasFilters ? 'Ninguna ruta coincide con la búsqueda.' : 'Todavía no hay rutas fijas.'}
+                </p>
             )}
 
             {!!fixedRoutes?.length && (
                 <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[22rem_1fr]">
-                    <div className="flex max-h-[36rem] flex-col gap-2 overflow-y-auto pr-1 lg:max-h-[42rem]">
+                    <div className="flex flex-col gap-2 overflow-y-auto px-1 pt-1">
                         {fixedRoutes.map((route) => (
                             <FixedRouteCard
                                 key={route.id}
                                 route={route}
-                                color={colorByRouteId.get(route.id) ?? '#f97316'}
+                                color={colorByRouteId.get(route.id) ?? '#055114'}
                                 vehicle={vehicleById.get(route.vehicleId)}
                                 driver={driverById.get(route.driverId)}
                                 disposalSite={route.disposalSiteId ? disposalSiteById.get(route.disposalSiteId) : undefined}
@@ -307,8 +343,8 @@ function FixedRoutesPage() {
                             />
                         ))}
                     </div>
-                    <div className="flex flex-col gap-2 lg:h-[42rem]">
-                        <div className="flex flex-col gap-1">
+                    <div className="sticky top-18 flex flex-col gap-2 lg:h-[calc(100dvh-280px)] lg:min-h-96">
+                        <div className="flex flex-col lg:flex-row lg:flex-wrap gap-4 lg:gap-8">
                             <div className="flex items-center gap-2">
                                 <Checkbox
                                     id="show-client-destinations"
@@ -320,14 +356,6 @@ function FixedRoutesPage() {
                                     Comparar destino final por cliente
                                 </Label>
                             </div>
-                            {destinationSummary && (
-                                <p className="pl-6 text-xs text-muted-foreground">
-                                    {destinationSummary.different} parada(s) con destino distinto al de la ruta
-                                    {destinationSummary.unresolved > 0
-                                        ? ` · ${destinationSummary.unresolved} sin poder resolver el sitio registrado`
-                                        : ''}
-                                </p>
-                            )}
                             <div className="flex flex-wrap items-center gap-2">
                                 <Checkbox
                                     id="show-planned-route"
@@ -343,12 +371,21 @@ function FixedRoutesPage() {
                                     value={plannedDate}
                                     onChange={(value) => value && setPlannedDate(value)}
                                     disabled={!effectiveShowPlannedRoute}
-                                    size="lg"
-                                    className="w-60"
+                                    className="w-60 lg:ml-8"
                                 />
                             </div>
+                        </div>
+                        <div className="flex flex-col lg:flex-row lg:flex-wrap gap-8">
+                            {destinationSummary && (
+                                <p className="text-xs text-muted-foreground">
+                                    {destinationSummary.different} parada(s) con destino distinto al de la ruta
+                                    {destinationSummary.unresolved > 0
+                                        ? ` · ${destinationSummary.unresolved} sin poder resolver el sitio registrado`
+                                        : ''}
+                                </p>
+                            )}
                             {effectiveShowPlannedRoute && plannedVehicleId && (
-                                <div className="pl-6">
+                                <div>
                                     <p className="text-xs text-muted-foreground">
                                         Vehículo {vehicleById.get(plannedVehicleId)?.plate ?? plannedVehicleId} ·{' '}
                                         {format(new Date(`${plannedDate}T00:00:00`), 'PPP', { locale: es })}
@@ -423,6 +460,18 @@ function FixedRoutesPage() {
                     </div>
                 </div>
             )}
+
+            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
+                <ResponsiveDialogContent className='2xl:max-h-[90vh] overflow-x-visible' size="wide">
+                    <DialogHeader>
+                        <DialogTitle>Crear ruta fija</DialogTitle>
+                        <DialogDescription>
+                            Configura el vehículo, los días de la semana y los clientes de la ruta.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <FixedRouteForm onDone={() => setShowForm(false)} />
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>

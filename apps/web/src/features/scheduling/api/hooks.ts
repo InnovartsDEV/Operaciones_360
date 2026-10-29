@@ -1,16 +1,28 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import type {
+    ClientWasteTypeOption,
     Driver,
     DriverCrewMember,
     FixedRoute,
+    FixedRouteWasteTypeOptions,
     PlannedRoute,
+    ScheduleOutOfContractStop,
     ScheduledService,
+    ScheduledServicePriority,
+    ScheduledServiceSource,
+    ScheduledServiceStatus,
+    ScheduledServiceWeighingInfo,
+    ScheduleServiceDetail,
+    ScheduleServicesPage,
     TransportationCompany,
     Vehicle,
     VehicleAssignment,
     VehicleAvailability,
+    VehicleDocumentType,
 } from '@repo/shared';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, type ApiError } from '@/lib/api-client';
+import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from '@/lib/vehicle-documents';
 import { STALE } from '@/lib/query-config';
 import { schedulingKeys } from './query-keys';
 
@@ -19,6 +31,49 @@ export function useVehicles() {
         queryKey: schedulingKeys.vehicles(),
         queryFn: () => apiClient.get<Vehicle[]>('/api/vehicles'),
         staleTime: STALE.operational,
+    });
+}
+
+export function useVehicle(id: string, placeholder?: Vehicle) {
+    return useQuery({
+        queryKey: schedulingKeys.vehicle(id),
+        queryFn: () => apiClient.get<Vehicle>(`/api/vehicles/${id}`),
+        placeholderData: placeholder,
+        enabled: !!id,
+    });
+}
+
+export function vehicleDocumentUrl(vehicleId: string, type: VehicleDocumentType) {
+    return `${import.meta.env.VITE_API_URL}/api/vehicles/${vehicleId}/documents/${type}/file`;
+}
+
+export function useUploadVehicleDocument(vehicleId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ type, ...input }: VehicleDocumentUploadInput & { type: VehicleDocumentType }) =>
+            apiClient.postForm<unknown>(
+                `/api/vehicles/${vehicleId}/documents/${type}`,
+                buildVehicleDocumentForm(input),
+            ),
+        onSuccess: async () => {
+            toast.success('Documento cargado.');
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
+        },
+    });
+}
+
+export function useDeleteVehicleDocument(vehicleId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (type: VehicleDocumentType) =>
+            apiClient.delete<unknown>(`/api/vehicles/${vehicleId}/documents/${type}`),
+        onSuccess: async () => {
+            toast.success('Documento eliminado.');
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo eliminar el documento.');
+        },
     });
 }
 
@@ -81,6 +136,7 @@ export function useAssignedDrivers(vehicleId: string) {
 export type ScheduleWeekDay = {
     date: string;
     services: ScheduledService[];
+    outOfContract?: ScheduleOutOfContractStop[];
 };
 
 export function useRouteScheduleWeek(startIso: string) {
@@ -88,6 +144,69 @@ export function useRouteScheduleWeek(startIso: string) {
         queryKey: schedulingKeys.routeScheduleWeek(startIso),
         queryFn: () =>
             apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${startIso}`),
+    });
+}
+
+export function useRouteScheduleWeeks(starts: string[], enabled: boolean) {
+    return useQueries({
+        queries: starts.map((start) => ({
+            queryKey: schedulingKeys.routeScheduleWeek(start),
+            queryFn: () =>
+                apiClient.get<ScheduleWeekDay[]>(`/api/route-schedule/week?start=${start}`),
+            enabled,
+            staleTime: STALE.operational,
+        })),
+    });
+}
+
+export type ScheduleServicesParams = {
+    from: string;
+    end?: string;
+    vehicleId?: string;
+    driverId?: string;
+    status?: ScheduledServiceStatus[];
+    priority?: ScheduledServicePriority[];
+    source?: ScheduledServiceSource;
+    search?: string;
+    overdue?: boolean;
+    limit: number;
+    offset: number;
+};
+
+function scheduleServicesQueryString(params: ScheduleServicesParams): string {
+    const query = new URLSearchParams({
+        from: params.from,
+        limit: String(params.limit),
+        offset: String(params.offset),
+    });
+    if (params.end && params.end !== params.from) query.set('end', params.end);
+    if (params.vehicleId) query.set('vehicleId', params.vehicleId);
+    if (params.driverId) query.set('driverId', params.driverId);
+    if (params.status?.length) query.set('status', params.status.join(','));
+    if (params.priority?.length) query.set('priority', params.priority.join(','));
+    if (params.source) query.set('source', params.source);
+    if (params.search?.trim()) query.set('search', params.search.trim());
+    if (params.overdue) query.set('overdue', 'true');
+    return query.toString();
+}
+
+export function useScheduleServices(params: ScheduleServicesParams, enabled: boolean) {
+    return useQuery({
+        queryKey: schedulingKeys.routeScheduleServices(params),
+        queryFn: () =>
+            apiClient.get<ScheduleServicesPage>(`/api/route-schedule/services?${scheduleServicesQueryString(params)}`),
+        enabled,
+        placeholderData: keepPreviousData,
+        staleTime: STALE.transactional,
+    });
+}
+
+export function useServiceDetail(serviceId: string, enabled: boolean) {
+    return useQuery({
+        queryKey: schedulingKeys.routeScheduleDetail(serviceId),
+        queryFn: () => apiClient.get<ScheduleServiceDetail>(`/api/route-schedule/services/${serviceId}/detail`),
+        enabled,
+        staleTime: STALE.transactional,
     });
 }
 
@@ -105,29 +224,62 @@ export function usePlannedRoute(date: string, vehicleId: string | null, enabled:
 export type VehicleAvailabilityParams = {
     date: string;
     pickupTime?: string;
-    durationMinutes?: number;
     estimatedLoad?: number;
 };
 
 export function useVehicleAvailability(vehicleId: string, params: VehicleAvailabilityParams) {
-    const { date, pickupTime, durationMinutes, estimatedLoad } = params;
+    const { date, pickupTime, estimatedLoad } = params;
     return useQuery({
         queryKey: schedulingKeys.vehicleAvailability(
             vehicleId,
             date,
             pickupTime,
-            durationMinutes,
             estimatedLoad,
         ),
         queryFn: () => {
             const qs = [`date=${date}`];
             if (pickupTime) qs.push(`pickupTime=${pickupTime}`);
-            if (durationMinutes) qs.push(`durationMinutes=${durationMinutes}`);
             if (estimatedLoad) qs.push(`estimatedLoad=${estimatedLoad}`);
             return apiClient.get<VehicleAvailability>(
                 `/api/vehicles/${vehicleId}/availability?${qs.join('&')}`,
             );
         },
         enabled: !!vehicleId && !!date,
+    });
+}
+
+export function useServiceWeighingInfo(serviceId: string, enabled = true) {
+    return useQuery({
+        queryKey: schedulingKeys.serviceWeighingInfo(serviceId),
+        queryFn: () =>
+            apiClient.get<ScheduledServiceWeighingInfo | null>(
+                `/api/weighing/services/${encodeURIComponent(serviceId)}/weighing-info`,
+            ),
+        enabled: enabled && !!serviceId,
+        staleTime: 0,
+    });
+}
+
+export function useFixedRouteWasteTypeOptions(clientId: string, date: string) {
+    return useQuery({
+        queryKey: schedulingKeys.fixedRouteWasteTypes(clientId, date),
+        queryFn: () =>
+            apiClient.get<FixedRouteWasteTypeOptions>(
+                `/api/fixed-routes/client-waste-types?clientId=${encodeURIComponent(clientId)}&date=${date}`,
+            ),
+        enabled: !!clientId && !!date,
+        staleTime: STALE.operational,
+    });
+}
+
+export function useClientWasteTypes(clientId: string, serviceDate: string) {
+    return useQuery({
+        queryKey: schedulingKeys.clientWasteTypes(clientId, serviceDate),
+        queryFn: () =>
+            apiClient.get<ClientWasteTypeOption[]>(
+                `/api/scheduled-services/client-waste-types?clientId=${encodeURIComponent(clientId)}&serviceDate=${serviceDate}`,
+            ),
+        enabled: !!clientId && !!serviceDate,
+        staleTime: STALE.operational,
     });
 }

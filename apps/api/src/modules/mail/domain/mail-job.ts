@@ -1,5 +1,9 @@
 import type {
   AssignmentNoticeDetails,
+  ClientDeliveryScheduledAlertDetails,
+  DeliveryProposalDecisionDetails,
+  DeliveryProposalStaffAlertDetails,
+  CollectionRecordedDetails,
   MailJobContext,
   QuotationReadyDetails,
   UpcomingServiceReminderDetails,
@@ -8,7 +12,9 @@ import type {
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
+  WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
+  WasteRequestProgressNoticeDetails,
 } from './ports/mail.port';
 
 export type { MailJobContext } from './ports/mail.port';
@@ -27,9 +33,19 @@ export type MailJobPayload =
       details: WasteRequestClientValidationAlertDetails;
     }
   | {
+      type: 'sendWasteRequestNewClientVerificationAlert';
+      to: string[];
+      details: WasteRequestNewClientVerificationAlertDetails;
+    }
+  | {
       type: 'sendWasteRequestCarteraRetainedAlert';
       to: string[];
       details: WasteRequestCarteraRetainedAlertDetails;
+    }
+  | {
+      type: 'sendWasteRequestProgressNotice';
+      to: string[];
+      details: WasteRequestProgressNoticeDetails;
     }
   | {
       type: 'sendWasteRequestPendingSiesaValidationAlert';
@@ -39,6 +55,7 @@ export type MailJobPayload =
   | { type: 'sendClientPortalInvitation'; to: string; url: string }
   | { type: 'sendClientPortalAccessGranted'; to: string; url: string }
   | { type: 'sendClientPasswordReset'; to: string; url: string }
+  | { type: 'sendDriverPortalInvitation'; to: string; url: string }
   | {
       type: 'sendUpcomingServiceReminder';
       to: string;
@@ -60,6 +77,21 @@ export type MailJobPayload =
       details: WasteRequestClientAcceptanceAlertDetails;
     }
   | {
+      type: 'sendClientDeliveryScheduledAlert';
+      to: string[];
+      details: ClientDeliveryScheduledAlertDetails;
+    }
+  | {
+      type: 'sendDeliveryProposalStaffAlert';
+      to: string[];
+      details: DeliveryProposalStaffAlertDetails;
+    }
+  | {
+      type: 'sendDeliveryProposalDecision';
+      to: string;
+      details: DeliveryProposalDecisionDetails;
+    }
+  | {
       type: 'sendUrgentServiceCrewAlert';
       to: string;
       details: UrgentServiceCrewAlertDetails;
@@ -68,6 +100,11 @@ export type MailJobPayload =
       type: 'sendAssignmentNotice';
       to: string;
       details: AssignmentNoticeDetails;
+    }
+  | {
+      type: 'sendCollectionRecordedEmail';
+      to: string;
+      details: CollectionRecordedDetails;
     };
 
 export const MAIL_QUEUE = 'mail';

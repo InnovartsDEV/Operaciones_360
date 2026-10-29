@@ -8,6 +8,10 @@
       {
         "include": "modules/mail/infrastructure/assets/*.png",
         "outDir": "dist/src"
+      },
+      {
+        "include": "modules/route-scheduling/disposal-trips/infrastructure/assets/*.png",
+        "outDir": "dist/src"
       }
     ]
   }

@@ -1,5 +1,4 @@
 import {
-    documentNumberError,
     isRutRequired,
     type CreateWasteRequest,
     type WasteRequestPrecheckResult,
@@ -36,13 +35,7 @@ export function getWasteRequestStepErrors(
 
             if (!form.requesterDocumentTypeId) errors.push('Selecciona el tipo de documento.');
             if (!form.requesterDocumentNumber.trim()) {
-                errors.push('Ingresa el número de documento.');
-            } else {
-                const documentError = documentNumberError(
-                    docType?.code,
-                    form.requesterDocumentNumber,
-                );
-                if (documentError) errors.push(documentError);
+                errors.push('El cliente no tiene número de documento registrado.');
             }
             if (isRutRequired(docType?.code) && !form.requesterRut?.trim()) {
                 errors.push('Ingresa el RUT porque el tipo de documento es NIT.');
@@ -58,9 +51,9 @@ export function getWasteRequestStepErrors(
                 errors.push('Ingresa el código NUAP para continuar.');
             }
             if (!form.contractType) {
-                errors.push('Selecciona el tipo de contratación (pública o privada).');
+                errors.push('Selecciona el tipo de recurso (público, privado o ambos).');
             }
-            if (!form.wasteGeneratorName?.trim()) {
+            if (form.isWasteGenerator && !form.wasteGeneratorName?.trim()) {
                 errors.push('Ingresa el nombre del generador de residuos.');
             }
 
@@ -94,16 +87,17 @@ export function getWasteRequestStepErrors(
                 }
             });
 
+            if (!form.requiresTransport && !form.delivery) {
+                errors.push('Selecciona los vehículos de tu flota que llevarán los residuos a planta.');
+            }
+
             if (form.requiresTransport) {
                 if (!form.vehicleTypeId) errors.push('Selecciona el tipo de vehículo.');
+                if (!form.manualTrips && !form.axleConfigurationId) errors.push('Selecciona la configuración de ejes.');
                 if (!form.pickupDepartment) errors.push('Selecciona el departamento de recolección.');
                 if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');
                 if (!form.pickupAddress?.trim()) errors.push('Ingresa la dirección de recolección.');
-                if (!form.pickupFrequencyId) errors.push('Selecciona la frecuencia de recolección.');
                 if (!form.pickupStartDate) errors.push('Selecciona la fecha de inicio de recolección.');
-                if (form.pickupWeekdays.length === 0) {
-                    errors.push('Selecciona al menos un día de recolección.');
-                }
             }
             return errors;
         }

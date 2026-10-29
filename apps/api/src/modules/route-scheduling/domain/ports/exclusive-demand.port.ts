@@ -11,5 +11,6 @@ export interface ExclusiveDemandPort {
     organizationId: string,
     clientId: string | null,
     excludeRequestId?: string,
+    targetUnitId?: string | null,
   ): Promise<number | null>;
 }

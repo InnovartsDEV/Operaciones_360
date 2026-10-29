@@ -11,6 +11,6 @@ export interface RouteExclusionToCreate {
 
 export interface RouteExclusionRepositoryPort {
   create(data: RouteExclusionToCreate): Promise<RouteExclusion>;
-  existsForStopAndDate(fixedRouteStopId: string, date: Date): Promise<boolean>;
   findExcludedStopIds(date: Date): Promise<string[]>;
+  findRescheduledOrigins(serviceIds: string[]): Promise<Map<string, Date>>;
 }

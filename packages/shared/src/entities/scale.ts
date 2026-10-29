@@ -4,7 +4,6 @@ export type Scale = {
     code: string;
     name: string;
     maxCapacity: number | null;
-    disposalSiteId: string;
     active: boolean;
     deletedAt: string | null;
     createdAt: string;

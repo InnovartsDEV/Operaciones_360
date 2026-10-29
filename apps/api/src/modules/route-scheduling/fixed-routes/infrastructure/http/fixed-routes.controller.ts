@@ -20,6 +20,8 @@ import { FixedRoutesService } from '../../application/fixed-routes.service';
 import { CreateFixedRouteDto } from './dto/create-fixed-route.dto';
 import { UpdateFixedRouteDto } from './dto/update-fixed-route.dto';
 import { SetFixedRouteActiveDto } from './dto/set-fixed-route-active.dto';
+import { FixedRoutesQueryDto } from './dto/fixed-routes-query.dto';
+import { FixedRouteWasteTypesQueryDto } from './dto/fixed-route-waste-types-query.dto';
 
 @RequireActiveOrg()
 @Controller('fixed-routes')
@@ -33,23 +35,25 @@ export class FixedRoutesController {
     @Session() session: UserSession,
     @Body() dto: CreateFixedRouteDto,
   ) {
-    const { fixedRoute, notification } = await this.fixedRoutesService.create(
-      session.session.activeOrganizationId!,
-      dto,
-    );
-    return ApiResponseDto.ok(fixedRoute, 'OK', { notification });
+    const { fixedRoute, notification, contractWarnings } =
+      await this.fixedRoutesService.create(
+        session.session.activeOrganizationId!,
+        dto,
+      );
+    return ApiResponseDto.ok(fixedRoute, 'OK', {
+      notification,
+      contractWarnings,
+    });
   }
 
   @Get()
   findAll(
     @Session() session: UserSession,
-    @Query('vehicleId') vehicleId?: string,
-    @Query('weekday') weekday?: string,
-    @Query('driverId') driverId?: string,
+    @Query() query: FixedRoutesQueryDto,
   ) {
     return this.fixedRoutesService.findAll(
       session.session.activeOrganizationId!,
-      { vehicleId, weekday, driverId },
+      query,
     );
   }
 
@@ -62,6 +66,19 @@ export class FixedRoutesController {
     return this.fixedRoutesService.findClientReference(
       session.session.activeOrganizationId!,
       clientId,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
+  @Get('client-waste-types')
+  findClientWasteTypes(
+    @Session() session: UserSession,
+    @Query() query: FixedRouteWasteTypesQueryDto,
+  ) {
+    return this.fixedRoutesService.findClientWasteTypeOptions(
+      session.session.activeOrganizationId!,
+      query.clientId,
+      query.date,
     );
   }
 
@@ -98,12 +115,16 @@ export class FixedRoutesController {
     @Param('id') id: string,
     @Body() dto: UpdateFixedRouteDto,
   ) {
-    const { fixedRoute, notification } = await this.fixedRoutesService.update(
-      id,
-      session.session.activeOrganizationId!,
-      dto,
-    );
-    return ApiResponseDto.ok(fixedRoute, 'OK', { notification });
+    const { fixedRoute, notification, contractWarnings } =
+      await this.fixedRoutesService.update(
+        id,
+        session.session.activeOrganizationId!,
+        dto,
+      );
+    return ApiResponseDto.ok(fixedRoute, 'OK', {
+      notification,
+      contractWarnings,
+    });
   }
 
   @Audited('FixedRoute')

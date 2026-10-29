@@ -6,6 +6,8 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DatePicker } from '@/components/ui/date-picker';
+import { TimePicker } from '@/components/ui/time-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     DialogDescription,
@@ -15,14 +17,17 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useActiveVehicles, useDrivers } from '../api/hooks';
+import { useActiveVehicles, useClientWasteTypes, useDrivers, useVehicleAssignments } from '../api/hooks';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
+import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
+import { ClientCarteraNotice } from './ClientCarteraNotice';
+import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 
 type ClientsResponse = { items: Client[]; total: number };
 
-const DEFAULT_DURATION_MINUTES = 60;
+const NO_WASTE_TYPES_MESSAGE = 'El cliente no tiene tarifas con tipo de residuo vigentes';
 
 const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: string }[] = [
     { value: 'BAJA', label: 'Baja' },
@@ -31,21 +36,15 @@ const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: stri
     { value: 'URGENTE', label: 'Urgente' },
 ];
 
-export function ScheduledServiceForm({
-    weekStartIso,
-    onDone,
-}: {
-    weekStartIso: string;
-    onDone: () => void;
-}) {
+export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
     const queryClient = useQueryClient();
     const [vehicleId, setVehicleId] = useState('');
     const [clientId, setClientId] = useState('');
     const [clientSearch, setClientSearch] = useState('');
     const [selectedClient, setSelectedClient] = useState<Client | null>(null);
     const [serviceDate, setServiceDate] = useState('');
+    const [wasteTypeSelection, setWasteTypeSelection] = useState<string[]>([]);
     const [pickupTime, setPickupTime] = useState('');
-    const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
     const [driverId, setDriverId] = useState('');
     const [driverName, setDriverName] = useState('');
     const [crew, setCrew] = useState<CrewMemberDraft[]>([]);
@@ -56,7 +55,21 @@ export function ScheduledServiceForm({
 
     const { data: activeVehicles } = useActiveVehicles();
     const { data: drivers } = useDrivers();
+    const { data: assignments } = useVehicleAssignments();
     const activeDrivers = drivers?.filter((driver) => driver.isActive) ?? [];
+
+    function handleVehicleChange(newVehicleId: string) {
+        setVehicleId(newVehicleId);
+        if (driverId) return;
+        const assigned = (assignments ?? [])
+            .filter((assignment) => assignment.vehicleId === newVehicleId && assignment.isActive)
+            .map((assignment) => activeDrivers.find((driver) => driver.id === assignment.driverId))
+            .filter((driver): driver is (typeof activeDrivers)[number] => !!driver);
+        if (assigned.length === 1) {
+            setDriverId(assigned[0].id);
+            setDriverName(assigned[0].name);
+        }
+    }
 
     function handleSelectDriver(id: string) {
         setDriverId(id);
@@ -71,22 +84,31 @@ export function ScheduledServiceForm({
     });
     const clients = clientsData?.items ?? [];
 
+    const wasteTypesQuery = useClientWasteTypes(clientId, serviceDate);
+    const wasteTypeOptions = wasteTypesQuery.data;
+    const wasteTypeIds = wasteTypeOptions
+        ? wasteTypeSelection.filter((id) => wasteTypeOptions.some((option) => option.id === id))
+        : [];
+    const wasteTypesReady = !!clientId && !!serviceDate;
+    const noWasteTypesAvailable = wasteTypesReady && !!wasteTypeOptions && wasteTypeOptions.length === 0;
+
     function handleSelectClient(client: Client) {
+        setWasteTypeSelection([]);
         setClientId(client.id);
         setSelectedClient(client);
         setClientSearch('');
     }
 
-    const isValid = !!vehicleId && !!clientId && !!serviceDate && !!pickupTime;
+    const isValid = !!vehicleId && !!clientId && !!serviceDate && !!pickupTime && wasteTypeIds.length > 0;
 
     const save = useMutation({
         mutationFn: () => {
             const body: CreateScheduledService = {
                 vehicleId,
                 clientId,
+                wasteTypeIds,
                 serviceDate,
                 pickupTime,
-                durationMinutes,
                 driverId: driverId || undefined,
                 driverName: driverName.trim() || undefined,
                 label: label.trim() || undefined,
@@ -100,7 +122,7 @@ export function ScheduledServiceForm({
         onSuccess: async ({ meta }) => {
             assignmentToast('Servicio puntual registrado.', meta?.notification);
             await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+                queryKey: schedulingKeys.routeSchedule(),
             });
             onDone();
         },
@@ -132,15 +154,20 @@ export function ScheduledServiceForm({
                 )}
                 <div className="grid gap-2">
                     <Label htmlFor="ss-vehicle">Vehículo</Label>
-                    <Select value={vehicleId || undefined} onValueChange={setVehicleId}>
+                    <Select value={vehicleId || undefined} onValueChange={handleVehicleChange}>
                         <SelectTrigger id="ss-vehicle" className="w-full">
                             <SelectValue placeholder="Selecciona un vehículo" />
                         </SelectTrigger>
                         <SelectContent>
                             {activeVehicles?.map((v) => (
                                 <SelectItem key={v.id} value={v.id}>
-                                    {v.plate}
-                                    {v.name ? ` — ${v.name}` : ''}
+                                    <span className="flex items-center gap-2">
+                                        <span>
+                                            {v.plate}
+                                            {v.name ? ` — ${v.name}` : ''}
+                                        </span>
+                                        <VehicleDocsBadge documents={v.documents} />
+                                    </span>
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -158,6 +185,7 @@ export function ScheduledServiceForm({
                                 onClick={() => {
                                     setSelectedClient(null);
                                     setClientId('');
+                                    setWasteTypeSelection([]);
                                 }}
                             >
                                 Cambiar
@@ -193,40 +221,44 @@ export function ScheduledServiceForm({
                             )}
                         </>
                     )}
+                    <ClientCarteraNotice clientId={clientId} />
                 </div>
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-waste-types">Tipo de residuo</Label>
+                    <WasteTypeMultiSelect
+                        id="ss-waste-types"
+                        options={wasteTypeOptions ?? []}
+                        value={wasteTypeIds}
+                        onChange={setWasteTypeSelection}
+                        disabled={!wasteTypesReady || noWasteTypesAvailable}
+                        loading={wasteTypesReady && wasteTypesQuery.isPending}
+                        describedBy="ss-waste-types-note"
+                    />
+                    <p
+                        id="ss-waste-types-note"
+                        className={noWasteTypesAvailable ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+                    >
+                        {noWasteTypesAvailable
+                            ? NO_WASTE_TYPES_MESSAGE
+                            : wasteTypesQuery.isError
+                              ? 'No se pudieron cargar los tipos de residuo del cliente.'
+                              : wasteTypesReady
+                                ? 'Solo se listan los tipos de las tarifas vigentes del cliente.'
+                                : 'Elige primero el cliente y la fecha.'}
+                    </p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="ss-date">Fecha</Label>
-                        <Input
+                        <DatePicker
                             id="ss-date"
-                            type="date"
                             value={serviceDate}
-                            onChange={(e) => setServiceDate(e.target.value)}
-                            required
+                            onChange={(value) => setServiceDate(value ?? '')}
                         />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="ss-time">Hora</Label>
-                        <Input
-                            id="ss-time"
-                            type="time"
-                            value={pickupTime}
-                            onChange={(e) => setPickupTime(e.target.value)}
-                            required
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="ss-duration">Duración (min)</Label>
-                        <Input
-                            id="ss-duration"
-                            type="number"
-                            min={15}
-                            max={480}
-                            step={15}
-                            value={durationMinutes}
-                            onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                            required
-                        />
+                        <TimePicker id="ss-time" value={pickupTime} onChange={setPickupTime} />
                     </div>
                 </div>
                 <div className="grid gap-2">

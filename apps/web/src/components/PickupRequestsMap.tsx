@@ -12,7 +12,7 @@ type PickupRequestsMapProps = {
 
 export function PickupRequestsMap({ requests, frequencyName }: PickupRequestsMapProps) {
     return (
-        <div className="h-[60svh] lg:h-128">
+        <div className="h-[60svh] lg:h-[calc(100dvh_-_270px)] lg:min-h-96">
             <Map center={DEFAULT_CENTER} zoom={DEFAULT_ZOOM} scrollWheelZoom className="z-0! min-h-0! border border-border">
                 <MapTileLayer />
                 <MapZoomControl />

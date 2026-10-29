@@ -2,19 +2,20 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { TreatmentWithWasteTypeIds } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import type { TreatmentWithWasteTypes } from '@repo/shared';
+import { Plus, Pencil, Trash2, AlertCircle, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
-import { useParametersForType } from '../lib/waste-request-catalogs';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TreatmentForm, treatmentsQueryKey } from '../components/forms/TreatmentForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import { Label } from '../components/ui/label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
+import { WasteTypeSelect } from '../components/WasteTypeSelect';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
@@ -29,6 +30,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/treatments')({
@@ -38,35 +40,94 @@ export const Route = createFileRoute('/treatments')({
     component: TreatmentsPage,
 });
 
+const MAX_VISIBLE_LINKS = 3;
+
+function WasteTypeLink({ link }: { link: TreatmentWithWasteTypes['wasteTypes'][number] }) {
+    return (
+        <span className="flex max-w-full min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
+            <Badge variant="secondary" className="max-w-full font-normal" title={link.wasteType.name}>
+                <span className="truncate">{link.wasteType.name}</span>
+            </Badge>
+            <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+            {link.disposalSite ? (
+                <Badge variant="outline" className="max-w-full font-normal" title={link.disposalSite.name}>
+                    <span className="truncate">{link.disposalSite.name}</span>
+                </Badge>
+            ) : (
+                <Badge
+                    variant="outline"
+                    className="border-amber-500/35 bg-amber-500/15 font-normal text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+                >
+                    Sin celda
+                </Badge>
+            )}
+        </span>
+    );
+}
+
+function WasteTypeLinks({ links }: { links: TreatmentWithWasteTypes['wasteTypes'] }) {
+    if (links.length === 0) {
+        return <span className="text-muted-foreground">—</span>;
+    }
+    const visible = links.slice(0, MAX_VISIBLE_LINKS);
+    const hidden = links.slice(MAX_VISIBLE_LINKS);
+    return (
+        <div className="flex w-80 max-w-full min-w-0 flex-col items-start gap-1.5">
+            {visible.map((link) => (
+                <WasteTypeLink key={link.wasteTypeId} link={link} />
+            ))}
+            {hidden.length > 0 && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <button type="button" className="text-xs text-muted-foreground hover:text-foreground">
+                            +{hidden.length} más
+                        </button>
+                    </TooltipTrigger>
+                    <TooltipContent className="flex flex-col gap-1">
+                        {hidden.map((link) => (
+                            <span key={link.wasteTypeId}>
+                                {link.wasteType.name} → {link.disposalSite?.name ?? 'Sin celda'}
+                            </span>
+                        ))}
+                    </TooltipContent>
+                </Tooltip>
+            )}
+        </div>
+    );
+}
+
 function TreatmentsPage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
 
+    const [wasteTypeFilter, setWasteTypeFilter] = useState('');
+
     const { data: treatments, isPending, error } = useQuery({
-        queryKey: treatmentsQueryKey,
-        queryFn: () =>
-            apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments?includeInactive=true'),
+        queryKey: [...treatmentsQueryKey, 'list', { includeInactive: true, wasteTypeId: wasteTypeFilter }],
+        queryFn: () => {
+            const params = new URLSearchParams({ includeInactive: 'true' });
+            if (wasteTypeFilter) params.set('wasteTypeId', wasteTypeFilter);
+            return apiClient.get<TreatmentWithWasteTypes[]>(`/api/treatments?${params.toString()}`);
+        },
     });
 
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
-
-    const [editingTreatment, setEditingTreatment] = useState<TreatmentWithWasteTypeIds | null>(null);
+    const [editingTreatment, setEditingTreatment] = useState<TreatmentWithWasteTypes | null>(null);
     const [showForm, setShowForm] = useState(false);
-    const [deleteTarget, setDeleteTarget] = useState<TreatmentWithWasteTypeIds | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<TreatmentWithWasteTypes | null>(null);
 
     function startCreate() {
         setEditingTreatment(null);
         setShowForm(true);
     }
 
-    function startEdit(treatment: TreatmentWithWasteTypeIds) {
+    function startEdit(treatment: TreatmentWithWasteTypes) {
         setEditingTreatment(treatment);
         setShowForm(true);
     }
 
     const remove = useMutation({
-        mutationFn: (id: string) => apiClient.delete<TreatmentWithWasteTypeIds>(`/api/treatments/${id}`),
+        mutationFn: (id: string) => apiClient.delete<TreatmentWithWasteTypes>(`/api/treatments/${id}`),
         onSuccess: async () => {
             setDeleteTarget(null);
             toast.success('Tratamiento eliminado.');
@@ -76,7 +137,7 @@ function TreatmentsPage() {
 
     const toggleActive = useMutation({
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
-            apiClient.patch<TreatmentWithWasteTypeIds>(`/api/treatments/${id}/active`, { active }),
+            apiClient.patch<TreatmentWithWasteTypes>(`/api/treatments/${id}/active`, { active }),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: treatmentsQueryKey });
         },
@@ -85,9 +146,7 @@ function TreatmentsPage() {
         },
     });
 
-    const columns = useMemo<ColumnDef<TreatmentWithWasteTypeIds>[]>(() => {
-        const wasteTypeName = (id: string) =>
-            wasteTypes.data?.find((p) => p.id === id)?.name ?? id;
+    const columns = useMemo<ColumnDef<TreatmentWithWasteTypes>[]>(() => {
         return [
             {
                 accessorKey: 'code',
@@ -110,23 +169,9 @@ function TreatmentsPage() {
                 ),
             },
             {
-                accessorKey: 'wasteTypeIds',
-                header: 'Tipos de residuo',
-                cell: ({ row }) => {
-                    const ids = row.original.wasteTypeIds;
-                    if (ids.length === 0) {
-                        return <span className="text-muted-foreground">—</span>;
-                    }
-                    return (
-                        <div className="flex max-w-64 flex-wrap gap-1">
-                            {ids.map((id) => (
-                                <Badge key={id} variant="secondary" className="font-normal">
-                                    {wasteTypeName(id)}
-                                </Badge>
-                            ))}
-                        </div>
-                    );
-                },
+                id: 'wasteTypes',
+                header: 'Residuos y celdas',
+                cell: ({ row }) => <WasteTypeLinks links={row.original.wasteTypes} />,
             },
             {
                 accessorKey: 'description',
@@ -165,29 +210,34 @@ function TreatmentsPage() {
                 id: 'actions',
                 header: () => <span className="sr-only">Acciones</span>,
                 cell: ({ row }) => (
-                    <div className="flex items-center justify-end gap-1">
-                        {can('treatment', 'update') && (
-                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(row.original)}>
-                                <Pencil />
-                                <span className="sr-only">Editar</span>
-                            </Button>
-                        )}
-                        {can('treatment', 'delete') && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => setDeleteTarget(row.original)}
-                            >
-                                <Trash2 />
-                                <span className="sr-only">Eliminar</span>
-                            </Button>
-                        )}
-                    </div>
+                    <RowActions
+                        label="Acciones del tratamiento"
+                        items={[
+                            ...(can('treatment', 'update')
+                                ? [
+                                      {
+                                          label: 'Editar',
+                                          icon: Pencil,
+                                          onSelect: () => startEdit(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('treatment', 'delete')
+                                ? [
+                                      {
+                                          label: 'Eliminar',
+                                          icon: Trash2,
+                                          destructive: true,
+                                          onSelect: () => setDeleteTarget(row.original),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 ),
             },
         ];
-    }, [can, toggleActive, wasteTypes.data]);
+    }, [can, toggleActive]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tratamientos' }]}>
@@ -201,8 +251,19 @@ function TreatmentsPage() {
                 )}
             </div>
 
+            <div className="grid w-full gap-2 sm:max-w-xs">
+                <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
+                <WasteTypeSelect
+                    id="filter-waste-type"
+                    value={wasteTypeFilter}
+                    onChange={(id) => setWasteTypeFilter(id)}
+                    clearLabel="Todos los residuos"
+                    placeholder="Todos los residuos"
+                />
+            </div>
+
             <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className="sm:max-w-lg">
+                <ResponsiveDialogContent size="form">
                     <TreatmentForm
                         treatment={editingTreatment ?? undefined}
                         onDone={() => setShowForm(false)}
@@ -231,7 +292,7 @@ function TreatmentsPage() {
 
             {!isPending && (!treatments || treatments.length === 0) && (
                 <p className="py-8 text-center text-sm text-muted-foreground">
-                    Todavía no hay tratamientos.
+                    {wasteTypeFilter ? 'No hay tratamientos para este tipo de residuo.' : 'Todavía no hay tratamientos.'}
                 </p>
             )}
 

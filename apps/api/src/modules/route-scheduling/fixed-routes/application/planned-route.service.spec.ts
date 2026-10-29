@@ -19,13 +19,14 @@ function makeService(
     organizationId: 'org-1',
     sourceType: 'AD_HOC',
     status: 'PROGRAMADO',
+    priority: 'MEDIA',
     fixedRouteId: null,
     fixedRouteStopId: null,
     vehicleId: 'veh-1',
     clientId: null,
+    driverId: null,
     serviceDate: new Date('2026-08-27T00:00:00.000Z'),
     pickupTime: null,
-    durationMinutes: null,
     driverName: null,
     label: null,
     estimatedLoad: null,
@@ -33,8 +34,14 @@ function makeService(
     notificationEmail: null,
     notificationSentAt: null,
     externalRequestId: null,
+    confirmedAt: null,
+    startedAt: null,
+    arrivedAt: null,
+    completedAt: null,
+    completedByDriverId: null,
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
     crew: [],
+    wasteTypes: [],
     ...overrides,
   };
 }
@@ -46,8 +53,10 @@ function makeStop(overrides: Partial<FixedRouteStop> = {}): FixedRouteStop {
     clientId: 'client-1',
     lat: 10.4,
     lng: -75.5,
+    address: null,
     order: 0,
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
+    wasteTypes: [],
     ...overrides,
   };
 }
@@ -59,6 +68,7 @@ function makeRoute(overrides: Partial<FixedRoute> = {}): FixedRoute {
     vehicleId: 'veh-1',
     driverId: 'drv-1',
     disposalSiteId: null,
+    zoneId: null,
     name: 'Ruta 1',
     weekdays: ['Mié'],
     startDate: null,
@@ -297,6 +307,7 @@ describe('PlannedRouteService', () => {
     const serviceLocation: ServiceLocationPort = { findServiceLocations };
     const recurringDemand: RecurringDemandPort = {
       findClientRecurringReference: jest.fn().mockResolvedValue(null),
+      findClientRecurringReferences: jest.fn().mockResolvedValue({}),
     };
 
     const { service } = makeHarness({
@@ -321,13 +332,17 @@ describe('PlannedRouteService', () => {
       }),
     ];
     const recurringDemand: RecurringDemandPort = {
-      findClientRecurringReference: jest.fn().mockResolvedValue({
-        weekdays: [],
-        startDate: null,
-        frequencyLabel: null,
-        address: 'Estimated address',
-        lat: 9.9,
-        lng: -74.9,
+      findClientRecurringReference: jest.fn(),
+      findClientRecurringReferences: jest.fn().mockResolvedValue({
+        'client-1': {
+          weekdays: [],
+          startDate: null,
+          frequencyLabel: null,
+          address: 'Estimated address',
+          lat: 9.9,
+          lng: -74.9,
+          clientAddress: null,
+        },
       }),
     };
 
@@ -425,16 +440,29 @@ describe('PlannedRouteService', () => {
         clientId: `client-${i}`,
       }),
     );
-    const findClientRecurringReference = jest.fn().mockResolvedValue({
-      weekdays: [],
-      startDate: null,
-      frequencyLabel: null,
-      address: null,
-      lat: 1,
-      lng: 1,
-    });
+    const findClientRecurringReferences = jest
+      .fn()
+      .mockImplementation((_org: string, clientIds: string[]) =>
+        Promise.resolve(
+          Object.fromEntries(
+            clientIds.map((id) => [
+              id,
+              {
+                weekdays: [],
+                startDate: null,
+                frequencyLabel: null,
+                address: null,
+                lat: 1,
+                lng: 1,
+                clientAddress: null,
+              },
+            ]),
+          ),
+        ),
+      );
     const recurringDemand: RecurringDemandPort = {
-      findClientRecurringReference,
+      findClientRecurringReference: jest.fn(),
+      findClientRecurringReferences,
     };
 
     const { service } = makeHarness({ services, recurringDemand });
@@ -445,7 +473,7 @@ describe('PlannedRouteService', () => {
       'veh-1',
     );
 
-    expect(findClientRecurringReference).toHaveBeenCalledTimes(25);
+    expect(findClientRecurringReferences).toHaveBeenCalledTimes(1);
     expect(result.stops).toHaveLength(25);
     expect(
       result.unplotted.filter((u) => u.reason === 'estimate_limit'),

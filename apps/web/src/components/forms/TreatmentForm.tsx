@@ -1,17 +1,26 @@
-import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateTreatment, Treatment, TreatmentWithWasteTypeIds } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
-import { AlertCircle } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+    CreateTreatment,
+    DisposalSite,
+    Treatment,
+    TreatmentWasteTypeItem,
+    TreatmentWithWasteTypes,
+} from '@repo/shared';
+import { setTreatmentWasteTypesSchema } from '@repo/shared';
+import { AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useParametersForType } from '../../lib/waste-request-catalogs';
+import { disposalSitesQueryKey } from '../../lib/disposal-sites';
+import { STALE } from '../../lib/query-config';
+import { WasteTypeSelect } from '../WasteTypeSelect';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 
@@ -37,7 +46,7 @@ export function TreatmentForm({
     treatment,
     onDone,
 }: {
-    treatment?: TreatmentWithWasteTypeIds;
+    treatment?: TreatmentWithWasteTypes;
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
@@ -45,53 +54,85 @@ export function TreatmentForm({
     const [form, setForm] = useState<CreateTreatment>(
         treatment ? toForm(treatment) : emptyForm,
     );
-    const [wasteTypeIds, setWasteTypeIds] = useState<string[]>(
-        treatment?.wasteTypeIds ?? [],
+    const [rows, setRows] = useState<TreatmentWasteTypeItem[]>(
+        () =>
+            treatment?.wasteTypes.map((link) => ({
+                wasteTypeId: link.wasteTypeId,
+                disposalSiteId: link.disposalSite?.id ?? '',
+            })) ?? [],
     );
+    const [createdId, setCreatedId] = useState<string | null>(null);
+    const [validationError, setValidationError] = useState<string | null>(null);
 
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const sitesQuery = useQuery({
+        queryKey: disposalSitesQueryKey,
+        queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
+        staleTime: STALE.reference,
+    });
+    const activeSites = useMemo(
+        () => (sitesQuery.data ?? []).filter((site) => site.active && !site.deletedAt),
+        [sitesQuery.data],
+    );
+    const resolvedRows = useMemo(() => {
+        if (!sitesQuery.data) return rows;
+        const activeIds = new Set(activeSites.map((site) => site.id));
+        return rows.map((row) => ({
+            ...row,
+            disposalSiteId: activeIds.has(row.disposalSiteId) ? row.disposalSiteId : '',
+        }));
+    }, [rows, activeSites, sitesQuery.data]);
+    const rowsIncomplete =
+        !sitesQuery.data || resolvedRows.some((row) => !row.wasteTypeId || !row.disposalSiteId);
 
     const save = useMutation({
-        mutationFn: async () => {
-            if (treatment) {
-                return apiClient.patch<Treatment>(`/api/treatments/${treatment.id}`, form);
+        mutationFn: async (items: TreatmentWasteTypeItem[]) => {
+            let id = treatment?.id ?? createdId;
+            if (id) {
+                await apiClient.patch<Treatment>(`/api/treatments/${id}`, form);
+            } else {
+                const created = await apiClient.post<Treatment>('/api/treatments', form);
+                id = created.id;
+                setCreatedId(id);
             }
-            return apiClient.post<Treatment>('/api/treatments', form);
+            return apiClient.put<TreatmentWithWasteTypes>(`/api/treatments/${id}/waste-types`, {
+                items,
+            });
         },
-        onSuccess: async (created) => {
-            await syncWasteTypes(treatment?.id ?? created.id);
+        onSuccess: async () => {
             toast.success(treatment ? 'Tratamiento actualizado.' : 'Tratamiento creado.');
-            await queryClient.invalidateQueries({ queryKey: treatmentsQueryKey });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: treatmentsQueryKey }),
+                queryClient.invalidateQueries({ queryKey: disposalSitesQueryKey }),
+            ]);
             onDone();
         },
-        onError: (error) => {
+        onError: async (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo guardar el tratamiento.');
+            await queryClient.invalidateQueries({ queryKey: treatmentsQueryKey });
         },
     });
 
-    async function syncWasteTypes(id: string) {
-        const current = treatment?.wasteTypeIds ?? [];
-        const toAssign = wasteTypeIds.filter((wt) => !current.includes(wt));
-        const toRemove = current.filter((wt) => !wasteTypeIds.includes(wt));
-        await Promise.all([
-            ...toAssign.map((wt) =>
-                apiClient.post<void>(`/api/treatments/${id}/waste-types`, { wasteTypeId: wt }),
-            ),
-            ...toRemove.map((wt) =>
-                apiClient.delete<void>(`/api/treatments/${id}/waste-types/${wt}`),
-            ),
-        ]);
+    function updateRow(index: number, patch: Partial<TreatmentWasteTypeItem>) {
+        setRows(resolvedRows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
     }
 
-    function toggleWasteType(id: string, checked: boolean) {
-        setWasteTypeIds((prev) =>
-            checked ? [...prev, id] : prev.filter((wt) => wt !== id),
-        );
+    function removeRow(index: number) {
+        setRows(resolvedRows.filter((_, i) => i !== index));
+    }
+
+    function addRow() {
+        setRows([...resolvedRows, { wasteTypeId: '', disposalSiteId: '' }]);
     }
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
-        save.mutate();
+        const parsed = setTreatmentWasteTypesSchema.safeParse({ items: resolvedRows });
+        if (!parsed.success) {
+            setValidationError(parsed.error.issues[0]?.message ?? 'Revisa los tipos de residuo.');
+            return;
+        }
+        setValidationError(null);
+        save.mutate(parsed.data.items);
     }
 
     return (
@@ -100,16 +141,18 @@ export function TreatmentForm({
                 <DialogTitle>{treatment ? 'Editar tratamiento' : 'Crear tratamiento'}</DialogTitle>
                 <DialogDescription>
                     {treatment
-                        ? 'Modifica los datos del tratamiento y sus tipos de residuo.'
+                        ? 'Modifica los datos del tratamiento, sus tipos de residuo y su celda de disposición.'
                         : 'Completa los datos para crear un tratamiento.'}
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                {save.error && (
+                {(validationError || save.error) && (
                     <Alert variant="destructive">
                         <AlertCircle />
                         <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo guardar el tratamiento.'}
+                            {validationError ??
+                                (save.error as ApiError).message ??
+                                'No se pudo guardar el tratamiento.'}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -149,32 +192,83 @@ export function TreatmentForm({
 
                 <div className="grid gap-2">
                     <Label>Tipos de residuo aplicables</Label>
-                    {!wasteTypes.data || wasteTypes.data.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                            No hay tipos de residuo configurados. Crea los parámetros en Parámetros
-                            primero.
+                    {resolvedRows.length === 0 ? (
+                        <p className="rounded-md border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+                            Este tratamiento aún no tiene tipos de residuo.
                         </p>
                     ) : (
-                        <div className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2">
-                            {wasteTypes.data.map((parameter) => {
-                                const checked = wasteTypeIds.includes(parameter.id);
-                                return (
-                                    <label
-                                        key={parameter.id}
-                                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/40"
+                        <div className="grid gap-3">
+                            <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] gap-2 text-xs font-medium text-muted-foreground sm:grid">
+                                <span>Tipo de residuo</span>
+                                <span>Celda de disposición</span>
+                                <span />
+                            </div>
+                            {resolvedRows.map((row, index) => (
+                                <div
+                                    key={index}
+                                    className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] sm:items-start"
+                                >
+                                    <WasteTypeSelect
+                                        value={row.wasteTypeId}
+                                        onChange={(id) => updateRow(index, { wasteTypeId: id })}
+                                        excludeIds={resolvedRows
+                                            .filter((_, i) => i !== index)
+                                            .map((other) => other.wasteTypeId)
+                                            .filter(Boolean)}
+                                        placeholder="Tipo de residuo"
+                                        searchPlaceholder="Buscar tipo de residuo…"
+                                        aria-label={`Tipo de residuo ${index + 1}`}
+                                    />
+                                    <div className="grid gap-1">
+                                        <Select
+                                            value={row.disposalSiteId}
+                                            onValueChange={(id) => updateRow(index, { disposalSiteId: id })}
+                                        >
+                                            <SelectTrigger
+                                                className="w-full min-w-0"
+                                                aria-label={`Celda de disposición ${index + 1}`}
+                                                aria-invalid={
+                                                    (!!row.wasteTypeId && !row.disposalSiteId) || undefined
+                                                }
+                                            >
+                                                <SelectValue placeholder="Celda de disposición" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {activeSites.map((site) => (
+                                                    <SelectItem key={site.id} value={site.id}>
+                                                        {site.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        {row.wasteTypeId && !row.disposalSiteId && !sitesQuery.isPending && (
+                                            <p className="text-xs text-destructive">Selecciona la celda.</p>
+                                        )}
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-9 justify-self-end sm:size-8 sm:justify-self-auto"
+                                        onClick={() => removeRow(index)}
                                     >
-                                        <Checkbox
-                                            checked={checked}
-                                            onCheckedChange={(value) =>
-                                                toggleWasteType(parameter.id, value === true)
-                                            }
-                                        />
-                                        <span>{parameter.name}</span>
-                                    </label>
-                                );
-                            })}
+                                        <X />
+                                        <span className="sr-only">Quitar</span>
+                                    </Button>
+                                </div>
+                            ))}
                         </div>
                     )}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-fit"
+                        onClick={addRow}
+                    >
+                        <Plus />
+                        Agregar residuo
+                    </Button>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -194,7 +288,7 @@ export function TreatmentForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <Button type="submit" disabled={save.isPending || !isOnline || rowsIncomplete}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
                     </Button>
                 </div>

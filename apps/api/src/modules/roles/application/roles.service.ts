@@ -5,12 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { customStatement, resolveGrantedPermissions } from '@repo/shared';
+import { resolveGrantedPermissions } from '@repo/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   type BuiltInRoleName,
   getEffectiveRoles,
   isBuiltInRoleName,
+  toStoredOverride,
 } from '../../../lib/role-permissions';
 import type { Role } from '../domain/entities/role.entity';
 import {
@@ -95,12 +96,7 @@ export class RolesService {
       }
     }
 
-    const validResources = new Set(Object.keys(customStatement));
-    const appPermission = Object.fromEntries(
-      Object.entries(permission).filter(([resource]) =>
-        validResources.has(resource),
-      ),
-    );
+    const appPermission = toStoredOverride(permission);
 
     await this.roleOverrideRepository.upsert(
       organizationId,

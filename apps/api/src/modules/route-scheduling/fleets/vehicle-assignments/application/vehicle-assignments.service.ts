@@ -15,6 +15,10 @@ import {
 } from '../../drivers/domain/ports/driver.repository.port';
 import type { Driver } from '../../drivers/domain/entities/driver.entity';
 import {
+  assertDriverFleetAllowed,
+  assertVehicleFleetAllowed,
+} from '../../../domain/fleet-owner';
+import {
   VEHICLE_REPOSITORY,
   type VehicleRepositoryPort,
 } from '../../../vehicles/domain/ports/vehicle.repository.port';
@@ -49,6 +53,7 @@ export class VehicleAssignmentsService {
     if (!driver || driver.organizationId !== organizationId) {
       throw new NotFoundException('Driver not found');
     }
+    assertDriverFleetAllowed(driver, []);
     return driver;
   }
 
@@ -60,6 +65,7 @@ export class VehicleAssignmentsService {
     if (!vehicle || vehicle.organizationId !== organizationId) {
       throw new NotFoundException('Vehicle not found');
     }
+    assertVehicleFleetAllowed(vehicle, []);
     return vehicle;
   }
 
@@ -72,7 +78,7 @@ export class VehicleAssignmentsService {
       driver.crewMembers,
     );
     return this.assignmentNotifications.notify(
-      [driverRecipient(driver), ...crewRecips],
+      [...driverRecipient(driver), ...crewRecips],
       skipped,
       {
         kind: 'VEHICULO',

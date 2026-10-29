@@ -1,0 +1,109 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: authmodule
+      POSTGRES_PASSWORD: authmodule
+      POSTGRES_DB: authmodule
+      TZ: UTC
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U authmodule']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Backs the mail queue (BullMQ) — see apps/api/src/modules/mail.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      WEB_URL: ${WEB_URL}
+      # Must exactly match the public origin serving the web app (e.g. https://app.example.com, no trailing slash).
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:?set TRUSTED_ORIGINS}
+      PORT: 3000
+      TZ: UTC
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:?set SMTP_PORT}
+      SMTP_USER: ${SMTP_USER:?set SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS:?set SMTP_PASS}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL}
+      AI_MODEL: ${AI_MODEL}
+      AI_MAX_TOOL_ROUNDS: ${AI_MAX_TOOL_ROUNDS:-5}
+      SIESA_BASE_URL: ${SIESA_BASE_URL}
+      SIESA_TIMEOUT_MS: ${SIESA_TIMEOUT_MS:-60000}
+      SIESA_ID_COMPANIA: ${SIESA_ID_COMPANIA}
+      SIESA_CONNI_KEY: ${SIESA_CONNI_KEY}
+      SIESA_CONNI_TOKEN: ${SIESA_CONNI_TOKEN}
+      SIESA_CLIENTS_QUERY_DESCRIPTION: ${SIESA_CLIENTS_QUERY_DESCRIPTION:-TerceroCliente}
+      SIESA_ACCOUNT_STATEMENT_QUERY_DESCRIPTION: ${SIESA_ACCOUNT_STATEMENT_QUERY_DESCRIPTION:-EstadoDeCuentas}
+      SIESA_CLIENT_FIELD_NIT: ${SIESA_CLIENT_FIELD_NIT:-}
+      UPLOADS_DIR: /app/uploads
+      CLIENT_PORTAL_ORG_SLUG: ${CLIENT_PORTAL_ORG_SLUG:-bioger}
+      TEMPLATE_ENGINE_URL: ${TEMPLATE_ENGINE_URL:-http://plantillas-api:3000}
+      TEMPLATE_ENGINE_API_KEY: ${TEMPLATE_ENGINE_API_KEY:?set TEMPLATE_ENGINE_API_KEY}
+      TEMPLATE_ENGINE_TIMEOUT_MS: ${TEMPLATE_ENGINE_TIMEOUT_MS:-15000}
+    ports:
+      - '3000:3000'
+    networks:
+      default:
+      ops360-net:
+        aliases:
+          - ops360-api
+    volumes:
+      - /mnt/nas/uploads:/app/uploads
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_CARTO_API_KEY: ${VITE_CARTO_API_KEY}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '8080:80'
+    networks:
+      - default
+      - ops360-net
+
+networks:
+  ops360-net:
+    external: true
+
+volumes:
+  postgres_data:

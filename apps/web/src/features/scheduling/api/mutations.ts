@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { FixedRoute, ScheduledService } from '@repo/shared';
+import type { FixedRoute, ScheduledService, ScheduleServicesPage } from '@repo/shared';
 import { apiClient } from '../../../lib/api-client';
+import { retryTransientErrors } from '../../../lib/retry-policy';
 import { schedulingKeys } from './query-keys';
 import type { ScheduleWeekDay } from './hooks';
 
@@ -38,18 +39,40 @@ export type UpdatePriorityVariables = {
 
 export type ToggleFixedRouteActiveVariables = { id: string; isActive: boolean };
 
-type WeekSnapshot = { previous: ScheduleWeekDay[] | undefined };
+type PagesSnapshot = Array<[readonly unknown[], ScheduleServicesPage | undefined]>;
+type WeekSnapshot = { previous: ScheduleWeekDay[] | undefined; pages: PagesSnapshot };
+type PageRowUpdate = (row: ScheduleServicesPage['items'][number]) => ScheduleServicesPage['items'][number] | null;
 type FixedRoutesSnapshot = { entries: Array<[readonly unknown[], FixedRoute[] | undefined]> };
+
+function patchPages(queryClient: QueryClient, update: PageRowUpdate): PagesSnapshot {
+    const entries = queryClient.getQueriesData<ScheduleServicesPage>({
+        queryKey: schedulingKeys.routeScheduleServicesAll(),
+    });
+    for (const [key, data] of entries) {
+        if (!data?.items) continue;
+        const items = data.items.flatMap((row) => {
+            const next = update(row);
+            return next ? [next] : [];
+        });
+        queryClient.setQueryData<ScheduleServicesPage>(key, {
+            ...data,
+            items,
+            total: Math.max(0, data.total - (data.items.length - items.length)),
+        });
+    }
+    return entries;
+}
 
 function patchWeek(
     queryClient: QueryClient,
     weekStartIso: string,
     update: (day: ScheduleWeekDay) => ScheduleWeekDay,
+    updateRow: PageRowUpdate,
 ): WeekSnapshot {
     const key = schedulingKeys.routeScheduleWeek(weekStartIso);
     const previous = queryClient.getQueryData<ScheduleWeekDay[]>(key);
     if (previous) queryClient.setQueryData<ScheduleWeekDay[]>(key, previous.map(update));
-    return { previous };
+    return { previous, pages: patchPages(queryClient, updateRow) };
 }
 
 function rollbackWeek(queryClient: QueryClient, weekStartIso: string, snapshot: unknown) {
@@ -57,6 +80,7 @@ function rollbackWeek(queryClient: QueryClient, weekStartIso: string, snapshot: 
     if (typed?.previous) {
         queryClient.setQueryData(schedulingKeys.routeScheduleWeek(weekStartIso), typed.previous);
     }
+    for (const [key, data] of typed?.pages ?? []) queryClient.setQueryData(key, data);
 }
 
 let registered = false;
@@ -66,11 +90,13 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     registered = true;
 
     const invalidateWeek = () => queryClient.invalidateQueries({ queryKey: ['route-schedule'] });
-    const cancelWeek = (weekStartIso: string) =>
-        queryClient.cancelQueries({ queryKey: schedulingKeys.routeScheduleWeek(weekStartIso) });
+    const cancelWeek = async (weekStartIso: string) => {
+        await queryClient.cancelQueries({ queryKey: schedulingKeys.routeScheduleWeek(weekStartIso) });
+        await queryClient.cancelQueries({ queryKey: schedulingKeys.routeScheduleServicesAll() });
+    };
 
     queryClient.setMutationDefaults(schedulingMutationKeys.excludeService, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ExcludeServiceVariables) =>
             apiClient.post('/api/route-schedule/exclude', {
@@ -80,10 +106,15 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
             }),
         onMutate: async (variables: ExcludeServiceVariables) => {
             await cancelWeek(variables.weekStartIso);
-            return patchWeek(queryClient, variables.weekStartIso, (day) => ({
-                ...day,
-                services: day.services.filter((service) => service.id !== variables.serviceId),
-            }));
+            return patchWeek(
+                queryClient,
+                variables.weekStartIso,
+                (day) => ({
+                    ...day,
+                    services: day.services.filter((service) => service.id !== variables.serviceId),
+                }),
+                (row) => (row.id === variables.serviceId ? null : row),
+            );
         },
         onError: (_error, variables: ExcludeServiceVariables, snapshot) =>
             rollbackWeek(queryClient, variables.weekStartIso, snapshot),
@@ -91,16 +122,21 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.cancelService, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: CancelServiceVariables) =>
             apiClient.delete(`/api/scheduled-services/${variables.serviceId}`),
         onMutate: async (variables: CancelServiceVariables) => {
             await cancelWeek(variables.weekStartIso);
-            return patchWeek(queryClient, variables.weekStartIso, (day) => ({
-                ...day,
-                services: day.services.filter((service) => service.id !== variables.serviceId),
-            }));
+            return patchWeek(
+                queryClient,
+                variables.weekStartIso,
+                (day) => ({
+                    ...day,
+                    services: day.services.filter((service) => service.id !== variables.serviceId),
+                }),
+                (row) => (row.id === variables.serviceId ? null : row),
+            );
         },
         onError: (_error, variables: CancelServiceVariables, snapshot) =>
             rollbackWeek(queryClient, variables.weekStartIso, snapshot),
@@ -108,7 +144,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.reassignVehicle, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ReassignVehicleVariables) =>
             apiClient.postWithMeta<ScheduledService[]>('/api/route-schedule/reassign-vehicle', {
@@ -119,17 +155,34 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
             }),
         onMutate: async (variables: ReassignVehicleVariables) => {
             await cancelWeek(variables.weekStartIso);
-            return patchWeek(queryClient, variables.weekStartIso, (day) =>
-                day.date !== variables.date
-                    ? day
-                    : {
-                          ...day,
-                          services: day.services.map((service) =>
-                              service.vehicleId === variables.fromVehicleId
-                                  ? { ...service, vehicleId: variables.toVehicleId }
-                                  : service,
-                          ),
-                      },
+            const vehicles = queryClient.getQueryData<Array<{ id: string; plate: string; name: string | null; vehicleTypeId: string | null }>>(
+                schedulingKeys.vehicles(),
+            );
+            const target = vehicles?.find((vehicle) => vehicle.id === variables.toVehicleId);
+            return patchWeek(
+                queryClient,
+                variables.weekStartIso,
+                (day) =>
+                    day.date !== variables.date
+                        ? day
+                        : {
+                              ...day,
+                              services: day.services.map((service) =>
+                                  service.vehicleId === variables.fromVehicleId
+                                      ? { ...service, vehicleId: variables.toVehicleId }
+                                      : service,
+                              ),
+                          },
+                (row) =>
+                    row.serviceDate.slice(0, 10) === variables.date && row.vehicleId === variables.fromVehicleId
+                        ? {
+                              ...row,
+                              vehicleId: variables.toVehicleId,
+                              vehiclePlate: target?.plate ?? row.vehiclePlate,
+                              vehicleName: target?.name ?? row.vehicleName,
+                              vehicleTypeId: target?.vehicleTypeId ?? row.vehicleTypeId,
+                          }
+                        : row,
             );
         },
         onError: (_error, variables: ReassignVehicleVariables, snapshot) =>
@@ -138,7 +191,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.updatePriority, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: UpdatePriorityVariables) =>
             apiClient.patch(`/api/scheduled-services/${variables.serviceId}/priority`, {
@@ -146,12 +199,17 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
             }),
         onMutate: async (variables: UpdatePriorityVariables) => {
             await cancelWeek(variables.weekStartIso);
-            return patchWeek(queryClient, variables.weekStartIso, (day) => ({
-                ...day,
-                services: day.services.map((service) =>
-                    service.id === variables.serviceId ? { ...service, priority: variables.priority } : service,
-                ),
-            }));
+            return patchWeek(
+                queryClient,
+                variables.weekStartIso,
+                (day) => ({
+                    ...day,
+                    services: day.services.map((service) =>
+                        service.id === variables.serviceId ? { ...service, priority: variables.priority } : service,
+                    ),
+                }),
+                (row) => (row.id === variables.serviceId ? { ...row, priority: variables.priority } : row),
+            );
         },
         onError: (_error, variables: UpdatePriorityVariables, snapshot) =>
             rollbackWeek(queryClient, variables.weekStartIso, snapshot),
@@ -159,7 +217,7 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
     });
 
     queryClient.setMutationDefaults(schedulingMutationKeys.toggleFixedRouteActive, {
-        retry: 3,
+        retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ToggleFixedRouteActiveVariables) =>
             apiClient.patch<FixedRoute>(`/api/fixed-routes/${variables.id}/active`, {

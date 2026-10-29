@@ -11,8 +11,9 @@ import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { Alert, AlertDescription } from '../ui/alert';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { disposalSitesQueryKey } from '../../lib/disposal-sites';
 
-export const disposalSitesQueryKey = ['disposal-sites'] as const;
+export { disposalSitesQueryKey };
 
 const emptyForm: CreateDisposalSite = {
     code: '',

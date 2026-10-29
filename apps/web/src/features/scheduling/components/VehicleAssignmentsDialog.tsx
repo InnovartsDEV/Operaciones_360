@@ -78,7 +78,7 @@ export function VehicleAssignmentsDialog({
 
     return (
         <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
-            <ResponsiveDialogContent className="sm:max-w-lg">
+            <ResponsiveDialogContent size="form">
                 <DialogHeader>
                     <DialogTitle>Conductores asignados</DialogTitle>
                     <DialogDescription>

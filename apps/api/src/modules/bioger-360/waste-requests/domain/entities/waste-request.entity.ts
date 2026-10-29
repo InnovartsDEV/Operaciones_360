@@ -3,20 +3,56 @@ import type {
   WasteRequestPaymentTerms,
   WasteRequestStatus,
 } from '@prisma/client';
+import type {
+  ContractVehicle,
+  DeliveryProposal,
+  DisposalTripStatus,
+  ScheduledServiceStatus,
+  WasteRequestDeliveryVehicle,
+  WasteRequestProgress,
+} from '@repo/shared';
 
 export interface WasteRequestItem {
   id: string;
   wasteRequestId: string;
   wasteTypeId: string;
+  wasteType: { id: string; code: string; name: string } | null;
   approximateQuantity: number;
   measurementUnitId: string;
-  tariffId: string | null;
+  tarifaResiduoId: string | null;
   tariffValue: number | null;
+  listTariffValue: number | null;
+  lineValue: number | null;
+  requestedKg: number | null;
+  deliveredKg: number;
   treatmentId: string | null;
   treatment: { id: string; name: string; active: boolean } | null;
   disposalSiteId: string | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface WasteRequestService {
+  id: string;
+  serviceNumber: string | null;
+  requestSequence: number | null;
+  status: ScheduledServiceStatus;
+  isClientDelivery: boolean;
+  vehicleId: string;
+  vehiclePlate: string | null;
+  driverId: string | null;
+  driverName: string | null;
+  serviceDate: Date;
+  pickupTime: string | null;
+  durationMinutes: number | null;
+  confirmedAt: Date | null;
+  startedAt: Date | null;
+  arrivedAt: Date | null;
+  completedAt: Date | null;
+  weighedAt: Date | null;
+  disposalTripId: string | null;
+  disposalTripStatus: DisposalTripStatus | null;
+  ticketNumber: number | null;
 }
 
 export interface WasteRequest {
@@ -38,8 +74,13 @@ export interface WasteRequest {
   wasteGeneratorName: string | null;
   requiresTransport: boolean;
   vehicleTypeId: string | null;
+  axleConfigurationId: string | null;
   manualTrips: number | null;
   tripsCount: number | null;
+  tarifaVehiculoId: string | null;
+  vehicleTariffValue: number | null;
+  listVehicleTariffValue: number | null;
+  transportValue: number | null;
   pickupAddress: string | null;
   pickupDepartment: string | null;
   pickupCity: string | null;
@@ -52,10 +93,12 @@ export interface WasteRequest {
   dataProcessingAccepted: boolean;
   paymentTerms: WasteRequestPaymentTerms;
   creditStudyAuthorized: boolean;
-  clientId: string | null;
+  clientId: string;
+  clientSiesaVerified: boolean;
   items: WasteRequestItem[];
   tariffValue: number | null;
   carteraHasOverdue: boolean | null;
+  carteraCheckFailed: boolean | null;
   carteraCheckedAt: Date | null;
   carteraOverdueApproved: boolean;
   assignedMemberId: string | null;
@@ -64,14 +107,31 @@ export interface WasteRequest {
     user: { name: string; email: string | null };
   } | null;
   pendienteDeProgramacion: boolean;
+  requestedKg: number | null;
+  deliveredKg: number;
+  progressUpdatedAt: Date | null;
+  closeSuggestedAt: Date | null;
+  overageNotifiedAt: Date | null;
+  shortfallNotifiedAt: Date | null;
+  progress?: WasteRequestProgress;
   quotedValue: number | null;
+  quoteVatRate: number | null;
+  quoteVatValue: number | null;
   quoteObservations: string | null;
-  scheduledVehicleId: string | null;
-  scheduledDriverName: string | null;
-  scheduledPickupDate: Date | null;
-  scheduledPickupTime: string | null;
-  scheduledDurationMinutes: number | null;
-  scheduledServiceId: string | null;
+  quoteRespondedAt: Date | null;
+  contractStartDate: Date | null;
+  contractEndDate: Date | null;
+  contractDurationMonths: number | null;
+  contractVehicles: ContractVehicle[] | null;
+  deliveryVehicleIds: string[];
+  deliveryPrincipalVehicleId: string | null;
+  deliveryDate: Date | null;
+  deliveryVehicles?: WasteRequestDeliveryVehicle[];
+  deliveryProposal?: DeliveryProposal | null;
+  deliveryProposals?: DeliveryProposal[];
+  services: WasteRequestService[];
+  nextService: WasteRequestService | null;
+  overdue: boolean;
   statusReason: string | null;
   statusChangedAt: Date | null;
   statusChangedBy: string | null;

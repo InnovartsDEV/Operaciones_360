@@ -27,7 +27,7 @@ function NewWasteRequestPage() {
                 { label: 'Nueva solicitud' },
             ]}
         >
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-6xl">
                 <header className="flex flex-col gap-2">
                     <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
                         <ClipboardList className="size-6" />

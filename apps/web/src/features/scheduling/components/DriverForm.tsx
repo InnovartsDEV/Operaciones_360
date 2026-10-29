@@ -68,7 +68,7 @@ export function DriverForm({
         driver
             ? {
                   name: driver.name,
-                  email: driver.email,
+                  email: driver.email ?? '',
                   phone: driver.phone ?? '',
                   typeDocument: driver.typeDocument as DriverDocumentType,
                   numberDocument: driver.numberDocument,

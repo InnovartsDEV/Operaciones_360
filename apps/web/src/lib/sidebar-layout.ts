@@ -29,7 +29,6 @@ function slugify(label: string) {
 export function buildDefaultLayout(groups: LayoutSourceGroup[]): SidebarLayout {
     return {
         nodes: groups
-            .filter((group) => group.items.length > 0)
             .map((group): SidebarFolderNode => ({
                 kind: 'folder',
                 id: slugify(group.label),
@@ -98,8 +97,9 @@ export function mergeLayout(layout: SidebarLayout, groups: LayoutSourceGroup[]):
         const missing = defaultFolder.children.filter(
             (child): child is SidebarItemNode => child.kind === 'item' && !placed.has(child.key),
         );
-        if (missing.length === 0) continue;
         const targetIdx = nodes.findIndex((n) => n.kind === 'folder' && n.id === defaultFolder.id);
+        const addEmptyPlaceholder = defaultFolder.children.length === 0 && targetIdx < 0;
+        if (missing.length === 0 && !addEmptyPlaceholder) continue;
         if (targetIdx >= 0) {
             const target = nodes[targetIdx] as SidebarFolderNode;
             nodes = [

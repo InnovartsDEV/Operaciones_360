@@ -34,6 +34,7 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 export const Route = createFileRoute('/members')({
@@ -141,19 +142,24 @@ function MembersPage() {
 
     const pendingInvitations = (invitations ?? []).filter((invitation) => invitation.status === 'pending');
 
-    const renderInvitationActions = (invitationId: string) =>
-        can('invitation', 'cancel') ? (
-            <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-destructive hover:text-destructive"
-                disabled={cancelInvitation.isPending}
-                onClick={() => cancelInvitation.mutate(invitationId)}
-            >
-                <Trash2 />
-                <span className="sr-only">Cancelar invitación</span>
-            </Button>
-        ) : null;
+    const renderInvitationActions = (invitationId: string) => (
+        <RowActions
+            label="Acciones de la invitación"
+            items={[
+                ...(can('invitation', 'cancel')
+                    ? [
+                          {
+                              label: 'Cancelar invitación',
+                              icon: Trash2,
+                              destructive: true,
+                              disabled: cancelInvitation.isPending,
+                              onSelect: () => cancelInvitation.mutate(invitationId),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
+    );
 
     const renderMemberRole = (member: Member, isSelf: boolean) =>
         !isSelf && can('member', 'update') ? (
@@ -178,36 +184,39 @@ function MembersPage() {
         );
 
     const renderMemberActions = (member: Member, isSelf: boolean) => (
-        <>
-            {can('member', 'updateUser') && (
-                <Button variant="ghost" size="icon-sm" title="Editar datos" onClick={() => setEditTarget(member)}>
-                    <Pencil />
-                    <span className="sr-only">Editar datos</span>
-                </Button>
-            )}
-            {!isSelf && can('member', 'setPassword') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    title="Restablecer contraseña"
-                    onClick={() => setPasswordTarget(member)}
-                >
-                    <KeyRound />
-                    <span className="sr-only">Restablecer contraseña</span>
-                </Button>
-            )}
-            {!isSelf && can('member', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setRemoveTarget(member)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar miembro</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del miembro"
+            items={[
+                ...(can('member', 'updateUser')
+                    ? [
+                          {
+                              label: 'Editar datos',
+                              icon: Pencil,
+                              onSelect: () => setEditTarget(member),
+                          },
+                      ]
+                    : []),
+                ...(!isSelf && can('member', 'setPassword')
+                    ? [
+                          {
+                              label: 'Restablecer contraseña',
+                              icon: KeyRound,
+                              onSelect: () => setPasswordTarget(member),
+                          },
+                      ]
+                    : []),
+                ...(!isSelf && can('member', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar miembro',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setRemoveTarget(member),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -236,25 +245,25 @@ function MembersPage() {
             </div>
 
             <ResponsiveDialog open={showInvite} onOpenChange={setShowInvite}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     <InviteMemberForm roles={assignableRoles} organizationId={organizationId} onDone={() => setShowInvite(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={showAdd} onOpenChange={setShowAdd}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     <AddMemberForm roles={assignableRoles} onDone={() => setShowAdd(false)} />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     {editTarget && <MemberUserForm member={editTarget} onDone={() => setEditTarget(null)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!passwordTarget} onOpenChange={(open) => !open && setPasswordTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     {passwordTarget && (
                         <MemberPasswordForm member={passwordTarget} onDone={() => setPasswordTarget(null)} />
                     )}
@@ -281,24 +290,22 @@ function MembersPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead>Acciones</TableHead>
                                     <TableHead>Correo</TableHead>
                                     <TableHead>Rol</TableHead>
                                     <TableHead>Enviada</TableHead>
-                                    <TableHead className="text-right">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                 {pendingInvitations.map((invitation) => (
                                     <MotionTableRow variants={rowFade} key={invitation.id}>
+                                        <TableCell>{renderInvitationActions(invitation.id)}</TableCell>
                                         <TableCell>{invitation.email}</TableCell>
                                         <TableCell>
                                             <Badge variant="secondary">{invitation.role}</Badge>
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {new Date(invitation.createdAt).toLocaleDateString()}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            {renderInvitationActions(invitation.id)}
                                         </TableCell>
                                     </MotionTableRow>
                                 ))}
@@ -356,11 +363,11 @@ function MembersPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Acciones</TableHead>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Correo</TableHead>
                                 <TableHead>Rol</TableHead>
                                 <TableHead>Desde</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
@@ -368,13 +375,13 @@ function MembersPage() {
                                 const isSelf = member.userId === session?.user.id;
                                 return (
                                 <MotionTableRow variants={rowFade} key={member.id}>
+                                    <TableCell>{renderMemberActions(member, isSelf)}</TableCell>
                                     <TableCell>{member.user.name}</TableCell>
                                     <TableCell className="text-muted-foreground">{member.user.email}</TableCell>
                                     <TableCell>{renderMemberRole(member, isSelf)}</TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {new Date(member.createdAt).toLocaleDateString()}
                                     </TableCell>
-                                    <TableCell className="text-right">{renderMemberActions(member, isSelf)}</TableCell>
                                 </MotionTableRow>
                                 );
                             })}

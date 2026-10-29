@@ -14,7 +14,7 @@
         }
     },
     "scripts": {
-        "build": "tsc",
+        "build": "tsc && node scripts/export-system-templates.cjs",
         "dev": "tsc --watch --preserveWatchOutput",
         "check-types": "tsc --noEmit"
     },

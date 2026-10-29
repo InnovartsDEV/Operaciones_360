@@ -7,7 +7,10 @@ import {
   Post,
   Res,
   StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
@@ -16,6 +19,7 @@ import { SkipApiResponse } from '../../../../../common/decorators/skip-api-respo
 import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { ClientPortalService } from '../../application/client-portal.service';
 import { ClientRespondDto } from './dto/client-respond.dto';
+import { ProposeRequestDeliveryDto } from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
 
 @Roles(['client'])
 @Controller('client-portal')
@@ -27,11 +31,6 @@ export class ClientPortalController {
     return this.service.listMyRequests(session.user.id);
   }
 
-  @Get('waste-type-names')
-  wasteTypeNames(@Session() session: UserSession) {
-    return this.service.myWasteTypeNames(session.user.id);
-  }
-
   @Get('organizations')
   organizations(@Session() session: UserSession) {
     return this.service.myOrganizations(session.user.id);
@@ -39,12 +38,51 @@ export class ClientPortalController {
 
   @Get('waste-requests/:id')
   one(@Session() session: UserSession, @Param('id') id: string) {
-    return this.service.getMyRequest(session.user.id, id);
+    return this.service.getMyRequestDetail(session.user.id, id);
+  }
+
+  @SkipApiResponse()
+  @Get('waste-requests/:id/collection-evidence/photos/:photoId')
+  async evidencePhoto(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('photoId') photoId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { absolutePath, mimeType } = await this.service.getMyEvidencePhoto(
+      session.user.id,
+      id,
+      photoId,
+    );
+    res.set({ 'Content-Type': mimeType, 'Cache-Control': 'private' });
+    return new StreamableFile(createReadStream(absolutePath));
   }
 
   @Get('waste-requests/:id/catalogs')
   catalogs(@Session() session: UserSession, @Param('id') id: string) {
     return this.service.getMyRequestCatalogs(session.user.id, id);
+  }
+
+  @Get('waste-requests/:id/quote-documents')
+  quoteDocuments(@Session() session: UserSession, @Param('id') id: string) {
+    return this.service.getMyQuoteDocuments(session.user.id, id);
+  }
+
+  @Audited('WasteRequestDocument')
+  @Post('waste-requests/:id/documents')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadDocument(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('documentKind') documentKind?: string,
+  ) {
+    return this.service.uploadMyQuoteDocument(
+      session.user.id,
+      id,
+      documentKind,
+      file,
+    );
   }
 
   @Get('waste-requests/:id/documents')
@@ -76,6 +114,16 @@ export class ClientPortalController {
     return new StreamableFile(createReadStream(absolutePath));
   }
 
+  @Audited('DeliveryProposal')
+  @Post('waste-requests/:id/delivery-proposal')
+  proposeRequestDelivery(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: ProposeRequestDeliveryDto,
+  ) {
+    return this.service.proposeRequestDelivery(session.user.id, id, dto);
+  }
+
   @Audited('WasteRequest')
   @Post('waste-requests/:id/respond')
   respond(
@@ -88,6 +136,7 @@ export class ClientPortalController {
       id,
       dto.decision,
       dto.reason?.trim() || null,
+      dto.delivery ?? null,
     );
   }
 }

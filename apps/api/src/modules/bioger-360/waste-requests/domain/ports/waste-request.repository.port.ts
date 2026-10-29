@@ -1,7 +1,9 @@
 import type { WasteRequestChannel, WasteRequestStatus } from '@prisma/client';
 import type {
+  ContractVehicle,
   CreateWasteRequest,
   UpdateWasteRequest,
+  WasteRequestDeliveryInput,
   WasteRequestDisplayStatus,
 } from '@repo/shared';
 import type { WasteRequest } from '../entities/waste-request.entity';
@@ -18,6 +20,9 @@ export type WasteRequestListQuery = {
   wasteTypeId?: string;
   clientStatus?: WasteRequestClientStatus;
   assignedMemberId?: string;
+  overdue?: boolean;
+  readyToClose?: boolean;
+  requiresTransport?: boolean;
   limit: number;
   offset: number;
 };
@@ -31,24 +36,42 @@ export type WasteRequestItemToCreate = {
   wasteTypeId: string;
   approximateQuantity: number;
   measurementUnitId: string;
-  tariffId: string | null;
+  tarifaResiduoId: string | null;
   tariffValue: number | null;
+  listTariffValue: number | null;
+  lineValue: number | null;
+  requestedKg: number | null;
   treatmentId: string | null;
   disposalSiteId: string | null;
 };
 
 export type WasteRequestToCreate = Omit<CreateWasteRequest, 'items'> & {
+  delivery: WasteRequestDeliveryInput | null;
   channel: WasteRequestChannel;
   status: WasteRequestStatus;
   statusReason: string | null;
-  clientId: string | null;
+  pendienteDeProgramacion: boolean;
+  clientId: string;
   tariffValue: number | null;
   tripsCount: number | null;
+  requestedKg: number | null;
+  tarifaVehiculoId: string | null;
+  vehicleTariffValue: number | null;
+  listVehicleTariffValue: number | null;
+  transportValue: number | null;
   items: WasteRequestItemToCreate[];
   carteraHasOverdue: boolean | null;
+  carteraCheckFailed: boolean | null;
   carteraCheckedAt: Date | null;
   draftId?: string | null;
   assignedMemberId?: string | null;
+};
+
+export type WasteRequestCarteraUpdate = {
+  carteraHasOverdue?: boolean | null;
+  carteraCheckFailed?: boolean | null;
+  carteraCheckedAt?: Date | null;
+  updatedAt: Date;
 };
 
 export type WasteRequestStatusUpdate = {
@@ -56,29 +79,60 @@ export type WasteRequestStatusUpdate = {
   statusReason: string | null;
   statusChangedAt: Date;
   statusChangedBy: string | null;
-  clientId?: string | null;
   carteraHasOverdue?: boolean | null;
+  carteraCheckFailed?: boolean | null;
   carteraCheckedAt?: Date | null;
   carteraOverdueApproved?: boolean;
   assignedMemberId?: string | null;
   pendienteDeProgramacion?: boolean;
   quotedValue?: number | null;
+  quoteVatRate?: number | null;
+  quoteVatValue?: number | null;
   quoteObservations?: string | null;
-  quoteToken?: string | null;
-  quoteTokenExpiresAt?: Date | null;
   quoteRespondedAt?: Date | null;
-  scheduledVehicleId?: string | null;
-  scheduledDriverName?: string | null;
-  scheduledPickupDate?: Date | null;
-  scheduledPickupTime?: string | null;
-  scheduledDurationMinutes?: number | null;
-  scheduledServiceId?: string | null;
+  deliveryPrincipalVehicleId?: string | null;
+  deliveryDate?: Date | null;
 };
 
 export type WasteRequestToUpdate = Omit<UpdateWasteRequest, 'items'> & {
+  delivery?: WasteRequestDeliveryInput | null;
   items: WasteRequestItemToCreate[];
   tariffValue: number | null;
   tripsCount: number | null;
+  requestedKg: number | null;
+  tarifaVehiculoId: string | null;
+  vehicleTariffValue: number | null;
+  listVehicleTariffValue: number | null;
+  transportValue: number | null;
+};
+
+export type WasteRequestQuotePricing = {
+  items: { id: string; tariffValue: number; lineValue: number }[];
+  vehicleTariffValue?: number;
+  transportValue?: number | null;
+};
+
+export type WasteRequestItemTariffAssignment = {
+  id: string;
+  tarifaResiduoId: string;
+  tariffValue: number;
+  listTariffValue: number;
+  lineValue: number;
+  treatmentId: string;
+  disposalSiteId: string | null;
+};
+
+export type WasteRequestContractData = {
+  startDate: string;
+  endDate: string;
+  durationMonths: number;
+  vehicles: ContractVehicle[] | null;
+};
+
+export type NegotiatedClientTariffs = {
+  clientId: string;
+  residuos: { tarifaResiduoId: string; negotiatedValue: number | null }[];
+  vehiculo: { tarifaVehiculoId: string; negotiatedValue: number | null } | null;
 };
 
 export type ClientPortalOwnership = {
@@ -101,8 +155,27 @@ export interface WasteRequestRepositoryPort {
     id: string,
     data: WasteRequestStatusUpdate,
   ): Promise<WasteRequest>;
+  updateCartera(
+    id: string,
+    data: WasteRequestCarteraUpdate,
+  ): Promise<WasteRequest>;
   findForClientPortal(
     accounts: ClientPortalOwnership[],
   ): Promise<WasteRequest[]>;
   remove(id: string): Promise<WasteRequest>;
+  applyQuote(
+    id: string,
+    pricing: WasteRequestQuotePricing,
+    status: WasteRequestStatusUpdate,
+    contract: WasteRequestContractData,
+  ): Promise<WasteRequest>;
+  acceptQuote(
+    id: string,
+    status: WasteRequestStatusUpdate,
+    tariffs: NegotiatedClientTariffs,
+  ): Promise<WasteRequest>;
+  assignItemTariffs(
+    id: string,
+    items: WasteRequestItemTariffAssignment[],
+  ): Promise<void>;
 }

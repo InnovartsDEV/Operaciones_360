@@ -45,7 +45,7 @@ export function CreateMemberAccountForm({
     }
 
     return (
-        <>
+        <div className="flex flex-col gap-4 pt-2">
             <DialogHeader>
                 <DialogTitle>Crear cuenta para miembro</DialogTitle>
                 <DialogDescription>
@@ -125,6 +125,6 @@ export function CreateMemberAccountForm({
                     </Button>
                 </div>
             </form>
-        </>
+        </div>
     );
 }

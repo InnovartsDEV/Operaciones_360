@@ -5,6 +5,7 @@ import {
   type CreateClient,
   type UpdateClient,
 } from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
 import {
   CLIENT_REPOSITORY,
   type ClientRepositoryPort,
@@ -17,6 +18,10 @@ import {
 } from '../domain/ports/siesa-clients-gateway.port';
 import { SiesaConfigService } from '../infrastructure/http/siesa-config.service';
 import { SiesaSyncHealthService } from './siesa-sync-health.service';
+import {
+  WASTE_REQUEST_REVALIDATION_PORT,
+  type WasteRequestRevalidationPort,
+} from '../../waste-requests/domain/ports/waste-request-revalidation.port';
 
 type SiesaClientFields = {
   code: string;
@@ -49,6 +54,9 @@ export class SiesaClientsSyncService {
     private readonly clientRepository: ClientRepositoryPort,
     private readonly siesaConfig: SiesaConfigService,
     private readonly siesaSyncHealth: SiesaSyncHealthService,
+    private readonly prisma: PrismaService,
+    @Inject(WASTE_REQUEST_REVALIDATION_PORT)
+    private readonly wasteRequestRevalidation: WasteRequestRevalidationPort,
   ) {}
 
   async pullClients(organizationId: string): Promise<Client[]> {
@@ -67,7 +75,8 @@ export class SiesaClientsSyncService {
     const clients: Client[] = [];
     for (const payload of payloads) {
       try {
-        clients.push(await this.upsertFromSiesa(organizationId, payload));
+        const { client } = await this.upsertFromSiesa(organizationId, payload);
+        clients.push(client);
       } catch (error) {
         this.logger.warn(
           `No se pudo sincronizar el cliente Siesa id=${payload.id} (${payload.cliente}): ${
@@ -76,27 +85,84 @@ export class SiesaClientsSyncService {
         );
       }
     }
+    await this.revalidateBlockedNewClientRequests(
+      organizationId,
+      clients.map((client) => client.id),
+    );
     return clients;
+  }
+
+  private async revalidateBlockedNewClientRequests(
+    organizationId: string,
+    clientIds: string[],
+  ): Promise<void> {
+    if (clientIds.length === 0) return;
+
+    const blockedRequests = await this.prisma.wasteRequest.findMany({
+      where: {
+        organizationId,
+        status: 'PENDIENTE_CREACION_SIESA',
+        clientId: { in: clientIds },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    for (const wasteRequest of blockedRequests) {
+      try {
+        await this.wasteRequestRevalidation.revalidateClient(
+          wasteRequest.id,
+          organizationId,
+          null,
+          'siesa-sync',
+        );
+      } catch (error) {
+        this.logger.warn(
+          `No se pudo revalidar la solicitud ${wasteRequest.id} tras sincronizar clientes de Siesa: ${
+            error instanceof Error ? error.message : 'error desconocido'
+          }`,
+        );
+      }
+    }
   }
 
   private async upsertFromSiesa(
     organizationId: string,
     payload: SiesaClientPayload,
-  ): Promise<Client> {
+  ): Promise<{ client: Client; newlyVerified: boolean }> {
     const coreFields = this.toClientFields(payload);
-    const existing = await this.clientRepository.findByCode(
-      organizationId,
-      coreFields.code,
-    );
+    const existing =
+      (await this.clientRepository.findByCode(
+        organizationId,
+        coreFields.code,
+      )) ?? (await this.findUnverifiedByDocument(organizationId, coreFields));
     if (existing) {
       const dto: UpdateClient = updateClientCoreFieldsSchema.parse(coreFields);
-      return this.clientRepository.update(existing.id, dto);
+      const client = await this.clientRepository.update(existing.id, dto, {
+        siesaVerified: true,
+      });
+      return { client, newlyVerified: !existing.siesaVerified };
     }
     const dto: CreateClient = createClientSchema.parse({
       ...coreFields,
       isActive: true,
     });
-    return this.clientRepository.create(organizationId, dto);
+    const client = await this.clientRepository.create(organizationId, dto, {
+      siesaVerified: true,
+    });
+    return { client, newlyVerified: false };
+  }
+
+  private async findUnverifiedByDocument(
+    organizationId: string,
+    fields: SiesaClientFields,
+  ): Promise<Client | null> {
+    if (!fields.documentNumber) return null;
+    const candidate = await this.clientRepository.findByDocumentNumber(
+      organizationId,
+      fields.documentNumber,
+    );
+    return candidate && !candidate.siesaVerified ? candidate : null;
   }
 
   private toClientFields(payload: SiesaClientPayload): SiesaClientFields {

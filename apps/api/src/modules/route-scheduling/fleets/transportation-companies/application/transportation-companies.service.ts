@@ -1,8 +1,14 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   CreateTransportationCompany,
   UpdateTransportationCompany,
 } from '@repo/shared';
+import { isUniqueViolation } from '../../../domain/unique-violation';
 import {
   TRANSPORTATION_COMPANY_REPOSITORY,
   type TransportationCompanyRepositoryPort,
@@ -15,8 +21,58 @@ export class TransportationCompaniesService {
     private readonly companyRepository: TransportationCompanyRepositoryPort,
   ) {}
 
-  create(organizationId: string, dto: CreateTransportationCompany) {
-    return this.companyRepository.create(organizationId, dto);
+  async create(organizationId: string, dto: CreateTransportationCompany) {
+    const numberDocument = dto.numberDocument.trim();
+    await this.assertUniqueDocument(
+      organizationId,
+      dto.typeDocument,
+      numberDocument,
+    );
+
+    try {
+      return await this.companyRepository.create(organizationId, {
+        ...dto,
+        numberDocument,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw this.duplicateDocumentError(dto.typeDocument, numberDocument);
+      }
+      throw error;
+    }
+  }
+
+  private duplicateDocumentError(
+    typeDocument: string,
+    numberDocument: string,
+    inactive = false,
+  ) {
+    const suffix = inactive
+      ? ' Está inactiva; reactívala en lugar de crear una nueva.'
+      : '';
+    return new ConflictException(
+      `Ya existe una empresa transportadora con el documento ${typeDocument} ${numberDocument}.${suffix}`,
+    );
+  }
+
+  private async assertUniqueDocument(
+    organizationId: string,
+    typeDocument: string,
+    numberDocument: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.companyRepository.findByDocument(
+      organizationId,
+      typeDocument,
+      numberDocument,
+    );
+    if (existing && existing.id !== excludeId) {
+      throw this.duplicateDocumentError(
+        typeDocument,
+        numberDocument,
+        !existing.isActive,
+      );
+    }
   }
 
   findAll(organizationId: string) {
@@ -42,8 +98,34 @@ export class TransportationCompaniesService {
     organizationId: string,
     dto: UpdateTransportationCompany,
   ) {
-    await this.findOwned(id, organizationId);
-    return this.companyRepository.update(id, dto);
+    const current = await this.findOwned(id, organizationId);
+    const numberDocument = dto.numberDocument?.trim();
+    const typeDocument = dto.typeDocument ?? current.typeDocument;
+    const effectiveNumber = numberDocument ?? current.numberDocument;
+
+    if (
+      typeDocument !== current.typeDocument ||
+      effectiveNumber !== current.numberDocument
+    ) {
+      await this.assertUniqueDocument(
+        organizationId,
+        typeDocument,
+        effectiveNumber,
+        id,
+      );
+    }
+
+    const data =
+      numberDocument === undefined ? dto : { ...dto, numberDocument };
+
+    try {
+      return await this.companyRepository.update(id, data);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw this.duplicateDocumentError(typeDocument, effectiveNumber);
+      }
+      throw error;
+    }
   }
 
   async remove(id: string, organizationId: string) {

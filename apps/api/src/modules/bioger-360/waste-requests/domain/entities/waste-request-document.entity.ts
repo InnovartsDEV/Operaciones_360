@@ -7,5 +7,7 @@ export interface WasteRequestDocument {
   storagePath: string;
   mimeType: string;
   sizeBytes: number;
+  externalDocumentId: string | null;
+  templateCode: string | null;
   uploadedAt: Date;
 }

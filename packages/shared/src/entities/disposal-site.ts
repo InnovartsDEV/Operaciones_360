@@ -1,9 +1,3 @@
-export type DisposalSiteWasteTypeLink = {
-    id: string;
-    wasteTypeId: string;
-    wasteType: { id: string; code: string; name: string };
-};
-
 export type DisposalSite = {
     id: string;
     organizationId: string;
@@ -18,5 +12,10 @@ export type DisposalSite = {
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;
-    wasteTypes?: DisposalSiteWasteTypeLink[];
+};
+
+export type DisposalSiteTreatmentLink = {
+    id: string;
+    wasteType: { id: string; code: string; name: string };
+    treatment: { id: string; code: string; name: string };
 };

@@ -5,47 +5,43 @@ import { Pool } from 'pg';
 import type { ConfigService } from '@nestjs/config';
 import type { MailPort } from '../src/modules/mail/domain/ports/mail.port';
 import { createAuth } from '../src/lib/Auth';
+import {
+  CUANDO,
+  CUANDO_OPTIONS,
+  DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
+  DOCUMENT_CATALOG_CODES,
+  DONDE_SE_VE_OPTIONS,
+  normalizeDocumentNumber,
+  type SelectOption,
+} from '@repo/shared';
 import { TIPO_RESIDUO_DEFAULTS } from './seed-data/tipo-residuo';
+import { TIPO_VEHICULO_DEFAULTS } from './seed-data/tipo-vehiculo';
+import { CELDA_TRATAMIENTO_DEFAULTS } from './seed-data/celda-tratamiento';
+import { TIPO_RESIDUO_CELDA_DEFAULTS } from './seed-data/tipo-residuo-celda';
+import { ensureStandardMeasurementUnits } from '../src/lib/measurement-units';
 
 const SUPERADMIN_EMAIL = 'superadmin@bioger.com';
 const SUPERADMIN_PASSWORD = 'Bioger#2026';
 const SUPERADMIN_NAME = 'Super Administrador';
 const ORG_NAME = 'BIOGER';
 const ORG_SLUG = 'bioger';
+const ORG_NIT = process.env.SEED_ORG_NIT ?? '900000000-0';
 
 type SystemParameterTypeSeed = {
   code: string;
   name: string;
+  description?: string;
   attributeDefinitions: {
     name: string;
     label: string;
     type: 'STRING' | 'NUMBER' | 'BOOLEAN' | 'DATE' | 'SELECT' | 'FILE';
     required: boolean;
     displayOrder: number;
+    options?: SelectOption[];
   }[];
 };
 
 const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
-  {
-    code: 'TIPO_RESIDUO',
-    name: 'Tipo de Residuo',
-    attributeDefinitions: [
-      {
-        name: 'codigo_respel',
-        label: 'Código RESPEL',
-        type: 'STRING',
-        required: false,
-        displayOrder: 0,
-      },
-      {
-        name: 'tipo_residuo',
-        label: 'Tipo de residuo',
-        type: 'STRING',
-        required: false,
-        displayOrder: 1,
-      },
-    ],
-  },
   {
     code: 'UNIDAD_MEDIDA',
     name: 'Unidad de Medida',
@@ -54,67 +50,86 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
         name: 'factor_conversion',
         label: 'Factor de conversión',
         type: 'NUMBER',
-        required: false,
+        required: true,
         displayOrder: 0,
       },
     ],
   },
-  { code: 'MOTIVO_RECHAZO', name: 'Motivo de Rechazo', attributeDefinitions: [] },
+  {
+    code: 'MOTIVO_RECHAZO',
+    name: 'Motivo de Rechazo',
+    attributeDefinitions: [],
+  },
   {
     code: 'TIPO_VEHICULO',
     name: 'Tipo de Vehículo',
-    attributeDefinitions: [
-      {
-        name: 'capacidad_maxima',
-        label: 'Capacidad máxima',
-        type: 'NUMBER',
-        required: true,
-        displayOrder: 0,
-      },
-      {
-        name: 'DESIGNACION',
-        label: 'Designación',
-        type: 'STRING',
-        required: false,
-        displayOrder: 1,
-      },
-      {
-        name: 'numero_ejes',
-        label: 'Número de ejes',
-        type: 'NUMBER',
-        required: true,
-        displayOrder: 2,
-      },
-      {
-        name: 'codigo_runt',
-        label: 'Código/Nomenclatura RUNT',
-        type: 'STRING',
-        required: false,
-        displayOrder: 3,
-      },
-    ],
+    attributeDefinitions: [],
   },
-  { code: 'TIPO_DOCUMENTO', name: 'Tipo de Documento', attributeDefinitions: [] },
+  {
+    code: 'TIPO_DOCUMENTO',
+    name: 'Tipo de Documento',
+    attributeDefinitions: [],
+  },
   {
     code: 'FRECUENCIA_RECOLECCION',
     name: 'Frecuencia de Recolección',
     attributeDefinitions: [],
   },
   {
-    code: 'DOCUMENTO_REQUERIDO',
-    name: 'Documento Requerido (cliente nuevo)',
+    code: DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
+    name: 'Origen del Residuo',
+    description:
+      'Corriente u origen del residuo que el operador de báscula registra por cliente y residuo al ingreso al sitio de disposición.',
+    attributeDefinitions: [],
+  },
+  {
+    code: DOCUMENT_CATALOG_CODES.clientDocument,
+    name: 'Documentos que pide al cliente',
+    description:
+      'Documentos que el cliente sube: al solicitar el servicio, al autorizar la cotización, o que carga el personal internamente.',
     attributeDefinitions: [
       {
-        name: 'requiredAtIntake',
-        label: 'Obligatorio para clientes nuevos',
-        type: 'BOOLEAN',
-        required: false,
+        name: 'cuando',
+        label: '¿Cuándo se pide?',
+        type: 'SELECT',
+        required: true,
         displayOrder: 0,
+        options: CUANDO_OPTIONS,
       },
       {
-        name: 'supportDocument',
-        label: 'Documento de soporte (carga libre en el formulario)',
-        type: 'BOOLEAN',
+        name: 'maxFiles',
+        label: 'Máximo de archivos permitidos',
+        type: 'NUMBER',
+        required: false,
+        displayOrder: 1,
+      },
+      {
+        name: 'url',
+        label: 'Archivo para descargar y firmar (opcional)',
+        type: 'FILE',
+        required: false,
+        displayOrder: 2,
+      },
+    ],
+  },
+  {
+    code: DOCUMENT_CATALOG_CODES.deliverableDocument,
+    name: 'Documentos que entrega al cliente',
+    description:
+      'Documentos que la empresa entrega al cliente: formatos descargables, política de datos, anexos de la cotización o documentos por solicitud (ej. contrato).',
+    attributeDefinitions: [
+      {
+        name: 'dondeSeVe',
+        label: '¿Dónde se ve?',
+        type: 'SELECT',
+        required: true,
+        displayOrder: 0,
+        options: DONDE_SE_VE_OPTIONS,
+      },
+      {
+        name: 'url',
+        label: 'Archivo',
+        type: 'FILE',
         required: false,
         displayOrder: 1,
       },
@@ -127,76 +142,48 @@ const SYSTEM_PARAMETER_TYPES: SystemParameterTypeSeed[] = [
       },
     ],
   },
-  {
-    code: 'FORMATO_DESCARGABLE',
-    name: 'Formato Descargable',
-    attributeDefinitions: [
-      {
-        name: 'url',
-        label: 'Archivo',
-        type: 'FILE',
-        required: true,
-        displayOrder: 0,
-      },
-    ],
-  },
-  {
-    code: 'POLITICA_DATOS',
-    name: 'Política de Tratamiento de Datos',
-    attributeDefinitions: [
-      {
-        name: 'url',
-        label: 'Archivo',
-        type: 'FILE',
-        required: true,
-        displayOrder: 0,
-      },
-    ],
-  },
-  {
-    code: 'DOCUMENTO_APROBACION',
-    name: 'Documento de Aprobación de Cotización',
-    attributeDefinitions: [
-      {
-        name: 'url',
-        label: 'Archivo',
-        type: 'FILE',
-        required: true,
-        displayOrder: 0,
-      },
-    ],
-  },
 ];
 
 const DOCUMENTO_REQUERIDO_DEFAULTS = [
-  { code: 'RUT', name: 'RUT actualizado' },
-  { code: 'CAMARA_COMERCIO', name: 'Cámara de Comercio (vigencia no mayor a 30 días)' },
-  { code: 'CEDULA_REP_LEGAL', name: 'Cédula del representante legal' },
-  { code: 'CERTIFICACION_BANCARIA', name: 'Certificación bancaria' },
+  {
+    code: 'RUT',
+    name: 'RUT actualizado',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
+  {
+    code: 'CAMARA_COMERCIO',
+    name: 'Cámara de Comercio (vigencia no mayor a 30 días)',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
+  {
+    code: 'CEDULA_REP_LEGAL',
+    name: 'Cédula del representante legal',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
+  {
+    code: 'CERTIFICACION_BANCARIA',
+    name: 'Certificación bancaria',
+    attributes: { cuando: CUANDO.SOLICITUD_OBLIGATORIO },
+  },
   {
     code: 'COTIZACION',
     name: 'Documento de cotización',
-    attributes: { requiredAtIntake: false, maxFiles: 3 },
+    attributes: { cuando: CUANDO.INTERNO, maxFiles: 3 },
   },
   {
     code: 'SOPORTE',
     name: 'Documento de soporte',
-    attributes: { requiredAtIntake: false, supportDocument: true },
+    attributes: { cuando: CUANDO.AMBOS_OPCIONAL },
   },
   {
     code: 'POLITICA_TRATAMIENTO_DATOS',
     name: 'Política de tratamiento de datos',
-    attributes: { requiredAtIntake: false, supportDocument: true },
+    attributes: { cuando: CUANDO.AMBOS_OPCIONAL },
   },
   {
     code: 'AUTORIZACION_DATACREDITO',
     name: 'Autorización para consulta en Datacrédito',
-    attributes: { requiredAtIntake: false, supportDocument: true },
-  },
-  {
-    code: 'DOCUMENTO_ACEPTACION',
-    name: 'Documento de aceptación',
-    attributes: { requiredAtIntake: false, supportDocument: true },
+    attributes: { cuando: CUANDO.AMBOS_OPCIONAL },
   },
 ];
 
@@ -208,22 +195,39 @@ const TIPO_DOCUMENTO_DEFAULTS = [
   { code: 'TI', name: 'Tarjeta de identidad' },
 ];
 
+const ORIGEN_RESIDUO_DEFAULTS = [
+  { code: 'INDUSTRIAL', name: 'Industrial' },
+  { code: 'HOSPITALARIO', name: 'Hospitalario y similar' },
+  { code: 'COMERCIAL', name: 'Comercial' },
+  { code: 'INSTITUCIONAL', name: 'Institucional' },
+  { code: 'DOMICILIARIO', name: 'Domiciliario' },
+  { code: 'AGROPECUARIO', name: 'Agropecuario' },
+  { code: 'CONSTRUCCION_DEMOLICION', name: 'Construcción y demolición' },
+];
+
 const noopMailer: MailPort = {
   async sendVerificationEmail() {},
   async sendResetPassword() {},
   async sendInvitationEmail() {},
   async sendWasteRequestClientValidationAlert() {},
+  async sendWasteRequestNewClientVerificationAlert() {},
   async sendWasteRequestCarteraRetainedAlert() {},
+  async sendWasteRequestProgressNotice() {},
   async sendWasteRequestPendingSiesaValidationAlert() {},
   async sendClientPortalInvitation() {},
   async sendClientPortalAccessGranted() {},
   async sendClientPasswordReset() {},
+  async sendDriverPortalInvitation() {},
   async sendUpcomingServiceReminder() {},
   async sendQuotationReadyEmail() {},
   async sendWasteRequestClientRejectionAlert() {},
   async sendWasteRequestClientAcceptanceAlert() {},
+  async sendClientDeliveryScheduledAlert() {},
   async sendUrgentServiceCrewAlert() {},
   async sendAssignmentNotice() {},
+  async sendCollectionRecordedEmail() {},
+  async sendDeliveryProposalStaffAlert() {},
+  async sendDeliveryProposalDecision() {},
 };
 
 const config = {
@@ -263,9 +267,20 @@ async function main() {
   });
   if (!org) {
     await auth.api.createOrganization({
-      body: { name: ORG_NAME, slug: ORG_SLUG, userId: superadmin.id },
+      body: {
+        name: ORG_NAME,
+        slug: ORG_SLUG,
+        nit: ORG_NIT,
+        userId: superadmin.id,
+      },
     });
     console.log(`Organización creada: ${ORG_NAME}`);
+  } else if (!org.nit && process.env.SEED_ORG_NIT) {
+    await prisma.organization.update({
+      where: { id: org.id },
+      data: { nit: normalizeDocumentNumber(ORG_NIT) },
+    });
+    console.log(`NIT asignado a la organización: ${ORG_NAME}`);
   } else {
     console.log(`Organización ya existe: ${ORG_NAME}, se omite`);
   }
@@ -279,23 +294,49 @@ async function main() {
         data: {
           code: type.code,
           name: type.name,
+          description: type.description ?? null,
           organizationId: null,
           isSystem: true,
-          attributeDefinitions: { create: type.attributeDefinitions },
+          attributeDefinitions: {
+            create: type.attributeDefinitions.map((def) => ({
+              ...def,
+              options: def.options as Prisma.InputJsonValue | undefined,
+            })),
+          },
         },
       });
       console.log(`Tipo de parámetro de sistema creado: ${type.code}`);
     } else {
-      console.log(`Tipo de parámetro de sistema ya existe: ${type.code}, se omite`);
+      console.log(
+        `Tipo de parámetro de sistema ya existe: ${type.code}, se omite`,
+      );
       for (const def of type.attributeDefinitions) {
         const existingAttr = await prisma.parameterTypeAttribute.findFirst({
           where: { parameterTypeId: existing.id, name: def.name },
         });
         if (!existingAttr) {
           await prisma.parameterTypeAttribute.create({
-            data: { parameterTypeId: existing.id, ...def },
+            data: {
+              parameterTypeId: existing.id,
+              ...def,
+              options: def.options as Prisma.InputJsonValue | undefined,
+            },
           });
           console.log(`  Atributo agregado a ${type.code}: ${def.name}`);
+        } else if (
+          existingAttr.label !== def.label ||
+          existingAttr.type !== def.type ||
+          existingAttr.required !== def.required
+        ) {
+          await prisma.parameterTypeAttribute.update({
+            where: { id: existingAttr.id },
+            data: {
+              label: def.label,
+              type: def.type,
+              required: def.required,
+            },
+          });
+          console.log(`  Atributo actualizado en ${type.code}: ${def.name}`);
         }
       }
     }
@@ -306,7 +347,12 @@ async function main() {
   });
   async function seedOrgParameters(
     typeCode: string,
-    defaults: { code: string; name: string; attributes?: Record<string, unknown> }[],
+    defaults: {
+      code: string;
+      name: string;
+      description?: string;
+      attributes?: Record<string, unknown>;
+    }[],
     label: string,
   ) {
     const type = await prisma.parameterType.findFirstOrThrow({
@@ -327,6 +373,7 @@ async function main() {
             organizationId: seededOrg.id,
             code: item.code,
             name: item.name,
+            description: item.description ?? null,
             active: true,
             attributes: (item.attributes ?? {}) as Prisma.InputJsonValue,
           },
@@ -339,7 +386,7 @@ async function main() {
   }
 
   await seedOrgParameters(
-    'DOCUMENTO_REQUERIDO',
+    DOCUMENT_CATALOG_CODES.clientDocument,
     DOCUMENTO_REQUERIDO_DEFAULTS,
     'Documento requerido (RN-08)',
   );
@@ -348,7 +395,207 @@ async function main() {
     TIPO_DOCUMENTO_DEFAULTS,
     'Tipo de documento',
   );
-  await seedOrgParameters('TIPO_RESIDUO', TIPO_RESIDUO_DEFAULTS, 'Tipo de residuo');
+  for (const item of TIPO_RESIDUO_DEFAULTS) {
+    const existing = await prisma.tipoResiduo.findFirst({
+      where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
+    });
+    if (existing) {
+      console.log(`Tipo de residuo ya existe: ${item.code}, se omite`);
+      continue;
+    }
+    const respel = item.attributes.codigo_respel;
+    const codigoRespel =
+      typeof respel === 'string' && respel.trim() !== '' ? respel.trim() : null;
+    await prisma.tipoResiduo.create({
+      data: {
+        organizationId: seededOrg.id,
+        code: item.code,
+        name: item.name,
+        description: item.description ?? null,
+        codigoRespel,
+        peligroso: item.attributes.peligroso === true || codigoRespel !== null,
+        ordinario: item.attributes.ordinario === true,
+      },
+    });
+    console.log(`Tipo de residuo creado: ${item.code}`);
+  }
+  for (const item of CELDA_TRATAMIENTO_DEFAULTS) {
+    const existingSite = await prisma.disposalSite.findFirst({
+      where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
+    });
+    if (existingSite) {
+      console.log(`Celda de disposición ya existe: ${item.code}, se omite`);
+    } else {
+      await prisma.disposalSite.create({
+        data: {
+          organizationId: seededOrg.id,
+          code: item.code,
+          name: item.name,
+        },
+      });
+      console.log(`Celda de disposición creada: ${item.code}`);
+    }
+    const existingTreatment = await prisma.tratamiento.findFirst({
+      where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
+    });
+    if (existingTreatment) {
+      console.log(`Tratamiento ya existe: ${item.code}, se omite`);
+    } else {
+      await prisma.tratamiento.create({
+        data: {
+          organizationId: seededOrg.id,
+          code: item.code,
+          name: item.name,
+        },
+      });
+      console.log(`Tratamiento creado: ${item.code}`);
+    }
+  }
+  const celdaCodes = CELDA_TRATAMIENTO_DEFAULTS.map((item) => item.code);
+  const [seededSites, seededTreatments, seededWasteTypes] = await Promise.all([
+    prisma.disposalSite.findMany({
+      where: {
+        organizationId: seededOrg.id,
+        code: { in: celdaCodes },
+        deletedAt: null,
+      },
+      select: { id: true, code: true },
+    }),
+    prisma.tratamiento.findMany({
+      where: {
+        organizationId: seededOrg.id,
+        code: { in: celdaCodes },
+        deletedAt: null,
+      },
+      select: { id: true, code: true },
+    }),
+    prisma.tipoResiduo.findMany({
+      where: {
+        organizationId: seededOrg.id,
+        code: { in: Object.keys(TIPO_RESIDUO_CELDA_DEFAULTS) },
+        deletedAt: null,
+      },
+      select: { id: true, code: true },
+    }),
+  ]);
+  const siteByCode = new Map(seededSites.map((site) => [site.code, site.id]));
+  const treatmentByCode = new Map(seededTreatments.map((t) => [t.code, t.id]));
+  let linkedWasteTypes = 0;
+  for (const wasteType of seededWasteTypes) {
+    const celdaCode = TIPO_RESIDUO_CELDA_DEFAULTS[wasteType.code];
+    const tratamientoId = treatmentByCode.get(celdaCode);
+    const disposalSiteId = siteByCode.get(celdaCode);
+    if (!tratamientoId || !disposalSiteId) {
+      console.log(
+        `Celda/tratamiento no encontrado para ${wasteType.code}: ${celdaCode}`,
+      );
+      continue;
+    }
+    await prisma.tratamientoTipoResiduo.upsert({
+      where: {
+        tratamientoId_wasteTypeId: { tratamientoId, wasteTypeId: wasteType.id },
+      },
+      create: { tratamientoId, wasteTypeId: wasteType.id, disposalSiteId },
+      update: { disposalSiteId },
+    });
+    linkedWasteTypes++;
+  }
+  console.log(
+    `Tipos de residuo vinculados a tratamiento y celda: ${linkedWasteTypes}`,
+  );
+  await seedOrgParameters(
+    DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
+    ORIGEN_RESIDUO_DEFAULTS,
+    'Origen del residuo',
+  );
+
+  const organizations = await prisma.organization.findMany({
+    select: { id: true, name: true },
+  });
+  for (const organization of organizations) {
+    const units = await ensureStandardMeasurementUnits(prisma, organization.id);
+    console.log(
+      `Unidades de medida en ${organization.name}: ${units.created} creadas, ${units.updated} actualizadas`,
+    );
+    if (units.deactivated.length > 0) {
+      console.log(
+        `  Desactivadas (revisar remapeo): ${units.deactivated.join(', ')}`,
+      );
+    }
+    const kgUnit = await prisma.parameter.findFirst({
+      where: {
+        organizationId: organization.id,
+        code: 'KG',
+        deletedAt: null,
+        parameterType: { code: 'UNIDAD_MEDIDA' },
+      },
+      select: { id: true },
+    });
+    if (kgUnit) {
+      const filled = await prisma.tipoResiduo.updateMany({
+        where: {
+          organizationId: organization.id,
+          defaultMeasurementUnitId: null,
+        },
+        data: { defaultMeasurementUnitId: kgUnit.id },
+      });
+      console.log(
+        `Tipos de residuo con KG por defecto en ${organization.name}: ${filled.count}`,
+      );
+    }
+  }
+
+  const vehicleTypeParameterType = await prisma.parameterType.findFirstOrThrow({
+    where: { code: 'TIPO_VEHICULO', isSystem: true, organizationId: null },
+  });
+  for (const item of TIPO_VEHICULO_DEFAULTS) {
+    let vehicleType = await prisma.parameter.findFirst({
+      where: {
+        parameterTypeId: vehicleTypeParameterType.id,
+        organizationId: seededOrg.id,
+        code: item.code,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!vehicleType) {
+      vehicleType = await prisma.parameter.create({
+        data: {
+          parameterTypeId: vehicleTypeParameterType.id,
+          organizationId: seededOrg.id,
+          code: item.code,
+          name: item.name,
+          active: true,
+          attributes: {},
+        },
+        select: { id: true },
+      });
+      console.log(`Tipo de vehículo creado: ${item.code}`);
+    } else {
+      console.log(`Tipo de vehículo ya existe: ${item.code}, se omite`);
+    }
+    for (const axle of item.axleConfigurations) {
+      const existingAxle = await prisma.configuracionEjes.findFirst({
+        where: {
+          vehicleTypeId: vehicleType.id,
+          designacion: axle.designacion,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (existingAxle) continue;
+      await prisma.configuracionEjes.create({
+        data: {
+          organizationId: seededOrg.id,
+          vehicleTypeId: vehicleType.id,
+          ...axle,
+        },
+      });
+      console.log(
+        `  Configuración de ejes creada: ${item.code} ${axle.designacion}`,
+      );
+    }
+  }
 
   await prisma.$disconnect();
 }

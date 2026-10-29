@@ -15,6 +15,11 @@ export interface TransportationCompanyRepositoryPort {
   ): Promise<TransportationCompany>;
   findAll(organizationId: string): Promise<TransportationCompany[]>;
   findById(id: string): Promise<TransportationCompany | null>;
+  findByDocument(
+    organizationId: string,
+    typeDocument: string,
+    numberDocument: string,
+  ): Promise<TransportationCompany | null>;
   update(
     id: string,
     dto: UpdateTransportationCompany,

@@ -1,5 +1,9 @@
 import { motion } from 'motion/react';
-import type { WasteRequest } from '@repo/shared';
+import {
+    resolveWasteRequestDisplayStatus,
+    WASTE_REQUEST_DISPLAY_STATUS_LABEL,
+    type WasteRequest,
+} from '@repo/shared';
 import { CheckCircle2, AlertTriangle, CalendarClock, FileText } from 'lucide-react';
 import { fadeUp } from '../../lib/motion';
 import { Badge } from '../ui/badge';
@@ -13,7 +17,8 @@ const dateFormatter = new Intl.DateTimeFormat('es-CO', {
 export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
     const blocked = wasteRequest.status === 'BLOQUEADA';
     const retained = blocked && wasteRequest.carteraHasOverdue === true;
-    const pendingValidation = blocked && wasteRequest.clientId === null;
+    const pendingValidation = blocked && !wasteRequest.clientSiesaVerified;
+    const readyToSchedule = wasteRequest.status === 'PROGRAMADA' && wasteRequest.pendienteDeProgramacion;
 
     return (
         <motion.div
@@ -29,7 +34,9 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                 <div className="flex flex-col gap-1">
                     <h2 className="text-xl font-semibold text-foreground">Solicitud registrada</h2>
                     <p className="text-sm text-muted-foreground">
-                        Nuestro equipo comercial se pondrá en contacto para continuar el proceso.
+                        {readyToSchedule
+                            ? 'Tu solicitud está lista para programar. Te confirmaremos la fecha y hora del servicio.'
+                            : 'Tu solicitud está en revisión. Nuestro equipo comercial se pondrá en contacto para continuar el proceso.'}
                     </p>
                 </div>
             </div>
@@ -56,7 +63,9 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                     <span className="flex items-center gap-2 text-sm text-muted-foreground">
                         Estado
                     </span>
-                    <Badge variant="outline">{wasteRequest.status}</Badge>
+                    <Badge variant="outline">
+                        {WASTE_REQUEST_DISPLAY_STATUS_LABEL[resolveWasteRequestDisplayStatus(wasteRequest)]}
+                    </Badge>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -73,7 +82,7 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                 <Alert variant="warning">
                     <AlertTriangle />
                     <AlertDescription>
-                        Tu cuenta presenta cartera pendiente. El área comercial revisará tu solicitud
+                        El área comercial revisará tu solicitud
                         antes de continuar con la programación.
                     </AlertDescription>
                 </Alert>
@@ -82,8 +91,7 @@ export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {
                 <Alert variant="warning">
                     <AlertTriangle />
                     <AlertDescription>
-                        No fue posible validar tu información en este momento. Tu solicitud quedó
-                        pendiente de validación y será revisada por nuestro equipo.
+                        Eres un cliente nuevo: nuestro equipo comercial verificará tus datos y documentos antes de preparar la cotización.
                     </AlertDescription>
                 </Alert>
             )}

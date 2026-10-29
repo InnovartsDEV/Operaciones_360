@@ -9,12 +9,16 @@ export interface FixedRouteFilters {
   vehicleId?: string;
   weekday?: string;
   driverId?: string;
+  search?: string;
+  clientIds?: string[];
 }
 
 export interface FixedRouteStopInput {
   clientId: string;
   lat?: number | null;
   lng?: number | null;
+  address?: string | null;
+  wasteTypeIds: string[];
 }
 
 export interface CrewMemberInput {
@@ -28,6 +32,7 @@ export interface FixedRouteToCreate {
   vehicleId: string;
   driverId: string;
   disposalSiteId?: string | null;
+  zoneId?: string | null;
   name?: string | null;
   weekdays: string[];
   startDate?: string | null;
@@ -40,13 +45,21 @@ export interface FixedRouteToUpdate {
   vehicleId?: string;
   driverId?: string;
   disposalSiteId?: string | null;
+  zoneId?: string | null;
   name?: string | null;
   weekdays?: string[];
   startDate?: string | null;
   endDate?: string | null;
 }
 
+export class FixedRouteStopHasHistoryError extends Error {
+  constructor() {
+    super('La parada tiene historial y no se puede eliminar.');
+  }
+}
+
 export interface FixedRouteRepositoryPort {
+  findStopIdsWithHistory(stopIds: string[]): Promise<string[]>;
   create(organizationId: string, dto: FixedRouteToCreate): Promise<FixedRoute>;
   findAll(
     organizationId: string,

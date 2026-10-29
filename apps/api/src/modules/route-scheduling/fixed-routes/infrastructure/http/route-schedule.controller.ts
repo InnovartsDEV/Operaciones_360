@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Post,
   Query,
 } from '@nestjs/common';
@@ -16,6 +17,11 @@ import { Audited } from '../../../../audit/infrastructure/http/audited.decorator
 import { ApiResponseDto } from '../../../../../common/res/response';
 import { RouteScheduleService } from '../../application/route-schedule.service';
 import { PlannedRouteService } from '../../application/planned-route.service';
+import { ScheduleServicesService } from '../../application/schedule-services.service';
+import {
+  ScheduleServicesQueryDto,
+  ScheduleWeekSummaryQueryDto,
+} from './dto/schedule-services-query.dto';
 import { ExcludeServiceDto } from './dto/exclude-service.dto';
 import { ReassignVehicleDto } from './dto/reassign-vehicle.dto';
 
@@ -25,6 +31,7 @@ export class RouteScheduleController {
   constructor(
     private readonly routeScheduleService: RouteScheduleService,
     private readonly plannedRouteService: PlannedRouteService,
+    private readonly scheduleServicesService: ScheduleServicesService,
   ) {}
 
   @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
@@ -42,6 +49,39 @@ export class RouteScheduleController {
     return this.routeScheduleService.getWeek(
       session.session.activeOrganizationId!,
       start,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
+  @Get('services')
+  listServices(
+    @Session() session: UserSession,
+    @Query() query: ScheduleServicesQueryDto,
+  ) {
+    return this.scheduleServicesService.list(
+      session.session.activeOrganizationId!,
+      query,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
+  @Get('services/:id/detail')
+  serviceDetail(@Session() session: UserSession, @Param('id') id: string) {
+    return this.scheduleServicesService.detail(
+      session.session.activeOrganizationId!,
+      id,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { fixedRoute: ['read'] } })
+  @Get('week-summary')
+  weekSummary(
+    @Session() session: UserSession,
+    @Query() query: ScheduleWeekSummaryQueryDto,
+  ) {
+    return this.scheduleServicesService.summary(
+      session.session.activeOrganizationId!,
+      query.start,
     );
   }
 

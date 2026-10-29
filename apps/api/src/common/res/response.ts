@@ -7,6 +7,7 @@ export type ApiMeta = {
   total?: number;
   warning?: string;
   notification?: AssignmentNotificationSummary;
+  contractWarnings?: string[];
 };
 
 export class ApiResponseDto<T = unknown> {

@@ -7,7 +7,7 @@
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: authmodule
@@ -17,7 +17,7 @@ services:
     ports:
       - '5432:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U authmodule']
       interval: 5s
@@ -92,6 +92,9 @@ services:
       - '5173:5173'
     environment:
       VITE_API_URL: http://localhost:3000
+      PLANTILLAS_PROXY_TARGET: http://host.docker.internal:3100
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     depends_on:
       - shared
       - api
