@@ -240,6 +240,15 @@ if [[ "$ONLY_VERIFY" == false ]]; then
     if [[ -n "$redis_host" && "$(url_host "$(env_get "$OPS_ENV" REDIS_URL)")" == "$redis_host" && -z "$(env_get "$TE_ENV" REDIS_PASSWORD)" && "$(env_get "$OPS_ENV" REDIS_URL)" == *@* ]]; then
       warn "Operations usa Redis con contraseña y REDIS_PASSWORD del Template Engine está vacío"
     fi
+    te_storage="$(env_get "$TE_ENV" TE_STORAGE_DIR)"
+    te_storage="${te_storage:-/mnt/nas/plantillas}"
+    for sub in activos documentos; do
+      if [[ -d "$te_storage/$sub" ]]; then
+        ok "$te_storage/$sub existe"
+      else
+        err "$te_storage/$sub no existe (mkdir -p $te_storage/{activos,documentos} y dale escritura al usuario del contenedor)"
+      fi
+    done
   fi
 
   (( ERRORS == 0 )) || die "$ERRORS error(es) en la configuración; corrígelos y vuelve a correr el script"
@@ -298,6 +307,19 @@ Promise.all(targets.map(([label, host, port]) => new Promise((resolve) => {
   else
     ERRORS=$((ERRORS + 1))
   fi
+
+  te_worker="$(cd "$TE_DIR" && "${TE_COMPOSE[@]}" ps -q worker | head -n 1)"
+  for target in "$TE_API_CONTAINER" "$te_worker"; do
+    [[ -n "$target" ]] || { err "No encuentro el contenedor worker del Template Engine"; continue; }
+    label="$(docker inspect -f '{{.Name}}' "$target" | sed 's#^/##')"
+    for sub in activos documentos; do
+      if docker exec "$target" sh -c "f=/app/storage/$sub/.deploy-write-test; echo ok > \$f && rm -f \$f" >/dev/null 2>&1; then
+        ok "$label escribe en /app/storage/$sub"
+      else
+        err "$label no puede escribir en /app/storage/$sub (permisos de la carpeta en la NAS para uid $(docker exec "$target" id -u 2>/dev/null || echo '?'))"
+      fi
+    done
+  done
 fi
 
 if docker exec "$TE_API_CONTAINER" wget -qO- "$EXPECTED_AUTH_API_URL/api/auth/get-session" >/dev/null 2>&1; then
