@@ -80,11 +80,11 @@ die() { echo; echo "${RED}${BOLD}Despliegue detenido:${RESET} $*" >&2; exit 1; }
 env_get() {
   local file="$1" key="$2"
   [[ -f "$file" ]] || return 0
-  grep -E "^[[:space:]]*(export[[:space:]]+)?${key}=" "$file" | tail -n 1 | cut -d= -f2- \
+  { grep -E "^[[:space:]]*(export[[:space:]]+)?${key}=" "$file" || true; } | tail -n 1 | cut -d= -f2- \
     | sed -E 's/[[:space:]]+#.*$//; s/^[[:space:]]+|[[:space:]]+$//g; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/'
 }
 
-url_host() { echo "$1" | sed -E 's#^[a-zA-Z0-9+.-]+://##; s#^[^@/]*@##; s#[/:?].*$##'; }
+url_host() { echo "$1" | sed -E 's#^[a-zA-Z0-9+.-]+://##; s#[/?].*$##; s#^.*@##; s#:[0-9]*$##'; }
 url_origin() { echo "$1" | sed -E 's#^([a-zA-Z]+://[^/]+).*$#\1#'; }
 url_db() { echo "$1" | sed -E 's#^[^/]*//[^/]*/##; s#[?].*$##'; }
 is_local_host() { [[ "$LOCAL_HOSTS" == *" $1 "* ]]; }
