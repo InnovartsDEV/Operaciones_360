@@ -4,6 +4,12 @@ import { FixedRoutesModule } from '../fixed-routes/fixed-routes.module';
 import { AvailabilityModule } from '../availability/availability.module';
 import { FleetsModule } from '../fleets/fleets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.module';
+import { FileStorageModule } from '../../../common/storage/file-storage.module';
+import { ClientServicesService } from './application/client-services.service';
+import { ClientDeliveriesService } from './application/client-deliveries.service';
+import { ScheduledServiceNumberService } from '../fixed-routes/application/scheduled-service-number.service';
+import { CollectionEvidenceService } from './application/collection-evidence.service';
 import { ScheduledServicesService } from './application/scheduled-services.service';
 import { UpcomingServiceAlertsService } from './application/upcoming-service-alerts.service';
 import { ScheduledServicesController } from './infrastructure/http/scheduled-services.controller';
@@ -15,9 +21,23 @@ import { ScheduledServicesController } from './infrastructure/http/scheduled-ser
     AvailabilityModule,
     FleetsModule,
     NotificationsModule,
+    WeighingSettingsModule,
+    FileStorageModule,
   ],
   controllers: [ScheduledServicesController],
-  providers: [ScheduledServicesService, UpcomingServiceAlertsService],
-  exports: [ScheduledServicesService],
+  providers: [
+    ScheduledServicesService,
+    UpcomingServiceAlertsService,
+    CollectionEvidenceService,
+    ClientServicesService,
+    ClientDeliveriesService,
+    ScheduledServiceNumberService,
+  ],
+  exports: [
+    ScheduledServicesService,
+    CollectionEvidenceService,
+    ClientServicesService,
+    ClientDeliveriesService,
+  ],
 })
 export class ScheduledServicesModule {}

@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from './ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from './ui/table';
 import { DesktopOnly, RecordCard, RecordCardList } from './record-card';
+import { RowActions } from './row-actions';
 
 type AdminSession = {
     token: string;
@@ -116,15 +117,29 @@ export function UserSessionsDialog({ user }: { user: User }) {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Acciones</TableHead>
                                 <TableHead>Dispositivo</TableHead>
                                 <TableHead>IP</TableHead>
                                 <TableHead>Última actividad</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {sessions.map((session) => (
                                 <TableRow key={session.token}>
+                                    <TableCell>
+                                        <RowActions
+                                            label="Acciones de la sesión"
+                                            items={[
+                                                {
+                                                    label: 'Revocar sesión',
+                                                    icon: Trash2,
+                                                    destructive: true,
+                                                    disabled: revoke.isPending,
+                                                    onSelect: () => revoke.mutate(session.token),
+                                                },
+                                            ]}
+                                        />
+                                    </TableCell>
                                     <TableCell className="max-w-48 truncate text-xs">
                                         {session.userAgent ?? '—'}
                                     </TableCell>
@@ -133,18 +148,6 @@ export function UserSessionsDialog({ user }: { user: User }) {
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {new Date(session.updatedAt).toLocaleString()}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Button
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            className="text-destructive hover:text-destructive"
-                                            disabled={revoke.isPending}
-                                            onClick={() => revoke.mutate(session.token)}
-                                        >
-                                            <Trash2 />
-                                            <span className="sr-only">Revocar sesión</span>
-                                        </Button>
                                     </TableCell>
                                 </TableRow>
                             ))}

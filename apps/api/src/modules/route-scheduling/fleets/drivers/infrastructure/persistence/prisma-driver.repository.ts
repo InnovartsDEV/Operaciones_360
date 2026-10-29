@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateDriver, UpdateDriver } from '@repo/shared';
+import type {
+  CreateDriver,
+  FleetOwnerFilter,
+  UpdateDriver,
+} from '@repo/shared';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { Driver } from '../../domain/entities/driver.entity';
 import { DriverRepositoryPort } from '../../domain/ports/driver.repository.port';
@@ -27,9 +31,17 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
     });
   }
 
-  findAll(organizationId: string): Promise<Driver[]> {
+  findAll(
+    organizationId: string,
+    owner: FleetOwnerFilter = 'all',
+  ): Promise<Driver[]> {
     return this.prisma.drivers.findMany({
-      where: { organizationId, deletedAt: null },
+      where: {
+        organizationId,
+        deletedAt: null,
+        ...(owner === 'bioger' ? { clientId: null } : {}),
+        ...(owner === 'clients' ? { clientId: { not: null } } : {}),
+      },
       orderBy: { createdAt: 'asc' },
       include: CREW_INCLUDE,
     });
@@ -38,6 +50,23 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
   findById(id: string): Promise<Driver | null> {
     return this.prisma.drivers.findUnique({
       where: { id, deletedAt: null },
+      include: CREW_INCLUDE,
+    });
+  }
+
+  findByDocument(
+    organizationId: string,
+    typeDocument: string,
+    numberDocument: string,
+  ): Promise<Driver | null> {
+    return this.prisma.drivers.findFirst({
+      where: {
+        organizationId,
+        clientId: null,
+        typeDocument,
+        numberDocument,
+        deletedAt: null,
+      },
       include: CREW_INCLUDE,
     });
   }

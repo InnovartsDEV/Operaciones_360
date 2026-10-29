@@ -33,7 +33,6 @@ function PlannedStopMarker({ stop }: { stop: PlannedStop }) {
                     {stop.pickupTime && (
                         <span className="text-xs text-muted-foreground">
                             Hora: {stop.pickupTime}
-                            {stop.durationMinutes ? ` (${stop.durationMinutes} min)` : ''}
                         </span>
                     )}
                     {stop.address && <span className="text-xs text-muted-foreground">{stop.address}</span>}

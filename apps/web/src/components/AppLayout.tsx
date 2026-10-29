@@ -1,14 +1,20 @@
-import { useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import type { DeliveryProposalPendingCount } from '@repo/shared';
 import { motion } from 'motion/react';
 import { pageFade } from '../lib/motion';
-import { NAV_GROUPS } from '../lib/nav-links';
+import { NAV_GROUPS, PINNED_NAV_LINKS, type NavLink } from '../lib/nav-links';
 import { usePermissions } from '../lib/permissions';
+import { apiClient } from '../lib/api-client';
+import { STALE } from '../lib/query-config';
+import { deliveryProposalsPendingCountQueryKey } from '../lib/delivery-proposal-review';
 import { useApplyBranding } from '../lib/org-branding';
 import { authClient } from '../lib/auth-client';
 import { OrgSwitcher } from './OrgSwitcher';
 import { NavUser } from './NavUser';
 import { SidebarTree } from './SidebarTree';
+import { NotificationsWatcher } from './notifications/NotificationsWatcher';
 import { OfflineBanner } from './pwa/OfflineBanner';
 import {
     SidebarProvider,
@@ -45,12 +51,23 @@ export function AppLayout({
     const { data: activeOrganization } = authClient.useActiveOrganization();
     useApplyBranding();
 
+    const canSeeProposals = canAny('deliveryProposal');
+    const { data: pendingProposals } = useQuery({
+        queryKey: deliveryProposalsPendingCountQueryKey,
+        queryFn: () => apiClient.get<DeliveryProposalPendingCount>('/api/delivery-proposals/pending-count'),
+        enabled: canSeeProposals,
+        staleTime: STALE.transactional,
+        refetchOnWindowFocus: true,
+        refetchInterval: 30_000,
+        refetchIntervalInBackground: false,
+    });
+    const pendingProposalsCount = canSeeProposals ? (pendingProposals?.count ?? 0) : 0;
+
     const roles = (role ?? '').split(',').map((r) => r.trim());
     const isOrgAdmin = isSuperAdmin || roles.includes('admin');
 
-    const visibleGroups = useMemo(() => NAV_GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter((link) => {
+    const canSeeLink = useCallback(
+        (link: NavLink) => {
             if (link.superadminOnly) return isSuperAdmin;
             if (link.adminOnly) return isOrgAdmin;
             if (link.resource) {
@@ -58,8 +75,27 @@ export function AppLayout({
                 return resources.some((resource) => canAny(resource));
             }
             return true;
-        }),
-    })).filter((group) => group.items.length > 0), [canAny, isSuperAdmin, isOrgAdmin]);
+        },
+        [canAny, isSuperAdmin, isOrgAdmin],
+    );
+
+    const visibleGroups = useMemo(
+        () =>
+            NAV_GROUPS.map((group) => ({
+                ...group,
+                items: group.items.filter(canSeeLink),
+            })),
+        [canSeeLink],
+    );
+
+    const pinnedLinks = useMemo(
+        () =>
+            PINNED_NAV_LINKS.filter(canSeeLink).map((link) => ({
+                ...link,
+                badge: pendingProposalsCount,
+            })),
+        [canSeeLink, pendingProposalsCount],
+    );
 
     return (
         <SidebarProvider>
@@ -74,6 +110,7 @@ export function AppLayout({
                             key={`${activeOrganization?.id ?? 'none'}-${session.user.id}`}
                             userId={session.user.id}
                             groups={visibleGroups}
+                            pinned={pinnedLinks}
                             pathname={pathname}
                             canCustomize={isOrgAdmin}
                         />
@@ -86,8 +123,10 @@ export function AppLayout({
                 <SidebarRail />
             </Sidebar>
 
+            <NotificationsWatcher latest={canSeeProposals ? pendingProposals : undefined} />
+
             <SidebarInset>
-                <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4 pt-[env(safe-area-inset-top)]">
+                <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 pt-[env(safe-area-inset-top)]">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mr-2" />
                     <Breadcrumb className="min-w-0">

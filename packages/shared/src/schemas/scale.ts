@@ -4,7 +4,6 @@ export const createScaleSchema = z.object({
     code: z.string().min(1),
     name: z.string().min(1),
     maxCapacity: z.coerce.number().int().nonnegative().nullish(),
-    disposalSiteId: z.string().min(1),
     active: z.boolean().default(true),
 });
 export type CreateScale = z.infer<typeof createScaleSchema>;

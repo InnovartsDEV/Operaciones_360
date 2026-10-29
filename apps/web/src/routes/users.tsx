@@ -10,7 +10,6 @@ import { AppLayout } from '../components/AppLayout';
 import { BanUserForm, adminUsersQueryKey } from '../components/forms/BanUserForm';
 import { UserSessionsDialog } from '../components/UserSessionsDialog';
 import { apiClient, ApiError } from '../lib/api-client';
-import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
@@ -20,6 +19,7 @@ import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-ca
 import { rowFade, rowStagger } from '../lib/motion';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 
 export const Route = createFileRoute('/users')({
     beforeLoad: async ({ context }) => {
@@ -84,35 +84,33 @@ function UsersPage() {
     );
 
     const renderUserActions = (user: User) => (
-        <>
-            <Button variant="ghost" size="icon-sm" title="Sesiones activas" onClick={() => setSessionsTarget(user)}>
-                <KeyRound />
-                <span className="sr-only">Sesiones activas</span>
-            </Button>
-            {user.banned ? (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    title="Reactivar"
-                    disabled={unban.isPending}
-                    onClick={() => unban.mutate(user.id)}
-                >
-                    <Unlock />
-                    <span className="sr-only">Reactivar</span>
-                </Button>
-            ) : (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    title="Desactivar"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setBanTarget(user)}
-                >
-                    <Lock />
-                    <span className="sr-only">Desactivar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del usuario"
+            items={[
+                {
+                    label: 'Sesiones activas',
+                    icon: KeyRound,
+                    onSelect: () => setSessionsTarget(user),
+                },
+                ...(user.banned
+                    ? [
+                          {
+                              label: 'Reactivar',
+                              icon: Unlock,
+                              disabled: unban.isPending,
+                              onSelect: () => unban.mutate(user.id),
+                          },
+                      ]
+                    : [
+                          {
+                              label: 'Desactivar',
+                              icon: Lock,
+                              destructive: true,
+                              onSelect: () => setBanTarget(user),
+                          },
+                      ]),
+            ]}
+        />
     );
 
     return (
@@ -125,13 +123,13 @@ function UsersPage() {
             </div>
 
             <ResponsiveDialog open={!!banTarget} onOpenChange={(open) => !open && setBanTarget(null)}>
-                <ResponsiveDialogContent className="sm:max-w-md">
+                <ResponsiveDialogContent size="form">
                     {banTarget && <BanUserForm user={banTarget} onDone={() => setBanTarget(null)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!sessionsTarget} onOpenChange={(open) => !open && setSessionsTarget(null)}>
-                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
                     {sessionsTarget && <UserSessionsDialog user={sessionsTarget} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
@@ -181,21 +179,21 @@ function UsersPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Acciones</TableHead>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Correo</TableHead>
                                 <TableHead>Organización</TableHead>
                                 <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                             {users.map((user) => (
                                 <MotionTableRow variants={rowFade} key={user.id}>
+                                    <TableCell>{renderUserActions(user)}</TableCell>
                                     <TableCell>{user.name}</TableCell>
                                     <TableCell className="text-muted-foreground">{user.email}</TableCell>
                                     <TableCell className="text-muted-foreground">{orgNamesFor(user.id)}</TableCell>
                                     <TableCell>{renderUserStatus(user)}</TableCell>
-                                    <TableCell className="text-right">{renderUserActions(user)}</TableCell>
                                 </MotionTableRow>
                             ))}
                         </MotionTableBody>

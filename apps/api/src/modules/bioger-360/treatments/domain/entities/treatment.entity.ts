@@ -1,4 +1,9 @@
-import type { Treatment, TreatmentWithWasteTypeIds } from '@repo/shared';
+import type {
+  Treatment,
+  TreatmentWithDisposalSite,
+  TreatmentWithWasteTypes,
+} from '@repo/shared';
 
 export type TreatmentEntity = Treatment;
-export type TreatmentWithWasteTypeIdsEntity = TreatmentWithWasteTypeIds;
+export type TreatmentWithWasteTypesEntity = TreatmentWithWasteTypes;
+export type TreatmentWithDisposalSiteEntity = TreatmentWithDisposalSite;

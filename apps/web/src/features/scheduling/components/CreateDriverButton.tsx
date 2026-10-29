@@ -24,7 +24,7 @@ export function CreateDriverButton({ onCreated }: { onCreated: (driver: Driver) 
                 <span className="sr-only">Crear conductor</span>
             </Button>
             <ResponsiveDialog open={open} onOpenChange={setOpen}>
-                <ResponsiveDialogContent className="sm:max-w-lg">
+                <ResponsiveDialogContent size="form">
                     <DriverForm
                         companies={companies}
                         onDone={(driver) => {

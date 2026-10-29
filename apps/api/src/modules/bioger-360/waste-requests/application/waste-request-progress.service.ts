@@ -1,0 +1,363 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
+  WASTE_REQUEST_IN_PROGRESS_STATUSES,
+  type WasteRequestProgress,
+  type WasteRequestProgressNotice,
+  type WasteRequestStatus,
+} from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditLogService } from '../../../audit/application/audit-log.service';
+import {
+  computeProgress,
+  decideProgressActions,
+  progressFromTotals,
+  type ComputedProgress,
+} from '../domain/waste-request-progress';
+import { WasteRequestNotificationsService } from './waste-request-notifications.service';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type StoredProgressRequest = {
+  id: string;
+  organizationId: string;
+  deliveredKg: number;
+  progressUpdatedAt: Date | null;
+  items: {
+    id: string;
+    wasteTypeId: string;
+    wasteType: { name: string } | null;
+    requestedKg: number | null;
+    deliveredKg: number;
+  }[];
+};
+
+type ProgressSnapshot = {
+  progress: ComputedProgress;
+  activeServices: number;
+  pendingServices: number;
+};
+
+export type ProgressRecomputeContext = {
+  ticketNumber?: number | null;
+  tripId?: string | null;
+};
+
+@Injectable()
+export class WasteRequestProgressService {
+  private readonly logger = new Logger('App - WasteRequestProgress');
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditLogService: AuditLogService,
+    private readonly notifications: WasteRequestNotificationsService,
+  ) {}
+
+  async recomputeForServices(input: {
+    organizationId: string;
+    serviceIds: string[];
+    tripId: string;
+    ticketNumber: number | null;
+  }): Promise<void> {
+    if (input.serviceIds.length === 0) return;
+    const services = await this.prisma.scheduledService.findMany({
+      where: { id: { in: input.serviceIds }, externalRequestId: { not: null } },
+      select: { externalRequestId: true },
+    });
+    const requestIds = [
+      ...new Set(
+        services
+          .map((service) => service.externalRequestId)
+          .filter((id): id is string => !!id && UUID_PATTERN.test(id)),
+      ),
+    ];
+    for (const requestId of requestIds) {
+      await this.recompute(input.organizationId, requestId, {
+        ticketNumber: input.ticketNumber,
+        tripId: input.tripId,
+      });
+    }
+  }
+
+  async recompute(
+    organizationId: string,
+    wasteRequestId: string,
+    context: ProgressRecomputeContext = {},
+  ): Promise<void> {
+    const request = await this.prisma.wasteRequest.findFirst({
+      where: {
+        id: wasteRequestId,
+        organizationId,
+        deletedAt: null,
+        status: { in: WASTE_REQUEST_IN_PROGRESS_STATUSES },
+      },
+      select: {
+        id: true,
+        folio: true,
+        status: true,
+        pendienteDeProgramacion: true,
+        closeSuggestedAt: true,
+        overageNotifiedAt: true,
+        shortfallNotifiedAt: true,
+        requesterName: true,
+        clientId: true,
+      },
+    });
+    if (!request) return;
+
+    const { progress, activeServices, pendingServices } = await this.snapshot(
+      organizationId,
+      wasteRequestId,
+    );
+    const decision = decideProgressActions({
+      status: request.status as WasteRequestStatus,
+      pendienteDeProgramacion: request.pendienteDeProgramacion,
+      progress,
+      hasFinalizedTrip: activeServices > pendingServices,
+      activeServices,
+      pendingServices,
+      notified: {
+        closeSuggested: request.closeSuggestedAt !== null,
+        overage: request.overageNotifiedAt !== null,
+        shortfall: request.shortfallNotifiedAt !== null,
+      },
+    });
+
+    const now = new Date();
+    const notified = new Set(decision.notify);
+    const startsExecution = decision.nextStatus === 'EN_EJECUCION';
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.wasteRequest.updateMany({
+        where: {
+          id: wasteRequestId,
+          status: { in: WASTE_REQUEST_IN_PROGRESS_STATUSES },
+        },
+        data: {
+          deliveredKg: progress.deliveredKg,
+          progressUpdatedAt: now,
+          pendienteDeProgramacion: decision.pendienteDeProgramacion,
+          ...(notified.has('CLOSE_SUGGESTED') ? { closeSuggestedAt: now } : {}),
+          ...(notified.has('OVERAGE') ? { overageNotifiedAt: now } : {}),
+          ...(notified.has('SHORTFALL') || notified.has('ALL_WEIGHED')
+            ? { shortfallNotifiedAt: now }
+            : pendingServices > 0
+              ? { shortfallNotifiedAt: null }
+              : {}),
+          ...(startsExecution
+            ? {
+                status: 'EN_EJECUCION' as const,
+                statusReason:
+                  context.ticketNumber !== null &&
+                  context.ticketNumber !== undefined
+                    ? `En ejecución: primer pesaje finalizado (tiquete N.º ${context.ticketNumber})`
+                    : 'En ejecución: primer pesaje finalizado',
+                statusChangedAt: now,
+                statusChangedBy: null,
+              }
+            : {}),
+        },
+      });
+      if (result.count === 0) return false;
+      for (const item of progress.items) {
+        await tx.wasteRequestItem.update({
+          where: { id: item.itemId },
+          data: { deliveredKg: item.deliveredKg },
+        });
+      }
+      return true;
+    });
+    if (!updated) return;
+
+    if (startsExecution) {
+      await this.auditLogService.record({
+        action: 'wasteRequest.executionStarted',
+        entityType: 'WasteRequest',
+        entityId: wasteRequestId,
+        organizationId,
+        actorUserId: null,
+        requestId: null,
+        ipAddress: null,
+        userAgent: null,
+        metadata: {
+          body: {
+            folio: request.folio,
+            tripId: context.tripId ?? null,
+            ticketNumber: context.ticketNumber ?? null,
+            deliveredKg: progress.deliveredKg,
+          },
+        },
+      });
+    }
+
+    for (const notice of decision.notify) {
+      await this.sendNotice(organizationId, request, notice, progress);
+    }
+  }
+
+  async getProgress(
+    organizationId: string,
+    wasteRequestId: string,
+  ): Promise<WasteRequestProgress> {
+    const [{ progress }, request] = await Promise.all([
+      this.snapshot(organizationId, wasteRequestId),
+      this.prisma.wasteRequest.findFirst({
+        where: { id: wasteRequestId, organizationId },
+        select: { progressUpdatedAt: true },
+      }),
+    ]);
+    return {
+      ...progress,
+      updatedAt: request?.progressUpdatedAt?.toISOString() ?? null,
+    };
+  }
+
+  async withProgress<T extends { id: string; organizationId: string }>(
+    request: T,
+  ): Promise<T & { progress: WasteRequestProgress }> {
+    return {
+      ...request,
+      progress: await this.getProgress(request.organizationId, request.id),
+    };
+  }
+
+  async withStoredProgress<T extends StoredProgressRequest>(
+    requests: T[],
+  ): Promise<(T & { progress: WasteRequestProgress })[]> {
+    const organizationIds = [
+      ...new Set(requests.map((request) => request.organizationId)),
+    ];
+    const tolerances = new Map(
+      await Promise.all(
+        organizationIds.map(
+          async (id) => [id, await this.tolerancePercent(id)] as const,
+        ),
+      ),
+    );
+    return requests.map((request) => ({
+      ...request,
+      progress: {
+        ...progressFromTotals({
+          items: request.items.map((item) => ({
+            itemId: item.id,
+            wasteTypeId: item.wasteTypeId,
+            wasteTypeName: item.wasteType?.name ?? null,
+            requestedKg: item.requestedKg,
+            deliveredKg: item.deliveredKg,
+          })),
+          deliveredKg: request.deliveredKg,
+          tolerancePercent:
+            tolerances.get(request.organizationId) ??
+            WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
+        }),
+        updatedAt: request.progressUpdatedAt?.toISOString() ?? null,
+      },
+    }));
+  }
+
+  async tolerancePercent(organizationId: string): Promise<number> {
+    const settings =
+      await this.prisma.wasteRequestNotificationSettings.findUnique({
+        where: { organizationId },
+        select: { closeTolerancePercent: true },
+      });
+    return settings
+      ? Number(settings.closeTolerancePercent)
+      : WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT;
+  }
+
+  private async snapshot(
+    organizationId: string,
+    wasteRequestId: string,
+  ): Promise<ProgressSnapshot> {
+    const [items, entries, activeServices, pendingServices, tolerance] =
+      await Promise.all([
+        this.prisma.wasteRequestItem.findMany({
+          where: { wasteRequestId },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            wasteTypeId: true,
+            requestedKg: true,
+            wasteType: { select: { name: true } },
+          },
+        }),
+        this.prisma.disposalTripEntry.findMany({
+          where: {
+            organizationId,
+            allocatedNetWeight: { not: null },
+            trip: { status: 'FINALIZADO' },
+            scheduledService: { externalRequestId: wasteRequestId },
+          },
+          select: {
+            wasteTypeId: true,
+            allocatedNetWeight: true,
+            trip: {
+              select: {
+                id: true,
+                ticketNumber: true,
+                plate: true,
+                serviceDate: true,
+              },
+            },
+          },
+        }),
+        this.prisma.scheduledService.count({
+          where: {
+            externalRequestId: wasteRequestId,
+            status: { not: 'CANCELADO' },
+          },
+        }),
+        this.prisma.scheduledService.count({
+          where: {
+            externalRequestId: wasteRequestId,
+            status: { not: 'CANCELADO' },
+            disposalTripEntries: { none: { trip: { status: 'FINALIZADO' } } },
+          },
+        }),
+        this.tolerancePercent(organizationId),
+      ]);
+
+    const progress = computeProgress(
+      items.map((item) => ({
+        itemId: item.id,
+        wasteTypeId: item.wasteTypeId,
+        wasteTypeName: item.wasteType?.name ?? null,
+        requestedKg:
+          item.requestedKg === null ? null : Number(item.requestedKg),
+      })),
+      entries.map((entry) => ({
+        wasteTypeId: entry.wasteTypeId,
+        allocatedKg: Number(entry.allocatedNetWeight),
+        tripId: entry.trip.id,
+        ticketNumber: entry.trip.ticketNumber,
+        plate: entry.trip.plate,
+        serviceDate: entry.trip.serviceDate.toISOString().slice(0, 10),
+      })),
+      tolerance,
+    );
+    return { progress, activeServices, pendingServices };
+  }
+
+  private async sendNotice(
+    organizationId: string,
+    request: { id: string; folio: string; requesterName: string },
+    notice: WasteRequestProgressNotice,
+    progress: ComputedProgress,
+  ): Promise<void> {
+    try {
+      await this.notifications.notifyProgress(organizationId, {
+        notice,
+        folio: request.folio,
+        clientName: request.requesterName,
+        progress,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo enviar el aviso ${notice} de la solicitud ${request.folio}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+}

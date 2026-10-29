@@ -9,15 +9,21 @@ import {
 } from '../../domain/mail-job';
 import type {
   AssignmentNoticeDetails,
+  CollectionRecordedDetails,
   MailJobContext,
   MailPort,
   QuotationReadyDetails,
+  ClientDeliveryScheduledAlertDetails,
+  DeliveryProposalDecisionDetails,
+  DeliveryProposalStaffAlertDetails,
   UpcomingServiceReminderDetails,
   UrgentServiceCrewAlertDetails,
   WasteRequestCarteraRetainedAlertDetails,
+  WasteRequestProgressNoticeDetails,
   WasteRequestClientAcceptanceAlertDetails,
   WasteRequestClientRejectionAlertDetails,
   WasteRequestClientValidationAlertDetails,
+  WasteRequestNewClientVerificationAlertDetails,
   WasteRequestPendingSiesaValidationAlertDetails,
 } from '../../domain/ports/mail.port';
 import { getMailSubject } from '../templates/mail-subject';
@@ -103,6 +109,17 @@ export class MailQueueAdapter implements MailPort {
     );
   }
 
+  sendWasteRequestNewClientVerificationAlert(
+    to: string[],
+    details: WasteRequestNewClientVerificationAlertDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendWasteRequestNewClientVerificationAlert', to, details },
+      context,
+    );
+  }
+
   sendWasteRequestCarteraRetainedAlert(
     to: string[],
     details: WasteRequestCarteraRetainedAlertDetails,
@@ -110,6 +127,17 @@ export class MailQueueAdapter implements MailPort {
   ) {
     return this.enqueue(
       { type: 'sendWasteRequestCarteraRetainedAlert', to, details },
+      context,
+    );
+  }
+
+  sendWasteRequestProgressNotice(
+    to: string[],
+    details: WasteRequestProgressNoticeDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendWasteRequestProgressNotice', to, details },
       context,
     );
   }
@@ -149,6 +177,17 @@ export class MailQueueAdapter implements MailPort {
 
   sendClientPasswordReset(to: string, url: string, context?: MailJobContext) {
     return this.enqueue({ type: 'sendClientPasswordReset', to, url }, context);
+  }
+
+  sendDriverPortalInvitation(
+    to: string,
+    url: string,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendDriverPortalInvitation', to, url },
+      context,
+    );
   }
 
   sendUpcomingServiceReminder(
@@ -195,6 +234,39 @@ export class MailQueueAdapter implements MailPort {
     );
   }
 
+  sendClientDeliveryScheduledAlert(
+    to: string[],
+    details: ClientDeliveryScheduledAlertDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendClientDeliveryScheduledAlert', to, details },
+      context,
+    );
+  }
+
+  sendDeliveryProposalStaffAlert(
+    to: string[],
+    details: DeliveryProposalStaffAlertDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendDeliveryProposalStaffAlert', to, details },
+      context,
+    );
+  }
+
+  sendDeliveryProposalDecision(
+    to: string,
+    details: DeliveryProposalDecisionDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendDeliveryProposalDecision', to, details },
+      context,
+    );
+  }
+
   sendUrgentServiceCrewAlert(
     to: string,
     details: UrgentServiceCrewAlertDetails,
@@ -212,5 +284,16 @@ export class MailQueueAdapter implements MailPort {
     context?: MailJobContext,
   ) {
     return this.enqueue({ type: 'sendAssignmentNotice', to, details }, context);
+  }
+
+  sendCollectionRecordedEmail(
+    to: string,
+    details: CollectionRecordedDetails,
+    context?: MailJobContext,
+  ) {
+    return this.enqueue(
+      { type: 'sendCollectionRecordedEmail', to, details },
+      context,
+    );
   }
 }

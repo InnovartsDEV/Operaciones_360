@@ -2,22 +2,30 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { Tariff, TariffStatus, TreatmentWithWasteTypeIds } from '@repo/shared';
-import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import type { TarifaResiduo, TarifaVehiculo, TariffStatus } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
+import { formatDateOnly } from '../lib/date-only';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
-import { useParametersForType } from '../lib/waste-request-catalogs';
+import {
+    TARIFF_STATUS_LABEL,
+    TARIFF_STATUS_VARIANT,
+    tariffCurrency,
+    tarifasResiduoQueryKey,
+    tarifasVehiculoQueryKey,
+    type TarifasPage,
+} from '../lib/tariffs';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
-import { TariffForm, tariffsQueryKey } from '../components/forms/TariffForm';
-import { treatmentsQueryKey } from '../components/forms/TreatmentForm';
+import { TarifaResiduoForm } from '../components/forms/TarifaResiduoForm';
+import { TarifaVehiculoForm } from '../components/forms/TarifaVehiculoForm';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
@@ -30,212 +38,138 @@ import {
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
+type TariffsSearch = {
+    crear?: 'residuo';
+    wasteTypeId?: string;
+    tratamientoId?: string;
+    measurementUnitId?: string;
+    volverSolicitud?: string;
+};
+
+const searchString = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value : undefined;
+
 export const Route = createFileRoute('/tariffs')({
+    validateSearch: (search: Record<string, unknown>): TariffsSearch => ({
+        crear: search.crear === 'residuo' ? 'residuo' : undefined,
+        wasteTypeId: searchString(search.wasteTypeId),
+        tratamientoId: searchString(search.tratamientoId),
+        measurementUnitId: searchString(search.measurementUnitId),
+        volverSolicitud: searchString(search.volverSolicitud),
+    }),
     beforeLoad: async ({ context }) => {
         await requirePermission(context.queryClient, 'tariff');
     },
     component: TariffsPage,
 });
 
-type TariffsResponse = { items: Tariff[]; total: number };
+type TarifaKind = 'residuo' | 'vehiculo';
 
-const STATUS_LABEL: Record<TariffStatus, string> = {
-    ACTIVA: 'Activa',
-    INACTIVA: 'Inactiva',
-    VENCIDA: 'Vencida',
-};
+const KIND_CONFIG = {
+    residuo: { path: '/api/tarifas-residuo', queryKey: tarifasResiduoQueryKey },
+    vehiculo: { path: '/api/tarifas-vehiculo', queryKey: tarifasVehiculoQueryKey },
+} as const;
 
-const STATUS_VARIANT: Record<TariffStatus, 'default' | 'outline' | 'destructive'> = {
-    ACTIVA: 'default',
-    INACTIVA: 'outline',
-    VENCIDA: 'destructive',
-};
-
-const currencyFormatter = new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-});
-
-function TariffsPage() {
+function useTarifaMutations(kind: TarifaKind, onDeleted: () => void) {
     const queryClient = useQueryClient();
-    const { can } = usePermissions();
-    const isOnline = useOnlineStatus();
-
-    const { data, isPending, error } = useQuery({
-        queryKey: tariffsQueryKey,
-        queryFn: () => apiClient.get<TariffsResponse>('/api/tariffs'),
-    });
-
-    const tariffs = data?.items;
-    const total = data?.total ?? 0;
-
-    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
-    const treatments = useQuery({
-        queryKey: treatmentsQueryKey,
-        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
-    });
-
-    const [editingTariff, setEditingTariff] = useState<Tariff | null>(null);
-    const [showForm, setShowForm] = useState(false);
-    const [deleteTarget, setDeleteTarget] = useState<Tariff | null>(null);
-
-    function startCreate() {
-        setEditingTariff(null);
-        setShowForm(true);
-    }
-
-    function startEdit(tariff: Tariff) {
-        setEditingTariff(tariff);
-        setShowForm(true);
-    }
+    const { path, queryKey } = KIND_CONFIG[kind];
 
     const remove = useMutation({
-        mutationFn: (id: string) => apiClient.delete<Tariff>(`/api/tariffs/${id}`),
+        mutationFn: (id: string) => apiClient.delete(`${path}/${id}`),
         onSuccess: async () => {
-            setDeleteTarget(null);
+            onDeleted();
             toast.success('Tarifa eliminada.');
-            await queryClient.invalidateQueries({ queryKey: tariffsQueryKey });
+            await queryClient.invalidateQueries({ queryKey });
         },
     });
 
     const toggleStatus = useMutation({
         mutationFn: ({ id, status }: { id: string; status: TariffStatus }) =>
-            apiClient.patch<Tariff>(`/api/tariffs/${id}/status`, { status }),
+            apiClient.patch(`${path}/${id}/status`, { status }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: tariffsQueryKey });
+            await queryClient.invalidateQueries({ queryKey });
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
         },
     });
 
-    const columns = useMemo<ColumnDef<Tariff>[]>(
-        () => [
-            {
-                accessorKey: 'name',
-                header: 'Nombre',
-                meta: { mobile: 'title' },
-                cell: ({ row }) => (
-                    <span className="block max-w-55 truncate font-medium" title={row.original.name}>
-                        {row.original.name}
-                    </span>
-                ),
-            },
-            {
-                accessorKey: 'value',
-                header: 'Valor',
-                cell: ({ row }) => currencyFormatter.format(row.original.value),
-            },
-            {
-                accessorKey: 'annualIncreasePercent',
-                header: 'Incremento anual',
-                cell: ({ row }) => `${row.original.annualIncreasePercent}%`,
-            },
-            {
-                accessorKey: 'vehicleTypeId',
-                header: 'Tipo de vehículo',
-                cell: ({ row }) => {
-                    const id = row.original.vehicleTypeId;
-                    const name = id ? (vehicleTypes.data?.find((p) => p.id === id)?.name ?? id) : '—';
-                    return <span className="text-muted-foreground">{name}</span>;
-                },
-            },
-            {
-                accessorKey: 'tratamientoId',
-                header: 'Tratamiento',
-                cell: ({ row }) => {
-                    const id = row.original.tratamientoId;
-                    const name = id
-                        ? (treatments.data?.find((t) => t.id === id)?.name ?? id)
-                        : '—';
-                    return <span className="text-muted-foreground">{name}</span>;
-                },
-            },
-            {
-                accessorKey: 'expiresAt',
-                header: 'Vence',
-                cell: ({ row }) =>
-                    row.original.expiresAt
-                        ? new Date(row.original.expiresAt).toLocaleDateString('es-CO')
-                        : '—',
-            },
-            {
-                accessorKey: 'status',
-                header: 'Estado',
-                cell: ({ row }) => {
-                    const tariff = row.original;
-                    const canToggle = can('tariff', 'toggleActive') && tariff.status !== 'VENCIDA';
-                    return canToggle ? (
-                        <Badge variant={STATUS_VARIANT[tariff.status]} asChild>
-                            <button
-                                type="button"
-                                disabled={toggleStatus.isPending}
-                                onClick={() =>
-                                    toggleStatus.mutate({
-                                        id: tariff.id,
-                                        status: tariff.status === 'ACTIVA' ? 'INACTIVA' : 'ACTIVA',
-                                    })
-                                }
-                            >
-                                {STATUS_LABEL[tariff.status]}
-                            </button>
-                        </Badge>
-                    ) : (
-                        <Badge variant={STATUS_VARIANT[tariff.status]}>{STATUS_LABEL[tariff.status]}</Badge>
-                    );
-                },
-            },
-            {
-                id: 'actions',
-                header: () => <span className="sr-only">Acciones</span>,
-                cell: ({ row }) => (
-                    <div className="flex items-center justify-end gap-1">
-                        {can('tariff', 'update') && (
-                            <Button variant="ghost" size="icon-sm" onClick={() => startEdit(row.original)}>
-                                <Pencil />
-                                <span className="sr-only">Editar</span>
-                            </Button>
-                        )}
-                        {can('tariff', 'delete') && (
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => setDeleteTarget(row.original)}
-                            >
-                                <Trash2 />
-                                <span className="sr-only">Eliminar</span>
-                            </Button>
-                        )}
-                    </div>
-                ),
-            },
-        ],
-        [can, toggleStatus, vehicleTypes.data, treatments.data],
-    );
+    return { remove, toggleStatus };
+}
 
+type StatusCellProps = {
+    id: string;
+    status: TariffStatus;
+    disabled: boolean;
+    onToggle: (id: string, status: TariffStatus) => void;
+    canToggle: boolean;
+};
+
+function StatusCell({ id, status, disabled, onToggle, canToggle }: StatusCellProps) {
+    if (canToggle && status !== 'VENCIDA') {
+        return (
+            <Badge variant={TARIFF_STATUS_VARIANT[status]} asChild>
+                <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onToggle(id, status === 'ACTIVA' ? 'INACTIVA' : 'ACTIVA')}
+                >
+                    {TARIFF_STATUS_LABEL[status]}
+                </button>
+            </Badge>
+        );
+    }
+    return <Badge variant={TARIFF_STATUS_VARIANT[status]}>{TARIFF_STATUS_LABEL[status]}</Badge>;
+}
+
+function DeleteDialog({
+    target,
+    pending,
+    onCancel,
+    onConfirm,
+}: {
+    target: { id: string; name: string } | null;
+    pending: boolean;
+    onCancel: () => void;
+    onConfirm: (id: string) => void;
+}) {
     return (
-        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tarifas' }]}>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-2xl font-semibold text-foreground">Tarifas</h1>
-                {can('tariff', 'create') && (
-                    <Button disabled={!isOnline} onClick={startCreate}>
-                        <Plus />
-                        Crear tarifa
-                    </Button>
-                )}
-            </div>
+        <AlertDialog open={!!target} onOpenChange={(open) => !open && onCancel()}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>¿Eliminar {target?.name}?</AlertDialogTitle>
+                    <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction disabled={pending} onClick={() => target && onConfirm(target.id)}>
+                        {pending ? 'Eliminando…' : 'Eliminar'}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
 
-            <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
-                <ResponsiveDialogContent className="sm:max-w-lg">
-                    <TariffForm tariff={editingTariff ?? undefined} onDone={() => setShowForm(false)} />
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>
-
-            {error && (
+function TabBody<T extends { id: string }>({
+    items,
+    total,
+    isPending,
+    error,
+    columns,
+}: {
+    items: T[] | undefined;
+    total: number;
+    isPending: boolean;
+    error: unknown;
+    columns: ColumnDef<T>[];
+}) {
+    return (
+        <>
+            {!!error && (
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
@@ -254,36 +188,389 @@ function TariffsPage() {
                 </OfflineOrSkeleton>
             )}
 
-            {!isPending && (!tariffs || tariffs.length === 0) && (
+            {!isPending && (!items || items.length === 0) && (
                 <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay tarifas.</p>
             )}
 
-            {!!tariffs?.length && (
+            {!!items?.length && (
                 <DataTable
                     columns={columns}
-                    data={tariffs}
+                    data={items}
                     enableColumnFilters={false}
                     emptyMessage={`No hay tarifas para mostrar (${total} en total).`}
                 />
             )}
+        </>
+    );
+}
 
-            <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>¿Eliminar {deleteTarget?.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={remove.isPending}
-                            onClick={() => deleteTarget && remove.mutate(deleteTarget.id)}
-                        >
-                            {remove.isPending ? 'Eliminando…' : 'Eliminar'}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+function expiresCell(value: string | null) {
+    return value ? formatDateOnly(value) : '—';
+}
+
+function ResiduoTab({
+    showForm,
+    setShowForm,
+    defaults,
+    onDefaultsUsed,
+    onCreatedFromDefaults,
+}: {
+    showForm: boolean;
+    setShowForm: (open: boolean) => void;
+    defaults?: Omit<TariffsSearch, 'crear' | 'volverSolicitud'>;
+    onDefaultsUsed: () => void;
+    onCreatedFromDefaults?: () => void;
+}) {
+    const { can } = usePermissions();
+    const [editing, setEditing] = useState<TarifaResiduo | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<TarifaResiduo | null>(null);
+
+    const { data, isPending, error } = useQuery({
+        queryKey: tarifasResiduoQueryKey,
+        queryFn: () => apiClient.get<TarifasPage<TarifaResiduo>>('/api/tarifas-residuo'),
+    });
+    const { remove, toggleStatus } = useTarifaMutations('residuo', () => setDeleteTarget(null));
+    const { mutate: toggle, isPending: toggling } = toggleStatus;
+
+    const columns = useMemo<ColumnDef<TarifaResiduo>[]>(
+        () => [
+            {
+                accessorKey: 'name',
+                header: 'Nombre',
+                meta: { mobile: 'title' },
+                cell: ({ row }) => (
+                    <span className="block max-w-55 truncate font-medium" title={row.original.name}>
+                        {row.original.name}
+                    </span>
+                ),
+            },
+            {
+                id: 'wasteType',
+                accessorFn: (row) => row.wasteType?.name ?? '',
+                header: 'Residuo',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">{row.original.wasteType?.name ?? '—'}</span>
+                ),
+            },
+            {
+                id: 'tratamiento',
+                accessorFn: (row) => row.tratamiento?.name ?? '',
+                header: 'Tratamiento',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">{row.original.tratamiento?.name ?? '—'}</span>
+                ),
+            },
+            {
+                id: 'measurementUnit',
+                accessorFn: (row) => row.measurementUnit?.name ?? '',
+                header: 'Unidad',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">{row.original.measurementUnit?.name ?? '—'}</span>
+                ),
+            },
+            {
+                id: 'disposalSite',
+                accessorFn: (row) => row.disposalSite?.name ?? '',
+                header: 'Celda',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">{row.original.disposalSite?.name ?? 'Sin celda'}</span>
+                ),
+            },
+            {
+                accessorKey: 'value',
+                header: 'Valor/unidad',
+                meta: { mobile: 'subtitle' },
+                cell: ({ row }) => tariffCurrency.format(row.original.value),
+            },
+            {
+                accessorKey: 'status',
+                header: 'Estado',
+                cell: ({ row }) => (
+                    <StatusCell
+                        id={row.original.id}
+                        status={row.original.status}
+                        disabled={toggling}
+                        canToggle={can('tariff', 'toggleActive')}
+                        onToggle={(id, status) => toggle({ id, status })}
+                    />
+                ),
+            },
+            {
+                accessorKey: 'expiresAt',
+                header: 'Vence',
+                cell: ({ row }) => expiresCell(row.original.expiresAt),
+            },
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                cell: ({ row }) => (
+                    <RowActions
+                        label="Acciones de la tarifa"
+                        items={[
+                            ...(can('tariff', 'update')
+                                ? [
+                                      {
+                                          label: 'Editar',
+                                          icon: Pencil,
+                                          onSelect: () => {
+                                              setEditing(row.original);
+                                              setShowForm(true);
+                                          },
+                                      },
+                                  ]
+                                : []),
+                            ...(can('tariff', 'delete')
+                                ? [
+                                      {
+                                          label: 'Eliminar',
+                                          icon: Trash2,
+                                          destructive: true,
+                                          onSelect: () => setDeleteTarget(row.original),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
+                ),
+            },
+        ],
+        [can, toggle, toggling, setShowForm],
+    );
+
+    return (
+        <>
+            <ResponsiveDialog
+                open={showForm}
+                onOpenChange={(open) => {
+                    setShowForm(open);
+                    if (!open) {
+                        setEditing(null);
+                        onDefaultsUsed();
+                    }
+                }}
+            >
+                <ResponsiveDialogContent size="form">
+                    <TarifaResiduoForm
+                        key={editing?.id ?? (defaults ? 'new-prefilled' : 'new')}
+                        tarifa={editing ?? undefined}
+                        defaults={editing ? undefined : defaults}
+                        onSaved={!editing && defaults ? onCreatedFromDefaults : undefined}
+                        onDone={() => {
+                            setShowForm(false);
+                            setEditing(null);
+                            onDefaultsUsed();
+                        }}
+                    />
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+            <TabBody
+                items={data?.items}
+                total={data?.total ?? 0}
+                isPending={isPending}
+                error={error}
+                columns={columns}
+            />
+            <DeleteDialog
+                target={deleteTarget}
+                pending={remove.isPending}
+                onCancel={() => setDeleteTarget(null)}
+                onConfirm={(id) => remove.mutate(id)}
+            />
+        </>
+    );
+}
+
+function VehiculoTab({ showForm, setShowForm }: { showForm: boolean; setShowForm: (open: boolean) => void }) {
+    const { can } = usePermissions();
+    const [editing, setEditing] = useState<TarifaVehiculo | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<TarifaVehiculo | null>(null);
+
+    const { data, isPending, error } = useQuery({
+        queryKey: tarifasVehiculoQueryKey,
+        queryFn: () => apiClient.get<TarifasPage<TarifaVehiculo>>('/api/tarifas-vehiculo'),
+    });
+    const { remove, toggleStatus } = useTarifaMutations('vehiculo', () => setDeleteTarget(null));
+    const { mutate: toggle, isPending: toggling } = toggleStatus;
+
+    const columns = useMemo<ColumnDef<TarifaVehiculo>[]>(
+        () => [
+            {
+                accessorKey: 'name',
+                header: 'Nombre',
+                meta: { mobile: 'title' },
+                cell: ({ row }) => (
+                    <span className="block max-w-55 truncate font-medium" title={row.original.name}>
+                        {row.original.name}
+                    </span>
+                ),
+            },
+            {
+                id: 'vehicleType',
+                accessorFn: (row) => row.vehicleType?.name ?? '',
+                header: 'Tipo de vehículo',
+                cell: ({ row }) => (
+                    <span className="text-muted-foreground">{row.original.vehicleType?.name ?? '—'}</span>
+                ),
+            },
+            {
+                accessorKey: 'value',
+                header: 'Valor/viaje',
+                meta: { mobile: 'subtitle' },
+                cell: ({ row }) => tariffCurrency.format(row.original.value),
+            },
+            {
+                accessorKey: 'status',
+                header: 'Estado',
+                cell: ({ row }) => (
+                    <StatusCell
+                        id={row.original.id}
+                        status={row.original.status}
+                        disabled={toggling}
+                        canToggle={can('tariff', 'toggleActive')}
+                        onToggle={(id, status) => toggle({ id, status })}
+                    />
+                ),
+            },
+            {
+                accessorKey: 'expiresAt',
+                header: 'Vence',
+                cell: ({ row }) => expiresCell(row.original.expiresAt),
+            },
+            {
+                id: 'actions',
+                header: () => <span className="sr-only">Acciones</span>,
+                cell: ({ row }) => (
+                    <RowActions
+                        label="Acciones de la tarifa"
+                        items={[
+                            ...(can('tariff', 'update')
+                                ? [
+                                      {
+                                          label: 'Editar',
+                                          icon: Pencil,
+                                          onSelect: () => {
+                                              setEditing(row.original);
+                                              setShowForm(true);
+                                          },
+                                      },
+                                  ]
+                                : []),
+                            ...(can('tariff', 'delete')
+                                ? [
+                                      {
+                                          label: 'Eliminar',
+                                          icon: Trash2,
+                                          destructive: true,
+                                          onSelect: () => setDeleteTarget(row.original),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
+                ),
+            },
+        ],
+        [can, toggle, toggling, setShowForm],
+    );
+
+    return (
+        <>
+            <ResponsiveDialog
+                open={showForm}
+                onOpenChange={(open) => {
+                    setShowForm(open);
+                    if (!open) setEditing(null);
+                }}
+            >
+                <ResponsiveDialogContent size="form">
+                    <TarifaVehiculoForm
+                        key={editing?.id ?? 'new'}
+                        tarifa={editing ?? undefined}
+                        onDone={() => {
+                            setShowForm(false);
+                            setEditing(null);
+                        }}
+                    />
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+            <TabBody
+                items={data?.items}
+                total={data?.total ?? 0}
+                isPending={isPending}
+                error={error}
+                columns={columns}
+            />
+            <DeleteDialog
+                target={deleteTarget}
+                pending={remove.isPending}
+                onCancel={() => setDeleteTarget(null)}
+                onConfirm={(id) => remove.mutate(id)}
+            />
+        </>
+    );
+}
+
+function TariffsPage() {
+    const { can } = usePermissions();
+    const isOnline = useOnlineStatus();
+    const search = Route.useSearch();
+    const navigate = Route.useNavigate();
+    const prefill =
+        search.crear === 'residuo' && can('tariff', 'create')
+            ? {
+                  wasteTypeId: search.wasteTypeId,
+                  tratamientoId: search.tratamientoId,
+                  measurementUnitId: search.measurementUnitId,
+              }
+            : undefined;
+    const [tab, setTab] = useState<TarifaKind>('residuo');
+    const [showResiduoForm, setShowResiduoForm] = useState(false);
+    const clearPrefill = () => {
+        if (search.crear) void navigate({ search: {}, replace: true });
+    };
+    const [showVehiculoForm, setShowVehiculoForm] = useState(false);
+
+    return (
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tarifas' }]}>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-2xl font-semibold text-foreground">Tarifas</h1>
+                {can('tariff', 'create') && (
+                    <Button
+                        disabled={!isOnline}
+                        onClick={() => (tab === 'residuo' ? setShowResiduoForm(true) : setShowVehiculoForm(true))}
+                    >
+                        <Plus />
+                        {tab === 'residuo' ? 'Crear tarifa de residuo' : 'Crear tarifa de vehículo'}
+                    </Button>
+                )}
+            </div>
+
+            <Tabs value={prefill ? 'residuo' : tab} onValueChange={(value) => setTab(value as TarifaKind)}>
+                <TabsList>
+                    <TabsTrigger value="residuo">Residuo</TabsTrigger>
+                    <TabsTrigger value="vehiculo">Vehículo</TabsTrigger>
+                </TabsList>
+                <TabsContent value="residuo" className="flex flex-col gap-4">
+                    <ResiduoTab
+                        showForm={showResiduoForm || !!prefill}
+                        setShowForm={setShowResiduoForm}
+                        defaults={prefill}
+                        onDefaultsUsed={clearPrefill}
+                        onCreatedFromDefaults={
+                            search.volverSolicitud
+                                ? () =>
+                                      void navigate({
+                                          to: '/waste-requests',
+                                          search: { solicitud: search.volverSolicitud, cotizar: true },
+                                      })
+                                : undefined
+                        }
+                    />
+                </TabsContent>
+                <TabsContent value="vehiculo" className="flex flex-col gap-4">
+                    <VehiculoTab showForm={showVehiculoForm} setShowForm={setShowVehiculoForm} />
+                </TabsContent>
+            </Tabs>
         </AppLayout>
     );
 }

@@ -41,8 +41,20 @@ export class MailProcessor extends WorkerHost {
           data.details,
         );
         break;
+      case 'sendWasteRequestNewClientVerificationAlert':
+        info = await this.mailer.sendWasteRequestNewClientVerificationAlert(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendWasteRequestCarteraRetainedAlert':
         info = await this.mailer.sendWasteRequestCarteraRetainedAlert(
+          data.to,
+          data.details,
+        );
+        break;
+      case 'sendWasteRequestProgressNotice':
+        info = await this.mailer.sendWasteRequestProgressNotice(
           data.to,
           data.details,
         );
@@ -54,10 +66,7 @@ export class MailProcessor extends WorkerHost {
         );
         break;
       case 'sendClientPortalInvitation':
-        info = await this.mailer.sendClientPortalInvitation(
-          data.to,
-          data.url,
-        );
+        info = await this.mailer.sendClientPortalInvitation(data.to, data.url);
         break;
       case 'sendClientPortalAccessGranted':
         info = await this.mailer.sendClientPortalAccessGranted(
@@ -68,6 +77,9 @@ export class MailProcessor extends WorkerHost {
       case 'sendClientPasswordReset':
         info = await this.mailer.sendClientPasswordReset(data.to, data.url);
         break;
+      case 'sendDriverPortalInvitation':
+        info = await this.mailer.sendDriverPortalInvitation(data.to, data.url);
+        break;
       case 'sendUpcomingServiceReminder':
         info = await this.mailer.sendUpcomingServiceReminder(
           data.to,
@@ -75,10 +87,7 @@ export class MailProcessor extends WorkerHost {
         );
         break;
       case 'sendQuotationReadyEmail':
-        info = await this.mailer.sendQuotationReadyEmail(
-          data.to,
-          data.details,
-        );
+        info = await this.mailer.sendQuotationReadyEmail(data.to, data.details);
         break;
       case 'sendWasteRequestClientRejectionAlert':
         info = await this.mailer.sendWasteRequestClientRejectionAlert(
@@ -92,6 +101,24 @@ export class MailProcessor extends WorkerHost {
           data.details,
         );
         break;
+      case 'sendClientDeliveryScheduledAlert':
+        info = await this.mailer.sendClientDeliveryScheduledAlert(
+          data.to,
+          data.details,
+        );
+        break;
+      case 'sendDeliveryProposalStaffAlert':
+        info = await this.mailer.sendDeliveryProposalStaffAlert(
+          data.to,
+          data.details,
+        );
+        break;
+      case 'sendDeliveryProposalDecision':
+        info = await this.mailer.sendDeliveryProposalDecision(
+          data.to,
+          data.details,
+        );
+        break;
       case 'sendUrgentServiceCrewAlert':
         info = await this.mailer.sendUrgentServiceCrewAlert(
           data.to,
@@ -100,6 +127,12 @@ export class MailProcessor extends WorkerHost {
         break;
       case 'sendAssignmentNotice':
         info = await this.mailer.sendAssignmentNotice(data.to, data.details);
+        break;
+      case 'sendCollectionRecordedEmail':
+        info = await this.mailer.sendCollectionRecordedEmail(
+          data.to,
+          data.details,
+        );
         break;
     }
 

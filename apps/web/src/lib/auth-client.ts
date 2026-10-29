@@ -1,6 +1,16 @@
 import { createAuthClient } from 'better-auth/react';
 import { twoFactorClient, usernameClient, adminClient, organizationClient } from 'better-auth/client/plugins';
-import { ac, adminRole, comercialRole, memberRole, globalAc, superadminRole, clientRole } from './access-control';
+import {
+    ac,
+    adminRole,
+    basculaRole,
+    comercialRole,
+    memberRole,
+    globalAc,
+    superadminRole,
+    clientRole,
+    driverRole,
+} from './access-control';
 import { translateApiMessage } from './i18n-errors';
 
 
@@ -48,11 +58,18 @@ export const authClient = createAuthClient({
             },
         }),
         usernameClient(),
-        adminClient({ ac: globalAc, roles: { superadmin: superadminRole, client: clientRole } }),
+        adminClient({ ac: globalAc, roles: { superadmin: superadminRole, client: clientRole, driver: driverRole } }),
         organizationClient({
             ac,
-            roles: { admin: adminRole, member: memberRole, comercial: comercialRole },
+            roles: { admin: adminRole, member: memberRole, comercial: comercialRole, bascula: basculaRole },
             dynamicAccessControl: { enabled: true },
+            schema: {
+                organization: {
+                    additionalFields: {
+                        nit: { type: 'string', required: true, input: true },
+                    },
+                },
+            },
         }),
     ],
 });

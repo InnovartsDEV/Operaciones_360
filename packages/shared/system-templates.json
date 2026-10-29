@@ -1,0 +1,23 @@
+{
+    "categories": [
+        "COTIZACIONES",
+        "CONTRATOS"
+    ],
+    "templates": [
+        {
+            "code": "COTIZACION_PAB",
+            "category": "COTIZACIONES",
+            "serie": "COT-"
+        },
+        {
+            "code": "CONTRATO_DISPOSICION_FINAL",
+            "category": "CONTRATOS",
+            "serie": "BIO-"
+        },
+        {
+            "code": "CONTRATO_CICLO_COMPLETO",
+            "category": "CONTRATOS",
+            "serie": "BIO-"
+        }
+    ]
+}

@@ -1,10 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { RecordScheduledServiceResult, ScheduledService, ScheduledServiceResult } from '@repo/shared';
+import {
+    CLIENT_WITHOUT_WASTE_TYPES_MESSAGE,
+    isScheduledServiceCompleted,
+    type RecordScheduledServiceResult,
+    type ScheduledService,
+    type ScheduledServiceResult,
+    type ScheduledServiceWeighingInfo,
+} from '@repo/shared';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '@/lib/waste-request-catalogs';
+import { WasteTypeSelect } from '@/components/WasteTypeSelect';
+import { formatWeighingTime, formatWeightKg } from '@/lib/weighing';
+import { WasteTypeCombobox } from '@/components/driver-portal/WasteTypeCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,6 +26,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
+import { useClientWasteTypes, useServiceWeighingInfo } from '../api/hooks';
 
 type DischargeRow = { wasteTypeId: string; quantity: string };
 
@@ -26,13 +36,93 @@ const EXECUTION_RESULT_OPTIONS: { value: ScheduledServiceResult['executionResult
     { value: 'NO_EJECUTADO', label: 'No ejecutado' },
 ];
 
+function initialAttendedCount(
+    existing: ScheduledServiceResult | null | undefined,
+    weighing: ScheduledServiceWeighingInfo | null,
+): string {
+    if (weighing && weighing.tripServicesCount === 1) return String(weighing.servedRequestsCount);
+    if (existing) return String(existing.servicesAttendedCount);
+    return weighing ? '1' : '0';
+}
+
+function initialDischarges(
+    service: ScheduledService,
+    weighing: ScheduledServiceWeighingInfo | null,
+): DischargeRow[] {
+    const existing = service.result;
+    if (existing) {
+        return existing.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) }));
+    }
+    if (weighing && weighing.wasteTypeIds.length > 0) {
+        return weighing.wasteTypeIds.map((wasteTypeId) => ({ wasteTypeId, quantity: '' }));
+    }
+    return service.wasteTypes.map((type) => ({ wasteTypeId: type.id, quantity: '' }));
+}
+
+function WeighingSummary({ weighing }: { weighing: ScheduledServiceWeighingInfo }) {
+    const items = [
+        { label: 'Tiquete', value: weighing.ticketNumber ? `#${weighing.ticketNumber}` : '—' },
+        { label: 'Placa', value: weighing.plate },
+        { label: 'Peso neto', value: formatWeightKg(weighing.netWeight) },
+        { label: 'Peso de entrada', value: formatWeightKg(weighing.entryWeight) },
+        weighing.netWeightMethod === 'ENTRADA_TARA'
+            ? { label: 'Tara del vehículo', value: formatWeightKg(weighing.tareWeight) }
+            : { label: 'Peso de salida', value: formatWeightKg(weighing.exitWeight) },
+        {
+            label: weighing.netWeightMethod === 'ENTRADA_TARA' ? 'Fin del pesaje' : 'Salida de báscula',
+            value: formatWeighingTime(weighing.exitAt),
+        },
+    ];
+    return (
+        <div className="grid gap-2 rounded-md border bg-muted/40 p-3">
+            <p className="text-sm font-medium">Datos de la salida de báscula</p>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                {items.map((item) => (
+                    <div key={item.label} className="flex flex-col">
+                        <dt className="text-muted-foreground">{item.label}</dt>
+                        <dd className="font-medium">{item.value}</dd>
+                    </div>
+                ))}
+            </dl>
+            {weighing.tripServicesCount > 1 && (
+                <p className="text-xs text-muted-foreground">
+                    El peso corresponde a todo el viaje ({weighing.tripServicesCount} servicios).
+                </p>
+            )}
+        </div>
+    );
+}
+
 export function ScheduledServiceResultForm({
     service,
-    weekStartIso,
     onDone,
 }: {
     service: ScheduledService;
-    weekStartIso: string;
+    onDone: () => void;
+}) {
+    const weighingQuery = useServiceWeighingInfo(service.id);
+
+    if (weighingQuery.isPending) {
+        return (
+            <>
+                <DialogHeader>
+                    <DialogTitle>Registrar resultado del servicio</DialogTitle>
+                    <DialogDescription>Consultando datos de la báscula…</DialogDescription>
+                </DialogHeader>
+            </>
+        );
+    }
+
+    return <ResultFormBody service={service} weighing={weighingQuery.data ?? null} onDone={onDone} />;
+}
+
+function ResultFormBody({
+    service,
+    weighing,
+    onDone,
+}: {
+    service: ScheduledService;
+    weighing: ScheduledServiceWeighingInfo | null;
     onDone: () => void;
 }) {
     const queryClient = useQueryClient();
@@ -41,13 +131,12 @@ export function ScheduledServiceResultForm({
         existing?.executionResult ?? 'EJECUTADO',
     );
     const [servicesAttendedCount, setServicesAttendedCount] = useState(
-        String(existing?.servicesAttendedCount ?? 0),
+        initialAttendedCount(existing, weighing),
     );
-    const [discharges, setDischarges] = useState<DischargeRow[]>(
-        existing?.discharges.map((d) => ({ wasteTypeId: d.wasteTypeId, quantity: String(d.quantity) })) ?? [],
-    );
+    const [discharges, setDischarges] = useState<DischargeRow[]>(initialDischarges(service, weighing));
 
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
+    const clientWasteTypes = useClientWasteTypes(service.clientId ?? '', service.serviceDate.slice(0, 10));
+
     const isNoExecuted = executionResult === 'NO_EJECUTADO';
 
     function addDischargeRow() {
@@ -79,14 +168,25 @@ export function ScheduledServiceResultForm({
             );
         },
         onSuccess: async () => {
-            if (!isNoExecuted && service.status !== 'EJECUTADO') {
-                await apiClient.patch(`/api/scheduled-services/${service.id}/status`, {
-                    status: 'EJECUTADO',
-                });
+            let statusNotice: string | null = null;
+            if (!isNoExecuted && !isScheduledServiceCompleted(service.status)) {
+                try {
+                    await apiClient.patch(`/api/scheduled-services/${service.id}/status`, {
+                        status: 'EJECUTADO',
+                    });
+                } catch (error) {
+                    statusNotice = (error as ApiError).message ?? 'No se pudo marcar el servicio como ejecutado.';
+                }
             }
-            toast.success('Resultado del servicio registrado.');
+            if (statusNotice) {
+                toast.warning('Resultado registrado, pero el servicio no se marcó como ejecutado.', {
+                    description: statusNotice,
+                });
+            } else {
+                toast.success('Resultado del servicio registrado.');
+            }
             await queryClient.invalidateQueries({
-                queryKey: schedulingKeys.routeScheduleWeek(weekStartIso),
+                queryKey: schedulingKeys.routeSchedule(),
             });
             onDone();
         },
@@ -114,6 +214,7 @@ export function ScheduledServiceResultForm({
                         </AlertDescription>
                     </Alert>
                 )}
+                {weighing && <WeighingSummary weighing={weighing} />}
                 <div className="grid gap-2">
                     <Label htmlFor="ssr-result">Resultado</Label>
                     <Select
@@ -154,26 +255,33 @@ export function ScheduledServiceResultForm({
                                     Agregar descarga
                                 </Button>
                             </div>
+                            {service.clientId && clientWasteTypes.data?.length === 0 && (
+                                <p className="text-sm text-destructive">{CLIENT_WITHOUT_WASTE_TYPES_MESSAGE}</p>
+                            )}
                             {discharges.length === 0 && (
                                 <p className="text-sm text-muted-foreground">Sin descargas registradas.</p>
                             )}
                             {discharges.map((row, index) => (
                                 <div key={index} className="flex items-center gap-2 min-w-0">
-                                    <Select
-                                        value={row.wasteTypeId || undefined}
-                                        onValueChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
-                                    >
-                                        <SelectTrigger className="w-full min-w-0 flex-1">
-                                            <SelectValue placeholder="Tipo de residuo" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {wasteTypes.data?.map((parameter) => (
-                                                <SelectItem key={parameter.id} value={parameter.id}>
-                                                    {parameter.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    {service.clientId ? (
+                                        <div className="min-w-0 flex-1">
+                                            <WasteTypeCombobox
+                                                options={clientWasteTypes.data ?? []}
+                                                value={row.wasteTypeId}
+                                                onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
+                                                loading={clientWasteTypes.isPending}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <WasteTypeSelect
+                                            className="flex-1"
+                                            value={row.wasteTypeId}
+                                            onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
+                                            placeholder="Tipo de residuo"
+                                            searchPlaceholder="Buscar tipo de residuo…"
+                                            aria-label="Tipo de residuo"
+                                        />
+                                    )}
                                     <Input
                                         type="number"
                                         min={0}

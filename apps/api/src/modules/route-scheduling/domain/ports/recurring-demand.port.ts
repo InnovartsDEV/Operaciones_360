@@ -7,6 +7,7 @@ export interface ClientRecurringReference {
   address: string | null;
   lat: number | null;
   lng: number | null;
+  clientAddress: string | null;
 }
 
 export interface RecurringDemandPort {
@@ -14,4 +15,9 @@ export interface RecurringDemandPort {
     organizationId: string,
     clientId: string,
   ): Promise<ClientRecurringReference | null>;
+
+  findClientRecurringReferences(
+    organizationId: string,
+    clientIds: string[],
+  ): Promise<Record<string, ClientRecurringReference>>;
 }

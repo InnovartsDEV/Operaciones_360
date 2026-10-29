@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useMutation, useQueries } from '@tanstack/react-query';
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import {
     RUT_DOCUMENT_CODE,
+    isSupportDocument,
     type CreateWasteRequest,
     type WasteRequest,
     type WasteTypeCatalog,
@@ -25,7 +26,12 @@ import { FormTemplatesPanel } from './FormTemplatesPanel';
 import { useWasteRequestWizard, emptyWasteRequestForm } from './useWasteRequestWizard';
 import { useWasteRequestPrecheck } from './useWasteRequestPrecheck';
 import { useWasteRequestDraft } from './useWasteRequestDraft';
-import { applyCatalogDefaults } from './apply-catalog-defaults';
+import {
+    applyCatalogDefaults,
+    readCachedCatalogs,
+    withDerivedDisposalSites,
+} from './apply-catalog-defaults';
+import type { ClientFleetSource } from './DeliveryVehiclesSection';
 import type { Catalogs, WizardStepId, WizardTransport } from './types';
 
 const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
@@ -42,20 +48,31 @@ export function WasteRequestWizard({
     transport,
     doneLabel,
     showPricing = true,
+    initialValues,
+    hidePrecheckNotices = false,
+    wasteTypePortalOrgId,
+    subjectKey,
+    fleet,
 }: {
+    fleet?: ClientFleetSource;
     catalogs: Catalogs;
     onDone: () => void;
     chrome: 'dialog' | 'standalone';
     transport: WizardTransport;
     doneLabel?: string;
     showPricing?: boolean;
+    initialValues?: Partial<CreateWasteRequest>;
+    hidePrecheckNotices?: boolean;
+    wasteTypePortalOrgId?: string;
+    subjectKey: string;
 }) {
     const [createdRequest, setCreatedRequest] = useState<WasteRequest | null>(null);
-    const [form, setForm] = useState<CreateWasteRequest>(emptyWasteRequestForm);
+    const [form, setForm] = useState<CreateWasteRequest>(() => ({
+        ...emptyWasteRequestForm,
+        ...initialValues,
+    }));
 
-    const documentNumber = form.requesterDocumentNumber;
-
-    const precheck = useWasteRequestPrecheck(documentNumber, transport.onPrecheck);
+    const precheck = useWasteRequestPrecheck(subjectKey, transport.onPrecheck);
 
     const {
         stepId,
@@ -77,21 +94,21 @@ export function WasteRequestWizard({
         precheck.isChecking,
     );
 
+    const queryClient = useQueryClient();
     const [showValidation, setShowValidation] = useState(false);
 
     const requestedWasteTypeIds = useMemo(
         () =>
-            stepId === 'wasteDetail' && !!documentNumber
+            stepId === 'wasteDetail' && !!subjectKey
                 ? [...new Set(form.items.map((i) => i.wasteTypeId).filter(Boolean))]
                 : [],
-        [stepId, documentNumber, form.items],
+        [stepId, subjectKey, form.items],
     );
 
     const { byWasteType: catalogsByWasteType, isPending: isCatalogLoading } = useQueries({
         queries: requestedWasteTypeIds.map((wasteTypeId) => ({
-            queryKey: ['waste-type-catalog', documentNumber, wasteTypeId],
-            queryFn: () =>
-                transport.onCatalogByWasteType(wasteTypeId, documentNumber),
+            queryKey: ['waste-type-catalog', subjectKey, wasteTypeId],
+            queryFn: () => transport.onCatalogByWasteType(wasteTypeId),
             staleTime: 60_000,
             refetchOnWindowFocus: false,
         })),
@@ -133,7 +150,7 @@ export function WasteRequestWizard({
     const draftEnabled = stepId === 'documents';
 
     const draft = useWasteRequestDraft(
-        documentNumber,
+        subjectKey,
         draftEnabled,
         transport.onCreateDraft,
         transport.onUploadDraftDocument,
@@ -149,10 +166,16 @@ export function WasteRequestWizard({
     const submit = useMutation({
         mutationFn: () => {
             if (!draft.draft) throw new Error('Borrador no listo.');
-            return transport.onSubmit(form, {
-                draftId: draft.draft.id,
-                token: draft.draft.token,
-            });
+            return transport.onSubmit(
+                {
+                    ...form,
+                    items: withDerivedDisposalSites(
+                        form.items,
+                        readCachedCatalogs(queryClient, subjectKey, form.items),
+                    ),
+                },
+                { draftId: draft.draft.id },
+            );
         },
         onSuccess: (result) => {
             setCreatedRequest(result);
@@ -189,7 +212,10 @@ export function WasteRequestWizard({
         [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
     );
     const supportDocs = useMemo(
-        () => catalogs.requiredDocument.filter((p) => !requiredDocumentCodes.has(p.code)),
+        () =>
+            catalogs.requiredDocument.filter(
+                (p) => !requiredDocumentCodes.has(p.code) && isSupportDocument(p.attributes),
+            ),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [catalogs.requiredDocument, precheck.result?.requiredDocumentCodes, form.requesterRut],
     );
@@ -314,6 +340,7 @@ export function WasteRequestWizard({
                         precheck={precheck.result}
                         isChecking={precheck.isChecking}
                         precheckError={precheck.error}
+                        hideNotices={hidePrecheckNotices}
                     />
                 )}
                 {stepId === 'documents' && (
@@ -331,9 +358,16 @@ export function WasteRequestWizard({
                         setForm={setForm}
                         catalogs={catalogs}
                         tariffs={precheck.result?.tariffs ?? []}
+                        vehicleTariffs={precheck.result?.vehicleTariffs ?? []}
                         catalogsByWasteType={catalogsByWasteType}
                         isCatalogLoading={isCatalogLoading}
                         showPricing={showPricing}
+                        wasteTypePortalOrgId={wasteTypePortalOrgId}
+                        fleet={fleet}
+                        catalogSource={{
+                            subjectKey,
+                            load: transport.onCatalogByWasteType,
+                        }}
                     />
                 )}
                 {stepId === 'authorizations' && (
@@ -371,14 +405,14 @@ function StepChrome({
                     {description && <DialogDescription>{description}</DialogDescription>}
                 </DialogHeader>
                 {stepper && <div className="py-2">{stepper}</div>}
-                <div className="flex max-h-[60vh] flex-col gap-6 overflow-y-auto pr-1">{children}</div>
+                <div className="flex max-h-[60vh] flex-col gap-6 overflow-y-auto pr-1 [&_th]:static">{children}</div>
                 {footer && <DialogFooter>{footer}</DialogFooter>}
             </>
         );
     }
     return (
         <motion.div variants={staggerContainer} initial="hidden" animate="visible">
-            <Card className="overflow-hidden">
+            <Card className="overflow-clip">
                 <CardHeader className="border-b border-border">
                     <div className="flex items-start gap-3">
                         {Icon && (

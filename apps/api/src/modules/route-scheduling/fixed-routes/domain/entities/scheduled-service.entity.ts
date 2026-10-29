@@ -1,7 +1,14 @@
 import type { ScheduledServiceResult } from './scheduled-service-result.entity';
 
 export type ScheduledServiceSource = 'FIXED_ROUTE' | 'AD_HOC';
-export type ScheduledServiceStatus = 'PROGRAMADO' | 'EJECUTADO' | 'CANCELADO';
+export type ScheduledServiceStatus =
+  | 'PROGRAMADO'
+  | 'CONFIRMADO'
+  | 'EN_RUTA'
+  | 'RECOLECTANDO'
+  | 'PENDIENTE_INGRESO'
+  | 'EJECUTADO'
+  | 'CANCELADO';
 export type ScheduledServicePriority = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 
 export interface ScheduledServiceCrewMember {
@@ -24,10 +31,10 @@ export interface ScheduledService {
   vehicleId: string;
   clientId: string | null;
   clientName?: string | null;
+  rescheduledFrom?: string | null;
   driverId: string | null;
   serviceDate: Date;
   pickupTime: string | null;
-  durationMinutes: number | null;
   driverName: string | null;
   label: string | null;
   estimatedLoad: number | null;
@@ -35,9 +42,22 @@ export interface ScheduledService {
   notificationEmail: string | null;
   notificationSentAt: Date | null;
   externalRequestId: string | null;
+  requestSequence?: number | null;
+  isClientDelivery?: boolean;
+  confirmedAt: Date | null;
+  startedAt: Date | null;
+  arrivedAt: Date | null;
+  completedAt: Date | null;
+  completedByDriverId: string | null;
   createdAt: Date;
   result?: ScheduledServiceResult | null;
   crew: ScheduledServiceCrewMember[];
+  wasteTypes: {
+    id: string;
+    name: string;
+    declaredQuantity?: number | null;
+    measurementUnitId?: string | null;
+  }[];
 }
 
 export interface RouteExclusion {
@@ -46,5 +66,6 @@ export interface RouteExclusion {
   fixedRouteStopId: string;
   date: Date;
   reason: string | null;
+  rescheduledServiceId: string | null;
   createdAt: Date;
 }

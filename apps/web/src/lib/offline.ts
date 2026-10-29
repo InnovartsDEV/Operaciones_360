@@ -14,6 +14,7 @@ export const PERSISTED_QUERY_ROOTS = new Set<string>([
     'parameter-types',
     'route-road',
     'client',
+    'driver-portal',
 ]);
 
 export const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 7;

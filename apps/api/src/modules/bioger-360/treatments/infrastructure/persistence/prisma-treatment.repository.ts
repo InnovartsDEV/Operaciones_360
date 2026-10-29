@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { Tratamiento as PrismaTratamiento } from '@prisma/client';
-import type { CreateTreatment, Treatment, UpdateTreatment } from '@repo/shared';
+import type { Prisma, Tratamiento as PrismaTratamiento } from '@prisma/client';
+import type {
+  CreateTreatment,
+  Treatment,
+  TreatmentWasteTypeItem,
+  UpdateTreatment,
+} from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
   TreatmentEntity,
-  TreatmentWithWasteTypeIdsEntity,
+  TreatmentWithDisposalSiteEntity,
+  TreatmentWithWasteTypesEntity,
 } from '../../domain/entities/treatment.entity';
 import {
   TreatmentListQuery,
@@ -22,6 +28,35 @@ function toTreatment(row: PrismaTratamiento): Treatment {
     deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+const CODE_NAME_SELECT = { id: true, code: true, name: true } as const;
+
+const WITH_WASTE_TYPES_INCLUDE = {
+  wasteTypes: {
+    include: {
+      wasteType: { select: CODE_NAME_SELECT },
+      disposalSite: { select: CODE_NAME_SELECT },
+    },
+    orderBy: { wasteType: { name: 'asc' } },
+  },
+} satisfies Prisma.TratamientoInclude;
+
+type TreatmentRowWithWasteTypes = Prisma.TratamientoGetPayload<{
+  include: typeof WITH_WASTE_TYPES_INCLUDE;
+}>;
+
+function toTreatmentWithWasteTypes(
+  row: TreatmentRowWithWasteTypes,
+): TreatmentWithWasteTypesEntity {
+  return {
+    ...toTreatment(row),
+    wasteTypes: row.wasteTypes.map((link) => ({
+      wasteTypeId: link.wasteTypeId,
+      wasteType: link.wasteType,
+      disposalSite: link.disposalSite,
+    })),
   };
 }
 
@@ -48,7 +83,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
   async findAll(
     organizationId: string,
     query: TreatmentListQuery,
-  ): Promise<TreatmentWithWasteTypeIdsEntity[]> {
+  ): Promise<TreatmentWithWasteTypesEntity[]> {
     const rows = await this.prisma.tratamiento.findMany({
       where: {
         organizationId,
@@ -62,15 +97,25 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
               ],
             }
           : {}),
+        ...(query.wasteTypeId
+          ? { wasteTypes: { some: { wasteTypeId: query.wasteTypeId } } }
+          : {}),
       },
-      include: { wasteTypes: { select: { wasteTypeId: true } } },
+      include: WITH_WASTE_TYPES_INCLUDE,
       orderBy: { name: 'asc' },
     });
 
-    return rows.map((row) => ({
-      ...toTreatment(row),
-      wasteTypeIds: row.wasteTypes.map((wt) => wt.wasteTypeId),
-    }));
+    return rows.map(toTreatmentWithWasteTypes);
+  }
+
+  async findByIdWithWasteTypes(
+    id: string,
+  ): Promise<TreatmentWithWasteTypesEntity | null> {
+    const row = await this.prisma.tratamiento.findUnique({
+      where: { id, deletedAt: null },
+      include: WITH_WASTE_TYPES_INCLUDE,
+    });
+    return row ? toTreatmentWithWasteTypes(row) : null;
   }
 
   async findById(id: string): Promise<TreatmentEntity | null> {
@@ -121,32 +166,41 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
     return toTreatment(row);
   }
 
-  async assignWasteType(
+  async replaceWasteTypes(
     treatmentId: string,
-    wasteTypeId: string,
+    items: TreatmentWasteTypeItem[],
   ): Promise<void> {
-    await this.prisma.tratamientoTipoResiduo.upsert({
-      where: {
-        tratamientoId_wasteTypeId: { tratamientoId: treatmentId, wasteTypeId },
-      },
-      create: { tratamientoId: treatmentId, wasteTypeId },
-      update: {},
-    });
-  }
-
-  async unassignWasteType(
-    treatmentId: string,
-    wasteTypeId: string,
-  ): Promise<void> {
-    await this.prisma.tratamientoTipoResiduo.deleteMany({
-      where: { tratamientoId: treatmentId, wasteTypeId },
-    });
+    const wasteTypeIds = items.map((item) => item.wasteTypeId);
+    await this.prisma.$transaction([
+      this.prisma.tratamientoTipoResiduo.deleteMany({
+        where: {
+          tratamientoId: treatmentId,
+          wasteTypeId: { notIn: wasteTypeIds },
+        },
+      }),
+      ...items.map((item) =>
+        this.prisma.tratamientoTipoResiduo.upsert({
+          where: {
+            tratamientoId_wasteTypeId: {
+              tratamientoId: treatmentId,
+              wasteTypeId: item.wasteTypeId,
+            },
+          },
+          create: {
+            tratamientoId: treatmentId,
+            wasteTypeId: item.wasteTypeId,
+            disposalSiteId: item.disposalSiteId,
+          },
+          update: { disposalSiteId: item.disposalSiteId },
+        }),
+      ),
+    ]);
   }
 
   async findByWasteType(
     organizationId: string,
     wasteTypeId: string,
-  ): Promise<TreatmentEntity[]> {
+  ): Promise<TreatmentWithDisposalSiteEntity[]> {
     const rows = await this.prisma.tratamiento.findMany({
       where: {
         organizationId,
@@ -154,8 +208,17 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
         active: true,
         wasteTypes: { some: { wasteTypeId } },
       },
+      include: {
+        wasteTypes: {
+          where: { wasteTypeId },
+          include: { disposalSite: { select: CODE_NAME_SELECT } },
+        },
+      },
       orderBy: { name: 'asc' },
     });
-    return rows.map(toTreatment);
+    return rows.map((row) => ({
+      ...toTreatment(row),
+      disposalSite: row.wasteTypes[0]?.disposalSite ?? null,
+    }));
   }
 }

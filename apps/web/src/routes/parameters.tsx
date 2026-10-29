@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Parameter, ParameterType } from '@repo/shared';
+import type { Parameter, ParameterType, ParameterTypeAttribute } from '@repo/shared';
 import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -11,6 +11,10 @@ import { AppLayout } from '../components/AppLayout';
 import { ParameterForm } from '../components/forms/ParameterForm';
 import { ParameterTypeForm, parameterTypesQueryKey } from '../components/forms/ParameterTypeForm';
 import { sortedAttributes, formatAttributeValue } from '../lib/parameter-attributes';
+import {
+    WASTE_REQUEST_CATALOG_CODES,
+    wasteRequestCatalogsQueryKey,
+} from '../lib/waste-request-catalogs';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
@@ -22,6 +26,9 @@ import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-ca
 import { rowFade, rowStagger } from '../lib/motion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { PageSizeSelect } from '../components/page-size-select';
+import { RowActions, type RowAction } from '../components/row-actions';
+import { DEFAULT_PAGE_SIZE } from '../lib/page-size';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     AlertDialog,
@@ -42,8 +49,6 @@ export const Route = createFileRoute('/parameters')({
     component: ParametersPage,
 });
 
-const PARAMETERS_PAGE_SIZE = 20;
-
 type ParametersResponse = { items: Parameter[]; total: number };
 
 function ParametersPage() {
@@ -52,6 +57,7 @@ function ParametersPage() {
     const isOnline = useOnlineStatus();
     const [activeTypeId, setActiveTypeId] = useState<string | undefined>(undefined);
     const [offset, setOffset] = useState(0);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
     const {
         data: types,
@@ -73,10 +79,10 @@ function ParametersPage() {
         isPending: isParametersPending,
         error: parametersError,
     } = useQuery({
-        queryKey: ['parameters', activeTypeId, offset],
+        queryKey: ['parameters', activeTypeId, offset, pageSize],
         queryFn: () =>
             apiClient.get<ParametersResponse>(
-                `/api/parameters?parameterTypeId=${activeTypeId}&limit=${PARAMETERS_PAGE_SIZE}&offset=${offset}`,
+                `/api/parameters?parameterTypeId=${activeTypeId}&limit=${pageSize}&offset=${offset}`,
             ),
         enabled: !!activeTypeId,
         placeholderData: keepPreviousData,
@@ -84,7 +90,7 @@ function ParametersPage() {
     const parameters = parametersPage?.items;
     const total = parametersPage?.total ?? 0;
     const from = total === 0 ? 0 : offset + 1;
-    const to = Math.min(offset + PARAMETERS_PAGE_SIZE, total);
+    const to = Math.min(offset + pageSize, total);
 
     const [editingParameter, setEditingParameter] = useState<Parameter | null>(null);
     const [showParameterForm, setShowParameterForm] = useState(false);
@@ -119,7 +125,10 @@ function ParametersPage() {
         onSuccess: async () => {
             setDeleteParameterTarget(null);
             toast.success('Parámetro eliminado.');
-            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['parameters'] }),
+                queryClient.invalidateQueries({ queryKey: wasteRequestCatalogsQueryKey }),
+            ]);
         },
     });
 
@@ -127,7 +136,10 @@ function ParametersPage() {
         mutationFn: ({ id, active }: { id: string; active: boolean }) =>
             apiClient.patch<Parameter>(`/api/parameters/${id}/active`, { active }),
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ['parameters'] });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['parameters'] }),
+                queryClient.invalidateQueries({ queryKey: wasteRequestCatalogsQueryKey }),
+            ]);
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo cambiar el estado.');
@@ -148,10 +160,16 @@ function ParametersPage() {
     }
 
     const selectedFilterType = types?.find((type) => type.id === activeTypeId);
+    const isMeasurementUnitFilter = selectedFilterType?.code === WASTE_REQUEST_CATALOG_CODES.measurementUnit;
     const dynamicAttrs = sortedAttributes(selectedFilterType);
 
+
+    function attrDisplayValue(attr: ParameterTypeAttribute, parameter: Parameter) {
+        return formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id);
+    }
+
     const renderParameterStatus = (parameter: Parameter) =>
-        can('parameter', 'toggleActive') ? (
+        can('parameter', 'toggleActive') && !isMeasurementUnitFilter ? (
             <Badge variant={parameter.active ? 'default' : 'outline'} asChild>
                 <button
                     type="button"
@@ -172,48 +190,53 @@ function ParametersPage() {
             </Badge>
         );
 
-    const renderParameterActions = (parameter: Parameter) => (
-        <>
-            {can('parameter', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startParameterEdit(parameter)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {can('parameter', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteParameterTarget(parameter)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
-    );
+    const renderParameterActions = (parameter: Parameter) => {
+        const items: RowAction[] = [];
+        if (!isMeasurementUnitFilter && can('parameter', 'update')) {
+            items.push({
+                label: 'Editar',
+                icon: Pencil,
+                disabled: !isOnline,
+                onSelect: () => startParameterEdit(parameter),
+            });
+        }
+        if (!isMeasurementUnitFilter && can('parameter', 'delete')) {
+            items.push({
+                label: 'Eliminar',
+                icon: Trash2,
+                destructive: true,
+                disabled: !isOnline,
+                onSelect: () => setDeleteParameterTarget(parameter),
+            });
+        }
+        return items.length ? <RowActions label="Acciones del parámetro" items={items} /> : null;
+    };
 
     const renderTypeActions = (type: ParameterType) => (
-        <>
-            {!type.isSystem && can('parameterType', 'update') && (
-                <Button variant="ghost" size="icon-sm" onClick={() => startTypeEdit(type)}>
-                    <Pencil />
-                    <span className="sr-only">Editar</span>
-                </Button>
-            )}
-            {!type.isSystem && can('parameterType', 'delete') && (
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleteTypeTarget(type)}
-                >
-                    <Trash2 />
-                    <span className="sr-only">Eliminar</span>
-                </Button>
-            )}
-        </>
+        <RowActions
+            label="Acciones del tipo de parámetro"
+            items={[
+                ...(!type.isSystem && can('parameterType', 'update')
+                    ? [
+                          {
+                              label: 'Editar',
+                              icon: Pencil,
+                              onSelect: () => startTypeEdit(type),
+                          },
+                      ]
+                    : []),
+                ...(!type.isSystem && can('parameterType', 'delete')
+                    ? [
+                          {
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => setDeleteTypeTarget(type),
+                          },
+                      ]
+                    : []),
+            ]}
+        />
     );
 
     return (
@@ -257,8 +280,16 @@ function ParametersPage() {
                                     </SelectContent>
                                 </Select>
                             )}
+                            {selectedFilterType?.description && (
+                                <p className="text-xs text-muted-foreground">{selectedFilterType.description}</p>
+                            )}
+                            {isMeasurementUnitFilter && (
+                                <p className="text-xs text-muted-foreground">
+                                    Unidades estándar del sistema. El factor de conversión es relativo al kilogramo y no se puede modificar.
+                                </p>
+                            )}
                         </div>
-                        {can('parameter', 'create') && (
+                        {!isMeasurementUnitFilter && can('parameter', 'create') && (
                             <Button disabled={!isOnline} onClick={startParameterCreate}>
                                 <Plus />
                                 Crear parámetro
@@ -267,7 +298,7 @@ function ParametersPage() {
                     </div>
 
                     <ResponsiveDialog open={showParameterForm} onOpenChange={setShowParameterForm}>
-                        <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                        <ResponsiveDialogContent size="wide" className="max-h-[85vh] overflow-y-auto">
                             <ParameterForm
                                 parameter={editingParameter ?? undefined}
                                 parameterTypes={types}
@@ -310,7 +341,7 @@ function ParametersPage() {
                                         { label: 'Tipo', value: typeName(parameter.parameterTypeId) },
                                         ...dynamicAttrs.map((attr) => ({
                                             label: attr.label,
-                                            value: formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id),
+                                            value: attrDisplayValue(attr, parameter),
                                         })),
                                     ]}
                                     actions={renderParameterActions(parameter)}
@@ -324,6 +355,7 @@ function ParametersPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Acciones</TableHead>
                                         <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Tipo</TableHead>
@@ -331,7 +363,6 @@ function ParametersPage() {
                                             <TableHead key={attr.id}>{attr.label}</TableHead>
                                         ))}
                                         <TableHead>Estado</TableHead>
-                                        <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <MotionTableBody
@@ -342,6 +373,7 @@ function ParametersPage() {
                                 >
                                     {parameters.map((parameter) => (
                                         <MotionTableRow variants={rowFade} key={parameter.id}>
+                                            <TableCell>{renderParameterActions(parameter)}</TableCell>
                                             <TableCell className="font-mono text-xs">{parameter.code}</TableCell>
                                             <TableCell>{parameter.name}</TableCell>
                                             <TableCell className="text-muted-foreground">
@@ -349,13 +381,10 @@ function ParametersPage() {
                                             </TableCell>
                                             {dynamicAttrs.map((attr) => (
                                                 <TableCell key={attr.id} className="text-muted-foreground">
-                                                    {formatAttributeValue(attr, parameter.attributes[attr.name], parameter.id)}
+                                                    {attrDisplayValue(attr, parameter)}
                                                 </TableCell>
                                             ))}
                                             <TableCell>{renderParameterStatus(parameter)}</TableCell>
-                                            <TableCell className="text-right">
-                                                {renderParameterActions(parameter)}
-                                            </TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>
@@ -365,23 +394,33 @@ function ParametersPage() {
 
                     {!!parameters?.length && (
                         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                            <span>
-                                {from}–{to} de {total}
-                            </span>
+                            <div className="flex items-center gap-2">
+                                <span>
+                                    {from}–{to} de {total}
+                                </span>
+                                <PageSizeSelect
+                                    id="parameters-page-size"
+                                    value={pageSize}
+                                    onChange={(value) => {
+                                        setPageSize(value);
+                                        setOffset(0);
+                                    }}
+                                />
+                            </div>
                             <div className="flex gap-2">
                                 <Button
                                     variant="outline"
                                     size="sm"
                                     disabled={offset === 0}
-                                    onClick={() => setOffset(Math.max(0, offset - PARAMETERS_PAGE_SIZE))}
+                                    onClick={() => setOffset(Math.max(0, offset - pageSize))}
                                 >
                                     Anterior
                                 </Button>
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    disabled={offset + PARAMETERS_PAGE_SIZE >= total}
-                                    onClick={() => setOffset(offset + PARAMETERS_PAGE_SIZE)}
+                                    disabled={offset + pageSize >= total}
+                                    onClick={() => setOffset(offset + pageSize)}
                                 >
                                     Siguiente
                                 </Button>
@@ -425,7 +464,7 @@ function ParametersPage() {
                     </div>
 
                     <ResponsiveDialog open={showTypeForm} onOpenChange={setShowTypeForm}>
-                        <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+                        <ResponsiveDialogContent size="detail" className="max-h-[85vh] overflow-y-auto">
                             <ParameterTypeForm parameterType={editingType ?? undefined} onDone={() => setShowTypeForm(false)} />
                         </ResponsiveDialogContent>
                     </ResponsiveDialog>
@@ -459,7 +498,14 @@ function ParametersPage() {
                                 <RecordCard
                                     key={type.id}
                                     title={type.name}
-                                    subtitle={<span className="font-mono text-xs">{type.code}</span>}
+                                    subtitle={
+                                        <span className="flex flex-col gap-0.5">
+                                            <span className="font-mono text-xs">{type.code}</span>
+                                            {type.description && (
+                                                <span className="text-xs">{type.description}</span>
+                                            )}
+                                        </span>
+                                    }
                                     badge={type.isSystem ? <Badge variant="secondary">Sistema</Badge> : undefined}
                                     fields={[{ label: 'Atributos', value: type.attributeDefinitions.length }]}
                                     actions={
@@ -477,25 +523,34 @@ function ParametersPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Acciones</TableHead>
                                         <TableHead>Código</TableHead>
                                         <TableHead>Nombre</TableHead>
                                         <TableHead>Atributos</TableHead>
                                         <TableHead>Sistema</TableHead>
-                                        <TableHead className="text-right">Acciones</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <MotionTableBody variants={rowStagger} initial="hidden" animate="visible">
                                     {types.map((type) => (
                                         <MotionTableRow variants={rowFade} key={type.id}>
+                                            <TableCell>{renderTypeActions(type)}</TableCell>
                                             <TableCell className="font-mono text-xs">{type.code}</TableCell>
-                                            <TableCell>{type.name}</TableCell>
+                                            <TableCell className="whitespace-normal">
+                                                <div className="flex flex-col gap-0.5">
+                                                    <span>{type.name}</span>
+                                                    {type.description && (
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {type.description}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {type.attributeDefinitions.length}
                                             </TableCell>
                                             <TableCell>
                                                 {type.isSystem ? <Badge variant="secondary">Sistema</Badge> : '—'}
                                             </TableCell>
-                                            <TableCell className="text-right">{renderTypeActions(type)}</TableCell>
                                         </MotionTableRow>
                                     ))}
                                 </MotionTableBody>

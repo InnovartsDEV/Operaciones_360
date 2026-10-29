@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DriversModule } from './drivers/drivers.module';
 import { DriverCrewMembersModule } from './driver-crew-members/driver-crew-members.module';
 import { TransportationCompaniesModule } from './transportation-companies/transportation-companies.module';
+import { ClientFleetModule } from './client-fleet/client-fleet.module';
 import { VehicleAssignmentsModule } from './vehicle-assignments/vehicle-assignments.module';
 
 @Module({
@@ -10,12 +11,14 @@ import { VehicleAssignmentsModule } from './vehicle-assignments/vehicle-assignme
     DriverCrewMembersModule,
     TransportationCompaniesModule,
     VehicleAssignmentsModule,
+    ClientFleetModule,
   ],
   exports: [
     DriversModule,
     DriverCrewMembersModule,
     TransportationCompaniesModule,
     VehicleAssignmentsModule,
+    ClientFleetModule,
   ],
 })
 export class FleetsModule {}

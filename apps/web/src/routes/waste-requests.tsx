@@ -1,7 +1,7 @@
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
+import type { ColumnDef, RowSelectionState, VisibilityState } from '@tanstack/react-table';
 import { motion } from 'motion/react';
 import {
     NIT_DOCUMENT_TYPE_CODE,
@@ -12,11 +12,15 @@ import {
     resolveWasteRequestDisplayStatus,
     type WasteRequestDisplayStatus,
     canChangeWasteRequestStatus,
+    isWasteRequestInProgress,
     type CarteraDecision,
     type Member,
-    type TreatmentWithWasteTypeIds,
+    type TreatmentWithWasteTypes,
     type WasteRequest,
+    type WasteRequestStatus,
     type WasteRequestDocument,
+    quoteTotalWithVat,
+    formatVatRate,
 } from '@repo/shared';
 import {
     Plus,
@@ -46,6 +50,7 @@ import {
     MoreHorizontal,
     ShieldCheck,
     XCircle,
+    DollarSign,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -53,7 +58,8 @@ import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 import { WASTE_REQUEST_CATALOG_CODES, useParametersForType } from '../lib/waste-request-catalogs';
-import { useVehicles } from '../features/scheduling';
+import { useAxleConfigurations } from '../lib/axle-configurations';
+import { WasteTypeSelect } from '../components/WasteTypeSelect';
 import { AppLayout } from '../components/AppLayout';
 import { DataTable } from '../components/data-table';
 import { TruncatedText } from '../components/truncated-text';
@@ -67,6 +73,9 @@ import { WasteRequestStatusForm } from '../components/forms/WasteRequestStatusFo
 import { WasteRequestCarteraDecisionForm } from '../components/forms/WasteRequestCarteraDecisionForm';
 import { WasteRequestQuoteForm } from '../components/forms/WasteRequestQuoteForm';
 import { WasteRequestScheduleForm } from '../components/forms/WasteRequestScheduleForm';
+import { WasteRequestVehiclesSection } from '../components/WasteRequestVehiclesSection';
+import { WasteRequestProgressInline, WasteRequestProgressSection } from '../components/WasteRequestProgressSection';
+import { WasteRequestDeliveryProposalsSection } from '../components/WasteRequestDeliveryProposalsSection';
 import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
 import { WasteRequestAssigneeForm } from '../components/forms/WasteRequestAssigneeForm';
 import { WasteRequestBulkAssigneeForm } from '../components/forms/WasteRequestBulkAssigneeForm';
@@ -74,6 +83,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { Checkbox } from '../components/ui/checkbox';
 import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Card } from '../components/ui/card';
@@ -109,10 +119,21 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '../components/ui/alert-dialog';
-import { WasteRequestStatusBadge } from '../components/waste-request-status-badge';
+import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../components/waste-request-status-badge';
+import { RowActions } from '../components/row-actions';
 
+
+type WasteRequestsSearch = {
+    solicitud?: string;
+    cotizar?: boolean;
+};
 
 export const Route = createFileRoute('/waste-requests')({
+    validateSearch: (search: Record<string, unknown>): WasteRequestsSearch => ({
+        solicitud:
+            typeof search.solicitud === 'string' && search.solicitud.trim() ? search.solicitud : undefined,
+        cotizar: search.cotizar === true || search.cotizar === 'true' ? true : undefined,
+    }),
     beforeLoad: async ({ context }) => {
         await requirePermission(context.queryClient, 'wasteRequest');
     },
@@ -136,7 +157,18 @@ function loadHiddenColumns(): Set<WasteRequestDisplayStatus> {
     }
 }
 
-const BOARD_LIMIT = 200;
+const LIST_COLUMN_VISIBILITY_STORAGE_KEY = 'waste-requests-list-column-visibility';
+
+function loadListColumnVisibility(): VisibilityState {
+    try {
+        const raw = localStorage.getItem(LIST_COLUMN_VISIBILITY_STORAGE_KEY);
+        return raw ? (JSON.parse(raw) as VisibilityState) : {};
+    } catch {
+        return {};
+    }
+}
+
+const BOARD_LIMIT = 500;
 
 const STATUS_FILTER_ALL = '__ALL__';
 
@@ -152,12 +184,27 @@ const STATUS_FILTER_OPTIONS: { label: string; value: StatusFilterValue }[] = [
 
 const FILTER_ALL = '__ALL__';
 
+const CARTERA_FROZEN_STATUSES: WasteRequest['status'][] = ['CERRADA', 'RECHAZADA'];
+
+const carteraDateTimeFormatter = new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+});
+
 type ClientStatusFilterValue = 'NEW' | 'EXISTING' | typeof FILTER_ALL;
 
 const CLIENT_STATUS_FILTER_OPTIONS: { label: string; value: ClientStatusFilterValue }[] = [
     { label: 'Todos los clientes', value: FILTER_ALL },
     { label: 'Cliente nuevo', value: 'NEW' },
     { label: 'Cliente existente', value: 'EXISTING' },
+];
+
+type RequiresTransportFilterValue = 'YES' | 'NO' | typeof FILTER_ALL;
+
+const REQUIRES_TRANSPORT_FILTER_OPTIONS: { label: string; value: RequiresTransportFilterValue }[] = [
+    { label: 'Todas', value: FILTER_ALL },
+    { label: 'Sí', value: 'YES' },
+    { label: 'No', value: 'NO' },
 ];
 
 type WasteRequestsResponse = { items: WasteRequest[]; total: number };
@@ -175,14 +222,21 @@ function buildListPath(
     wasteTypeFilter: string,
     clientStatusFilter: ClientStatusFilterValue,
     assignedMemberFilter: string,
+    requiresTransportFilter: RequiresTransportFilterValue,
+    overdueOnly: boolean,
+    readyToCloseOnly: boolean,
 ) {
     const params = new URLSearchParams();
+    if (requiresTransportFilter !== FILTER_ALL)
+        params.set('requiresTransport', requiresTransportFilter === 'YES' ? 'true' : 'false');
     if (search) params.set('search', search);
     if (statusFilter !== STATUS_FILTER_ALL) params.set('status', statusFilter);
     if (treatmentFilter !== FILTER_ALL) params.set('treatmentId', treatmentFilter);
     if (wasteTypeFilter !== FILTER_ALL) params.set('wasteTypeId', wasteTypeFilter);
     if (clientStatusFilter !== FILTER_ALL) params.set('clientStatus', clientStatusFilter);
     if (assignedMemberFilter !== FILTER_ALL) params.set('assignedMemberId', assignedMemberFilter);
+    if (overdueOnly) params.set('overdue', 'true');
+    if (readyToCloseOnly) params.set('readyToClose', 'true');
     const qs = params.toString();
     return `/api/waste-requests${qs ? `?${qs}` : ''}`;
 }
@@ -210,8 +264,21 @@ function WasteRequestsPage() {
     const [wasteTypeFilter, setWasteTypeFilter] = useState<string>(FILTER_ALL);
     const [clientStatusFilter, setClientStatusFilter] = useState<ClientStatusFilterValue>(FILTER_ALL);
     const [assignedMemberFilter, setAssignedMemberFilter] = useState<string>(FILTER_ALL);
+    const [requiresTransportFilter, setRequiresTransportFilter] =
+        useState<RequiresTransportFilterValue>(FILTER_ALL);
+    const [overdueOnly, setOverdueOnly] = useState(false);
+    const [readyToCloseOnly, setReadyToCloseOnly] = useState(false);
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<WasteRequestDisplayStatus>>(loadHiddenColumns);
     const [detailTarget, setDetailTarget] = useState<WasteRequest | null>(null);
+    const routeSearch = Route.useSearch();
+    const navigateRoute = Route.useNavigate();
+    const [deepLink, setDeepLink] = useState<{ id: string; quote: boolean } | null>(() =>
+        routeSearch.solicitud ? { id: routeSearch.solicitud, quote: !!routeSearch.cotizar } : null,
+    );
+
+    useEffect(() => {
+        if (routeSearch.solicitud) void navigateRoute({ search: {}, replace: true });
+    }, [routeSearch.solicitud, navigateRoute]);
     const [assignTarget, setAssignTarget] = useState<WasteRequest | null>(null);
     const [statusTarget, setStatusTarget] = useState<WasteRequest | null>(null);
     const [scheduleTarget, setScheduleTarget] = useState<WasteRequest | null>(null);
@@ -229,12 +296,6 @@ function WasteRequestsPage() {
             return next;
         });
     }
-
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
-    const wasteTypeName = (id: string) => wasteTypes.data?.find((p) => p.id === id)?.name ?? id;
-    const wasteTypesName = (wr: WasteRequest) =>
-        wr.items.map((item) => wasteTypeName(item.wasteTypeId)).join(', ') ||
-        'Sin residuos';
 
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const measurementUnitName = (id: string) =>
@@ -263,10 +324,23 @@ function WasteRequestsPage() {
             wasteTypeFilter,
             clientStatusFilter,
             assignedMemberFilter,
+            requiresTransportFilter,
+            overdueOnly,
+            readyToCloseOnly,
         ],
         queryFn: () =>
             apiClient.get<WasteRequestsResponse>(
-                buildListPath(search, statusFilter, treatmentFilter, wasteTypeFilter, clientStatusFilter, assignedMemberFilter),
+                buildListPath(
+                    search,
+                    statusFilter,
+                    treatmentFilter,
+                    wasteTypeFilter,
+                    clientStatusFilter,
+                    assignedMemberFilter,
+                    requiresTransportFilter,
+                    overdueOnly,
+                    readyToCloseOnly,
+                ),
             ),
         enabled: tab === 'listado',
     });
@@ -278,7 +352,7 @@ function WasteRequestsPage() {
 
     const treatmentsQuery = useQuery({
         queryKey: ['treatments', 'active'],
-        queryFn: () => apiClient.get<TreatmentWithWasteTypeIds[]>('/api/treatments'),
+        queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
         enabled: tab === 'listado',
     });
 
@@ -291,6 +365,8 @@ function WasteRequestsPage() {
     const boardRequests = boardQuery.data?.items;
     const listRequests = listQuery.data?.items;
     const listTotal = listQuery.data?.total ?? 0;
+    const wasteTypesName = (wr: WasteRequest) =>
+        wr.items.map((item) => item.wasteType?.name ?? item.wasteTypeId).join(', ') || 'Sin residuos';
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
     const pickupFrequencyName = (id: string | null) =>
         id ? (pickupFrequencies.data?.find((p) => p.id === id)?.name ?? id) : 'Sin definir';
@@ -361,15 +437,15 @@ function WasteRequestsPage() {
                                 Exportar CSV
                             </Button>
                         ))}
-                    {can('wasteRequest', 'manageNotificationSettings') &&
+                    {(can('wasteRequest', 'manageNotificationSettings') || can('parameter', 'update')) &&
                         (isOnline ? (
                             <Button variant="outline" size="icon" asChild>
-                                <Link to="/waste-requests/settings" aria-label="Configuración de notificaciones">
+                                <Link to="/waste-requests/settings" aria-label="Configuración de solicitudes">
                                     <Settings />
                                 </Link>
                             </Button>
                         ) : (
-                            <Button variant="outline" size="icon" disabled aria-label="Configuración de notificaciones">
+                            <Button variant="outline" size="icon" disabled aria-label="Configuración de solicitudes">
                                 <Settings />
                             </Button>
                         ))}
@@ -409,12 +485,17 @@ function WasteRequestsPage() {
                         treatments={treatmentsQuery.data}
                         wasteTypeFilter={wasteTypeFilter}
                         onWasteTypeFilterChange={setWasteTypeFilter}
-                        wasteTypeOptions={wasteTypes.data}
                         clientStatusFilter={clientStatusFilter}
                         onClientStatusFilterChange={setClientStatusFilter}
                         assignedMemberFilter={assignedMemberFilter}
                         onAssignedMemberFilterChange={setAssignedMemberFilter}
                         members={membersQuery.data}
+                        requiresTransportFilter={requiresTransportFilter}
+                        onRequiresTransportFilterChange={setRequiresTransportFilter}
+                        overdueOnly={overdueOnly}
+                        onOverdueOnlyChange={setOverdueOnly}
+                        readyToCloseOnly={readyToCloseOnly}
+                        onReadyToCloseOnlyChange={setReadyToCloseOnly}
                     />
 
                     {listQuery.error && (
@@ -461,6 +542,9 @@ function WasteRequestsPage() {
                                 wasteTypeFilter,
                                 clientStatusFilter,
                                 assignedMemberFilter,
+                                requiresTransportFilter,
+                                overdueOnly,
+                                readyToCloseOnly,
                             ].join('|')}
                             emptyMessage={`No hay solicitudes para mostrar (${listTotal} en total).`}
                         />
@@ -648,7 +732,9 @@ function WasteRequestsPage() {
                         </Alert>
                     )}
 
-                    {mapQuery.isPending && <Skeleton className="h-128 w-full" />}
+                    {mapQuery.isPending && (
+                        <Skeleton className="h-[60svh] w-full lg:h-[calc(100dvh_-_270px)] lg:min-h-96" />
+                    )}
 
                     {!mapQuery.isPending && mapPins.length === 0 && (
                         <p className="py-8 text-center text-sm text-muted-foreground">
@@ -657,19 +743,35 @@ function WasteRequestsPage() {
                     )}
 
                     {mapPins.length > 0 && (
-                        <Suspense fallback={<Skeleton className="size-full min-h-96" />}>
+                        <Suspense
+                            fallback={
+                                <Skeleton className="h-[60svh] w-full lg:h-[calc(100dvh_-_270px)] lg:min-h-96" />
+                            }
+                        >
                             <PickupRequestsMap requests={mapPins} frequencyName={pickupFrequencyName} />
                         </Suspense>
                     )}
                 </TabsContent>
             </Tabs>
 
-            <ResponsiveDialog open={!!detailTarget} onOpenChange={(open) => !open && setDetailTarget(null)}>
-                <ResponsiveDialogContent className="max-h-[88vh] w-full overflow-y-auto sm:max-w-3xl">
-                    {detailTarget && (
+            <ResponsiveDialog
+                open={!!detailTarget || !!deepLink}
+                onOpenChange={(open) => {
+                    if (open) return;
+                    setDetailTarget(null);
+                    setDeepLink(null);
+                }}
+            >
+                <ResponsiveDialogContent size="detail" className="max-h-[88vh] w-full overflow-y-auto">
+                    {(detailTarget || deepLink) && (
                         <WasteRequestDetail
-                            wasteRequestId={detailTarget.id}
-                            onDeleted={() => setDetailTarget(null)}
+                            key={detailTarget?.id ?? deepLink?.id}
+                            wasteRequestId={(detailTarget?.id ?? deepLink?.id) as string}
+                            openQuoteOnMount={!detailTarget && !!deepLink?.quote}
+                            onDeleted={() => {
+                                setDetailTarget(null);
+                                setDeepLink(null);
+                            }}
                         />
                     )}
                 </ResponsiveDialogContent>
@@ -699,7 +801,7 @@ function WasteRequestsPage() {
             </ResponsiveDialog>
 
             <ResponsiveDialog open={!!scheduleTarget} onOpenChange={(open) => !open && setScheduleTarget(null)}>
-                <ResponsiveDialogContent>
+                <ResponsiveDialogContent fixedChrome>
                     {scheduleTarget && (
                         <WasteRequestScheduleForm
                             wasteRequest={scheduleTarget}
@@ -737,12 +839,17 @@ function WasteRequestsListFilters({
     treatments,
     wasteTypeFilter,
     onWasteTypeFilterChange,
-    wasteTypeOptions,
     clientStatusFilter,
     onClientStatusFilterChange,
     assignedMemberFilter,
     onAssignedMemberFilterChange,
     members,
+    requiresTransportFilter,
+    onRequiresTransportFilterChange,
+    overdueOnly,
+    onOverdueOnlyChange,
+    readyToCloseOnly,
+    onReadyToCloseOnlyChange,
 }: {
     search: string;
     onSearchChange: (value: string) => void;
@@ -750,15 +857,20 @@ function WasteRequestsListFilters({
     onStatusFilterChange: (value: StatusFilterValue) => void;
     treatmentFilter: string;
     onTreatmentFilterChange: (value: string) => void;
-    treatments: TreatmentWithWasteTypeIds[] | undefined;
+    treatments: TreatmentWithWasteTypes[] | undefined;
     wasteTypeFilter: string;
     onWasteTypeFilterChange: (value: string) => void;
-    wasteTypeOptions: { id: string; name: string }[] | undefined;
     clientStatusFilter: ClientStatusFilterValue;
     onClientStatusFilterChange: (value: ClientStatusFilterValue) => void;
     assignedMemberFilter: string;
     onAssignedMemberFilterChange: (value: string) => void;
     members: Member[] | undefined;
+    requiresTransportFilter: RequiresTransportFilterValue;
+    onRequiresTransportFilterChange: (value: RequiresTransportFilterValue) => void;
+    overdueOnly: boolean;
+    onOverdueOnlyChange: (value: boolean) => void;
+    readyToCloseOnly: boolean;
+    onReadyToCloseOnlyChange: (value: boolean) => void;
 }) {
     return (
         <div className="@container w-full">
@@ -808,19 +920,13 @@ function WasteRequestsListFilters({
             </div>
             <div className="grid gap-2 @sm:order-5 @sm:w-full @7xl:order-0 @7xl:w-56">
                 <Label htmlFor="filter-waste-type">Tipo de residuo</Label>
-                <Select value={wasteTypeFilter} onValueChange={onWasteTypeFilterChange}>
-                    <SelectTrigger id="filter-waste-type" className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value={FILTER_ALL}>Todos los tipos de residuo</SelectItem>
-                        {wasteTypeOptions?.map((w) => (
-                            <SelectItem key={w.id} value={w.id}>
-                                {w.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <WasteTypeSelect
+                    id="filter-waste-type"
+                    value={wasteTypeFilter === FILTER_ALL ? '' : wasteTypeFilter}
+                    onChange={(id) => onWasteTypeFilterChange(id || FILTER_ALL)}
+                    clearLabel="Todos los tipos de residuo"
+                    searchPlaceholder="Buscar tipo de residuo…"
+                />
             </div>
             <div className="grid gap-2 @sm:order-3 @sm:w-full @7xl:order-0 @7xl:w-56">
                 <Label htmlFor="filter-client-status">Cliente</Label>
@@ -859,6 +965,40 @@ function WasteRequestsListFilters({
                     </SelectContent>
                 </Select>
             </div>
+            <div className="grid gap-2 @sm:order-7 @sm:w-full @7xl:order-0 @7xl:w-44">
+                <Label htmlFor="filter-requires-transport">Requiere vehículo</Label>
+                <Select
+                    value={requiresTransportFilter}
+                    onValueChange={(v) => onRequiresTransportFilterChange(v as RequiresTransportFilterValue)}
+                >
+                    <SelectTrigger id="filter-requires-transport" className="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {REQUIRES_TRANSPORT_FILTER_OPTIONS.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="flex min-h-9 items-center gap-2 @sm:order-8 @7xl:order-0">
+                <Checkbox
+                    id="filter-overdue"
+                    checked={overdueOnly}
+                    onCheckedChange={(checked) => onOverdueOnlyChange(checked === true)}
+                />
+                <Label htmlFor="filter-overdue">Solo atrasadas</Label>
+            </div>
+            <div className="flex min-h-9 items-center gap-2 @sm:order-9 @7xl:order-0">
+                <Checkbox
+                    id="filter-ready-to-close"
+                    checked={readyToCloseOnly}
+                    onCheckedChange={(checked) => onReadyToCloseOnlyChange(checked === true)}
+                />
+                <Label htmlFor="filter-ready-to-close">Listas para cerrar</Label>
+            </div>
         </div>
         </div>
     );
@@ -892,12 +1032,22 @@ function WasteRequestsTable({
     emptyMessage: string;
 }) {
     const { can, role, memberId } = usePermissions();
+    const navigate = useNavigate();
     const [selectionMode, setSelectionMode] = useState(false);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(loadListColumnVisibility);
 
     useEffect(() => {
         setRowSelection({});
     }, [filterKey]);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(LIST_COLUMN_VISIBILITY_STORAGE_KEY, JSON.stringify(columnVisibility));
+        } catch {
+            return;
+        }
+    }, [columnVisibility]);
 
     const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id]);
 
@@ -906,65 +1056,74 @@ function WasteRequestsTable({
         ((role?.split(',').includes('admin') ?? false) || wr.assignedMember?.id === memberId);
 
     const canChangeStatus = (wr: WasteRequest) =>
-        can('wasteRequest', 'update') &&
-        !(wr.status === 'BLOQUEADA' && wr.carteraHasOverdue === true) &&
-        canChangeWasteRequestStatus(wr.status);
+        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wr.status);
 
     const canConfirmScheduling = (wr: WasteRequest) =>
-        wr.status === 'PROGRAMADA' && wr.pendienteDeProgramacion && can('wasteRequest', 'update');
+        isWasteRequestInProgress(wr.status) &&
+        wr.requiresTransport &&
+        wr.pendienteDeProgramacion &&
+        can('wasteRequest', 'update');
 
     const columns = useMemo<ColumnDef<WasteRequest>[]>(() => {
         return [{
                 id: 'actions',
                 header: 'Acciones',
                 cell: ({ row }) => (
-                    <div className="flex justify-center">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-sm">
-                                    <MoreHorizontal />
-                                    <span className="sr-only">Acciones</span>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                {canConfirmScheduling(row.original) && (
-                                    <DropdownMenuItem onSelect={() => onSchedule(row.original)}>
-                                        <CalendarCheck />
-                                        Programar
-                                    </DropdownMenuItem>
-                                )}
-                                {can('wasteRequest', 'read') && (
-                                    <DropdownMenuItem onSelect={() => onOpenDetail(row.original)}>
-                                        <Eye />
-                                        Detalles
-                                    </DropdownMenuItem>
-                                )}
-                                {can('wasteRequest', 'assignMember') && (
-                                    <DropdownMenuItem onSelect={() => onAssign(row.original)}>
-                                        <UserRound />
-                                        Asignar
-                                    </DropdownMenuItem>
-                                )}
-                                {canChangeStatus(row.original) && (
-                                    <DropdownMenuItem onSelect={() => onChangeStatus(row.original)}>
-                                        <CheckCircle2 />
-                                        Estado
-                                    </DropdownMenuItem>
-                                )}
-                                {canEditWasteRequest(row.original) && (
-                                    <DropdownMenuItem asChild>
-                                        <Link
-                                            to="/waste-requests/$id/edit"
-                                            params={{ id: row.original.id }}
-                                        >
-                                            <Pencil />
-                                            Editar
-                                        </Link>
-                                    </DropdownMenuItem>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
+                    <RowActions
+                        label="Acciones de la solicitud"
+                        items={[
+                            ...(canConfirmScheduling(row.original)
+                                ? [
+                                      {
+                                          label: 'Programar',
+                                          icon: CalendarCheck,
+                                          onSelect: () => onSchedule(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('wasteRequest', 'read')
+                                ? [
+                                      {
+                                          label: 'Detalles',
+                                          icon: Eye,
+                                          onSelect: () => onOpenDetail(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('wasteRequest', 'assignMember')
+                                ? [
+                                      {
+                                          label: 'Asignar',
+                                          icon: UserRound,
+                                          onSelect: () => onAssign(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(canChangeStatus(row.original)
+                                ? [
+                                      {
+                                          label: 'Estado',
+                                          icon: CheckCircle2,
+                                          onSelect: () => onChangeStatus(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(canEditWasteRequest(row.original)
+                                ? [
+                                      {
+                                          label: 'Editar',
+                                          icon: Pencil,
+                                          onSelect: () => {
+                                              navigate({
+                                                  to: '/waste-requests/$id/edit',
+                                                  params: { id: row.original.id },
+                                              });
+                                          },
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 ),
             },
             {
@@ -983,19 +1142,25 @@ function WasteRequestsTable({
                 accessorKey: 'status',
                 header: 'Estado',
                 cell: ({ row }) => (
-                    <WasteRequestStatusBadge
-                        status={row.original.status}
-                        pendienteDeProgramacion={row.original.pendienteDeProgramacion}
-                    />
+                    <div className="flex flex-wrap items-center gap-1">
+                        <WasteRequestStatusBadge
+                            status={row.original.status}
+                            pendienteDeProgramacion={row.original.pendienteDeProgramacion}
+                            clientSiesaVerified={row.original.clientSiesaVerified}
+                            carteraCheckFailed={row.original.carteraCheckFailed}
+                        />
+                        <WasteRequestOverdueBadge overdue={row.original.overdue} requiresTransport={row.original.requiresTransport} />
+                        <WasteRequestProgressInline wasteRequest={row.original} />
+                    </div>
                 ),
             },
             {
                 accessorKey: 'tariffValue',
                 header: 'Tarifa',
-                cell: ({ row }) =>
-                    row.original.tariffValue !== null
-                        ? currencyFormatter.format(row.original.tariffValue)
-                        : '—',
+                cell: ({ row }) => {
+                    const value = row.original.tariffValue ?? row.original.quotedValue;
+                    return value !== null ? currencyFormatter.format(value) : '—';
+                },
             },
             {
                 accessorKey: 'requesterName',
@@ -1043,6 +1208,15 @@ function WasteRequestsTable({
                 ),
             },
             {
+                accessorKey: 'requiresTransport',
+                header: 'Requiere vehículo',
+                cell: ({ row }) => (
+                    <Badge variant={row.original.requiresTransport ? 'default' : 'secondary'}>
+                        {row.original.requiresTransport ? 'Sí' : 'No'}
+                    </Badge>
+                ),
+            },
+            {
                 id: 'pickupFrequency',
                 header: 'Frecuencia',
                 cell: ({ row }) => (
@@ -1052,6 +1226,29 @@ function WasteRequestsTable({
                         className="text-muted-foreground"
                     />
                 ),
+            },
+            {
+                id: 'schedule',
+                header: 'Programación',
+                cell: ({ row }) => {
+                    const next = row.original.nextService;
+                    const active = row.original.services.filter((service) => service.status !== 'CANCELADO');
+                    if (!next) {
+                        return (
+                            <span className="text-muted-foreground">
+                                {active.length > 0 ? `${active.length} ${active.length === 1 ? 'vehículo' : 'vehículos'}` : '—'}
+                            </span>
+                        );
+                    }
+                    const others = active.length - 1;
+                    return (
+                        <TruncatedText
+                            value={`${formatDateOnly(next.serviceDate)}${next.pickupTime ? ` ${next.pickupTime}` : ''} · ${next.vehiclePlate ?? '—'}${others > 0 ? ` +${others} ${others === 1 ? 'vehículo' : 'vehículos'}` : ''}`}
+                            width="max-w-55"
+                            className="text-muted-foreground"
+                        />
+                    );
+                },
             },
             {
                 id: 'assignedMember',
@@ -1083,14 +1280,59 @@ function WasteRequestsTable({
         onAssign,
         onChangeStatus,
         onSchedule,
+        navigate,
     ]);
 
     const canBulkAssign = can('wasteRequest', 'assignMember');
 
+    const hideableColumns = columns.filter(
+        (column): column is ColumnDef<WasteRequest> & { header: string } =>
+            typeof column.header === 'string' && column.id !== 'actions',
+    );
+    const columnKey = (column: ColumnDef<WasteRequest>) =>
+        column.id ?? ('accessorKey' in column ? String(column.accessorKey) : '');
+    const hiddenCount = hideableColumns.filter((column) => columnVisibility[columnKey(column)] === false).length;
+
     return (
         <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" variant="outline" size="sm">
+                            <Columns3 />
+                            Columnas{hiddenCount > 0 ? ` (${hiddenCount} ocultas)` : ''}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-56">
+                        <DropdownMenuLabel>Columnas visibles</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {hideableColumns.map((column) => {
+                            const key = columnKey(column);
+                            return (
+                                <DropdownMenuCheckboxItem
+                                    key={key}
+                                    checked={columnVisibility[key] !== false}
+                                    onSelect={(e) => e.preventDefault()}
+                                    onCheckedChange={(checked) =>
+                                        setColumnVisibility((prev) => ({ ...prev, [key]: checked === true }))
+                                    }
+                                >
+                                    {column.header}
+                                </DropdownMenuCheckboxItem>
+                            );
+                        })}
+                        {hiddenCount > 0 && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => setColumnVisibility({})}>
+                                    Mostrar todas
+                                </DropdownMenuItem>
+                            </>
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             {canBulkAssign && (
-                <div className="flex flex-wrap items-center gap-2">
+                <>
                     <Button
                         type="button"
                         variant={selectionMode ? 'secondary' : 'outline'}
@@ -1132,8 +1374,9 @@ function WasteRequestsTable({
                             </Button>
                         </div>
                     )}
-                </div>
+                </>
             )}
+            </div>
             <DataTable
                 columns={columns}
                 data={requests}
@@ -1142,6 +1385,8 @@ function WasteRequestsTable({
                 enableRowSelection={selectionMode}
                 rowSelection={rowSelection}
                 onRowSelectionChange={setRowSelection}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
                 getRowId={(wr) => wr.id}
             />
         </div>
@@ -1157,15 +1402,16 @@ function WasteRequestFlags({
 }) {
     return (
         <div className={className}>
+            <WasteRequestOverdueBadge overdue={wr.overdue} requiresTransport={wr.requiresTransport} />
             <Badge
                 variant="outline"
                 className={
-                    wr.clientId
+                    wr.clientSiesaVerified
                         ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                         : 'border-primary/30 bg-primary/15 text-primary'
                 }
             >
-                {wr.clientId ? 'Existente' : 'Nuevo'}
+                {wr.clientSiesaVerified ? 'Existente' : 'Nuevo'}
             </Badge>
             {wr.carteraHasOverdue === true && <Badge variant="destructive">Cartera</Badge>}
             {wr.carteraOverdueApproved && (
@@ -1185,15 +1431,19 @@ function WasteRequestFlags({
 
 function WasteRequestDetail({
     wasteRequestId,
+    openQuoteOnMount = false,
     onDeleted,
 }: {
     wasteRequestId: string;
+    openQuoteOnMount?: boolean;
     onDeleted: () => void;
 }) {
     const { can, role, memberId } = usePermissions();
     const queryClient = useQueryClient();
     const [showStatusForm, setShowStatusForm] = useState(false);
-    const [showQuoteForm, setShowQuoteForm] = useState(false);
+    const [statusPreset, setStatusPreset] = useState<WasteRequestStatus | undefined>(undefined);
+    const [showQuoteForm, setShowQuoteForm] = useState(openQuoteOnMount);
+    const [quoteReviewing, setQuoteReviewing] = useState(false);
     const [showScheduleForm, setShowScheduleForm] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [carteraDecision, setCarteraDecision] = useState<CarteraDecision['decision'] | null>(
@@ -1213,24 +1463,67 @@ function WasteRequestDetail({
         queryFn: () => apiClient.get<Member[]>('/api/members?role=comercial'),
     });
 
-    const documentsQueryKey = ['waste-request-documents', wasteRequestId];
     const [viewingDocument, setViewingDocument] = useState<WasteRequestDocument | null>(null);
 
     const revalidate = useMutation({
         mutationFn: () =>
             apiClient.patch<WasteRequest>(`/api/waste-requests/${wasteRequestId}/revalidate-client`, {}),
-        onSuccess: async (result) => {
+        onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
             await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequestId] });
-            if (result.clientId === null) {
-                toast.warning('Cliente aún no encontrado en SIESA.');
-            } else {
-                toast.success('Cliente validado, la solicitud avanzó.');
-            }
+            toast.success('Cliente validado, la solicitud avanzó.');
         },
         onError: (error) =>
             toast.error((error as ApiError).message ?? 'No se pudo revalidar el cliente.'),
     });
+
+    const refreshTariffs = useMutation({
+        mutationFn: () =>
+            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequestId}/refresh-tariffs`, {}),
+        onSuccess: async (result) => {
+            queryClient.setQueryData(['waste-request', wasteRequestId], result);
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+        },
+    });
+    const { mutate: refreshTariffsMutate } = refreshTariffs;
+
+    useEffect(() => {
+        if (openQuoteOnMount) refreshTariffsMutate();
+    }, [openQuoteOnMount, refreshTariffsMutate]);
+
+    const refreshCartera = useMutation<WasteRequest, Error, { silent: boolean }>({
+        mutationFn: () =>
+            apiClient.post<WasteRequest>(`/api/waste-requests/${wasteRequestId}/refresh-cartera`, {}),
+        onSuccess: async (result, options) => {
+            queryClient.setQueryData(['waste-request', wasteRequestId], result);
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+            if (!options.silent) {
+                toast[result.carteraCheckFailed ? 'warning' : 'success'](
+                    result.carteraCheckFailed
+                        ? 'No se pudo verificar la cartera en Siesa.'
+                        : 'Cartera verificada.',
+                );
+            }
+        },
+        onError: (error, options) => {
+            if (!options.silent) {
+                toast.error((error as ApiError).message ?? 'No se pudo verificar la cartera.');
+            }
+        },
+    });
+
+    const carteraAutoRefreshedFor = useRef<string | null>(null);
+    const canRefreshCartera =
+        !!wasteRequest &&
+        wasteRequest.clientSiesaVerified &&
+        !CARTERA_FROZEN_STATUSES.includes(wasteRequest.status) &&
+        can('wasteRequest', 'update');
+    const { mutate: refreshCarteraMutate } = refreshCartera;
+    useEffect(() => {
+        if (!canRefreshCartera || carteraAutoRefreshedFor.current === wasteRequestId) return;
+        carteraAutoRefreshedFor.current = wasteRequestId;
+        refreshCarteraMutate({ silent: true });
+    }, [canRefreshCartera, wasteRequestId, refreshCarteraMutate]);
 
     const remove = useMutation({
         mutationFn: () => apiClient.delete<WasteRequest>(`/api/waste-requests/${wasteRequestId}`),
@@ -1245,32 +1538,19 @@ function WasteRequestDetail({
     });
 
     const documentTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.documentType);
-    const wasteTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.wasteType);
     const measurementUnits = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
-    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType);
+    const vehicleTypes = useParametersForType(WASTE_REQUEST_CATALOG_CODES.vehicleType, { includeInactive: true });
+    const axleConfigurations = useAxleConfigurations();
     const pickupFrequencies = useParametersForType(WASTE_REQUEST_CATALOG_CODES.pickupFrequency);
 
-    const nameById = (list: typeof documentTypes.data, id: string | null) =>
+    const nameById = (list: { id: string; name: string }[] | undefined, id: string | null) =>
         id ? (list?.find((p) => p.id === id)?.name ?? id) : '—';
-    const { data: documents } = useQuery({
-        queryKey: documentsQueryKey,
-        queryFn: () =>
-            apiClient.get<WasteRequestDocument[]>(`/api/waste-requests/${wasteRequestId}/documents`),
-    });
-
     const { data: creditClient } = useQuery({
         queryKey: ['client', wasteRequest?.clientId],
         queryFn: () => apiClient.get<Client>(`/api/clients/${wasteRequest!.clientId}`),
-        enabled: !!wasteRequest?.clientId && wasteRequest?.paymentTerms === 'CREDITO',
+        enabled: !!wasteRequest && wasteRequest.paymentTerms === 'CREDITO',
     });
 
-    const { data: vehicles } = useVehicles();
-    const vehicleLabel = (id: string | null) => {
-        if (!id) return '—';
-        const vehicle = vehicles?.find((v) => v.id === id);
-        if (!vehicle) return '—';
-        return vehicle.name ? `${vehicle.plate} — ${vehicle.name}` : vehicle.plate;
-    };
 
     if (!wasteRequest) {
         return (
@@ -1289,21 +1569,16 @@ function WasteRequestDetail({
         wasteRequest.status === 'BLOQUEADA' && wasteRequest.carteraHasOverdue === true;
     const canDecideCartera = isCarteraPending && can('wasteRequest', 'decideCartera');
     const canChangeStatus =
-        can('wasteRequest', 'update') &&
-        !isCarteraPending &&
-        canChangeWasteRequestStatus(wasteRequest.status);
+        can('wasteRequest', 'update') && canChangeWasteRequestStatus(wasteRequest.status);
     const canRevalidateClient =
-        wasteRequest.status === 'BLOQUEADA' &&
-        wasteRequest.clientId === null &&
-        can('wasteRequest', 'validateClient');
-    const canUploadQuote =
-        wasteRequest.status === 'PENDIENTE_COTIZACION' && can('wasteRequest', 'manageDocuments');
+        wasteRequest.status === 'PENDIENTE_CREACION_SIESA' && can('wasteRequest', 'validateClient');
+    const isClientRejected = wasteRequest.status === 'RECHAZADA_CLIENTE';
     const canGenerateQuote =
         wasteRequest.status === 'PENDIENTE_COTIZACION' &&
-        can('wasteRequest', 'update') &&
-        !!documents?.some((d) => d.documentKind === 'COTIZACION');
+        can('wasteRequest', 'update');
     const canConfirmScheduling =
-        wasteRequest.status === 'PROGRAMADA' &&
+        isWasteRequestInProgress(wasteRequest.status) &&
+        wasteRequest.requiresTransport &&
         wasteRequest.pendienteDeProgramacion &&
         can('wasteRequest', 'update');
     const canEditWasteRequest =
@@ -1327,6 +1602,8 @@ function WasteRequestDetail({
                         <WasteRequestStatusBadge
                             status={wasteRequest.status}
                             pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                            clientSiesaVerified={wasteRequest.clientSiesaVerified}
+                            carteraCheckFailed={wasteRequest.carteraCheckFailed}
                         />
                         <WasteRequestFlags
                             wasteRequest={wasteRequest}
@@ -1360,12 +1637,25 @@ function WasteRequestDetail({
                                     </DropdownMenuItem>
                                 )}
                                 {canGenerateQuote && (
-                                    <DropdownMenuItem onSelect={() => setShowQuoteForm(true)}>
+                                    <DropdownMenuItem
+                                        onSelect={() => {
+                                            setShowQuoteForm(true);
+                                            if (wasteRequest.items.some((item) => !item.tarifaResiduoId)) {
+                                                refreshTariffs.mutate();
+                                            }
+                                        }}
+                                    >
+                                        <DollarSign />
                                         Generar cotización
                                     </DropdownMenuItem>
                                 )}
                                 {canChangeStatus && (
-                                    <DropdownMenuItem onSelect={() => setShowStatusForm(true)}>
+                                    <DropdownMenuItem
+                                        onSelect={() => {
+                                            setStatusPreset(undefined);
+                                            setShowStatusForm(true);
+                                        }}
+                                    >
                                         <Settings2 />
                                         Cambiar estado
                                     </DropdownMenuItem>
@@ -1439,23 +1729,36 @@ function WasteRequestDetail({
             <ResponsiveDialog open={showStatusForm} onOpenChange={setShowStatusForm}>
                 <ResponsiveDialogContent>
                     <WasteRequestStatusForm
+                        key={statusPreset ?? 'manual'}
                         wasteRequest={wasteRequest}
+                        initialStatus={statusPreset}
                         onDone={() => setShowStatusForm(false)}
                     />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
-            <ResponsiveDialog open={showQuoteForm} onOpenChange={setShowQuoteForm}>
-                <ResponsiveDialogContent>
+            <ResponsiveDialog
+                open={showQuoteForm && canGenerateQuote && !refreshTariffs.isPending}
+                onOpenChange={(open) => {
+                    setShowQuoteForm(open);
+                    if (!open) setQuoteReviewing(false);
+                }}
+            >
+                <ResponsiveDialogContent size={quoteReviewing ? 'viewer' : 'wide'} fixedChrome>
                     <WasteRequestQuoteForm
+                        key={wasteRequest.items.map((item) => item.tarifaResiduoId ?? '').join('|')}
                         wasteRequest={wasteRequest}
-                        onDone={() => setShowQuoteForm(false)}
+                        onReviewChange={setQuoteReviewing}
+                        onDone={() => {
+                            setShowQuoteForm(false);
+                            setQuoteReviewing(false);
+                        }}
                     />
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
             <ResponsiveDialog open={showScheduleForm} onOpenChange={setShowScheduleForm}>
-                <ResponsiveDialogContent>
+                <ResponsiveDialogContent fixedChrome>
                     <WasteRequestScheduleForm
                         wasteRequest={wasteRequest}
                         onDone={() => setShowScheduleForm(false)}
@@ -1501,6 +1804,41 @@ function WasteRequestDetail({
                 }
             />
 
+            {isClientRejected && (
+                <Alert>
+                    <AlertTriangle />
+                    <AlertDescription className="flex flex-col gap-3">
+                        <span>
+                            El cliente rechazó la cotización
+                            {wasteRequest.statusReason ? `: ${wasteRequest.statusReason}` : '.'}
+                        </span>
+                        {canChangeStatus && (
+                            <span className="flex flex-wrap gap-2">
+                                <Button
+                                    size="sm"
+                                    onClick={() => {
+                                        setStatusPreset('PENDIENTE_COTIZACION');
+                                        setShowStatusForm(true);
+                                    }}
+                                >
+                                    Renegociar
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        setStatusPreset('RECHAZADA');
+                                        setShowStatusForm(true);
+                                    }}
+                                >
+                                    Cerrar como rechazada
+                                </Button>
+                            </span>
+                        )}
+                    </AlertDescription>
+                </Alert>
+            )}
+
             {editMode && canEditWasteRequest ? (
                 <div className="min-w-0">
                     <WasteRequestEditForm
@@ -1513,11 +1851,14 @@ function WasteRequestDetail({
                 </div>
             ) : (
                 (() => {
-                    const showLogistics = wasteRequest.requiresTransport || !!wasteRequest.scheduledVehicleId;
-                    const showHistorial =
-                        !!wasteRequest.observations ||
+                    const showLogistics = wasteRequest.requiresTransport || wasteRequest.services.length > 0;
+                    const showCartera =
                         wasteRequest.carteraHasOverdue !== null ||
-                        !!wasteRequest.statusReason;
+                        wasteRequest.carteraCheckFailed === true ||
+                        !!wasteRequest.carteraCheckedAt;
+                    const carteraFailed = wasteRequest.carteraCheckFailed === true;
+                    const showHistorial =
+                        !!wasteRequest.observations || showCartera || !!wasteRequest.statusReason;
 
                     const detailTabs: { id: string; label: string; icon: LucideIcon; content: ReactNode }[] = [
                         {
@@ -1526,7 +1867,7 @@ function WasteRequestDetail({
                             icon: User,
                             content: (
                                 <DetailSection title="Solicitante" icon={User}>
-                                    <DetailRow label="Tipo de cliente" value={wasteRequest.clientId ? 'Existente' : 'Nuevo'} />
+                                    <DetailRow label="Tipo de cliente" value={wasteRequest.clientSiesaVerified ? 'Existente' : 'Nuevo'} />
                                     <div className="flex items-center justify-between gap-4 text-sm">
                                         <div className="flex items-center gap-2">
                                             <span className="text-muted-foreground">Responsable</span>
@@ -1579,22 +1920,31 @@ function WasteRequestDetail({
                                                 >
                                                     <div className="flex items-center justify-between gap-2">
                                                         <span className="text-sm font-medium text-foreground">
-                                                            {nameById(wasteTypes.data, item.wasteTypeId)}
+                                                            {item.wasteType?.name ?? item.wasteTypeId}
                                                         </span>
-                                                        {item.tariffValue !== null && (
+                                                        {item.lineValue !== null && (
                                                             <span className="text-sm font-semibold text-foreground">
-                                                                {currencyFormatter.format(item.tariffValue)}
+                                                                {currencyFormatter.format(item.lineValue)}
                                                             </span>
                                                         )}
                                                     </div>
                                                     <span className="text-xs text-muted-foreground">
                                                         {item.approximateQuantity} {nameById(measurementUnits.data, item.measurementUnitId)}
+                                                        {item.tariffValue !== null &&
+                                                            ` · ${currencyFormatter.format(item.tariffValue)} por unidad`}
+                                                        {item.listTariffValue !== null &&
+                                                            item.tariffValue !== null &&
+                                                            item.listTariffValue !== item.tariffValue &&
+                                                            ` · negociado (lista ${currencyFormatter.format(item.listTariffValue)})`}
                                                     </span>
                                                 </div>
                                             ))}
                                         </div>
                                         {wasteRequest.vehicleTypeId && (
                                             <DetailRow label="Tipo de vehículo" value={nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)} />
+                                        )}
+                                        {wasteRequest.axleConfigurationId && (
+                                            <DetailRow label="Configuración de ejes" value={axleConfigurations.data?.items.find((c) => c.id === wasteRequest.axleConfigurationId)?.designacion ?? '—'} />
                                         )}
                                     </DetailSection>
 
@@ -1603,11 +1953,50 @@ function WasteRequestDetail({
                                             {wasteRequest.tripsCount !== null && (
                                                 <DetailRow label="Viajes" value={String(wasteRequest.tripsCount)} />
                                             )}
+                                            {wasteRequest.items.some((item) => item.lineValue !== null) && (
+                                                <DetailRow
+                                                    label="Disposición"
+                                                    value={currencyFormatter.format(
+                                                        wasteRequest.items.reduce((sum, item) => sum + (item.lineValue ?? 0), 0),
+                                                    )}
+                                                />
+                                            )}
+                                            {wasteRequest.transportValue !== null && (
+                                                <DetailRow
+                                                    label={
+                                                        wasteRequest.vehicleTariffValue !== null && wasteRequest.tripsCount !== null
+                                                            ? `Transporte (${wasteRequest.tripsCount} × ${currencyFormatter.format(wasteRequest.vehicleTariffValue)}${
+                                                                  wasteRequest.listVehicleTariffValue !== null &&
+                                                                  wasteRequest.listVehicleTariffValue !== wasteRequest.vehicleTariffValue
+                                                                      ? `, negociado; lista ${currencyFormatter.format(wasteRequest.listVehicleTariffValue)}`
+                                                                      : ''
+                                                              })`
+                                                            : 'Transporte'
+                                                    }
+                                                    value={currencyFormatter.format(wasteRequest.transportValue)}
+                                                />
+                                            )}
                                             {wasteRequest.tariffValue !== null && (
                                                 <DetailRow label="Valor total" value={currencyFormatter.format(wasteRequest.tariffValue)} />
                                             )}
+                                            {wasteRequest.quotedValue !== null &&
+                                                wasteRequest.tariffValue !== null &&
+                                                wasteRequest.quotedValue !== wasteRequest.tariffValue && (
+                                                    <DetailRow
+                                                        label="Ajuste comercial"
+                                                        value={currencyFormatter.format(
+                                                            Math.round((wasteRequest.quotedValue - wasteRequest.tariffValue) * 100) / 100,
+                                                        )}
+                                                    />
+                                                )}
                                             {wasteRequest.quotedValue !== null && (
                                                 <DetailRow label="Valor cotizado" value={currencyFormatter.format(wasteRequest.quotedValue)} />
+                                            )}
+                                            {wasteRequest.quoteVatValue != null && (
+                                                <>
+                                                    <DetailRow label={wasteRequest.quoteVatRate != null ? `IVA (${formatVatRate(wasteRequest.quoteVatRate)}%)` : 'IVA'} value={currencyFormatter.format(wasteRequest.quoteVatValue)} />
+                                                    <DetailRow label="Total con IVA" value={currencyFormatter.format(quoteTotalWithVat(wasteRequest) ?? 0)} />
+                                                </>
                                             )}
                                             {wasteRequest.quoteObservations && (
                                                 <DetailRow label="Observaciones de cotización" value={wasteRequest.quoteObservations} />
@@ -1650,32 +2039,51 @@ function WasteRequestDetail({
                                                   </DetailSection>
                                               )}
 
-                                              {wasteRequest.scheduledVehicleId && (
-                                                  <DetailSection title="Programación" icon={CalendarClock}>
-                                                      <DetailRow label="Vehículo" value={vehicleLabel(wasteRequest.scheduledVehicleId)} />
-                                                      <DetailRow label="Conductor" value={wasteRequest.scheduledDriverName ?? '—'} />
-                                                      <DetailRow
-                                                          label="Fecha de recolección"
-                                                          value={
-                                                              wasteRequest.scheduledPickupDate
-                                                                  ? formatDateOnly(wasteRequest.scheduledPickupDate)
-                                                                  : '—'
-                                                          }
-                                                      />
-                                                      <DetailRow
-                                                          label="Hora de recolección"
-                                                          value={
-                                                              wasteRequest.scheduledPickupTime
-                                                                  ? `${wasteRequest.scheduledPickupTime}${
-                                                                        wasteRequest.scheduledDurationMinutes
-                                                                            ? ` (${wasteRequest.scheduledDurationMinutes} min)`
-                                                                            : ''
-                                                                    }`
-                                                                  : '—'
-                                                          }
-                                                      />
-                                                  </DetailSection>
+                                              {!wasteRequest.requiresTransport &&
+                                                  (wasteRequest.deliveryVehicles?.length ?? 0) > 0 && (
+                                                      <DetailSection title="Entrega en planta" icon={CalendarClock}>
+                                                          <DetailRow
+                                                              label="Vehículos"
+                                                              value={(wasteRequest.deliveryVehicles ?? [])
+                                                                  .map(
+                                                                      (vehicle) =>
+                                                                          `${vehicle.plate}${vehicle.isPrincipal ? ' (principal)' : ''}`,
+                                                                  )
+                                                                  .join(', ')}
+                                                          />
+                                                          {wasteRequest.deliveryProposal?.status === 'PENDIENTE' ? (
+                                                              <DetailRow
+                                                                  label="Programación"
+                                                                  value={`Esperando aprobación (${wasteRequest.deliveryProposal.folio})`}
+                                                              />
+                                                          ) : (
+                                                              <DetailRow
+                                                                  label="Primera entrega"
+                                                                  value={
+                                                                      wasteRequest.deliveryDate
+                                                                          ? formatDateOnly(wasteRequest.deliveryDate)
+                                                                          : '—'
+                                                                  }
+                                                              />
+                                                          )}
+                                                      </DetailSection>
+                                                  )}
+
+                                              {!wasteRequest.requiresTransport && (
+                                                  <WasteRequestDeliveryProposalsSection
+                                                      proposals={wasteRequest.deliveryProposals}
+                                                  />
                                               )}
+
+                                              <WasteRequestProgressSection
+                                                  wasteRequest={wasteRequest}
+                                                  canClose={can('wasteRequest', 'update')}
+                                              />
+
+                                              <WasteRequestVehiclesSection
+                                                  wasteRequest={wasteRequest}
+                                                  canManage={can('wasteRequest', 'update')}
+                                              />
                                           </>
                                       ),
                                   },
@@ -1688,9 +2096,8 @@ function WasteRequestDetail({
                             content: (
                                 <WasteRequestDocumentsPanel
                                     wasteRequestId={wasteRequest.id}
-                                    clientId={wasteRequest.clientId}
+                                    clientSiesaVerified={wasteRequest.clientSiesaVerified}
                                     canManage={can('wasteRequest', 'manageDocuments')}
-                                    canUploadQuote={canUploadQuote}
                                     onView={setViewingDocument}
                                 />
                             ),
@@ -1727,13 +2134,11 @@ function WasteRequestDetail({
                                                 <DetailRow
                                                     label="Estudio de crédito del cliente"
                                                     value={
-                                                        !wasteRequest.clientId
-                                                            ? 'Cliente sin validar en SIESA'
-                                                            : creditClient?.creditStudyStatus
-                                                              ? CLIENT_CREDIT_STUDY_STATUS_LABEL[
-                                                                    creditClient.creditStudyStatus
-                                                                ]
-                                                              : 'Sin estudio registrado'
+                                                        creditClient?.creditStudyStatus
+                                                            ? CLIENT_CREDIT_STUDY_STATUS_LABEL[
+                                                                  creditClient.creditStudyStatus
+                                                              ]
+                                                            : 'Sin estudio registrado'
                                                     }
                                                 />
                                             </div>
@@ -1786,11 +2191,61 @@ function WasteRequestDetail({
                                                   </DetailSection>
                                               )}
 
-                                              {wasteRequest.carteraHasOverdue !== null && (
+                                              {showCartera && (
                                                   <DetailSection title="Cartera" icon={AlertTriangle}>
-                                                      <DetailRow label="Cartera vencida" value={wasteRequest.carteraHasOverdue ? 'Sí' : 'No'} />
+                                                      <div className="flex items-center justify-between gap-4 text-sm">
+                                                          <span className="text-muted-foreground">Estado de cartera</span>
+                                                          {carteraFailed ? (
+                                                              <Badge variant="secondary">No se pudo verificar</Badge>
+                                                          ) : wasteRequest.carteraHasOverdue ? (
+                                                              <Badge variant="destructive">Vencida</Badge>
+                                                          ) : (
+                                                              <Badge variant="outline">Al día</Badge>
+                                                          )}
+                                                      </div>
+                                                      {carteraFailed && wasteRequest.carteraHasOverdue !== null && (
+                                                          <DetailRow
+                                                              label="Último dato válido"
+                                                              value={wasteRequest.carteraHasOverdue ? 'Vencida' : 'Al día'}
+                                                          />
+                                                      )}
+                                                      <DetailRow
+                                                          label="Última verificación"
+                                                          value={
+                                                              wasteRequest.carteraCheckedAt
+                                                                  ? carteraDateTimeFormatter.format(
+                                                                        new Date(wasteRequest.carteraCheckedAt),
+                                                                    )
+                                                                  : 'Sin verificar'
+                                                          }
+                                                      />
                                                       {wasteRequest.carteraOverdueApproved && (
                                                           <DetailRow label="Aprobada pese a cartera" value="Sí" />
+                                                      )}
+                                                      {!carteraFailed &&
+                                                          wasteRequest.carteraHasOverdue === true &&
+                                                          wasteRequest.status !== 'BLOQUEADA' && (
+                                                              <Alert variant="destructive">
+                                                                  <AlertTriangle />
+                                                                  <AlertDescription>
+                                                                      El cliente tiene cartera vencida en Siesa. El estado de la
+                                                                      solicitud no cambió.
+                                                                  </AlertDescription>
+                                                              </Alert>
+                                                          )}
+                                                      {canRefreshCartera && (
+                                                          <Button
+                                                              size="sm"
+                                                              variant="outline"
+                                                              className="mt-1 self-start"
+                                                              disabled={refreshCartera.isPending}
+                                                              onClick={() => refreshCartera.mutate({ silent: false })}
+                                                          >
+                                                              <RefreshCw
+                                                                  className={refreshCartera.isPending ? 'animate-spin' : undefined}
+                                                              />
+                                                              {refreshCartera.isPending ? 'Verificando…' : 'Verificar ahora'}
+                                                          </Button>
                                                       )}
                                                   </DetailSection>
                                               )}

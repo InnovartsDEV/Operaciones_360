@@ -18,6 +18,8 @@
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
+    --color-topbar: var(--topbar);
+    --color-topbar-border: var(--topbar-border);
     --color-cream: var(--cream);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
@@ -79,14 +81,17 @@
     --chart-4: oklch(0.442 0.017 285.786);
     --chart-5: oklch(0.274 0.006 286.033);
     --radius: 0.625rem;
-    --sidebar: oklch(0.967 0.001 286.375);
+    --sidebar: color-mix(in oklab, var(--primary) 15%, oklch(0.985 0 0));
     --sidebar-foreground: oklch(0.21 0.006 285.885);
     --sidebar-primary: oklch(0.379 0.115 145.14);
     --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.92 0.004 286.32);
-    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-    --sidebar-border: oklch(0.92 0.004 286.32);
+    --sidebar-accent: var(--primary);
+    --sidebar-accent-foreground: var(--primary-foreground);
+    --sidebar-border: color-mix(in oklab, var(--primary) 25%, oklch(0.92 0.004 286.32));
+    --topbar: color-mix(in oklab, var(--primary) 10%, oklch(0.995 0 0));
+    --topbar-border: color-mix(in oklab, var(--primary) 25%, oklch(0.92 0.004 286.32));
     --sidebar-ring: oklch(0.379 0.115 145.14);
+    --table-header-bg: var(--background);
 }
 
 .dark {
@@ -115,13 +120,15 @@
     --chart-3: oklch(0.705 0.015 286.067);
     --chart-4: oklch(0.552 0.016 285.938);
     --chart-5: oklch(0.442 0.017 285.786);
-    --sidebar: oklch(0.21 0.006 285.885);
+    --sidebar: color-mix(in oklab, var(--primary) 15%, oklch(0.21 0.006 285.885));
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.66 0.199 145.833);
     --sidebar-primary-foreground: oklch(0.141 0.005 285.823);
-    --sidebar-accent: oklch(0.274 0.006 286.033);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.274 0.006 286.033);
+    --sidebar-accent: var(--primary);
+    --sidebar-accent-foreground: var(--primary-foreground);
+    --sidebar-border: color-mix(in oklab, var(--primary) 20%, oklch(0.274 0.006 286.033));
+    --topbar: color-mix(in oklab, var(--primary) 10%, oklch(0.141 0.005 285.823));
+    --topbar-border: color-mix(in oklab, var(--primary) 25%, oklch(0.274 0.006 286.033));
     --sidebar-ring: oklch(0.66 0.199 145.833);
 }
 
@@ -192,4 +199,76 @@
 
 .auth-form [data-slot="input"] {
     background-color: var(--card);
+}
+
+@keyframes truck-sway {
+    0%,
+    100% {
+        transform: translate3d(-4px, 0, 0);
+    }
+    50% {
+        transform: translate3d(4px, 0, 0);
+    }
+}
+
+@keyframes truck-rumble {
+    0%,
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, -1px, 0);
+    }
+}
+
+@keyframes truck-dust {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 0, 0) scale(0.4);
+    }
+    30% {
+        opacity: 0.5;
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(var(--dust-x), var(--dust-y), 0) scale(1.6);
+    }
+}
+
+@keyframes truck-ground {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+    to {
+        transform: translate3d(-8px, 0, 0);
+    }
+}
+
+@keyframes heartbeat-ring {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.025);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .heartbeat-ring {
+        animation: heartbeat-ring 1.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+        will-change: transform;
+    }
+    .truck-sway {
+        animation: truck-sway 2.8s ease-in-out infinite;
+    }
+    .truck-rumble {
+        animation: truck-rumble 1.4s ease-in-out infinite;
+    }
+    .truck-dust {
+        animation: truck-dust 1.1s ease-out infinite;
+    }
+    .truck-ground {
+        animation: truck-ground 0.4s linear infinite;
+    }
 }

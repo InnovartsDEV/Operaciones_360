@@ -1,4 +1,3 @@
-import { randomBytes } from 'crypto';
 import { unlink } from 'fs/promises';
 import {
   BadRequestException,
@@ -7,10 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  normalizeDocumentNumber,
-  type WasteRequestDraftCreated,
-} from '@repo/shared';
+import type { WasteRequestDraftCreated } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { FileStorageService } from '../../../../common/storage/file-storage.service';
 import {
@@ -31,25 +27,18 @@ export class WasteRequestDraftsService {
 
   async create(
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
-    documentNumber: string,
+    channel: 'PORTAL' | 'INTERNAL',
+    clientId: string,
+    userId: string,
   ): Promise<WasteRequestDraftCreated> {
     await this.sweepExpired();
 
-    const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + DRAFT_TTL_MS);
     const draft = await this.prisma.wasteRequestDraft.create({
-      data: {
-        organizationId,
-        channel,
-        documentNumber: normalizeDocumentNumber(documentNumber),
-        token,
-        expiresAt,
-      },
+      data: { organizationId, channel, clientId, userId, expiresAt },
     });
     return {
       id: draft.id,
-      token: draft.token,
       expiresAt: draft.expiresAt.toISOString(),
     };
   }
@@ -57,13 +46,17 @@ export class WasteRequestDraftsService {
   async requireUsable(
     draftId: string,
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
-    token?: string | null,
+    channel: 'PORTAL' | 'INTERNAL',
+    userId: string,
   ) {
     const draft = await this.prisma.wasteRequestDraft.findUnique({
       where: { id: draftId },
     });
-    if (!draft || draft.organizationId !== organizationId) {
+    if (
+      !draft ||
+      draft.organizationId !== organizationId ||
+      draft.userId !== userId
+    ) {
       throw new NotFoundException('Borrador no encontrado.');
     }
     if (draft.channel !== channel) {
@@ -75,23 +68,16 @@ export class WasteRequestDraftsService {
     if (draft.expiresAt.getTime() < Date.now()) {
       throw new BadRequestException('El borrador ha expirado.');
     }
-    if (channel === 'PUBLIC') {
-      if (!token || token !== draft.token) {
-        throw new ForbiddenException('Token de borrador inválido.');
-      }
-    } else if (token && token !== draft.token) {
-      throw new ForbiddenException('Token de borrador inválido.');
-    }
     return draft;
   }
 
   async listDocuments(
     draftId: string,
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
-    token?: string | null,
+    channel: 'PORTAL' | 'INTERNAL',
+    userId: string,
   ) {
-    await this.requireUsable(draftId, organizationId, channel, token);
+    await this.requireUsable(draftId, organizationId, channel, userId);
     return this.documentRepository.findByDraft(draftId);
   }
 
@@ -99,10 +85,10 @@ export class WasteRequestDraftsService {
     draftId: string,
     documentId: string,
     organizationId: string,
-    channel: 'PUBLIC' | 'INTERNAL',
-    token?: string | null,
+    channel: 'PORTAL' | 'INTERNAL',
+    userId: string,
   ) {
-    await this.requireUsable(draftId, organizationId, channel, token);
+    await this.requireUsable(draftId, organizationId, channel, userId);
     const document = await this.documentRepository.findById(documentId);
     if (!document || document.draftId !== draftId) {
       throw new NotFoundException('Document not found');
@@ -128,7 +114,14 @@ export class WasteRequestDraftsService {
           () => undefined,
         );
       }
-      await this.prisma.wasteRequestDraft.delete({ where: { id: draft.id } });
+      await this.prisma
+        .$transaction([
+          this.prisma.wasteRequestDocument.deleteMany({
+            where: { draftId: draft.id },
+          }),
+          this.prisma.wasteRequestDraft.delete({ where: { id: draft.id } }),
+        ])
+        .catch(() => undefined);
     }
   }
 }

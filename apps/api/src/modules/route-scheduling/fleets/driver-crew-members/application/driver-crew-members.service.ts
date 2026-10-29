@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -16,6 +17,7 @@ import {
   DRIVER_REPOSITORY,
   type DriverRepositoryPort,
 } from '../../drivers/domain/ports/driver.repository.port';
+import { isUniqueViolation } from '../../../domain/unique-violation';
 
 @Injectable()
 export class DriverCrewMembersService {
@@ -30,7 +32,39 @@ export class DriverCrewMembersService {
     if (dto.driverId) {
       await this.assertDriverOwned(organizationId, dto.driverId);
     }
-    return this.driverCrewMemberRepository.create(organizationId, dto);
+    const documentNumber = dto.documentNumber.trim();
+    await this.assertUniqueDocument(organizationId, documentNumber);
+    try {
+      return await this.driverCrewMemberRepository.create(organizationId, {
+        ...dto,
+        documentNumber,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw this.duplicateDocumentError(documentNumber);
+      }
+      throw error;
+    }
+  }
+
+  private duplicateDocumentError(documentNumber: string) {
+    return new ConflictException(
+      `Ya existe un auxiliar con el documento ${documentNumber}.`,
+    );
+  }
+
+  private async assertUniqueDocument(
+    organizationId: string,
+    documentNumber: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.driverCrewMemberRepository.findByDocument(
+      organizationId,
+      documentNumber,
+    );
+    if (existing && existing.id !== excludeId) {
+      throw this.duplicateDocumentError(documentNumber);
+    }
   }
 
   findAll(organizationId: string) {
@@ -56,11 +90,28 @@ export class DriverCrewMembersService {
     organizationId: string,
     dto: UpdateDriverCrewMember,
   ) {
-    await this.findOwned(id, organizationId);
+    const current = await this.findOwned(id, organizationId);
     if (dto.driverId) {
       await this.assertDriverOwned(organizationId, dto.driverId);
     }
-    return this.driverCrewMemberRepository.update(id, dto);
+    const documentNumber = dto.documentNumber?.trim();
+    if (
+      documentNumber !== undefined &&
+      documentNumber !== current.documentNumber
+    ) {
+      await this.assertUniqueDocument(organizationId, documentNumber, id);
+    }
+    try {
+      return await this.driverCrewMemberRepository.update(id, {
+        ...dto,
+        ...(documentNumber !== undefined ? { documentNumber } : {}),
+      });
+    } catch (error) {
+      if (isUniqueViolation(error) && documentNumber !== undefined) {
+        throw this.duplicateDocumentError(documentNumber);
+      }
+      throw error;
+    }
   }
 
   async remove(id: string, organizationId: string) {

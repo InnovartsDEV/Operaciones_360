@@ -23,7 +23,6 @@ export class VehicleAvailabilityController {
       date: query.date,
       estimatedNewLoad: query.estimatedLoad,
       pickupTime: query.pickupTime,
-      durationMinutes: query.durationMinutes,
     });
   }
 }

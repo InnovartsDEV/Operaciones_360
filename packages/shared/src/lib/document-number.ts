@@ -25,11 +25,6 @@ type DocumentNumberRule = {
 };
 
 export const DOCUMENT_NUMBER_RULES: Record<string, DocumentNumberRule> = {
-    NIT: {
-        test: isValidNit,
-        message:
-            'El NIT debe tener entre 8 y 10 dígitos, con dígito de verificación opcional (900.123.456-8).',
-    },
     CC: {
         test: isValidCedula,
         message: 'La cédula de ciudadanía debe tener entre 6 y 10 dígitos.',
@@ -61,8 +56,18 @@ export function documentNumberError(
 export const CLIENT_DOCUMENT_INVALID_MESSAGE =
     'Ingresa un NIT válido (900.123.456-8) o una cédula de 6 a 10 dígitos.';
 
+export const NIT_INVALID_MESSAGE = 'Ingresa un NIT válido (900.123.456-8).';
+
 export function isValidClientDocument(raw: string): boolean {
     const value = raw.trim();
     if (!value) return false;
     return isValidNit(value) || isValidCedula(value);
+}
+
+export function normalizeTypedDocumentNumber(
+    typeDocument: string | null | undefined,
+    numberDocument: string,
+): string {
+    const trimmed = numberDocument.trim();
+    return typeDocument === 'PASAPORTE' ? trimmed.toUpperCase() : trimmed;
 }

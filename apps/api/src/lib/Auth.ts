@@ -8,19 +8,48 @@ import type { MailPort } from '../modules/mail/domain/ports/mail.port';
 import {
   ac,
   adminRole,
+  basculaRole,
   comercialRole,
   memberRole,
   globalAc,
   superadminRole,
   clientRole,
+  driverRole,
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
-import { MAX_SESSION_MINUTES } from '@repo/shared';
+import { ensureStandardMeasurementUnits } from './measurement-units';
+import {
+  MAX_SESSION_MINUTES,
+  NIT_INVALID_MESSAGE,
+  isValidNit,
+  normalizeDocumentNumber,
+} from '@repo/shared';
 import {
   getEffectiveRoles,
   isBuiltInRoleName,
   type BuiltInRoleName,
 } from './role-permissions';
+
+async function resolveOrganizationNit(
+  prisma: PrismaClient,
+  raw: unknown,
+  organizationId?: string,
+): Promise<string> {
+  if (typeof raw !== 'string' || !isValidNit(raw)) {
+    throw new APIError('BAD_REQUEST', { message: NIT_INVALID_MESSAGE });
+  }
+  const nit = normalizeDocumentNumber(raw);
+  const existing = await prisma.organization.findUnique({
+    where: { nit },
+    select: { id: true },
+  });
+  if (existing && existing.id !== organizationId) {
+    throw new APIError('BAD_REQUEST', {
+      message: 'Ya existe una organización con ese NIT.',
+    });
+  }
+  return nit;
+}
 
 async function autoAcceptInvitations(
   prisma: PrismaClient,
@@ -116,6 +145,12 @@ export function createAuth(
       provider: 'postgresql',
     }),
 
+    advanced: {
+      database: {
+        generateId: false,
+      },
+    },
+
     session: {
       expiresIn: MAX_SESSION_MINUTES * 60,
       updateAge: 60 * 60,
@@ -194,6 +229,17 @@ export function createAuth(
                 'Cuenta bloqueada temporalmente por demasiados intentos fallidos.',
             });
           }
+          if (
+            user &&
+            !user.emailVerified &&
+            (user.role ?? '').split(',').includes('client')
+          ) {
+            throw new APIError('FORBIDDEN', {
+              code: 'EMAIL_NOT_VERIFIED',
+              message:
+                'Debes verificar tu correo electrónico antes de ingresar. Revisa tu bandeja de entrada.',
+            });
+          }
           return;
         }
 
@@ -267,13 +313,47 @@ export function createAuth(
         defaultRole: 'user',
         adminRoles: ['superadmin'],
         ac: globalAc,
-        roles: { superadmin: superadminRole, client: clientRole },
+        roles: {
+          superadmin: superadminRole,
+          client: clientRole,
+          driver: driverRole,
+        },
       }),
       organization({
         ac,
-        roles: { admin: adminRole, member: memberRole, comercial: comercialRole },
+        roles: {
+          admin: adminRole,
+          member: memberRole,
+          comercial: comercialRole,
+          bascula: basculaRole,
+        },
         creatorRole: 'admin',
         dynamicAccessControl: { enabled: true },
+        schema: {
+          organization: {
+            additionalFields: {
+              nit: { type: 'string', required: true, input: true },
+            },
+          },
+        },
+        organizationHooks: {
+          beforeCreateOrganization: async ({ organization: org }) => {
+            const nit = await resolveOrganizationNit(prisma, org.nit);
+            return { data: { ...org, nit } };
+          },
+          afterCreateOrganization: async ({ organization: org }) => {
+            await ensureStandardMeasurementUnits(prisma, org.id);
+          },
+          beforeUpdateOrganization: async ({ organization: org, member }) => {
+            if (org.nit === undefined) return;
+            const nit = await resolveOrganizationNit(
+              prisma,
+              org.nit,
+              member.organizationId,
+            );
+            return { data: { ...org, nit } };
+          },
+        },
         requireEmailVerificationOnInvitation: false,
         allowUserToCreateOrganization: (user) => {
           const role = (user as { role?: string | null }).role ?? '';

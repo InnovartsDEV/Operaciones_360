@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TruncatedText } from '@/components/truncated-text';
+import { RowActions } from '@/components/row-actions';
 import { schedulingKeys } from '../api/query-keys';
 import { useDriverCrewMembers, useDrivers } from '../api/hooks';
 import { mergeCrew } from '../lib/crew';
@@ -42,11 +43,6 @@ export function CrewEditor({
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.driverCrewMembers() });
         },
-        onError: (error) => {
-            toast.warning(
-                (error as ApiError).message ?? 'No se pudo registrar el tripulante en el catálogo de conductores.',
-            );
-        },
     });
 
     function removeMember(index: number) {
@@ -65,7 +61,15 @@ export function CrewEditor({
 
         const alreadyInCatalog = (catalog ?? []).some((m) => m.documentNumber === documentNumber);
         if (!alreadyInCatalog) {
-            await createCatalogMember.mutateAsync({ name, documentNumber, role, email, driverId: null }).catch(() => {});
+            try {
+                await createCatalogMember.mutateAsync({ name, documentNumber, role, email, driverId: null });
+            } catch (error) {
+                if (!(error instanceof ApiError && error.statusCode === 409)) {
+                    toast.error(
+                        (error as ApiError).message ?? 'No se pudo registrar el tripulante en el catálogo de conductores.',
+                    );
+                }
+            }
         }
     }
 
@@ -90,11 +94,11 @@ export function CrewEditor({
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead>Acciones</TableHead>
                             <TableHead>Nombre</TableHead>
                             <TableHead>Cédula</TableHead>
                             <TableHead>Rol</TableHead>
                             <TableHead>Correo</TableHead>
-                            <TableHead className="text-right">Acciones</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -107,6 +111,19 @@ export function CrewEditor({
                         ) : (
                             crew.map((member, index) => (
                                 <TableRow key={index}>
+                                    <TableCell>
+                                        <RowActions
+                                            label="Acciones del tripulante"
+                                            items={[
+                                                {
+                                                    label: 'Quitar de la tripulación',
+                                                    icon: X,
+                                                    destructive: true,
+                                                    onSelect: () => removeMember(index),
+                                                },
+                                            ]}
+                                        />
+                                    </TableCell>
                                     <TableCell>{member.name}</TableCell>
                                     <TableCell>
                                         <TruncatedText
@@ -120,18 +137,6 @@ export function CrewEditor({
                                         {member.email ?? (
                                             <span className="text-muted-foreground">Sin correo</span>
                                         )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            className="text-destructive hover:text-destructive"
-                                            onClick={() => removeMember(index)}
-                                        >
-                                            <X />
-                                            <span className="sr-only">Quitar de la tripulación</span>
-                                        </Button>
                                     </TableCell>
                                 </TableRow>
                             ))

@@ -1,15 +1,37 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type {
-  AssignmentNotificationSummary,
-  CreateFixedRoute,
-  UpdateFixedRoute,
+import {
+  FIXED_ROUTE_WASTE_TYPE_INVALID_MESSAGE,
+  fixedRouteStopHasHistoryMessage,
+  SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+  SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+  ordinaryWasteBlockedMessage,
+  type AssignmentNotificationSummary,
+  type CreateFixedRoute,
+  type FixedRouteWasteTypeOptions,
+  type UpdateFixedRoute,
 } from '@repo/shared';
+import {
+  CLIENT_WASTE_TYPES_PORT,
+  type ClientWasteTypesPort,
+} from '../../domain/ports/client-waste-types.port';
+import {
+  assertDriverFleetAllowed,
+  assertVehicleFleetAllowed,
+} from '../../domain/fleet-owner';
+import { findWasteEligibilityError } from '../../domain/waste-eligibility';
+import { bogotaTodayDate } from '../../../../common/date/bogota-date';
+import {
+  CLIENT_CONTRACT_COVERAGE_PORT,
+  type ClientContractCoveragePort,
+} from '../../domain/ports/client-contract-coverage.port';
+import { rangeHasCoverageGap } from '../../domain/contract-coverage';
 import {
   RECURRING_DEMAND_PORT,
   type ClientRecurringReference,
@@ -21,9 +43,14 @@ import {
 } from '../../domain/ports/client-final-destination.port';
 import {
   FIXED_ROUTE_REPOSITORY,
+  FixedRouteStopHasHistoryError,
   type FixedRouteFilters,
   type FixedRouteRepositoryPort,
 } from '../domain/ports/fixed-route.repository.port';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+} from '../../domain/ports/client-directory.port';
 import type { FixedRoute } from '../domain/entities/fixed-route.entity';
 import {
   VEHICLE_REPOSITORY,
@@ -34,6 +61,10 @@ import {
   DISPOSAL_SITE_REPOSITORY,
   type DisposalSiteRepositoryPort,
 } from '../../../parameters/disposal-sites/domain/ports/disposal-site.repository.port';
+import {
+  ZONE_REPOSITORY,
+  type ZoneRepositoryPort,
+} from '../../../parameters/zones/domain/ports/zone.repository.port';
 import {
   DRIVER_REPOSITORY,
   type DriverRepositoryPort,
@@ -59,6 +90,8 @@ export class FixedRoutesService {
     private readonly disposalSiteRepository: DisposalSiteRepositoryPort,
     @Inject(DRIVER_REPOSITORY)
     private readonly driverRepository: DriverRepositoryPort,
+    @Inject(ZONE_REPOSITORY)
+    private readonly zoneRepository: ZoneRepositoryPort,
     private readonly assignmentNotifications: AssignmentNotificationsService,
     @Optional()
     @Inject(RECURRING_DEMAND_PORT)
@@ -66,7 +99,111 @@ export class FixedRoutesService {
     @Optional()
     @Inject(CLIENT_FINAL_DESTINATION_PORT)
     private readonly clientFinalDestination?: ClientFinalDestinationPort,
+    @Optional()
+    @Inject(CLIENT_WASTE_TYPES_PORT)
+    private readonly clientWasteTypes?: ClientWasteTypesPort,
+    @Optional()
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectory?: ClientDirectoryPort,
+    @Optional()
+    @Inject(CLIENT_CONTRACT_COVERAGE_PORT)
+    private readonly contractCoverage?: ClientContractCoveragePort,
   ) {}
+
+  async findClientWasteTypeOptions(
+    organizationId: string,
+    clientId: string,
+    date: string,
+  ): Promise<FixedRouteWasteTypeOptions> {
+    if (!this.clientWasteTypes) return { source: 'CATALOGO', items: [] };
+    const tariff = await this.clientWasteTypes.findAllowedWasteTypes(
+      organizationId,
+      clientId,
+      date,
+    );
+    if (tariff.length > 0) return { source: 'TARIFA', items: tariff };
+    return {
+      source: 'CATALOGO',
+      items: await this.clientWasteTypes.findCatalogWasteTypes(
+        organizationId,
+        clientId,
+      ),
+    };
+  }
+
+  async findTariffWasteTypeIds(
+    organizationId: string,
+    clientId: string,
+  ): Promise<string[]> {
+    if (!this.clientWasteTypes) return [];
+    const wasteTypes = await this.clientWasteTypes.findAllowedWasteTypes(
+      organizationId,
+      clientId,
+      bogotaTodayDate().toISOString().slice(0, 10),
+    );
+    return wasteTypes.map((wasteType) => wasteType.id);
+  }
+
+  private async assertStopWasteTypes(
+    organizationId: string,
+    startDate: string | null | undefined,
+    stops: { clientId: string; wasteTypeIds: string[] }[],
+  ): Promise<void> {
+    for (const stop of stops) {
+      if (stop.wasteTypeIds.length === 0) {
+        throw new BadRequestException(
+          SCHEDULED_SERVICE_WASTE_TYPES_REQUIRED_MESSAGE,
+        );
+      }
+      if (new Set(stop.wasteTypeIds).size !== stop.wasteTypeIds.length) {
+        throw new BadRequestException(
+          SCHEDULED_SERVICE_WASTE_TYPES_DUPLICATED_MESSAGE,
+        );
+      }
+    }
+    const port = this.clientWasteTypes;
+    if (!port) return;
+    const today = bogotaTodayDate().toISOString().slice(0, 10);
+    const date = startDate && startDate > today ? startDate : today;
+    for (const stop of stops) {
+      const tariff = await port.findAllowedWasteTypes(
+        organizationId,
+        stop.clientId,
+        date,
+      );
+      if (tariff.length > 0) {
+        const error = await findWasteEligibilityError(
+          port,
+          organizationId,
+          stop.clientId,
+          date,
+          stop.wasteTypeIds,
+        );
+        if (error) throw new BadRequestException(error);
+        continue;
+      }
+      const catalog = new Set(
+        (await port.findCatalogWasteTypes(organizationId, stop.clientId)).map(
+          (wasteType) => wasteType.id,
+        ),
+      );
+      const rejected = stop.wasteTypeIds.find((id) => !catalog.has(id));
+      if (!rejected) continue;
+      const rejection = await port.describeRejection(
+        organizationId,
+        stop.clientId,
+        rejected,
+      );
+      throw new BadRequestException(
+        rejection.blockedAsOrdinary
+          ? ordinaryWasteBlockedMessage(
+              rejection.clientName,
+              rejection.wasteTypeName,
+            )
+          : FIXED_ROUTE_WASTE_TYPE_INVALID_MESSAGE,
+      );
+    }
+  }
 
   findClientReference(
     organizationId: string,
@@ -96,15 +233,23 @@ export class FixedRoutesService {
   ): Promise<{
     fixedRoute: FixedRoute;
     notification: AssignmentNotificationSummary;
+    contractWarnings: string[];
   }> {
     const vehicle = await this.assertVehicleOwned(
       organizationId,
       dto.vehicleId,
     );
     const driver = await this.assertDriverOwned(organizationId, dto.driverId);
+    const stopClientIds = dto.stops.map((stop) => stop.clientId);
+    assertVehicleFleetAllowed(vehicle, stopClientIds);
+    assertDriverFleetAllowed(driver, stopClientIds);
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
     }
+    if (dto.zoneId) {
+      await this.assertZoneOwned(organizationId, dto.zoneId);
+    }
+    await this.assertStopWasteTypes(organizationId, dto.startDate, dto.stops);
     const fixedRoute = await this.fixedRouteRepository.create(
       organizationId,
       dto,
@@ -112,7 +257,7 @@ export class FixedRoutesService {
 
     const { recipients: crewRecips, skipped } = crewRecipients(fixedRoute.crew);
     const notification = await this.assignmentNotifications.notify(
-      [driverRecipient(driver), ...crewRecips],
+      [...driverRecipient(driver), ...crewRecips],
       skipped,
       {
         kind: 'RUTA_FIJA',
@@ -130,11 +275,30 @@ export class FixedRoutesService {
       },
     );
 
-    return { fixedRoute, notification };
+    return {
+      fixedRoute,
+      notification,
+      contractWarnings: await this.contractWarnings(organizationId, fixedRoute),
+    };
   }
 
-  findAll(organizationId: string, filters: FixedRouteFilters) {
-    return this.fixedRouteRepository.findAll(organizationId, filters);
+  async findAll(
+    organizationId: string,
+    filters: FixedRouteFilters,
+  ): Promise<FixedRoute[]> {
+    const search = filters.search?.trim();
+    const clientIds =
+      search && this.clientDirectory
+        ? await this.clientDirectory.findClientIdsBySearch(
+            organizationId,
+            search,
+          )
+        : [];
+    return this.fixedRouteRepository.findAll(organizationId, {
+      ...filters,
+      search: search || undefined,
+      clientIds: clientIds.length > 0 ? clientIds : undefined,
+    });
   }
 
   private async findOwned(id: string, organizationId: string) {
@@ -158,6 +322,7 @@ export class FixedRoutesService {
   ): Promise<{
     fixedRoute: FixedRoute;
     notification: AssignmentNotificationSummary;
+    contractWarnings: string[];
   }> {
     const before = await this.findOwned(id, organizationId);
 
@@ -172,17 +337,62 @@ export class FixedRoutesService {
     if (dto.disposalSiteId) {
       await this.assertDisposalSiteOwned(organizationId, dto.disposalSiteId);
     }
+    if (dto.zoneId) {
+      await this.assertZoneOwned(organizationId, dto.zoneId);
+    }
+    const nextStops: { clientId: string }[] = dto.stops ?? before.stops;
+    const nextStopClientIds = nextStops.map((stop) => stop.clientId);
+    const effectiveVehicle =
+      newVehicle ??
+      (dto.stops
+        ? await this.vehicleRepository.findById(before.vehicleId)
+        : null);
+    const effectiveDriver =
+      newDriver ??
+      (dto.stops
+        ? await this.driverRepository.findById(before.driverId)
+        : null);
+    if (effectiveVehicle) {
+      assertVehicleFleetAllowed(effectiveVehicle, nextStopClientIds);
+    }
+    if (effectiveDriver) {
+      assertDriverFleetAllowed(effectiveDriver, nextStopClientIds);
+    }
+    this.assertValidityRange(before, dto);
+    if (dto.stops) {
+      await this.assertStopWasteTypes(
+        organizationId,
+        dto.startDate !== undefined
+          ? dto.startDate
+          : (before.startDate?.toISOString().slice(0, 10) ?? null),
+        dto.stops,
+      );
+      await this.assertRemovedStopsWithoutHistory(before, dto.stops);
+    }
 
     let fixedRoute = await this.fixedRouteRepository.update(id, {
       vehicleId: dto.vehicleId,
       driverId: dto.driverId,
       disposalSiteId: dto.disposalSiteId,
+      zoneId: dto.zoneId,
       name: dto.name,
       weekdays: dto.weekdays,
+      startDate: dto.startDate,
+      endDate: dto.endDate,
     });
 
     if (dto.stops) {
-      fixedRoute = await this.fixedRouteRepository.replaceStops(id, dto.stops);
+      try {
+        fixedRoute = await this.fixedRouteRepository.replaceStops(
+          id,
+          dto.stops,
+        );
+      } catch (error) {
+        if (error instanceof FixedRouteStopHasHistoryError) {
+          throw new ConflictException(fixedRouteStopHasHistoryMessage([]));
+        }
+        throw error;
+      }
     }
 
     if (dto.crew) {
@@ -197,7 +407,82 @@ export class FixedRoutesService {
       Boolean(dto.crew),
     );
 
-    return { fixedRoute, notification };
+    return {
+      fixedRoute,
+      notification,
+      contractWarnings: await this.contractWarnings(organizationId, fixedRoute),
+    };
+  }
+
+  async contractWarnings(
+    organizationId: string,
+    route: FixedRoute,
+  ): Promise<string[]> {
+    if (route.clientId || !this.contractCoverage) return [];
+    const clientIds = [...new Set(route.stops.map((stop) => stop.clientId))];
+    if (clientIds.length === 0) return [];
+    const windows = await this.contractCoverage.findContractWindows(
+      organizationId,
+      clientIds,
+    );
+    const from = (route.startDate ?? bogotaTodayDate())
+      .toISOString()
+      .slice(0, 10);
+    const to = route.endDate ? route.endDate.toISOString().slice(0, 10) : null;
+    const uncovered = clientIds.filter((clientId) =>
+      rangeHasCoverageGap(windows.get(clientId), from, to),
+    );
+    if (uncovered.length === 0) return [];
+    const names =
+      (await this.clientDirectory?.findClientNames(uncovered)) ?? {};
+    return uncovered.map(
+      (clientId) =>
+        `El cliente ${names[clientId] ?? clientId} no tiene contrato vigente en todo el rango de la ruta; los días fuera de vigencia no generarán servicio.`,
+    );
+  }
+
+  private async assertRemovedStopsWithoutHistory(
+    before: FixedRoute,
+    stops: { clientId: string }[],
+  ): Promise<void> {
+    const nextClientIds = new Set(stops.map((stop) => stop.clientId));
+    const removed = before.stops.filter(
+      (stop) => !nextClientIds.has(stop.clientId),
+    );
+    if (removed.length === 0) return;
+    const withHistory = new Set(
+      await this.fixedRouteRepository.findStopIdsWithHistory(
+        removed.map((stop) => stop.id),
+      ),
+    );
+    const blockedClientIds = removed
+      .filter((stop) => withHistory.has(stop.id))
+      .map((stop) => stop.clientId);
+    if (blockedClientIds.length === 0) return;
+    const names = this.clientDirectory
+      ? await this.clientDirectory.findClientNames(blockedClientIds)
+      : {};
+    throw new ConflictException(
+      fixedRouteStopHasHistoryMessage(
+        blockedClientIds.map((clientId) => names[clientId] ?? 'un cliente'),
+      ),
+    );
+  }
+
+  private assertValidityRange(before: FixedRoute, dto: UpdateFixedRoute) {
+    const startDate =
+      dto.startDate !== undefined
+        ? dto.startDate
+        : (before.startDate?.toISOString().slice(0, 10) ?? null);
+    const endDate =
+      dto.endDate !== undefined
+        ? dto.endDate
+        : (before.endDate?.toISOString().slice(0, 10) ?? null);
+    if (startDate && endDate && endDate < startDate) {
+      throw new BadRequestException(
+        'La fecha de fin no puede ser anterior a la de inicio.',
+      );
+    }
   }
 
   private async notifyUpdate(
@@ -254,7 +539,7 @@ export class FixedRoutesService {
         crewRecipients(addedCrew);
       summaries.push(
         await this.assignmentNotifications.notify(
-          [driverRecipient(newDriver), ...addedRecipients],
+          [...driverRecipient(newDriver), ...addedRecipients],
           skipped,
           {
             kind: 'RUTA_FIJA',
@@ -296,7 +581,7 @@ export class FixedRoutesService {
     if (!driverChanged && vehicleChanged && currentDriver) {
       summaries.push(
         await this.assignmentNotifications.notify(
-          [driverRecipient(currentDriver)],
+          driverRecipient(currentDriver),
           [],
           {
             kind: 'RUTA_FIJA',
@@ -319,7 +604,7 @@ export class FixedRoutesService {
     const removed: AssignmentRecipient[] = [];
     if (driverChanged) {
       const oldDriver = await this.driverRepository.findById(before.driverId);
-      if (oldDriver) removed.push(driverRecipient(oldDriver));
+      if (oldDriver) removed.push(...driverRecipient(oldDriver));
     }
     removed.push(...crewRecipients(removedCrew).recipients);
 
@@ -375,6 +660,14 @@ export class FixedRoutesService {
 
     if (!site || site.organizationId !== organizationId) {
       throw new BadRequestException('Disposal site not found');
+    }
+  }
+
+  private async assertZoneOwned(organizationId: string, zoneId: string) {
+    const zone = await this.zoneRepository.findById(zoneId);
+
+    if (!zone || zone.organizationId !== organizationId || zone.deletedAt) {
+      throw new BadRequestException('Zone not found');
     }
   }
 

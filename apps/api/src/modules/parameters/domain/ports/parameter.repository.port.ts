@@ -3,8 +3,15 @@ import type { Parameter } from '../entities/parameter.entity';
 
 export const PARAMETER_REPOSITORY = Symbol('PARAMETER_REPOSITORY');
 
-export type ParameterListQuery = {
-  parameterTypeId: string;
+export type ParameterFilter = {
+  parameterTypeId?: string;
+  active?: boolean;
+  search?: string;
+  ids?: string[];
+  sort?: 'createdAt' | 'name';
+};
+
+export type ParameterListQuery = ParameterFilter & {
   limit?: number;
   offset?: number;
 };
@@ -19,6 +26,10 @@ export interface ParameterRepositoryPort {
   findAll(
     organizationId: string,
     parameterTypeId?: string,
+  ): Promise<Parameter[]>;
+  findFiltered(
+    organizationId: string,
+    filter: ParameterFilter,
   ): Promise<Parameter[]>;
   findAllPage(
     organizationId: string,

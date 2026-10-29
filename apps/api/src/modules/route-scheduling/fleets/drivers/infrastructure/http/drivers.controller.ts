@@ -3,9 +3,11 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   MemberHasPermission,
@@ -14,15 +16,27 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../../audit/infrastructure/http/audited.decorator';
+import {
+  CLIENT_DIRECTORY_PORT,
+  type ClientDirectoryPort,
+} from '../../../../domain/ports/client-directory.port';
+import { FleetOwnerQueryDto } from '../../../fleet-owner-query.dto';
 import { DriversService } from '../../application/drivers.service';
+import { DriverPortalProvisioningService } from '../../application/driver-portal-provisioning.service';
 import { CreateDriverDto } from './dto/create-driver.dto';
 import { UpdateDriverDto } from './dto/update-driver.dto';
 import { SetDriverActiveDto } from './dto/set-driver-active.dto';
+import { SetDriverPasswordDto } from './dto/set-driver-password.dto';
 
 @RequireActiveOrg()
 @Controller('drivers')
 export class DriversController {
-  constructor(private readonly driversService: DriversService) {}
+  constructor(
+    private readonly driversService: DriversService,
+    private readonly portalProvisioning: DriverPortalProvisioningService,
+    @Inject(CLIENT_DIRECTORY_PORT)
+    private readonly clientDirectory: ClientDirectoryPort,
+  ) {}
 
   @Audited('Driver')
   @MemberHasPermission({ permissions: { driver: ['create'] } })
@@ -35,8 +49,25 @@ export class DriversController {
   }
 
   @Get()
-  findAll(@Session() session: UserSession) {
-    return this.driversService.findAll(session.session.activeOrganizationId!);
+  async findAll(
+    @Session() session: UserSession,
+    @Query() query: FleetOwnerQueryDto,
+  ) {
+    const drivers = await this.driversService.findAll(
+      session.session.activeOrganizationId!,
+      query.owner,
+    );
+    const clientIds = [
+      ...new Set(drivers.flatMap((d) => (d.clientId ? [d.clientId] : []))),
+    ];
+    const clientNames =
+      clientIds.length > 0
+        ? await this.clientDirectory.findClientNames(clientIds)
+        : {};
+    return drivers.map((d) => ({
+      ...d,
+      clientName: d.clientId ? (clientNames[d.clientId] ?? null) : null,
+    }));
   }
 
   @Get(':id')
@@ -69,6 +100,31 @@ export class DriversController {
     return this.driversService.remove(
       id,
       session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('Driver')
+  @MemberHasPermission({ permissions: { driver: ['invitePortal'] } })
+  @Post(':id/portal-access')
+  grantPortalAccess(@Session() session: UserSession, @Param('id') id: string) {
+    return this.portalProvisioning.grantAccess(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('Driver')
+  @MemberHasPermission({ permissions: { driver: ['invitePortal'] } })
+  @Post(':id/portal-access/password')
+  setPortalPassword(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: SetDriverPasswordDto,
+  ) {
+    return this.portalProvisioning.setPassword(
+      id,
+      session.session.activeOrganizationId!,
+      dto.password,
     );
   }
 

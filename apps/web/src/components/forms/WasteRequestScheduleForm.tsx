@@ -1,359 +1,333 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-    Driver,
-    ScheduleWasteRequest,
-    VehicleAvailability,
-    WasteRequest,
-    WasteRequestCarteraStatus,
+import {
+    WASTE_REQUEST_MAX_VEHICLES,
+    scheduleWasteRequestSchema,
+    type AddWasteRequestVehicle,
+    type Driver,
+    type ScheduleWasteRequest,
+    type UpdateWasteRequestVehicle,
+    type WasteRequest,
+    type WasteRequestCarteraStatus,
+    type WasteRequestService,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Plus, Scale } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { useActiveVehicles, useDrivers, useVehicleAssignments, assignmentToast } from '../../features/scheduling';
+import { formatWeightKg } from '../../lib/weighing';
+import {
+    useActiveVehicles,
+    useDrivers,
+    useVehicleAssignments,
+    assignmentToast,
+    schedulingKeys,
+} from '../../features/scheduling';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
 import { Input } from '../ui/input';
-import { Badge } from '../ui/badge';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import {
+    VehicleScheduleRow,
+    emptyVehicleScheduleRow,
+    isVehicleScheduleRowFilled,
+    type VehicleScheduleRowValue,
+} from './waste-request-schedule/VehicleScheduleRow';
 
-const DEFAULT_DURATION_MINUTES = 60;
+export type WasteRequestScheduleMode =
+    | { kind: 'schedule' }
+    | { kind: 'add' }
+    | { kind: 'reschedule'; service: WasteRequestService };
 
-function toISODate(value: string): string {
-    return value.slice(0, 10);
-}
+const TITLES: Record<WasteRequestScheduleMode['kind'], string> = {
+    schedule: 'Programar recolección',
+    add: 'Agregar vehículo',
+    reschedule: 'Reprogramar vehículo',
+};
+
+const SUCCESS_MESSAGES: Record<WasteRequestScheduleMode['kind'], string> = {
+    schedule: 'Programación confirmada.',
+    add: 'Vehículo agregado.',
+    reschedule: 'Vehículo reprogramado.',
+};
 
 function todayISODate(): string {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function addMinutesToTime(hhmm: string, minutes: number): string {
-    const [h, m] = hhmm.split(':').map(Number);
-    const total = (h * 60 + m + minutes) % (24 * 60);
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+function initialRows(wasteRequest: WasteRequest, mode: WasteRequestScheduleMode): VehicleScheduleRowValue[] {
+    if (mode.kind === 'reschedule') {
+        return [
+            {
+                key: mode.service.id,
+                vehicleId: mode.service.vehicleId,
+                driverId: mode.service.driverId ?? '',
+                driverName: mode.service.driverName ?? '',
+                pickupDate: mode.service.serviceDate.slice(0, 10),
+                pickupTime: mode.service.pickupTime ?? '',
+            },
+        ];
+    }
+    const requestedDate = wasteRequest.pickupStartDate?.slice(0, 10) ?? '';
+    const startDate = requestedDate && requestedDate >= todayISODate() ? requestedDate : '';
+    const count = mode.kind === 'schedule' ? Math.min(Math.max(1, wasteRequest.tripsCount ?? 1), WASTE_REQUEST_MAX_VEHICLES) : 1;
+    return Array.from({ length: count }, () => emptyVehicleScheduleRow(startDate));
+}
+
+function rowErrorFromApi(message: string): { index: number; message: string } | null {
+    const match = message.match(/^Vehículo (\d+): (.*)$/s);
+    return match ? { index: Number(match[1]) - 1, message: match[2] } : null;
 }
 
 export function WasteRequestScheduleForm({
     wasteRequest,
+    mode = { kind: 'schedule' },
     onDone,
 }: {
     wasteRequest: WasteRequest;
+    mode?: WasteRequestScheduleMode;
     onDone: () => void;
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const [vehicleId, setVehicleId] = useState('');
-    const [driverName, setDriverName] = useState('');
-    const [driverId, setDriverId] = useState('');
-    const requestedDate = wasteRequest.pickupStartDate
-        ? toISODate(wasteRequest.pickupStartDate)
-        : '';
     const today = todayISODate();
-    const requestedDateIsPast = !!requestedDate && requestedDate < today;
-    const [pickupDate, setPickupDate] = useState(requestedDate);
-    const [pickupTime, setPickupTime] = useState('');
-    const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
+    const [rows, setRows] = useState<VehicleScheduleRowValue[]>(() => initialRows(wasteRequest, mode));
+    const [blockedRows, setBlockedRows] = useState<Record<string, boolean>>({});
     const [notificationEmail, setNotificationEmail] = useState('');
+    const requestedDate = wasteRequest.pickupStartDate?.slice(0, 10) ?? '';
+    const requestedDateIsPast = mode.kind === 'schedule' && !!requestedDate && requestedDate < today;
+    const multiRow = mode.kind === 'schedule';
 
     const { data: activeVehicles } = useActiveVehicles();
     const { data: assignments } = useVehicleAssignments();
     const { data: drivers } = useDrivers();
-    const driverById = new Map((drivers ?? []).map((d) => [d.id, d]));
-    const assignedDriversFor = (vId: string) =>
+    const driverById = new Map((drivers ?? []).map((driver) => [driver.id, driver]));
+    const assignedDriversFor = (vehicleId: string) =>
         (assignments ?? [])
-            .filter((a) => a.vehicleId === vId && a.isActive)
-            .map((a) => driverById.get(a.driverId))
-            .filter((d): d is Driver => !!d);
-    const assignedDrivers = assignedDriversFor(vehicleId);
-
-    function handleVehicleChange(newVehicleId: string) {
-        setVehicleId(newVehicleId);
-        const drivers = assignedDriversFor(newVehicleId);
-        setDriverName(drivers.length === 1 ? drivers[0].name : '');
-        setDriverId(drivers.length === 1 ? drivers[0].id : '');
-    }
-
-    const availabilityQuery = useQuery({
-        queryKey: [
-            'waste-request-availability',
-            wasteRequest.id,
-            vehicleId,
-            pickupDate,
-            pickupTime,
-            durationMinutes,
-        ],
-        queryFn: () =>
-            apiClient.get<VehicleAvailability>(
-                `/api/waste-requests/${wasteRequest.id}/vehicle-availability?vehicleId=${vehicleId}&date=${pickupDate}&pickupTime=${pickupTime}&durationMinutes=${durationMinutes}`,
-            ),
-        enabled: !!vehicleId && !!pickupDate && !!pickupTime,
-    });
-    const availability = availabilityQuery.data;
-    const timeConflict = availability?.timeConflict ?? null;
+            .filter((assignment) => assignment.vehicleId === vehicleId && assignment.isActive)
+            .map((assignment) => driverById.get(assignment.driverId))
+            .filter((driver): driver is Driver => !!driver);
 
     const carteraQuery = useQuery({
         queryKey: ['waste-request-cartera-status', wasteRequest.id],
         queryFn: () =>
-            apiClient.get<WasteRequestCarteraStatus>(
-                `/api/waste-requests/${wasteRequest.id}/cartera-status`,
-            ),
+            apiClient.get<WasteRequestCarteraStatus>(`/api/waste-requests/${wasteRequest.id}/cartera-status`),
+        enabled: mode.kind !== 'reschedule',
     });
     const carteraHasOverdue = carteraQuery.data?.hasOverdue ?? false;
 
     useEffect(() => {
         if (carteraQuery.data?.hasOverdue) {
-            toast.warning(
-                'Cliente con cartera pendiente en Siesa. No se puede programar el servicio.',
-            );
+            toast.warning('Cliente con cartera pendiente en Siesa.');
         }
     }, [carteraQuery.data?.hasOverdue]);
 
-    const isValid =
-        !!vehicleId &&
-        !!driverName.trim() &&
-        !!pickupDate &&
-        !!pickupTime &&
-        !timeConflict &&
-        !carteraHasOverdue;
+    const vehicleInputs = rows.map((row) => ({
+        vehicleId: row.vehicleId,
+        driverId: row.driverId || undefined,
+        driverName: row.driverName.trim(),
+        pickupDate: row.pickupDate,
+        pickupTime: row.pickupTime,
+    }));
+    const duplicateErrors = new Map<number, string>();
+    const parsed = scheduleWasteRequestSchema.safeParse({ vehicles: vehicleInputs });
+    if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+            if (issue.code === 'custom' && issue.path[0] === 'vehicles' && typeof issue.path[1] === 'number') {
+                duplicateErrors.set(issue.path[1], issue.message);
+            }
+        }
+    }
+    const progress = wasteRequest.progress;
+    const shortfallKg =
+        mode.kind !== 'reschedule' && progress && progress.deliveredKg > 0 && progress.shortfallKg !== null
+            ? progress.shortfallKg
+            : null;
+    const vehicleById = new Map((activeVehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
+    const chosenCapacityKg = rows.reduce(
+        (sum, row) => sum + (vehicleById.get(row.vehicleId)?.axleConfiguration?.pesoMaximoKg ?? 0),
+        0,
+    );
+    const capacityShort = shortfallKg !== null && shortfallKg > 0 && chosenCapacityKg < shortfallKg;
+    const allFilled = rows.every(isVehicleScheduleRowFilled);
+    const anyBlocked = rows.some((row) => blockedRows[row.key]);
+    const canSubmit = allFilled && !anyBlocked && duplicateErrors.size === 0;
 
     const save = useMutation({
         mutationFn: () => {
-            const body: ScheduleWasteRequest = {
-                vehicleId,
-                driverId: driverId || undefined,
-                driverName: driverName.trim(),
-                pickupDate,
-                pickupTime,
-                durationMinutes,
-                notificationEmail: notificationEmail.trim() || undefined,
-            };
+            const email = notificationEmail.trim() || undefined;
+            if (mode.kind === 'reschedule') {
+                const body: UpdateWasteRequestVehicle = vehicleInputs[0];
+                return apiClient.patchWithMeta<WasteRequest>(
+                    `/api/waste-requests/${wasteRequest.id}/vehicles/${mode.service.id}`,
+                    body,
+                );
+            }
+            if (mode.kind === 'add') {
+                const body: AddWasteRequestVehicle = { ...vehicleInputs[0], notificationEmail: email };
+                return apiClient.postWithMeta<WasteRequest>(`/api/waste-requests/${wasteRequest.id}/vehicles`, body);
+            }
+            const body: ScheduleWasteRequest = { vehicles: vehicleInputs, notificationEmail: email };
             return apiClient.patchWithMeta<WasteRequest>(
                 `/api/waste-requests/${wasteRequest.id}/confirm-scheduling`,
                 body,
             );
         },
         onSuccess: async ({ meta }) => {
-            assignmentToast('Programación confirmada.', meta?.notification);
+            assignmentToast(SUCCESS_MESSAGES[mode.kind], meta?.notification);
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
-            await queryClient.invalidateQueries({
-                queryKey: ['waste-request', wasteRequest.id],
-            });
+            await queryClient.invalidateQueries({ queryKey: ['waste-request', wasteRequest.id] });
+            await queryClient.invalidateQueries({ queryKey: schedulingKeys.routeSchedule() });
             onDone();
         },
     });
 
-    function handleSubmit(e: FormEvent) {
-        e.preventDefault();
-        if (!isValid) return;
+    const apiMessage = save.error ? ((save.error as ApiError).message ?? 'No se pudo guardar la programación.') : null;
+    const apiRowError = apiMessage ? rowErrorFromApi(apiMessage) : null;
+
+    const updateRow = (key: string, patch: Partial<VehicleScheduleRowValue>) =>
+        setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+    const removeRow = (key: string) => {
+        setRows((current) => current.filter((row) => row.key !== key));
+        setBlockedRows((current) =>
+            Object.fromEntries(Object.entries(current).filter(([rowKey]) => rowKey !== key)),
+        );
+    };
+    const addRow = () =>
+        setRows((current) => [...current, emptyVehicleScheduleRow(current[current.length - 1]?.pickupDate ?? '')]);
+    const setBlocked = useCallback(
+        (key: string, blocked: boolean) =>
+            setBlockedRows((current) => (current[key] === blocked ? current : { ...current, [key]: blocked })),
+        [],
+    );
+
+    function handleSubmit(event: FormEvent) {
+        event.preventDefault();
+        if (!canSubmit) return;
         save.mutate();
     }
 
     return (
-        <>
-            <DialogHeader>
-                <DialogTitle>Programar recolección</DialogTitle>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <DialogHeader className="shrink-0 gap-1 border-b px-4 pt-4 pr-12 pb-3">
+                <DialogTitle>{TITLES[mode.kind]}</DialogTitle>
                 <DialogDescription>
-                    Folio {wasteRequest.folio} — registra el vehículo, el conductor, la fecha y la
-                    hora de recolección.
+                    Folio {wasteRequest.folio}
+                    {multiRow &&
+                        shortfallKg === null &&
+                        ` · Cada vehículo tiene su conductor, fecha y hora. Sugerimos ${Math.max(1, wasteRequest.tripsCount ?? 1)} según la cotización.`}
+                    {mode.kind === 'reschedule' &&
+                        mode.service.requestSequence !== null &&
+                        ` · Vehículo ${mode.service.requestSequence}`}
                 </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                {save.error && (
-                    <Alert variant="destructive">
-                        <AlertCircle />
-                        <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo confirmar la programación.'}
-                        </AlertDescription>
-                    </Alert>
-                )}
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
                 {carteraHasOverdue && (
-                    <Alert variant="destructive">
+                    <Alert className="border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                         <AlertTriangle />
-                        <AlertDescription>
-                            Cliente con cartera pendiente en Siesa. No se puede programar el servicio.
+                        <AlertDescription className="text-amber-900 dark:text-amber-200">
+                            Cliente con cartera pendiente en Siesa. Puedes programar el servicio, pero revisa la
+                            situación antes de confirmar.
                         </AlertDescription>
                     </Alert>
                 )}
-                <div className="grid gap-2">
-                    <Label htmlFor="wr-schedule-vehicle">Vehículo</Label>
-                    <Select value={vehicleId || undefined} onValueChange={handleVehicleChange}>
-                        <SelectTrigger id="wr-schedule-vehicle" className="w-full">
-                            <SelectValue placeholder="Selecciona un vehículo" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {activeVehicles?.map((v) => (
-                                <SelectItem key={v.id} value={v.id}>
-                                    {v.plate}
-                                    {v.name ? ` — ${v.name}` : ''}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="wr-schedule-driver">Conductor</Label>
-                    {assignedDrivers.length > 1 ? (
-                        <Select
-                            value={driverId || undefined}
-                            onValueChange={(id) => {
-                                setDriverId(id);
-                                setDriverName(assignedDrivers.find((d) => d.id === id)?.name ?? '');
-                            }}
-                        >
-                            <SelectTrigger id="wr-schedule-driver" className="w-full">
-                                <SelectValue placeholder="Selecciona un conductor" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {assignedDrivers.map((d) => (
-                                    <SelectItem key={d.id} value={d.id}>
-                                        {d.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    ) : (
-                        <Input
-                            id="wr-schedule-driver"
-                            value={driverName}
-                            onChange={(e) => {
-                                setDriverName(e.target.value);
-                                setDriverId('');
-                            }}
-                            placeholder={
-                                vehicleId && assignedDrivers.length === 0
-                                    ? 'Este vehículo no tiene conductor asignado'
-                                    : undefined
-                            }
-                            required
-                        />
-                    )}
-                </div>
-                <div className="grid gap-2 sm:grid-cols-3">
-                    <div className="grid gap-2">
-                        <Label htmlFor="wr-schedule-date">Fecha</Label>
-                        <Input
-                            id="wr-schedule-date"
-                            type="date"
-                            min={today}
-                            value={pickupDate}
-                            onChange={(e) => setPickupDate(e.target.value)}
-                            required
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="wr-schedule-time">Hora</Label>
-                        <Input
-                            id="wr-schedule-time"
-                            type="time"
-                            value={pickupTime}
-                            onChange={(e) => setPickupTime(e.target.value)}
-                            required
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="wr-schedule-duration">Duración (min)</Label>
-                        <Input
-                            id="wr-schedule-duration"
-                            type="number"
-                            min={15}
-                            max={480}
-                            step={15}
-                            value={durationMinutes}
-                            onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                            required
-                        />
-                    </div>
-                </div>
                 {requestedDateIsPast && (
                     <Alert>
                         <AlertTriangle />
                         <AlertDescription>
                             El cliente pidió la recolección para el{' '}
-                            {new Date(`${requestedDate}T00:00:00`).toLocaleDateString('es-CO')}, una
-                            fecha que ya pasó. Acuerda una nueva antes de confirmar.
+                            {new Date(`${requestedDate}T00:00:00`).toLocaleDateString('es-CO')}, una fecha que ya pasó.
+                            Acuerda una nueva antes de confirmar.
                         </AlertDescription>
                     </Alert>
                 )}
-                <div className="grid gap-2">
-                    <Label htmlFor="wr-schedule-notification-email">
-                        Correo de seguimiento (opcional)
-                    </Label>
-                    <Input
-                        id="wr-schedule-notification-email"
-                        type="email"
-                        value={notificationEmail}
-                        onChange={(e) => setNotificationEmail(e.target.value)}
-                        placeholder="Recibe un aviso un día antes del servicio"
-                    />
+                {shortfallKg !== null && (
+                    <Alert
+                        className={
+                            capacityShort
+                                ? 'border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200'
+                                : undefined
+                        }
+                    >
+                        <Scale />
+                        <AlertDescription className={capacityShort ? 'text-amber-900 dark:text-amber-200' : undefined}>
+                            Faltan {formatWeightKg(shortfallKg)} por llevar. Capacidad de los vehículos elegidos:{' '}
+                            {formatWeightKg(chosenCapacityKg)}.
+                            {capacityShort && ' No alcanza a cubrir el faltante; puedes agregar otro vehículo.'}
+                        </AlertDescription>
+                    </Alert>
+                )}
+                {apiMessage && !apiRowError && (
+                    <Alert variant="destructive">
+                        <AlertCircle />
+                        <AlertDescription>{apiMessage}</AlertDescription>
+                    </Alert>
+                )}
+
+                <div className="flex flex-col gap-3">
+                    {rows.map((row, index) => (
+                        <VehicleScheduleRow
+                            key={row.key}
+                            wasteRequestId={wasteRequest.id}
+                            index={multiRow ? index : (mode.kind === 'reschedule' ? (mode.service.requestSequence ?? 1) - 1 : wasteRequest.services.length)}
+                            row={row}
+                            vehicles={activeVehicles ?? []}
+                            assignedDriversFor={assignedDriversFor}
+                            minDate={today}
+                            excludeServiceId={mode.kind === 'reschedule' ? mode.service.id : undefined}
+                            sharedLoad={multiRow && rows.length > 1}
+                            error={
+                                duplicateErrors.get(index) ??
+                                (apiRowError && apiRowError.index === index ? apiRowError.message : null)
+                            }
+                            onChange={(patch) => updateRow(row.key, patch)}
+                            onRemove={multiRow && rows.length > 1 ? () => removeRow(row.key) : undefined}
+                            onBlockedChange={(blocked) => setBlocked(row.key, blocked)}
+                        />
+                    ))}
                 </div>
-                {availability && (
-                    <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
-                        <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">Capacidad restante estimada</span>
-                            <span className="font-medium">
-                                {availability.maxCapacity === null
-                                    ? 'Capacidad no configurada para este vehículo'
-                                    : `${availability.remainingCapacity} / ${availability.maxCapacity}`}
-                            </span>
-                        </div>
-                        {availability.existingServices.length > 0 && (
-                            <div className="flex flex-col gap-1">
-                                <span className="text-muted-foreground">Programación existente ese día</span>
-                                {availability.existingServices.map((s) => (
-                                    <div key={s.id} className="flex items-center justify-between">
-                                        <span className="flex items-center gap-2">
-                                            <Badge variant="outline">
-                                                {s.source === 'AD_HOC' ? 'Exclusivo' : 'En ruta'}
-                                            </Badge>
-                                            {s.label}
-                                        </span>
-                                        <span>{s.estimatedLoad}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                        {!availability.hasCapacity && (
-                            <Alert variant="destructive">
-                                <AlertTriangle />
-                                <AlertDescription>
-                                    Sin capacidad disponible para esta fecha. Se sugiere reprogramar para
-                                    otra fecha.
-                                </AlertDescription>
-                            </Alert>
-                        )}
-                        {timeConflict && (
-                            <Alert variant="destructive">
-                                <AlertTriangle />
-                                <AlertDescription>
-                                    Choque de horario: el vehículo ya tiene {timeConflict.label} de{' '}
-                                    {timeConflict.pickupTime} a{' '}
-                                    {addMinutesToTime(timeConflict.pickupTime, timeConflict.durationMinutes)}.
-                                    Elige otra hora o vehículo.
-                                </AlertDescription>
-                            </Alert>
-                        )}
+
+                {multiRow && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="self-start"
+                        onClick={addRow}
+                        disabled={rows.length >= WASTE_REQUEST_MAX_VEHICLES}
+                    >
+                        <Plus className="size-4" />
+                        Agregar vehículo
+                    </Button>
+                )}
+
+                {mode.kind !== 'reschedule' && (
+                    <div className="grid gap-2">
+                        <Label htmlFor="wr-schedule-notification-email">Correo de seguimiento (opcional)</Label>
+                        <Input
+                            id="wr-schedule-notification-email"
+                            type="email"
+                            value={notificationEmail}
+                            onChange={(event) => setNotificationEmail(event.target.value)}
+                            placeholder="Recibe un aviso un día antes del servicio"
+                        />
                     </div>
                 )}
-                <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={onDone}>
-                        Cancelar
-                    </Button>
-                    <Button type="submit" disabled={save.isPending || !isValid || !isOnline}>
-                        {save.isPending ? 'Guardando…' : 'Confirmar'}
-                    </Button>
-                </DialogFooter>
-            </form>
-        </>
+            </div>
+            <DialogFooter className="mx-0 mb-0 shrink-0 rounded-none pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-b-xl">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancelar
+                </Button>
+                <Button type="submit" disabled={save.isPending || !canSubmit || !isOnline}>
+                    {save.isPending
+                        ? 'Guardando…'
+                        : multiRow
+                          ? `Confirmar ${rows.length} ${rows.length === 1 ? 'vehículo' : 'vehículos'}`
+                          : 'Guardar'}
+                </Button>
+            </DialogFooter>
+        </form>
     );
 }

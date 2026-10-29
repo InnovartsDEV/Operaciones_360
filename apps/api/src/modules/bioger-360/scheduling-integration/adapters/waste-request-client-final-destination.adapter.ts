@@ -35,4 +35,57 @@ export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDes
 
     return result;
   }
+
+  async findRequestDisposalSiteIds(
+    organizationId: string,
+    requestIds: string[],
+  ): Promise<Record<string, string[]>> {
+    if (requestIds.length === 0) return {};
+
+    const wasteRequests = await this.prisma.wasteRequest.findMany({
+      where: { organizationId, id: { in: requestIds }, deletedAt: null },
+      select: { id: true, items: { select: { disposalSiteId: true } } },
+    });
+
+    const result: Record<string, string[]> = {};
+    for (const wasteRequest of wasteRequests) {
+      result[wasteRequest.id] = Array.from(
+        new Set(
+          wasteRequest.items
+            .map((item) => item.disposalSiteId)
+            .filter((id): id is string => id !== null),
+        ),
+      );
+    }
+
+    return result;
+  }
+
+  async findRequestWasteTypeDisposalSiteIds(
+    organizationId: string,
+    requestIds: string[],
+  ): Promise<Record<string, Record<string, string>>> {
+    if (requestIds.length === 0) return {};
+
+    const wasteRequests = await this.prisma.wasteRequest.findMany({
+      where: { organizationId, id: { in: requestIds }, deletedAt: null },
+      select: {
+        id: true,
+        items: { select: { wasteTypeId: true, disposalSiteId: true } },
+      },
+    });
+
+    const result: Record<string, Record<string, string>> = {};
+    for (const wasteRequest of wasteRequests) {
+      const byWasteType: Record<string, string> = {};
+      for (const item of wasteRequest.items) {
+        if (item.disposalSiteId && !byWasteType[item.wasteTypeId]) {
+          byWasteType[item.wasteTypeId] = item.disposalSiteId;
+        }
+      }
+      result[wasteRequest.id] = byWasteType;
+    }
+
+    return result;
+  }
 }

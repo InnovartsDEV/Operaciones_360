@@ -10,6 +10,7 @@ import {
 } from 'better-auth/plugins/admin/access';
 import {
   adminPermissions,
+  basculaPermissions,
   comercialPermissions,
   customStatement,
   memberPermissions,
@@ -31,8 +32,13 @@ export const comercialRole = ac.newRole({
   ...memberAc.statements,
   ...comercialPermissions,
 });
+export const basculaRole = ac.newRole({
+  ...memberAc.statements,
+  ...basculaPermissions,
+});
 
 export const globalAc = createAccessControl(globalStatements);
 export const superadminRole = globalAc.newRole(globalAdminAc.statements);
 
 export const clientRole = globalAc.newRole({});
+export const driverRole = globalAc.newRole({});

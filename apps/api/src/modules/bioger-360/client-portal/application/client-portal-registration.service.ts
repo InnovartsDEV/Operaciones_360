@@ -1,0 +1,136 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AuthService } from '@thallesp/nestjs-better-auth';
+import { APIError } from 'better-auth/api';
+import {
+  normalizeDocumentNumber,
+  type ClientPortalRegister,
+} from '@repo/shared';
+import { PrismaService } from '../../../prisma/prisma.service';
+import type { Auth } from '../../../../lib/Auth';
+
+@Injectable()
+export class ClientPortalRegistrationService {
+  private readonly logger = new Logger('App - ClientPortalRegistration');
+
+  constructor(
+    private readonly authService: AuthService<Auth>,
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
+
+  private async resolveOrganization() {
+    const slug = this.config.get<string>('CLIENT_PORTAL_ORG_SLUG');
+    const organization = slug
+      ? await this.prisma.organization.findUnique({ where: { slug } })
+      : null;
+    if (!organization) {
+      throw new ServiceUnavailableException(
+        'El registro de clientes no está disponible en este momento.',
+      );
+    }
+    return organization;
+  }
+
+  async register(dto: ClientPortalRegister): Promise<{ email: string }> {
+    const organization = await this.resolveOrganization();
+    const document = dto.documentNumber.trim();
+    const documentNumber = normalizeDocumentNumber(document);
+    if (!documentNumber) {
+      throw new BadRequestException('Número de documento inválido.');
+    }
+
+    const existingClient = await this.prisma.client.findFirst({
+      where: {
+        OR: [
+          { document },
+          { document: documentNumber },
+          { organizationId: organization.id, documentNumber, deletedAt: null },
+          { organizationId: organization.id, code: documentNumber },
+        ],
+      },
+      select: { id: true },
+    });
+    if (existingClient) {
+      throw new ConflictException(
+        'Ya existe un cliente con este documento. Solicita la invitación al portal a tu asesor comercial.',
+      );
+    }
+
+    const email = dto.email.toLowerCase();
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existingUser) {
+      throw new ConflictException('Ya existe una cuenta con este correo.');
+    }
+
+    const webUrl =
+      this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+    const { user } = await this.authService.api
+      .signUpEmail({
+        body: {
+          name: dto.contact?.trim() || dto.name,
+          email,
+          password: dto.password,
+          callbackURL: `${webUrl}/portal`,
+        },
+      })
+      .catch((error: unknown) => {
+        if (error instanceof APIError) {
+          throw new BadRequestException(error.message);
+        }
+        throw error;
+      });
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { role: 'client' },
+        });
+        const client = await tx.client.create({
+          data: {
+            organizationId: organization.id,
+            code: documentNumber,
+            name: dto.name,
+            document,
+            documentNumber,
+            email,
+            phone: dto.phone,
+            address: dto.address,
+            contact: dto.contact?.trim() ?? '',
+            isActive: true,
+            siesaVerified: false,
+          },
+        });
+        await tx.clientPortalAccount.create({
+          data: {
+            organizationId: organization.id,
+            clientId: client.id,
+            userId: user.id,
+          },
+        });
+      });
+    } catch (error) {
+      this.logger.error(
+        `Client self-registration failed for ${email}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+      await this.prisma.user
+        .delete({ where: { id: user.id } })
+        .catch(() => undefined);
+      throw error;
+    }
+
+    return { email };
+  }
+}

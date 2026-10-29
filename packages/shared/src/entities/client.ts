@@ -10,6 +10,8 @@ export type Client = {
     isActive: boolean;
     isBusinessAgent: boolean;
     legalRepresentative: string | null;
+    legalRepresentativeDocument: string | null;
+    legalRepresentativeDocumentPlace: string | null;
     daysDelinquent: number;
     environmentalAuthorityNum: string | null;
     address: string | null;
@@ -30,6 +32,7 @@ export type Client = {
     validationType: number;
     isHospital: boolean;
     creditStatus: string;
+    siesaVerified: boolean;
     creditStudyStatus: ClientCreditStudyStatus | null;
     creditLimit: number | null;
     creditStudyReason: string | null;

@@ -13,43 +13,89 @@ export class WasteRequestRecurringDemandAdapter implements RecurringDemandPort {
     organizationId: string,
     clientId: string,
   ): Promise<ClientRecurringReference | null> {
-    const wasteRequest = await this.prisma.wasteRequest.findFirst({
-      where: { organizationId, clientId, deletedAt: null },
-      orderBy: { submittedAt: 'desc' },
-      select: {
-        pickupWeekdays: true,
-        pickupStartDate: true,
-        pickupFrequencyId: true,
-        pickupAddress: true,
-        pickupLat: true,
-        pickupLng: true,
-      },
-    });
-
-    if (!wasteRequest) return null;
-
-    return {
-      weekdays: wasteRequest.pickupWeekdays,
-      startDate: wasteRequest.pickupStartDate
-        ? wasteRequest.pickupStartDate.toISOString().slice(0, 10)
-        : null,
-      frequencyLabel: await this.resolveFrequencyLabel(
-        wasteRequest.pickupFrequencyId,
-      ),
-      address: wasteRequest.pickupAddress,
-      lat: wasteRequest.pickupLat,
-      lng: wasteRequest.pickupLng,
-    };
+    const references = await this.findClientRecurringReferences(
+      organizationId,
+      [clientId],
+    );
+    return references[clientId] ?? null;
   }
 
-  private async resolveFrequencyLabel(
-    pickupFrequencyId: string | null,
-  ): Promise<string | null> {
-    if (!pickupFrequencyId) return null;
-    const parameter = await this.prisma.parameter.findUnique({
-      where: { id: pickupFrequencyId },
-      select: { name: true },
-    });
-    return parameter?.name ?? null;
+  async findClientRecurringReferences(
+    organizationId: string,
+    clientIds: string[],
+  ): Promise<Record<string, ClientRecurringReference>> {
+    const ids = [...new Set(clientIds)];
+    if (ids.length === 0) return {};
+
+    const [clients, wasteRequests] = await Promise.all([
+      this.prisma.client.findMany({
+        where: { id: { in: ids }, organizationId, deletedAt: null },
+        select: { id: true, address: true },
+      }),
+      this.prisma.wasteRequest.findMany({
+        where: { organizationId, clientId: { in: ids }, deletedAt: null },
+        distinct: ['clientId'],
+        orderBy: [{ clientId: 'asc' }, { submittedAt: 'desc' }],
+        select: {
+          clientId: true,
+          pickupWeekdays: true,
+          pickupStartDate: true,
+          pickupFrequencyId: true,
+          pickupAddress: true,
+          pickupLat: true,
+          pickupLng: true,
+        },
+      }),
+    ]);
+
+    const frequencyIds = [
+      ...new Set(
+        wasteRequests
+          .map((request) => request.pickupFrequencyId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    const parameters =
+      frequencyIds.length > 0
+        ? await this.prisma.parameter.findMany({
+            where: { id: { in: frequencyIds } },
+            select: { id: true, name: true },
+          })
+        : [];
+    const frequencyNameById = new Map(
+      parameters.map((parameter) => [parameter.id, parameter.name]),
+    );
+    const requestByClientId = new Map(
+      wasteRequests.map((request) => [request.clientId, request]),
+    );
+
+    const result: Record<string, ClientRecurringReference> = {};
+    for (const client of clients) {
+      const request = requestByClientId.get(client.id);
+      result[client.id] = request
+        ? {
+            weekdays: request.pickupWeekdays,
+            startDate: request.pickupStartDate
+              ? request.pickupStartDate.toISOString().slice(0, 10)
+              : null,
+            frequencyLabel: request.pickupFrequencyId
+              ? (frequencyNameById.get(request.pickupFrequencyId) ?? null)
+              : null,
+            address: request.pickupAddress,
+            lat: request.pickupLat,
+            lng: request.pickupLng,
+            clientAddress: client.address,
+          }
+        : {
+            weekdays: [],
+            startDate: null,
+            frequencyLabel: null,
+            address: null,
+            lat: null,
+            lng: null,
+            clientAddress: client.address,
+          };
+    }
+    return result;
   }
 }

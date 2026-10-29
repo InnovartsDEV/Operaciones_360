@@ -8,9 +8,10 @@ import type {
     DisposalSite,
     FixedRoute,
     WeekdayCode,
+    Zone,
 } from '@repo/shared';
 import { WEEKDAY_CODES } from '@repo/shared';
-import { AlertCircle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 const LocationPinMap = lazy(() =>
@@ -20,18 +21,145 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useDrivers, useVehicles } from '../api/hooks';
+import { useDrivers, useFixedRouteWasteTypeOptions, useVehicles } from '../api/hooks';
+import { todayInBogota } from '@/lib/date-only';
+import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 import { useClientReference } from '../integration/client-reference';
+import { useClientsOverdueCount } from '../integration/client-cartera';
 import { assignmentToast } from '../lib/assignment-toast';
 import { CrewEditor } from './CrewEditor';
+import { VehicleDocsBadge } from './VehicleDocsBadge';
+import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { CreateDriverButton } from './CreateDriverButton';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
 
 type ClientsResponse = { items: Client[]; total: number };
-type StopDraft = { clientId: string; lat: number | null; lng: number | null };
+type StopDraft = {
+    clientId: string;
+    lat: number | null;
+    lng: number | null;
+    address: string;
+    addressTouched: boolean;
+    wasteTypeIds: string[];
+    wasteTypesSynced: boolean;
+};
+
+function StopWasteTypesField({
+    stop,
+    date,
+    onChange,
+    onSync,
+}: {
+    stop: StopDraft;
+    date: string;
+    onChange: (wasteTypeIds: string[]) => void;
+    onSync: (wasteTypeIds: string[]) => void;
+}) {
+    const query = useFixedRouteWasteTypeOptions(stop.clientId, date);
+    const options = query.data?.items;
+    const source = query.data?.source;
+
+    useEffect(() => {
+        if (!options) return;
+        const valid = stop.wasteTypeIds.filter((id) => options.some((option) => option.id === id));
+        if (!stop.wasteTypesSynced && valid.length === 0 && source === 'TARIFA') {
+            onSync(options.map((option) => option.id));
+            return;
+        }
+        if (!stop.wasteTypesSynced || valid.length !== stop.wasteTypeIds.length) onSync(valid);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [options, source]);
+
+    const fieldId = `stop-waste-types-${stop.clientId}`;
+    const missing = !!options && stop.wasteTypeIds.length === 0;
+
+    return (
+        <div className="grid gap-2 px-3 pb-3">
+            <Label htmlFor={fieldId}>Tipos de residuo</Label>
+            <WasteTypeMultiSelect
+                id={fieldId}
+                options={options ?? []}
+                value={stop.wasteTypeIds}
+                onChange={onChange}
+                loading={query.isPending}
+                describedBy={`${fieldId}-hint`}
+                maxVisibleChips={3}
+            />
+            <div id={`${fieldId}-hint`} className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                {query.isError ? (
+                    <p className="text-destructive">No se pudieron cargar los tipos de residuo del cliente.</p>
+                ) : source === 'CATALOGO' ? (
+                    <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                        El cliente no tiene tarifas con tipo de residuo vigentes. Elige del catálogo general.
+                    </p>
+                ) : source === 'TARIFA' ? (
+                    <p>Solo se listan los tipos de las tarifas vigentes del cliente.</p>
+                ) : null}
+                {missing && <p className="text-destructive">Selecciona al menos un tipo de residuo.</p>}
+            </div>
+        </div>
+    );
+}
+
+function StopAddressField({
+    stop,
+    onChange,
+    onPrefill,
+}: {
+    stop: StopDraft;
+    onChange: (address: string) => void;
+    onPrefill: (address: string) => void;
+}) {
+    const { data: reference } = useClientReference(stop.clientId);
+    const suggestedAddress = (reference?.clientAddress?.trim() || reference?.address?.trim()) ?? '';
+
+    useEffect(() => {
+        if (!stop.addressTouched && stop.address === '' && suggestedAddress) {
+            onPrefill(suggestedAddress);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [suggestedAddress, stop.addressTouched, stop.address]);
+
+    const hasPin = stop.lat !== null && stop.lng !== null;
+    const hasEstimate = reference?.lat != null && reference?.lng != null;
+    const prefilledNote =
+        !stop.addressTouched && stop.address !== ''
+            ? stop.address === reference?.address?.trim() && stop.address !== reference?.clientAddress?.trim()
+                ? 'Precargada con la dirección de la última solicitud del cliente.'
+                : 'Precargada con la dirección del cliente.'
+            : null;
+
+    return (
+        <div className="grid gap-2 px-3 pb-3">
+            <Label htmlFor={`stop-address-${stop.clientId}`}>Dirección</Label>
+            <Input
+                id={`stop-address-${stop.clientId}`}
+                value={stop.address}
+                maxLength={300}
+                aria-describedby={`stop-address-${stop.clientId}-hint`}
+                onChange={(e) => onChange(e.target.value)}
+            />
+            <div id={`stop-address-${stop.clientId}-hint`} className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                {prefilledNote && <p>{prefilledNote}</p>}
+                {hasPin ? (
+                    <p>Ubicación en el mapa: fijada en esta parada.</p>
+                ) : hasEstimate ? (
+                    <p>Ubicación en el mapa: aproximada, tomada de la última solicitud. Abre «Ubicar» para fijarla.</p>
+                ) : (
+                    <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                        Ubicación en el mapa: sin ubicar. No aparecerá en el mapa hasta que la ubiques en «Ubicar».
+                    </p>
+                )}
+            </div>
+        </div>
+    );
+}
 
 function StopLocationEditor({
     stop,
@@ -44,6 +172,12 @@ function StopLocationEditor({
 }) {
     const { data: reference, error } = useClientReference(stop.clientId);
     const prefilled = reference?.lat != null && reference?.lng != null;
+    const hasRequestData =
+        !!reference &&
+        (reference.weekdays.length > 0 ||
+            !!reference.startDate ||
+            !!reference.frequencyLabel ||
+            !!reference.address);
 
     useEffect(() => {
         if (stop.lat === null && stop.lng === null && prefilled) {
@@ -59,10 +193,10 @@ function StopLocationEditor({
                     No se pudo cargar la referencia ({(error as ApiError).message ?? 'sin permiso'}).
                 </p>
             )}
-            {!error && !reference && (
+            {!error && !hasRequestData && (
                 <p className="text-xs text-muted-foreground">Sin recolecciones registradas para este cliente.</p>
             )}
-            {!error && reference && (
+            {!error && reference && hasRequestData && (
                 <div className="flex flex-wrap items-center gap-2">
                     <p className="flex-1 text-xs text-muted-foreground">
                         Referencia: {reference.address ?? 'sin dirección'}
@@ -85,7 +219,10 @@ function StopLocationEditor({
                 <LocationPinMap lat={stop.lat} lng={stop.lng} onChange={onChange} />
             </Suspense>
             <p className="text-xs text-muted-foreground">
-                Haz clic en el mapa para ubicar la parada, o arrastra el pin para ajustarla.
+                Haz clic en el mapa para ubicar la parada, o arrastra el pin para ajustarla. El pin define dónde
+                aparece la parada en el mapa de la ruta, en la ruta planeada y en el portal del conductor. Si la parada
+                no tenía pin, al abrir este panel se precarga con la ubicación de la última solicitud del cliente; al
+                guardar, queda fijada.
             </p>
         </div>
     );
@@ -98,6 +235,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         vehicleId: string;
         driverId: string;
         disposalSiteId: string | null;
+        zoneId: string | null;
         name: string;
         weekdays: WeekdayCode[];
         startDate: string;
@@ -110,6 +248,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 vehicleId: fixedRoute.vehicleId,
                 driverId: fixedRoute.driverId,
                 disposalSiteId: fixedRoute.disposalSiteId,
+                zoneId: fixedRoute.zoneId,
                 name: fixedRoute.name ?? '',
                 weekdays: fixedRoute.weekdays as WeekdayCode[],
                 startDate: fixedRoute.startDate?.slice(0, 10) ?? '',
@@ -118,6 +257,10 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     clientId: stop.clientId,
                     lat: stop.lat,
                     lng: stop.lng,
+                    address: stop.address ?? '',
+                    addressTouched: !!stop.address,
+                    wasteTypeIds: (stop.wasteTypes ?? []).map((wasteType) => wasteType.id),
+                    wasteTypesSynced: (stop.wasteTypes ?? []).length > 0,
                 })),
                 crew: fixedRoute.crew.map((m) => ({
                     name: m.name,
@@ -129,6 +272,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 vehicleId: '',
                 driverId: '',
                 disposalSiteId: null,
+                zoneId: null,
                 name: '',
                 weekdays: [] as WeekdayCode[],
                 startDate: '',
@@ -165,6 +309,11 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         queryFn: () => apiClient.get<DisposalSite[]>('/api/disposal-sites'),
     });
 
+    const { data: zones } = useQuery({
+        queryKey: ['zones'] as const,
+        queryFn: () => apiClient.get<Zone[]>('/api/zones'),
+    });
+
     const { data: clientsData, isPending: clientsPending } = useQuery({
         queryKey: ['clients-picker', clientSearch] as const,
         queryFn: () =>
@@ -178,11 +327,18 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                 vehicleId: form.vehicleId,
                 driverId: form.driverId,
                 disposalSiteId: form.disposalSiteId,
+                zoneId: form.zoneId,
                 name: form.name,
                 weekdays: form.weekdays,
                 startDate: form.startDate || null,
                 endDate: form.endDate || null,
-                stops: form.stops,
+                stops: form.stops.map((stop) => ({
+                    clientId: stop.clientId,
+                    lat: stop.lat,
+                    lng: stop.lng,
+                    address: stop.address.trim() || null,
+                    wasteTypeIds: stop.wasteTypeIds,
+                })),
                 crew: form.crew,
             };
             if (fixedRoute) {
@@ -192,8 +348,14 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         },
         onSuccess: async ({ meta }) => {
             assignmentToast(fixedRoute ? 'Ruta fija actualizada.' : 'Ruta fija creada.', meta?.notification);
+            for (const warning of meta?.contractWarnings ?? []) {
+                toast.warning(warning, { duration: 12000 });
+            }
             await queryClient.invalidateQueries({ queryKey: schedulingKeys.fixedRoutes() });
             onDone();
+        },
+        onError: (error) => {
+            toast.error((error as ApiError).message ?? 'No se pudo guardar la ruta fija.');
         },
     });
 
@@ -232,7 +394,18 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
             }
             return {
                 ...current,
-                stops: [...current.stops, { clientId: client.id, lat: null, lng: null }],
+                stops: [
+                    ...current.stops,
+                    {
+                        clientId: client.id,
+                        lat: null,
+                        lng: null,
+                        address: client.address?.trim() ?? '',
+                        addressTouched: false,
+                        wasteTypeIds: [],
+                        wasteTypesSynced: false,
+                    },
+                ],
             };
         });
         setSelectedClientsById((current) => ({ ...current, [client.id]: client }));
@@ -262,22 +435,51 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
         }));
     }
 
+    function setStopAddress(clientId: string, address: string) {
+        setForm((current) => ({
+            ...current,
+            stops: current.stops.map((stop) =>
+                stop.clientId === clientId ? { ...stop, address, addressTouched: true } : stop,
+            ),
+        }));
+    }
+
+    function prefillStopAddress(clientId: string, address: string) {
+        setForm((current) => ({
+            ...current,
+            stops: current.stops.map((stop) =>
+                stop.clientId === clientId && !stop.addressTouched && stop.address === ''
+                    ? { ...stop, address }
+                    : stop,
+            ),
+        }));
+    }
+
+    function setStopWasteTypes(clientId: string, wasteTypeIds: string[]) {
+        setForm((current) => ({
+            ...current,
+            stops: current.stops.map((stop) =>
+                stop.clientId === clientId ? { ...stop, wasteTypeIds, wasteTypesSynced: true } : stop,
+            ),
+        }));
+    }
+
+    const overdueStopsCount = useClientsOverdueCount(form.stops.map((stop) => stop.clientId));
+    const today = todayInBogota();
+    const wasteTypesDate = form.startDate && form.startDate > today ? form.startDate : today;
+    const stopsMissingWasteTypes = form.stops.some((stop) => stop.wasteTypeIds.length === 0);
+
+    const dateRangeInvalid = Boolean(form.startDate && form.endDate && form.endDate < form.startDate);
+
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
+        if (dateRangeInvalid) return;
         save.mutate();
     }
 
     return (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-2 overflow-hidden">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-2">
             <div className="flex flex-col gap-4">
-                {save.error && (
-                    <Alert variant="destructive">
-                        <AlertCircle />
-                        <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo guardar la ruta fija.'}
-                        </AlertDescription>
-                    </Alert>
-                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
                         <Label htmlFor="route-vehicle">Vehículo</Label>
@@ -293,8 +495,13 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                     ?.filter((vehicle) => vehicle.isActive)
                                     .map((vehicle) => (
                                         <SelectItem key={vehicle.id} value={vehicle.id}>
-                                            {vehicle.plate}
-                                            {vehicle.name ? ` — ${vehicle.name}` : ''}
+                                            <span className="flex items-center gap-2">
+                                                <span>
+                                                    {vehicle.plate}
+                                                    {vehicle.name ? ` — ${vehicle.name}` : ''}
+                                                </span>
+                                                <VehicleDocsBadge documents={vehicle.documents} />
+                                            </span>
                                         </SelectItem>
                                     ))}
                             </SelectContent>
@@ -308,7 +515,28 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                             onChange={(e) => setForm({ ...form, name: e.target.value })}
                         />
                     </div>
-                    <div className="grid gap-2 sm:col-span-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="route-zone">Zona (opcional)</Label>
+                        <Select
+                            value={form.zoneId ?? 'none'}
+                            onValueChange={(value) => setForm({ ...form, zoneId: value === 'none' ? null : value })}
+                        >
+                            <SelectTrigger id="route-zone" className="w-full">
+                                <SelectValue placeholder="Sin zona asignada" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">Sin zona asignada</SelectItem>
+                                {zones
+                                    ?.filter((zone) => zone.active || zone.id === form.zoneId)
+                                    .map((zone) => (
+                                        <SelectItem key={zone.id} value={zone.id}>
+                                            {zone.name}
+                                        </SelectItem>
+                                    ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
                         <Label htmlFor="route-disposal-site">Destino (opcional)</Label>
                         <Select
                             value={form.disposalSiteId ?? 'none'}
@@ -359,28 +587,43 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2">
-                        <Label htmlFor="route-start-date">Vigente desde (opcional)</Label>
-                        <Input
+                        <Label htmlFor="route-start-date">Inicio de operación (opcional)</Label>
+                        <DatePicker
                             id="route-start-date"
-                            type="date"
                             value={form.startDate}
-                            max={form.endDate || undefined}
-                            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                            placeholder="Sin fecha de inicio"
+                            aria-describedby="route-start-date-help"
+                            onChange={(value) => setForm({ ...form, startDate: value ?? '' })}
                         />
+                        <p id="route-start-date-help" className="text-xs text-muted-foreground">
+                            Si lo dejas vacío, la ruta ya está operando.
+                        </p>
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="route-end-date">Vigente hasta (opcional)</Label>
-                        <Input
+                        <Label htmlFor="route-end-date">Fin de operación (opcional)</Label>
+                        <DatePicker
                             id="route-end-date"
-                            type="date"
                             value={form.endDate}
-                            min={form.startDate || undefined}
-                            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                            placeholder="Sin fecha de cierre"
+                            aria-invalid={dateRangeInvalid || undefined}
+                            aria-describedby={
+                                dateRangeInvalid ? 'route-end-date-help route-end-date-error' : 'route-end-date-help'
+                            }
+                            onChange={(value) => setForm({ ...form, endDate: value ?? '' })}
                         />
+                        <p id="route-end-date-help" className="text-xs text-muted-foreground">
+                            Si lo dejas vacío, la ruta no tiene fecha de cierre.
+                        </p>
+                        {dateRangeInvalid && (
+                            <p id="route-end-date-error" className="text-xs text-destructive">
+                                La fecha de fin no puede ser anterior a la de inicio.
+                            </p>
+                        )}
                     </div>
                     <p className="text-xs text-muted-foreground sm:col-span-2">
-                        Fuera de este rango la ruta no genera servicios en la programación. Sin fechas, la ruta corre
-                        indefinidamente.
+                        Antes del inicio o después del fin, la ruta no genera servicios en la programación semanal.
+                        Por ejemplo, si el inicio es el 1 de marzo y el fin el 31 de mayo, la ruta solo aparecerá en
+                        la programación de esas fechas.
                     </p>
                 </div>
 
@@ -414,6 +657,20 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
 
                 <div className="grid gap-2">
                     <Label>Paradas de la ruta ({form.stops.length})</Label>
+                    <p className="text-xs text-muted-foreground">
+                        La dirección de cada parada se muestra en la programación y al conductor; es solo texto y no
+                        mueve el pin. El pin, en «Ubicar», define dónde aparece la parada en el mapa.
+                    </p>
+                    {overdueStopsCount > 0 && (
+                        <Alert variant="warning">
+                            <AlertTriangle />
+                            <AlertDescription>
+                                {overdueStopsCount === 1
+                                    ? '1 parada tiene un cliente con cartera vencida en Siesa.'
+                                    : `${overdueStopsCount} paradas tienen clientes con cartera vencida en Siesa.`}
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     {!!form.stops.length && (
                         <div className="rounded-md border border-border">
                             {form.stops.map((stop, index) => {
@@ -470,6 +727,18 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                                 <X />
                                             </Button>
                                         </div>
+                                        <ClientCarteraNotice clientId={stop.clientId} className="mx-3 mb-2" />
+                                        <StopAddressField
+                                            stop={stop}
+                                            onChange={(address) => setStopAddress(stop.clientId, address)}
+                                            onPrefill={(address) => prefillStopAddress(stop.clientId, address)}
+                                        />
+                                        <StopWasteTypesField
+                                            stop={stop}
+                                            date={wasteTypesDate}
+                                            onChange={(ids) => setStopWasteTypes(stop.clientId, ids)}
+                                            onSync={(ids) => setStopWasteTypes(stop.clientId, ids)}
+                                        />
                                         {expanded && (
                                             <StopLocationEditor
                                                 stop={stop}
@@ -507,6 +776,14 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     </div>
                 </div>
             </div>
+            {save.error && (
+                <Alert variant="destructive" role="alert">
+                    <AlertCircle />
+                    <AlertDescription>
+                        {(save.error as ApiError).message ?? 'No se pudo guardar la ruta fija.'}
+                    </AlertDescription>
+                </Alert>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancelar
@@ -516,10 +793,12 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     disabled={
                         save.isPending ||
                         !isOnline ||
+                        dateRangeInvalid ||
                         !form.vehicleId ||
                         !form.driverId ||
                         form.weekdays.length === 0 ||
-                        form.stops.length === 0
+                        form.stops.length === 0 ||
+                        stopsMissingWasteTypes
                     }
                 >
                     {save.isPending ? 'Guardando…' : 'Guardar'}

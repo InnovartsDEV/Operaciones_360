@@ -1,9 +1,20 @@
-import { Injectable } from '@nestjs/common';
-import { parseBranding, type ClientRespondWasteRequest } from '@repo/shared';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  parseBranding,
+  type ClientRespondWasteRequest,
+  type ProposeRequestDelivery,
+} from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { CollectionEvidenceService } from '../../../route-scheduling/scheduled-services/application/collection-evidence.service';
+import { ClientTripSummaryService } from '../../../route-scheduling/disposal-trips/application/client-trip-summary.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { WasteRequestDocumentsService } from '../../waste-requests/application/waste-request-documents.service';
 import { WasteRequestCatalogsService } from '../../waste-requests/application/waste-request-catalogs.service';
+import { QuoteAuthorizationDocumentsService } from '../../waste-requests/application/quote-authorization-documents.service';
 
 @Injectable()
 export class ClientPortalService {
@@ -12,6 +23,9 @@ export class ClientPortalService {
     private readonly wasteRequestsService: WasteRequestsService,
     private readonly documentsService: WasteRequestDocumentsService,
     private readonly catalogsService: WasteRequestCatalogsService,
+    private readonly quoteAuthorizationDocuments: QuoteAuthorizationDocumentsService,
+    private readonly collectionEvidence: CollectionEvidenceService,
+    private readonly tripSummaries: ClientTripSummaryService,
   ) {}
 
   private async myAccounts(userId: string) {
@@ -24,7 +38,35 @@ export class ClientPortalService {
 
   async listMyRequests(userId: string) {
     const accounts = await this.myAccounts(userId);
-    return this.wasteRequestsService.findAllForClientPortal(accounts);
+    const requests =
+      await this.wasteRequestsService.findAllForClientPortal(accounts);
+    if (requests.length === 0) return requests;
+
+    const parameterIds = new Set(
+      requests.map((request) => request.requesterDocumentTypeId),
+    );
+
+    const parameters = await this.prisma.parameter.findMany({
+      where: { id: { in: [...parameterIds] } },
+      select: { id: true, name: true, code: true },
+    });
+    const parametersById = new Map(
+      parameters.map((parameter) => [parameter.id, parameter]),
+    );
+
+    return requests.map((request) => {
+      const documentType = parametersById.get(request.requesterDocumentTypeId);
+      return {
+        ...request,
+        requesterDocumentType: documentType
+          ? {
+              id: documentType.id,
+              name: documentType.name,
+              code: documentType.code,
+            }
+          : null,
+      };
+    });
   }
 
   async myOrganizations(userId: string) {
@@ -55,26 +97,49 @@ export class ClientPortalService {
     });
   }
 
-  async myWasteTypeNames(userId: string) {
-    const accounts = await this.myAccounts(userId);
-    const organizationIds = [...new Set(accounts.map((a) => a.organizationId))];
-    const catalogs = await Promise.all(
-      organizationIds.map((organizationId) =>
-        this.catalogsService.forOrganization(organizationId),
-      ),
-    );
-    const names: Record<string, string> = {};
-    for (const catalog of catalogs) {
-      for (const parameter of catalog.wasteType) {
-        names[parameter.id] = parameter.name;
-      }
-    }
-    return names;
-  }
-
   async getMyRequest(userId: string, id: string) {
     const accounts = await this.myAccounts(userId);
     return this.wasteRequestsService.findOneForClientPortal(id, accounts);
+  }
+
+  async getMyRequestDetail(userId: string, id: string) {
+    const wasteRequest =
+      await this.wasteRequestsService.findOneForClientPortalWithProgress(
+        id,
+        await this.myAccounts(userId),
+      );
+    const serviceDetails = await Promise.all(
+      wasteRequest.services.map(async (service) => {
+        const [collectionEvidence, weighing] = await Promise.all([
+          this.collectionEvidence.findOne(
+            wasteRequest.organizationId,
+            service.id,
+          ),
+          this.tripSummaries.findWeighingForService(
+            wasteRequest.organizationId,
+            service.id,
+          ),
+        ]);
+        return { serviceId: service.id, collectionEvidence, weighing };
+      }),
+    );
+    return { ...wasteRequest, serviceDetails };
+  }
+
+  async getMyEvidencePhoto(userId: string, id: string, photoId: string) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    for (const service of wasteRequest.services) {
+      try {
+        return await this.collectionEvidence.getPhoto(
+          wasteRequest.organizationId,
+          service.id,
+          photoId,
+        );
+      } catch (error) {
+        if (!(error instanceof NotFoundException)) throw error;
+      }
+    }
+    throw new NotFoundException('Evidencia no encontrada.');
   }
 
   async getMyRequestCatalogs(userId: string, id: string) {
@@ -100,19 +165,71 @@ export class ClientPortalService {
     );
   }
 
+  async getMyQuoteDocuments(userId: string, id: string) {
+    const wasteRequest = await this.getMyRequest(userId, id);
+    return this.quoteAuthorizationDocuments.state(wasteRequest);
+  }
+
+  async uploadMyQuoteDocument(
+    userId: string,
+    id: string,
+    documentKind: string | undefined,
+    file: Express.Multer.File | undefined,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Debe adjuntar un archivo.');
+    }
+    const wasteRequest = await this.getMyRequest(userId, id).catch(
+      async (error: unknown) => {
+        await this.quoteAuthorizationDocuments.discard(file);
+        throw error;
+      },
+    );
+    return this.quoteAuthorizationDocuments.upload(
+      wasteRequest,
+      documentKind,
+      file,
+    );
+  }
+
+  async proposeRequestDelivery(
+    userId: string,
+    id: string,
+    dto: ProposeRequestDelivery,
+  ) {
+    const accounts = await this.myAccounts(userId);
+    return this.wasteRequestsService.proposeRequestDelivery(
+      id,
+      accounts,
+      dto,
+      userId,
+    );
+  }
+
   async respond(
     userId: string,
     id: string,
     decision: ClientRespondWasteRequest['decision'],
     reason: string | null,
+    delivery: ClientRespondWasteRequest['delivery'] | null = null,
   ) {
     const accounts = await this.myAccounts(userId);
+    if (decision === 'ACEPTADA_CLIENTE') {
+      const wasteRequest =
+        await this.wasteRequestsService.findOneForClientPortal(id, accounts);
+      if (wasteRequest.status === 'COTIZADA') {
+        await this.quoteAuthorizationDocuments.assertRequiredUploaded(
+          wasteRequest,
+        );
+      }
+    }
     return this.wasteRequestsService.respondAsClient(
       id,
       accounts,
       decision,
       reason,
       userId,
+      delivery ?? null,
     );
   }
 }

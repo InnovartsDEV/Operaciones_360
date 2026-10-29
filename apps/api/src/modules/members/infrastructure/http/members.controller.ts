@@ -16,10 +16,8 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../audit/infrastructure/http/audited.decorator';
 import { MembersService } from '../../application/members.service';
 import { AssignMemberAreaDto } from './dto/assign-member-area.dto';
-import { CreateMemberDto } from './dto/create-member.dto';
 import { CreateMemberAccountDto } from './dto/create-member-account.dto';
 import { ListMembersDto } from './dto/list-members.dto';
-import { SearchUsersDto } from './dto/search-users.dto';
 import { SetMemberPasswordDto } from './dto/set-member-password.dto';
 import { UpdateMemberUserDto } from './dto/update-member-user.dto';
 
@@ -33,26 +31,6 @@ export class MembersController {
     return this.membersService.findAll(
       session.session.activeOrganizationId!,
       dto.role,
-    );
-  }
-
-  @MemberHasPermission({ permissions: { member: ['create'] } })
-  @Get('search')
-  searchUsers(@Session() session: UserSession, @Query() dto: SearchUsersDto) {
-    return this.membersService.searchUsers(
-      dto.q,
-      session.session.activeOrganizationId!,
-    );
-  }
-
-  @Audited('Member')
-  @MemberHasPermission({ permissions: { member: ['create'] } })
-  @Post()
-  createMember(@Session() session: UserSession, @Body() dto: CreateMemberDto) {
-    return this.membersService.createMember(
-      dto.userId,
-      dto.role,
-      session.session.activeOrganizationId!,
     );
   }
 

@@ -22,6 +22,7 @@ export type AssignmentNotificationKind = 'SERVICIO' | 'RUTA_FIJA' | 'VEHICULO';
 export type AssignmentNotificationChange =
   | 'ASIGNACION'
   | 'REASIGNACION'
+  | 'MODIFICACION'
   | 'DESASIGNACION';
 
 export interface AssignmentNotification {
@@ -39,6 +40,7 @@ export interface AssignmentNotification {
   weekdays: string[] | null;
   crew: { name: string; role: string | null }[];
   reason: string | null;
+  wasteTypeNames?: string[];
 }
 
 export interface SchedulingNotificationPort {
@@ -51,4 +53,9 @@ export interface SchedulingNotificationPort {
     details: UrgentServiceCrewNotification,
   ): Promise<void>;
   notifyAssignment(to: string, details: AssignmentNotification): Promise<void>;
+  notifyDriverPortalInvitation(
+    to: string,
+    url: string,
+    organizationId: string,
+  ): Promise<void>;
 }

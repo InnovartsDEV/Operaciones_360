@@ -15,7 +15,6 @@ export type PlannedStop = {
     label: string | null;
     serviceNumber: string | null;
     pickupTime: string | null;
-    durationMinutes: number | null;
     estimatedLoad: number | null;
     address: string | null;
     lat: number;

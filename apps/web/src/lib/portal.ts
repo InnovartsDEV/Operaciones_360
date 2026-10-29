@@ -1,4 +1,4 @@
-import type { OrganizationBranding, WasteRequest, WasteRequestStatus } from '@repo/shared';
+import type { OrganizationBranding, WasteRequest } from '@repo/shared';
 
 export const portalCurrency = new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -10,7 +10,17 @@ export const portalDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium'
 
 export const portalShortDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
 
-export type WasteTypeNames = Record<string, string>;
+export const portalDateTime = new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'America/Bogota',
+});
+
+const portalWeightNumber = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
+export function portalWeight(value: number): string {
+    return `${portalWeightNumber.format(value)} kg`;
+}
 
 export type ClientPortalOrganization = {
     organizationId: string;
@@ -20,9 +30,9 @@ export type ClientPortalOrganization = {
     branding?: OrganizationBranding | null;
 };
 
-export function wasteSummary(wasteRequest: WasteRequest, names?: WasteTypeNames): string {
+export function wasteSummary(wasteRequest: WasteRequest): string {
     const labels = wasteRequest.items
-        .map((item) => names?.[item.wasteTypeId])
+        .map((item) => item.wasteType?.name)
         .filter((name): name is string => !!name);
     if (labels.length) return labels.join(' · ');
     const count = wasteRequest.items.length;
@@ -45,21 +55,3 @@ export function requestsSummaryLine(requests: WasteRequest[]): string {
         : `${open} en curso · ${requests.length} en total`;
 }
 
-export const RAIL_STEPS: { status: WasteRequestStatus; label: string }[] = [
-    { status: 'PENDIENTE_COTIZACION', label: 'Recibida' },
-    { status: 'COTIZADA', label: 'Cotizada' },
-    { status: 'PROGRAMADA', label: 'Programada' },
-    { status: 'CERRADA', label: 'Completada' },
-];
-
-export function railStepIndex(status: WasteRequestStatus): number {
-    const normalized = status === 'PENDIENTE' ? 'PENDIENTE_COTIZACION' : status;
-    return Math.max(
-        0,
-        RAIL_STEPS.findIndex((step) => step.status === normalized),
-    );
-}
-
-export function showsRail(status: WasteRequestStatus): boolean {
-    return status !== 'BLOQUEADA' && status !== 'RECHAZADA';
-}

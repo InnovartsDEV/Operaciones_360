@@ -5,7 +5,7 @@ import {
   type NewAuditLogEntry,
 } from '../domain/ports/audit-log.port';
 
-const MAX_LIMIT = 100;
+const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 50;
 
 @Injectable()

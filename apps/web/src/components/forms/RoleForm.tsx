@@ -35,10 +35,17 @@ export const RESOURCE_LABELS: Record<string, string> = {
     vehicleAssignment: 'Asignaciones de vehículos',
     fixedRoute: 'Rutas fijas',
     scheduledService: 'Servicios programados',
+    weighing: 'Pesaje en báscula',
     form: 'Formularios',
     formSubmission: 'Respuestas de formularios',
     reports: 'Reportes',
     notification: 'Notificaciones',
+    plantillas: 'Plantillas',
+    documentos: 'Documentos emitidos',
+    fragmentos: 'Fragmentos',
+    bloques: 'Encabezados y pies',
+    cargos: 'Cargos (firmas)',
+    categorias: 'Categorías de plantillas',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -55,6 +62,7 @@ export const ACTION_LABELS: Record<string, string> = {
     manageNotificationSettings: 'Gestionar notificaciones',
     decideCartera: 'Decidir cartera pendiente',
     manageDocuments: 'Cargar documentos',
+    negotiateTariff: 'Negociar tarifas',
     assign: 'Asignar',
     sync: 'Sincronizar',
     updateUser: 'Editar datos de la cuenta',
@@ -64,8 +72,16 @@ export const ACTION_LABELS: Record<string, string> = {
     updateStatus: 'Actualizar estado',
     updatePriority: 'Actualizar prioridad',
     recordResult: 'Registrar resultado',
+    registerEntry: 'Registrar ingreso',
+    registerExit: 'Registrar salida',
     publish: 'Publicar',
     manageFields: 'Gestionar campos',
+    approve: 'Aprobar',
+    manageAssets: 'Gestionar imágenes',
+    generate: 'Generar',
+    void: 'Anular',
+    manageSeries: 'Gestionar series',
+    associateTemplates: 'Asociar plantillas',
 };
 
 function emptyPermissions(): Record<string, string[]> {

@@ -20,7 +20,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:seed": "prisma db seed",
     "db:seed:prod": "node dist/prisma/seed.js",
-    "backfill:scheduled-services": "node -r ts-node/register scripts/backfill-ad-hoc-scheduled-services.ts"
+    "db:seed:etapa2": "node -r ts-node/register scripts/seed-etapa2.ts"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",
@@ -41,13 +41,16 @@
     "bullmq": "^6.3.4",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",
+    "exceljs": "^4.4.0",
     "ioredis": "^5",
     "multer": "^2.2.0",
     "nestjs-zod": "^5.5.0",
     "nodemailer": "^9.0.3",
     "openai": "^7.3.0",
+    "pdfkit": "^0.20.2",
     "pg": "^8.22.0",
     "prisma": "^7.9.1",
+    "qrcode": "1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "zod": "^4.4.3"
@@ -63,7 +66,9 @@
     "@types/multer": "^2.2.0",
     "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.1",
+    "@types/pdfkit": "^0.17.6",
     "@types/pg": "^8.20.3",
+    "@types/qrcode": "1.5.5",
     "@types/supertest": "^7.0.0",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",

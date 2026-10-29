@@ -26,9 +26,7 @@ export class PrismaMemberRepository implements MemberRepositoryPort {
       orderBy: { createdAt: 'asc' },
     });
     if (!role) return members;
-    return members.filter((member) =>
-      member.role.split(',').includes(role),
-    );
+    return members.filter((member) => member.role.split(',').includes(role));
   }
 
   findById(id: string) {
@@ -43,18 +41,6 @@ export class PrismaMemberRepository implements MemberRepositoryPort {
       where: { id },
       data: { areaId: dto.areaId ?? null },
       include: { user: { select: userSelect } },
-    });
-  }
-
-  searchUsers(q: string, organizationId: string) {
-    return this.prisma.user.findMany({
-      where: {
-        email: { contains: q, mode: 'insensitive' },
-        NOT: { members: { some: { organizationId } } },
-      },
-      select: { id: true, name: true, email: true },
-      take: 10,
-      orderBy: { email: 'asc' },
     });
   }
 }

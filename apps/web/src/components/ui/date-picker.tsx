@@ -29,16 +29,22 @@ function DatePicker({
     onChange,
     placeholder = 'Selecciona una fecha',
     disabled = false,
+    minDate,
     size = 'default',
     className,
+    'aria-describedby': ariaDescribedBy,
+    'aria-invalid': ariaInvalid,
 }: {
     id: string;
     value: string | null | undefined;
     onChange: (value: string | null) => void;
     placeholder?: string;
     disabled?: boolean;
+    minDate?: string;
     size?: 'default' | 'lg';
     className?: string;
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean;
 }) {
     const [open, setOpen] = React.useState(false);
 
@@ -50,6 +56,8 @@ function DatePicker({
                     type="button"
                     variant="outline"
                     disabled={disabled}
+                    aria-describedby={ariaDescribedBy}
+                    aria-invalid={ariaInvalid}
                     className={cn(
                         'w-full justify-start gap-2 px-3 text-left font-normal',
                         size === 'lg' && 'h-11 px-4 text-base',
@@ -65,6 +73,7 @@ function DatePicker({
                 <Calendar
                     mode="single"
                     selected={parseDateValue(value)}
+                    disabled={minDate ? { before: parseDateValue(minDate)! } : undefined}
                     onSelect={(date) => {
                         onChange(toDateValue(date));
                         setOpen(false);

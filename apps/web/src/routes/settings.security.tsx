@@ -29,8 +29,8 @@ import { Separator } from '../components/ui/separator';
 import { Skeleton } from '../components/ui/skeleton';
 import { Table, TableHeader, TableRow, TableHead, TableCell, TableBody } from '../components/ui/table';
 import { DesktopOnly, RecordCard, RecordCardList } from '../components/record-card';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { fadeUp } from '../lib/motion';
+import { RowActions } from '../components/row-actions';
 
 export const Route = createFileRoute('/settings/security')({
     beforeLoad: async ({ context }) => {
@@ -303,16 +303,18 @@ function SessionsCard() {
                                     ]}
                                     actions={
                                         !isCurrent ? (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="text-destructive hover:text-destructive"
-                                                disabled={revoke.isPending}
-                                                onClick={() => revoke.mutate(item.token)}
-                                            >
-                                                <Trash2 />
-                                                Cerrar sesión
-                                            </Button>
+                                            <RowActions
+                                                label="Acciones de la sesión"
+                                                items={[
+                                                    {
+                                                        label: 'Cerrar sesión',
+                                                        icon: Trash2,
+                                                        destructive: true,
+                                                        disabled: revoke.isPending,
+                                                        onSelect: () => revoke.mutate(item.token),
+                                                    },
+                                                ]}
+                                            />
                                         ) : undefined
                                     }
                                 />
@@ -326,10 +328,10 @@ function SessionsCard() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead>Acciones</TableHead>
                                     <TableHead>Dispositivo</TableHead>
                                     <TableHead>IP</TableHead>
                                     <TableHead>Última actividad</TableHead>
-                                    <TableHead className="text-right">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -339,6 +341,22 @@ function SessionsCard() {
                                     const DeviceIcon = device.mobile ? Smartphone : Monitor;
                                     return (
                                         <TableRow key={item.token}>
+                                            <TableCell>
+                                                {!isCurrent && (
+                                                    <RowActions
+                                                        label="Acciones de la sesión"
+                                                        items={[
+                                                            {
+                                                                label: 'Cerrar sesión',
+                                                                icon: Trash2,
+                                                                destructive: true,
+                                                                disabled: revoke.isPending,
+                                                                onSelect: () => revoke.mutate(item.token),
+                                                            },
+                                                        ]}
+                                                    />
+                                                )}
+                                            </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-3">
                                                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -365,20 +383,6 @@ function SessionsCard() {
                                             <TableCell className="text-muted-foreground">
                                                 {new Date(item.updatedAt).toLocaleString('es-CO')}
                                             </TableCell>
-                                            <TableCell className="text-right">
-                                                {!isCurrent && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="text-destructive hover:text-destructive"
-                                                        disabled={revoke.isPending}
-                                                        onClick={() => revoke.mutate(item.token)}
-                                                    >
-                                                        <Trash2 />
-                                                        <span className="sr-only">Cerrar sesión</span>
-                                                    </Button>
-                                                )}
-                                            </TableCell>
                                         </TableRow>
                                     );
                                 })}
@@ -388,7 +392,7 @@ function SessionsCard() {
                 )}
 
                 {!isPending && !error && !!sessions && sessions.length > 1 && (
-                    <div className="flex justify-end">
+                    <div className="flex justify-end mb-4">
                         <Button
                             variant="outline"
                             size="sm"
@@ -634,32 +638,18 @@ function SecurityPage() {
                     <h1 className="text-2xl font-semibold text-foreground">Seguridad</h1>
                 </div>
 
-                <div className="w-full max-w-2xl">
-                    <Tabs defaultValue="password">
-                        <TabsList variant="line">
-                            <TabsTrigger value="password">Contraseña</TabsTrigger>
-                            <TabsTrigger value="sessions">Sesiones activas</TabsTrigger>
-                            <TabsTrigger value="2fa">Verificación en dos pasos</TabsTrigger>
-                        </TabsList>
-
-                        <motion.div
-                            variants={fadeUp}
-                            initial="hidden"
-                            animate="visible"
-                            className="flex flex-col gap-4 pt-4"
-                        >
-                            <TabsContent value="password">
-                                <ChangePasswordCard />
-                            </TabsContent>
-                            <TabsContent value="sessions">
-                                <SessionsCard />
-                            </TabsContent>
-                            <TabsContent value="2fa">
-                                <TwoFactorCard />
-                            </TabsContent>
-                        </motion.div>
-                    </Tabs>
-                </div>
+                <motion.div
+                    variants={fadeUp}
+                    initial="hidden"
+                    animate="visible"
+                    className="grid gap-6 md:grid-cols-2"
+                >
+                    <ChangePasswordCard />
+                    <TwoFactorCard />
+                    <div className="md:col-span-2">
+                        <SessionsCard />
+                    </div>
+                </motion.div>
             </div>
         </AppLayout>
     );

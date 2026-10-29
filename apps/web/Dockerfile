@@ -5,7 +5,7 @@
 # rebuild the image if it needs to change, it can't be swapped at container
 # start like a backend env var.
 
-FROM node:22-bookworm-slim AS base
+FROM node:24.22.1-bookworm-slim AS base
 RUN corepack enable
 WORKDIR /repo
 

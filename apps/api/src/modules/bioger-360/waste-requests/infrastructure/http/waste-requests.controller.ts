@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -18,7 +19,6 @@ import {
   Session,
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
-import type { WasteRequestStatus } from '@prisma/client';
 import type { WasteRequestDisplayStatus } from '@repo/shared';
 import type { Response } from 'express';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
@@ -30,16 +30,23 @@ import { WasteRequestDocumentsService } from '../../application/waste-request-do
 import { WasteRequestCatalogsService } from '../../application/waste-request-catalogs.service';
 import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.repository.port';
 import {
+  AddWasteRequestVehicleDto,
+  CancelWasteRequestVehicleDto,
+  CloseWasteRequestDto,
+  UpdateWasteRequestVehicleDto,
   AssignWasteRequestMemberDto,
   CarteraDecisionDto,
+  CreateInternalWasteRequestDto,
   CreateWasteRequestDraftDto,
   CreateWasteRequestDto,
   GenerateQuoteDto,
+  RescheduleClientDeliveryDto,
   ScheduleWasteRequestDto,
   UpdateWasteRequestDto,
   UpdateWasteRequestStatusDto,
   WasteRequestPrecheckDto,
 } from './dto/create-waste-request.dto';
+import { VehiclesAvailabilityQueryDto } from './dto/vehicles-availability-query.dto';
 
 @RequireActiveOrg()
 @Controller('waste-requests')
@@ -59,8 +66,7 @@ export class WasteRequestsController {
   ) {
     return this.wasteRequestsService.precheck(
       session.session.activeOrganizationId!,
-      dto.documentNumber,
-      'INTERNAL',
+      dto.clientId,
     );
   }
 
@@ -74,7 +80,8 @@ export class WasteRequestsController {
     return this.draftsService.create(
       session.session.activeOrganizationId!,
       'INTERNAL',
-      dto.documentNumber,
+      dto.clientId,
+      session.user.id,
     );
   }
 
@@ -94,6 +101,7 @@ export class WasteRequestsController {
       'INTERNAL',
       documentKind,
       file,
+      session.user.id,
     );
   }
 
@@ -107,6 +115,7 @@ export class WasteRequestsController {
       draftId,
       session.session.activeOrganizationId!,
       'INTERNAL',
+      session.user.id,
     );
   }
 
@@ -123,6 +132,7 @@ export class WasteRequestsController {
       documentId,
       session.session.activeOrganizationId!,
       'INTERNAL',
+      session.user.id,
     );
   }
 
@@ -139,7 +149,6 @@ export class WasteRequestsController {
       'INTERNAL',
       draftId,
       dto,
-      undefined,
       session.user.id,
     );
   }
@@ -147,11 +156,16 @@ export class WasteRequestsController {
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
   @Post()
-  create(@Session() session: UserSession, @Body() dto: CreateWasteRequestDto) {
+  create(
+    @Session() session: UserSession,
+    @Body() dto: CreateInternalWasteRequestDto,
+  ) {
+    const { clientId, ...input } = dto;
     return this.wasteRequestsService.create(
       session.session.activeOrganizationId!,
       'INTERNAL',
-      dto,
+      clientId,
+      input,
       session.user.id,
     );
   }
@@ -169,7 +183,27 @@ export class WasteRequestsController {
     @Query('wasteTypeId') wasteTypeId?: string,
     @Query('clientStatus') clientStatus?: WasteRequestClientStatus,
     @Query('assignedMemberId') assignedMemberId?: string,
+    @Query('overdue') overdue?: string,
+    @Query('readyToClose') readyToClose?: string,
+    @Query('requiresTransport') requiresTransport?: string,
   ) {
+    if (
+      requiresTransport !== undefined &&
+      requiresTransport !== 'true' &&
+      requiresTransport !== 'false'
+    ) {
+      throw new BadRequestException('requiresTransport debe ser true o false.');
+    }
+    if (overdue !== undefined && overdue !== 'true' && overdue !== 'false') {
+      throw new BadRequestException('overdue debe ser true o false.');
+    }
+    if (
+      readyToClose !== undefined &&
+      readyToClose !== 'true' &&
+      readyToClose !== 'false'
+    ) {
+      throw new BadRequestException('readyToClose debe ser true o false.');
+    }
     return this.wasteRequestsService.findAll(
       session.session.activeOrganizationId!,
       status,
@@ -181,10 +215,15 @@ export class WasteRequestsController {
       wasteTypeId,
       clientStatus,
       assignedMemberId,
+      overdue === undefined ? undefined : overdue === 'true',
+      readyToClose === undefined ? undefined : readyToClose === 'true',
+      requiresTransport === undefined
+        ? undefined
+        : requiresTransport === 'true',
     );
   }
 
-  @MemberHasPermission({ permissions: { wasteRequest: ['create'] } })
+  @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
   @Get('catalogs')
   catalogs(@Session() session: UserSession) {
     return this.catalogsService.forOrganization(
@@ -197,12 +236,12 @@ export class WasteRequestsController {
   catalogByWasteType(
     @Session() session: UserSession,
     @Query('wasteTypeId') wasteTypeId: string,
-    @Query('documentNumber') documentNumber: string,
+    @Query('clientId') clientId: string,
   ) {
     return this.wasteRequestsService.findCatalogByWasteType(
       session.session.activeOrganizationId!,
       wasteTypeId,
-      documentNumber,
+      clientId,
     );
   }
 
@@ -238,7 +277,7 @@ export class WasteRequestsController {
   @MemberHasPermission({ permissions: { wasteRequest: ['read'] } })
   @Get(':id')
   findOne(@Session() session: UserSession, @Param('id') id: string) {
-    return this.wasteRequestsService.findOne(
+    return this.wasteRequestsService.findOneWithProgress(
       id,
       session.session.activeOrganizationId!,
     );
@@ -299,6 +338,92 @@ export class WasteRequestsController {
     return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
   }
 
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/vehicles')
+  async addVehicle(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: AddWasteRequestVehicleDto,
+  ) {
+    const { wasteRequest, notification } =
+      await this.wasteRequestsService.addVehicle(
+        id,
+        session.session.activeOrganizationId!,
+        dto,
+        session.user.id,
+      );
+    return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/vehicles/:serviceId')
+  async rescheduleVehicle(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('serviceId') serviceId: string,
+    @Body() dto: UpdateWasteRequestVehicleDto,
+  ) {
+    const { wasteRequest, notification } =
+      await this.wasteRequestsService.rescheduleVehicle(
+        id,
+        session.session.activeOrganizationId!,
+        serviceId,
+        dto,
+      );
+    return ApiResponseDto.ok(wasteRequest, 'OK', { notification });
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/vehicles/:serviceId/cancel')
+  cancelVehicle(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('serviceId') serviceId: string,
+    @Body() dto: CancelWasteRequestVehicleDto,
+  ) {
+    return this.wasteRequestsService.cancelVehicle(
+      id,
+      session.session.activeOrganizationId!,
+      serviceId,
+      dto.reason,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/delivery')
+  rescheduleDelivery(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: RescheduleClientDeliveryDto,
+  ) {
+    return this.wasteRequestsService.rescheduleDelivery(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Get(':id/vehicles-availability')
+  listVehicleAvailability(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Query() query: VehiclesAvailabilityQueryDto,
+  ) {
+    return this.wasteRequestsService.listVehicleAvailability(
+      id,
+      session.session.activeOrganizationId!,
+      query.date,
+      query.pickupTime,
+      query.serviceId,
+    );
+  }
+
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Get(':id/vehicle-availability')
   checkVehicleAvailability(
@@ -307,7 +432,7 @@ export class WasteRequestsController {
     @Query('vehicleId') vehicleId: string,
     @Query('date') date: string,
     @Query('pickupTime') pickupTime?: string,
-    @Query('durationMinutes') durationMinutes?: string,
+    @Query('serviceId') serviceId?: string,
   ) {
     return this.wasteRequestsService.checkVehicleAvailability(
       id,
@@ -315,7 +440,7 @@ export class WasteRequestsController {
       vehicleId,
       date,
       pickupTime,
-      durationMinutes ? Number(durationMinutes) : undefined,
+      serviceId,
     );
   }
 
@@ -326,6 +451,25 @@ export class WasteRequestsController {
     @Param('id') id: string,
   ) {
     return this.wasteRequestsService.checkCarteraForScheduling(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/refresh-cartera')
+  refreshCartera(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.refreshCartera(
+      id,
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/refresh-tariffs')
+  refreshTariffs(@Session() session: UserSession, @Param('id') id: string) {
+    return this.wasteRequestsService.refreshMissingTariffs(
       id,
       session.session.activeOrganizationId!,
     );
@@ -347,6 +491,21 @@ export class WasteRequestsController {
     );
   }
 
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/quote/preview')
+  previewQuote(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: GenerateQuoteDto,
+  ) {
+    return this.wasteRequestsService.previewQuote(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+    );
+  }
+
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Patch(':id/quote')
@@ -359,6 +518,22 @@ export class WasteRequestsController {
       id,
       session.session.activeOrganizationId!,
       dto,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/close')
+  close(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: CloseWasteRequestDto,
+  ) {
+    return this.wasteRequestsService.closeManually(
+      id,
+      session.session.activeOrganizationId!,
+      dto.reason,
       session.user.id,
     );
   }

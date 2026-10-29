@@ -1,25 +1,42 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { WasteRequestStatusBadge } from '../waste-request-status-badge';
+import { quoteTotalWithVat } from '@repo/shared';
+import { WasteRequestOverdueBadge, WasteRequestStatusBadge } from '../waste-request-status-badge';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
-import { portalCurrency, showsRail } from '../../lib/portal';
+import { portalCurrency } from '../../lib/portal';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
-import { PortalLayout } from './PortalLayout';
 import { PortalStatusRail } from './PortalStatusRail';
+import { PortalServiceDetailsSections } from './PortalServiceDetailsSections';
+import { PortalProgressSection } from './PortalProgressSection';
 import { statusPresentation, type PortalDetailViewProps } from '../../lib/portal-status';
-import { DocumentLink, ExternalDocumentLink, Row, Section, StatusIcon } from './PortalDetailParts';
+import { PortalQuoteDocumentsSection } from './PortalQuoteDocumentsSection';
+import { PortalQuoteContractSection } from './PortalQuoteContractSection';
+import { splitQuoteContractDocuments } from '../../lib/portal-quote-contract';
+import {
+    AcceptBlockedNotice,
+    DocumentLink,
+    ExternalDocumentLink,
+    Row,
+    Section,
+    StatusIcon,
+} from './PortalDetailParts';
 
 export function PortalDetailMobile({
     wasteRequest,
+    serviceDetails,
     documents,
     approvalDocuments,
     itemRows,
     pickupRows,
     quoteRows,
+    quoteDocuments,
+    uploadingQuoteDocumentKind,
+    onUploadQuoteDocument,
+    acceptBlockedNotice,
     responding,
     onAccept,
     onReject,
@@ -30,9 +47,10 @@ export function PortalDetailMobile({
 
     const presentation = statusPresentation(wasteRequest);
     const awaitingResponse = wasteRequest.status === 'COTIZADA';
+    const { quoteContract, others: otherDocuments } = splitQuoteContractDocuments(documents);
 
     return (
-        <PortalLayout title="Detalle de solicitud">
+        <div className="mx-auto flex w-full max-w-2xl flex-col">
             <div className={cn('flex flex-col gap-3.5', awaitingResponse && 'pb-28')}>
                 <Link
                     to="/portal"
@@ -49,10 +67,13 @@ export function PortalDetailMobile({
                             {wasteRequest.folio}
                         </span>
                     </div>
-                    <WasteRequestStatusBadge
-                        status={wasteRequest.status}
-                        pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
-                    />
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <WasteRequestStatusBadge
+                            status={wasteRequest.status}
+                            pendienteDeProgramacion={wasteRequest.pendienteDeProgramacion}
+                        />
+                        <WasteRequestOverdueBadge overdue={wasteRequest.overdue} requiresTransport={wasteRequest.requiresTransport} />
+                    </div>
                 </div>
 
                 <Card className="rounded-lg">
@@ -68,9 +89,7 @@ export function PortalDetailMobile({
                                 </p>
                             </div>
                         </div>
-                        {showsRail(wasteRequest.status) && (
-                            <PortalStatusRail status={wasteRequest.status} />
-                        )}
+                        <PortalStatusRail wasteRequest={wasteRequest} documents={documents} />
                     </CardContent>
                 </Card>
 
@@ -79,10 +98,14 @@ export function PortalDetailMobile({
                         <CardContent className="flex flex-col gap-3">
                             <div className="flex flex-col gap-0.5">
                                 <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                                    Valor cotizado
+                                    {wasteRequest.quoteVatValue != null
+                                        ? 'Valor cotizado (IVA incluido)'
+                                        : 'Valor cotizado'}
                                 </span>
                                 <span className="text-3xl font-semibold tracking-tight text-foreground">
-                                    {portalCurrency.format(wasteRequest.quotedValue)}
+                                    {portalCurrency.format(
+                                        quoteTotalWithVat(wasteRequest) ?? wasteRequest.quotedValue,
+                                    )}
                                 </span>
                             </div>
                             <div className="flex flex-col gap-2 border-t border-border pt-2.5 text-[13px]">
@@ -98,6 +121,38 @@ export function PortalDetailMobile({
                         </CardContent>
                     </Card>
                 )}
+
+                {awaitingResponse && acceptBlockedNotice && (
+                    <AcceptBlockedNotice message={acceptBlockedNotice} />
+                )}
+
+                {awaitingResponse && (
+                    <PortalQuoteDocumentsSection
+                        wasteRequestId={wasteRequest.id}
+                        quoteDocuments={quoteDocuments}
+                        uploadingKind={uploadingQuoteDocumentKind}
+                        onUpload={onUploadQuoteDocument}
+                    />
+                )}
+
+                <PortalQuoteContractSection
+                    wasteRequestId={wasteRequest.id}
+                    documents={quoteContract}
+                    awaitingResponse={awaitingResponse}
+                />
+
+                {awaitingResponse && (
+                    <PortalQuoteDocumentsSection
+                        wasteRequestId={wasteRequest.id}
+                        quoteDocuments={quoteDocuments}
+                        uploadingKind={uploadingQuoteDocumentKind}
+                        onUpload={onUploadQuoteDocument}
+                        scope="optional"
+                    />
+                )}
+
+                <PortalProgressSection wasteRequest={wasteRequest} />
+                <PortalServiceDetailsSections wasteRequest={wasteRequest} serviceDetails={serviceDetails} />
 
                 <Section title="Residuos">
                     {itemRows.map((row, index) => (
@@ -118,10 +173,10 @@ export function PortalDetailMobile({
                 )}
 
                 <Section title="Documentos">
-                    {!documents?.length && (
+                    {!otherDocuments.length && (
                         <p className="text-sm text-muted-foreground">Sin documentos disponibles.</p>
                     )}
-                    {documents?.map((doc) => (
+                    {otherDocuments.map((doc) => (
                         <DocumentLink key={doc.id} wasteRequestId={wasteRequest.id} document={doc} />
                     ))}
                 </Section>
@@ -163,12 +218,12 @@ export function PortalDetailMobile({
                                 size="lg"
                                 className="h-11 flex-1"
                                 onClick={onAccept}
-                                disabled={responding}
+                                disabled={responding || acceptBlockedNotice !== null}
                             >
                                 Aceptar cotización
                             </Button>
                             <Button
-                                variant="outline"
+                                variant="destructive"
                                 size="lg"
                                 className="h-11 px-4"
                                 onClick={() => setRejecting(true)}
@@ -204,7 +259,12 @@ export function PortalDetailMobile({
                                 <Button
                                     variant="destructive"
                                     disabled={!reason.trim() || responding}
-                                    onClick={() => onReject(reason.trim())}
+                                    onClick={() =>
+                                        onReject(reason.trim(), () => {
+                                            setRejecting(false);
+                                            setReason('');
+                                        })
+                                    }
                                 >
                                     Confirmar rechazo
                                 </Button>
@@ -213,6 +273,6 @@ export function PortalDetailMobile({
                     )}
                 </div>
             )}
-        </PortalLayout>
+        </div>
     );
 }

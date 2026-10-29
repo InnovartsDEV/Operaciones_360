@@ -3,7 +3,6 @@ import { isRutRequired } from '@repo/shared';
 import type { WasteRequestPrecheckResult } from '@repo/shared';
 import { AlertTriangle, Info, Loader2, ShieldCheck } from 'lucide-react';
 import { Input } from '../../ui/input';
-import { DocumentNumberInput } from '../../DocumentNumberInput';
 import { Label } from '../../ui/label';
 import { Checkbox } from '../../ui/checkbox';
 import { Alert, AlertDescription } from '../../ui/alert';
@@ -22,10 +21,12 @@ export const RequesterStep = memo(function RequesterStep({
     precheck,
     isChecking,
     precheckError,
+    hideNotices = false,
 }: StepProps & {
     precheck: WasteRequestPrecheckResult | null;
     isChecking: boolean;
     precheckError: string | null;
+    hideNotices?: boolean;
 }) {
     const docType = catalogs.documentType.find((p) => p.id === form.requesterDocumentTypeId);
     const showRut = isRutRequired(docType?.code);
@@ -41,7 +42,7 @@ export const RequesterStep = memo(function RequesterStep({
               : precheck?.isNewClient
                 ? {
                       kind: 'info',
-                      text: 'No encontramos este documento como cliente. Deberás cargar los documentos de soporte en el siguiente paso.',
+                      text: 'El cliente aún no está verificado en SIESA. Deberás cargar los documentos de soporte en el siguiente paso.',
                   }
                 : precheck && !precheck.isNewClient && precheck.hasOverdue
                   ? {
@@ -58,7 +59,7 @@ export const RequesterStep = memo(function RequesterStep({
     return (
         <div className="flex flex-col gap-6">
             <WizardSection title="Documentación">
-                <div className="grid items-start gap-4 sm:grid-cols-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
                     <div className="grid gap-2">
                         <Label htmlFor="wrw-document-type">Tipo de documento</Label>
                         <Select
@@ -87,16 +88,11 @@ export const RequesterStep = memo(function RequesterStep({
                     <div className="grid gap-2">
                         <Label htmlFor="wrw-document-number">Número de documento</Label>
                         <div className="relative">
-                            <DocumentNumberInput
+                            <Input
                                 id="wrw-document-number"
-                                required
-                                autoComplete="off"
-                                placeholder={showRut ? 'Ej. 900.123.456-8' : 'Ej. 1001015098'}
-                                documentTypeCode={docType?.code}
+                                readOnly
+                                disabled
                                 value={form.requesterDocumentNumber}
-                                onValueChange={(value) =>
-                                    setForm({ ...form, requesterDocumentNumber: value })
-                                }
                                 className="pr-9"
                             />
                             {isChecking && (
@@ -104,12 +100,12 @@ export const RequesterStep = memo(function RequesterStep({
                             )}
                         </div>
                         <FieldHint>
-                            Lo validamos contra SIESA en cuanto lo ingreses. Si eres cliente nuevo,
+                            Tomado del cliente. Si el cliente aún no está verificado en SIESA,
                             te pediremos soportes adicionales.
                         </FieldHint>
                     </div>
                     {showRut && (
-                        <div className="grid gap-2 sm:col-span-2">
+                        <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
                             <Label htmlFor="wrw-rut">RUT (número)</Label>
                             <Input
                                 id="wrw-rut"
@@ -126,7 +122,7 @@ export const RequesterStep = memo(function RequesterStep({
                 </div>
             </WizardSection>
 
-            {precheckBanner && (
+            {precheckBanner && (!hideNotices || precheckBanner.kind === 'destructive') && (
                 <Alert
                     variant={
                         precheckBanner.kind === 'destructive'
@@ -142,15 +138,15 @@ export const RequesterStep = memo(function RequesterStep({
             )}
 
             <WizardSection title="Datos del solicitante">
-                <div className="grid items-start gap-4 sm:grid-cols-2">
-                    <div className="grid gap-2 sm:col-span-2">
+                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
                         <Label htmlFor="wrw-name">Razón social / Nombre</Label>
                         <Input
                             id="wrw-name"
                             required
-                            autoComplete="organization"
+                            readOnly
+                            disabled
                             value={form.requesterName}
-                            onChange={(e) => setForm({ ...form, requesterName: e.target.value })}
                         />
                     </div>
                     <div className="grid gap-2">
@@ -218,7 +214,7 @@ export const RequesterStep = memo(function RequesterStep({
                 )}
             </WizardSection>
 
-            <WizardSection title="Tipo de contratación" hint="Selecciona el tipo de contratación.">
+            <WizardSection title="Tipo de recursos" hint="Selecciona el tipo de recursos que deseas utilizar.">
                 <div className="flex flex-col gap-2">
                     <label
                         htmlFor="wrw-contract-public"
@@ -230,13 +226,16 @@ export const RequesterStep = memo(function RequesterStep({
                             onCheckedChange={(checked) =>
                                 setForm({
                                     ...form,
-                                    contractType: checked ? 'PUBLIC' : null,
+                                    contractType: checked === true ? 'PUBLIC' : null,
                                 })
                             }
                         />
                         <div className="flex flex-col gap-0.5">
                             <span className="text-sm font-medium text-foreground">
-                                Contratación pública
+                                Recursos públicos
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Aplica si cuentas con un contrato público con la empresa que genera los residuos.
                             </span>
                         </div>
                     </label>
@@ -250,13 +249,39 @@ export const RequesterStep = memo(function RequesterStep({
                             onCheckedChange={(checked) =>
                                 setForm({
                                     ...form,
-                                    contractType: checked ? 'PRIVATE' : null,
+                                    contractType: checked === true ? 'PRIVATE' : null,
                                 })
                             }
                         />
                         <div className="flex flex-col gap-0.5">
                             <span className="text-sm font-medium text-foreground">
-                                Contratación privada
+                                Recursos privados
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Aplica si cuentas con un contrato privado con la empresa que genera los residuos.
+                            </span>
+                        </div>
+                    </label>
+                    <label
+                        htmlFor="wrw-contract-mixed"
+                        className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
+                    >
+                        <Checkbox
+                            id="wrw-contract-mixed"
+                            checked={form.contractType === 'MIXTO'}
+                            onCheckedChange={(checked) =>
+                                setForm({
+                                    ...form,
+                                    contractType: checked === true ? 'MIXTO' : null,
+                                })
+                            }
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                                Recursos mixtos
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Aplica si cuentas con contrato público y privado con la empresa que genera los residuos.
                             </span>
                         </div>
                     </label>
@@ -264,46 +289,60 @@ export const RequesterStep = memo(function RequesterStep({
             </WizardSection>
 
             <WizardSection title="Generador de residuos">
-                <label
-                    htmlFor="wrw-waste-generator"
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
-                >
-                    <Checkbox
-                        id="wrw-waste-generator"
-                        checked={form.isWasteGenerator}
-                        onCheckedChange={(checked) =>
-                            setForm({
-                                ...form,
-                                isWasteGenerator: checked === true,
-                            })
-                        }
-                    />
-                    <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium text-foreground">
-                            Generador de residuos
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                            Marca si el solicitante es generador directo de residuos.
-                        </span>
-                    </div>
-                </label>
-                <div className="grid gap-2 pl-8">
-                    <Label htmlFor="wrw-waste-generator-name">Nombre del generador de residuos</Label>
-                    <Input
-                        id="wrw-waste-generator-name"
-                        required
-                        placeholder="Nombre o razón social del generador"
-                        value={form.wasteGeneratorName ?? ''}
-                        onChange={(e) => setForm({ ...form, wasteGeneratorName: e.target.value || null })}
-                    />
-                    <FieldHint>
-                        Si el generador de residuos es el mismo solicitante, ingrese nuevamente el nombre de su
-                        empresa.
-                    </FieldHint>
+                <div className="flex flex-col overflow-hidden rounded-lg border border-border">
+                    <label
+                        htmlFor="wrw-waste-generator"
+                        className="flex flex-1 cursor-pointer items-center gap-3 p-3 transition-colors hover:bg-muted/40"
+                    >
+                        <Checkbox
+                            id="wrw-waste-generator"
+                            checked={form.isWasteGenerator}
+                            onCheckedChange={(checked) =>
+                                setForm({
+                                    ...form,
+                                    isWasteGenerator: checked === true,
+                                    wasteGeneratorName:
+                                        checked === true ? form.wasteGeneratorName : null,
+                                })
+                            }
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-medium text-foreground">
+                                Generador de residuos
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                Marca si el solicitante es generador directo de residuos.
+                            </span>
+                        </div>
+                    </label>
+                    {form.isWasteGenerator && (
+                        <div className="grid flex-1 content-start gap-2 p-3">
+                            <Label htmlFor="wrw-waste-generator-name">
+                                Nombre del generador de residuos
+                            </Label>
+                            <Input
+                                id="wrw-waste-generator-name"
+                                required
+                                placeholder="Nombre o razón social del generador"
+                                value={form.wasteGeneratorName ?? ''}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        wasteGeneratorName: e.target.value || null,
+                                    })
+                                }
+                                className='lg:max-w-sm'
+                            />
+                            <FieldHint>
+                                Si el generador de residuos es el mismo solicitante, ingrese nuevamente el
+                                nombre de su empresa.
+                            </FieldHint>
+                        </div>
+                    )}
                 </div>
             </WizardSection>
 
-            {precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (
+            {!hideNotices && precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (
                 <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">
                     <ShieldCheck className="size-4 text-primary" />
                     <span>Documento verificado como cliente.</span>

@@ -54,3 +54,8 @@ export type UpdateDriver = z.infer<typeof updateDriverSchema>;
 
 export const setDriverActiveSchema = z.object({ isActive: z.boolean() });
 export type SetDriverActive = z.infer<typeof setDriverActiveSchema>;
+
+export const setDriverPasswordSchema = z.object({
+    password: z.string().min(8).max(128),
+});
+export type SetDriverPassword = z.infer<typeof setDriverPasswordSchema>;

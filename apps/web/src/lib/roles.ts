@@ -9,3 +9,15 @@ export function isClient(role: string | string[] | undefined | null) {
     const roles = Array.isArray(role) ? role : role.split(',');
     return roles.includes('client');
 }
+
+export function isDriver(role: string | string[] | undefined | null) {
+    if (!role) return false;
+    const roles = Array.isArray(role) ? role : role.split(',');
+    return roles.includes('driver');
+}
+
+export function externalHomePath(role: string | string[] | undefined | null) {
+    if (isClient(role)) return '/portal' as const;
+    if (isDriver(role)) return '/conductor/perfil' as const;
+    return null;
+}

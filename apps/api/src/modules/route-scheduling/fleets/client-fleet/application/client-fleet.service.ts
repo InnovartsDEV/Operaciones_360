@@ -1,0 +1,504 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import {
+  CLIENT_FLEET_PLATE_TAKEN_MESSAGE,
+  VEHICLE_TARE_REQUIRED_MESSAGE,
+  normalizePlate,
+  normalizeTypedDocumentNumber,
+  vehicleNeedsTare,
+  type ClientFleet,
+  type ClientFleetDriver,
+  type ClientFleetVehicle,
+  type CreateClientDriver,
+  type CreateClientVehicle,
+  type UpdateClientDriver,
+  type UpdateClientVehicle,
+} from '@repo/shared';
+import { PrismaService } from '../../../../prisma/prisma.service';
+import { isUniqueViolation } from '../../../domain/unique-violation';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const vehicleInclude = {
+  vehicleType: { select: { name: true } },
+  axleConfiguration: { select: { designacion: true } },
+} satisfies Prisma.VehicleInclude;
+
+type VehicleRow = Prisma.VehicleGetPayload<{ include: typeof vehicleInclude }>;
+
+function toVehicle(row: VehicleRow): ClientFleetVehicle {
+  return {
+    id: row.id,
+    clientId: row.clientId!,
+    plate: row.plate,
+    name: row.name,
+    vehicleTypeId: row.vehicleTypeId,
+    vehicleTypeName: row.vehicleType?.name ?? null,
+    axleConfigurationId: row.axleConfigurationId,
+    axleConfigurationName: row.axleConfiguration?.designacion ?? null,
+    codigoRunt: row.codigoRunt,
+    requiresExitWeighing: row.requiresExitWeighing,
+    tareWeight: row.tareWeight === null ? null : Number(row.tareWeight),
+    isActive: row.isActive,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toDriver(row: {
+  id: string;
+  clientId: string | null;
+  name: string;
+  phone: string | null;
+  typeDocument: string;
+  numberDocument: string;
+  isActive: boolean;
+  createdAt: Date;
+}): ClientFleetDriver {
+  return {
+    id: row.id,
+    clientId: row.clientId!,
+    name: row.name,
+    phone: row.phone,
+    typeDocument: row.typeDocument,
+    numberDocument: row.numberDocument,
+    isActive: row.isActive,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+@Injectable()
+export class ClientFleetService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async getFleet(
+    organizationId: string,
+    clientId: string,
+    onlyActive = false,
+  ): Promise<ClientFleet> {
+    const [vehicles, drivers] = await Promise.all([
+      this.listVehicles(organizationId, clientId, onlyActive),
+      this.listDrivers(organizationId, clientId, onlyActive),
+    ]);
+    return { vehicles, drivers };
+  }
+
+  listActiveFleet(organizationId: string, clientId: string) {
+    return this.getFleet(organizationId, clientId, true);
+  }
+
+  async listVehicles(
+    organizationId: string,
+    clientId: string,
+    onlyActive = false,
+  ): Promise<ClientFleetVehicle[]> {
+    const rows = await this.prisma.vehicle.findMany({
+      where: {
+        organizationId,
+        clientId,
+        deletedAt: null,
+        ...(onlyActive ? { isActive: true } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+      include: vehicleInclude,
+    });
+    return rows.map(toVehicle);
+  }
+
+  async listDrivers(
+    organizationId: string,
+    clientId: string,
+    onlyActive = false,
+  ): Promise<ClientFleetDriver[]> {
+    const rows = await this.prisma.drivers.findMany({
+      where: {
+        organizationId,
+        clientId,
+        deletedAt: null,
+        ...(onlyActive ? { isActive: true } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map(toDriver);
+  }
+
+  async findOwnedVehicle(
+    organizationId: string,
+    clientId: string,
+    vehicleId: string,
+  ): Promise<ClientFleetVehicle> {
+    return toVehicle(
+      await this.requireVehicle(organizationId, clientId, vehicleId),
+    );
+  }
+
+  async findOwnedDriver(
+    organizationId: string,
+    clientId: string,
+    driverId: string,
+  ): Promise<ClientFleetDriver> {
+    return toDriver(
+      await this.requireDriver(organizationId, clientId, driverId),
+    );
+  }
+
+  private async requireVehicle(
+    organizationId: string,
+    clientId: string,
+    vehicleId: string,
+  ) {
+    const row = UUID_PATTERN.test(vehicleId)
+      ? await this.prisma.vehicle.findFirst({
+          where: { id: vehicleId, organizationId, clientId, deletedAt: null },
+          include: vehicleInclude,
+        })
+      : null;
+    if (!row) throw new NotFoundException('Vehículo no encontrado.');
+    return row;
+  }
+
+  private async requireDriver(
+    organizationId: string,
+    clientId: string,
+    driverId: string,
+  ) {
+    const row = UUID_PATTERN.test(driverId)
+      ? await this.prisma.drivers.findFirst({
+          where: { id: driverId, organizationId, clientId, deletedAt: null },
+        })
+      : null;
+    if (!row) throw new NotFoundException('Conductor no encontrado.');
+    return row;
+  }
+
+  private requirePlate(rawPlate: string) {
+    const plate = normalizePlate(rawPlate);
+    if (!plate) throw new BadRequestException('La placa es obligatoria.');
+    return plate;
+  }
+
+  private async assertPlateFree(
+    organizationId: string,
+    plate: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.prisma.vehicle.findFirst({
+      where: { organizationId, plate, deletedAt: null },
+      select: { id: true },
+    });
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(CLIENT_FLEET_PLATE_TAKEN_MESSAGE);
+    }
+  }
+
+  private async resolveTypeAndAxle(
+    organizationId: string,
+    vehicleTypeId: string | null | undefined,
+    axleConfigurationId: string | null | undefined,
+  ): Promise<{
+    vehicleTypeId: string | null;
+    axleConfigurationId: string | null;
+  }> {
+    if (axleConfigurationId) {
+      const axle = await this.prisma.configuracionEjes.findFirst({
+        where: { id: axleConfigurationId, organizationId, deletedAt: null },
+        select: { id: true, vehicleTypeId: true },
+      });
+      if (!axle) {
+        throw new BadRequestException(
+          'La configuración de ejes no existe o está eliminada.',
+        );
+      }
+      if (vehicleTypeId && vehicleTypeId !== axle.vehicleTypeId) {
+        throw new BadRequestException(
+          'La configuración de ejes no pertenece al tipo de vehículo seleccionado.',
+        );
+      }
+      return {
+        vehicleTypeId: axle.vehicleTypeId,
+        axleConfigurationId: axle.id,
+      };
+    }
+    if (vehicleTypeId) {
+      const type = UUID_PATTERN.test(vehicleTypeId)
+        ? await this.prisma.parameter.findFirst({
+            where: { id: vehicleTypeId, organizationId, deletedAt: null },
+            select: { id: true },
+          })
+        : null;
+      if (!type) {
+        throw new BadRequestException('El tipo de vehículo no existe.');
+      }
+      return { vehicleTypeId: type.id, axleConfigurationId: null };
+    }
+    return { vehicleTypeId: null, axleConfigurationId: null };
+  }
+
+  async createVehicle(
+    organizationId: string,
+    clientId: string,
+    dto: CreateClientVehicle,
+  ): Promise<ClientFleetVehicle> {
+    if (vehicleNeedsTare(dto)) {
+      throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
+    }
+    const plate = this.requirePlate(dto.plate);
+    await this.assertPlateFree(organizationId, plate);
+    const { vehicleTypeId, axleConfigurationId } =
+      await this.resolveTypeAndAxle(
+        organizationId,
+        dto.vehicleTypeId,
+        dto.axleConfigurationId,
+      );
+    try {
+      const row = await this.prisma.vehicle.create({
+        data: {
+          organizationId,
+          clientId,
+          plate,
+          name: dto.name || null,
+          vehicleTypeId,
+          axleConfigurationId,
+          codigoRunt: dto.codigoRunt || null,
+          requiresExitWeighing: dto.requiresExitWeighing ?? true,
+          tareWeight: dto.tareWeight ?? null,
+        },
+        include: vehicleInclude,
+      });
+      return toVehicle(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(CLIENT_FLEET_PLATE_TAKEN_MESSAGE);
+      }
+      throw error;
+    }
+  }
+
+  async updateVehicle(
+    organizationId: string,
+    clientId: string,
+    vehicleId: string,
+    dto: UpdateClientVehicle,
+  ): Promise<ClientFleetVehicle> {
+    const current = await this.requireVehicle(
+      organizationId,
+      clientId,
+      vehicleId,
+    );
+    const currentTare =
+      current.tareWeight === null ? null : Number(current.tareWeight);
+    if (
+      vehicleNeedsTare({
+        tareWeight: dto.tareWeight !== undefined ? dto.tareWeight : currentTare,
+      })
+    ) {
+      throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
+    }
+
+    const data: Prisma.VehicleUncheckedUpdateInput = {};
+
+    if (dto.plate !== undefined) {
+      const plate = this.requirePlate(dto.plate);
+      if (plate !== normalizePlate(current.plate)) {
+        await this.assertPlateFree(organizationId, plate, vehicleId);
+      }
+      data.plate = plate;
+    }
+    if (dto.name !== undefined) data.name = dto.name || null;
+    if (dto.codigoRunt !== undefined) data.codigoRunt = dto.codigoRunt || null;
+    if (dto.requiresExitWeighing !== undefined) {
+      data.requiresExitWeighing = dto.requiresExitWeighing;
+    }
+    if (dto.tareWeight !== undefined) data.tareWeight = dto.tareWeight;
+
+    if (
+      dto.vehicleTypeId !== undefined ||
+      dto.axleConfigurationId !== undefined
+    ) {
+      const typeChanged =
+        dto.vehicleTypeId !== undefined &&
+        dto.vehicleTypeId !== current.vehicleTypeId;
+      const nextAxleId =
+        dto.axleConfigurationId !== undefined
+          ? dto.axleConfigurationId
+          : typeChanged
+            ? null
+            : current.axleConfigurationId;
+      const nextTypeId =
+        dto.vehicleTypeId !== undefined
+          ? dto.vehicleTypeId
+          : dto.axleConfigurationId
+            ? null
+            : current.vehicleTypeId;
+      const resolved = await this.resolveTypeAndAxle(
+        organizationId,
+        nextTypeId,
+        nextAxleId,
+      );
+      data.vehicleTypeId = resolved.vehicleTypeId;
+      data.axleConfigurationId = resolved.axleConfigurationId;
+    }
+
+    try {
+      const row = await this.prisma.vehicle.update({
+        where: { id: vehicleId },
+        data,
+        include: vehicleInclude,
+      });
+      return toVehicle(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(CLIENT_FLEET_PLATE_TAKEN_MESSAGE);
+      }
+      throw error;
+    }
+  }
+
+  async setVehicleActive(
+    organizationId: string,
+    clientId: string,
+    vehicleId: string,
+    isActive: boolean,
+  ): Promise<ClientFleetVehicle> {
+    await this.requireVehicle(organizationId, clientId, vehicleId);
+    const row = await this.prisma.vehicle.update({
+      where: { id: vehicleId },
+      data: { isActive },
+      include: vehicleInclude,
+    });
+    return toVehicle(row);
+  }
+
+  private duplicateDriverMessage(typeDocument: string, numberDocument: string) {
+    return `Ya existe un conductor con el documento ${typeDocument} ${numberDocument}.`;
+  }
+
+  private async assertDriverDocumentFree(
+    organizationId: string,
+    clientId: string,
+    typeDocument: string,
+    numberDocument: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.prisma.drivers.findFirst({
+      where: {
+        organizationId,
+        clientId,
+        typeDocument,
+        numberDocument,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(
+        this.duplicateDriverMessage(typeDocument, numberDocument),
+      );
+    }
+  }
+
+  async createDriver(
+    organizationId: string,
+    clientId: string,
+    dto: CreateClientDriver,
+  ): Promise<ClientFleetDriver> {
+    const numberDocument = normalizeTypedDocumentNumber(
+      dto.typeDocument,
+      dto.numberDocument,
+    );
+    await this.assertDriverDocumentFree(
+      organizationId,
+      clientId,
+      dto.typeDocument,
+      numberDocument,
+    );
+    try {
+      const row = await this.prisma.drivers.create({
+        data: {
+          organizationId,
+          clientId,
+          name: dto.name,
+          phone: dto.phone || null,
+          typeDocument: dto.typeDocument,
+          numberDocument,
+        },
+      });
+      return toDriver(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(
+          this.duplicateDriverMessage(dto.typeDocument, numberDocument),
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateDriver(
+    organizationId: string,
+    clientId: string,
+    driverId: string,
+    dto: UpdateClientDriver,
+  ): Promise<ClientFleetDriver> {
+    const current = await this.requireDriver(
+      organizationId,
+      clientId,
+      driverId,
+    );
+    const typeDocument = dto.typeDocument ?? current.typeDocument;
+    const numberDocument = normalizeTypedDocumentNumber(
+      typeDocument,
+      dto.numberDocument ?? current.numberDocument,
+    );
+    if (
+      typeDocument !== current.typeDocument ||
+      numberDocument !== current.numberDocument
+    ) {
+      await this.assertDriverDocumentFree(
+        organizationId,
+        clientId,
+        typeDocument,
+        numberDocument,
+        driverId,
+      );
+    }
+    try {
+      const row = await this.prisma.drivers.update({
+        where: { id: driverId },
+        data: {
+          name: dto.name,
+          phone: dto.phone === undefined ? undefined : dto.phone || null,
+          typeDocument,
+          numberDocument,
+        },
+      });
+      return toDriver(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(
+          this.duplicateDriverMessage(typeDocument, numberDocument),
+        );
+      }
+      throw error;
+    }
+  }
+
+  async setDriverActive(
+    organizationId: string,
+    clientId: string,
+    driverId: string,
+    isActive: boolean,
+  ): Promise<ClientFleetDriver> {
+    await this.requireDriver(organizationId, clientId, driverId);
+    const row = await this.prisma.drivers.update({
+      where: { id: driverId },
+      data: { isActive },
+    });
+    return toDriver(row);
+  }
+}

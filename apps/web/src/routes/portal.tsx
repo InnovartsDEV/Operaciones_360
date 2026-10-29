@@ -1,122 +1,83 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Outlet, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { WasteRequest } from '@repo/shared';
-import { AlertCircle, FileText, Inbox } from 'lucide-react';
+import { motion } from 'motion/react';
 import { requireClientSession } from '../lib/route-guards';
-import { apiClient, ApiError } from '../lib/api-client';
+import { apiClient } from '../lib/api-client';
+import { type ClientPortalOrganization } from '../lib/portal';
+import { useApplyBrandingValue } from '../lib/org-branding';
+import { pageFade } from '../lib/motion';
+import { PortalSidebar } from '../components/portal/PortalSidebar';
+import { PortalNotificationsBell } from '../components/portal/PortalNotificationsBell';
+import { OfflineBanner } from '../components/pwa/OfflineBanner';
+import { Separator } from '../components/ui/separator';
 import {
-    needsClientResponse,
-    portalCurrency,
-    requestsSummaryLine,
-    type WasteTypeNames,
-} from '../lib/portal';
-import { PortalLayout } from '../components/portal/PortalLayout';
-import { PortalRequestBrowser } from '../components/portal/PortalRequestBrowser';
-import { Alert, AlertDescription } from '../components/ui/alert';
-import { Button } from '../components/ui/button';
-import { Skeleton } from '../components/ui/skeleton';
-import { OfflineOrSkeleton } from '../components/pwa/OfflineOrSkeleton';
+    SidebarProvider,
+    Sidebar,
+    SidebarInset,
+    SidebarTrigger,
+} from '../components/ui/sidebar';
 
 export const Route = createFileRoute('/portal')({
-    beforeLoad: async ({ context }) => {
-        await requireClientSession(context.queryClient);
+    beforeLoad: async ({ context, location }) => {
+        await requireClientSession(context.queryClient, location.href);
     },
-    component: PortalListPage,
+    component: PortalShell,
 });
 
-function PortalListPage() {
-    const { data, isPending, error } = useQuery({
-        queryKey: ['client-portal-waste-requests'],
-        queryFn: () => apiClient.get<WasteRequest[]>('/api/client-portal/waste-requests'),
+function PortalShell() {
+    const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+    const { data: organizations } = useQuery({
+        queryKey: ['client-portal-organizations'],
+        queryFn: () => apiClient.get<ClientPortalOrganization[]>('/api/client-portal/organizations'),
     });
 
-    const { data: wasteTypeNames } = useQuery({
-        queryKey: ['client-portal-waste-type-names'],
-        queryFn: () => apiClient.get<WasteTypeNames>('/api/client-portal/waste-type-names'),
-    });
+    const branding = organizations?.length === 1 ? organizations[0].branding : null;
+    useApplyBrandingValue(branding);
 
-    const requests = data ?? [];
-    const awaiting = requests.filter(needsClientResponse);
+    const breadcrumbPart = pathname.startsWith('/portal/solicitudes/nueva')
+        ? 'Nueva solicitud'
+        : pathname.startsWith('/portal/pesajes')
+        ? 'Pesaje'
+        : pathname.startsWith('/portal/servicios')
+        ? 'Servicios'
+        : pathname.startsWith('/portal/flota')
+        ? 'Mi flota'
+        : pathname.startsWith('/portal/certificados')
+        ? 'Certificados'
+        : pathname.startsWith('/portal/informes')
+          ? 'Informes'
+          : pathname === '/portal/' || pathname === '/portal'
+            ? 'Mis solicitudes'
+            : 'Detalle de solicitud';
 
     return (
-        <PortalLayout title="Mis solicitudes">
-            <div className="flex flex-col gap-1">
-                <h1 className="text-2xl font-semibold text-foreground">Mis solicitudes</h1>
-                <p className="text-sm text-muted-foreground">
-                    {isPending
-                        ? 'Consulta el estado de tus solicitudes de recolección.'
-                        : requestsSummaryLine(requests)}
-                </p>
-            </div>
-
-            {error && (
-                <Alert variant="destructive">
-                    <AlertCircle />
-                    <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudieron cargar tus solicitudes.'}
-                    </AlertDescription>
-                </Alert>
-            )}
-
-            {isPending && (
-                <OfflineOrSkeleton>
-                    <div className="flex flex-col gap-3">
-                        <Skeleton className="h-20 w-full rounded-lg" />
-                        <Skeleton className="h-20 w-full rounded-lg" />
-                        <Skeleton className="h-20 w-full rounded-lg" />
-                    </div>
-                </OfflineOrSkeleton>
-            )}
-
-            {!!awaiting.length && (
-                <div className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary/7 p-3.5">
-                    <div className="flex items-start gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-                            <FileText className="size-4" />
+        <SidebarProvider>
+            <Sidebar collapsible="offcanvas">
+                <PortalSidebar />
+            </Sidebar>
+            <SidebarInset>
+                <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 pt-[env(safe-area-inset-top)]">
+                    <SidebarTrigger className="-ml-1" />
+                    <Separator orientation="vertical" className="mr-2" />
+                    <p className="min-w-0 truncate text-sm font-medium">
+                        <span className="text-muted-foreground">Portal de clientes</span>
+                        <span className="mx-2 text-muted-foreground/50" aria-hidden="true">
+                            /
                         </span>
-                        <div className="flex flex-col gap-0.5">
-                            <p className="text-sm font-medium text-foreground">
-                                {awaiting.length === 1
-                                    ? 'Tu cotización está lista'
-                                    : `Tienes ${awaiting.length} cotizaciones listas`}
-                            </p>
-                            <p className="text-[13px] text-muted-foreground">
-                                {awaiting[0].folio} · responde para que programemos la recolección.
-                            </p>
-                        </div>
+                        {breadcrumbPart}
+                    </p>
+                    <div className="ml-auto">
+                        <PortalNotificationsBell />
                     </div>
-                    <div className="flex items-center justify-between gap-3">
-                        <span className="text-[22px] font-semibold text-foreground">
-                            {awaiting[0].quotedValue !== null
-                                ? portalCurrency.format(awaiting[0].quotedValue)
-                                : ''}
-                        </span>
-                        <Button asChild>
-                            <Link to="/portal/$id" params={{ id: awaiting[0].id }}>
-                                Revisar
-                            </Link>
-                        </Button>
-                    </div>
+                </header>
+                <div className="px-4 pt-4 empty:hidden md:px-6">
+                    <OfflineBanner />
                 </div>
-            )}
-
-            {!isPending && !!requests.length && (
-                <PortalRequestBrowser requests={requests} wasteTypeNames={wasteTypeNames} />
-            )}
-
-            {!isPending && !requests.length && (
-                <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border py-16 text-center">
-                    <div className="flex size-11 items-center justify-center rounded-full bg-muted">
-                        <Inbox className="size-5 text-muted-foreground" />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                        <p className="text-sm font-medium text-foreground">Todavía no tienes solicitudes</p>
-                        <p className="text-sm text-muted-foreground">
-                            Cuando una de tus solicitudes sea cotizada, va a aparecer aquí.
-                        </p>
-                    </div>
-                </div>
-            )}
-        </PortalLayout>
+                <motion.main key={pathname} {...pageFade} className="flex min-w-0 w-full flex-1 flex-col gap-4 px-4 py-6 sm:px-6 md:py-8">
+                    <Outlet />
+                </motion.main>
+            </SidebarInset>
+        </SidebarProvider>
     );
 }

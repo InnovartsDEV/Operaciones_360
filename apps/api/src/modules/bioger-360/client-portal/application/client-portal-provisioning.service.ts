@@ -4,13 +4,12 @@ import { ConfigService } from '@nestjs/config';
 import { AuthService } from '@thallesp/nestjs-better-auth';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { Auth } from '../../../../lib/Auth';
+import { createResetPasswordLink } from '../../../../lib/reset-password-link';
 import { MAIL_PORT, type MailPort } from '../../../mail/domain/ports/mail.port';
 import type {
   ClientPortalProvisioningIntent,
   ClientPortalProvisioningPort,
 } from '../../waste-requests/domain/ports/client-portal-provisioning.port';
-
-const RESET_PASSWORD_TOKEN_TTL_SECONDS = 3600;
 
 @Injectable()
 export class ClientPortalProvisioningService implements ClientPortalProvisioningPort {
@@ -68,7 +67,11 @@ export class ClientPortalProvisioningService implements ClientPortalProvisioning
       data: { organizationId, clientId, userId: user.id },
     });
 
-    const url = await this.createResetPasswordLink(user.id);
+    const url = await createResetPasswordLink(
+      this.prisma,
+      this.config,
+      user.id,
+    );
     const context = { organizationId, clientId };
     if (intent === 'PORTAL_ACCESS') {
       await this.mailer.sendClientPortalAccessGranted(
@@ -83,26 +86,5 @@ export class ClientPortalProvisioningService implements ClientPortalProvisioning
         context,
       );
     }
-  }
-
-  private async createResetPasswordLink(userId: string): Promise<string> {
-    const webUrl =
-      this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';
-    const authBaseUrl = (
-      this.config.get<string>('BETTER_AUTH_URL') ?? 'http://localhost:3000'
-    ).replace(/\/+$/, '');
-    const token = randomBytes(18).toString('base64url');
-    const expiresAt = new Date(
-      Date.now() + RESET_PASSWORD_TOKEN_TTL_SECONDS * 1000,
-    );
-    await this.prisma.verification.create({
-      data: {
-        identifier: `reset-password:${token}`,
-        value: userId,
-        expiresAt,
-      },
-    });
-    const callbackURL = encodeURIComponent(`${webUrl}/reset-password`);
-    return `${authBaseUrl}/api/auth/reset-password/${token}?callbackURL=${callbackURL}`;
   }
 }

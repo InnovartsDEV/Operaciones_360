@@ -39,8 +39,8 @@ describe('isValidCedula', () => {
 });
 
 describe('documentNumberError', () => {
-  it('returns a message for a NIT that is not 8 to 10 digits', () => {
-    expect(documentNumberError('NIT', '1234567')).toBeTruthy();
+  it('no longer validates NIT format', () => {
+    expect(documentNumberError('NIT', '1234567')).toBeNull();
   });
 
   it('returns null for a valid NIT and a valid cedula', () => {

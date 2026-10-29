@@ -15,7 +15,6 @@ export class PrismaScaleRepository implements ScaleRepositoryPort {
         code: dto.code,
         name: dto.name,
         maxCapacity: dto.maxCapacity,
-        disposalSiteId: dto.disposalSiteId,
         active: dto.active,
       },
     });
@@ -45,7 +44,6 @@ export class PrismaScaleRepository implements ScaleRepositoryPort {
         code: dto.code,
         name: dto.name,
         maxCapacity: dto.maxCapacity,
-        disposalSiteId: dto.disposalSiteId,
         active: dto.active,
       },
     });

@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -16,9 +17,9 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { TreatmentsService } from '../../application/treatments.service';
-import { AssignTreatmentWasteTypeDto } from './dto/assign-treatment-waste-type.dto';
 import { CreateTreatmentDto } from './dto/create-treatment.dto';
 import { SetTreatmentActiveDto } from './dto/set-treatment-active.dto';
+import { SetTreatmentWasteTypesDto } from './dto/set-treatment-waste-types.dto';
 import { UpdateTreatmentDto } from './dto/update-treatment.dto';
 
 @RequireActiveOrg()
@@ -32,11 +33,13 @@ export class TreatmentsController {
     @Session() session: UserSession,
     @Query('search') search?: string,
     @Query('includeInactive') includeInactive?: string,
+    @Query('wasteTypeId') wasteTypeId?: string,
   ) {
     return this.treatmentsService.findAll(
       session.session.activeOrganizationId!,
       includeInactive === 'true',
       search,
+      wasteTypeId,
     );
   }
 
@@ -90,33 +93,18 @@ export class TreatmentsController {
     );
   }
 
-  @Audited('TreatmentWasteType')
+  @Audited('Treatment')
   @MemberHasPermission({ permissions: { treatment: ['assignWasteType'] } })
-  @Post(':id/waste-types')
-  assignWasteType(
+  @Put(':id/waste-types')
+  setWasteTypes(
     @Session() session: UserSession,
     @Param('id') id: string,
-    @Body() dto: AssignTreatmentWasteTypeDto,
+    @Body() dto: SetTreatmentWasteTypesDto,
   ) {
-    return this.treatmentsService.assignWasteType(
+    return this.treatmentsService.setWasteTypes(
       id,
       session.session.activeOrganizationId!,
-      dto.wasteTypeId,
-    );
-  }
-
-  @Audited('TreatmentWasteType')
-  @MemberHasPermission({ permissions: { treatment: ['assignWasteType'] } })
-  @Delete(':id/waste-types/:wasteTypeId')
-  unassignWasteType(
-    @Session() session: UserSession,
-    @Param('id') id: string,
-    @Param('wasteTypeId') wasteTypeId: string,
-  ) {
-    return this.treatmentsService.unassignWasteType(
-      id,
-      session.session.activeOrganizationId!,
-      wasteTypeId,
+      dto.items,
     );
   }
 }

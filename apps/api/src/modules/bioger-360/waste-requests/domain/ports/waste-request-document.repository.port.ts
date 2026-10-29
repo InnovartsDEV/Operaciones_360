@@ -12,6 +12,8 @@ export type CreateWasteRequestDocument = {
   storagePath: string;
   mimeType: string;
   sizeBytes: number;
+  externalDocumentId?: string | null;
+  templateCode?: string | null;
 };
 
 export interface WasteRequestDocumentRepositoryPort {
