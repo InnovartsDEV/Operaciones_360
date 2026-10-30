@@ -1038,33 +1038,28 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     return this.toEntity(row);
   }
 
-  async reassignVehicle(
+  async reassignService(
     organizationId: string,
-    fromVehicleId: string,
-    toVehicleId: string,
-    date: Date,
-  ): Promise<ScheduledService[]> {
-    const affected = await this.prisma.scheduledService.findMany({
+    id: string,
+    assignment: { vehicleId: string; driverId: string; driverName: string },
+  ): Promise<ScheduledService | null> {
+    const { count } = await this.prisma.scheduledService.updateMany({
       where: {
+        id,
         organizationId,
-        vehicleId: fromVehicleId,
-        serviceDate: date,
-        status: { notIn: COMPLETED_STATUSES },
+        status: { notIn: [...COMPLETED_STATUSES, 'CANCELADO'] },
       },
-      select: { id: true },
+      data: {
+        vehicleId: assignment.vehicleId,
+        driverId: assignment.driverId,
+        driverName: assignment.driverName,
+      },
     });
-    if (affected.length === 0) return [];
-
-    const ids = affected.map((row) => row.id);
-    await this.prisma.scheduledService.updateMany({
-      where: { id: { in: ids }, status: { notIn: COMPLETED_STATUSES } },
-      data: { vehicleId: toVehicleId },
-    });
-    const rows = await this.prisma.scheduledService.findMany({
-      where: { id: { in: ids } },
-      orderBy: { createdAt: 'asc' },
+    if (count === 0) return null;
+    const row = await this.prisma.scheduledService.findUniqueOrThrow({
+      where: { id },
       include: FULL_INCLUDE,
     });
-    return this.toEntities(rows);
+    return this.toEntity(row);
   }
 }

@@ -25,9 +25,10 @@ export type CancelServiceVariables = { weekStartIso: string; serviceId: string }
 
 export type ReassignVehicleVariables = {
     weekStartIso: string;
-    date: string;
-    fromVehicleId: string;
+    serviceId: string;
     toVehicleId: string;
+    driverId: string;
+    driverName: string;
     reason: string;
 };
 
@@ -147,10 +148,10 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
         retry: retryTransientErrors,
         networkMode: 'online',
         mutationFn: (variables: ReassignVehicleVariables) =>
-            apiClient.postWithMeta<ScheduledService[]>('/api/route-schedule/reassign-vehicle', {
-                date: variables.date,
-                fromVehicleId: variables.fromVehicleId,
+            apiClient.postWithMeta<ScheduledService>('/api/route-schedule/reassign-vehicle', {
+                serviceId: variables.serviceId,
                 toVehicleId: variables.toVehicleId,
+                driverId: variables.driverId,
                 reason: variables.reason,
             }),
         onMutate: async (variables: ReassignVehicleVariables) => {
@@ -159,25 +160,26 @@ export function registerSchedulingMutationDefaults(queryClient: QueryClient) {
                 schedulingKeys.vehicles(),
             );
             const target = vehicles?.find((vehicle) => vehicle.id === variables.toVehicleId);
+            const assignment = {
+                vehicleId: variables.toVehicleId,
+                driverId: variables.driverId,
+                driverName: variables.driverName,
+            };
             return patchWeek(
                 queryClient,
                 variables.weekStartIso,
-                (day) =>
-                    day.date !== variables.date
-                        ? day
-                        : {
-                              ...day,
-                              services: day.services.map((service) =>
-                                  service.vehicleId === variables.fromVehicleId
-                                      ? { ...service, vehicleId: variables.toVehicleId }
-                                      : service,
-                              ),
-                          },
+                (day) => ({
+                    ...day,
+                    services: day.services.map((service) =>
+                        service.id === variables.serviceId ? { ...service, ...assignment } : service,
+                    ),
+                }),
                 (row) =>
-                    row.serviceDate.slice(0, 10) === variables.date && row.vehicleId === variables.fromVehicleId
+                    row.id === variables.serviceId
                         ? {
                               ...row,
-                              vehicleId: variables.toVehicleId,
+                              ...assignment,
+                              driverDisplayName: variables.driverName,
                               vehiclePlate: target?.plate ?? row.vehiclePlate,
                               vehicleName: target?.name ?? row.vehicleName,
                               vehicleTypeId: target?.vehicleTypeId ?? row.vehicleTypeId,

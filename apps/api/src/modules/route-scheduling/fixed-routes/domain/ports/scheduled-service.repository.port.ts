@@ -269,12 +269,11 @@ export interface ScheduledServiceRepositoryPort {
     id: string,
     priority: ScheduledServicePriority,
   ): Promise<ScheduledService>;
-  reassignVehicle(
+  reassignService(
     organizationId: string,
-    fromVehicleId: string,
-    toVehicleId: string,
-    date: Date,
-  ): Promise<ScheduledService[]>;
+    id: string,
+    assignment: { vehicleId: string; driverId: string; driverName: string },
+  ): Promise<ScheduledService | null>;
   updateService(
     id: string,
     data: ScheduledServiceUpdateData,

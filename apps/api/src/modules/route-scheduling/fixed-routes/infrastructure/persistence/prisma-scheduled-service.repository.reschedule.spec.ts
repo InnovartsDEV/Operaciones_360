@@ -352,7 +352,6 @@ function makeDb() {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
   );
 
   const materialize = (date: string) =>

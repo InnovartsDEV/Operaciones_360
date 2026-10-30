@@ -139,38 +139,32 @@ describe('PrismaScheduledServiceRepository', () => {
     });
   });
 
-  describe('reassignVehicle', () => {
-    it('only moves services whose collection was not recorded yet', async () => {
+  describe('reassignService', () => {
+    const assignment = { vehicleId: 'v-2', driverId: 'd-2', driverName: 'Ana' };
+
+    it('updates only the given service with the new vehicle and driver', async () => {
       const { repository, scheduledService } = makePrisma();
-      scheduledService.findMany
-        .mockResolvedValueOnce([{ id: 's-1' }])
-        .mockResolvedValueOnce([]);
-      const date = new Date('2026-09-28T00:00:00.000Z');
+      scheduledService.updateMany.mockResolvedValueOnce({ count: 1 });
 
-      await repository.reassignVehicle('org-1', 'v-1', 'v-2', date);
+      await repository.reassignService('org-1', 's-1', assignment);
 
-      expect(scheduledService.findMany).toHaveBeenNthCalledWith(1, {
-        where: {
-          organizationId: 'org-1',
-          vehicleId: 'v-1',
-          serviceDate: date,
-          status: { notIn: COMPLETED },
-        },
-        select: { id: true },
-      });
       expect(scheduledService.updateMany).toHaveBeenCalledWith({
-        where: { id: { in: ['s-1'] }, status: { notIn: COMPLETED } },
-        data: { vehicleId: 'v-2' },
+        where: {
+          id: 's-1',
+          organizationId: 'org-1',
+          status: { notIn: [...COMPLETED, 'CANCELADO'] },
+        },
+        data: assignment,
       });
     });
 
-    it('returns no services when every service of the day was collected', async () => {
+    it('returns null when the service was already collected or cancelled', async () => {
       const { repository, scheduledService } = makePrisma();
 
       await expect(
-        repository.reassignVehicle('org-1', 'v-1', 'v-2', new Date()),
-      ).resolves.toEqual([]);
-      expect(scheduledService.updateMany).not.toHaveBeenCalled();
+        repository.reassignService('org-1', 's-1', assignment),
+      ).resolves.toBeNull();
+      expect(scheduledService.findUniqueOrThrow).not.toHaveBeenCalled();
     });
   });
 });

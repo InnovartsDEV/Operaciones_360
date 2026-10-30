@@ -118,12 +118,12 @@ export class RouteScheduleController {
     @Session() session: UserSession,
     @Body() dto: ReassignVehicleDto,
   ) {
-    const { services, notification } =
+    const { service, notification } =
       await this.routeScheduleService.reassignVehicle(
         session.session.activeOrganizationId!,
         dto,
         session.user.id,
       );
-    return ApiResponseDto.ok(services, 'OK', { notification });
+    return ApiResponseDto.ok(service, 'OK', { notification });
   }
 }

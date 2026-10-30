@@ -38,6 +38,8 @@ import {
     ScheduledServiceResultForm,
     ScheduleRowActions,
     SchedulePriorityDialog,
+    ScheduleReassignVehicleDialog,
+    type ReassignVehicleInput,
     ScheduleServiceDetailDialog,
     scheduleServiceTitle,
     SCHEDULE_PAGE_SIZES,
@@ -113,15 +115,11 @@ function RouteSchedulePage() {
     const [editTarget, setEditTarget] = useState<ScheduleServiceRow | null>(null);
     const [cancelTarget, setCancelTarget] = useState<ScheduledService | null>(null);
     const [resultTarget, setResultTarget] = useState<ScheduledService | null>(null);
-    const [reassignDate, setReassignDate] = useState<string | null>(null);
-    const [reassignFrom, setReassignFrom] = useState('');
-    const [reassignTo, setReassignTo] = useState('');
-    const [reassignReason, setReassignReason] = useState('');
+    const [reassignTarget, setReassignTarget] = useState<ScheduleServiceRow | null>(null);
     const search = useDebouncedValue(searchInput, 300);
 
     const weekStartIso = isoDate(weekStart);
     const nextWeekIso = isoDate(addDays(weekStart, 7));
-    const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
     const hasCachedWeek = (iso: string) =>
         queryClient.getQueryData(schedulingKeys.routeScheduleWeek(iso)) !== undefined;
     const queuedToast = (message: string) =>
@@ -230,12 +228,7 @@ function RouteSchedulePage() {
         setExcludeTarget(null);
         setReason('');
     };
-    const resetReassign = () => {
-        setReassignDate(null);
-        setReassignFrom('');
-        setReassignTo('');
-        setReassignReason('');
-    };
+    const resetReassign = () => setReassignTarget(null);
 
     const exclude = useMutation<unknown, ApiError, ExcludeServiceVariables>({
         mutationKey: schedulingMutationKeys.excludeService,
@@ -282,22 +275,15 @@ function RouteSchedulePage() {
     >({
         mutationKey: schedulingMutationKeys.reassignVehicle,
         onSuccess: (result) => {
-            assignmentToast('Servicios trasladados al vehículo alterno.', result?.meta?.notification);
+            assignmentToast('Vehículo y conductor actualizados.', result?.meta?.notification);
             resetReassign();
         },
-        onError: (err) => toast.error(err.message ?? 'No se pudo trasladar los servicios.'),
+        onError: (err) => toast.error(err.message ?? 'No se pudo cambiar el vehículo.'),
     });
-    const reassign = () => {
-        if (!reassignDate) return;
-        reassignVehicle.mutate({
-            weekStartIso,
-            date: reassignDate,
-            fromVehicleId: reassignFrom,
-            toVehicleId: reassignTo,
-            reason: reassignReason,
-        });
+    const reassign = (service: ScheduleServiceRow, input: ReassignVehicleInput) => {
+        reassignVehicle.mutate({ weekStartIso, serviceId: service.id, ...input });
         if (!isOnline) {
-            queuedToast('Servicios trasladados al vehículo alterno.');
+            queuedToast('Vehículo y conductor actualizados.');
             resetReassign();
         }
     };
@@ -346,12 +332,7 @@ function RouteSchedulePage() {
                                 onCancel: setCancelTarget,
                                 onOpenResult: setResultTarget,
                                 onOpenPriority: (service) => setPriorityTarget(service as ScheduleServiceRow),
-                                onReassignVehicle: (service) => {
-                                    setReassignDate(service.serviceDate.slice(0, 10));
-                                    setReassignFrom(service.vehicleId);
-                                    setReassignTo('');
-                                    setReassignReason('');
-                                },
+                                onReassignVehicle: setReassignTarget,
                             }}
                         />
                     </div>
@@ -678,111 +659,18 @@ function RouteSchedulePage() {
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 
-            <ResponsiveDialog open={!!reassignDate} onOpenChange={(open) => !open && resetReassign()}>
+            <ResponsiveDialog open={!!reassignTarget} onOpenChange={(open) => !open && resetReassign()}>
                 <ResponsiveDialogContent size="form">
-                    <DialogHeader>
-                        <DialogTitle>Cambiar vehículo</DialogTitle>
-                        <DialogDescription>
-                            Traslada los servicios de un vehículo con novedad a un vehículo alterno, solo para el día
-                            elegido. La ruta fija no se modifica.
-                        </DialogDescription>
-                    </DialogHeader>
-                    {(() => {
-                        const dayServices = scheduleDays.find((d) => d.date === reassignDate)?.services ?? [];
-                        const vehicleById = new Map((vehicles ?? []).map((vehicle) => [vehicle.id, vehicle]));
-                        const fromOptions = Array.from(new Set(dayServices.map((s) => s.vehicleId)))
-                            .map((id) => vehicleById.get(id))
-                            .filter((v): v is NonNullable<typeof v> => !!v);
-                        const toOptions = activeVehicles.filter((v) => v.id !== reassignFrom);
-                        return (
-                            <div className="grid gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="reassign-date">Día</Label>
-                                    <Select
-                                        value={reassignDate ?? undefined}
-                                        onValueChange={(value) => {
-                                            setReassignDate(value);
-                                            setReassignFrom('');
-                                        }}
-                                    >
-                                        <SelectTrigger id="reassign-date" className="w-full">
-                                            <SelectValue placeholder="Selecciona un día" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {days.map((date) => (
-                                                <SelectItem key={isoDate(date)} value={isoDate(date)}>
-                                                    <span className="capitalize">
-                                                        {format(date, "EEEE d 'de' MMMM", { locale: es })}
-                                                    </span>
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="reassign-from">Vehículo con novedad</Label>
-                                    <Select value={reassignFrom || undefined} onValueChange={setReassignFrom}>
-                                        <SelectTrigger id="reassign-from" className="w-full">
-                                            <SelectValue
-                                                placeholder={
-                                                    fromOptions.length === 0
-                                                        ? 'Ese día no tiene servicios'
-                                                        : 'Selecciona un vehículo'
-                                                }
-                                            />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {fromOptions.map((v) => (
-                                                <SelectItem key={v.id} value={v.id}>
-                                                    {v.plate}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="reassign-to">Vehículo alterno</Label>
-                                    <Select value={reassignTo || undefined} onValueChange={setReassignTo}>
-                                        <SelectTrigger id="reassign-to" className="w-full">
-                                            <SelectValue placeholder="Selecciona un vehículo" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {toOptions.map((v) => (
-                                                <SelectItem key={v.id} value={v.id}>
-                                                    {v.plate}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="reassign-reason">Motivo</Label>
-                                    <Textarea
-                                        id="reassign-reason"
-                                        value={reassignReason}
-                                        onChange={(e) => setReassignReason(e.target.value)}
-                                        placeholder="Novedad mecánica, logística, etc."
-                                    />
-                                </div>
-                            </div>
-                        );
-                    })()}
-                    <DialogFooter>
-                        <Button variant="ghost" onClick={resetReassign}>
-                            Cancelar
-                        </Button>
-                        <Button
-                            disabled={
-                                (reassignVehicle.isPending && isOnline) ||
-                                !reassignFrom ||
-                                !reassignTo ||
-                                !reassignReason.trim()
-                            }
-                            onClick={reassign}
-                        >
-                            {reassignVehicle.isPending && isOnline ? 'Trasladando…' : 'Trasladar servicios'}
-                        </Button>
-                    </DialogFooter>
+                    {reassignTarget && (
+                        <ScheduleReassignVehicleDialog
+                            key={reassignTarget.id}
+                            service={reassignTarget}
+                            isOnline={isOnline}
+                            pending={reassignVehicle.isPending && isOnline}
+                            onSave={(input) => reassign(reassignTarget, input)}
+                            onCancel={resetReassign}
+                        />
+                    )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 

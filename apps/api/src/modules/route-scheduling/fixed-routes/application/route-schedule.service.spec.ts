@@ -65,7 +65,6 @@ function makeService(overrides: {
     notUsed,
     notUsed,
     notUsed,
-    notUsed,
     clientDirectory,
     overrides.findContractWindows
       ? { findContractWindows: overrides.findContractWindows }

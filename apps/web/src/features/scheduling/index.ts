@@ -48,6 +48,10 @@ export { ScheduleRowActions } from './components/ScheduleRowActions';
 export { ServiceTypeBadge } from './components/ServiceTypeBadge';
 export { VehicleDocsBadge } from './components/VehicleDocsBadge';
 export { SchedulePriorityDialog } from './components/SchedulePriorityDialog';
+export {
+    ScheduleReassignVehicleDialog,
+    type ReassignVehicleInput,
+} from './components/ScheduleReassignVehicleDialog';
 export { ScheduleServiceDetailDialog } from './components/ScheduleServiceDetailDialog';
 export { ScheduleOverdueBadge } from './components/OverdueBadge';
 export { RescheduledBadge } from './components/RescheduledBadge';

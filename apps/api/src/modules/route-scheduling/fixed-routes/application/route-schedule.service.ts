@@ -35,7 +35,10 @@ import {
   type RouteExclusionRepositoryPort,
 } from '../domain/ports/route-exclusion.repository.port';
 import { parseServiceDate } from '../domain/parse-service-date';
-import { VEHICLE_CLIENT_FLEET_ONLY_MESSAGE } from '../../domain/fleet-owner';
+import {
+  assertDriverFleetAllowed,
+  assertVehicleFleetAllowed,
+} from '../../domain/fleet-owner';
 import { weekdayCodeFor } from '../domain/weekday-code';
 import {
   CLIENT_DIRECTORY_PORT,
@@ -43,7 +46,6 @@ import {
 } from '../../domain/ports/client-directory.port';
 import { VehiclesService } from '../../vehicles/application/vehicles.service';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
-import { VehicleAssignmentsService } from '../../fleets/vehicle-assignments/application/vehicle-assignments.service';
 import { DriversService } from '../../fleets/drivers/application/drivers.service';
 import type { Driver } from '../../fleets/drivers/domain/entities/driver.entity';
 import { AssignmentNotificationsService } from '../../notifications/application/assignment-notifications.service';
@@ -73,7 +75,6 @@ export class RouteScheduleService {
     private readonly routeExclusionRepository: RouteExclusionRepositoryPort,
     private readonly vehiclesService: VehiclesService,
     private readonly auditLogService: AuditLogService,
-    private readonly vehicleAssignmentsService: VehicleAssignmentsService,
     private readonly driversService: DriversService,
     private readonly assignmentNotifications: AssignmentNotificationsService,
     @Inject(CLIENT_DIRECTORY_PORT)
@@ -310,45 +311,53 @@ export class RouteScheduleService {
     dto: ReassignVehicle,
     actorUserId: string,
   ): Promise<{
-    services: ScheduledService[];
+    service: ScheduledService;
     notification: AssignmentNotificationSummary;
   }> {
-    if (dto.fromVehicleId === dto.toVehicleId) {
+    const current = await this.scheduledServiceRepository.findById(
+      dto.serviceId,
+    );
+    if (!current || current.organizationId !== organizationId) {
+      throw new NotFoundException('Servicio programado no encontrado.');
+    }
+    if (
+      current.vehicleId === dto.toVehicleId &&
+      current.driverId === dto.driverId
+    ) {
       throw new BadRequestException(
-        'El vehículo alterno debe ser distinto al vehículo con novedad.',
+        'Selecciona un vehículo o un conductor distinto al actual.',
       );
     }
 
-    const fromVehicle = await this.vehiclesService.findOne(
-      dto.fromVehicleId,
-      organizationId,
-    );
-    const toVehicle = await this.vehiclesService.findOne(
-      dto.toVehicleId,
-      organizationId,
-    );
-
-    if (toVehicle.clientId && fromVehicle.clientId !== toVehicle.clientId) {
-      throw new BadRequestException(VEHICLE_CLIENT_FLEET_ONLY_MESSAGE);
+    const [fromVehicle, toVehicle, driver] = await Promise.all([
+      this.vehiclesService.findOne(current.vehicleId, organizationId),
+      this.vehiclesService.findOne(dto.toVehicleId, organizationId),
+      this.driversService.findOne(dto.driverId, organizationId),
+    ]);
+    if (!toVehicle.isActive) {
+      throw new BadRequestException('El vehículo seleccionado está inactivo.');
     }
+    if (!driver.isActive) {
+      throw new BadRequestException('El conductor seleccionado está inactivo.');
+    }
+    assertVehicleFleetAllowed(toVehicle, [current.clientId]);
+    assertDriverFleetAllowed(driver, [current.clientId]);
 
-    const date = parseServiceDate(dto.date);
-    const services = await this.scheduledServiceRepository.reassignVehicle(
+    const service = await this.scheduledServiceRepository.reassignService(
       organizationId,
-      dto.fromVehicleId,
-      dto.toVehicleId,
-      date,
+      current.id,
+      { vehicleId: toVehicle.id, driverId: driver.id, driverName: driver.name },
     );
-    if (services.length === 0) {
-      throw new BadRequestException(
-        'No hay servicios programados para ese vehículo en esa fecha.',
+    if (!service) {
+      throw new ConflictException(
+        'El servicio ya fue ejecutado o cancelado; no se puede cambiar el vehículo.',
       );
     }
 
     await this.auditLogService.record({
       action: 'scheduledService.vehicleReassigned',
       entityType: 'ScheduledService',
-      entityId: null,
+      entityId: service.id,
       organizationId,
       actorUserId,
       requestId: null,
@@ -356,120 +365,93 @@ export class RouteScheduleService {
       userAgent: null,
       metadata: {
         body: {
-          fromVehicleId: dto.fromVehicleId,
-          toVehicleId: dto.toVehicleId,
+          serviceId: service.id,
+          serviceDate: service.serviceDate.toISOString().slice(0, 10),
+          fromVehicleId: current.vehicleId,
+          toVehicleId: toVehicle.id,
+          fromDriverId: current.driverId,
+          toDriverId: driver.id,
           reason: dto.reason,
-          date: dto.date,
-          serviceIds: services.map((s) => s.id),
         },
       },
     });
 
+    const previousDriver =
+      current.driverId && current.driverId !== driver.id
+        ? await this.driversService
+            .findOne(current.driverId, organizationId)
+            .catch(() => null)
+        : null;
+
     const notification = await this.notifyReassignment(
       organizationId,
-      dto,
-      date,
-      fromVehicle.plate,
+      dto.reason,
+      service,
+      fromVehicle.id === toVehicle.id ? null : fromVehicle.plate,
       toVehicle.plate,
-      services,
+      driver,
+      previousDriver,
     );
 
-    return { services, notification };
+    return { service, notification };
   }
 
   private async notifyReassignment(
     organizationId: string,
-    dto: ReassignVehicle,
-    date: Date,
-    fromVehiclePlate: string,
-    toVehiclePlate: string,
-    services: ScheduledService[],
+    reason: string,
+    service: ScheduledService,
+    previousVehiclePlate: string | null,
+    vehiclePlate: string,
+    driver: Driver,
+    previousDriver: Driver | null,
   ): Promise<AssignmentNotificationSummary> {
-    const [fromAssignments, toAssignments] = await Promise.all([
-      this.vehicleAssignmentsService.findActiveByVehicleId(
-        organizationId,
-        dto.fromVehicleId,
-      ),
-      this.vehicleAssignmentsService.findActiveByVehicleId(
-        organizationId,
-        dto.toVehicleId,
-      ),
-    ]);
-
-    const resolveDrivers = async (
-      assignments: { driverId: string }[],
-    ): Promise<Driver[]> => {
-      const drivers: Driver[] = [];
-      for (const assignment of assignments) {
-        try {
-          drivers.push(
-            await this.driversService.findOne(
-              assignment.driverId,
-              organizationId,
-            ),
-          );
-        } catch {
-          // conductor eliminado desde la asignación; se omite del envío
-        }
-      }
-      return drivers;
-    };
-
-    const [fromDrivers, toDrivers] = await Promise.all([
-      resolveDrivers(fromAssignments),
-      resolveDrivers(toAssignments),
-    ]);
-
-    const reference =
-      services.length === 1
-        ? (services[0].serviceNumber ?? services[0].label)
-        : `${services.length} servicios`;
-    const crew = crewRecipients(services.flatMap((s) => s.crew));
-
+    const clientName = service.clientId
+      ? ((await this.clientDirectory.findClientNames([service.clientId]))[
+          service.clientId
+        ] ?? null)
+      : null;
+    const reference = service.serviceNumber ?? service.label;
+    const crew = crewRecipients(service.crew);
     const summaries: AssignmentNotificationSummary[] = [];
 
-    const toRecipients = toDrivers.flatMap(driverRecipient);
-    if (toRecipients.length > 0 || crew.recipients.length > 0) {
+    const recipients = [...driverRecipient(driver), ...crew.recipients];
+    if (recipients.length > 0) {
       summaries.push(
-        await this.assignmentNotifications.notify(
-          [...toRecipients, ...crew.recipients],
-          crew.skipped,
-          {
-            kind: 'VEHICULO',
-            change: 'REASIGNACION',
-            reference,
-            vehiclePlate: toVehiclePlate,
-            previousVehiclePlate: fromVehiclePlate,
-            driverName: toDrivers[0]?.name ?? null,
-            serviceDate: date,
-            pickupTime: null,
-            clientName: null,
-            weekdays: null,
-            crew: services
-              .flatMap((s) => s.crew)
-              .map((c) => ({ name: c.name, role: c.role })),
-            reason: dto.reason,
-          },
-        ),
+        await this.assignmentNotifications.notify(recipients, crew.skipped, {
+          kind: 'VEHICULO',
+          change: 'REASIGNACION',
+          reference,
+          vehiclePlate,
+          previousVehiclePlate,
+          driverName: driver.name,
+          serviceDate: service.serviceDate,
+          pickupTime: service.pickupTime,
+          clientName,
+          weekdays: null,
+          crew: service.crew.map((c) => ({ name: c.name, role: c.role })),
+          reason,
+        }),
       );
     }
 
-    const fromRecipients = fromDrivers.flatMap(driverRecipient);
-    if (fromRecipients.length > 0) {
+    const previousRecipients = previousDriver
+      ? driverRecipient(previousDriver)
+      : [];
+    if (previousRecipients.length > 0) {
       summaries.push(
-        await this.assignmentNotifications.notify(fromRecipients, [], {
+        await this.assignmentNotifications.notify(previousRecipients, [], {
           kind: 'VEHICULO',
           change: 'DESASIGNACION',
           reference,
-          vehiclePlate: fromVehiclePlate,
+          vehiclePlate: previousVehiclePlate ?? vehiclePlate,
           previousVehiclePlate: null,
           driverName: null,
-          serviceDate: date,
-          pickupTime: null,
-          clientName: null,
+          serviceDate: service.serviceDate,
+          pickupTime: service.pickupTime,
+          clientName,
           weekdays: null,
           crew: [],
-          reason: dto.reason,
+          reason,
         }),
       );
     }
