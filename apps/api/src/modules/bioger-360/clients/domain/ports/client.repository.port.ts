@@ -37,6 +37,16 @@ export type RecordCreditStudyData = {
   creditStudyBy: string | null;
 };
 
+export type ClientPortalUser = {
+  id: string;
+  email: string;
+};
+
+export type ClientUpdateOptions = {
+  siesaVerified?: boolean;
+  portalUserId?: string;
+};
+
 export interface ClientRepositoryPort {
   create(
     organizationId: string,
@@ -56,10 +66,16 @@ export interface ClientRepositoryPort {
     organizationId: string,
     documentNumber: string,
   ): Promise<Client | null>;
+  findByEmail(organizationId: string, email: string): Promise<Client | null>;
+  findPortalUserByEmail(
+    clientId: string,
+    email: string,
+  ): Promise<ClientPortalUser | null>;
+  isUserEmailTaken(email: string, excludeUserId?: string): Promise<boolean>;
   update(
     id: string,
     dto: UpdateClient,
-    options?: { siesaVerified?: boolean },
+    options?: ClientUpdateOptions,
   ): Promise<Client>;
   recordCreditStudy(id: string, data: RecordCreditStudyData): Promise<Client>;
   remove(id: string): Promise<Client>;

@@ -71,6 +71,19 @@ export class ClientPortalRegistrationService {
     if (existingUser) {
       throw new ConflictException('Ya existe una cuenta con este correo.');
     }
+    const clientWithEmail = await this.prisma.client.findFirst({
+      where: {
+        organizationId: organization.id,
+        email: { equals: email, mode: 'insensitive' },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (clientWithEmail) {
+      throw new ConflictException(
+        'Ya existe un cliente con este correo. Solicita la invitación al portal a tu asesor comercial.',
+      );
+    }
 
     const webUrl =
       this.config.get<string>('WEB_URL') ?? 'http://localhost:5173';

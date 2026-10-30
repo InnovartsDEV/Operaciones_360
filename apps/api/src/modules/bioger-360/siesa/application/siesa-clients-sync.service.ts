@@ -32,7 +32,7 @@ type SiesaClientFields = {
   admissionDate: string;
   contact: string;
   phone: string | null;
-  email: string | null;
+  billingEmail: string | null;
   address: string | null;
   city: string;
   deparment: string;
@@ -177,7 +177,7 @@ export class SiesaClientsSyncService {
       admissionDate: payload.FechaIngreso ?? '',
       contact: payload.contacto ?? '',
       phone: payload.telefono || null,
-      email: payload.email || null,
+      billingEmail: payload.email?.trim() || null,
       address: payload.direccion || null,
       city: payload.ciudad ?? '',
       deparment: payload.departamento ?? '',

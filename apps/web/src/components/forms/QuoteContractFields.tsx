@@ -1,4 +1,4 @@
-import type { Client, WasteRequest } from '@repo/shared';
+import { clientContactEmail, type Client, type WasteRequest } from '@repo/shared';
 import { Plus, Trash2 } from 'lucide-react';
 import { useClientFleetDrivers } from '../client-fleet/client-fleet-api';
 import {
@@ -33,7 +33,7 @@ function missingClientFields(client: Client | undefined): string[] {
     return [
         !client.address?.trim() && 'dirección',
         !client.phone?.trim() && 'teléfono',
-        !client.email?.trim() && 'correo electrónico',
+        !clientContactEmail(client) && 'correo electrónico',
     ].filter((label): label is string => !!label);
 }
 

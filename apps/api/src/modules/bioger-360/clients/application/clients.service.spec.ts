@@ -30,6 +30,7 @@ function buildClient(overrides: Partial<Client> & { id: string }): Client {
     phone: null,
     contact: '',
     email: null,
+    billingEmail: null,
     economicActivity: '',
     admissionDate: '',
     city: '',

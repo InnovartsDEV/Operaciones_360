@@ -1,7 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { createClientSchema } from '@repo/shared';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
 import { ClientsService } from '../../../bioger-360/clients/application/clients.service';
 import { PermissionGate } from './permission-gate';
+
+function normalizeLoginEmail(value: string | undefined): string | null {
+  if (!value?.trim()) return null;
+  const parsed = createClientSchema.shape.email.safeParse(value);
+  if (!parsed.success || !parsed.data) {
+    throw new BadRequestException(`Correo inválido: "${value}".`);
+  }
+  return parsed.data;
+}
 
 @Injectable()
 export class ClientTools implements AiToolCollection {
@@ -86,7 +96,8 @@ export class ClientTools implements AiToolCollection {
           direccion: c.address,
           telefono: c.phone,
           contacto: c.contact,
-          email: c.email,
+          correoInicioSesion: c.email,
+          correoFacturacion: c.billingEmail,
           actividadEconomica: c.economicActivity,
           fechaIngreso: c.admissionDate,
           ciudad: c.city,
@@ -125,7 +136,16 @@ export class ClientTools implements AiToolCollection {
           direccion: { type: 'string', description: 'Dirección' },
           telefono: { type: 'string', description: 'Teléfono' },
           contacto: { type: 'string', description: 'Persona de contacto' },
-          email: { type: 'string', description: 'Correo electrónico' },
+          email: {
+            type: 'string',
+            description:
+              'Correo de inicio de sesión del portal (se usa para invitar al cliente y para entrar al portal); único en la organización',
+          },
+          correoFacturacion: {
+            type: 'string',
+            description:
+              'Correo de facturación (normalmente viene de Siesa); no sirve para iniciar sesión',
+          },
           ciudad: { type: 'string', description: 'Ciudad' },
           departamento: { type: 'string', description: 'Departamento' },
           pais: { type: 'string', description: 'País' },
@@ -163,6 +183,7 @@ export class ClientTools implements AiToolCollection {
           telefono?: string;
           contacto?: string;
           email?: string;
+          correoFacturacion?: string;
           ciudad?: string;
           departamento?: string;
           pais?: string;
@@ -183,7 +204,8 @@ export class ClientTools implements AiToolCollection {
           address: args.direccion ?? null,
           phone: args.telefono ?? null,
           contact: args.contacto ?? '',
-          email: args.email ?? null,
+          email: normalizeLoginEmail(args.email) ?? null,
+          billingEmail: args.correoFacturacion?.trim() || null,
           city: args.ciudad ?? '',
           deparment: args.departamento ?? '',
           country: args.pais ?? '',
@@ -220,7 +242,16 @@ export class ClientTools implements AiToolCollection {
           direccion: { type: 'string', description: 'Nueva dirección' },
           telefono: { type: 'string', description: 'Nuevo teléfono' },
           contacto: { type: 'string', description: 'Nuevo contacto' },
-          email: { type: 'string', description: 'Nuevo correo' },
+          email: {
+            type: 'string',
+            description:
+              'Nuevo correo de inicio de sesión del portal; si el cliente ya tiene acceso, también cambia el correo con el que entra',
+          },
+          correoFacturacion: {
+            type: 'string',
+            description:
+              'Nuevo correo de facturación; no sirve para iniciar sesión',
+          },
           ciudad: { type: 'string', description: 'Nueva ciudad' },
           departamento: { type: 'string', description: 'Nuevo departamento' },
           representanteLegal: {
@@ -250,6 +281,7 @@ export class ClientTools implements AiToolCollection {
           telefono?: string;
           contacto?: string;
           email?: string;
+          correoFacturacion?: string;
           ciudad?: string;
           departamento?: string;
           representanteLegal?: string;
@@ -267,7 +299,12 @@ export class ClientTools implements AiToolCollection {
           ...(args.direccion !== undefined && { address: args.direccion }),
           ...(args.telefono !== undefined && { phone: args.telefono }),
           ...(args.contacto !== undefined && { contact: args.contacto }),
-          ...(args.email !== undefined && { email: args.email }),
+          ...(args.email !== undefined && {
+            email: normalizeLoginEmail(args.email),
+          }),
+          ...(args.correoFacturacion !== undefined && {
+            billingEmail: args.correoFacturacion.trim() || null,
+          }),
           ...(args.ciudad !== undefined && { city: args.ciudad }),
           ...(args.departamento !== undefined && {
             deparment: args.departamento,

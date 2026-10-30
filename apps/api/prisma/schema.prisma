@@ -454,6 +454,7 @@ model Client {
   phone                            String?
   contact                          String   @default("")
   email                            String?
+  billingEmail                     String?  @map("billing_email")
   economicActivity                 String   @default("") @map("economic_activity")
   admissionDate                    String   @default("") @map("admission_date")
   city                             String   @default("")
@@ -492,6 +493,7 @@ model Client {
   deliveryProposals    WasteRequestDeliveryProposal[]
 
   @@unique([organizationId, documentNumber], where: { deletedAt: null })
+  @@unique([organizationId, email], where: { deletedAt: null })
   @@index([organizationId])
   @@index([idAssignedMember])
   @@map("clients")

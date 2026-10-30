@@ -1,8 +1,9 @@
-import type {
-  ContractVehicle,
-  QuoteBreakdown,
-  QuoteContract,
-  SystemTemplateCode,
+import {
+  clientContactEmail,
+  type ContractVehicle,
+  type QuoteBreakdown,
+  type QuoteContract,
+  type SystemTemplateCode,
 } from '@repo/shared';
 import type { Client } from '../../clients/domain/entities/client.entity';
 import type { WasteRequest } from './entities/waste-request.entity';
@@ -62,7 +63,8 @@ export function missingClientContractFields(client: Client): string[] {
   if (!present(client.address))
     missing.push(MISSING_CLIENT_FIELD_LABELS.address);
   if (!present(client.phone)) missing.push(MISSING_CLIENT_FIELD_LABELS.phone);
-  if (!present(client.email)) missing.push(MISSING_CLIENT_FIELD_LABELS.email);
+  if (!clientContactEmail(client))
+    missing.push(MISSING_CLIENT_FIELD_LABELS.email);
   return missing;
 }
 
@@ -145,7 +147,7 @@ function buildContractBase(context: QuotePayloadContext) {
       representanteCedulaLugar: contract.legalRepresentativeDocumentPlace,
       direccion: present(client.address) ?? '',
       telefono: present(client.phone) ?? '',
-      correo: present(client.email) ?? '',
+      correo: clientContactEmail(client) ?? '',
     },
     valorContrato: round(
       (wasteRequest.quotedValue ?? 0) + (wasteRequest.quoteVatValue ?? 0),

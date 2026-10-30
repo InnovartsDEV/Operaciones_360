@@ -36,6 +36,7 @@ const emptyForm: CreateClient = {
     phone: null,
     contact: '',
     email: null,
+    billingEmail: null,
     economicActivity: '',
     admissionDate: '',
     city: '',
@@ -68,6 +69,7 @@ function toForm(client: Client): CreateClient {
         phone: client.phone,
         contact: client.contact,
         email: client.email,
+        billingEmail: client.billingEmail,
         economicActivity: client.economicActivity,
         admissionDate: client.admissionDate,
         city: client.city,
@@ -204,14 +206,31 @@ export function ClientForm({
                                 onChange={(e) => setForm({ ...form, contact: e.target.value })}
                             />
                         </div>
-                        <div className="grid gap-2 sm:col-span-2">
-                            <Label htmlFor="client-email">Correo</Label>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-email">Correo de inicio de sesión</Label>
                             <Input
                                 id="client-email"
                                 type="email"
+                                aria-describedby="client-email-hint"
                                 value={form.email ?? ''}
                                 onChange={(e) => setForm({ ...form, email: e.target.value || null })}
                             />
+                            <p id="client-email-hint" className="text-xs text-muted-foreground">
+                                Con este correo se invita al cliente y entra al portal.
+                            </p>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-billing-email">Correo de facturación</Label>
+                            <Input
+                                id="client-billing-email"
+                                type="email"
+                                aria-describedby="client-billing-email-hint"
+                                value={form.billingEmail ?? ''}
+                                onChange={(e) => setForm({ ...form, billingEmail: e.target.value || null })}
+                            />
+                            <p id="client-billing-email-hint" className="text-xs text-muted-foreground">
+                                Viene de Siesa. No sirve para iniciar sesión.
+                            </p>
                         </div>
                         <div className="grid gap-2 sm:col-span-2">
                             <Label htmlFor="client-address">Dirección</Label>

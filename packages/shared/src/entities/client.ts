@@ -18,6 +18,7 @@ export type Client = {
     phone: string | null;
     contact: string;
     email: string | null;
+    billingEmail: string | null;
     economicActivity: string;
     admissionDate: string;
     city: string;
@@ -42,3 +43,14 @@ export type Client = {
     createdAt: string;
     updatedAt: string;
 };
+
+export function clientContactEmail(client: {
+    billingEmail?: string | null;
+    email?: string | null;
+}): string | null {
+    return firstEmailAddress(client.billingEmail) ?? firstEmailAddress(client.email);
+}
+
+function firstEmailAddress(value: string | null | undefined): string | null {
+    return value?.split(/[;,\s]+/).find((part) => part.length > 0) ?? null;
+}

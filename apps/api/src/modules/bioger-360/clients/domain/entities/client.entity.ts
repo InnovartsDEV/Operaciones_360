@@ -18,6 +18,7 @@ export interface Client {
   phone: string | null;
   contact: string;
   email: string | null;
+  billingEmail: string | null;
   economicActivity: string;
   admissionDate: string;
   city: string;
