@@ -324,7 +324,7 @@ function FixedRoutesPage() {
                             <FixedRouteCard
                                 key={route.id}
                                 route={route}
-                                color={colorByRouteId.get(route.id) ?? '#f97316'}
+                                color={colorByRouteId.get(route.id) ?? '#055114'}
                                 vehicle={vehicleById.get(route.vehicleId)}
                                 driver={driverById.get(route.driverId)}
                                 disposalSite={route.disposalSiteId ? disposalSiteById.get(route.disposalSiteId) : undefined}

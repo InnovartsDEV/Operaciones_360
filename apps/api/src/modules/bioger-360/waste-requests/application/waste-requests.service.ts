@@ -20,6 +20,7 @@ import {
   RUT_REQUIRED_MESSAGE,
   isManualWasteRequestStatusTarget,
   isWasteRequestInProgress,
+  clientContactEmail,
   MeasurementUnitConversionError,
   convertQuantity,
   sumInUnit,
@@ -672,7 +673,7 @@ export class WasteRequestsService {
       vehicleTariffs,
       existingClient: {
         name: client.name,
-        email: client.email,
+        email: clientContactEmail(client),
         phone: client.phone,
       },
     };

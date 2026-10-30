@@ -1,8 +1,9 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import type {
-  CreateWasteRequest,
-  PortalClientProfile,
-  WasteTypeListQuery,
+import {
+  clientContactEmail,
+  type CreateWasteRequest,
+  type PortalClientProfile,
+  type WasteTypeListQuery,
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { WasteTypesService } from '../../../parameters/waste-types/application/waste-types.service';
@@ -50,7 +51,7 @@ export class ClientPortalRequestsService {
     return {
       name: client.name,
       documentNumber: client.documentNumber,
-      email: client.email,
+      email: clientContactEmail(client),
       phone: client.phone,
       siesaVerified: client.siesaVerified,
     };

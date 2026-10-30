@@ -285,8 +285,8 @@ export function FixedRoutesMap({
                 {selectedRoute && (
                     <RouteLayer
                         route={selectedRoute}
-                        color={colorByRouteId.get(selectedRoute.id) ?? '#f97316'}
-                        strokeClass={strokeClassByRouteId.get(selectedRoute.id) ?? 'stroke-[#f97316]'}
+                        color={colorByRouteId.get(selectedRoute.id) ?? '#055114'}
+                        strokeClass={strokeClassByRouteId.get(selectedRoute.id) ?? 'stroke-[#055114]'}
                         disposalSite={disposalSite}
                         dimmed={showPlannedRoute && !!plannedRoute}
                         clientDestinationSegments={clientDestinationSegments}
@@ -296,7 +296,7 @@ export function FixedRoutesMap({
             </LeafletMapView>
             {selectedRoute && (
                 <MapLegend
-                    routeColor={colorByRouteId.get(selectedRoute.id) ?? '#f97316'}
+                    routeColor={colorByRouteId.get(selectedRoute.id) ?? '#055114'}
                     showClientDestinations={showClientDestinations}
                     showPlannedRoute={showPlannedRoute && !!plannedRoute}
                 />

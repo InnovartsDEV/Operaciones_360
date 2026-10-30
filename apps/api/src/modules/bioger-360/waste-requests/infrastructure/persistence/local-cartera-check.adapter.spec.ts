@@ -23,6 +23,7 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     phone: null,
     contact: '',
     email: null,
+    billingEmail: null,
     economicActivity: '',
     admissionDate: '',
     city: '',

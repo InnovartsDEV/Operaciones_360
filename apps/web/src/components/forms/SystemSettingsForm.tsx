@@ -12,9 +12,9 @@ import { useOnlineStatus } from '../../hooks/use-online-status';
 
 export const systemSettingsQueryKey = ['system-settings'] as const;
 
-const DEFAULT_AUTH_GRADIENT_FROM = '#f97316';
-const DEFAULT_AUTH_GRADIENT_TO = '#fb923c';
-const DEFAULT_PARTICLE_COLOR = '#f97316';
+const DEFAULT_AUTH_GRADIENT_FROM = '#055114';
+const DEFAULT_AUTH_GRADIENT_TO = '#0e8c2a';
+const DEFAULT_PARTICLE_COLOR = '#055114';
 
 export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
     const isOnline = useOnlineStatus();
@@ -140,10 +140,10 @@ export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
                         }}
                     >
                         <span
-                            className="rounded-full px-3 py-1 text-xs font-semibold text-[#18181b]"
+                            className="rounded-full px-3 py-1 text-xs font-semibold text-white"
                             style={{ backgroundColor: form.particleColor || DEFAULT_PARTICLE_COLOR }}
                         >
-                            OPERATIONS 360
+                            BIOGER 360
                         </span>
                     </div>
                 </div>

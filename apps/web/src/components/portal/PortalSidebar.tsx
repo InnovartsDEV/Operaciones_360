@@ -38,7 +38,7 @@ export function PortalSidebar() {
 
     const branding = organizations?.length === 1 ? organizations[0].branding : null;
     const organizationName = organizations?.length === 1 ? organizations[0].organizationName : null;
-    const logoUrl = branding?.logoUrl || '/Logo.webp';
+    const logoUrl = branding?.logoUrl || '/Logo-bioger.webp';
 
     const inMyServices =
         pathname.startsWith('/portal/servicios') || pathname.startsWith('/portal/pesajes');
@@ -60,7 +60,7 @@ export function PortalSidebar() {
                     </div>
                     <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate text-sm font-semibold text-foreground">
-                            {organizationName ?? 'OPERATIONS 360'}
+                            {organizationName ?? 'BIOGER 360'}
                         </span>
                         <span className="truncate text-xs text-muted-foreground">Portal de clientes</span>
                     </div>

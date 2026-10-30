@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    clientContactEmail,
     NIT_DOCUMENT_TYPE_CODE,
     type Client,
     type CreateWasteRequest,
@@ -62,7 +63,7 @@ export function WasteRequestForm({
                     requesterDocumentTypeId: nit?.id ?? '',
                     requesterDocumentNumber: client.documentNumber ?? client.document,
                     requesterName: client.name,
-                    requesterEmail: client.email ?? '',
+                    requesterEmail: clientContactEmail(client) ?? '',
                     requesterPhone: client.phone ?? '',
                 }}
             />

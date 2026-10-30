@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import {
+  clientContactEmail,
   DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
   WASTE_REQUEST_CATALOG_CODES,
   WEEKDAY_CODES,
@@ -404,7 +405,7 @@ async function main() {
         requesterDocumentTypeId: documentType!.id,
         requesterDocumentNumber: client.documentNumber ?? '0',
         requesterName: client.name,
-        requesterEmail: client.email ?? 'prueba@bioger.com',
+        requesterEmail: clientContactEmail(client) ?? 'prueba@bioger.com',
         requesterPhone: '3000000000',
         clientId: client.id,
         requiresTransport: options.requiresTransport,

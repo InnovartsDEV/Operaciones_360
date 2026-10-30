@@ -6,7 +6,7 @@ import { fetchRoadRoute } from '../../features/scheduling/lib/road-route';
 import { FitPoints } from './FitPoints';
 import { MapAutoResize } from './MapAutoResize';
 
-const ROUTE_COLOR = '#f97316';
+const ROUTE_COLOR = '#055114';
 
 export function DriverRouteMap({ route, className = 'h-72' }: { route: DriverRouteDetail; className?: string }) {
     const located = route.stops.filter(

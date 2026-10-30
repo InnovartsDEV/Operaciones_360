@@ -11,7 +11,9 @@ import {
   ClientBasicInfo,
   ClientListQuery,
   ClientPage,
+  ClientPortalUser,
   ClientRepositoryPort,
+  ClientUpdateOptions,
   RecordCreditStudyData,
 } from '../../domain/ports/client.repository.port';
 
@@ -67,6 +69,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         phone: dto.phone,
         contact: dto.contact,
         email: dto.email,
+        billingEmail: dto.billingEmail,
         economicActivity: dto.economicActivity,
         admissionDate: dto.admissionDate,
         city: dto.city,
@@ -187,16 +190,79 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     return row ? toClient(row) : null;
   }
 
+  async findByEmail(
+    organizationId: string,
+    email: string,
+  ): Promise<Client | null> {
+    const row = await this.prisma.client.findFirst({
+      where: {
+        organizationId,
+        email: { equals: email, mode: 'insensitive' },
+        deletedAt: null,
+      },
+    });
+    return row ? toClient(row) : null;
+  }
+
+  async findPortalUserByEmail(
+    clientId: string,
+    email: string,
+  ): Promise<ClientPortalUser | null> {
+    const account = await this.prisma.clientPortalAccount.findFirst({
+      where: {
+        clientId,
+        user: { email: { equals: email, mode: 'insensitive' } },
+      },
+      select: { user: { select: { id: true, email: true } } },
+    });
+    return account?.user ?? null;
+  }
+
+  async isUserEmailTaken(
+    email: string,
+    excludeUserId?: string,
+  ): Promise<boolean> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        email: { equals: email, mode: 'insensitive' },
+        ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+      },
+      select: { id: true },
+    });
+    return user !== null;
+  }
+
   async update(
     id: string,
     dto: UpdateClient,
-    options: { siesaVerified?: boolean } = {},
+    options: ClientUpdateOptions = {},
+  ): Promise<Client> {
+    const { portalUserId } = options;
+    if (portalUserId && dto.email) {
+      const email = dto.email;
+      return this.prisma.$transaction(async (tx) => {
+        const client = await this.updateClient(tx, id, dto, options);
+        await tx.user.update({
+          where: { id: portalUserId },
+          data: { email },
+        });
+        return client;
+      });
+    }
+    return this.updateClient(this.prisma, id, dto, options);
+  }
+
+  private async updateClient(
+    db: Prisma.TransactionClient,
+    id: string,
+    dto: UpdateClient,
+    options: ClientUpdateOptions,
   ): Promise<Client> {
     const documentNumber = resolveDocumentNumber(
       dto.document,
       dto.documentNumber,
     );
-    const row = await this.prisma.client.update({
+    const row = await db.client.update({
       where: { id },
       data: {
         code: dto.code,
@@ -214,6 +280,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         phone: dto.phone,
         contact: dto.contact,
         email: dto.email,
+        billingEmail: dto.billingEmail,
         economicActivity: dto.economicActivity,
         admissionDate: dto.admissionDate,
         city: dto.city,

@@ -32,8 +32,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                             transition={{ duration: 0.3, ease: 'easeOut' }}
                         />
                     </div>
-                    <div className="mb-10 flex w-full justify-between border-t border-[#18181b]/20 pt-8 text-sm text-[#18181b]/80">
-                        <span>© 2026 OPERATIONS 360</span>
+                    <div className="mb-10 flex w-full justify-between border-t border-white/20 pt-8 text-sm text-white/80">
+                        <span>© 2026 BIOGER 360</span>
                         <span>Versión 1.0.0</span>
                     </div>
                 </div>

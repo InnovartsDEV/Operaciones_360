@@ -33,9 +33,27 @@ import type {
   ClientListItem,
   ClientStatusFilter,
 } from '../domain/entities/client-list-filter.entity';
+import type { Client } from '../domain/entities/client.entity';
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 20;
+
+function clientEmailConflictMessage(email: string) {
+  return `Ya existe un cliente con el correo de inicio de sesión "${email}".`;
+}
+
+function userEmailConflictMessage(email: string) {
+  return `Ya existe un usuario con el correo "${email}".`;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code: unknown }).code === 'P2002'
+  );
+}
 
 @Injectable()
 export class ClientsService {
@@ -53,10 +71,83 @@ export class ClientsService {
   async create(organizationId: string, dto: CreateClient) {
     await this.assertUniqueCode(organizationId, dto.code);
     await this.assertUniqueDocument(organizationId, dto.document);
+    if (dto.email) {
+      await this.assertUniqueEmail(organizationId, dto.email);
+    }
     if (dto.idAssignedMember) {
       await this.assertValidMember(organizationId, dto.idAssignedMember);
     }
-    return this.clientRepository.create(organizationId, dto);
+    return this.withEmailConflict(organizationId, dto.email, () =>
+      this.clientRepository.create(organizationId, dto),
+    );
+  }
+
+  private async assertUniqueEmail(
+    organizationId: string,
+    email: string,
+    excludeId?: string,
+  ) {
+    const existing = await this.clientRepository.findByEmail(
+      organizationId,
+      email,
+    );
+    if (existing && existing.id !== excludeId) {
+      throw new ConflictException(clientEmailConflictMessage(email));
+    }
+  }
+
+  private async resolvePortalUserForEmailChange(
+    client: Client,
+    organizationId: string,
+    email: string | null | undefined,
+  ): Promise<string | undefined> {
+    if (email === undefined || email === client.email) return undefined;
+    if (email) {
+      await this.assertUniqueEmail(organizationId, email, client.id);
+    }
+    if (!client.email) return undefined;
+    const portalUser = await this.clientRepository.findPortalUserByEmail(
+      client.id,
+      client.email,
+    );
+    if (!portalUser) return undefined;
+    if (!email) {
+      throw new BadRequestException(
+        'No se puede quitar el correo de inicio de sesión de un cliente con acceso al portal.',
+      );
+    }
+    if (await this.clientRepository.isUserEmailTaken(email, portalUser.id)) {
+      throw new ConflictException(userEmailConflictMessage(email));
+    }
+    return portalUser.id;
+  }
+
+  private async withEmailConflict<T>(
+    organizationId: string,
+    email: string | null | undefined,
+    action: () => Promise<T>,
+    excludeClientId?: string,
+    excludeUserId?: string,
+  ): Promise<T> {
+    try {
+      return await action();
+    } catch (error) {
+      if (!email || !isUniqueViolation(error)) throw error;
+      const client = await this.clientRepository.findByEmail(
+        organizationId,
+        email,
+      );
+      if (client && client.id !== excludeClientId) {
+        throw new ConflictException(clientEmailConflictMessage(email));
+      }
+      if (
+        excludeUserId &&
+        (await this.clientRepository.isUserEmailTaken(email, excludeUserId))
+      ) {
+        throw new ConflictException(userEmailConflictMessage(email));
+      }
+      throw error;
+    }
   }
 
   private async assertUniqueCode(
@@ -203,7 +294,7 @@ export class ClientsService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateClient) {
-    await this.findOwned(id, organizationId);
+    const client = await this.findOwned(id, organizationId);
     if (dto.code) {
       await this.assertUniqueCode(organizationId, dto.code, id);
     }
@@ -213,7 +304,18 @@ export class ClientsService {
     if (dto.idAssignedMember) {
       await this.assertValidMember(organizationId, dto.idAssignedMember);
     }
-    return this.clientRepository.update(id, dto);
+    const portalUserId = await this.resolvePortalUserForEmailChange(
+      client,
+      organizationId,
+      dto.email,
+    );
+    return this.withEmailConflict(
+      organizationId,
+      dto.email,
+      () => this.clientRepository.update(id, dto, { portalUserId }),
+      id,
+      portalUserId,
+    );
   }
 
   async remove(id: string, organizationId: string) {
@@ -246,7 +348,9 @@ export class ClientsService {
   async invitePortalAccess(id: string, organizationId: string) {
     const client = await this.findOwned(id, organizationId);
     if (!client.email) {
-      throw new BadRequestException('El cliente no tiene correo registrado.');
+      throw new BadRequestException(
+        'El cliente no tiene correo de inicio de sesión registrado.',
+      );
     }
     await this.clientPortalProvisioning.ensureAccountAndInvite(
       organizationId,
