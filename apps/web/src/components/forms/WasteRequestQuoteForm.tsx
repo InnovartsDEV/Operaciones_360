@@ -149,8 +149,11 @@ export function WasteRequestQuoteForm({
         ((studyStatus === 'APROBADO' && !(creditLimit != null && creditLimit > 0)) ||
             (studyStatus === 'RECHAZADO' && !rejectionReason.trim()));
 
+    const missingTransportTariff = wasteRequest.requiresTransport && !hasVehicleTariff;
+
     const isValueValid =
         !hasUnpricedItems &&
+        !missingTransportTariff &&
         value != null &&
         Number.isFinite(value) &&
         value > 0 &&
@@ -303,7 +306,21 @@ export function WasteRequestQuoteForm({
                             </AlertDescription>
                         </Alert>
                     )}
-                    {(wasteRequest.items.length > 0 || hasVehicleTariff) && (
+                    {missingTransportTariff && (
+                        <Alert>
+                            <AlertCircle />
+                            <AlertDescription>
+                                <span>
+                                    La solicitud requiere transporte y{' '}
+                                    <span className="font-medium text-foreground">
+                                        no tiene tarifa de transporte
+                                    </span>
+                                    . Edita la solicitud y elige la tarifa de transporte antes de cotizar.
+                                </span>
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    {(wasteRequest.items.length > 0 || hasVehicleTariff || missingTransportTariff) && (
                         <div className="flex flex-col gap-2">
                             <div className="flex items-baseline justify-between gap-2">
                                 <Label>Tarifas de la cotización</Label>
@@ -428,6 +445,12 @@ export function WasteRequestQuoteForm({
                                         <span className="text-right font-medium text-foreground tabular-nums">
                                             {transportValue != null ? tariffCurrency.format(transportValue) : '—'}
                                         </span>
+                                    </div>
+                                )}
+                                {missingTransportTariff && (
+                                    <div className="flex items-center justify-between gap-2 p-3 text-sm">
+                                        <span className="font-medium text-foreground">Transporte</span>
+                                        <Badge variant="outline">Sin tarifa de transporte</Badge>
                                     </div>
                                 )}
                                 {suggestedTotal != null && (

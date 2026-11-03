@@ -166,6 +166,7 @@ const SAFE_MESSAGE_PATTERNS: PatternRule[] = [
     test: /^Solo puedes entregar los residuos de la solicitud de referencia\.$/,
   },
   { test: /^Una o más unidades de medida no son válidas\.$/ },
+  { test: /^No se puede cotizar: / },
   { test: /^La fecha no puede ser anterior a hoy\.$/ },
   { test: /^Selecciona el conductor de la entrega\.$/ },
   {

@@ -6,8 +6,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import type { WasteRequestStatus } from '@prisma/client';
+import { validateTariffGeneration } from '../domain/tariff-generation';
+import { ClientTariffGenerationService } from './client-tariff-generation.service';
+import { isTariffExpired } from '../../tariffs/domain/tariff-validity';
 import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
 import { parseDateOnly } from '../../../../common/date/parse-date-only';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
@@ -201,6 +205,7 @@ export class WasteRequestsService {
     private readonly clientDeliveries: ClientDeliveriesService,
     private readonly deliveryProposals: DeliveryProposalStore,
     private readonly progressService: WasteRequestProgressService,
+    private readonly clientTariffGeneration: ClientTariffGenerationService,
   ) {}
 
   private todayIso(): string {
@@ -2510,6 +2515,7 @@ export class WasteRequestsService {
       { rate: vatRate, value: vatValue },
       observations,
     );
+    await this.assertQuoteTariffsComplete(projected);
     const input: QuoteDocumentGenerationInput = {
       wasteRequest: projected,
       client,
@@ -2528,6 +2534,76 @@ export class WasteRequestsService {
       contract,
       input,
     };
+  }
+
+  private async assertQuoteTariffsComplete(
+    wasteRequest: WasteRequest,
+  ): Promise<void> {
+    const today = bogotaTodayDate();
+    const residuoIds = [
+      ...new Set(
+        wasteRequest.items
+          .map((item) => item.tarifaResiduoId)
+          .filter((id): id is string => !!id),
+      ),
+    ];
+    const [residuos, vehiculos] = await Promise.all([
+      residuoIds.length === 0
+        ? []
+        : this.prisma.tarifaResiduo.findMany({
+            where: { id: { in: residuoIds } },
+            select: {
+              id: true,
+              status: true,
+              expiresAt: true,
+              deletedAt: true,
+            },
+          }),
+      wasteRequest.tarifaVehiculoId
+        ? this.prisma.tarifaVehiculo.findMany({
+            where: { id: wasteRequest.tarifaVehiculoId },
+            select: {
+              id: true,
+              status: true,
+              expiresAt: true,
+              deletedAt: true,
+            },
+          })
+        : [],
+    ]);
+    const isAvailable = (tariff: {
+      status: string;
+      expiresAt: Date | null;
+      deletedAt: Date | null;
+    }) =>
+      tariff.deletedAt === null &&
+      tariff.status === 'ACTIVA' &&
+      !isTariffExpired(tariff.expiresAt, today);
+    const unavailable = (
+      ids: string[],
+      rows: (typeof residuos)[number][],
+    ): Set<string> =>
+      new Set(
+        ids.filter((id) => {
+          const row = rows.find((tariff) => tariff.id === id);
+          return !row || !isAvailable(row);
+        }),
+      );
+
+    const { pendientes } = validateTariffGeneration(wasteRequest, {
+      mode: 'quote',
+      unavailableTarifaResiduoIds: unavailable(residuoIds, residuos),
+      unavailableTarifaVehiculoIds: unavailable(
+        wasteRequest.tarifaVehiculoId ? [wasteRequest.tarifaVehiculoId] : [],
+        vehiculos,
+      ),
+    });
+    if (pendientes.length === 0) return;
+    throw new UnprocessableEntityException(
+      `No se puede cotizar: ${pendientes
+        .map((p) => p.message.replace(/\.$/, ''))
+        .join('; ')}.`,
+    );
   }
 
   private projectQuote(
@@ -2819,6 +2895,22 @@ export class WasteRequestsService {
     }
   }
 
+  private async registerClientTariffGeneration(
+    wasteRequest: WasteRequest,
+    actorUserId: string | null,
+  ): Promise<void> {
+    try {
+      await this.clientTariffGeneration.registerFromAcceptance(
+        wasteRequest,
+        actorUserId,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo registrar la generación de tarifas de la solicitud ${wasteRequest.id}: ${String(error)}`,
+      );
+    }
+  }
+
   async decideCartera(
     id: string,
     organizationId: string,
@@ -2986,6 +3078,7 @@ export class WasteRequestsService {
           negotiated,
         );
         await this.recordNegotiatedTariffs(blocked, negotiated, actorUserId);
+        await this.registerClientTariffGeneration(blocked, actorUserId);
         if (!wasteRequest.requiresTransport && delivery) {
           await this.tryCreateRequestDeliveryProposal(
             blocked,
@@ -3026,6 +3119,7 @@ export class WasteRequestsService {
         negotiated,
       );
       await this.recordNegotiatedTariffs(accepted, negotiated, actorUserId);
+      await this.registerClientTariffGeneration(accepted, actorUserId);
       if (!wasteRequest.requiresTransport && delivery) {
         await this.tryCreateRequestDeliveryProposal(
           accepted,

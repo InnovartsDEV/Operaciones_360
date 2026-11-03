@@ -33,11 +33,14 @@ import { WasteRequestProgressService } from './application/waste-request-progres
 import { QuoteAuthorizationDocumentsService } from './application/quote-authorization-documents.service';
 import { QuoteDocumentGenerationService } from './application/quote-document-generation.service';
 import { FolioService } from './application/folio.service';
+import { ClientTariffGenerationService } from './application/client-tariff-generation.service';
 import { WASTE_REQUEST_REPOSITORY } from './domain/ports/waste-request.repository.port';
 import { WASTE_REQUEST_DOCUMENT_REPOSITORY } from './domain/ports/waste-request-document.repository.port';
 import { CARTERA_CHECK_PORT } from './domain/ports/cartera-check.port';
 import { TEMPLATE_ENGINE_PORT } from './domain/ports/template-engine.port';
 import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-revalidation.port';
+import { CLIENT_TARIFF_GENERATION_REPOSITORY } from './domain/ports/client-tariff-generation.repository.port';
+import { PrismaClientTariffGenerationRepository } from './infrastructure/persistence/prisma-client-tariff-generation.repository';
 
 @Module({
   imports: [
@@ -77,6 +80,7 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
     WasteRequestProgressService,
     QuoteAuthorizationDocumentsService,
     QuoteDocumentGenerationService,
+    ClientTariffGenerationService,
     FolioService,
     {
       provide: WASTE_REQUEST_REPOSITORY,
@@ -85,6 +89,10 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
     {
       provide: WASTE_REQUEST_DOCUMENT_REPOSITORY,
       useClass: PrismaWasteRequestDocumentRepository,
+    },
+    {
+      provide: CLIENT_TARIFF_GENERATION_REPOSITORY,
+      useClass: PrismaClientTariffGenerationRepository,
     },
     { provide: CARTERA_CHECK_PORT, useClass: LocalCarteraCheckAdapter },
     { provide: TEMPLATE_ENGINE_PORT, useClass: HttpTemplateEngineAdapter },

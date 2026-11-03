@@ -19,6 +19,7 @@ export * from './entities/auth-branding';
 export * from './entities/waste-request';
 export * from './entities/quote';
 export * from './entities/tariff';
+export * from './entities/client-tariff-generation';
 export * from './entities/treatment';
 export * from './entities/vehicle';
 export * from './entities/axle-configuration';

@@ -90,6 +90,7 @@ function build() {
       listForRequest: jest.fn().mockResolvedValue([]),
     } as never,
     {} as never,
+    {} as never,
   );
   const target = service as unknown as { resolveDisposalSiteId: Resolver };
   const resolveDisposalSiteId: Resolver = (
@@ -293,6 +294,7 @@ function buildCartera(
       listForRequest: jest.fn().mockResolvedValue([]),
     } as never,
     {} as never,
+    {} as never,
   );
   return {
     service,
@@ -470,6 +472,7 @@ function buildClosing(
       currentRequestProposal: jest.fn().mockResolvedValue(null),
       listForRequest: jest.fn().mockResolvedValue([]),
     } as never,
+    {} as never,
     {} as never,
   );
   return { service, wasteRequestRepository, scheduledServicesService };
