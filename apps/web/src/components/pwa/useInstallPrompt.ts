@@ -22,9 +22,10 @@ function isStandalone() {
     );
 }
 
-function isIosSafari() {
+function isIos() {
     const ua = navigator.userAgent;
-    return /iphone|ipad|ipod/i.test(ua) && /safari/i.test(ua) && !/crios|fxios/i.test(ua);
+    const iPadOs = /macintosh/i.test(ua) && navigator.maxTouchPoints > 1;
+    return /iphone|ipad|ipod/i.test(ua) || iPadOs;
 }
 
 export function useInstallPrompt() {
@@ -66,7 +67,7 @@ export function useInstallPrompt() {
         }
     }, []);
 
-    const showIosHint = !installed && !dismissed && !deferred && isIosSafari();
+    const showIosHint = !installed && !dismissed && !deferred && isIos();
 
     return {
         canInstall: !installed && !dismissed && deferred !== null,

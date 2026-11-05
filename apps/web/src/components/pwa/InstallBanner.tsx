@@ -22,8 +22,8 @@ export function InstallBanner() {
                 <span className="text-sm font-medium text-foreground">Instala Bioger 360</span>
                 <span className="text-xs text-muted-foreground">
                     {canInstall
-                        ? 'Acceso directo y programación disponible sin conexión.'
-                        : 'En Safari toca Compartir y luego "Añadir a pantalla de inicio".'}
+                        ? 'Acceso directo y uso sin conexión.'
+                        : 'Toca Compartir y luego "Añadir a pantalla de inicio".'}
                 </span>
             </div>
             {canInstall && (

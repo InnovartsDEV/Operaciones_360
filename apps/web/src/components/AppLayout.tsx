@@ -16,6 +16,7 @@ import { NavUser } from './NavUser';
 import { SidebarTree } from './SidebarTree';
 import { NotificationsWatcher } from './notifications/NotificationsWatcher';
 import { OfflineBanner } from './pwa/OfflineBanner';
+import { InstallBanner } from './pwa/InstallBanner';
 import {
     SidebarProvider,
     Sidebar,
@@ -158,8 +159,9 @@ export function AppLayout({
                         </BreadcrumbList>
                     </Breadcrumb>
                 </header>
-                <div className="px-4 pt-4 empty:hidden md:px-6">
+                <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden md:px-6">
                     <OfflineBanner />
+                    <InstallBanner />
                 </div>
                 <motion.main
                     key={pathname}

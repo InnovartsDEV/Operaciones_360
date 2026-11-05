@@ -11,7 +11,6 @@ import { apiClient, ApiError, isOfflineError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { useOnlineStatus } from '../hooks/use-online-status';
-import { InstallBanner } from '../components/pwa/InstallBanner';
 import { OfflineEmptyState } from '../components/pwa/OfflineEmptyState';
 import { AppLayout } from '../components/AppLayout';
 const FixedRoutesMap = lazy(() =>
@@ -205,7 +204,6 @@ function FixedRoutesPage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Rutas fijas' }]}>
-            <InstallBanner />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold text-foreground">Rutas fijas</h1>
                 {can('fixedRoute', 'create') && (
