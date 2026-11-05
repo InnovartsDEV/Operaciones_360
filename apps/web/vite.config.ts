@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
@@ -40,12 +40,12 @@ export default defineConfig(() => ({
       manifest: {
         name: 'Bioger 360',
         short_name: 'Bioger360',
-        description: 'Programación y rutas fijas de recolección',
+        description: 'Gestión de solicitudes, recolección y disposición de residuos',
         lang: 'es',
-        start_url: '/route-schedule',
+        start_url: '/',
         scope: '/',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         background_color: '#fafafa',
         theme_color: '#055114',
         categories: ['business', 'productivity'],
@@ -57,34 +57,9 @@ export default defineConfig(() => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        globIgnores: [
-          '**/geist-cyrillic*.woff2',
-          '**/geist-vietnamese*.woff2',
-          '**/DocumentViewerDialog-*.{js,css}',
-          '**/assistant-*.js',
-          '**/AuthLayout-*.js',
-          '**/Container-*.js',
-          '**/{login,register,reset,forgot,verify,accept}-*.js',
-          '**/{waste-requests,waste,forms,portal,solicitud}*.js',
-          '**/{clients,members,areas,roles,zones,users,audit,parameters,parameter}-*.js',
-          '**/{tariffs,treatments,scales,weighing,reports,branding,organizations,system}-*.js',
-          '**/{settings.security,transportation,disposal}*.js',
-          '**/{WasteRequest,Form,Tariff,Treatment,Scale,Weighing,DisposalSite,Pickup,Portal,CurrencyInput}*.js',
-        ],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],
+        globIgnores: ['**/geist-cyrillic*.woff2', '**/geist-vietnamese*.woff2', '**/apple-splash-*.png'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        manifestTransforms: [
-          (entries) => ({
-            manifest: entries.filter((entry) => {
-              if (!entry.url.endsWith('.js')) return true;
-              try {
-                return statSync(path.resolve(import.meta.dirname, 'dist', entry.url)).size <= 300 * 1024;
-              } catch {
-                return true;
-              }
-            }),
-          }),
-        ],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/public\//, /^\/plantillas-api\//],
         cleanupOutdatedCaches: true,

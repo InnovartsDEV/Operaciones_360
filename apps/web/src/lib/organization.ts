@@ -3,6 +3,7 @@ import type { AnyRouter } from '@tanstack/react-router';
 import { resolveGrantedPermissions } from '@repo/shared';
 import { apiClient } from './api-client';
 import { authClient } from './auth-client';
+import { clearPersistedQueryData } from './query-persister';
 import { sessionQueryKey, sessionQueryOptions } from './session';
 import { activeMemberQueryOptions, rolesQueryOptions } from './permissions';
 import { NAV_GROUPS } from './nav-links';
@@ -19,6 +20,7 @@ export async function switchOrganization(
     if (error) throw error;
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
     queryClient.removeQueries({ queryKey: sessionQueryKey });
+    await clearPersistedQueryData().catch(() => undefined);
     await queryClient.fetchQuery(sessionQueryOptions());
     await router.invalidate();
 }
@@ -39,10 +41,33 @@ export async function resolvePostLoginPath(queryClient: QueryClient): Promise<st
     const { error } = await authClient.organization.setActive({ organizationId });
     if (error) return '/organizations';
 
-    const [roles, activeMember] = await Promise.all([
-        queryClient.fetchQuery(rolesQueryOptions(organizationId)),
-        queryClient.fetchQuery(activeMemberQueryOptions(organizationId)),
-    ]);
+    return homePathForOrganization(queryClient, organizationId, false);
+}
+
+export async function resolveHomePath(
+    queryClient: QueryClient,
+    activeOrganizationId: string | null | undefined,
+): Promise<string> {
+    if (!activeOrganizationId) return resolvePostLoginPath(queryClient);
+    try {
+        return await homePathForOrganization(queryClient, activeOrganizationId, true);
+    } catch {
+        return '/organizations';
+    }
+}
+
+async function homePathForOrganization(
+    queryClient: QueryClient,
+    organizationId: string,
+    preferCache: boolean,
+): Promise<string> {
+    const rolesOptions = rolesQueryOptions(organizationId);
+    const memberOptions = activeMemberQueryOptions(organizationId);
+    const [roles, activeMember] = await Promise.all(
+        preferCache
+            ? [queryClient.ensureQueryData(rolesOptions), queryClient.ensureQueryData(memberOptions)]
+            : [queryClient.fetchQuery(rolesOptions), queryClient.fetchQuery(memberOptions)],
+    );
     const granted = resolveGrantedPermissions(roles, activeMember?.role);
 
     const hasResource = (resource: string) => [...granted].some((key) => key.startsWith(`${resource}:`));
