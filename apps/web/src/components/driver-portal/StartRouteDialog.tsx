@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DriverRouteDetail } from '@repo/shared';
 import { CheckCircle2, Loader2, MapPin, UsersRound } from 'lucide-react';
-import { formatTime, getCurrentPositionOnce, initials, useStartDriverRoute } from '../../lib/driver-portal';
+import { formatTime, initials, useStartDriverRoute } from '../../lib/driver-portal';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
@@ -37,24 +37,19 @@ function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: (
     const [crewConfirmed, setCrewConfirmed] = useState(false);
     const vehicleDeparture = route.vehicleDeparture;
     const [checklist, setChecklist] = useState(vehicleDeparture ? FULL_DEPARTURE_CHECKLIST : EMPTY_DEPARTURE_CHECKLIST);
-    const [locating, setLocating] = useState(false);
-    const start = useStartDriverRoute(route.id);
+    const start = useStartDriverRoute(route);
 
     const ready = crewConfirmed && (!!vehicleDeparture || isDepartureChecklistComplete(checklist));
-    const busy = locating || start.isPending;
+    const busy = start.isBusy;
 
-    async function handleStart() {
+    function handleStart() {
         if (!ready || busy) return;
-        setLocating(true);
-        const position = await getCurrentPositionOnce();
-        setLocating(false);
-        start.mutate(
+        void start.start(
             {
                 crewConfirmed: true,
                 ...(vehicleDeparture ? {} : { checklist: { documents: true, maintenance: true, fuel: true, safetyKit: true } }),
-                ...(position ? { lat: position.lat, lng: position.lng } : {}),
             },
-            { onSuccess: onDone },
+            onDone,
         );
     }
 
@@ -149,7 +144,7 @@ function StartRouteForm({ route, onDone }: { route: DriverRouteDetail; onDone: (
                     ) : (
                         <CheckCircle2 aria-hidden="true" />
                     )}
-                    {locating ? 'Obteniendo ubicación…' : start.isPending ? 'Iniciando…' : 'Iniciar ruta fija'}
+                    {start.preparing ? 'Obteniendo ubicación…' : busy ? 'Iniciando…' : 'Iniciar ruta fija'}
                 </Button>
             </DialogFooter>
         </>

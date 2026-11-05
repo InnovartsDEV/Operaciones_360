@@ -233,11 +233,11 @@ function DriverServiceDetailPage() {
                         service.status !== 'CANCELADO' && (
                         <Button
                             className="h-11 w-full sm:w-fit"
-                            disabled={nextAction.action === 'none' || advance.isPending}
+                            disabled={nextAction.action === 'none' || advance.isBusy}
                             onClick={() =>
                                 nextAction.action === 'collect'
                                     ? setCollecting(true)
-                                    : advance.mutate({ id: service.id, status: service.status })
+                                    : void advance.advance(service)
                             }
                         >
                             {nextAction.label}
