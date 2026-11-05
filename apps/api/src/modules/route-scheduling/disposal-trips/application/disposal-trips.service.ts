@@ -905,12 +905,13 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     actorUserId: string;
     lat: number | null;
     lng: number | null;
+    unloadedAt?: Date;
   }): Promise<DisposalTrip> {
     const { trip } = input;
     if (trip.unloadedAt) {
       throw new ConflictException(DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE);
     }
-    const unloadedAt = new Date();
+    const unloadedAt = input.unloadedAt ?? new Date();
     const finalize = trip.netWeightMethod === 'ENTRADA_TARA';
     const updated = await this.disposalTrips.confirmUnload({
       tripId: trip.id,

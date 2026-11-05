@@ -13,6 +13,7 @@ import {
   COLLECTION_NOTIFICATION_PORT,
   type CollectionNotificationPort,
 } from '../../domain/ports/collection-notification.port';
+import { resolveOccurredAt } from '../domain/occurred-at';
 import { CollectionEvidenceService } from '../../scheduled-services/application/collection-evidence.service';
 import type {
   DriverAdvanceService,
@@ -574,7 +575,8 @@ export class DriverPortalService {
     const route = context.routes.find((r) => r.id === routeId && r.isActive);
     if (!route) throw new NotFoundException('Ruta no encontrada.');
 
-    const today = bogotaToday(new Date());
+    const occurredAt = this.occurredAt(input.occurredAt);
+    const today = bogotaToday(occurredAt);
     const existing = await this.routeDepartures.findForRoutesOnDate(
       [route.id],
       today,
@@ -599,7 +601,7 @@ export class DriverPortalService {
         vehicleId: route.vehicleId,
         driverId: driver.id,
         serviceDate: today,
-        departedAt: new Date(),
+        departedAt: occurredAt,
         lat: input.lat ?? null,
         lng: input.lng ?? null,
         crew: route.crew.map((member) => ({
@@ -648,14 +650,15 @@ export class DriverPortalService {
     if (!context.scope.vehicleIds.includes(vehicleId)) {
       throw new NotFoundException('Vehículo no encontrado.');
     }
-    const today = bogotaToday(new Date());
+    const occurredAt = this.occurredAt(input.occurredAt);
+    const today = bogotaToday(occurredAt);
     try {
       await this.vehicleDepartures.create({
         organizationId: context.driver.organizationId,
         vehicleId,
         driverId: context.driver.id,
         serviceDate: today,
-        departedAt: new Date(),
+        departedAt: occurredAt,
         lat: input.lat ?? null,
         lng: input.lng ?? null,
         checklist: { ...input.checklist },
@@ -940,6 +943,7 @@ export class DriverPortalService {
       actorUserId: userId,
       lat: input.lat ?? null,
       lng: input.lng ?? null,
+      unloadedAt: this.occurredAt(input.occurredAt),
     });
     return this.getDisposal(userId);
   }
@@ -1136,7 +1140,8 @@ export class DriverPortalService {
   ): Promise<DriverServiceItem> {
     const { driver, scope } = await this.resolveContext(userId);
     const service = await this.findOwnService(driver, scope, serviceId);
-    this.assertToday(service, 'avanzar');
+    const occurredAt = this.occurredAt(input.occurredAt);
+    this.assertToday(service, 'avanzar', occurredAt);
     if (service.status !== input.from) {
       throw new BadRequestException(DRIVER_SERVICE_STALE_STATUS_MESSAGE);
     }
@@ -1153,7 +1158,7 @@ export class DriverPortalService {
       const [vehicleDeparture] =
         await this.vehicleDepartures.findForVehiclesOnDate(
           [service.vehicleId],
-          bogotaToday(new Date()),
+          bogotaToday(occurredAt),
         );
       if (!vehicleDeparture) {
         throw new BadRequestException(VEHICLE_DEPARTURE_REQUIRED_MESSAGE);
@@ -1161,7 +1166,7 @@ export class DriverPortalService {
       const todayServices =
         await this.scheduledServiceRepository.findForDriverOnDate(
           scope,
-          bogotaToday(new Date()),
+          bogotaToday(occurredAt),
         );
       if (
         todayServices.some(
@@ -1177,7 +1182,7 @@ export class DriverPortalService {
       service.id,
       input.from,
       next,
-      new Date(),
+      occurredAt,
       driver.id,
       scope.vehicleIds,
     );
@@ -1193,7 +1198,11 @@ export class DriverPortalService {
   async recordCollection(
     userId: string,
     serviceId: string,
-    input: { manifestNumber: unknown; discharges: unknown },
+    input: {
+      manifestNumber: unknown;
+      discharges: unknown;
+      occurredAt?: unknown;
+    },
     photos: Express.Multer.File[] | undefined,
   ): Promise<DriverServiceDetail> {
     const files = photos ?? [];
@@ -1202,7 +1211,8 @@ export class DriverPortalService {
       const { driver, scope } = await this.resolveContext(userId);
       organizationId = driver.organizationId;
       const service = await this.findOwnService(driver, scope, serviceId);
-      this.assertToday(service, 'registrar la recolección de');
+      const occurredAt = this.occurredAt(input.occurredAt);
+      this.assertToday(service, 'registrar la recolección de', occurredAt);
       if (service.status !== 'RECOLECTANDO') {
         throw new BadRequestException(
           'Solo puedes registrar la recolección de un servicio en recolección.',
@@ -1251,7 +1261,7 @@ export class DriverPortalService {
         driverId: driver.id,
         userId,
         status: 'PENDIENTE_INGRESO',
-        completedAt: new Date(),
+        completedAt: occurredAt,
         manifestNumber: parsed.data.manifestNumber,
         photos: files.map((file) => ({
           storagePath: file.filename,
@@ -1542,8 +1552,18 @@ export class DriverPortalService {
     }
   }
 
-  private assertToday(service: ScheduledService, action: string): void {
-    if (toIsoDate(service.serviceDate) !== toIsoDate(bogotaToday(new Date()))) {
+  private occurredAt(value: unknown): Date {
+    const result = resolveOccurredAt(value, new Date());
+    if ('error' in result) throw new BadRequestException(result.error);
+    return result.at;
+  }
+
+  private assertToday(
+    service: ScheduledService,
+    action: string,
+    at: Date,
+  ): void {
+    if (toIsoDate(service.serviceDate) !== toIsoDate(bogotaToday(at))) {
       throw new BadRequestException(
         `Solo puedes ${action} servicios programados para hoy.`,
       );
