@@ -25,6 +25,7 @@ import {
     SelectValue,
 } from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { OnlineButton } from '@/components/OnlineButton';
 
 function isAllowedDestination(wasteRequest: WasteRequest, to: WasteRequestStatus): boolean {
     if (WASTE_REQUEST_SYSTEM_ONLY_STATUSES.includes(to)) return false;
@@ -148,7 +149,7 @@ export function WasteRequestStatusForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button
+                    <OnlineButton
                         type="submit"
                         disabled={
                             !status ||
@@ -158,7 +159,7 @@ export function WasteRequestStatusForm({
                         }
                     >
                         {save.isPending ? 'Guardando…' : 'Confirmar'}
-                    </Button>
+                    </OnlineButton>
                 </DialogFooter>
             </form>
         </>

@@ -11,6 +11,7 @@ import { Button } from '../ui/button';
 import { DatePicker } from '../ui/date-picker';
 import { Label } from '../ui/label';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function WeighingExportDialog({ onDone }: { onDone: () => void }) {
     const [from, setFrom] = useState<string | null>(() => todayInBogota());
@@ -53,9 +54,9 @@ export function WeighingExportDialog({ onDone }: { onDone: () => void }) {
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={!!validationError || download.isPending}>
+                    <OnlineButton type="submit" disabled={!!validationError || download.isPending}>
                         {download.isPending ? 'Descargando…' : 'Descargar'}
-                    </Button>
+                    </OnlineButton>
                 </>
             }
         >

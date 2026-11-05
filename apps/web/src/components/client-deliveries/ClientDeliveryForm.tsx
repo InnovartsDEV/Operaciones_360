@@ -21,6 +21,7 @@ import { deliveriesBasePath, invalidateDeliveries, useDeliveryUnits } from './cl
 import { DeliveryFleetFields, ReferenceSelect } from './DeliveryFleetFields';
 import { DeliveryWastesField } from './DeliveryWastesField';
 import { bogotaTodayIso, buildWasteLines, wastesPayload, type DeliveryWasteLine } from './delivery-helpers';
+import { OnlineButton } from '@/components/OnlineButton';
 
 type DeliveryVehicleRow = {
     key: string;
@@ -232,9 +233,9 @@ export function ClientDeliveryForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Enviando…' : 'Enviar a aprobación'}
-                    </Button>
+                    </OnlineButton>
                 </div>
             </form>
         </>

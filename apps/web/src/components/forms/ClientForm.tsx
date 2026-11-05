@@ -18,6 +18,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export const clientsQueryKey = ['clients'] as const;
 
@@ -445,9 +446,9 @@ export function ClientForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
-                    </Button>
+                    </OnlineButton>
                 </div>
             </form>
         </>

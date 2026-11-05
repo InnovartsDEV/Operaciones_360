@@ -8,12 +8,12 @@ import {
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
-import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export const wasteRequestNotificationSettingsQueryKey = [
     'waste-request-notification-settings',
@@ -122,9 +122,9 @@ export function WasteRequestNotificationSettingsForm({
                 </p>
             </div>
             <div className="flex justify-end">
-                <Button type="submit" disabled={save.isPending || !isOnline || !!toleranceError}>
+                <OnlineButton type="submit" disabled={save.isPending || !isOnline || !!toleranceError}>
                     {save.isPending ? 'Guardando…' : 'Guardar'}
-                </Button>
+                </OnlineButton>
             </div>
         </form>
     );

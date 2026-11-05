@@ -35,6 +35,7 @@ import {
     toQuoteContract,
     type ContractEdits,
 } from '../../lib/quote-contract';
+import { OnlineButton } from '@/components/OnlineButton';
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -654,7 +655,7 @@ export function WasteRequestQuoteForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={
+                    <OnlineButton type="submit" disabled={
                             prepare.isPending ||
                             !isValueValid ||
                             studyIncomplete ||
@@ -663,7 +664,7 @@ export function WasteRequestQuoteForm({
                             !isOnline
                         }>
                         {prepare.isPending ? 'Preparando vista previa…' : 'Previsualizar'}
-                    </Button>
+                    </OnlineButton>
                 </DialogFooter>
             </form>
         </>

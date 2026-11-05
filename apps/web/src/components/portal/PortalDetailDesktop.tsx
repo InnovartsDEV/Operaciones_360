@@ -31,6 +31,7 @@ import {
     Section,
     StatusIcon,
 } from './PortalDetailParts';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function PortalDetailDesktop({
     wasteRequest,
@@ -162,15 +163,15 @@ export function PortalDetailDesktop({
                                     )}
                                     {awaitingResponse && (
                                         <>
-                                            <Button
+                                            <OnlineButton
                                                 size="lg"
                                                 className="h-11 px-5"
                                                 onClick={onAccept}
                                                 disabled={responding || acceptBlockedNotice !== null}
                                             >
                                                 Aceptar cotización
-                                            </Button>
-                                            <Button
+                                            </OnlineButton>
+                                            <OnlineButton
                                                 variant="destructive"
                                                 size="lg"
                                                 className="h-11 px-4"
@@ -178,7 +179,7 @@ export function PortalDetailDesktop({
                                                 disabled={responding}
                                             >
                                                 Rechazar
-                                            </Button>
+                                            </OnlineButton>
                                         </>
                                     )}
                                 </div>
@@ -402,14 +403,14 @@ export function PortalDetailDesktop({
                                 <Button type="button" variant="ghost" onClick={closeQuoteDetail}>
                                     Cancelar
                                 </Button>
-                                <Button
+                                <OnlineButton
                                     type="button"
                                     variant="destructive"
                                     disabled={!reason.trim() || responding}
                                     onClick={() => onReject(reason.trim(), closeQuoteDetail)}
                                 >
                                     Confirmar rechazo
-                                </Button>
+                                </OnlineButton>
                             </div>
                         </div>
                     )}

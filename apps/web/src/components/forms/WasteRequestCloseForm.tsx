@@ -11,6 +11,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../u
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { wasteRequestsQueryKey } from './WasteRequestForm';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function WasteRequestCloseForm({
     wasteRequest,
@@ -87,9 +88,9 @@ export function WasteRequestCloseForm({
                     <Button type="button" variant="ghost" onClick={onDone} disabled={close.isPending}>
                         Volver
                     </Button>
-                    <Button type="submit" variant="destructive" disabled={close.isPending}>
+                    <OnlineButton type="submit" variant="destructive" disabled={close.isPending}>
                         {close.isPending ? 'Cerrando…' : 'Cerrar solicitud'}
-                    </Button>
+                    </OnlineButton>
                 </DialogFooter>
             </form>
         </>

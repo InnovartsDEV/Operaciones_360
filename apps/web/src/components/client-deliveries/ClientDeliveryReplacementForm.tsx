@@ -21,6 +21,7 @@ import { useClientFleetDrivers, useClientFleetVehicles } from '../client-fleet/c
 import { deliveriesBasePath, invalidateDeliveries } from './client-deliveries-api';
 import { DeliveryFleetFields } from './DeliveryFleetFields';
 import { bogotaTodayIso, firstIssues } from './delivery-helpers';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export type DeliveryReplacementTarget =
     | {
@@ -256,9 +257,9 @@ export function ClientDeliveryReplacementForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Enviando…' : 'Enviar a aprobación'}
-                    </Button>
+                    </OnlineButton>
                 </div>
             </form>
         </>

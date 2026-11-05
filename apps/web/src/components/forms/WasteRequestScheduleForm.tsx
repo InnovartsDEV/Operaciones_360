@@ -35,6 +35,7 @@ import {
     isVehicleScheduleRowFilled,
     type VehicleScheduleRowValue,
 } from './waste-request-schedule/VehicleScheduleRow';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export type WasteRequestScheduleMode =
     | { kind: 'schedule' }
@@ -320,13 +321,13 @@ export function WasteRequestScheduleForm({
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancelar
                 </Button>
-                <Button type="submit" disabled={save.isPending || !canSubmit || !isOnline}>
+                <OnlineButton type="submit" disabled={save.isPending || !canSubmit || !isOnline}>
                     {save.isPending
                         ? 'Guardando…'
                         : multiRow
                           ? `Confirmar ${rows.length} ${rows.length === 1 ? 'vehículo' : 'vehículos'}`
                           : 'Guardar'}
-                </Button>
+                </OnlineButton>
             </DialogFooter>
         </form>
     );

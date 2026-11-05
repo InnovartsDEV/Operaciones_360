@@ -57,6 +57,7 @@ import { FieldError, ScaleSelectField, WeightField } from './weighing-fields';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
 import { Badge } from '../ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { OnlineButton } from '@/components/OnlineButton';
 
 type ClientChoice = { id: string; name: string; documentNumber: string | null };
 
@@ -331,9 +332,9 @@ export function WeighingEntryForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline || cannotSubmit}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline || cannotSubmit}>
                         {save.isPending ? 'Registrando…' : 'Registrar pesaje lleno'}
-                    </Button>
+                    </OnlineButton>
                 </>
             }
         >
