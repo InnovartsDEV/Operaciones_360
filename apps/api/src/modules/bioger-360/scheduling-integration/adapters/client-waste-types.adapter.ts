@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { isHazardousWasteType, isOrdinaryWasteType } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { escapeLike } from '../../../../common/sql/search-sql';
 import type {
   ClientWasteType,
+  ClientWasteTypeOptionsPage,
+  ClientWasteTypeOptionsQuery,
   ClientWasteTypesPort,
   WasteTypeRejection,
 } from '../../../route-scheduling/domain/ports/client-waste-types.port';
@@ -43,7 +46,9 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
           OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
         },
       },
-      select: { tarifaResiduo: { select: { wasteTypeId: true } } },
+      select: {
+        tarifaResiduo: { select: { wasteTypeId: true } },
+      },
     });
     const wasteTypeIds = [
       ...new Set(
@@ -56,6 +61,131 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
       { id: { in: wasteTypeIds }, organizationId },
       client.domiciliary,
     );
+  }
+
+  async findWasteTypeOptionsPage(
+    organizationId: string,
+    clientId: string,
+    serviceDate: string,
+    query: ClientWasteTypeOptionsQuery,
+  ): Promise<ClientWasteTypeOptionsPage> {
+    const empty: ClientWasteTypeOptionsPage = {
+      source: 'CATALOGO',
+      items: [],
+      total: 0,
+      defaultIds: [],
+    };
+    if (!UUID_PATTERN.test(clientId)) return empty;
+    const client = await this.prisma.client.findFirst({
+      where: { id: clientId, organizationId },
+      select: { domiciliary: true },
+    });
+    if (!client) return empty;
+
+    const date = new Date(`${serviceDate}T00:00:00.000Z`);
+    const assignments = await this.prisma.clienteTarifaResiduo.findMany({
+      where: {
+        clientId,
+        AND: [
+          { OR: [{ validFrom: null }, { validFrom: { lte: date } }] },
+          { OR: [{ validUntil: null }, { validUntil: { gte: date } }] },
+        ],
+        tarifaResiduo: {
+          organizationId,
+          status: 'ACTIVA',
+          deletedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
+        },
+      },
+      select: {
+        tarifaResiduo: { select: { wasteTypeId: true, tratamientoId: true } },
+      },
+    });
+    const tariffIds = [
+      ...new Set(
+        assignments.map((assignment) => assignment.tarifaResiduo.wasteTypeId),
+      ),
+    ];
+    const source = tariffIds.length > 0 ? 'TARIFA' : 'CATALOGO';
+
+    const base = [
+      Prisma.sql`organization_id = ${organizationId}`,
+      source === 'TARIFA'
+        ? Prisma.sql`id = ANY(${tariffIds}::uuid[])`
+        : Prisma.sql`active = true AND deleted_at IS NULL`,
+    ];
+    if (!client.domiciliary) base.push(Prisma.sql`ordinario = false`);
+
+    const filters = [...base];
+    if (query.ids) {
+      const ids = query.ids.filter((id) => UUID_PATTERN.test(id));
+      filters.push(
+        ids.length > 0
+          ? Prisma.sql`id = ANY(${ids}::uuid[])`
+          : Prisma.sql`false`,
+      );
+    }
+    const search = query.search?.trim();
+    if (search) {
+      const pattern = `%${escapeLike(search)}%`;
+      filters.push(
+        Prisma.sql`(f_unaccent(name) ILIKE f_unaccent(${pattern}) OR f_unaccent(code) ILIKE f_unaccent(${pattern}))`,
+      );
+    }
+    const where = Prisma.join(filters, ' AND ');
+
+    const [rows, counts, defaults] = await Promise.all([
+      this.prisma.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT id FROM tipo_residuo WHERE ${where} ORDER BY f_unaccent(name) ASC, id ASC LIMIT ${query.limit} OFFSET ${query.offset}`,
+      ),
+      this.prisma.$queryRaw<{ total: bigint }[]>(
+        Prisma.sql`SELECT COUNT(*) AS total FROM tipo_residuo WHERE ${where}`,
+      ),
+      source === 'TARIFA'
+        ? this.prisma.$queryRaw<{ id: string }[]>(
+            Prisma.sql`SELECT id FROM tipo_residuo WHERE ${Prisma.join(base, ' AND ')}`,
+          )
+        : Promise.resolve<{ id: string }[]>([]),
+    ]);
+    const pageIds = rows.map((row) => row.id);
+    if (pageIds.length === 0) {
+      return {
+        source,
+        items: [],
+        total: Number(counts[0]?.total ?? 0),
+        defaultIds: defaults.map((row) => row.id),
+      };
+    }
+
+    const sites = await this.loadDisposalSites(
+      organizationId,
+      source === 'TARIFA'
+        ? {
+            OR: assignments
+              .filter(({ tarifaResiduo }) =>
+                pageIds.includes(tarifaResiduo.wasteTypeId),
+              )
+              .map(({ tarifaResiduo }) => ({
+                wasteTypeId: tarifaResiduo.wasteTypeId,
+                tratamientoId: tarifaResiduo.tratamientoId,
+              })),
+          }
+        : { wasteTypeId: { in: pageIds } },
+    );
+    const loaded = await this.loadWasteTypes(
+      { id: { in: pageIds }, organizationId },
+      true,
+      sites,
+    );
+    const byId = new Map(loaded.map((wasteType) => [wasteType.id, wasteType]));
+    return {
+      source,
+      items: pageIds
+        .map((id) => byId.get(id))
+        .filter((wasteType): wasteType is ClientWasteType => !!wasteType),
+      total: Number(counts[0]?.total ?? 0),
+      defaultIds: defaults.map((row) => row.id),
+    };
   }
 
   async findCatalogWasteTypes(
@@ -74,6 +204,34 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     );
   }
 
+  private async loadDisposalSites(
+    organizationId: string,
+    where: Prisma.TratamientoTipoResiduoWhereInput,
+  ): Promise<Map<string, string[]>> {
+    const links = await this.prisma.tratamientoTipoResiduo.findMany({
+      where: {
+        AND: [
+          where,
+          {
+            tratamiento: { organizationId, active: true, deletedAt: null },
+            disposalSite: { organizationId, active: true, deletedAt: null },
+          },
+        ],
+      },
+      select: { wasteTypeId: true, disposalSiteId: true },
+    });
+    const sites = new Map<string, string[]>();
+    for (const link of links) {
+      if (!link.disposalSiteId) continue;
+      const current = sites.get(link.wasteTypeId) ?? [];
+      if (!current.includes(link.disposalSiteId)) {
+        current.push(link.disposalSiteId);
+      }
+      sites.set(link.wasteTypeId, current);
+    }
+    return sites;
+  }
+
   private activeCatalogWhere(
     organizationId: string,
   ): Prisma.TipoResiduoWhereInput {
@@ -87,6 +245,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
   private async loadWasteTypes(
     where: Prisma.TipoResiduoWhereInput,
     domiciliary: boolean,
+    sites: Map<string, string[]> = new Map(),
   ): Promise<ClientWasteType[]> {
     const parameters = await this.prisma.tipoResiduo.findMany({
       where,
@@ -107,6 +266,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         name: parameter.name,
         hazardous: isHazardousWasteType(parameter),
         ordinary: isOrdinaryWasteType(parameter),
+        disposalSiteIds: sites.get(parameter.id) ?? [],
       }))
       .filter((wasteType) => domiciliary || !wasteType.ordinary);
   }

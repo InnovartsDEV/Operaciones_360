@@ -18,7 +18,10 @@ export type FixedRouteWasteTypeOptions = {
         name: string;
         hazardous: boolean;
         ordinary: boolean;
+        disposalSiteIds: string[];
     }[];
+    total: number;
+    defaultIds: string[];
 };
 
 export type FixedRouteCrewMember = {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -8,12 +8,30 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { WasteClassificationBadges } from '@/components/waste-classification-badges';
 import { WasteTypeOverflowBadge } from './WasteTypeChips';
 
+const PAGE_SIZE = 50;
+
+function normalize(text: string) {
+    return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
 export type WasteTypeOption = {
     id: string;
     name: string;
     code?: string;
     hazardous?: boolean;
     ordinary?: boolean;
+};
+
+export type WasteTypeRemoteSource = {
+    search: string;
+    onSearchChange: (search: string) => void;
+    total: number;
+    hasMore: boolean;
+    onLoadMore: () => void;
+    loadingMore: boolean;
+    fetching: boolean;
+    onOpenChange?: (open: boolean) => void;
+    selectedOptions: WasteTypeOption[];
 };
 
 export function WasteTypeMultiSelect({
@@ -26,6 +44,7 @@ export function WasteTypeMultiSelect({
     placeholder = 'Selecciona uno o varios tipos',
     describedBy,
     maxVisibleChips,
+    remote,
 }: {
     id?: string;
     options: WasteTypeOption[];
@@ -36,9 +55,42 @@ export function WasteTypeMultiSelect({
     placeholder?: string;
     describedBy?: string;
     maxVisibleChips?: number;
+    remote?: WasteTypeRemoteSource;
 }) {
     const [open, setOpen] = useState(false);
-    const selected = options.filter((option) => value.includes(option.id));
+    const [localSearch, setLocalSearch] = useState('');
+    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+    const search = remote ? remote.search : localSearch;
+    const selected = remote
+        ? remote.selectedOptions
+        : options.filter((option) => value.includes(option.id));
+    const filtered = useMemo(() => {
+        if (remote) return options;
+        const term = normalize(localSearch.trim());
+        if (!term) return options;
+        return options.filter((option) => normalize(`${option.code ?? ''} ${option.name}`).includes(term));
+    }, [options, localSearch, remote]);
+    const visible = remote ? options : filtered.slice(0, visibleCount);
+    const total = remote ? remote.total : filtered.length;
+    const remaining = remote ? (remote.hasMore ? total - visible.length : 0) : filtered.length - visible.length;
+    const selectedCount = remote ? value.length : selected.length;
+
+    function changeSearch(next: string) {
+        if (remote) {
+            remote.onSearchChange(next);
+            return;
+        }
+        setLocalSearch(next);
+        setVisibleCount(PAGE_SIZE);
+    }
+
+    function loadMore() {
+        if (remote) {
+            remote.onLoadMore();
+            return;
+        }
+        setVisibleCount((count) => count + PAGE_SIZE);
+    }
 
     function toggle(optionId: string) {
         onChange(value.includes(optionId) ? value.filter((v) => v !== optionId) : [...value, optionId]);
@@ -46,7 +98,14 @@ export function WasteTypeMultiSelect({
 
     return (
         <div className="grid min-w-0 gap-2">
-            <Popover open={open} onOpenChange={setOpen}>
+            <Popover
+                open={open}
+                onOpenChange={(next) => {
+                    setOpen(next);
+                    remote?.onOpenChange?.(next);
+                    if (!next) changeSearch('');
+                }}
+            >
                 <PopoverTrigger asChild>
                     <Button
                         id={id}
@@ -58,23 +117,29 @@ export function WasteTypeMultiSelect({
                         disabled={disabled || loading}
                         className="w-full min-w-0 justify-between font-normal"
                     >
-                        <span className={cn('truncate', selected.length === 0 && 'text-muted-foreground')}>
+                        <span className={cn('truncate', selectedCount === 0 && 'text-muted-foreground')}>
                             {loading
                                 ? 'Cargando tipos de residuo…'
-                                : selected.length > 0
-                                  ? `${selected.length} seleccionado${selected.length === 1 ? '' : 's'}`
+                                : selectedCount > 0
+                                  ? `${selectedCount} seleccionado${selectedCount === 1 ? '' : 's'}`
                                   : placeholder}
                         </span>
                         <ChevronsUpDown className="opacity-50" />
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-                    <Command>
-                        <CommandInput placeholder="Buscar tipo de residuo…" />
+                    <Command shouldFilter={false}>
+                        <CommandInput
+                            placeholder="Buscar tipo de residuo…"
+                            value={search}
+                            onValueChange={changeSearch}
+                        />
                         <CommandList>
-                            <CommandEmpty>Sin resultados.</CommandEmpty>
+                            <CommandEmpty>
+                                {remote?.fetching ? 'Cargando tipos de residuo…' : 'Sin resultados.'}
+                            </CommandEmpty>
                             <CommandGroup>
-                                {options.map((option) => (
+                                {visible.map((option) => (
                                     <CommandItem
                                         key={option.id}
                                         value={`${option.code ?? ''} ${option.name}`}
@@ -99,6 +164,24 @@ export function WasteTypeMultiSelect({
                                     </CommandItem>
                                 ))}
                             </CommandGroup>
+                            {remaining > 0 && (
+                                <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+                                    <span>
+                                        Mostrando {visible.length} de {total}
+                                    </span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={remote?.loadingMore}
+                                        onClick={loadMore}
+                                    >
+                                        {remote?.loadingMore
+                                            ? 'Cargando…'
+                                            : `Mostrar ${Math.min(PAGE_SIZE, remaining)} más`}
+                                    </Button>
+                                </div>
+                            )}
                         </CommandList>
                     </Command>
                 </PopoverContent>

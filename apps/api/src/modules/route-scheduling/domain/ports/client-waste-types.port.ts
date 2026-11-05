@@ -6,6 +6,21 @@ export type ClientWasteType = {
   name: string;
   hazardous: boolean;
   ordinary: boolean;
+  disposalSiteIds: string[];
+};
+
+export type ClientWasteTypeOptionsQuery = {
+  search?: string;
+  ids?: string[];
+  offset: number;
+  limit: number;
+};
+
+export type ClientWasteTypeOptionsPage = {
+  source: 'TARIFA' | 'CATALOGO';
+  items: ClientWasteType[];
+  total: number;
+  defaultIds: string[];
 };
 
 export type WasteTypeRejection = {
@@ -24,6 +39,12 @@ export interface ClientWasteTypesPort {
     organizationId: string,
     clientId: string,
   ): Promise<ClientWasteType[]>;
+  findWasteTypeOptionsPage(
+    organizationId: string,
+    clientId: string,
+    serviceDate: string,
+    query: ClientWasteTypeOptionsQuery,
+  ): Promise<ClientWasteTypeOptionsPage>;
   describeRejection(
     organizationId: string,
     clientId: string,

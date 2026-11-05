@@ -33,6 +33,9 @@ function build(
     tipoResiduo: {
       findMany: jest.fn().mockResolvedValue(options.parameters ?? []),
     },
+    tratamientoTipoResiduo: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
   const adapter = new ClientWasteTypesAdapter(
     prisma as unknown as PrismaService,
@@ -148,6 +151,7 @@ describe('ClientWasteTypesAdapter', () => {
         name: 'Aceites',
         hazardous: false,
         ordinary: false,
+        disposalSiteIds: [],
       },
       {
         id: 'wt-2',
@@ -155,6 +159,7 @@ describe('ClientWasteTypesAdapter', () => {
         name: 'Lodos',
         hazardous: false,
         ordinary: false,
+        disposalSiteIds: [],
       },
     ]);
   });

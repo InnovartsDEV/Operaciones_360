@@ -79,6 +79,12 @@ export class FixedRoutesController {
       session.session.activeOrganizationId!,
       query.clientId,
       query.date,
+      {
+        search: query.search,
+        ids: query.ids,
+        offset: query.offset,
+        limit: query.ids ? Math.max(query.ids.length, 1) : query.limit,
+      },
     );
   }
 

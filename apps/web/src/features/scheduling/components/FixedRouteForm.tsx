@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
     Client,
@@ -25,9 +25,16 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
-import { useDrivers, useFixedRouteWasteTypeOptions, useVehicles } from '../api/hooks';
+import {
+    useDrivers,
+    useFixedRouteWasteTypePages,
+    useFixedRouteWasteTypeSelection,
+    useFixedRouteWasteTypeSelectionByClient,
+    useVehicles,
+} from '../api/hooks';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { todayInBogota } from '@/lib/date-only';
-import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
+import { WasteTypeMultiSelect, type WasteTypeOption } from './WasteTypeMultiSelect';
 import { useClientReference } from '../integration/client-reference';
 import { useClientsOverdueCount } from '../integration/client-cartera';
 import { assignmentToast } from '../lib/assignment-toast';
@@ -59,38 +66,68 @@ function StopWasteTypesField({
     onChange: (wasteTypeIds: string[]) => void;
     onSync: (wasteTypeIds: string[]) => void;
 }) {
-    const query = useFixedRouteWasteTypeOptions(stop.clientId, date);
-    const options = query.data?.items;
-    const source = query.data?.source;
+    const [open, setOpen] = useState(false);
+    const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search.trim(), 300);
+    const selection = useFixedRouteWasteTypeSelection(stop.clientId, date, stop.wasteTypeIds);
+    const pages = useFixedRouteWasteTypePages(stop.clientId, date, debouncedSearch, open);
+    const source = selection.data?.source;
+    const listed = useMemo(() => pages.data?.pages.flatMap((page) => page.items) ?? [], [pages.data]);
+    const total = pages.data?.pages.at(-1)?.total ?? 0;
+    const [known, setKnown] = useState<Record<string, WasteTypeOption>>({});
+    const selectedOptions = stop.wasteTypeIds
+        .map((id) => known[id] ?? selection.data?.items.find((item) => item.id === id) ?? listed.find((item) => item.id === id))
+        .filter((option): option is WasteTypeOption => !!option);
 
     useEffect(() => {
-        if (!options) return;
-        const valid = stop.wasteTypeIds.filter((id) => options.some((option) => option.id === id));
-        if (!stop.wasteTypesSynced && valid.length === 0 && source === 'TARIFA') {
-            onSync(options.map((option) => option.id));
+        if (!selection.data || selection.isPlaceholderData) return;
+        const valid = selection.data.items.map((item) => item.id);
+        if (!stop.wasteTypesSynced && valid.length === 0 && selection.data.source === 'TARIFA') {
+            if (selection.data.defaultIds.length > 0) onSync(selection.data.defaultIds);
             return;
         }
-        if (!stop.wasteTypesSynced || valid.length !== stop.wasteTypeIds.length) onSync(valid);
+        if (!stop.wasteTypesSynced || valid.length !== stop.wasteTypeIds.length) {
+            onSync(stop.wasteTypeIds.filter((id) => valid.includes(id)));
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [options, source]);
+    }, [selection.data, selection.isPlaceholderData]);
+
+    function change(ids: string[]) {
+        const additions = Object.fromEntries(
+            listed.filter((item) => ids.includes(item.id)).map((item) => [item.id, item]),
+        );
+        setKnown((current) => ({ ...current, ...additions }));
+        onChange(ids);
+    }
 
     const fieldId = `stop-waste-types-${stop.clientId}`;
-    const missing = !!options && stop.wasteTypeIds.length === 0;
+    const missing = !!selection.data && stop.wasteTypeIds.length === 0;
 
     return (
         <div className="grid gap-2 px-3 pb-3">
             <Label htmlFor={fieldId}>Tipos de residuo</Label>
             <WasteTypeMultiSelect
                 id={fieldId}
-                options={options ?? []}
+                options={listed}
                 value={stop.wasteTypeIds}
-                onChange={onChange}
-                loading={query.isPending}
+                onChange={change}
+                loading={selection.isPending}
+                remote={{
+                    search,
+                    onSearchChange: setSearch,
+                    total,
+                    hasMore: !!pages.hasNextPage,
+                    onLoadMore: () => pages.fetchNextPage(),
+                    loadingMore: pages.isFetchingNextPage,
+                    fetching: pages.isFetching,
+                    onOpenChange: setOpen,
+                    selectedOptions,
+                }}
                 describedBy={`${fieldId}-hint`}
                 maxVisibleChips={3}
             />
             <div id={`${fieldId}-hint`} className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                {query.isError ? (
+                {selection.isError || pages.isError ? (
                     <p className="text-destructive">No se pudieron cargar los tipos de residuo del cliente.</p>
                 ) : source === 'CATALOGO' ? (
                     <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
@@ -326,7 +363,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
             const dto: CreateFixedRoute = {
                 vehicleId: form.vehicleId,
                 driverId: form.driverId,
-                disposalSiteId: form.disposalSiteId,
+                disposalSiteId,
                 zoneId: form.zoneId,
                 name: form.name,
                 weekdays: form.weekdays,
@@ -469,6 +506,36 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
     const wasteTypesDate = form.startDate && form.startDate > today ? form.startDate : today;
     const stopsMissingWasteTypes = form.stops.some((stop) => stop.wasteTypeIds.length === 0);
 
+    const stopWasteTypeOptions = useFixedRouteWasteTypeSelectionByClient(form.stops, wasteTypesDate);
+    const destination = useMemo(() => {
+        const siteIds = new Set<string>();
+        const withoutSite: string[] = [];
+        for (const stop of form.stops) {
+            const options = stopWasteTypeOptions.byClient[stop.clientId] ?? [];
+            for (const wasteTypeId of stop.wasteTypeIds) {
+                const option = options.find((item) => item.id === wasteTypeId);
+                if (!option) continue;
+                if (option.disposalSiteIds.length === 0) {
+                    if (!withoutSite.includes(option.name)) withoutSite.push(option.name);
+                    continue;
+                }
+                for (const siteId of option.disposalSiteIds) siteIds.add(siteId);
+            }
+        }
+        return { siteIds: [...siteIds].sort(), withoutSite };
+    }, [form.stops, stopWasteTypeOptions.byClient]);
+    const disposalSiteId = !stopWasteTypeOptions.loaded || destination.siteIds.length === 0
+        ? form.disposalSiteId
+        : destination.siteIds.length === 1
+          ? destination.siteIds[0]
+          : form.disposalSiteId && destination.siteIds.includes(form.disposalSiteId)
+            ? form.disposalSiteId
+            : null;
+
+    const destinationOptions = (disposalSites ?? []).filter((site) =>
+        destination.siteIds.length > 0 ? destination.siteIds.includes(site.id) : site.active,
+    );
+
     const dateRangeInvalid = Boolean(form.startDate && form.endDate && form.endDate < form.startDate);
 
     function handleSubmit(e: FormEvent) {
@@ -539,25 +606,42 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                     <div className="grid gap-2">
                         <Label htmlFor="route-disposal-site">Destino (opcional)</Label>
                         <Select
-                            value={form.disposalSiteId ?? 'none'}
+                            value={disposalSiteId ?? 'none'}
                             onValueChange={(value) =>
                                 setForm({ ...form, disposalSiteId: value === 'none' ? null : value })
                             }
                         >
-                            <SelectTrigger id="route-disposal-site" className="w-full">
+                            <SelectTrigger
+                                id="route-disposal-site"
+                                className="w-full"
+                                aria-describedby="route-disposal-site-hint"
+                            >
                                 <SelectValue placeholder="Sin destino asignado" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="none">Sin destino asignado</SelectItem>
-                                {disposalSites
-                                    ?.filter((site) => site.active)
-                                    .map((site) => (
-                                        <SelectItem key={site.id} value={site.id}>
-                                            {site.name}
-                                        </SelectItem>
-                                    ))}
+                                {destinationOptions.map((site) => (
+                                    <SelectItem key={site.id} value={site.id}>
+                                        {site.name}
+                                    </SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
+                        <div id="route-disposal-site-hint" className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                            {destination.siteIds.length === 1 ? (
+                                <p>Tomado del sitio de disposición de los residuos de las paradas.</p>
+                            ) : destination.siteIds.length > 1 ? (
+                                <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                                    <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                                    Los residuos van a {destination.siteIds.length} sitios distintos. Elige el destino.
+                                </p>
+                            ) : (
+                                <p>Se llena al elegir residuos con sitio de disposición.</p>
+                            )}
+                            {destination.withoutSite.length > 0 && (
+                                <p>Sin sitio de disposición configurado: {destination.withoutSite.join(', ')}.</p>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -727,7 +811,7 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                                                 <X />
                                             </Button>
                                         </div>
-                                        <ClientCarteraNotice clientId={stop.clientId} className="mx-3 mb-2" />
+                                        <ClientCarteraNotice clientId={stop.clientId} className="mx-3 mb-2 w-auto" />
                                         <StopAddressField
                                             stop={stop}
                                             onChange={(address) => setStopAddress(stop.clientId, address)}

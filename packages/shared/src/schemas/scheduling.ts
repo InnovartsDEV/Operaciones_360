@@ -22,6 +22,7 @@ export const clientWasteTypeOptionSchema = z.object({
     name: z.string(),
     hazardous: z.boolean(),
     ordinary: z.boolean(),
+    disposalSiteIds: z.array(z.string()).optional(),
 });
 export type ClientWasteTypeOption = z.infer<typeof clientWasteTypeOptionSchema>;
 

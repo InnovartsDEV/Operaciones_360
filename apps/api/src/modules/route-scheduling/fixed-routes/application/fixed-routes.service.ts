@@ -19,6 +19,7 @@ import {
 } from '@repo/shared';
 import {
   CLIENT_WASTE_TYPES_PORT,
+  type ClientWasteTypeOptionsQuery,
   type ClientWasteTypesPort,
 } from '../../domain/ports/client-waste-types.port';
 import {
@@ -114,21 +115,17 @@ export class FixedRoutesService {
     organizationId: string,
     clientId: string,
     date: string,
+    query: ClientWasteTypeOptionsQuery,
   ): Promise<FixedRouteWasteTypeOptions> {
-    if (!this.clientWasteTypes) return { source: 'CATALOGO', items: [] };
-    const tariff = await this.clientWasteTypes.findAllowedWasteTypes(
+    if (!this.clientWasteTypes) {
+      return { source: 'CATALOGO', items: [], total: 0, defaultIds: [] };
+    }
+    return this.clientWasteTypes.findWasteTypeOptionsPage(
       organizationId,
       clientId,
       date,
+      query,
     );
-    if (tariff.length > 0) return { source: 'TARIFA', items: tariff };
-    return {
-      source: 'CATALOGO',
-      items: await this.clientWasteTypes.findCatalogWasteTypes(
-        organizationId,
-        clientId,
-      ),
-    };
   }
 
   async findTariffWasteTypeIds(

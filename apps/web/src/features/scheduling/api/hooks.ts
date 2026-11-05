@@ -1,4 +1,11 @@
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    keepPreviousData,
+    useInfiniteQuery,
+    useMutation,
+    useQueries,
+    useQuery,
+    useQueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type {
     ClientWasteTypeOption,
@@ -260,15 +267,65 @@ export function useServiceWeighingInfo(serviceId: string, enabled = true) {
     });
 }
 
-export function useFixedRouteWasteTypeOptions(clientId: string, date: string) {
-    return useQuery({
-        queryKey: schedulingKeys.fixedRouteWasteTypes(clientId, date),
+const FIXED_ROUTE_WASTE_TYPES_PAGE_SIZE = 50;
+
+function fixedRouteWasteTypesPath(clientId: string, date: string, params: Record<string, string>) {
+    const query = new URLSearchParams({ clientId, date, ...params });
+    return `/api/fixed-routes/client-waste-types?${query.toString()}`;
+}
+
+function fixedRouteWasteTypeSelectionQuery(clientId: string, date: string, ids: string[]) {
+    const sortedIds = [...ids].sort();
+    return {
+        queryKey: [...schedulingKeys.fixedRouteWasteTypes(clientId, date), 'selection', sortedIds] as const,
         queryFn: () =>
             apiClient.get<FixedRouteWasteTypeOptions>(
-                `/api/fixed-routes/client-waste-types?clientId=${encodeURIComponent(clientId)}&date=${date}`,
+                fixedRouteWasteTypesPath(clientId, date, { ids: sortedIds.join(',') }),
             ),
         enabled: !!clientId && !!date,
         staleTime: STALE.operational,
+        placeholderData: keepPreviousData,
+    };
+}
+
+export function useFixedRouteWasteTypeSelection(clientId: string, date: string, ids: string[]) {
+    return useQuery(fixedRouteWasteTypeSelectionQuery(clientId, date, ids));
+}
+
+export function useFixedRouteWasteTypePages(clientId: string, date: string, search: string, enabled: boolean) {
+    return useInfiniteQuery({
+        queryKey: [...schedulingKeys.fixedRouteWasteTypes(clientId, date), 'list', search] as const,
+        queryFn: ({ pageParam }) =>
+            apiClient.get<FixedRouteWasteTypeOptions>(
+                fixedRouteWasteTypesPath(clientId, date, {
+                    search,
+                    offset: String(pageParam),
+                    limit: String(FIXED_ROUTE_WASTE_TYPES_PAGE_SIZE),
+                }),
+            ),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage, pages) => {
+            const loaded = pages.reduce((count, page) => count + page.items.length, 0);
+            return loaded < lastPage.total && lastPage.items.length > 0 ? loaded : undefined;
+        },
+        enabled: enabled && !!clientId && !!date,
+        staleTime: STALE.operational,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function useFixedRouteWasteTypeSelectionByClient(
+    stops: { clientId: string; wasteTypeIds: string[] }[],
+    date: string,
+) {
+    return useQueries({
+        queries: stops.map((stop) => fixedRouteWasteTypeSelectionQuery(stop.clientId, date, stop.wasteTypeIds)),
+        combine: (results) => ({
+            loaded: results.every((result) => result.isSuccess && !result.isPlaceholderData),
+            byClient: Object.fromEntries(
+                stops.map((stop, index) => [stop.clientId, results[index]?.data?.items ?? []]),
+            ),
+        }),
     });
 }
 
