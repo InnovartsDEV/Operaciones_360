@@ -9,7 +9,7 @@ import {
   type WasteType,
   type WasteTypeCatalog,
 } from "@repo/shared";
-import { LandPlot, Loader2, Pencil, Plus, Trash2, Truck } from "lucide-react";
+import { Info, LandPlot, Loader2, Pencil, Plus, Trash2, Truck } from "lucide-react";
 import { Input } from "../../ui/input";
 import { DatePicker } from "../../ui/date-picker";
 import { Label } from "../../ui/label";
@@ -512,6 +512,13 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             </TableBody>
           </Table>
         </div>
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            Puedes agregar varios tipos de residuo en la misma solicitud. Usa
+            "Agregar residuo" para cada uno.
+          </span>
+        </p>
 
         {showPricing && (
           <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
@@ -642,7 +649,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
           <div className="flex flex-col gap-0.5">
             <span className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Truck className="size-4 text-muted-foreground" />
-              Requiere que RCH transporte el residuo
+              Requiere que BIOGER transporte el residuo
             </span>
             <span className="text-xs text-muted-foreground">
               Marca si necesitas servicio de recolección a domicilio.
