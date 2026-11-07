@@ -214,7 +214,7 @@ export const RequesterStep = memo(function RequesterStep({
                 )}
             </WizardSection>
 
-            <WizardSection title="Tipo de recursos" hint="Selecciona el tipo de recursos que deseas utilizar.">
+            <WizardSection title="Tipo de recursos" hint="Seleccione el tipo de recursos que respaldan la contratación de la cual se derivan los residuos, según corresponda.">
                 <div className="flex flex-col gap-2">
                     <label
                         htmlFor="wrw-contract-public"
@@ -235,7 +235,7 @@ export const RequesterStep = memo(function RequesterStep({
                                 Recursos públicos
                             </span>
                             <span className="text-xs text-muted-foreground">
-                                Aplica si cuentas con un contrato público con la empresa que genera los residuos.
+                                contratación financiada total o parcialmente con recursos públicos.
                             </span>
                         </div>
                     </label>
@@ -258,7 +258,7 @@ export const RequesterStep = memo(function RequesterStep({
                                 Recursos privados
                             </span>
                             <span className="text-xs text-muted-foreground">
-                                Aplica si cuentas con un contrato privado con la empresa que genera los residuos.
+                                contratación financiada con recursos privados.
                             </span>
                         </div>
                     </label>
@@ -281,7 +281,7 @@ export const RequesterStep = memo(function RequesterStep({
                                 Recursos mixtos
                             </span>
                             <span className="text-xs text-muted-foreground">
-                                Aplica si cuentas con contrato público y privado con la empresa que genera los residuos.
+                                Si la contratación cuenta con financiación mixta, por favor seleccione esta opción.
                             </span>
                         </div>
                     </label>

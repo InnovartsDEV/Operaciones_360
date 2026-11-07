@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
-const FOLIO_PREFIX = 'RCH';
+const FOLIO_PREFIX = 'PAB';
 const FOLIO_PAD_LENGTH = 5;
 
 @Injectable()
