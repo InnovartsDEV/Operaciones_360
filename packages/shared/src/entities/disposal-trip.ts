@@ -56,20 +56,20 @@ export function normalizePlate(plate: string): string {
     return plate.replace(/[\s-]+/g, '').toUpperCase();
 }
 
-export const PARK_ENTRY_TYPES = ['RUTA_FIJA', 'PUNTUAL', 'SIN_SOLICITUD'] as const;
+export const PARK_ENTRY_TYPES = ['RUTA_FIJA', 'PUNTUAL', 'ENTREGA_CLIENTE'] as const;
 export type ParkEntryType = (typeof PARK_ENTRY_TYPES)[number];
 
 export const PARK_ENTRY_TYPE_LABEL: Record<ParkEntryType, string> = {
     RUTA_FIJA: 'Ruta fija',
     PUNTUAL: 'Puntual',
-    SIN_SOLICITUD: 'Sin solicitud',
+    ENTREGA_CLIENTE: 'Entrega del cliente',
 };
 
 export function parkEntryTypeOf(service: {
     sourceType: ScheduledServiceSource;
     isClientDelivery?: boolean | null;
 }): ParkEntryType {
-    if (service.isClientDelivery) return 'SIN_SOLICITUD';
+    if (service.isClientDelivery) return 'ENTREGA_CLIENTE';
     return service.sourceType === 'FIXED_ROUTE' ? 'RUTA_FIJA' : 'PUNTUAL';
 }
 
