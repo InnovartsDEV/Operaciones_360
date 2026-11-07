@@ -6,7 +6,6 @@ import {
     DISPOSAL_OVER_CAPACITY_MESSAGE_PREFIX,
     HAZARDOUS_MANIFEST_MESSAGE,
     REQUIRED_FIELDS_MESSAGE,
-    VEHICLE_TARE_MISSING_MESSAGE,
     buildWeighingEntryDrafts,
     computeTripNetWeight,
     formatWeightInput,
@@ -308,13 +307,13 @@ export function WeighingEntryForm({
         save.mutate(parsed.data);
     }
 
-    const usesTare = !vehicle.requiresExitWeighing;
     const missingTare = vehicleNeedsTare(vehicle);
+    const usesTare = !vehicle.requiresExitWeighing && !missingTare;
     const tareNetWeight =
         usesTare && !missingTare && weight !== null ? computeTripNetWeight(weight, vehicle.tareWeight as number) : null;
     const belowTare = tareNetWeight !== null && tareNetWeight < 0;
     const cannotSubmit =
-        services.length === 0 || origins.length === 0 || cellIssue !== null || missingTare || belowTare;
+        services.length === 0 || origins.length === 0 || cellIssue !== null || belowTare;
 
     return (
         <WeighingDialogFrame
@@ -386,12 +385,15 @@ export function WeighingEntryForm({
                 </dl>
 
                 {missingTare && (
-                    <Alert variant="destructive">
+                    <Alert>
                         <AlertTriangle />
-                        <AlertDescription>{VEHICLE_TARE_MISSING_MESSAGE}</AlertDescription>
+                        <AlertDescription>
+                            Primera vez de este vehículo en báscula: no tiene tara. Pésalo también a la salida, vacío;
+                            ese peso quedará guardado como su tara.
+                        </AlertDescription>
                     </Alert>
                 )}
-                {usesTare && !missingTare && (
+                {usesTare && (
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-3 text-sm sm:grid-cols-3">
                         <div className="col-span-2 sm:col-span-3">
                             <dt className="text-xs text-muted-foreground">Cálculo del peso neto</dt>

@@ -794,6 +794,10 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       if (trip.count === 0) {
         throw new DisposalTripConflictError(TRIP_ALREADY_EXITED_MESSAGE);
       }
+      await tx.vehicle.updateMany({
+        where: { id: input.vehicleId, tareWeight: null },
+        data: { tareWeight: input.weight },
+      });
       await allocateTripNetWeightInTx(tx, input.tripId);
       return tx.disposalTrip.findUniqueOrThrow({
         where: { id: input.tripId },

@@ -90,6 +90,7 @@ export interface RegisterTripEntryInput {
 
 export interface RegisterTripExitInput {
   tripId: string;
+  vehicleId: string;
   organizationId: string;
   scaleId: string;
   weight: number;

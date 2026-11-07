@@ -73,12 +73,16 @@ function makePrisma() {
   const disposalTripTicketCounter = {
     upsert: jest.fn().mockResolvedValue({ lastNumber: 7 }),
   };
-  const vehicle = { findFirst: jest.fn().mockResolvedValue(null) };
+  const vehicle = {
+    findFirst: jest.fn().mockResolvedValue(null),
+    updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
   const parameter = { findMany: jest.fn().mockResolvedValue([]) };
   const tipoResiduo = { findMany: jest.fn().mockResolvedValue([]) };
   const disposalSite = { findMany: jest.fn().mockResolvedValue([]) };
   const scale = { findFirst: jest.fn().mockResolvedValue(null) };
   const tx = {
+    vehicle,
     disposalTrip,
     scheduledService,
     disposalTripEntry,
@@ -86,7 +90,6 @@ function makePrisma() {
   };
   const prisma = {
     ...tx,
-    vehicle,
     parameter,
     tipoResiduo,
     disposalSite,
@@ -595,6 +598,7 @@ describe('PrismaDisposalTripRepository', () => {
       await expect(
         repository.registerExit({
           tripId: 'trip-1',
+          vehicleId: 'vehicle-1',
           organizationId: 'org-1',
           scaleId: 'scale-1',
           weight: 8000,
@@ -635,6 +639,7 @@ describe('PrismaDisposalTripRepository', () => {
 
       await repository.registerExit({
         tripId: 'trip-1',
+        vehicleId: 'vehicle-1',
         organizationId: 'org-1',
         scaleId: 'scale-1',
         weight: 8000,
@@ -666,6 +671,7 @@ describe('PrismaDisposalTripRepository', () => {
 
       await repository.registerExit({
         tripId: 'trip-1',
+        vehicleId: 'vehicle-1',
         organizationId: 'org-1',
         scaleId: 'scale-1',
         weight: 8000,

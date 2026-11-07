@@ -1090,6 +1090,7 @@ describe('DisposalTripsService', () => {
 
       expect(repository.registerExit).toHaveBeenCalledWith({
         tripId: 'trip-1',
+        vehicleId: expect.any(String),
         organizationId: ORG,
         scaleId: SCALE,
         weight: 8000.25,

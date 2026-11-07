@@ -19,7 +19,6 @@ import {
   DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE,
   DISPOSAL_UNLOAD_PENDING_MESSAGE,
   HAZARDOUS_MANIFEST_MESSAGE,
-  VEHICLE_TARE_MISSING_MESSAGE,
   type DisposalUnloadSource,
   type DeclaredKgSource,
   type WeighingDeclaredKgSuggestion,
@@ -617,10 +616,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       trip.vehicleId,
     );
     if (!vehicle) throw new NotFoundException('Vehículo no encontrado.');
-    if (vehicleNeedsTare(vehicle)) {
-      throw new ConflictException(VEHICLE_TARE_MISSING_MESSAGE);
-    }
-    const usesTare = !vehicle.requiresExitWeighing;
+    const usesTare =
+      !vehicle.requiresExitWeighing && !vehicleNeedsTare(vehicle);
     const tareWeight = usesTare ? vehicle.tareWeight : null;
     const netWeight =
       tareWeight !== null ? computeNetWeight(input.weight, tareWeight) : null;
@@ -799,6 +796,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     try {
       updated = await this.disposalTrips.registerExit({
         tripId: trip.id,
+        vehicleId: trip.vehicleId,
         organizationId,
         scaleId: scale.id,
         weight: input.weight,
