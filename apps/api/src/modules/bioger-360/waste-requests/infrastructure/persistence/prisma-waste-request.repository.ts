@@ -600,15 +600,6 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
             },
           },
         });
-        if (residuo.negotiatedValue === null) {
-          if (existing && existing.negotiatedValue !== null) {
-            await tx.clienteTarifaResiduo.update({
-              where: { id: existing.id },
-              data: { negotiatedValue: null },
-            });
-          }
-          continue;
-        }
         if (existing) {
           await tx.clienteTarifaResiduo.update({
             where: { id: existing.id },
@@ -640,14 +631,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
             },
           },
         });
-        if (vehiculo.negotiatedValue === null) {
-          if (existing && existing.negotiatedValue !== null) {
-            await tx.clienteTarifaVehiculo.update({
-              where: { id: existing.id },
-              data: { negotiatedValue: null },
-            });
-          }
-        } else if (existing) {
+        if (existing) {
           await tx.clienteTarifaVehiculo.update({
             where: { id: existing.id },
             data: {
