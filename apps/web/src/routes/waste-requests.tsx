@@ -1909,6 +1909,15 @@ function WasteRequestDetail({
                                     <DetailRow label="Nombre" value={wasteRequest.requesterName} />
                                     <DetailRow label="Correo" value={wasteRequest.requesterEmail} />
                                     <DetailRow label="Teléfono" value={wasteRequest.requesterPhone} />
+                                    <DetailRow label="Representante legal" value={wasteRequest.legalRepresentative ?? '—'} />
+                                    <DetailRow
+                                        label="Cédula del representante"
+                                        value={
+                                            wasteRequest.legalRepresentativeDocument
+                                                ? `${wasteRequest.legalRepresentativeDocument}${wasteRequest.legalRepresentativeDocumentPlace ? ` de ${wasteRequest.legalRepresentativeDocumentPlace}` : ''}`
+                                                : '—'
+                                        }
+                                    />
                                     {wasteRequest.isPublicUtility && (
                                         <DetailRow label="Código NUAP" value={wasteRequest.nuapCode ?? '—'} />
                                     )}

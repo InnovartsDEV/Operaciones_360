@@ -124,6 +124,9 @@ export type WasteRequest = {
     requesterName: string;
     requesterEmail: string;
     requesterPhone: string;
+    legalRepresentative: string | null;
+    legalRepresentativeDocument: string | null;
+    legalRepresentativeDocumentPlace: string | null;
     isPublicUtility: boolean;
     nuapCode: string | null;
     contractType: WasteRequestContractType | null;
@@ -219,6 +222,9 @@ export type WasteRequestPrecheckResult = {
         name: string;
         email: string | null;
         phone: string | null;
+        legalRepresentative: string | null;
+        legalRepresentativeDocument: string | null;
+        legalRepresentativeDocumentPlace: string | null;
     } | null;
 };
 

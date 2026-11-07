@@ -308,6 +308,19 @@ export class WasteRequestTools implements AiToolCollection {
           },
           email: { type: 'string', description: 'Correo del solicitante' },
           telefono: { type: 'string', description: 'Teléfono del solicitante' },
+          representanteLegal: {
+            type: 'string',
+            description:
+              'Nombre del representante legal del cliente (el que trae la ficha del cliente si ya lo tiene)',
+          },
+          cedulaRepresentante: {
+            type: 'string',
+            description: 'Cédula del representante legal',
+          },
+          lugarExpedicionCedula: {
+            type: 'string',
+            description: 'Lugar de expedición de la cédula del representante legal',
+          },
           residuos: {
             type: 'array',
             items: {
@@ -414,6 +427,9 @@ export class WasteRequestTools implements AiToolCollection {
           'clienteId',
           'email',
           'telefono',
+          'representanteLegal',
+          'cedulaRepresentante',
+          'lugarExpedicionCedula',
           'residuos',
           'aceptaTratamientoDatos',
         ],
@@ -425,6 +441,9 @@ export class WasteRequestTools implements AiToolCollection {
           clienteId: string;
           email: string;
           telefono: string;
+          representanteLegal: string;
+          cedulaRepresentante: string;
+          lugarExpedicionCedula: string;
           residuos: {
             tipoResiduoId: string;
             cantidadAproximada: number;
@@ -452,6 +471,20 @@ export class WasteRequestTools implements AiToolCollection {
         await this.permissionGate.require(ctx.headers, {
           wasteRequest: ['create'],
         });
+        const legalRepresentative = args.representanteLegal?.trim();
+        const legalRepresentativeDocument = args.cedulaRepresentante?.trim();
+        const legalRepresentativeDocumentPlace =
+          args.lugarExpedicionCedula?.trim();
+        if (
+          !legalRepresentative ||
+          !legalRepresentativeDocument ||
+          !legalRepresentativeDocumentPlace
+        ) {
+          return {
+            error:
+              'Faltan los datos del representante legal (nombre, cédula y lugar de expedición).',
+          };
+        }
         if (!args.aceptaTratamientoDatos) {
           return {
             error:
@@ -469,6 +502,9 @@ export class WasteRequestTools implements AiToolCollection {
             requesterName: '-',
             requesterEmail: args.email,
             requesterPhone: args.telefono,
+            legalRepresentative,
+            legalRepresentativeDocument,
+            legalRepresentativeDocumentPlace,
             isPublicUtility: false,
             nuapCode: null,
             contractType: null,

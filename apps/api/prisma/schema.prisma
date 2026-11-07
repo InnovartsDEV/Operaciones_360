@@ -662,6 +662,9 @@ model WasteRequest {
   requesterName           String  @map("requester_name")
   requesterEmail          String  @map("requester_email")
   requesterPhone          String  @map("requester_phone")
+  legalRepresentative              String? @map("legal_representative") @db.VarChar(150)
+  legalRepresentativeDocument      String? @map("legal_representative_document") @db.VarChar(30)
+  legalRepresentativeDocumentPlace String? @map("legal_representative_document_place") @db.VarChar(80)
 
   isPublicUtility Boolean @default(false) @map("is_public_utility")
   nuapCode        String? @map("nuap_code")

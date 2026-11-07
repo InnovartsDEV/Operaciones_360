@@ -681,6 +681,10 @@ export class WasteRequestsService {
         name: client.name,
         email: clientContactEmail(client),
         phone: client.phone,
+        legalRepresentative: client.legalRepresentative,
+        legalRepresentativeDocument: client.legalRepresentativeDocument,
+        legalRepresentativeDocumentPlace:
+          client.legalRepresentativeDocumentPlace,
       },
     };
   }
@@ -875,13 +879,16 @@ export class WasteRequestsService {
       dto.delivery,
     );
 
-    return this.wasteRequestRepository.update(id, {
+    const updated = await this.wasteRequestRepository.update(id, {
       ...dto,
       delivery,
       items,
       ...aggregate,
       requestedKg: totalRequestedKg(items),
     });
+    const client = await this.clientRepository.findById(existing.clientId);
+    if (client) await this.saveLegalRepresentative(client, dto);
+    return updated;
   }
 
   private async persist(
@@ -928,6 +935,7 @@ export class WasteRequestsService {
       draftId,
       assignedMemberId,
     });
+    await this.saveLegalRepresentative(client, dto);
 
     if (entry.status === 'BLOQUEADA') {
       let notification: Promise<void> | null = null;
@@ -2793,7 +2801,12 @@ export class WasteRequestsService {
 
   private async saveLegalRepresentative(
     client: Client,
-    contract: GenerateQuote['contract'],
+    contract: Pick<
+      GenerateQuote['contract'],
+      | 'legalRepresentative'
+      | 'legalRepresentativeDocument'
+      | 'legalRepresentativeDocumentPlace'
+    >,
   ): Promise<void> {
     const changed =
       client.legalRepresentative !== contract.legalRepresentative ||

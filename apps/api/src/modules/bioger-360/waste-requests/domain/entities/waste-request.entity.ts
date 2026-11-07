@@ -67,6 +67,9 @@ export interface WasteRequest {
   requesterName: string;
   requesterEmail: string;
   requesterPhone: string;
+  legalRepresentative: string | null;
+  legalRepresentativeDocument: string | null;
+  legalRepresentativeDocumentPlace: string | null;
   isPublicUtility: boolean;
   nuapCode: string | null;
   contractType: string | null;

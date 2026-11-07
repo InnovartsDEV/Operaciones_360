@@ -206,6 +206,15 @@ export function PortalDetailMobile({
                         <Row label="Documento" value={wasteRequest.requesterDocumentNumber} />
                         <Row label="Correo" value={wasteRequest.requesterEmail} />
                         <Row label="Teléfono" value={wasteRequest.requesterPhone} />
+                        <Row label="Representante legal" value={wasteRequest.legalRepresentative ?? '—'} />
+                        <Row
+                            label="Cédula del representante"
+                            value={
+                                wasteRequest.legalRepresentativeDocument
+                                    ? `${wasteRequest.legalRepresentativeDocument}${wasteRequest.legalRepresentativeDocumentPlace ? ` de ${wasteRequest.legalRepresentativeDocumentPlace}` : ''}`
+                                    : '—'
+                            }
+                        />
                     </Section>
                 )}
             </div>

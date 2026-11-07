@@ -100,11 +100,19 @@ export function resolveContractValues(
             ? edits.durationMonths
             : contractMonthsBetween(startDate, endDate);
     return {
-        legalRepresentative: edits.legalRepresentative ?? client?.legalRepresentative ?? '',
+        legalRepresentative:
+            edits.legalRepresentative ??
+            wasteRequest.legalRepresentative ??
+            client?.legalRepresentative ??
+            '',
         legalRepresentativeDocument:
-            edits.legalRepresentativeDocument ?? client?.legalRepresentativeDocument ?? '',
+            edits.legalRepresentativeDocument ??
+            wasteRequest.legalRepresentativeDocument ??
+            client?.legalRepresentativeDocument ??
+            '',
         legalRepresentativeDocumentPlace:
             edits.legalRepresentativeDocumentPlace ??
+            wasteRequest.legalRepresentativeDocumentPlace ??
             client?.legalRepresentativeDocumentPlace ??
             '',
         durationMonths,

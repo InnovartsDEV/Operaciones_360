@@ -48,6 +48,13 @@ export function getWasteRequestStepErrors(
                 errors.push('El correo del solicitante no tiene un formato válido.');
             }
             if (!form.requesterPhone.trim()) errors.push('Ingresa el teléfono de contacto.');
+            if (!form.legalRepresentative?.trim()) errors.push('Ingresa el nombre del representante legal.');
+            if (!form.legalRepresentativeDocument?.trim()) {
+                errors.push('Ingresa la cédula del representante legal.');
+            }
+            if (!form.legalRepresentativeDocumentPlace?.trim()) {
+                errors.push('Ingresa el lugar de expedición de la cédula.');
+            }
             if (form.isPublicUtility && !form.nuapCode?.trim()) {
                 errors.push('Ingresa el código NUAP para continuar.');
             }

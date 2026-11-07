@@ -65,6 +65,9 @@ export function WasteRequestForm({
                     requesterName: client.name,
                     requesterEmail: clientContactEmail(client) ?? '',
                     requesterPhone: client.phone ?? '',
+                    legalRepresentative: client.legalRepresentative ?? '',
+                    legalRepresentativeDocument: client.legalRepresentativeDocument ?? '',
+                    legalRepresentativeDocumentPlace: client.legalRepresentativeDocumentPlace ?? '',
                 }}
             />
         </div>

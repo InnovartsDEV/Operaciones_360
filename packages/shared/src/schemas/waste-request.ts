@@ -353,6 +353,17 @@ const wasteRequestFieldsSchema = z.object({
     requesterName: z.string().min(1),
     requesterEmail: z.email(),
     requesterPhone: z.string().min(1),
+    legalRepresentative: z.string().trim().min(1, 'Indica el representante legal.').max(150),
+    legalRepresentativeDocument: z
+        .string()
+        .trim()
+        .min(1, 'Indica la cédula del representante legal.')
+        .max(30),
+    legalRepresentativeDocumentPlace: z
+        .string()
+        .trim()
+        .min(1, 'Indica el lugar de expedición de la cédula.')
+        .max(80),
     isPublicUtility: z.boolean().default(false),
     nuapCode: z.string().min(1).nullable().optional(),
     items: z.array(wasteRequestItemSchema).min(1, 'Debe agregar al menos un residuo.'),

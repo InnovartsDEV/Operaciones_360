@@ -40,6 +40,9 @@ export const emptyWasteRequestForm: CreateWasteRequest = {
     requesterName: '',
     requesterEmail: '',
     requesterPhone: '',
+    legalRepresentative: '',
+    legalRepresentativeDocument: '',
+    legalRepresentativeDocumentPlace: '',
     isPublicUtility: false,
     nuapCode: null,
     contractType: null,
@@ -94,6 +97,11 @@ export function useWasteRequestWizard(
             requesterName: existingClient.name,
             requesterEmail: existingClient.email ?? prev.requesterEmail,
             requesterPhone: existingClient.phone ?? prev.requesterPhone,
+            legalRepresentative: prev.legalRepresentative || existingClient.legalRepresentative || '',
+            legalRepresentativeDocument:
+                prev.legalRepresentativeDocument || existingClient.legalRepresentativeDocument || '',
+            legalRepresentativeDocumentPlace:
+                prev.legalRepresentativeDocumentPlace || existingClient.legalRepresentativeDocumentPlace || '',
         }));
     }
 

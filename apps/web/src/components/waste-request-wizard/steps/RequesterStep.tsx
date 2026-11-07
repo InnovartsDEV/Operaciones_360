@@ -176,6 +176,49 @@ export const RequesterStep = memo(function RequesterStep({
                 </div>
             </WizardSection>
 
+            <WizardSection
+                title="Representante legal"
+                hint="Datos de quien firma el contrato. Si ya los registraste antes, vienen diligenciados; revísalos."
+            >
+                <div className="grid items-start gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid gap-2 sm:col-span-2 2xl:col-span-1">
+                        <Label htmlFor="wrw-legal-rep">Nombre del representante legal</Label>
+                        <Input
+                            id="wrw-legal-rep"
+                            required
+                            maxLength={150}
+                            autoComplete="name"
+                            value={form.legalRepresentative}
+                            onChange={(e) => setForm({ ...form, legalRepresentative: e.target.value })}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="wrw-legal-rep-doc">Cédula del representante</Label>
+                        <Input
+                            id="wrw-legal-rep-doc"
+                            required
+                            maxLength={30}
+                            inputMode="numeric"
+                            value={form.legalRepresentativeDocument}
+                            onChange={(e) => setForm({ ...form, legalRepresentativeDocument: e.target.value })}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="wrw-legal-rep-place">Lugar de expedición</Label>
+                        <Input
+                            id="wrw-legal-rep-place"
+                            required
+                            maxLength={80}
+                            placeholder="Ej. Bogotá"
+                            value={form.legalRepresentativeDocumentPlace}
+                            onChange={(e) =>
+                                setForm({ ...form, legalRepresentativeDocumentPlace: e.target.value })
+                            }
+                        />
+                    </div>
+                </div>
+            </WizardSection>
+
             <WizardSection title="Otros" hint="Marca si eres entidad prestadora de servicios públicos.">
                 <label
                     htmlFor="wrw-public-utility"
