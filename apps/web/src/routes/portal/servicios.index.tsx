@@ -100,7 +100,7 @@ function PortalServicesPage() {
                     </Button>
                     <Button disabled={!canSchedule} onClick={() => setDialog('single')}>
                         <CalendarPlus />
-                        Programar entrega
+                        Solicitar entrega
                     </Button>
                 </div>
             </div>
@@ -108,7 +108,7 @@ function PortalServicesPage() {
             {organization && !references.isPending && !hasReferences && (
                 <p className="flex items-start gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground">
                     <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    Podrás programar entregas en planta con tu propia flota cuando tengas una solicitud sin recogida
+                    Podrás solicitar entregas en planta con tu propia flota cuando tengas una solicitud sin recogida
                     aceptada y con contrato vigente.
                 </p>
             )}
@@ -137,7 +137,7 @@ function PortalServicesPage() {
                     {organization && (
                         <TabsTrigger value="programaciones" className="flex-none px-3">
                             <Send aria-hidden="true" />
-                            Programaciones enviadas
+                            Solicitudes de entrega
                             {pendingProposals > 0 ? (
                                 <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums">
                                     {pendingProposals} en revisión
@@ -186,8 +186,8 @@ function PortalServicesPage() {
                 {organization && (
                     <TabsContent value="programaciones" className="flex flex-col gap-3">
                         <p className="text-sm text-muted-foreground">
-                            Entregas que propusiste. Bioger las revisa y las aprueba, ajusta o rechaza; mientras estén
-                            en revisión puedes cancelarlas.
+                            Solicitudes de entrega que enviaste. Bioger las revisa y las aprueba, ajusta o rechaza;
+                            mientras estén en revisión puedes cancelarlas.
                         </p>
                         {proposals.isPending ? (
                             <TableSkeleton />

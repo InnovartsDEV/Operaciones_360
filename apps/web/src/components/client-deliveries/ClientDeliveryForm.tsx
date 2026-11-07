@@ -113,9 +113,9 @@ export function ClientDeliveryForm({
     return (
         <>
             <DialogHeader>
-                <DialogTitle>Programar entrega</DialogTitle>
+                <DialogTitle>Solicitar entrega</DialogTitle>
                 <DialogDescription>
-                    Propón una entrega adicional de residuos en planta, dentro de la vigencia de tu contrato. Puedes
+                    Solicita una entrega única de residuos en planta, dentro de la vigencia de tu contrato. Puedes
                     enviar varios vehículos; Bioger revisará y confirmará la entrega completa.
                 </DialogDescription>
             </DialogHeader>

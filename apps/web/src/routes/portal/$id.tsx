@@ -464,7 +464,7 @@ function PortalDetailPage() {
               className="w-full sm:w-auto"
               onClick={() => setProposingDelivery(true)}
             >
-              Proponer entrega
+              Solicitar entrega
             </Button>
           </AlertDescription>
         </Alert>
@@ -483,7 +483,7 @@ function PortalDetailPage() {
               className="w-full sm:w-auto"
               onClick={() => setProposingDelivery(true)}
             >
-              Proponer entrega
+              Solicitar entrega
             </Button>
           </AlertDescription>
         </Alert>
@@ -492,7 +492,7 @@ function PortalDetailPage() {
         <Alert className="mx-auto mb-4 w-full">
           <AlertCircle />
           <AlertDescription>
-            Enviaste tu propuesta de entrega {deliveryProposal?.folio}
+            Enviaste tu solicitud de entrega {deliveryProposal?.folio}
             {proposalInReviewWhen ? ` para el ${proposalInReviewWhen}` : ""}.
             Bioger la está revisando.
             {wasteRequest.status === "PENDIENTE_CREACION_SIESA" &&

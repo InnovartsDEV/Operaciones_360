@@ -104,9 +104,9 @@ export function ClientRecurringDeliveryForm({
     return (
         <>
             <DialogHeader>
-                <DialogTitle>Programar entregas recurrentes</DialogTitle>
+                <DialogTitle>Solicitar entregas recurrentes</DialogTitle>
                 <DialogDescription>
-                    Propón los días y la hora en que llevarás residuos a planta durante la vigencia de tu contrato. Bioger la revisará y confirmará.
+                    Indica los días y la hora en que llevarás residuos a planta durante la vigencia de tu contrato. Bioger revisará la solicitud y la confirmará.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">

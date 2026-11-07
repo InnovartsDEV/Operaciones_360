@@ -170,7 +170,7 @@ export function PortalAcceptDeliveryDialog({
                     <>
                         <DialogHeader>
                             <DialogTitle>
-                                {mode === 'accept' ? 'Aceptar cotización y programar entrega' : 'Proponer entrega'}
+                                {mode === 'accept' ? 'Aceptar cotización y solicitar entrega' : 'Solicitar entrega'}
                             </DialogTitle>
                             <DialogDescription>
                                 Indica cada vehículo que llevará residuos a planta: cuándo, con qué conductor y qué

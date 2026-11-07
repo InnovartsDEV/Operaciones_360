@@ -210,7 +210,7 @@ export function PortalServicesTable({
                     ) : row.original.referenceRequest ? (
                         <div className="flex flex-col gap-0.5">
                             <span className="text-[13px] text-foreground">
-                                {row.original.fixedRouteName ? 'Entrega recurrente' : 'Entrega adicional'}
+                                {row.original.fixedRouteName ? 'Entrega recurrente' : 'Entrega única'}
                             </span>
                             <span className="font-mono text-xs text-muted-foreground">
                                 {row.original.referenceRequest.folio}

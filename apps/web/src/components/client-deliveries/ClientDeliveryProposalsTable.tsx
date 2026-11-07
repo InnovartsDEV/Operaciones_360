@@ -111,7 +111,7 @@ function statusCell(proposal: DeliveryProposal) {
             </div>
             {adjustments.length > 0 && (
                 <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                    <li className="font-medium text-foreground">Propuesto → aprobado</li>
+                    <li className="font-medium text-foreground">Solicitado → aprobado</li>
                     {adjustments.map((line) => (
                         <li key={line}>{line}</li>
                     ))}
@@ -145,7 +145,7 @@ export function ClientDeliveryProposalsTable({
                 reason: reason.trim() || null,
             }),
         onSuccess: async () => {
-            toast.success('Programación cancelada.');
+            toast.success('Solicitud de entrega cancelada.');
             closeCancel();
             await invalidateDeliveries(queryClient, organizationId);
         },
@@ -167,10 +167,10 @@ export function ClientDeliveryProposalsTable({
                 cell: ({ row }) =>
                     row.original.status === 'PENDIENTE' ? (
                         <RowActions
-                            label={`Acciones de la programación ${row.original.folio}`}
+                            label={`Acciones de la solicitud de entrega ${row.original.folio}`}
                             items={[
                                 {
-                                    label: 'Cancelar programación',
+                                    label: 'Cancelar solicitud',
                                     icon: XCircle,
                                     destructive: true,
                                     disabled: !isOnline,
@@ -243,7 +243,7 @@ export function ClientDeliveryProposalsTable({
                 enableColumnFilters={false}
                 pageSizeOptions={[10, 25, 50]}
                 defaultPageSize={10}
-                emptyMessage="Todavía no has enviado programaciones de entrega."
+                emptyMessage="Todavía no has enviado solicitudes de entrega."
             />
 
             <AlertDialog open={!!cancelling} onOpenChange={(open) => !open && closeCancel()}>
@@ -258,7 +258,7 @@ export function ClientDeliveryProposalsTable({
                         <Alert variant="destructive">
                             <AlertCircle />
                             <AlertDescription>
-                                {(cancel.error as ApiError).message ?? 'No se pudo cancelar la programación.'}
+                                {(cancel.error as ApiError).message ?? 'No se pudo cancelar la solicitud de entrega.'}
                             </AlertDescription>
                         </Alert>
                     )}
@@ -280,7 +280,7 @@ export function ClientDeliveryProposalsTable({
                                 if (cancelling) cancel.mutate(cancelling);
                             }}
                         >
-                            {cancel.isPending ? 'Cancelando…' : 'Cancelar programación'}
+                            {cancel.isPending ? 'Cancelando…' : 'Cancelar solicitud'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

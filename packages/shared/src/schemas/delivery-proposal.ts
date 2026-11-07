@@ -26,7 +26,7 @@ export const DELIVERY_PROPOSAL_KIND_LABELS: Record<
   string
 > = {
   ENTREGA_SOLICITUD: "Entrega de solicitud",
-  ENTREGA_ADICIONAL: "Entrega adicional",
+  ENTREGA_ADICIONAL: "Entrega única",
   ENTREGA_RECURRENTE: "Entregas recurrentes",
 };
 

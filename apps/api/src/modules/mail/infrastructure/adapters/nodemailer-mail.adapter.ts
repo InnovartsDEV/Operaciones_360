@@ -873,7 +873,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     };
     const rows = [
       ['Tipo', details.kindLabel],
-      ['Programación', details.proposalFolio],
+      ['Solicitud de entrega', details.proposalFolio],
       ['Solicitud de referencia', details.referenceFolio],
       ['Fecha', details.schedule],
       ['Hora', details.pickupTime],
@@ -928,9 +928,9 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       : 'Hola,';
     const summary = approved
       ? details.adjusted
-        ? 'Bioger aprobó tu programación de entrega con algunos cambios. Estos son los datos confirmados:'
-        : 'Bioger aprobó tu programación de entrega. Estos son los datos confirmados:'
-      : 'Bioger no aprobó tu programación de entrega.';
+        ? 'Bioger aprobó tu solicitud de entrega con algunos cambios. Estos son los datos confirmados:'
+        : 'Bioger aprobó tu solicitud de entrega. Estos son los datos confirmados:'
+      : 'Bioger no aprobó tu solicitud de entrega.';
     const rows = [
       ['Programación', details.proposalFolio],
       ['Tipo', details.kindLabel],
@@ -944,7 +944,7 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
     const bodyHtml = `<p>${escapeHtml(greeting)}</p>
        <p>${escapeHtml(summary)}</p>
        <ul>${rows.map(([label, value]) => `<li>${escapeHtml(label)}: ${escapeHtml(value)}</li>`).join('')}</ul>
-       ${approved ? '' : '<p>Puedes enviar una nueva programación desde el portal.</p>'}
+       ${approved ? '' : '<p>Puedes enviar una nueva solicitud de entrega desde el portal.</p>'}
        <p><a href="${escapeHtml(details.portalUrl)}">Ver en el portal</a></p>`;
     return this.send(
       [to],

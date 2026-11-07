@@ -85,7 +85,7 @@ export function ReferenceSelect({
     return (
         <div className="grid gap-2">
             <Label htmlFor={`${idPrefix}-reference`}>
-                Solicitud de referencia<span className="text-destructive"> *</span>
+                Solicitud asociada<span className="text-destructive"> *</span>
             </Label>
             <Select value={value || undefined} onValueChange={onChange}>
                 <SelectTrigger id={`${idPrefix}-reference`} className="w-full" aria-invalid={!!error}>
@@ -101,7 +101,13 @@ export function ReferenceSelect({
                     ))}
                 </SelectContent>
             </Select>
-            {error && <p className="text-xs text-destructive">{error}</p>}
+            {error ? (
+                <p className="text-xs text-destructive">{error}</p>
+            ) : (
+                <p className="text-xs text-muted-foreground">
+                    La solicitud aceptada bajo la cual llevas estos residuos.
+                </p>
+            )}
         </div>
     );
 }
