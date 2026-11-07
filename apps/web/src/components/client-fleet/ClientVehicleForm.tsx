@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     formatWeightInput,
     parseWeightInput,
-    VEHICLE_TARE_REQUIRED_MESSAGE,
     type ClientFleetVehicle,
 } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
@@ -45,8 +44,10 @@ export function ClientVehicleForm({
     vehicle,
     catalogs,
     onDone,
+    internal = false,
 }: {
     basePath: string;
+    internal?: boolean;
     vehicle?: ClientFleetVehicle;
     catalogs: ClientFleetCatalogs | undefined;
     onDone: (vehicle?: ClientFleetVehicle) => void;
@@ -73,21 +74,23 @@ export function ClientVehicleForm({
     const tareError =
         tareInput.trim() && (tareWeight === null || tareWeight <= 0)
             ? 'Ingresa una tara válida mayor que 0.'
-            : tareWeight === null
-              ? VEHICLE_TARE_REQUIRED_MESSAGE
-              : null;
+            : null;
     const plateError = plate.trim() ? null : 'La placa es obligatoria.';
 
     const save = useMutation({
         mutationFn: async () => {
             const body = {
                 plate: plate.trim(),
-                name: name.trim() || null,
                 vehicleTypeId: hasType ? vehicleTypeId : null,
-                axleConfigurationId: hasType && axleConfigurationId ? axleConfigurationId : null,
                 codigoRunt: codigoRunt.trim() || null,
-                requiresExitWeighing,
-                tareWeight,
+                ...(internal
+                    ? {
+                          name: name.trim() || null,
+                          axleConfigurationId: hasType && axleConfigurationId ? axleConfigurationId : null,
+                          requiresExitWeighing,
+                          tareWeight,
+                      }
+                    : {}),
             };
             if (vehicle) {
                 return apiClient.patch<ClientFleetVehicle>(`${basePath}/vehicles/${vehicle.id}`, body);
@@ -104,7 +107,7 @@ export function ClientVehicleForm({
     function handleSubmit(event: FormEvent) {
         event.preventDefault();
         setSubmitted(true);
-        if (plateError || tareError) return;
+        if (plateError || (internal && tareError)) return;
         save.mutate();
     }
 
@@ -140,6 +143,7 @@ export function ClientVehicleForm({
                         />
                         {submitted && plateError && <p className="text-xs text-destructive">{plateError}</p>}
                     </div>
+                    {internal && (
                     <div className="grid gap-2">
                         <Label htmlFor="client-vehicle-name">Nombre</Label>
                         <Input
@@ -148,6 +152,7 @@ export function ClientVehicleForm({
                             onChange={(event) => setName(event.target.value)}
                         />
                     </div>
+                    )}
                     <div className="grid gap-2">
                         <Label htmlFor="client-vehicle-type">Tipo de vehículo</Label>
                         <Select
@@ -172,6 +177,7 @@ export function ClientVehicleForm({
                             </SelectContent>
                         </Select>
                     </div>
+                    {internal && (
                     <div className="grid gap-2">
                         <Label htmlFor="client-vehicle-axle">Configuración de ejes</Label>
                         <Select
@@ -193,7 +199,8 @@ export function ClientVehicleForm({
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="grid gap-2 sm:col-span-2">
+                    )}
+                    <div className={cn('grid gap-2', internal && 'sm:col-span-2')}>
                         <Label htmlFor="client-vehicle-runt">Código RUNT</Label>
                         <Input
                             id="client-vehicle-runt"
@@ -201,6 +208,8 @@ export function ClientVehicleForm({
                             onChange={(event) => setCodigoRunt(event.target.value)}
                         />
                     </div>
+                    {internal && (
+                    <>
                     <fieldset className="grid gap-2 sm:col-span-2">
                         <legend className="mb-2 text-sm font-medium">¿Requiere pesaje de salida?</legend>
                         <RadioGroup
@@ -232,7 +241,7 @@ export function ClientVehicleForm({
                     </fieldset>
                     <div className="grid gap-2 sm:col-span-2">
                         <Label htmlFor="client-vehicle-tare">
-                            Tara (kg)<span className="text-destructive"> *</span>
+                            Peso del vehículo vacío (kg)
                         </Label>
                         <Input
                             id="client-vehicle-tare"
@@ -250,10 +259,12 @@ export function ClientVehicleForm({
                             {submitted && tareError
                                 ? tareError
                                 : requiresExitWeighing
-                                  ? 'Peso del vehículo vacío. Obligatoria; el peso neto se calcula con el pesaje de salida.'
-                                  : 'Peso del vehículo vacío. Se usa para calcular el peso neto.'}
+                                  ? 'Tara. Opcional: el peso neto se calcula con el pesaje de salida.'
+                                  : 'Tara. Necesaria para calcular el peso neto en báscula.'}
                         </p>
                     </div>
+                    </>
+                    )}
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={() => onDone()}>

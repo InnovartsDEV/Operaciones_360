@@ -50,6 +50,7 @@ const emptyForm: CreateClient = {
     tolerance: 0,
     validationType: 1,
     isHospital: false,
+    requiresExitWeighing: true,
     creditStatus: 'AL_DIA',
 };
 
@@ -83,6 +84,7 @@ function toForm(client: Client): CreateClient {
         tolerance: client.tolerance,
         validationType: client.validationType,
         isHospital: client.isHospital,
+        requiresExitWeighing: client.requiresExitWeighing,
         creditStatus: client.creditStatus,
     };
 }
@@ -422,6 +424,7 @@ export function ClientForm({
                                 ['client-route-sheet', 'Hoja de ruta', 'isRouteSheet'],
                                 ['client-check-enabled', 'Chequeo habilitado', 'isCheckEnabled'],
                                 ['client-is-hospital', 'Hospital', 'isHospital'],
+                                ['client-exit-weighing', 'Pesar sus vehículos también al salir (si no, se usa la tara)', 'requiresExitWeighing'],
                                 ['client-is-active', 'Activo', 'isActive'],
                             ] as const
                         ).map(([id, label, key]) => (

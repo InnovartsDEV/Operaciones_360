@@ -32,6 +32,7 @@ export type Client = {
     tolerance: number | null;
     validationType: number;
     isHospital: boolean;
+    requiresExitWeighing: boolean;
     creditStatus: string;
     siesaVerified: boolean;
     creditStudyStatus: ClientCreditStudyStatus | null;

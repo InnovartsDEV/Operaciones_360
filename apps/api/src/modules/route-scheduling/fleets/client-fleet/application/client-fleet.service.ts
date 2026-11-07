@@ -7,17 +7,15 @@ import {
 import type { Prisma } from '@prisma/client';
 import {
   CLIENT_FLEET_PLATE_TAKEN_MESSAGE,
-  VEHICLE_TARE_REQUIRED_MESSAGE,
   normalizePlate,
   normalizeTypedDocumentNumber,
-  vehicleNeedsTare,
   type ClientFleet,
   type ClientFleetDriver,
   type ClientFleetVehicle,
   type CreateClientDriver,
-  type CreateClientVehicle,
+  type CreateStaffClientVehicle,
   type UpdateClientDriver,
-  type UpdateClientVehicle,
+  type UpdateStaffClientVehicle,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { isUniqueViolation } from '../../../domain/unique-violation';
@@ -242,11 +240,8 @@ export class ClientFleetService {
   async createVehicle(
     organizationId: string,
     clientId: string,
-    dto: CreateClientVehicle,
+    dto: CreateStaffClientVehicle,
   ): Promise<ClientFleetVehicle> {
-    if (vehicleNeedsTare(dto)) {
-      throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
-    }
     const plate = this.requirePlate(dto.plate);
     await this.assertPlateFree(organizationId, plate);
     const { vehicleTypeId, axleConfigurationId } =
@@ -255,6 +250,10 @@ export class ClientFleetService {
         dto.vehicleTypeId,
         dto.axleConfigurationId,
       );
+    const client = await this.prisma.client.findFirst({
+      where: { id: clientId, organizationId },
+      select: { requiresExitWeighing: true },
+    });
     try {
       const row = await this.prisma.vehicle.create({
         data: {
@@ -265,7 +264,8 @@ export class ClientFleetService {
           vehicleTypeId,
           axleConfigurationId,
           codigoRunt: dto.codigoRunt || null,
-          requiresExitWeighing: dto.requiresExitWeighing ?? true,
+          requiresExitWeighing:
+            dto.requiresExitWeighing ?? client?.requiresExitWeighing ?? true,
           tareWeight: dto.tareWeight ?? null,
         },
         include: vehicleInclude,
@@ -283,23 +283,13 @@ export class ClientFleetService {
     organizationId: string,
     clientId: string,
     vehicleId: string,
-    dto: UpdateClientVehicle,
+    dto: UpdateStaffClientVehicle,
   ): Promise<ClientFleetVehicle> {
     const current = await this.requireVehicle(
       organizationId,
       clientId,
       vehicleId,
     );
-    const currentTare =
-      current.tareWeight === null ? null : Number(current.tareWeight);
-    if (
-      vehicleNeedsTare({
-        tareWeight: dto.tareWeight !== undefined ? dto.tareWeight : currentTare,
-      })
-    ) {
-      throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
-    }
-
     const data: Prisma.VehicleUncheckedUpdateInput = {};
 
     if (dto.plate !== undefined) {

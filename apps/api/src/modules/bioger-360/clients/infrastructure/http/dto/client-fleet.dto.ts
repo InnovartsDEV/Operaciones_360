@@ -2,9 +2,11 @@ import { createZodDto } from 'nestjs-zod';
 import {
   createClientDriverSchema,
   createClientVehicleSchema,
+  createStaffClientVehicleSchema,
   setClientFleetActiveSchema,
   updateClientDriverSchema,
   updateClientVehicleSchema,
+  updateStaffClientVehicleSchema,
 } from '@repo/shared';
 
 export class CreateClientVehicleDto extends createZodDto(
@@ -12,6 +14,12 @@ export class CreateClientVehicleDto extends createZodDto(
 ) {}
 export class UpdateClientVehicleDto extends createZodDto(
   updateClientVehicleSchema,
+) {}
+export class CreateStaffClientVehicleDto extends createZodDto(
+  createStaffClientVehicleSchema,
+) {}
+export class UpdateStaffClientVehicleDto extends createZodDto(
+  updateStaffClientVehicleSchema,
 ) {}
 export class CreateClientDriverDto extends createZodDto(
   createClientDriverSchema,

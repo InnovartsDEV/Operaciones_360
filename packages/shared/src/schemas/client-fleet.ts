@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { VEHICLE_TARE_REQUIRED_MESSAGE, vehicleNeedsTare } from './vehicle';
 import { driverDocumentTypes, isValidDriverDocumentNumber, type DriverDocumentType } from './driver';
 import { WEEKDAY_CODES } from './fixed-route';
 
@@ -13,11 +12,20 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida
 
 const clientVehicleFieldsSchema = z.object({
     plate: z.string().trim().min(1, 'La placa es obligatoria.').max(20),
-    name: z.string().trim().max(120).nullish(),
     vehicleTypeId: z.string().nullish(),
-    axleConfigurationId: z.uuid('Selecciona una configuración de ejes válida.').nullish(),
     codigoRunt: z.string().trim().max(40).nullish(),
-    requiresExitWeighing: z.boolean().default(true),
+});
+
+export const createClientVehicleSchema = clientVehicleFieldsSchema;
+export type CreateClientVehicle = z.infer<typeof createClientVehicleSchema>;
+
+export const updateClientVehicleSchema = clientVehicleFieldsSchema.partial();
+export type UpdateClientVehicle = z.infer<typeof updateClientVehicleSchema>;
+
+const staffClientVehicleFieldsSchema = clientVehicleFieldsSchema.extend({
+    name: z.string().trim().max(120).nullish(),
+    axleConfigurationId: z.uuid('Selecciona una configuración de ejes válida.').nullish(),
+    requiresExitWeighing: z.boolean().optional(),
     tareWeight: z
         .number()
         .positive('La tara debe ser mayor que 0.')
@@ -25,17 +33,11 @@ const clientVehicleFieldsSchema = z.object({
         .nullish(),
 });
 
-export const createClientVehicleSchema = clientVehicleFieldsSchema.superRefine((value, ctx) => {
-    if (vehicleNeedsTare(value)) {
-        ctx.addIssue({ code: 'custom', path: ['tareWeight'], message: VEHICLE_TARE_REQUIRED_MESSAGE });
-    }
-});
-export type CreateClientVehicle = z.infer<typeof createClientVehicleSchema>;
+export const createStaffClientVehicleSchema = staffClientVehicleFieldsSchema;
+export type CreateStaffClientVehicle = z.infer<typeof createStaffClientVehicleSchema>;
 
-export const updateClientVehicleSchema = clientVehicleFieldsSchema
-    .extend({ requiresExitWeighing: z.boolean().optional() })
-    .partial();
-export type UpdateClientVehicle = z.infer<typeof updateClientVehicleSchema>;
+export const updateStaffClientVehicleSchema = staffClientVehicleFieldsSchema.partial();
+export type UpdateStaffClientVehicle = z.infer<typeof updateStaffClientVehicleSchema>;
 
 function refineClientDriverDocument(
     data: { typeDocument?: DriverDocumentType; numberDocument?: string },
@@ -173,7 +175,7 @@ export type CreateClientDeliveryVehicle = z.infer<typeof createClientDeliveryVeh
 
 export const createClientDeliverySchema = z
     .object({
-        referenceWasteRequestId: z.string().min(1, 'Selecciona la solicitud de referencia.'),
+        referenceWasteRequestId: z.string().min(1, 'Selecciona la solicitud asociada.'),
         vehicles: z
             .array(createClientDeliveryVehicleSchema)
             .min(1, 'Agrega un vehículo.')
@@ -184,7 +186,7 @@ export type CreateClientDelivery = z.infer<typeof createClientDeliverySchema>;
 
 export const createClientRecurringDeliverySchema = z
     .object({
-        referenceWasteRequestId: z.string().min(1, 'Selecciona la solicitud de referencia.'),
+        referenceWasteRequestId: z.string().min(1, 'Selecciona la solicitud asociada.'),
         weekdays: z.array(z.enum(WEEKDAY_CODES)).min(1, 'Selecciona al menos un día.'),
         time: timeSchema,
         startDate: dateOnlySchema,

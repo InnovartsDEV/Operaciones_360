@@ -105,10 +105,12 @@ export function ClientFleetPanel({
     basePath,
     catalogsPath,
     canEdit,
+    internal = false,
 }: {
     basePath: string;
     catalogsPath: string;
     canEdit: boolean;
+    internal?: boolean;
 }) {
     const vehicles = useClientFleetVehicles(basePath);
     const drivers = useClientFleetDrivers(basePath);
@@ -129,7 +131,12 @@ export function ClientFleetPanel({
                 </TabsTrigger>
             </TabsList>
             <TabsContent value="vehicles">
-                <ClientVehiclesSection basePath={basePath} catalogsPath={catalogsPath} canEdit={canEdit} />
+                <ClientVehiclesSection
+                    basePath={basePath}
+                    catalogsPath={catalogsPath}
+                    canEdit={canEdit}
+                    internal={internal}
+                />
             </TabsContent>
             <TabsContent value="drivers">
                 <ClientDriversSection basePath={basePath} canEdit={canEdit} />
@@ -153,10 +160,12 @@ function ClientVehiclesSection({
     basePath,
     catalogsPath,
     canEdit,
+    internal = false,
 }: {
     basePath: string;
     catalogsPath: string;
     canEdit: boolean;
+    internal?: boolean;
 }) {
     const queryClient = useQueryClient();
     const vehicles = useClientFleetVehicles(basePath);
@@ -227,7 +236,7 @@ function ClientVehiclesSection({
                 cell: ({ row }) => (
                     <div className="flex flex-col gap-0.5">
                         <span className="font-mono text-[13px] text-foreground">{row.original.plate}</span>
-                        {row.original.name && (
+                        {internal && row.original.name && (
                             <span className="text-xs text-muted-foreground">{row.original.name}</span>
                         )}
                     </div>
@@ -235,14 +244,14 @@ function ClientVehiclesSection({
             },
             {
                 id: 'type',
-                header: 'Tipo y ejes',
+                header: internal ? 'Tipo y ejes' : 'Tipo',
                 accessorFn: (vehicle) => vehicle.vehicleTypeName ?? '',
-                meta: { mobileLabel: 'Tipo y ejes' },
+                meta: { mobileLabel: internal ? 'Tipo y ejes' : 'Tipo' },
                 cell: ({ row }) =>
                     row.original.vehicleTypeName ? (
                         <div className="flex flex-col gap-0.5">
                             <span className="text-[13px] text-foreground">{row.original.vehicleTypeName}</span>
-                            {row.original.axleConfigurationName && (
+                            {internal && row.original.axleConfigurationName && (
                                 <span className="text-xs text-muted-foreground">
                                     {row.original.axleConfigurationName}
                                 </span>
@@ -264,7 +273,7 @@ function ClientVehiclesSection({
                         <span className="text-muted-foreground">—</span>
                     ),
             },
-            {
+            ...(internal ? [{
                 id: 'weighing',
                 header: 'Pesaje de salida',
                 accessorFn: (vehicle) => (vehicle.requiresExitWeighing ? 'Sí' : 'No'),
@@ -281,7 +290,7 @@ function ClientVehiclesSection({
                         )}
                     </div>
                 ),
-            },
+            } satisfies ColumnDef<ClientFleetVehicle>] : []),
             {
                 id: 'status',
                 header: 'Estado',
@@ -290,7 +299,7 @@ function ClientVehiclesSection({
                 cell: ({ row }) => <StatusBadge active={row.original.isActive} />,
             },
         ],
-        [canEdit, toggleActive],
+        [canEdit, internal, toggleActive],
     );
 
     return (
@@ -331,6 +340,7 @@ function ClientVehiclesSection({
                             basePath={basePath}
                             vehicle={editing}
                             catalogs={catalogs.data}
+                            internal={internal}
                             onDone={() => setFormOpen(false)}
                         />
                     )}

@@ -10,10 +10,10 @@ import { ClientFleetService } from '../../../../route-scheduling/fleets/client-f
 import { ClientsService } from '../../application/clients.service';
 import {
   CreateClientDriverDto,
-  CreateClientVehicleDto,
+  CreateStaffClientVehicleDto,
   SetClientFleetActiveDto,
   UpdateClientDriverDto,
-  UpdateClientVehicleDto,
+  UpdateStaffClientVehicleDto,
 } from './dto/client-fleet.dto';
 
 @RequireActiveOrg()
@@ -46,7 +46,7 @@ export class ClientFleetController {
   async createVehicle(
     @Session() session: UserSession,
     @Param('id') id: string,
-    @Body() dto: CreateClientVehicleDto,
+    @Body() dto: CreateStaffClientVehicleDto,
   ) {
     return this.fleet.createVehicle(await this.scope(session, id), id, dto);
   }
@@ -58,7 +58,7 @@ export class ClientFleetController {
     @Session() session: UserSession,
     @Param('id') id: string,
     @Param('vehicleId') vehicleId: string,
-    @Body() dto: UpdateClientVehicleDto,
+    @Body() dto: UpdateStaffClientVehicleDto,
   ) {
     return this.fleet.updateVehicle(
       await this.scope(session, id),

@@ -30,6 +30,7 @@ export const createClientSchema = z.object({
     tolerance: z.number().nullable().default(0),
     validationType: z.number().int().default(1),
     isHospital: z.boolean().default(false),
+    requiresExitWeighing: z.boolean().optional(),
     creditStatus: z.string().min(1).default('AL_DIA'),
 });
 export type CreateClient = z.infer<typeof createClientSchema>;

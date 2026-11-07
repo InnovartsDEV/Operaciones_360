@@ -467,6 +467,7 @@ model Client {
   tolerance                        Decimal? @default(0) @db.Decimal
   validationType                   Int      @default(1) @map("validation_type")
   isHospital                       Boolean  @default(false) @map("is_hospital")
+  requiresExitWeighing             Boolean  @default(true) @map("requires_exit_weighing")
   creditStatus                     String   @default("AL_DIA") @map("credit_status")
   siesaVerified                    Boolean  @default(false) @map("siesa_verified")
 

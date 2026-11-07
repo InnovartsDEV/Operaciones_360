@@ -83,6 +83,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         tolerance: dto.tolerance,
         validationType: dto.validationType,
         isHospital: dto.isHospital,
+        requiresExitWeighing: dto.requiresExitWeighing,
         creditStatus: dto.creditStatus,
         siesaVerified: options.siesaVerified ?? false,
       },
@@ -238,18 +239,37 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     options: ClientUpdateOptions = {},
   ): Promise<Client> {
     const { portalUserId } = options;
-    if (portalUserId && dto.email) {
-      const email = dto.email;
-      return this.prisma.$transaction(async (tx) => {
-        const client = await this.updateClient(tx, id, dto, options);
+    const email = portalUserId ? dto.email : undefined;
+    const exitWeighing = dto.requiresExitWeighing;
+    if (!email && exitWeighing === undefined) {
+      return this.updateClient(this.prisma, id, dto, options);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const previous =
+        exitWeighing === undefined
+          ? null
+          : await tx.client.findUnique({
+              where: { id },
+              select: { requiresExitWeighing: true },
+            });
+      const client = await this.updateClient(tx, id, dto, options);
+      if (email && portalUserId) {
         await tx.user.update({
           where: { id: portalUserId },
           data: { email },
         });
-        return client;
-      });
-    }
-    return this.updateClient(this.prisma, id, dto, options);
+      }
+      if (
+        exitWeighing !== undefined &&
+        previous?.requiresExitWeighing !== exitWeighing
+      ) {
+        await tx.vehicle.updateMany({
+          where: { clientId: id },
+          data: { requiresExitWeighing: exitWeighing },
+        });
+      }
+      return client;
+    });
   }
 
   private async updateClient(
@@ -294,6 +314,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         tolerance: dto.tolerance,
         validationType: dto.validationType,
         isHospital: dto.isHospital,
+        requiresExitWeighing: dto.requiresExitWeighing,
         creditStatus: dto.creditStatus,
         siesaVerified: options.siesaVerified,
       },

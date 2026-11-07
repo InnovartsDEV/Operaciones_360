@@ -16,6 +16,7 @@ export function ClientFleetDialogContent({ client, canEdit }: { client: Client; 
                     basePath={`/api/clients/${client.id}/fleet`}
                     catalogsPath="/api/waste-requests/catalogs"
                     canEdit={canEdit}
+                    internal
                 />
             </div>
         </>

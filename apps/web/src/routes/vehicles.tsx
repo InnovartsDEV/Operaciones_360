@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     vehicleNeedsTare,
+    type ClientFleetVehicle,
     type Driver,
     type FleetOwnerFilter,
     type FixedRoute,
@@ -38,6 +39,8 @@ import {
     type VehicleSortKey,
 } from '../lib/vehicle-cards';
 import { ClientFleetBadge, FleetOwnerSelect } from '../components/client-fleet/FleetOwnerSelect';
+import { ClientVehicleForm } from '../components/client-fleet/ClientVehicleForm';
+import { useClientFleetCatalogs } from '../components/client-fleet/client-fleet-api';
 import { StatStrip } from '../components/StatStrip';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -64,6 +67,24 @@ import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 const NO_ROUTES: FixedRoute[] = [];
+
+function toClientFleetVehicle(vehicle: Vehicle): ClientFleetVehicle {
+    return {
+        id: vehicle.id,
+        clientId: vehicle.clientId as string,
+        plate: vehicle.plate,
+        name: vehicle.name,
+        vehicleTypeId: vehicle.vehicleTypeId,
+        vehicleTypeName: null,
+        axleConfigurationId: vehicle.axleConfigurationId,
+        axleConfigurationName: vehicle.axleConfiguration?.designacion ?? null,
+        codigoRunt: vehicle.codigoRunt,
+        requiresExitWeighing: vehicle.requiresExitWeighing,
+        tareWeight: vehicle.tareWeight,
+        isActive: vehicle.isActive,
+        createdAt: vehicle.createdAt,
+    };
+}
 
 export const Route = createFileRoute('/vehicles')({
     beforeLoad: async ({ context }) => {
@@ -121,6 +142,8 @@ function VehiclesPage() {
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
     const [showForm, setShowForm] = useState(false);
+    const [editingClientVehicle, setEditingClientVehicle] = useState<Vehicle | null>(null);
+    const clientFleetCatalogs = useClientFleetCatalogs('/api/waste-requests/catalogs', editingClientVehicle !== null);
     const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
     const [assigningVehicle, setAssigningVehicle] = useState<Vehicle | null>(null);
     const [checkingAvailability, setCheckingAvailability] = useState<Vehicle | null>(null);
@@ -193,6 +216,10 @@ function VehiclesPage() {
     }
 
     const startEdit = useCallback((vehicle: Vehicle) => {
+        if (vehicle.clientId) {
+            setEditingClientVehicle(vehicle);
+            return;
+        }
         setEditingVehicle(vehicle);
         setShowForm(true);
     }, []);
@@ -231,6 +258,7 @@ function VehiclesPage() {
     const canToggleActive = can('vehicle', 'toggleActive');
     const canUpdate = can('vehicle', 'update');
     const canDelete = can('vehicle', 'delete');
+    const canEditClientVehicle = can('client', 'update');
 
     const renderVehicleStatus = (vehicle: Vehicle) =>
         can('vehicle', 'toggleActive') ? (
@@ -286,6 +314,15 @@ function VehiclesPage() {
                         icon: FileText,
                         onSelect: () => setDetailVehicle(vehicle),
                     },
+                    ...(canEditClientVehicle
+                        ? [
+                              {
+                                  label: 'Editar tara y pesaje',
+                                  icon: Pencil,
+                                  onSelect: () => startEdit(vehicle),
+                              },
+                          ]
+                        : []),
                 ]}
             />
         ) : (
@@ -361,6 +398,26 @@ function VehiclesPage() {
                 <ResponsiveDialog open={showForm} onOpenChange={setShowForm}>
                     <ResponsiveDialogContent size="form">
                         <VehicleForm vehicle={editingVehicle ?? undefined} onDone={() => setShowForm(false)} />
+                    </ResponsiveDialogContent>
+                </ResponsiveDialog>
+
+                <ResponsiveDialog
+                    open={editingClientVehicle !== null}
+                    onOpenChange={(open) => !open && setEditingClientVehicle(null)}
+                >
+                    <ResponsiveDialogContent size="form">
+                        {editingClientVehicle?.clientId && (
+                            <ClientVehicleForm
+                                basePath={`/api/clients/${editingClientVehicle.clientId}/fleet`}
+                                vehicle={toClientFleetVehicle(editingClientVehicle)}
+                                catalogs={clientFleetCatalogs.data}
+                                internal
+                                onDone={(saved) => {
+                                    setEditingClientVehicle(null);
+                                    if (saved) void queryClient.invalidateQueries({ queryKey: schedulingKeys.vehicles() });
+                                }}
+                            />
+                        )}
                     </ResponsiveDialogContent>
                 </ResponsiveDialog>
 
@@ -492,7 +549,7 @@ function VehiclesPage() {
                                         routes={routesByVehicle.get(vehicle.id) ?? NO_ROUTES}
                                         typeName={vehicleTypeLabel(vehicle)}
                                         canToggleActive={canToggleActive}
-                                        canUpdate={canUpdate && !vehicle.clientId}
+                                        canUpdate={vehicle.clientId ? canEditClientVehicle : canUpdate}
                                         canDelete={canDelete && !vehicle.clientId}
                                         togglePending={togglingId === vehicle.id}
                                         onToggleActive={handleToggleActive}

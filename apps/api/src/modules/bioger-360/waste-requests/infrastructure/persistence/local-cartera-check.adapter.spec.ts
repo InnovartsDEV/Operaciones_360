@@ -37,6 +37,7 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     tolerance: 0,
     validationType: 1,
     isHospital: false,
+    requiresExitWeighing: true,
     creditStatus: 'AL_DIA',
     siesaVerified: true,
     creditStudyStatus: null,

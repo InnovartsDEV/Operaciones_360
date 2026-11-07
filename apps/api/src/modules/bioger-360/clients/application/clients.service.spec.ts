@@ -44,6 +44,7 @@ function buildClient(overrides: Partial<Client> & { id: string }): Client {
     tolerance: null,
     validationType: 0,
     isHospital: false,
+    requiresExitWeighing: true,
     creditStatus: 'AL_DIA',
     siesaVerified: true,
     creditStudyStatus: null,
