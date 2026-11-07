@@ -14,7 +14,10 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import {
     addMonthsToDateOnly,
+    contractDateError,
+    contractDurationError,
     emptyVehicleDraft,
+    MAX_CONTRACT_MONTHS,
     type ContractEdits,
     type ContractFormValues,
     type ContractVehicleDraft,
@@ -49,6 +52,8 @@ export function QuoteContractFields({
     onChange: (patch: ContractEdits) => void;
 }) {
     const missing = missingClientFields(client);
+    const dateError = contractDateError(values);
+    const durationError = contractDurationError(values);
     const showVehicles = !wasteRequest.requiresTransport;
     const fixedVehicles = showVehicles && (wasteRequest.deliveryVehicles?.length ?? 0) > 0;
     const fleetDrivers = useClientFleetDrivers(
@@ -124,21 +129,22 @@ export function QuoteContractFields({
                         id="wr-contract-months"
                         type="number"
                         min={1}
-                        max={120}
+                        max={MAX_CONTRACT_MONTHS}
                         step={1}
                         value={values.durationMonths ?? ''}
                         onChange={(e) => {
                             const next = e.target.value === '' ? null : Number(e.target.value);
                             onChange({
-                                durationMonths: next,
-                                endDate:
-                                    next && next >= 1
-                                        ? addMonthsToDateOnly(values.startDate, next)
-                                        : values.endDate,
+                                durationMonths: next !== null && Number.isNaN(next) ? null : next,
+                                ...(next && next >= 1 && values.startDate
+                                    ? { endDate: addMonthsToDateOnly(values.startDate, next) }
+                                    : {}),
                             });
                         }}
+                        aria-invalid={!!durationError}
                         required
                     />
+                    {durationError && <p className="text-xs text-destructive">{durationError}</p>}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="wr-contract-start">Fecha de inicio</Label>
@@ -147,17 +153,7 @@ export function QuoteContractFields({
                         type="date"
                         value={values.startDate}
                         onChange={(e) =>
-                            onChange({
-                                startDate: e.target.value,
-                                ...(e.target.value && values.durationMonths
-                                    ? {
-                                          endDate: addMonthsToDateOnly(
-                                              e.target.value,
-                                              values.durationMonths,
-                                          ),
-                                      }
-                                    : {}),
-                            })
+                            onChange({ startDate: e.target.value, durationMonths: undefined })
                         }
                         required
                     />
@@ -169,9 +165,13 @@ export function QuoteContractFields({
                         type="date"
                         value={values.endDate}
                         min={values.startDate}
-                        onChange={(e) => onChange({ endDate: e.target.value })}
+                        onChange={(e) =>
+                            onChange({ endDate: e.target.value, durationMonths: undefined })
+                        }
+                        aria-invalid={!!dateError}
                         required
                     />
+                    {dateError && <p className="text-xs text-destructive">{dateError}</p>}
                 </div>
             </div>
             {showVehicles && (

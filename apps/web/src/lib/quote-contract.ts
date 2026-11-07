@@ -1,7 +1,7 @@
 import type { Client, ContractVehicle, QuoteContract, WasteRequest } from '@repo/shared';
 import { todayInBogota } from './date-only';
 
-export const DEFAULT_CONTRACT_MONTHS = 12;
+export const MAX_CONTRACT_MONTHS = 120;
 
 export type ContractVehicleDraft = {
     plate: string;
@@ -39,6 +39,10 @@ export const emptyVehicleDraft: ContractVehicleDraft = {
     arl: '',
 };
 
+export function contractYearEndDate(): string {
+    return `${todayInBogota().slice(0, 4)}-12-31`;
+}
+
 export function addMonthsToDateOnly(date: string, months: number): string {
     const [year, month, day] = date.split('-').map(Number);
     const target = new Date(Date.UTC(year, month - 1 + months, 1));
@@ -47,6 +51,16 @@ export function addMonthsToDateOnly(date: string, months: number): string {
     ).getUTCDate();
     target.setUTCDate(Math.min(day, lastDay));
     return target.toISOString().slice(0, 10);
+}
+
+export function contractMonthsBetween(startDate: string, endDate: string): number | null {
+    if (!startDate || !endDate || endDate < startDate) return null;
+    const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
+    const [endYear, endMonth, endDay] = endDate.split('-').map(Number);
+    const fullMonths =
+        (endYear - startYear) * 12 + (endMonth - startMonth) - (endDay < startDay ? 1 : 0);
+    const remainder = addMonthsToDateOnly(startDate, fullMonths) < endDate ? 1 : 0;
+    return Math.max(1, fullMonths + remainder);
 }
 
 const toDraft = (vehicle: ContractVehicle): ContractVehicleDraft => ({
@@ -77,17 +91,14 @@ export function resolveContractValues(
     client: Client | undefined,
     edits: ContractEdits,
 ): ContractFormValues {
-    const durationMonths =
-        edits.durationMonths !== undefined
-            ? edits.durationMonths
-            : (wasteRequest.contractDurationMonths ?? DEFAULT_CONTRACT_MONTHS);
     const startDate =
         edits.startDate ?? wasteRequest.contractStartDate?.slice(0, 10) ?? todayInBogota();
     const endDate =
-        edits.endDate ??
-        (edits.durationMonths === undefined && wasteRequest.contractEndDate
-            ? wasteRequest.contractEndDate.slice(0, 10)
-            : addMonthsToDateOnly(startDate, durationMonths ?? DEFAULT_CONTRACT_MONTHS));
+        edits.endDate ?? wasteRequest.contractEndDate?.slice(0, 10) ?? contractYearEndDate();
+    const durationMonths =
+        edits.durationMonths !== undefined
+            ? edits.durationMonths
+            : contractMonthsBetween(startDate, endDate);
     return {
         legalRepresentative: edits.legalRepresentative ?? client?.legalRepresentative ?? '',
         legalRepresentativeDocument:
@@ -112,6 +123,23 @@ export function hasIncompleteVehicle(vehicles: ContractVehicleDraft[]): boolean 
     );
 }
 
+export function contractDateError(values: ContractFormValues): string | null {
+    if (values.startDate && values.endDate && values.endDate < values.startDate) {
+        return 'La fecha de terminación no puede ser anterior a la de inicio.';
+    }
+    return null;
+}
+
+export function contractDurationError(values: ContractFormValues): string | null {
+    if (values.durationMonths !== null && values.durationMonths > MAX_CONTRACT_MONTHS) {
+        return `La duración no puede superar ${MAX_CONTRACT_MONTHS} meses.`;
+    }
+    if (values.durationMonths !== null && values.durationMonths < 1) {
+        return 'La duración debe ser de al menos 1 mes.';
+    }
+    return null;
+}
+
 export function toQuoteContract(values: ContractFormValues): QuoteContract | null {
     const legalRepresentative = values.legalRepresentative.trim();
     const legalRepresentativeDocument = values.legalRepresentativeDocument.trim();
@@ -122,6 +150,7 @@ export function toQuoteContract(values: ContractFormValues): QuoteContract | nul
         !legalRepresentativeDocumentPlace ||
         !values.durationMonths ||
         values.durationMonths < 1 ||
+        values.durationMonths > MAX_CONTRACT_MONTHS ||
         !values.startDate ||
         !values.endDate ||
         values.endDate < values.startDate ||
