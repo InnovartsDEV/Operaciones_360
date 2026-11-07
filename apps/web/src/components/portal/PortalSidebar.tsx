@@ -5,6 +5,7 @@ import {
     ChevronDown,
     ClipboardList,
     Truck,
+    Factory,
     Container,
     FileBadge2,
     Inbox,
@@ -49,6 +50,7 @@ export function PortalSidebar() {
         !pathname.startsWith('/portal/informes') &&
         !pathname.startsWith('/portal/servicios') &&
         !pathname.startsWith('/portal/flota') &&
+        !pathname.startsWith('/portal/generadores') &&
         !pathname.startsWith('/portal/pesajes');
 
     return (
@@ -94,7 +96,18 @@ export function PortalSidebar() {
                                                 <SidebarMenuSubButton asChild isActive={pathname.startsWith('/portal/flota')}>
                                                     <Link to="/portal/flota">
                                                         <Truck />
-                                                        <span>Mis flotas</span>
+                                                        <span>Mi flota</span>
+                                                    </Link>
+                                                </SidebarMenuSubButton>
+                                            </SidebarMenuSubItem>
+                                            <SidebarMenuSubItem>
+                                                <SidebarMenuSubButton
+                                                    asChild
+                                                    isActive={pathname.startsWith('/portal/generadores')}
+                                                >
+                                                    <Link to="/portal/generadores">
+                                                        <Factory />
+                                                        <span>Mis generadores</span>
                                                     </Link>
                                                 </SidebarMenuSubButton>
                                             </SidebarMenuSubItem>

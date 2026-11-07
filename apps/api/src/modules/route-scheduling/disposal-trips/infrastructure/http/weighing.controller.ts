@@ -16,6 +16,7 @@ import {
 } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
+import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { DisposalTripExportService } from '../../application/disposal-trip-export.service';
@@ -30,6 +31,7 @@ import { DisposalTripTicketQueryDto } from './dto/disposal-trip-ticket-query.dto
 import { RegisterEntryDto } from './dto/register-entry.dto';
 import { RegisterClientArrivalDto } from './dto/register-client-arrival.dto';
 import { RegisterExitDto } from './dto/register-exit.dto';
+import { CreateWeighingGeneratorDto } from './dto/create-weighing-generator.dto';
 import { ClientWasteTypesQueryDto } from '../../../scheduled-services/infrastructure/http/dto/client-waste-types-query.dto';
 
 @RequireActiveOrg()
@@ -86,6 +88,41 @@ export class WeighingController {
     return this.plateLookupService.lookup(
       session.session.activeOrganizationId!,
       query.plate,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['read'] } })
+  @Get('clients/:clientId/generators')
+  clientGenerators(
+    @Session() session: UserSession,
+    @Param('clientId') clientId: string,
+  ) {
+    return this.disposalTripsService.listClientGenerators(
+      session.session.activeOrganizationId!,
+      clientId,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['read'] } })
+  @Get('clients/:clientId/generators/document-types')
+  generatorDocumentTypes(@Session() session: UserSession) {
+    return this.disposalTripsService.generatorDocumentTypes(
+      session.session.activeOrganizationId!,
+    );
+  }
+
+  @Audited('ClientGenerator')
+  @MemberHasPermission({ permissions: { weighing: ['registerEntry'] } })
+  @Post('clients/:clientId/generators')
+  addClientGenerator(
+    @Session() session: UserSession,
+    @Param('clientId') clientId: string,
+    @Body() dto: CreateWeighingGeneratorDto,
+  ) {
+    return this.disposalTripsService.addClientGenerator(
+      session.session.activeOrganizationId!,
+      clientId,
+      dto,
     );
   }
 

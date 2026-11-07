@@ -3,6 +3,7 @@ import type { WasteRequestStatus } from '../entities/waste-request';
 import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 import { getCitiesByDepartment } from '../const/colombia-divipola';
 import { clientDeliveryPlanSchema, wasteRequestDeliverySchema } from './client-fleet';
+import { generatorIdsSchema } from './generator';
 
 export const wasteRequestChannelSchema = z.enum(['PORTAL', 'INTERNAL']);
 export type WasteRequestChannelInput = z.infer<typeof wasteRequestChannelSchema>;
@@ -389,8 +390,7 @@ const wasteRequestFieldsSchema = z.object({
     paymentTerms: wasteRequestPaymentTermsSchema.default('CONTADO'),
     creditStudyAuthorized: z.boolean().default(false),
     contractType: wasteRequestContractTypeSchema.nullable().optional(),
-    isWasteGenerator: z.boolean().default(false),
-    wasteGeneratorName: z.string().max(200).nullable().optional(),
+    generatorIds: generatorIdsSchema.default([]),
     delivery: wasteRequestDeliverySchema.nullish(),
 });
 
@@ -468,13 +468,6 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                 code: z.ZodIssueCode.custom,
                 path: ['contractType'],
                 message: 'Selecciona el tipo de recurso (público, privado o ambos).',
-            });
-        }
-        if (data.isWasteGenerator && !data.wasteGeneratorName?.trim()) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['wasteGeneratorName'],
-                message: 'Ingresa el nombre del generador de residuos.',
             });
         }
     });

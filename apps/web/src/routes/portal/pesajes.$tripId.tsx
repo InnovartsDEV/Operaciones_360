@@ -180,7 +180,14 @@ function WeighingServiceCard({
         <>
             <Section title={title}>
                 <Row label="Residuo" value={service.wasteTypeName ?? EMPTY} />
-                <Row label="Generador" value={service.generatorName} />
+                <Row
+                    label="Generador"
+                    value={
+                        service.generatorDocument
+                            ? `${service.generatorName} (${service.generatorDocument})`
+                            : service.generatorName
+                    }
+                />
                 <Row label="Origen" value={service.originName ?? EMPTY} />
                 <Row label="Tratamiento" value={service.treatmentName ?? EMPTY} />
                 <Row label="Destino" value={service.disposalSiteName ?? EMPTY} />

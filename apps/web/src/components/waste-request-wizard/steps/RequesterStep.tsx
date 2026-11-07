@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { isRutRequired } from '@repo/shared';
 import type { WasteRequestPrecheckResult } from '@repo/shared';
 import { AlertTriangle, Info, Loader2, ShieldCheck } from 'lucide-react';
@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '../../ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import type { StepProps } from '../types';
 import { WizardSection } from '../WizardSection';
+import { GeneratorMultiSelect } from '../../generators/GeneratorMultiSelect';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-muted-foreground">{children}</p>;
@@ -22,12 +23,15 @@ export const RequesterStep = memo(function RequesterStep({
     isChecking,
     precheckError,
     hideNotices = false,
+    generatorsPath,
 }: StepProps & {
     precheck: WasteRequestPrecheckResult | null;
     isChecking: boolean;
     precheckError: string | null;
     hideNotices?: boolean;
+    generatorsPath?: string | null;
 }) {
+    const [showGenerators, setShowGenerators] = useState(form.generatorIds.length > 0);
     const docType = catalogs.documentType.find((p) => p.id === form.requesterDocumentTypeId);
     const showRut = isRutRequired(docType?.code);
 
@@ -339,47 +343,27 @@ export const RequesterStep = memo(function RequesterStep({
                     >
                         <Checkbox
                             id="wrw-waste-generator"
-                            checked={form.isWasteGenerator}
-                            onCheckedChange={(checked) =>
-                                setForm({
-                                    ...form,
-                                    isWasteGenerator: checked === true,
-                                    wasteGeneratorName:
-                                        checked === true ? form.wasteGeneratorName : null,
-                                })
-                            }
+                            checked={showGenerators}
+                            onCheckedChange={(checked) => {
+                                setShowGenerators(checked === true);
+                                if (checked !== true) setForm((prev) => ({ ...prev, generatorIds: [] }));
+                            }}
                         />
                         <div className="flex flex-col gap-0.5">
-                            <span className="text-sm font-medium text-foreground">
-                                Generador de residuos
-                            </span>
+                            <span className="text-sm font-medium text-foreground">Generadores de residuos</span>
                             <span className="text-xs text-muted-foreground">
-                                Marca si el solicitante es generador directo de residuos.
+                                Marca si los residuos vienen de uno o varios generadores. Si no la marcas, el
+                                generador es el mismo solicitante.
                             </span>
                         </div>
                     </label>
-                    {form.isWasteGenerator && (
-                        <div className="grid flex-1 content-start gap-2 p-3">
-                            <Label htmlFor="wrw-waste-generator-name">
-                                Nombre del generador de residuos
-                            </Label>
-                            <Input
-                                id="wrw-waste-generator-name"
-                                required
-                                placeholder="Nombre o razón social del generador"
-                                value={form.wasteGeneratorName ?? ''}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        wasteGeneratorName: e.target.value || null,
-                                    })
-                                }
-                                className='lg:max-w-sm'
+                    {showGenerators && (
+                        <div className="border-t border-border p-3">
+                            <GeneratorMultiSelect
+                                basePath={generatorsPath ?? null}
+                                value={form.generatorIds}
+                                onChange={(generatorIds) => setForm((prev) => ({ ...prev, generatorIds }))}
                             />
-                            <FieldHint>
-                                Si el generador de residuos es el mismo solicitante, ingrese nuevamente el
-                                nombre de su empresa.
-                            </FieldHint>
                         </div>
                     )}
                 </div>

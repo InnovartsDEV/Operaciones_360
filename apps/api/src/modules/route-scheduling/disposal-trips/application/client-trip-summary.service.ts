@@ -170,6 +170,7 @@ export class ClientTripSummaryService {
             ? (sites[entry.disposalSiteId]?.name ?? null)
             : null,
           generatorName: entry.generatorName,
+          generatorDocument: entry.generatorDocument,
           manifestNumber: entry.manifestNumber,
           collectionEvidence:
             collection && collection.photos.length > 0 ? collection : null,

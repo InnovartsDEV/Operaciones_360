@@ -3,6 +3,7 @@ import type { TreatmentWithDisposalSite } from './treatment';
 import type { ScheduledServiceStatus } from './fixed-route';
 import type { DeliveryProposal } from './delivery-proposal';
 import type { DisposalTripStatus } from './disposal-trip';
+import type { GeneratorRef } from './generator';
 
 export type WasteRequestChannel = 'PORTAL' | 'INTERNAL';
 
@@ -130,8 +131,7 @@ export type WasteRequest = {
     isPublicUtility: boolean;
     nuapCode: string | null;
     contractType: WasteRequestContractType | null;
-    isWasteGenerator: boolean;
-    wasteGeneratorName: string | null;
+    generators: GeneratorRef[];
     requiresTransport: boolean;
     vehicleTypeId: string | null;
     axleConfigurationId: string | null;

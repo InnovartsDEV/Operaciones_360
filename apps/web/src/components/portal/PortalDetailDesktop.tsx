@@ -1,3 +1,4 @@
+import { formatGeneratorList } from '@/components/generators/generators-api';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { quoteTotalWithVat } from '@repo/shared';
@@ -366,6 +367,7 @@ export function PortalDetailDesktop({
                                             : '—'
                                     }
                                 />
+                                <Row label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
                             </div>
                         )}
                     </section>

@@ -43,6 +43,8 @@ function PortalShell() {
         ? 'Servicios'
         : pathname.startsWith('/portal/flota')
         ? 'Mi flota'
+        : pathname.startsWith('/portal/generadores')
+        ? 'Mis generadores'
         : pathname.startsWith('/portal/certificados')
         ? 'Certificados'
         : pathname.startsWith('/portal/informes')

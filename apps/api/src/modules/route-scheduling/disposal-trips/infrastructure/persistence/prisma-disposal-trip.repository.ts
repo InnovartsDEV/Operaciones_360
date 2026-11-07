@@ -743,6 +743,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             tripId: input.tripId,
             scheduledServiceId: entry.scheduledServiceId,
             clientId: entry.clientId,
+            generatorId: entry.generatorId,
             generatorName: entry.generatorName,
             generatorDocument: entry.generatorDocument,
             wasteTypeId: entry.wasteTypeId,

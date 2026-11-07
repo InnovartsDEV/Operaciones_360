@@ -179,6 +179,7 @@ export type WeighingTripService = {
     clientId: string | null;
     clientName: string | null;
     clientDocumentNumber: string | null;
+    requestGeneratorIds: string[];
     manifestNumber: string | null;
     discharges: WeighingServiceDischarge[];
     allowedWasteTypes: WeighingWasteTypeOption[] | null;

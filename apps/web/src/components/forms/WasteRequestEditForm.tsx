@@ -109,8 +109,7 @@ function mapWasteRequestToForm(wr: WasteRequest): WasteRequestWizardForm {
     isPublicUtility: wr.isPublicUtility,
     nuapCode: wr.nuapCode,
     contractType: wr.contractType,
-    isWasteGenerator: wr.isWasteGenerator,
-    wasteGeneratorName: wr.wasteGeneratorName,
+    generatorIds: wr.generators.map((generator) => generator.id),
     items: wr.items.map((i) => ({
       wasteTypeId: i.wasteTypeId,
       approximateQuantity: i.approximateQuantity,
@@ -376,6 +375,7 @@ export function WasteRequestEditForm({
             precheck={null}
             isChecking={false}
             precheckError={null}
+            generatorsPath={`/api/clients/${wasteRequest.clientId}/generators`}
           />
         )}
         {stepId === "documents" && (

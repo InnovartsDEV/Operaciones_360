@@ -30,6 +30,7 @@ function service(
     clientId: 'client-1',
     clientName: 'Acme SAS',
     clientDocumentNumber: '900123456',
+    requestGeneratorIds: [],
     manifestNumber: null,
     discharges: [],
     allowedWasteTypes: null,
@@ -165,8 +166,7 @@ describe('buildWeighingEntryDrafts', () => {
         scheduledServiceId: SERVICE_ID,
         wasteTypeId: 'waste-a',
         wasteTypeLocked: true,
-        generatorName: 'Acme SAS',
-        generatorDocument: '900123456',
+        generatorId: '',
         originId: '',
         treatmentId: 'treat-1',
         manifestNumber: '',
@@ -177,8 +177,7 @@ describe('buildWeighingEntryDrafts', () => {
         scheduledServiceId: SERVICE_ID,
         wasteTypeId: 'waste-b',
         wasteTypeLocked: true,
-        generatorName: 'Acme SAS',
-        generatorDocument: '900123456',
+        generatorId: '',
         originId: '',
         treatmentId: '',
         manifestNumber: '',
@@ -217,8 +216,7 @@ describe('buildWeighingEntryDrafts', () => {
         scheduledServiceId: OTHER_SERVICE_ID,
         wasteTypeId: '',
         wasteTypeLocked: false,
-        generatorName: '',
-        generatorDocument: '',
+        generatorId: '',
         originId: '',
         treatmentId: '',
         manifestNumber: '',
@@ -235,8 +233,7 @@ describe('missingEntryDraftField', () => {
     scheduledServiceId: SERVICE_ID,
     wasteTypeId: 'waste-a',
     wasteTypeLocked: true,
-    generatorName: 'Acme SAS',
-    generatorDocument: '',
+    generatorId: 'gen-1',
     originId: 'origin-1',
     treatmentId: 'treat-1',
     manifestNumber: '',
@@ -264,8 +261,8 @@ describe('missingEntryDraftField', () => {
 
   it('reports the first missing field in form order', () => {
     expect(missingEntryDraftField(complete)).toBeNull();
-    expect(missingEntryDraftField({ ...complete, generatorName: '  ' })).toBe(
-      'generatorName',
+    expect(missingEntryDraftField({ ...complete, generatorId: '' })).toBe(
+      'generatorId',
     );
     expect(missingEntryDraftField({ ...complete, originId: '' })).toBe(
       'originId',
@@ -284,8 +281,7 @@ describe('missingEntryDraftField', () => {
         {
           scheduledServiceId: complete.scheduledServiceId,
           wasteTypeId: complete.wasteTypeId,
-          generatorName: complete.generatorName,
-          generatorDocument: null,
+          generatorId: complete.generatorId,
           originId: complete.originId,
           treatmentId: complete.treatmentId,
         },

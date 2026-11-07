@@ -60,6 +60,7 @@ import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PortalIdRouteImport } from './routes/portal/$id'
 import { Route as PortalCertificadosRouteImport } from './routes/portal/certificados'
 import { Route as PortalFlotaRouteImport } from './routes/portal/flota'
+import { Route as PortalGeneradoresRouteImport } from './routes/portal/generadores'
 import { Route as PortalInformesRouteImport } from './routes/portal/informes'
 import { Route as PortalRegistroRouteImport } from './routes/portal_.registro'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
@@ -334,6 +335,11 @@ const PortalFlotaRoute = PortalFlotaRouteImport.update({
   path: '/flota',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalGeneradoresRoute = PortalGeneradoresRouteImport.update({
+  id: '/generadores',
+  path: '/generadores',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalInformesRoute = PortalInformesRouteImport.update({
   id: '/informes',
   path: '/informes',
@@ -478,6 +484,7 @@ export interface FileRoutesByFullPath {
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/flota': typeof PortalFlotaRoute
+  '/portal/generadores': typeof PortalGeneradoresRoute
   '/portal/informes': typeof PortalInformesRoute
   '/portal/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -547,6 +554,7 @@ export interface FileRoutesByTo {
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/flota': typeof PortalFlotaRoute
+  '/portal/generadores': typeof PortalGeneradoresRoute
   '/portal/informes': typeof PortalInformesRoute
   '/portal/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -619,6 +627,7 @@ export interface FileRoutesById {
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/flota': typeof PortalFlotaRoute
+  '/portal/generadores': typeof PortalGeneradoresRoute
   '/portal/informes': typeof PortalInformesRoute
   '/portal_/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
@@ -692,6 +701,7 @@ export interface FileRouteTypes {
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/flota'
+    | '/portal/generadores'
     | '/portal/informes'
     | '/portal/registro'
     | '/settings/security'
@@ -761,6 +771,7 @@ export interface FileRouteTypes {
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/flota'
+    | '/portal/generadores'
     | '/portal/informes'
     | '/portal/registro'
     | '/settings/security'
@@ -832,6 +843,7 @@ export interface FileRouteTypes {
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/flota'
+    | '/portal/generadores'
     | '/portal/informes'
     | '/portal_/registro'
     | '/settings/security'
@@ -1266,6 +1278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalFlotaRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/generadores': {
+      id: '/portal/generadores'
+      path: '/generadores'
+      fullPath: '/portal/generadores'
+      preLoaderRoute: typeof PortalGeneradoresRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/informes': {
       id: '/portal/informes'
       path: '/informes'
@@ -1429,6 +1448,7 @@ interface PortalRouteChildren {
   PortalIdRoute: typeof PortalIdRoute
   PortalCertificadosRoute: typeof PortalCertificadosRoute
   PortalFlotaRoute: typeof PortalFlotaRoute
+  PortalGeneradoresRoute: typeof PortalGeneradoresRoute
   PortalInformesRoute: typeof PortalInformesRoute
   PortalIndexRoute: typeof PortalIndexRoute
   PortalPesajesTripIdRoute: typeof PortalPesajesTripIdRoute
@@ -1441,6 +1461,7 @@ const PortalRouteChildren: PortalRouteChildren = {
   PortalIdRoute: PortalIdRoute,
   PortalCertificadosRoute: PortalCertificadosRoute,
   PortalFlotaRoute: PortalFlotaRoute,
+  PortalGeneradoresRoute: PortalGeneradoresRoute,
   PortalInformesRoute: PortalInformesRoute,
   PortalIndexRoute: PortalIndexRoute,
   PortalPesajesTripIdRoute: PortalPesajesTripIdRoute,

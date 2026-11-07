@@ -30,6 +30,8 @@ import { MailModule } from '../../mail/mail.module';
 import { DeliveryProposalsCoreModule } from '../delivery-proposals/delivery-proposals-core.module';
 import { ClientPortalServicesController } from './infrastructure/http/client-portal-services.controller';
 import { ClientPortalServicesService } from './application/client-portal-services.service';
+import { ClientPortalGeneratorsController } from './infrastructure/http/client-portal-generators.controller';
+import { ClientPortalGeneratorsService } from './application/client-portal-generators.service';
 
 @Module({
   imports: [
@@ -61,6 +63,7 @@ import { ClientPortalServicesService } from './application/client-portal-service
     ClientPortalServicesController,
     ClientPortalFleetController,
     ClientPortalDeliveriesController,
+    ClientPortalGeneratorsController,
   ],
   providers: [
     ClientPortalService,
@@ -71,6 +74,7 @@ import { ClientPortalServicesService } from './application/client-portal-service
     ClientPortalServicesService,
     ClientPortalFleetService,
     ClientPortalDeliveriesService,
+    ClientPortalGeneratorsService,
   ],
 })
 export class ClientPortalModule {}

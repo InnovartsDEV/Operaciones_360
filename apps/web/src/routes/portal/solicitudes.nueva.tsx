@@ -133,6 +133,7 @@ function PortalWizard({ organizationId }: { organizationId: string }) {
                 apiClient.get<WasteTypeCatalog>(
                     `${base}/catalogs/by-waste-type?wasteTypeId=${encodeURIComponent(wasteTypeId)}`,
                 ),
+            generatorsPath: `${base}/generators`,
             onCreateDraft: () => apiClient.post<WasteRequestDraftCreated>(`${base}/drafts`, {}),
             onUploadDraftDocument: (draftId, documentKind, file) => {
                 const formData = new FormData();

@@ -23,6 +23,8 @@ import {
   type DeclaredKgSource,
   type WeighingDeclaredKgSuggestion,
   type ClientArrivalResult,
+  type CreateGenerator,
+  type GeneratorRef,
   type CodeNameRef,
   type RegisterClientArrival,
   normalizePlate,
@@ -96,6 +98,7 @@ import {
   suggestDeclaredKg,
   type DeclaredKgInput,
 } from '../domain/net-weight-allocation';
+import { ClientGeneratorsService } from '../../fleets/client-generators/application/client-generators.service';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -235,6 +238,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     private readonly serviceCompletion?: ServiceCompletionPort,
     @Optional()
     private readonly vehicles?: VehiclesService,
+    @Optional()
+    private readonly clientGenerators?: ClientGeneratorsService,
   ) {}
 
   async findClientWasteTypeOptions(
@@ -1097,7 +1102,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     ]);
     const originIds = new Set(origins.map((origin) => origin.id));
 
-    return inputs.map((entry) => {
+    const resolved = inputs.map((entry) => {
       const service = serviceById.get(entry.scheduledServiceId)!;
       const allowed: CatalogTreatment[] = treatments[entry.wasteTypeId] ?? [];
       const treatment = allowed.find((item) => item.id === entry.treatmentId);
@@ -1138,8 +1143,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       return {
         scheduledServiceId: service.id,
         clientId: service.clientId ?? requestedClientId,
-        generatorName: entry.generatorName.trim(),
-        generatorDocument: entry.generatorDocument?.trim() || null,
+        generatorId: entry.generatorId,
+        generatorName: '',
+        generatorDocument: null,
         wasteTypeId: entry.wasteTypeId,
         originId: entry.originId,
         treatmentId: entry.treatmentId,
@@ -1150,6 +1156,62 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           null,
       };
     });
+    return this.withGenerators(organizationId, resolved, serviceById);
+  }
+
+  private async withGenerators(
+    organizationId: string,
+    entries: ResolvedEntry[],
+    serviceById: Map<string, ScheduledService>,
+  ): Promise<ResolvedEntry[]> {
+    if (!this.clientGenerators) return entries;
+    const idsByClient = new Map<string, string[]>();
+    for (const entry of entries) {
+      if (!entry.clientId) {
+        throw new BadRequestException(
+          `Selecciona el cliente del servicio ${serviceReference(serviceById.get(entry.scheduledServiceId)!)} para elegir el generador.`,
+        );
+      }
+      const ids = idsByClient.get(entry.clientId) ?? [];
+      ids.push(entry.generatorId!);
+      idsByClient.set(entry.clientId, ids);
+    }
+    const refs = new Map<string, Map<string, GeneratorRef>>();
+    for (const [clientId, ids] of idsByClient) {
+      refs.set(
+        clientId,
+        await this.clientGenerators.assertAllowed(organizationId, clientId, ids),
+      );
+    }
+    return entries.map((entry) => {
+      const ref = refs.get(entry.clientId!)!.get(entry.generatorId!)!;
+      return {
+        ...entry,
+        generatorName: ref.name,
+        generatorDocument: ref.documentNumber,
+      };
+    });
+  }
+
+  async listClientGenerators(organizationId: string, clientId: string) {
+    if (!this.clientGenerators) return [];
+    return this.clientGenerators.list(organizationId, clientId);
+  }
+
+  async generatorDocumentTypes(organizationId: string) {
+    if (!this.clientGenerators) return [];
+    return this.clientGenerators.documentTypes(organizationId);
+  }
+
+  async addClientGenerator(
+    organizationId: string,
+    clientId: string,
+    dto: CreateGenerator,
+  ) {
+    if (!this.clientGenerators) {
+      throw new BadRequestException('Generadores no disponibles.');
+    }
+    return this.clientGenerators.add(organizationId, clientId, dto);
   }
 
   private async declaredKgInputs(
@@ -1335,6 +1397,13 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       ),
       this.declaredWeightOf(organizationId, services),
     ]);
+    const requestGenerators = this.clientGenerators
+      ? await this.clientGenerators.requestGeneratorIds(
+          services.flatMap((service) =>
+            service.externalRequestId ? [service.externalRequestId] : [],
+          ),
+        )
+      : new Map<string, string[]>();
     const declaredInputFor = await this.declaredKgInputs(
       organizationId,
       services,
@@ -1378,6 +1447,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         clientId: service.clientId,
         clientName: client?.name ?? null,
         clientDocumentNumber: client?.documentNumber ?? null,
+        requestGeneratorIds: service.externalRequestId
+          ? (requestGenerators.get(service.externalRequestId) ?? [])
+          : [],
         manifestNumber: service.result?.manifestNumber ?? null,
         discharges: (service.result?.discharges ?? []).map((discharge) => ({
           wasteTypeId: discharge.wasteTypeId,

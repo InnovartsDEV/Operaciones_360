@@ -47,6 +47,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
+import { GeneratorSelect } from '../generators/GeneratorSelect';
 import { treatmentsQueryKey } from './TreatmentForm';
 import { cn } from '../../lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -63,7 +64,7 @@ type ClientsResponse = { items: Client[]; total: number };
 
 const DRAFT_FIELD_MESSAGE: Record<NonNullable<ReturnType<typeof missingEntryDraftField>>, string> = {
     wasteTypeId: 'Selecciona el residuo.',
-    generatorName: 'Ingresa el generador.',
+    generatorId: 'Selecciona el generador.',
     originId: 'Selecciona el origen.',
     treatmentId: 'Selecciona el tratamiento.',
     manifestNumber: `${HAZARDOUS_MANIFEST_MESSAGE}.`,
@@ -219,16 +220,9 @@ export function WeighingEntryForm({
 
     function chooseClient(serviceId: string, client: ClientChoice | null) {
         setClientByService((prev) => ({ ...prev, [serviceId]: client }));
-        if (!client) return;
         setDrafts((prev) =>
             prev.map((draft) =>
-                draft.scheduledServiceId === serviceId && !draft.generatorName.trim()
-                    ? {
-                          ...draft,
-                          generatorName: client.name,
-                          generatorDocument: draft.generatorDocument || client.documentNumber || '',
-                      }
-                    : draft,
+                draft.scheduledServiceId === serviceId ? { ...draft, generatorId: '' } : draft,
             ),
         );
     }
@@ -291,8 +285,7 @@ export function WeighingEntryForm({
                     scheduledServiceId: draft.scheduledServiceId,
                     wasteTypeId: draft.wasteTypeId,
                     clientId: service?.clientId ? undefined : (clientByService[draft.scheduledServiceId]?.id ?? null),
-                    generatorName: draft.generatorName.trim(),
-                    generatorDocument: draft.generatorDocument.trim() || null,
+                    generatorId: draft.generatorId,
                     originId: draft.originId,
                     treatmentId: draft.treatmentId,
                     manifestNumber: draft.manifestNumber.trim() || null,
@@ -685,7 +678,12 @@ function EntryDraftFields({
           : draft.wasteTypeLocked && !allowedWasteTypes.some((option) => option.id === draft.wasteTypeId)
             ? wasteTypeNotAllowedMessage(discharge?.wasteTypeName ?? 'declarado', clientName)
             : null;
-    const generatorError = submitted && !draft.generatorName.trim() ? DRAFT_FIELD_MESSAGE.generatorName : null;
+    const generatorError = submitted && !draft.generatorId ? DRAFT_FIELD_MESSAGE.generatorId : null;
+    const generatorClientId = service.clientId ?? chosenClient?.id ?? null;
+    const generatorsPath = generatorClientId
+        ? `/api/weighing/clients/${encodeURIComponent(generatorClientId)}/generators`
+        : null;
+    const onGeneratorChange = (generatorId: string) => onChange({ generatorId });
     const originError = submitted && !draft.originId ? DRAFT_FIELD_MESSAGE.originId : null;
     const manifestError =
         submitted && draft.hazardous && !draft.manifestNumber.trim() ? DRAFT_FIELD_MESSAGE.manifestNumber : null;
@@ -720,26 +718,18 @@ function EntryDraftFields({
                 </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-                <div className="grid gap-2">
+                <div className="grid gap-2 sm:col-span-2">
                     <Label htmlFor={`${idPrefix}-generator`}>Generador</Label>
-                    <Input
+                    <GeneratorSelect
                         id={`${idPrefix}-generator`}
-                        maxLength={200}
-                        value={draft.generatorName}
-                        onChange={(e) => onChange({ generatorName: e.target.value })}
-                        aria-invalid={!!generatorError}
-                        aria-describedby={generatorError ? `${idPrefix}-generator-error` : undefined}
+                        basePath={generatorsPath}
+                        value={draft.generatorId}
+                        onChange={onGeneratorChange}
+                        preferredIds={service.requestGeneratorIds}
+                        invalid={!!generatorError}
+                        describedBy={generatorError ? `${idPrefix}-generator-error` : undefined}
                     />
                     <FieldError id={`${idPrefix}-generator-error`} message={generatorError} />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor={`${idPrefix}-generator-document`}>Documento del generador (opcional)</Label>
-                    <Input
-                        id={`${idPrefix}-generator-document`}
-                        maxLength={50}
-                        value={draft.generatorDocument}
-                        onChange={(e) => onChange({ generatorDocument: e.target.value })}
-                    />
                 </div>
                 <div className="grid gap-2 sm:col-span-2">
                     <Label htmlFor={`${idPrefix}-manifest`}>

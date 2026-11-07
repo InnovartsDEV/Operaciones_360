@@ -342,6 +342,7 @@ export function WasteRequestWizard({
                         isChecking={precheck.isChecking}
                         precheckError={precheck.error}
                         hideNotices={hidePrecheckNotices}
+                        generatorsPath={transport.generatorsPath}
                     />
                 )}
                 {stepId === 'documents' && (

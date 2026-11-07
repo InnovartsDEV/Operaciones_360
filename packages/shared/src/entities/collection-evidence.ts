@@ -64,6 +64,7 @@ export type ClientPortalWeighingService = {
     treatmentName: string | null;
     disposalSiteName: string | null;
     generatorName: string;
+    generatorDocument: string | null;
     manifestNumber: string | null;
     wasteRequest: ClientPortalWeighingRequest | null;
     collectionEvidence: CollectionEvidence | null;

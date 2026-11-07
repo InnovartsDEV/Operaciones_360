@@ -136,6 +136,7 @@ const entryInput = {
     {
       scheduledServiceId: 'ss-1',
       clientId: 'client-1',
+      generatorId: 'gen-1',
       generatorName: 'Generador',
       generatorDocument: null,
       wasteTypeId: 'wt-1',
@@ -149,6 +150,7 @@ const entryInput = {
     {
       scheduledServiceId: 'ss-2',
       clientId: null,
+      generatorId: null,
       generatorName: 'Otro generador',
       generatorDocument: null,
       wasteTypeId: 'wt-2',

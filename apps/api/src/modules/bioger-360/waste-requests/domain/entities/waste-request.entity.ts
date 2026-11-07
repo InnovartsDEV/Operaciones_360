@@ -1,3 +1,4 @@
+import type { GeneratorRef } from '@repo/shared';
 import type {
   WasteRequestChannel,
   WasteRequestPaymentTerms,
@@ -73,8 +74,7 @@ export interface WasteRequest {
   isPublicUtility: boolean;
   nuapCode: string | null;
   contractType: string | null;
-  isWasteGenerator: boolean;
-  wasteGeneratorName: string | null;
+  generators: GeneratorRef[];
   requiresTransport: boolean;
   vehicleTypeId: string | null;
   axleConfigurationId: string | null;

@@ -103,6 +103,7 @@ function ClientWizard({
                         wasteTypeId,
                     )}&clientId=${encodeURIComponent(client.id)}`,
                 ),
+            generatorsPath: `/api/clients/${client.id}/generators`,
             onCreateDraft: () =>
                 apiClient.post<WasteRequestDraftCreated>('/api/waste-requests/drafts', {
                     clientId: client.id,

@@ -61,6 +61,7 @@ export interface TakeOpenTripInput {
 export interface DisposalTripEntryToCreate {
   scheduledServiceId: string;
   clientId: string | null;
+  generatorId: string | null;
   generatorName: string;
   generatorDocument: string | null;
   wasteTypeId: string;

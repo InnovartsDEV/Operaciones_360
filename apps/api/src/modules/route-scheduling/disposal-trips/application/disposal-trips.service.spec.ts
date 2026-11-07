@@ -127,8 +127,7 @@ function entry(
   return {
     scheduledServiceId,
     wasteTypeId,
-    generatorName: 'Generador S.A.S.',
-    generatorDocument: '900123',
+    generatorId: 'gen-1',
     originId: 'origin-1',
     treatmentId: wasteTypeId === WASTE_B ? 'treat-b' : 'treat-a',
     ...overrides,
@@ -544,8 +543,9 @@ describe('DisposalTripsService', () => {
       expect(call.entries[0]).toEqual({
         scheduledServiceId: 'ss-1',
         clientId: 'client-1',
-        generatorName: 'Generador S.A.S.',
-        generatorDocument: '900123',
+        generatorId: 'gen-1',
+        generatorName: '',
+        generatorDocument: null,
         wasteTypeId: WASTE_A,
         originId: 'origin-1',
         treatmentId: 'treat-a',
@@ -672,7 +672,7 @@ describe('DisposalTripsService', () => {
           'user-1',
         ),
       ).rejects.toThrow(
-        /Digita los kg declarados de: .+ de Generador S\.A\.S\./,
+        /Digita los kg declarados de: .+ no se puede convertir a kg/,
       );
       expect(repository.registerEntry).not.toHaveBeenCalled();
 

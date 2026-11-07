@@ -3,7 +3,8 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck } from 'lucide-react';
+import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck, Factory } from 'lucide-react';
+import { GeneratorsPanel } from '../components/generators/GeneratorsPanel';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -24,7 +25,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Sheet, SheetContent } from '../components/ui/sheet';
-import { Dialog, DialogContent } from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -199,6 +200,7 @@ function ClientsPage() {
     const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
     const [tariffsTarget, setTariffsTarget] = useState<Client | null>(null);
     const [fleetTarget, setFleetTarget] = useState<Client | null>(null);
+    const [generatorsTarget, setGeneratorsTarget] = useState<Client | null>(null);
     const [accountStatementTarget, setAccountStatementTarget] = useState<Client | null>(null);
     const [inviteTarget, setInviteTarget] = useState<Client | null>(null);
 
@@ -412,6 +414,11 @@ function ClientsPage() {
                                 icon: Truck,
                                 onSelect: () => setFleetTarget(row.original),
                             },
+                            {
+                                label: 'Generadores',
+                                icon: Factory,
+                                onSelect: () => setGeneratorsTarget(row.original),
+                            },
                             ...(can('client', 'update')
                                 ? [
                                       {
@@ -561,6 +568,30 @@ function ClientsPage() {
             <Dialog open={!!tariffsTarget} onOpenChange={(open) => !open && setTariffsTarget(null)}>
                 <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden overflow-y-hidden p-0 sm:max-w-[90vw]">
                     {tariffsTarget && <ClientTariffsForm client={tariffsTarget} />}
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!generatorsTarget} onOpenChange={(open) => !open && setGeneratorsTarget(null)}>
+                <DialogContent className="flex max-h-[90vh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+                    {generatorsTarget && (
+                        <>
+                            <DialogHeader className="border-b border-border px-6 py-4">
+                                <DialogTitle>Generadores de {generatorsTarget.name}</DialogTitle>
+                                <DialogDescription>
+                                    Empresas o personas que generan los residuos de este cliente. Un generador puede
+                                    estar en varios clientes.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+                                <GeneratorsPanel
+                                    basePath={`/api/clients/${generatorsTarget.id}/generators`}
+                                    canAdd={can('client', 'update')}
+                                    canEdit={can('client', 'update')}
+                                    canRemove={can('client', 'update')}
+                                />
+                            </div>
+                        </>
+                    )}
                 </DialogContent>
             </Dialog>
 

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { formatGeneratorList } from '@/components/generators/generators-api';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef, RowSelectionState, VisibilityState } from '@tanstack/react-table';
@@ -1918,6 +1919,7 @@ function WasteRequestDetail({
                                                 : '—'
                                         }
                                     />
+                                    <DetailRow label="Generadores" value={formatGeneratorList(wasteRequest.generators)} />
                                     {wasteRequest.isPublicUtility && (
                                         <DetailRow label="Código NUAP" value={wasteRequest.nuapCode ?? '—'} />
                                     )}

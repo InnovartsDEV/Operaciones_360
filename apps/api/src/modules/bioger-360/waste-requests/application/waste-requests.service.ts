@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { WasteRequestStatus } from '@prisma/client';
@@ -119,6 +120,7 @@ import {
   type ExclusiveDemandPort,
 } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
 import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
+import { ClientGeneratorsService } from '../../../route-scheduling/fleets/client-generators/application/client-generators.service';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
@@ -207,7 +209,34 @@ export class WasteRequestsService {
     private readonly deliveryProposals: DeliveryProposalStore,
     private readonly progressService: WasteRequestProgressService,
     private readonly clientTariffGeneration: ClientTariffGenerationService,
+    @Optional()
+    private readonly clientGenerators?: ClientGeneratorsService,
   ) {}
+
+  private async resolveGeneratorIds(
+    organizationId: string,
+    clientId: string,
+    ids: readonly string[] | undefined,
+  ): Promise<string[]> {
+    const requested = [...new Set(ids ?? [])];
+    if (!this.clientGenerators) return requested;
+    if (requested.length === 0) {
+      const own = await this.clientGenerators.ensureClientGenerator(
+        organizationId,
+        clientId,
+      );
+      if (!own) {
+        throw new BadRequestException('Selecciona al menos un generador.');
+      }
+      return [own];
+    }
+    await this.clientGenerators.assertAllowed(
+      organizationId,
+      clientId,
+      requested,
+    );
+    return requested;
+  }
 
   private todayIso(): string {
     return bogotaTodayDate().toISOString().slice(0, 10);
@@ -737,6 +766,11 @@ export class WasteRequestsService {
   ) {
     const client = await this.requireActiveClient(organizationId, clientId);
     const dto = this.withClientRequester(input, client);
+    dto.generatorIds = await this.resolveGeneratorIds(
+      organizationId,
+      client.id,
+      dto.generatorIds,
+    );
     const [cartera, catalogs, assignedMemberId] = await Promise.all([
       this.checkClientCartera(organizationId, client),
       this.catalogsService.forOrganization(organizationId),
@@ -784,6 +818,11 @@ export class WasteRequestsService {
       draft.clientId,
     );
     const dto = this.withClientRequester(input, client);
+    dto.generatorIds = await this.resolveGeneratorIds(
+      organizationId,
+      client.id,
+      dto.generatorIds,
+    );
 
     const [cartera, catalogs, assignedMemberId] = await Promise.all([
       this.checkClientCartera(organizationId, client),
@@ -863,6 +902,11 @@ export class WasteRequestsService {
       existing.clientId,
       dto.items,
     );
+    const generatorIds = await this.resolveGeneratorIds(
+      organizationId,
+      existing.clientId,
+      dto.generatorIds,
+    );
 
     const aggregate = await this.resolveAggregate(
       organizationId,
@@ -881,6 +925,7 @@ export class WasteRequestsService {
 
     const updated = await this.wasteRequestRepository.update(id, {
       ...dto,
+      generatorIds,
       delivery,
       items,
       ...aggregate,

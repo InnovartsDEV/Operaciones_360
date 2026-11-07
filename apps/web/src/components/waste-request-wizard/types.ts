@@ -41,4 +41,5 @@ export type WizardTransport = {
         opts: { draftId?: string },
     ) => Promise<WasteRequest>;
     onCatalogByWasteType: (wasteTypeId: string) => Promise<WasteTypeCatalog>;
+    generatorsPath: string | null;
 };

@@ -4,8 +4,7 @@ export type WeighingEntryDraft = {
     scheduledServiceId: string;
     wasteTypeId: string;
     wasteTypeLocked: boolean;
-    generatorName: string;
-    generatorDocument: string;
+    generatorId: string;
     originId: string;
     treatmentId: string;
     manifestNumber: string;
@@ -13,7 +12,7 @@ export type WeighingEntryDraft = {
     declaredKg: string;
 };
 
-export type WeighingEntryDraftField = 'wasteTypeId' | 'generatorName' | 'originId' | 'treatmentId' | 'manifestNumber';
+export type WeighingEntryDraftField = 'wasteTypeId' | 'generatorId' | 'originId' | 'treatmentId' | 'manifestNumber';
 
 export const HAZARDOUS_MANIFEST_MESSAGE = 'Este residuo es peligroso (RESPEL) — el número de manifiesto es obligatorio';
 
@@ -81,8 +80,7 @@ export function buildWeighingEntryDrafts(services: WeighingTripService[]): Weigh
     return services.flatMap((service): WeighingEntryDraft[] => {
         const base = {
             scheduledServiceId: service.id,
-            generatorName: service.clientName ?? '',
-            generatorDocument: service.clientDocumentNumber ?? '',
+            generatorId: service.requestGeneratorIds.length === 1 ? service.requestGeneratorIds[0]! : '',
             originId: '',
             manifestNumber: service.manifestNumber ?? '',
             declaredKg: '',
@@ -108,7 +106,7 @@ export function buildWeighingEntryDrafts(services: WeighingTripService[]): Weigh
 
 export function missingEntryDraftField(draft: WeighingEntryDraft): WeighingEntryDraftField | null {
     if (!draft.wasteTypeId) return 'wasteTypeId';
-    if (!draft.generatorName.trim()) return 'generatorName';
+    if (!draft.generatorId) return 'generatorId';
     if (!draft.originId) return 'originId';
     if (!draft.treatmentId) return 'treatmentId';
     if (draft.hazardous && !draft.manifestNumber.trim()) return 'manifestNumber';

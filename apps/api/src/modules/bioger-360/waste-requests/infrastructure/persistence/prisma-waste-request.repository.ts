@@ -51,7 +51,30 @@ const wasteRequestInclude = {
       wasteType: { select: { id: true, code: true, name: true } },
     },
   },
+  generadores: {
+    select: {
+      generador: {
+        select: {
+          id: true,
+          name: true,
+          documentTypeId: true,
+          documentNumber: true,
+          documentType: { select: { name: true } },
+        },
+      },
+    },
+  },
 } as const;
+
+type PrismaWasteRequestGenerator = {
+  generador: {
+    id: string;
+    name: string;
+    documentTypeId: string;
+    documentNumber: string;
+    documentType: { name: string } | null;
+  };
+};
 
 type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
   wasteType: { id: string; code: string; name: string } | null;
@@ -61,6 +84,7 @@ type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   client?: { siesaVerified: boolean } | null;
   items?: PrismaWasteRequestItemWithTreatment[];
+  generadores?: PrismaWasteRequestGenerator[];
   assignedMember?: {
     id: string;
     user: { id: string; name: string; email: string | null };
@@ -114,9 +138,18 @@ function toWasteRequest(
         ? Math.round(row.tripsCount * ratesSum * 100) / 100
         : null;
   }
-  const { client, ...rest } = row;
+  const { client, generadores, ...rest } = row;
   return {
     ...rest,
+    generators: (generadores ?? [])
+      .map(({ generador }) => ({
+        id: generador.id,
+        name: generador.name,
+        documentTypeId: generador.documentTypeId,
+        documentTypeName: generador.documentType?.name ?? null,
+        documentNumber: generador.documentNumber,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es')),
     services,
     nextService: nextWasteRequestService(services),
     overdue: isWasteRequestOverdue(
@@ -241,8 +274,11 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               isPublicUtility: data.isPublicUtility,
               nuapCode: data.nuapCode,
               contractType: data.contractType,
-              isWasteGenerator: data.isWasteGenerator,
-              wasteGeneratorName: data.wasteGeneratorName,
+              generadores: {
+                create: data.generatorIds.map((generadorId) => ({
+                  generadorId,
+                })),
+              },
               requiresTransport: data.requiresTransport,
               vehicleTypeId: data.vehicleTypeId,
               axleConfigurationId: data.axleConfigurationId,
@@ -436,6 +472,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   async update(id: string, data: WasteRequestToUpdate): Promise<WasteRequest> {
     const row = await this.prisma.$transaction(async (tx) => {
       await tx.wasteRequestItem.deleteMany({ where: { wasteRequestId: id } });
+      await tx.wasteRequestGenerador.deleteMany({
+        where: { wasteRequestId: id },
+      });
       return tx.wasteRequest.update({
         where: { id, deletedAt: null },
         include: wasteRequestInclude,
@@ -454,8 +493,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           isPublicUtility: data.isPublicUtility,
           nuapCode: data.nuapCode,
           contractType: data.contractType,
-          isWasteGenerator: data.isWasteGenerator,
-          wasteGeneratorName: data.wasteGeneratorName,
+          generadores: {
+            create: data.generatorIds.map((generadorId) => ({ generadorId })),
+          },
           requiresTransport: data.requiresTransport,
           vehicleTypeId: data.vehicleTypeId,
           axleConfigurationId: data.axleConfigurationId,

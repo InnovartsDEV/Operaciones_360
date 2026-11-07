@@ -268,6 +268,8 @@ model Parameter {
 
   attributes Json @default("{}")
 
+  generadores Generador[] @relation("GeneradorDocumentType")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -494,6 +496,7 @@ model Client {
   deliveryProposals    WasteRequestDeliveryProposal[]
   tarifaGeneraciones   ClienteTarifaGeneracion[]
   tarifaVersiones      ClienteTarifaVersion[]
+  generadores          ClienteGenerador[]
 
   @@unique([organizationId, documentNumber], where: { deletedAt: null })
   @@unique([organizationId, email], where: { deletedAt: null })
@@ -656,12 +659,12 @@ model WasteRequest {
   channel        WasteRequestChannel
   status         WasteRequestStatus
 
-  requesterDocumentTypeId String  @map("requester_document_type_id")
-  requesterDocumentNumber String  @map("requester_document_number")
-  requesterRut            String? @map("requester_rut") @db.VarChar(20)
-  requesterName           String  @map("requester_name")
-  requesterEmail          String  @map("requester_email")
-  requesterPhone          String  @map("requester_phone")
+  requesterDocumentTypeId          String  @map("requester_document_type_id")
+  requesterDocumentNumber          String  @map("requester_document_number")
+  requesterRut                     String? @map("requester_rut") @db.VarChar(20)
+  requesterName                    String  @map("requester_name")
+  requesterEmail                   String  @map("requester_email")
+  requesterPhone                   String  @map("requester_phone")
   legalRepresentative              String? @map("legal_representative") @db.VarChar(150)
   legalRepresentativeDocument      String? @map("legal_representative_document") @db.VarChar(30)
   legalRepresentativeDocumentPlace String? @map("legal_representative_document_place") @db.VarChar(80)
@@ -669,9 +672,7 @@ model WasteRequest {
   isPublicUtility Boolean @default(false) @map("is_public_utility")
   nuapCode        String? @map("nuap_code")
 
-  contractType       String? @map("contract_type")
-  isWasteGenerator   Boolean @default(false) @map("is_waste_generator")
-  wasteGeneratorName String? @map("waste_generator_name")
+  contractType String? @map("contract_type")
 
   requiresTransport   Boolean            @default(false) @map("requires_transport")
   vehicleTypeId       String?            @map("vehicle_type_id") @db.Uuid
@@ -748,6 +749,7 @@ model WasteRequest {
   documents         WasteRequestDocument[]
   items             WasteRequestItem[]
   deliveryProposals WasteRequestDeliveryProposal[]
+  generadores       WasteRequestGenerador[]
   tarifaGeneracion  ClienteTarifaGeneracion?
 
   @@unique([organizationId, folio])
@@ -1785,6 +1787,8 @@ model DisposalTripEntry {
   scheduledServiceId String            @map("scheduled_service_id") @db.Uuid
   scheduledService   ScheduledService  @relation(fields: [scheduledServiceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   clientId           String?           @map("client_id")
+  generatorId        String?           @map("generator_id") @db.Uuid
+  generator          Generador?        @relation(fields: [generatorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   generatorName      String            @map("generator_name")
   generatorDocument  String?           @map("generator_document")
   wasteTypeId        String            @map("waste_type_id") @db.Uuid
@@ -1804,6 +1808,51 @@ model DisposalTripEntry {
   @@index([organizationId])
   @@index([disposalSiteId])
   @@map("disposal_trip_entries")
+}
+
+model Generador {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String    @map("organization_id")
+  name           String    @db.VarChar(200)
+  documentTypeId String    @map("document_type_id") @db.Uuid
+  documentType   Parameter @relation("GeneradorDocumentType", fields: [documentTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  documentNumber String    @map("document_number") @db.VarChar(50)
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  clientes          ClienteGenerador[]
+  wasteRequests     WasteRequestGenerador[]
+  disposalTripEntry DisposalTripEntry[]
+
+  @@unique([organizationId, documentTypeId, documentNumber])
+  @@index([organizationId])
+  @@map("generadores")
+}
+
+model ClienteGenerador {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  clientId    String    @map("client_id") @db.Uuid
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  generadorId String    @map("generador_id") @db.Uuid
+  generador   Generador @relation(fields: [generadorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([clientId, generadorId])
+  @@index([generadorId])
+  @@map("cliente_generador")
+}
+
+model WasteRequestGenerador {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  wasteRequestId String       @map("waste_request_id") @db.Uuid
+  wasteRequest   WasteRequest @relation(fields: [wasteRequestId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  generadorId    String       @map("generador_id") @db.Uuid
+  generador      Generador    @relation(fields: [generadorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([wasteRequestId, generadorId])
+  @@index([generadorId])
+  @@map("waste_request_generador")
 }
 
 model Drivers {
