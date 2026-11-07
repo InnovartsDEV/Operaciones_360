@@ -1484,6 +1484,13 @@ function WasteRequestDetail({
             queryClient.setQueryData(['waste-request', wasteRequestId], result);
             await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
         },
+        onError: (error) => {
+            toast.error(
+                error instanceof ApiError && error.message
+                    ? `No se pudieron actualizar las tarifas: ${error.message}`
+                    : 'No se pudieron actualizar las tarifas de la solicitud.',
+            );
+        },
     });
     const { mutate: refreshTariffsMutate } = refreshTariffs;
 
