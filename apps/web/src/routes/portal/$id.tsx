@@ -336,13 +336,6 @@ function PortalDetailPage() {
       value: catalogName(catalogs?.vehicleType, wasteRequest.vehicleTypeId),
     },
     {
-      label: "Configuración de ejes",
-      value:
-        catalogs?.axleConfiguration?.find(
-          (config) => config.id === wasteRequest.axleConfigurationId,
-        )?.designacion ?? null,
-    },
-    {
       label: "Viajes",
       value:
         wasteRequest.tripsCount !== null

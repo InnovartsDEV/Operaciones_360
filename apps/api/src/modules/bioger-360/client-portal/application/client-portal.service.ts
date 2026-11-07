@@ -85,13 +85,24 @@ export class ClientPortalService {
     const clientIdByOrg = new Map(
       accounts.map((a) => [a.organizationId, a.clientId]),
     );
+    const clients = await this.prisma.client.findMany({
+      where: { id: { in: accounts.map((a) => a.clientId) } },
+      select: { id: true, siesaVerified: true },
+    });
+    const siesaVerifiedByClient = new Map(
+      clients.map((client) => [client.id, client.siesaVerified]),
+    );
     return organizations.map((org) => {
       const branding = parseBranding(org.metadata);
+      const clientId = clientIdByOrg.get(org.id) ?? null;
       return {
         organizationId: org.id,
         organizationName: org.name,
         organizationSlug: org.slug,
-        clientId: clientIdByOrg.get(org.id) ?? null,
+        clientId,
+        clientSiesaVerified: clientId
+          ? (siesaVerifiedByClient.get(clientId) ?? false)
+          : false,
         branding: { ...branding, logoUrl: org.logo ?? branding.logoUrl },
       };
     });

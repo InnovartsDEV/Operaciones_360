@@ -322,6 +322,13 @@ export type AssignWasteRequestMember = z.infer<
     typeof assignWasteRequestMemberSchema
 >;
 
+export const setWasteRequestAxleConfigurationSchema = z.object({
+    axleConfigurationId: z.string().min(1, 'Selecciona la configuración de ejes.'),
+});
+export type SetWasteRequestAxleConfiguration = z.infer<
+    typeof setWasteRequestAxleConfigurationSchema
+>;
+
 export const RUT_REQUIRED_MESSAGE =
     'El RUT es obligatorio cuando el tipo de documento es NIT.';
 
@@ -391,13 +398,6 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                     code: z.ZodIssueCode.custom,
                     path: ['vehicleTypeId'],
                     message: 'El tipo de vehículo es obligatorio cuando se requiere transporte.',
-                });
-            }
-            if (!data.manualTrips && !data.axleConfigurationId) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['axleConfigurationId'],
-                    message: 'Selecciona la configuración de ejes.',
                 });
             }
             if (!data.pickupAddress) {

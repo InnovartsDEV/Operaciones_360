@@ -30,6 +30,8 @@ import { previewTemplatePdfs } from '../../lib/plantillas-client';
 import { WasteRequestQuoteReview, type QuotePreviewFile } from './WasteRequestQuoteReview';
 import { Badge } from '../ui/badge';
 import { QuoteContractFields } from './QuoteContractFields';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { formatAxleConfigurationLabel } from '../../lib/axle-configurations';
 import {
     resolveContractValues,
     toQuoteContract,
@@ -150,10 +152,34 @@ export function WasteRequestQuoteForm({
             (studyStatus === 'RECHAZADO' && !rejectionReason.trim()));
 
     const missingTransportTariff = wasteRequest.requiresTransport && !hasVehicleTariff;
+    const canCreateVehicleTariff = canCreateTariff && !!wasteRequest.vehicleTypeId;
+    const missingTrips = wasteRequest.requiresTransport && wasteRequest.tripsCount == null;
+    const axleOptions = (catalogs?.axleConfiguration ?? []).filter(
+        (config) => config.vehicleTypeId === wasteRequest.vehicleTypeId,
+    );
+    const setAxleConfiguration = useMutation({
+        mutationFn: (axleConfigurationId: string) =>
+            apiClient.patch<WasteRequest>(
+                `/api/waste-requests/${wasteRequest.id}/axle-configuration`,
+                { axleConfigurationId },
+            ),
+        onSuccess: async (result) => {
+            queryClient.setQueryData(['waste-request', wasteRequest.id], result);
+            await queryClient.invalidateQueries({ queryKey: wasteRequestsQueryKey });
+        },
+        onError: (error) =>
+            toast.error(
+                (error as ApiError).message ?? 'No se pudo guardar la configuración de ejes.',
+            ),
+    });
+    const vehicleTypeName = wasteRequest.vehicleTypeId
+        ? (catalogs?.vehicleType.find((type) => type.id === wasteRequest.vehicleTypeId)?.name ?? null)
+        : null;
 
     const isValueValid =
         !hasUnpricedItems &&
         !missingTransportTariff &&
+        !missingTrips &&
         value != null &&
         Number.isFinite(value) &&
         value > 0 &&
@@ -306,6 +332,54 @@ export function WasteRequestQuoteForm({
                             </AlertDescription>
                         </Alert>
                     )}
+                    {missingTrips && (
+                        <Alert>
+                            <AlertCircle />
+                            <AlertDescription className="flex flex-col gap-3">
+                                <span>
+                                    El cliente solo eligió el tipo de vehículo
+                                    {vehicleTypeName ? ` (${vehicleTypeName})` : ''}.{' '}
+                                    <span className="font-medium text-foreground">
+                                        Elige la configuración de ejes
+                                    </span>{' '}
+                                    para calcular los viajes y el valor del transporte.
+                                </span>
+                                {axleOptions.length === 0 ? (
+                                    <span>
+                                        {vehicleTypeName ?? 'Este tipo de vehículo'} no tiene
+                                        configuraciones de ejes activas. Créala en Configuración de
+                                        ejes.
+                                    </span>
+                                ) : (
+                                    <Select
+                                        value={wasteRequest.axleConfigurationId ?? undefined}
+                                        onValueChange={(value) => setAxleConfiguration.mutate(value)}
+                                        disabled={setAxleConfiguration.isPending || !isOnline}
+                                    >
+                                        <SelectTrigger
+                                            aria-label="Configuración de ejes"
+                                            className="w-full bg-background"
+                                        >
+                                            <SelectValue
+                                                placeholder={
+                                                    setAxleConfiguration.isPending
+                                                        ? 'Guardando…'
+                                                        : 'Selecciona la configuración de ejes'
+                                                }
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {axleOptions.map((config) => (
+                                                <SelectItem key={config.id} value={config.id}>
+                                                    {formatAxleConfigurationLabel(config)}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     {missingTransportTariff && (
                         <Alert>
                             <AlertCircle />
@@ -314,8 +388,11 @@ export function WasteRequestQuoteForm({
                                     La solicitud requiere transporte y{' '}
                                     <span className="font-medium text-foreground">
                                         no tiene tarifa de transporte
+                                        {vehicleTypeName ? ` para ${vehicleTypeName}` : ''}
                                     </span>
-                                    . Edita la solicitud y elige la tarifa de transporte antes de cotizar.
+                                    {canCreateVehicleTariff
+                                        ? '. Haz clic en Transporte para crear su tarifa.'
+                                        : '. Edita la solicitud y elige la tarifa de transporte antes de cotizar.'}
                                 </span>
                             </AlertDescription>
                         </Alert>
@@ -431,6 +508,7 @@ export function WasteRequestQuoteForm({
                                                     )}
                                             </span>
                                             <span className="text-xs text-muted-foreground">
+                                                {vehicleTypeName ? `${vehicleTypeName} · ` : ''}
                                                 {wasteRequest.tripsCount ?? '—'} viaje(s)
                                                 {wasteRequest.listVehicleTariffValue != null &&
                                                     ` · Lista ${tariffCurrency.format(wasteRequest.listVehicleTariffValue)} por viaje`}
@@ -447,12 +525,47 @@ export function WasteRequestQuoteForm({
                                         </span>
                                     </div>
                                 )}
-                                {missingTransportTariff && (
-                                    <div className="flex items-center justify-between gap-2 p-3 text-sm">
-                                        <span className="font-medium text-foreground">Transporte</span>
-                                        <Badge variant="outline">Sin tarifa de transporte</Badge>
-                                    </div>
-                                )}
+                                {missingTransportTariff &&
+                                    (canCreateVehicleTariff ? (
+                                        <Link
+                                            to="/tariffs"
+                                            search={{
+                                                crear: 'vehiculo',
+                                                vehicleTypeId: wasteRequest.vehicleTypeId ?? undefined,
+                                                volverSolicitud: wasteRequest.id,
+                                            }}
+                                            className="flex items-center justify-between gap-2 p-3 text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                                            aria-label="Crear tarifa de transporte"
+                                        >
+                                            <span className="flex min-w-0 flex-col gap-0.5">
+                                                <span className="flex items-center gap-2 font-medium text-foreground">
+                                                    Transporte
+                                                    <Badge variant="outline">Sin tarifa</Badge>
+                                                </span>
+                                                {vehicleTypeName && (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {vehicleTypeName} · {wasteRequest.tripsCount ?? '—'} viaje(s)
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+                                                {vehicleTypeName ? `Crear tarifa para ${vehicleTypeName}` : 'Crear tarifa'}
+                                                <ChevronRight className="size-3.5" />
+                                            </span>
+                                        </Link>
+                                    ) : (
+                                        <div className="flex items-center justify-between gap-2 p-3 text-sm">
+                                            <span className="flex min-w-0 flex-col gap-0.5">
+                                                <span className="font-medium text-foreground">Transporte</span>
+                                                {vehicleTypeName && (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {vehicleTypeName}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <Badge variant="outline">Sin tarifa de transporte</Badge>
+                                        </div>
+                                    ))}
                                 {suggestedTotal != null && (
                                     <div className="flex items-baseline justify-between gap-4 p-3 text-sm">
                                         <span className="font-medium text-foreground">Total sugerido</span>

@@ -36,10 +36,24 @@ function toForm(tarifa: TarifaVehiculo): CreateTarifaVehiculo {
     };
 }
 
-export function TarifaVehiculoForm({ tarifa, onDone }: { tarifa?: TarifaVehiculo; onDone: () => void }) {
+export function TarifaVehiculoForm({
+    tarifa,
+    defaults,
+    onDone,
+    onSaved,
+}: {
+    tarifa?: TarifaVehiculo;
+    defaults?: Partial<Pick<CreateTarifaVehiculo, 'vehicleTypeId'>>;
+    onDone: () => void;
+    onSaved?: () => void;
+}) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const [form, setForm] = useState<CreateTarifaVehiculo>(tarifa ? toForm(tarifa) : emptyForm);
+    const [form, setForm] = useState<CreateTarifaVehiculo>(
+        tarifa
+            ? toForm(tarifa)
+            : { ...emptyForm, vehicleTypeId: defaults?.vehicleTypeId ?? emptyForm.vehicleTypeId },
+    );
     const vehicleTypes = useVehicleTypeParameters();
 
     const save = useMutation({
@@ -52,6 +66,10 @@ export function TarifaVehiculoForm({ tarifa, onDone }: { tarifa?: TarifaVehiculo
         onSuccess: async () => {
             toast.success(tarifa ? 'Tarifa actualizada.' : 'Tarifa creada.');
             await queryClient.invalidateQueries({ queryKey: tarifasVehiculoQueryKey });
+            if (onSaved) {
+                onSaved();
+                return;
+            }
             onDone();
         },
     });

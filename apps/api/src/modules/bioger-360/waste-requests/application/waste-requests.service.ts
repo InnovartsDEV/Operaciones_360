@@ -84,6 +84,7 @@ import {
   type WasteRequestItemToCreate,
   type WasteRequestQuotePricing,
   type WasteRequestItemTariffAssignment,
+  type WasteRequestTransportTariffAssignment,
   type WasteRequestRepositoryPort,
 } from '../domain/ports/waste-request.repository.port';
 import {
@@ -864,6 +865,7 @@ export class WasteRequestsService {
       existing.clientId,
       dto,
       items,
+      true,
     );
 
     const delivery = await this.resolveDelivery(
@@ -906,6 +908,7 @@ export class WasteRequestsService {
       clientId,
       dto,
       items,
+      channel === 'INTERNAL',
     );
 
     const created = await this.wasteRequestRepository.create(organizationId, {
@@ -1031,6 +1034,7 @@ export class WasteRequestsService {
     clientId: string | null,
     dto: CreateWasteRequest,
     items: WasteRequestItemToCreate[],
+    requireAxleConfiguration: boolean,
   ): Promise<{
     tariffValue: number | null;
     tripsCount: number | null;
@@ -1041,7 +1045,11 @@ export class WasteRequestsService {
   }> {
     let tripsCount: number | null = dto.manualTrips ?? null;
     if (dto.requiresTransport) {
-      const axle = await this.resolveAxleConfiguration(organizationId, dto);
+      const axle = await this.resolveAxleConfiguration(
+        organizationId,
+        dto,
+        requireAxleConfiguration,
+      );
       if (tripsCount === null && axle) {
         if (axle.pesoMaximoKg === null || axle.pesoMaximoKg <= 0) {
           throw new BadRequestException(
@@ -1234,6 +1242,7 @@ export class WasteRequestsService {
   private async resolveAxleConfiguration(
     organizationId: string,
     dto: CreateWasteRequest,
+    required: boolean,
   ) {
     if (dto.vehicleTypeId) {
       const vehicleType = await this.prisma.parameter.findFirst({
@@ -1251,7 +1260,7 @@ export class WasteRequestsService {
       }
     }
     if (!dto.axleConfigurationId) {
-      if (dto.manualTrips) return null;
+      if (dto.manualTrips || !required) return null;
       throw new BadRequestException(
         'Seleccione la configuración de ejes del vehículo.',
       );
@@ -1753,14 +1762,66 @@ export class WasteRequestsService {
     return this.findOne(id, organizationId);
   }
 
-  async refreshMissingTariffs(id: string, organizationId: string) {
+  async setQuoteAxleConfiguration(
+    id: string,
+    organizationId: string,
+    axleConfigurationId: string,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
+      throw new BadRequestException(
+        'Solo aplica a solicitudes pendientes de cotización.',
+      );
+    }
+    if (!wasteRequest.requiresTransport) {
+      throw new BadRequestException('La solicitud no requiere transporte.');
+    }
+    const axle = await this.axleConfigurationsService.findById(
+      organizationId,
+      axleConfigurationId,
+    );
+    if (
+      !axle ||
+      !axle.active ||
+      axle.vehicleTypeId !== wasteRequest.vehicleTypeId
+    ) {
+      throw new BadRequestException(
+        'La configuración de ejes no es válida para el tipo de vehículo de la solicitud.',
+      );
+    }
+    if (axle.pesoMaximoKg === null || axle.pesoMaximoKg <= 0) {
+      throw new BadRequestException(
+        'La configuración de ejes no tiene peso máximo configurado.',
+      );
+    }
+    const kgUnitId = await this.resolveKgUnitId(organizationId);
+    if (!kgUnitId) {
+      throw new BadRequestException(
+        'No existe la unidad de medida KG en la organización.',
+      );
+    }
+    const totalKg = await this.sumQuantitiesInUnit(
+      wasteRequest.items.map((item) => ({
+        quantity: Number(item.approximateQuantity),
+        measurementUnitId: item.measurementUnitId,
+      })),
+      kgUnitId,
+    );
+    await this.wasteRequestRepository.setAxleConfiguration(
+      id,
+      axle.id,
+      Math.ceil(totalKg / axle.pesoMaximoKg),
+    );
+    return this.refreshQuoteTariffs(id, organizationId);
+  }
+
+  async refreshQuoteTariffs(id: string, organizationId: string) {
     const wasteRequest = await this.findOne(id, organizationId);
     if (wasteRequest.status !== 'PENDIENTE_COTIZACION') {
       return this.progressService.withProgress(wasteRequest);
     }
     const assignments: WasteRequestItemTariffAssignment[] = [];
     for (const item of wasteRequest.items) {
-      if (item.tarifaResiduoId) continue;
       const candidates = await this.tarifasResiduoService.findSelectable(
         organizationId,
         wasteRequest.clientId,
@@ -1770,10 +1831,25 @@ export class WasteRequestsService {
         },
       );
       const tariff =
+        candidates.find((candidate) => candidate.id === item.tarifaResiduoId) ??
         candidates.find(
           (candidate) => candidate.measurementUnitId === item.measurementUnitId,
-        ) ?? candidates[0];
-      if (!tariff) continue;
+        ) ??
+        candidates[0];
+      if (!tariff) {
+        if (item.tarifaResiduoId) {
+          assignments.push({
+            id: item.id,
+            tarifaResiduoId: null,
+            tariffValue: null,
+            listTariffValue: null,
+            lineValue: null,
+            treatmentId: item.treatmentId,
+            disposalSiteId: item.disposalSiteId,
+          });
+        }
+        continue;
+      }
       const treatmentId = item.treatmentId ?? tariff.tratamientoId;
       const disposalSiteId = item.treatmentId
         ? item.disposalSiteId
@@ -1788,21 +1864,67 @@ export class WasteRequestsService {
         tariff.measurementUnitId,
         tariff.name,
       );
-      assignments.push({
-        id: item.id,
+      const next = {
         tarifaResiduoId: tariff.id,
         tariffValue: roundMoney(tariff.value),
         listTariffValue: roundMoney(tariff.listValue),
         lineValue: roundMoney(converted * tariff.value),
-        treatmentId,
-        disposalSiteId,
-      });
+      };
+      if (
+        next.tarifaResiduoId === item.tarifaResiduoId &&
+        next.tariffValue === item.tariffValue &&
+        next.listTariffValue === item.listTariffValue &&
+        next.lineValue === item.lineValue
+      ) {
+        continue;
+      }
+      assignments.push({ id: item.id, ...next, treatmentId, disposalSiteId });
     }
-    if (assignments.length === 0) {
+    const transport = await this.resolveQuoteTransportTariff(
+      organizationId,
+      wasteRequest,
+    );
+    if (assignments.length === 0 && !transport) {
       return this.progressService.withProgress(wasteRequest);
     }
-    await this.wasteRequestRepository.assignItemTariffs(id, assignments);
+    await this.wasteRequestRepository.assignTariffs(id, assignments, transport);
     return this.findOneWithProgress(id, organizationId);
+  }
+
+  private async resolveQuoteTransportTariff(
+    organizationId: string,
+    wasteRequest: WasteRequest,
+  ): Promise<WasteRequestTransportTariffAssignment | null> {
+    if (!wasteRequest.requiresTransport || !wasteRequest.vehicleTypeId) {
+      return null;
+    }
+    const candidates = await this.tarifasVehiculoService.findSelectable(
+      organizationId,
+      wasteRequest.clientId,
+      { vehicleTypeId: wasteRequest.vehicleTypeId },
+    );
+    const tariff =
+      candidates.find(
+        (candidate) => candidate.id === wasteRequest.tarifaVehiculoId,
+      ) ??
+      candidates[0] ??
+      null;
+    const vehicleTariffValue = tariff ? roundMoney(tariff.value) : null;
+    const next: WasteRequestTransportTariffAssignment = {
+      tarifaVehiculoId: tariff?.id ?? null,
+      vehicleTariffValue,
+      listVehicleTariffValue: tariff ? roundMoney(tariff.listValue) : null,
+      transportValue:
+        vehicleTariffValue !== null && wasteRequest.tripsCount !== null
+          ? roundMoney(wasteRequest.tripsCount * vehicleTariffValue)
+          : null,
+    };
+    const unchanged =
+      next.tarifaVehiculoId === wasteRequest.tarifaVehiculoId &&
+      next.vehicleTariffValue === wasteRequest.vehicleTariffValue &&
+      next.listVehicleTariffValue === wasteRequest.listVehicleTariffValue &&
+      next.transportValue === wasteRequest.transportValue;
+    return unchanged ? null : next;
   }
 
   async checkCarteraForScheduling(
@@ -2476,6 +2598,11 @@ export class WasteRequestsService {
     if (portalAccounts === 0) {
       throw new ConflictException(
         'El cliente no tiene acceso al portal; envíale la invitación antes de cotizar.',
+      );
+    }
+    if (wasteRequest.requiresTransport && wasteRequest.tripsCount === null) {
+      throw new UnprocessableEntityException(
+        'No se puede cotizar: falta la configuración de ejes del vehículo. Edita la solicitud y elígela.',
       );
     }
 

@@ -92,6 +92,7 @@ export function WasteRequestWizard({
         catalogs,
         precheck.result,
         precheck.isChecking,
+        showPricing,
     );
 
     const queryClient = useQueryClient();

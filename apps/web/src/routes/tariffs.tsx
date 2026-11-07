@@ -42,10 +42,11 @@ import { RowActions } from '../components/row-actions';
 import { useOnlineStatus } from '../hooks/use-online-status';
 
 type TariffsSearch = {
-    crear?: 'residuo';
+    crear?: 'residuo' | 'vehiculo';
     wasteTypeId?: string;
     tratamientoId?: string;
     measurementUnitId?: string;
+    vehicleTypeId?: string;
     volverSolicitud?: string;
 };
 
@@ -54,10 +55,11 @@ const searchString = (value: unknown) =>
 
 export const Route = createFileRoute('/tariffs')({
     validateSearch: (search: Record<string, unknown>): TariffsSearch => ({
-        crear: search.crear === 'residuo' ? 'residuo' : undefined,
+        crear: search.crear === 'residuo' || search.crear === 'vehiculo' ? search.crear : undefined,
         wasteTypeId: searchString(search.wasteTypeId),
         tratamientoId: searchString(search.tratamientoId),
         measurementUnitId: searchString(search.measurementUnitId),
+        vehicleTypeId: searchString(search.vehicleTypeId),
         volverSolicitud: searchString(search.volverSolicitud),
     }),
     beforeLoad: async ({ context }) => {
@@ -217,7 +219,7 @@ function ResiduoTab({
 }: {
     showForm: boolean;
     setShowForm: (open: boolean) => void;
-    defaults?: Omit<TariffsSearch, 'crear' | 'volverSolicitud'>;
+    defaults?: Pick<TariffsSearch, 'wasteTypeId' | 'tratamientoId' | 'measurementUnitId'>;
     onDefaultsUsed: () => void;
     onCreatedFromDefaults?: () => void;
 }) {
@@ -380,7 +382,19 @@ function ResiduoTab({
     );
 }
 
-function VehiculoTab({ showForm, setShowForm }: { showForm: boolean; setShowForm: (open: boolean) => void }) {
+function VehiculoTab({
+    showForm,
+    setShowForm,
+    defaults,
+    onDefaultsUsed,
+    onCreatedFromDefaults,
+}: {
+    showForm: boolean;
+    setShowForm: (open: boolean) => void;
+    defaults?: Pick<TariffsSearch, 'vehicleTypeId'>;
+    onDefaultsUsed: () => void;
+    onCreatedFromDefaults?: () => void;
+}) {
     const { can } = usePermissions();
     const [editing, setEditing] = useState<TarifaVehiculo | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<TarifaVehiculo | null>(null);
@@ -479,16 +493,22 @@ function VehiculoTab({ showForm, setShowForm }: { showForm: boolean; setShowForm
                 open={showForm}
                 onOpenChange={(open) => {
                     setShowForm(open);
-                    if (!open) setEditing(null);
+                    if (!open) {
+                        setEditing(null);
+                        onDefaultsUsed();
+                    }
                 }}
             >
                 <ResponsiveDialogContent size="form">
                     <TarifaVehiculoForm
-                        key={editing?.id ?? 'new'}
+                        key={editing?.id ?? (defaults ? 'new-prefilled' : 'new')}
                         tarifa={editing ?? undefined}
+                        defaults={editing ? undefined : defaults}
+                        onSaved={!editing && defaults ? onCreatedFromDefaults : undefined}
                         onDone={() => {
                             setShowForm(false);
                             setEditing(null);
+                            onDefaultsUsed();
                         }}
                     />
                 </ResponsiveDialogContent>
@@ -515,20 +535,30 @@ function TariffsPage() {
     const isOnline = useOnlineStatus();
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
+    const canCreate = can('tariff', 'create');
     const prefill =
-        search.crear === 'residuo' && can('tariff', 'create')
+        search.crear === 'residuo' && canCreate
             ? {
                   wasteTypeId: search.wasteTypeId,
                   tratamientoId: search.tratamientoId,
                   measurementUnitId: search.measurementUnitId,
               }
             : undefined;
+    const vehiculoPrefill =
+        search.crear === 'vehiculo' && canCreate ? { vehicleTypeId: search.vehicleTypeId } : undefined;
     const [tab, setTab] = useState<TarifaKind>('residuo');
     const [showResiduoForm, setShowResiduoForm] = useState(false);
     const clearPrefill = () => {
         if (search.crear) void navigate({ search: {}, replace: true });
     };
     const [showVehiculoForm, setShowVehiculoForm] = useState(false);
+    const returnToRequest = search.volverSolicitud
+        ? () =>
+              void navigate({
+                  to: '/waste-requests',
+                  search: { solicitud: search.volverSolicitud, cotizar: true },
+              })
+        : undefined;
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Tarifas' }]}>
@@ -545,7 +575,10 @@ function TariffsPage() {
                 )}
             </div>
 
-            <Tabs value={prefill ? 'residuo' : tab} onValueChange={(value) => setTab(value as TarifaKind)}>
+            <Tabs
+                value={prefill ? 'residuo' : vehiculoPrefill ? 'vehiculo' : tab}
+                onValueChange={(value) => setTab(value as TarifaKind)}
+            >
                 <TabsList>
                     <TabsTrigger value="residuo">Residuo</TabsTrigger>
                     <TabsTrigger value="vehiculo">Vehículo</TabsTrigger>
@@ -556,19 +589,17 @@ function TariffsPage() {
                         setShowForm={setShowResiduoForm}
                         defaults={prefill}
                         onDefaultsUsed={clearPrefill}
-                        onCreatedFromDefaults={
-                            search.volverSolicitud
-                                ? () =>
-                                      void navigate({
-                                          to: '/waste-requests',
-                                          search: { solicitud: search.volverSolicitud, cotizar: true },
-                                      })
-                                : undefined
-                        }
+                        onCreatedFromDefaults={returnToRequest}
                     />
                 </TabsContent>
                 <TabsContent value="vehiculo" className="flex flex-col gap-4">
-                    <VehiculoTab showForm={showVehiculoForm} setShowForm={setShowVehiculoForm} />
+                    <VehiculoTab
+                        showForm={showVehiculoForm || !!vehiculoPrefill}
+                        setShowForm={setShowVehiculoForm}
+                        defaults={vehiculoPrefill}
+                        onDefaultsUsed={clearPrefill}
+                        onCreatedFromDefaults={returnToRequest}
+                    />
                 </TabsContent>
             </Tabs>
         </AppLayout>

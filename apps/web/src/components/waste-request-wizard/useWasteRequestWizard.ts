@@ -81,6 +81,7 @@ export function useWasteRequestWizard(
     catalogs: Catalogs,
     precheck: WasteRequestPrecheckResult | null,
     isChecking: boolean,
+    requireAxleConfiguration = true,
 ) {
     const [stepIndex, setStepIndex] = useState(0);
 
@@ -108,8 +109,9 @@ export function useWasteRequestWizard(
                 requiresPrecheck: true,
                 precheck,
                 isChecking,
+                requireAxleConfiguration,
             }),
-        [stepId, form, catalogs, precheck, isChecking],
+        [stepId, form, catalogs, precheck, isChecking, requireAxleConfiguration],
     );
     const canAdvance = missingFields.length === 0;
 

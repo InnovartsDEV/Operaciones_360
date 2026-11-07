@@ -355,6 +355,8 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     : [];
   const vehicleTariff =
     offeredVehicleTariffs.find((t) => t.id === form.tarifaVehiculoId) ?? null;
+  const selectedVehicleTypeName =
+    catalogs.vehicleType.find((p) => p.id === form.vehicleTypeId)?.name ?? null;
   const transportTotal =
     form.requiresTransport && vehicleTariff && trips != null
       ? trips * vehicleTariff.value
@@ -681,7 +683,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 </SelectContent>
               </Select>
             </div>
-            {form.vehicleTypeId && (
+            {showPricing && form.vehicleTypeId && (
               <div className="grid gap-2 sm:col-span-2">
                 <Label htmlFor="wrw-axle-configuration">
                   Configuración de ejes
@@ -723,10 +725,17 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             )}
             {showPricing && form.vehicleTypeId && (
               <div className="grid gap-2 sm:col-span-2">
-                <Label htmlFor="wrw-vehicle-tariff">Tarifa de transporte</Label>
+                <Label htmlFor="wrw-vehicle-tariff">
+                  Tarifa de transporte
+                  {selectedVehicleTypeName
+                    ? ` para ${selectedVehicleTypeName}`
+                    : ""}
+                </Label>
                 {offeredVehicleTariffs.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Sin tarifas para este vehículo — un asesor te contactará.
+                    No hay tarifas de transporte activas para{" "}
+                    {selectedVehicleTypeName ?? "este tipo de vehículo"}. Créala
+                    en Tarifas › Vehículo o desde la cotización.
                   </p>
                 ) : (
                   <Select

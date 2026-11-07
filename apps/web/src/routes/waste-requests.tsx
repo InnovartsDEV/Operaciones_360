@@ -1640,9 +1640,7 @@ function WasteRequestDetail({
                                     <DropdownMenuItem
                                         onSelect={() => {
                                             setShowQuoteForm(true);
-                                            if (wasteRequest.items.some((item) => !item.tarifaResiduoId)) {
-                                                refreshTariffs.mutate();
-                                            }
+                                            refreshTariffs.mutate();
                                         }}
                                     >
                                         <DollarSign />
@@ -1746,7 +1744,12 @@ function WasteRequestDetail({
             >
                 <ResponsiveDialogContent size={quoteReviewing ? 'viewer' : 'wide'} fixedChrome>
                     <WasteRequestQuoteForm
-                        key={wasteRequest.items.map((item) => item.tarifaResiduoId ?? '').join('|')}
+                        key={[
+                            ...wasteRequest.items.map(
+                                (item) => `${item.tarifaResiduoId ?? ''}:${item.tariffValue ?? ''}`,
+                            ),
+                            `${wasteRequest.tarifaVehiculoId ?? ''}:${wasteRequest.vehicleTariffValue ?? ''}`,
+                        ].join('|')}
                         wasteRequest={wasteRequest}
                         onReviewChange={setQuoteReviewing}
                         onDone={() => {
@@ -1943,8 +1946,25 @@ function WasteRequestDetail({
                                         {wasteRequest.vehicleTypeId && (
                                             <DetailRow label="Tipo de vehículo" value={nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)} />
                                         )}
-                                        {wasteRequest.axleConfigurationId && (
+                                        {wasteRequest.axleConfigurationId ? (
                                             <DetailRow label="Configuración de ejes" value={axleConfigurations.data?.items.find((c) => c.id === wasteRequest.axleConfigurationId)?.designacion ?? '—'} />
+                                        ) : (
+                                            wasteRequest.requiresTransport &&
+                                            wasteRequest.tripsCount === null && (
+                                                <DetailRow label="Configuración de ejes" value="Pendiente: se elige al cotizar" />
+                                            )
+                                        )}
+                                        {wasteRequest.requiresTransport && (
+                                            <DetailRow
+                                                label="Tarifa de transporte"
+                                                value={
+                                                    wasteRequest.tarifaVehiculoId && wasteRequest.vehicleTariffValue !== null
+                                                        ? `${currencyFormatter.format(wasteRequest.vehicleTariffValue)} por viaje${wasteRequest.vehicleTypeId ? ` · ${nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)}` : ''}`
+                                                        : wasteRequest.vehicleTypeId
+                                                          ? `Sin tarifa para ${nameById(vehicleTypes.data, wasteRequest.vehicleTypeId)}`
+                                                          : 'Sin tarifa'
+                                                }
+                                            />
                                         )}
                                     </DetailSection>
 

@@ -42,6 +42,7 @@ import {
   GenerateQuoteDto,
   RescheduleClientDeliveryDto,
   ScheduleWasteRequestDto,
+  SetWasteRequestAxleConfigurationDto,
   UpdateWasteRequestDto,
   UpdateWasteRequestStatusDto,
   WasteRequestPrecheckDto,
@@ -467,9 +468,24 @@ export class WasteRequestsController {
 
   @Audited('WasteRequest')
   @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/axle-configuration')
+  setAxleConfiguration(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: SetWasteRequestAxleConfigurationDto,
+  ) {
+    return this.wasteRequestsService.setQuoteAxleConfiguration(
+      id,
+      session.session.activeOrganizationId!,
+      dto.axleConfigurationId,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
   @Post(':id/refresh-tariffs')
   refreshTariffs(@Session() session: UserSession, @Param('id') id: string) {
-    return this.wasteRequestsService.refreshMissingTariffs(
+    return this.wasteRequestsService.refreshQuoteTariffs(
       id,
       session.session.activeOrganizationId!,
     );

@@ -114,12 +114,19 @@ export type WasteRequestQuotePricing = {
 
 export type WasteRequestItemTariffAssignment = {
   id: string;
-  tarifaResiduoId: string;
-  tariffValue: number;
-  listTariffValue: number;
-  lineValue: number;
-  treatmentId: string;
+  tarifaResiduoId: string | null;
+  tariffValue: number | null;
+  listTariffValue: number | null;
+  lineValue: number | null;
+  treatmentId: string | null;
   disposalSiteId: string | null;
+};
+
+export type WasteRequestTransportTariffAssignment = {
+  tarifaVehiculoId: string | null;
+  vehicleTariffValue: number | null;
+  listVehicleTariffValue: number | null;
+  transportValue: number | null;
 };
 
 export type WasteRequestContractData = {
@@ -174,8 +181,14 @@ export interface WasteRequestRepositoryPort {
     status: WasteRequestStatusUpdate,
     tariffs: NegotiatedClientTariffs,
   ): Promise<WasteRequest>;
-  assignItemTariffs(
+  setAxleConfiguration(
+    id: string,
+    axleConfigurationId: string,
+    tripsCount: number,
+  ): Promise<void>;
+  assignTariffs(
     id: string,
     items: WasteRequestItemTariffAssignment[],
+    transport: WasteRequestTransportTariffAssignment | null,
   ): Promise<void>;
 }

@@ -16,6 +16,7 @@ type ValidationOptions = {
     precheck?: WasteRequestPrecheckResult | null;
     isChecking?: boolean;
     documentsMissing?: string[];
+    requireAxleConfiguration?: boolean;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -93,7 +94,13 @@ export function getWasteRequestStepErrors(
 
             if (form.requiresTransport) {
                 if (!form.vehicleTypeId) errors.push('Selecciona el tipo de vehículo.');
-                if (!form.manualTrips && !form.axleConfigurationId) errors.push('Selecciona la configuración de ejes.');
+                if (
+                    (options.requireAxleConfiguration ?? true) &&
+                    !form.manualTrips &&
+                    !form.axleConfigurationId
+                ) {
+                    errors.push('Selecciona la configuración de ejes.');
+                }
                 if (!form.pickupDepartment) errors.push('Selecciona el departamento de recolección.');
                 if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');
                 if (!form.pickupAddress?.trim()) errors.push('Ingresa la dirección de recolección.');

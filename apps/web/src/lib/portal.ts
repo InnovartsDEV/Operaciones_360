@@ -27,8 +27,15 @@ export type ClientPortalOrganization = {
     organizationName: string;
     organizationSlug: string;
     clientId: string | null;
+    clientSiesaVerified: boolean;
     branding?: OrganizationBranding | null;
 };
+
+export function newRequestLabel(organizations?: ClientPortalOrganization[]): string {
+    return organizations?.some((organization) => organization.clientSiesaVerified)
+        ? 'Nueva solicitud de recolección'
+        : 'Nueva solicitud de cotización';
+}
 
 export function wasteSummary(wasteRequest: WasteRequest): string {
     const labels = wasteRequest.items

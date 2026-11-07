@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { type ClientPortalOrganization } from '../../lib/portal';
+import { newRequestLabel, type ClientPortalOrganization } from '../../lib/portal';
 import { Button } from '../ui/button';
 
 export function NewRequestButton({
@@ -14,7 +14,7 @@ export function NewRequestButton({
         <Button asChild size="sm">
             <Link to="/portal/solicitudes/nueva">
                 <Plus />
-                Nueva solicitud
+                {newRequestLabel(organizations)}
             </Link>
         </Button>
     );

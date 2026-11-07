@@ -31,6 +31,7 @@ import {
   WasteRequestStatusUpdate,
   WasteRequestQuotePricing,
   WasteRequestItemTariffAssignment,
+  WasteRequestTransportTariffAssignment,
   WasteRequestContractData,
   NegotiatedClientTariffs,
   WasteRequestToCreate,
@@ -544,11 +545,29 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     });
   }
 
-  async assignItemTariffs(
+  async setAxleConfiguration(
+    id: string,
+    axleConfigurationId: string,
+    tripsCount: number,
+  ): Promise<void> {
+    await this.prisma.wasteRequest.update({
+      where: { id },
+      data: { axleConfigurationId, tripsCount },
+    });
+  }
+
+  async assignTariffs(
     id: string,
     items: WasteRequestItemTariffAssignment[],
+    transport: WasteRequestTransportTariffAssignment | null,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      if (transport) {
+        await tx.wasteRequest.update({
+          where: { id },
+          data: transport,
+        });
+      }
       for (const item of items) {
         await tx.wasteRequestItem.update({
           where: { id: item.id, wasteRequestId: id },
