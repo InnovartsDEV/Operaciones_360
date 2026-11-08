@@ -82,7 +82,7 @@ export class DisposalTripExportService {
     const treatmentIds = distinctIds(entries.map((entry) => entry.treatmentId));
     const wasteAndOriginIds = distinctIds([
       ...entries.map((entry) => entry.wasteTypeId),
-      ...entries.map((entry) => entry.originId),
+      ...entries.flatMap((entry) => (entry.originId ? [entry.originId] : [])),
     ]);
 
     const [clients, driverNames, vehicleTypeIds, treatmentNames] =
@@ -162,7 +162,9 @@ export class DisposalTripExportService {
         direccion: addresses.get(item.scheduledServiceId) ?? '',
         residuo: parameterNames[item.wasteTypeId] ?? '',
         corriente_peligrosidad: hazardStream(item.wasteTypeId),
-        origen: parameterNames[item.originId] ?? '',
+        origen:
+          item.originAddress ??
+          (item.originId ? (parameterNames[item.originId] ?? '') : ''),
         Manifiesto: item.manifestNumber ?? '',
         tratamiento: treatmentNames[item.treatmentId] ?? '',
         peso_entrada: trip.entryWeight,

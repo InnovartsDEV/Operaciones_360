@@ -151,7 +151,9 @@ export class DisposalTripTicketService {
     );
     const parameterIds = distinctIds([
       ...trip.entries.map((entry) => entry.wasteTypeId),
-      ...trip.entries.map((entry) => entry.originId),
+      ...trip.entries.flatMap((entry) =>
+        entry.originId ? [entry.originId] : [],
+      ),
       vehicle?.vehicleTypeId,
     ]);
     const serviceIds = distinctIds(
@@ -256,7 +258,11 @@ export class DisposalTripTicketService {
           ? entryTypes.map((type) => PARK_ENTRY_TYPE_LABEL[type]).join(' / ')
           : TICKET_EMPTY_VALUE,
       origin: joinDistinct(
-        trip.entries.map((entry) => parameterNames[entry.originId]),
+        trip.entries.map(
+          (entry) =>
+            entry.originAddress ??
+            (entry.originId ? parameterNames[entry.originId] : undefined),
+        ),
       ),
       destination: joinDistinct(
         trip.entries.map((entry) =>

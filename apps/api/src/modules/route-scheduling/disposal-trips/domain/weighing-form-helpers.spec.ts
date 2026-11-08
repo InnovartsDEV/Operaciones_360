@@ -30,6 +30,7 @@ function service(
     clientId: 'client-1',
     clientName: 'Acme SAS',
     clientDocumentNumber: '900123456',
+    clientAddress: null,
     requestGeneratorIds: [],
     manifestNumber: null,
     discharges: [],
@@ -167,7 +168,6 @@ describe('buildWeighingEntryDrafts', () => {
         wasteTypeId: 'waste-a',
         wasteTypeLocked: true,
         generatorId: '',
-        originId: '',
         treatmentId: 'treat-1',
         manifestNumber: '',
         hazardous: false,
@@ -178,7 +178,6 @@ describe('buildWeighingEntryDrafts', () => {
         wasteTypeId: 'waste-b',
         wasteTypeLocked: true,
         generatorId: '',
-        originId: '',
         treatmentId: '',
         manifestNumber: '',
         hazardous: false,
@@ -217,7 +216,6 @@ describe('buildWeighingEntryDrafts', () => {
         wasteTypeId: '',
         wasteTypeLocked: false,
         generatorId: '',
-        originId: '',
         treatmentId: '',
         manifestNumber: '',
         hazardous: false,
@@ -234,7 +232,6 @@ describe('missingEntryDraftField', () => {
     wasteTypeId: 'waste-a',
     wasteTypeLocked: true,
     generatorId: 'gen-1',
-    originId: 'origin-1',
     treatmentId: 'treat-1',
     manifestNumber: '',
     hazardous: false,
@@ -264,9 +261,6 @@ describe('missingEntryDraftField', () => {
     expect(missingEntryDraftField({ ...complete, generatorId: '' })).toBe(
       'generatorId',
     );
-    expect(missingEntryDraftField({ ...complete, originId: '' })).toBe(
-      'originId',
-    );
     expect(missingEntryDraftField({ ...complete, treatmentId: '' })).toBe(
       'treatmentId',
     );
@@ -282,7 +276,6 @@ describe('missingEntryDraftField', () => {
           scheduledServiceId: complete.scheduledServiceId,
           wasteTypeId: complete.wasteTypeId,
           generatorId: complete.generatorId,
-          originId: complete.originId,
           treatmentId: complete.treatmentId,
         },
       ],

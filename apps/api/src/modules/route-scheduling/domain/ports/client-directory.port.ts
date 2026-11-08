@@ -23,4 +23,5 @@ export type DirectoryClient = {
   id: string;
   name: string;
   documentNumber: string | null;
+  address?: string | null;
 };

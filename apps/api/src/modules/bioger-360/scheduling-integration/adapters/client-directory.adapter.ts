@@ -39,12 +39,17 @@ export class ClientDirectoryAdapter implements ClientDirectoryPort {
     if (ids.length === 0) return {};
     const rows = await this.prisma.client.findMany({
       where: { organizationId, id: { in: ids }, deletedAt: null },
-      select: { id: true, name: true, documentNumber: true },
+      select: { id: true, name: true, documentNumber: true, address: true },
     });
     return Object.fromEntries(
       rows.map((row) => [
         row.id,
-        { id: row.id, name: row.name, documentNumber: row.documentNumber },
+        {
+          id: row.id,
+          name: row.name,
+          documentNumber: row.documentNumber,
+          address: row.address?.trim() || null,
+        },
       ]),
     );
   }

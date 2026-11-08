@@ -128,7 +128,6 @@ function entry(
     scheduledServiceId,
     wasteTypeId,
     generatorId: 'gen-1',
-    originId: 'origin-1',
     treatmentId: wasteTypeId === WASTE_B ? 'treat-b' : 'treat-a',
     ...overrides,
   };
@@ -547,7 +546,8 @@ describe('DisposalTripsService', () => {
         generatorName: '',
         generatorDocument: null,
         wasteTypeId: WASTE_A,
-        originId: 'origin-1',
+        originId: null,
+        originAddress: null,
         treatmentId: 'treat-a',
         disposalSiteId: CELL_A.id,
         manifestNumber: 'M-ss-1',
@@ -928,19 +928,6 @@ describe('DisposalTripsService', () => {
       expect(repository.registerEntry).not.toHaveBeenCalled();
     });
 
-    it('rejects an unknown origin', async () => {
-      const { service } = makeService();
-
-      await expect(
-        service.registerEntry(
-          ORG,
-          'trip-1',
-          baseEntry([entry('ss-1', WASTE_A, { originId: 'origin-x' })]),
-          'user-1',
-        ),
-      ).rejects.toThrow('Selecciona un origen válido');
-    });
-
     it('rejects a client that differs from the one of the service', async () => {
       const { service } = makeService();
 
@@ -1065,6 +1052,7 @@ describe('DisposalTripsService', () => {
             generatorDocument: null,
             wasteTypeId: WASTE_A,
             originId: 'origin-1',
+            originAddress: null,
             treatmentId: 'treat-a',
             disposalSiteId: CELL_A.id,
             manifestNumber: null,
@@ -1304,6 +1292,7 @@ describe('DisposalTripsService', () => {
         generatorDocument: null,
         wasteTypeId: WASTE_A,
         originId: 'origin-1',
+        originAddress: null,
         treatmentId: 'treat-a',
         disposalSiteId: null,
         manifestNumber: null,
@@ -1358,6 +1347,7 @@ describe('DisposalTripsService', () => {
         generatorDocument: null,
         wasteTypeId: WASTE_A,
         originId: 'origin-1',
+        originAddress: null,
         treatmentId: 'treat-a',
         disposalSiteId: siteId,
         manifestNumber: null,

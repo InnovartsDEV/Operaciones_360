@@ -15,7 +15,6 @@ export const disposalTripEntryInputSchema = z.object({
     wasteTypeId: z.string().min(1, 'Selecciona el residuo.'),
     clientId: z.string().min(1).nullish(),
     generatorId: z.string().min(1, 'Selecciona el generador.'),
-    originId: z.string().min(1, 'Selecciona el origen.'),
     treatmentId: z.string().min(1, 'Selecciona el tratamiento.'),
     manifestNumber: z.string().trim().max(100).nullish(),
     declaredKg: z

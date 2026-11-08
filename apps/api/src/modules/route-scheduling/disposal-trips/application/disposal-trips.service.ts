@@ -207,6 +207,7 @@ export function toDisposalTripView(
       generatorDocument: entry.generatorDocument,
       wasteTypeId: entry.wasteTypeId,
       originId: entry.originId,
+      originAddress: entry.originAddress,
       treatmentId: entry.treatmentId,
       disposalSite: siteOf(entry.disposalSiteId),
       manifestNumber: entry.manifestNumber,
@@ -1081,26 +1082,25 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       services.map((service) => [service.id, service]),
     );
     const wasteTypeIds = distinct(inputs.map((entry) => entry.wasteTypeId));
-    const requestedClientIds = distinct(
-      inputs
-        .filter((entry) => !serviceById.get(entry.scheduledServiceId)?.clientId)
-        .map((entry) => entry.clientId),
+    const lookupClientIds = distinct(
+      inputs.map(
+        (entry) =>
+          serviceById.get(entry.scheduledServiceId)?.clientId ?? entry.clientId,
+      ),
     );
-    const [treatments, origins, clients, wasteTypeNames] = await Promise.all([
+    const [treatments, clients, wasteTypeNames] = await Promise.all([
       this.treatmentCatalog.findTreatmentsByWasteTypes(
         organizationId,
         wasteTypeIds,
       ),
-      this.disposalTrips.findOrigins(organizationId),
-      requestedClientIds.length > 0
+      lookupClientIds.length > 0
         ? this.clientDirectory.findOrganizationClients(
             organizationId,
-            requestedClientIds,
+            lookupClientIds,
           )
         : Promise.resolve({} as Record<string, DirectoryClient>),
       this.disposalTrips.findParameterNames(organizationId, wasteTypeIds),
     ]);
-    const originIds = new Set(origins.map((origin) => origin.id));
 
     const resolved = inputs.map((entry) => {
       const service = serviceById.get(entry.scheduledServiceId)!;
@@ -1114,11 +1114,6 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       if (!treatment.disposalSite) {
         throw new BadRequestException(
           `El tratamiento ${treatment.name} no tiene celda de disposición configurada para el residuo ${wasteTypeNames[entry.wasteTypeId] ?? entry.wasteTypeId}. Configúrala en Tratamientos.`,
-        );
-      }
-      if (!originIds.has(entry.originId)) {
-        throw new BadRequestException(
-          `Selecciona un origen válido para el servicio ${serviceReference(service)}.`,
         );
       }
       const requestedClientId = entry.clientId ?? null;
@@ -1140,14 +1135,16 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           `El cliente indicado para el servicio ${serviceReference(service)} no es válido.`,
         );
       }
+      const clientId = service.clientId ?? requestedClientId;
       return {
         scheduledServiceId: service.id,
-        clientId: service.clientId ?? requestedClientId,
+        clientId,
         generatorId: entry.generatorId,
         generatorName: '',
         generatorDocument: null,
         wasteTypeId: entry.wasteTypeId,
-        originId: entry.originId,
+        originId: null,
+        originAddress: (clientId ? clients[clientId]?.address : null) ?? null,
         treatmentId: entry.treatmentId,
         disposalSiteId: treatment.disposalSite.id,
         manifestNumber:
@@ -1447,6 +1444,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         clientId: service.clientId,
         clientName: client?.name ?? null,
         clientDocumentNumber: client?.documentNumber ?? null,
+        clientAddress: client?.address ?? null,
         requestGeneratorIds: service.externalRequestId
           ? (requestGenerators.get(service.externalRequestId) ?? [])
           : [],

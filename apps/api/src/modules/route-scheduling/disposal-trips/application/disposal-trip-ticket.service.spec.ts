@@ -19,6 +19,7 @@ function makeEntry(overrides: Partial<DisposalTrip['entries'][number]> = {}) {
     generatorDocument: '900000001',
     wasteTypeId: 'wt-1',
     originId: 'origin-1',
+    originAddress: null,
     treatmentId: 'treat-1',
     disposalSiteId: 'site-1',
     manifestNumber: null,

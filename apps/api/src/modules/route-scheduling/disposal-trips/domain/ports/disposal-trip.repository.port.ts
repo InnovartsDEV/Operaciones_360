@@ -65,7 +65,8 @@ export interface DisposalTripEntryToCreate {
   generatorName: string;
   generatorDocument: string | null;
   wasteTypeId: string;
-  originId: string;
+  originId: string | null;
+  originAddress: string | null;
   treatmentId: string;
   disposalSiteId: string;
   manifestNumber: string | null;

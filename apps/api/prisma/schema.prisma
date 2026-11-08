@@ -1793,7 +1793,8 @@ model DisposalTripEntry {
   generatorDocument  String?           @map("generator_document")
   wasteTypeId        String            @map("waste_type_id") @db.Uuid
   wasteType          TipoResiduo       @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  originId           String            @map("origin_id")
+  originId           String?           @map("origin_id")
+  originAddress      String?           @map("origin_address")
   treatmentId        String            @map("treatment_id")
   disposalSiteId     String?           @map("disposal_site_id") @db.Uuid
   disposalSite       DisposalSite?     @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)

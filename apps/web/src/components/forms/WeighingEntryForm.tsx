@@ -58,14 +58,13 @@ import { WeighingDialogFrame } from './weighing-dialog-frame';
 import { Badge } from '../ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
-type ClientChoice = { id: string; name: string; documentNumber: string | null };
+type ClientChoice = { id: string; name: string; documentNumber: string | null; address: string | null };
 
 type ClientsResponse = { items: Client[]; total: number };
 
 const DRAFT_FIELD_MESSAGE: Record<NonNullable<ReturnType<typeof missingEntryDraftField>>, string> = {
     wasteTypeId: 'Selecciona el residuo.',
     generatorId: 'Selecciona el generador.',
-    originId: 'Selecciona el origen.',
     treatmentId: 'Selecciona el tratamiento.',
     manifestNumber: `${HAZARDOUS_MANIFEST_MESSAGE}.`,
 };
@@ -178,7 +177,7 @@ export function WeighingEntryForm({
 }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
-    const { trip, vehicle, services, origins } = detail;
+    const { trip, vehicle, services } = detail;
     const [drafts, setDrafts] = useState<WeighingEntryDraft[]>(() => buildWeighingEntryDrafts(services));
     const [clientByService, setClientByService] = useState<Record<string, ClientChoice | null>>({});
     const [scaleId, setScaleId] = useState('');
@@ -286,7 +285,6 @@ export function WeighingEntryForm({
                     wasteTypeId: draft.wasteTypeId,
                     clientId: service?.clientId ? undefined : (clientByService[draft.scheduledServiceId]?.id ?? null),
                     generatorId: draft.generatorId,
-                    originId: draft.originId,
                     treatmentId: draft.treatmentId,
                     manifestNumber: draft.manifestNumber.trim() || null,
                     declaredKg: parseWeightInput(draft.declaredKg),
@@ -306,7 +304,7 @@ export function WeighingEntryForm({
         usesTare && !missingTare && weight !== null ? computeTripNetWeight(weight, vehicle.tareWeight as number) : null;
     const belowTare = tareNetWeight !== null && tareNetWeight < 0;
     const cannotSubmit =
-        services.length === 0 || origins.length === 0 || cellIssue !== null || belowTare;
+        services.length === 0 || cellIssue !== null || belowTare;
 
     return (
         <WeighingDialogFrame
@@ -442,15 +440,6 @@ export function WeighingEntryForm({
                         </AlertDescription>
                     </Alert>
                 )}
-                {origins.length === 0 && (
-                    <Alert variant="destructive">
-                        <AlertTriangle />
-                        <AlertDescription>
-                            No hay orígenes de residuo configurados. Un administrador debe crearlos en Parámetros → Origen
-                            del Residuo antes de registrar el pesaje.
-                        </AlertDescription>
-                    </Alert>
-                )}
 
                 <VehicleSummary vehicleId={vehicle.id} plate={trip.plate} drivers={driverNames} />
 
@@ -478,7 +467,6 @@ export function WeighingEntryForm({
                                     service={service}
                                     chosenClient={clientByService[service.id] ?? null}
                                     serviceDate={trip.serviceDate.slice(0, 10)}
-                                    origins={origins}
                                     treatments={treatments ?? []}
                                     cell={draftCells[index]}
                                     submitted={submitted}
@@ -612,7 +600,7 @@ function ClientPicker({
                             type="button"
                             className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                             onClick={() => {
-                                onChange({ id: client.id, name: client.name, documentNumber: client.documentNumber });
+                                onChange({ id: client.id, name: client.name, documentNumber: client.documentNumber, address: client.address || null });
                                 setSearch('');
                             }}
                         >
@@ -636,7 +624,6 @@ function EntryDraftFields({
     service,
     chosenClient,
     serviceDate,
-    origins,
     treatments,
     cell,
     submitted,
@@ -647,7 +634,6 @@ function EntryDraftFields({
     service: WeighingTripService;
     chosenClient: ClientChoice | null;
     serviceDate: string;
-    origins: WeighingCatalogItem[];
     treatments: TreatmentWithWasteTypes[];
     cell: DraftCell;
     submitted: boolean;
@@ -684,7 +670,7 @@ function EntryDraftFields({
         ? `/api/weighing/clients/${encodeURIComponent(generatorClientId)}/generators`
         : null;
     const onGeneratorChange = (generatorId: string) => onChange({ generatorId });
-    const originError = submitted && !draft.originId ? DRAFT_FIELD_MESSAGE.originId : null;
+    const originAddress = service.clientId ? service.clientAddress : (chosenClient?.address ?? null);
     const manifestError =
         submitted && draft.hazardous && !draft.manifestNumber.trim() ? DRAFT_FIELD_MESSAGE.manifestNumber : null;
     const kgSuggestion = declaredKgSuggestion(service, draft.wasteTypeId);
@@ -762,16 +748,16 @@ function EntryDraftFields({
                         error={kgError}
                     />
                 </div>
-                <CatalogSelectField
-                    id={`${idPrefix}-origin`}
-                    label="Origen / corriente"
-                    placeholder="Selecciona el origen"
-                    items={origins}
-                    value={draft.originId}
-                    onChange={(originId) => onChange({ originId })}
-                    error={originError}
-                    emptyMessage="Sin orígenes configurados"
-                />
+                <div className="grid gap-2">
+                    <Label htmlFor={`${idPrefix}-origin`}>Origen</Label>
+                    <Input
+                        id={`${idPrefix}-origin`}
+                        readOnly
+                        disabled
+                        value={originAddress ?? (service.clientId || chosenClient ? 'Cliente sin dirección registrada' : 'Selecciona primero el cliente')}
+                    />
+                    <p className="text-xs text-muted-foreground">Dirección registrada en la ficha del cliente.</p>
+                </div>
                 {draft.wasteTypeLocked ? (
                     <CatalogSelectField
                         id={`${idPrefix}-treatment`}

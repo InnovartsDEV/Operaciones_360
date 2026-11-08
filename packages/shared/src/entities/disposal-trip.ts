@@ -88,7 +88,8 @@ export type DisposalTripEntry = {
     generatorName: string;
     generatorDocument: string | null;
     wasteTypeId: string;
-    originId: string;
+    originId: string | null;
+    originAddress: string | null;
     treatmentId: string;
     disposalSite: CodeNameRef | null;
     manifestNumber: string | null;
@@ -179,6 +180,7 @@ export type WeighingTripService = {
     clientId: string | null;
     clientName: string | null;
     clientDocumentNumber: string | null;
+    clientAddress: string | null;
     requestGeneratorIds: string[];
     manifestNumber: string | null;
     discharges: WeighingServiceDischarge[];

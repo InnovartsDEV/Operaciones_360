@@ -113,7 +113,9 @@ export class ClientTripSummaryService {
         distinctIds([
           vehicleTypeId,
           ...entries.map((entry) => entry.wasteTypeId),
-          ...entries.map((entry) => entry.originId),
+          ...entries.flatMap((entry) =>
+            entry.originId ? [entry.originId] : [],
+          ),
         ]),
       ),
       this.disposalTrips.findTreatmentNames(
@@ -164,7 +166,9 @@ export class ClientTripSummaryService {
         return {
           scheduledServiceId: entry.scheduledServiceId,
           wasteTypeName: parameterNames[entry.wasteTypeId] ?? null,
-          originName: parameterNames[entry.originId] ?? null,
+          originName:
+            entry.originAddress ??
+            (entry.originId ? (parameterNames[entry.originId] ?? null) : null),
           treatmentName: treatmentNames[entry.treatmentId] ?? null,
           disposalSiteName: entry.disposalSiteId
             ? (sites[entry.disposalSiteId]?.name ?? null)

@@ -721,7 +721,7 @@ export function WeighingTab() {
                                                                 : '—'}
                                                         </span>
                                                         <span className="text-xs text-muted-foreground">
-                                                            Origen: {originNameById.get(entry.originId) ?? entry.originId} ·
+                                                            Origen: {entry.originAddress ?? (entry.originId ? (originNameById.get(entry.originId) ?? entry.originId) : '—')} ·
                                                             Tratamiento:{' '}
                                                             {treatmentNameById.get(entry.treatmentId) ?? entry.treatmentId}
                                                         </span>
