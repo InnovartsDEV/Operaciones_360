@@ -418,12 +418,12 @@ export function ClientForm({
                     <div className="grid gap-3 sm:grid-cols-2">
                         {(
                             [
-                                ['client-business-agent', 'Agente de comercio exterior', 'isBusinessAgent'],
+                                // ['client-business-agent', 'Agente de comercio exterior', 'isBusinessAgent'],
                                 ['client-domiciliary', 'Domiciliario', 'domiciliary'],
-                                ['client-is-ship', 'Barco', 'isShip'],
-                                ['client-route-sheet', 'Hoja de ruta', 'isRouteSheet'],
-                                ['client-check-enabled', 'Chequeo habilitado', 'isCheckEnabled'],
-                                ['client-is-hospital', 'Hospital', 'isHospital'],
+                                // ['client-is-ship', 'Barco', 'isShip'],
+                                // ['client-route-sheet', 'Hoja de ruta', 'isRouteSheet'],
+                                // ['client-check-enabled', 'Chequeo habilitado', 'isCheckEnabled'],
+                                // ['client-is-hospital', 'Hospital', 'isHospital'],
                                 ['client-exit-weighing', 'Pesar sus vehículos también al salir (si no, se usa la tara)', 'requiresExitWeighing'],
                                 ['client-is-active', 'Activo', 'isActive'],
                             ] as const
