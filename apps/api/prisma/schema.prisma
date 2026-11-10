@@ -339,6 +339,7 @@ model TipoResiduo {
   disposalTripEntries        DisposalTripEntry[]
   tarifasResiduo             TarifaResiduo[]
   deliveryProposalTripWastes WasteRequestDeliveryProposalTripWaste[]
+  deliveryWindowWastes       ClientDeliveryWindowWaste[]
 
   @@unique([organizationId, code], where: { deletedAt: null })
   @@index([organizationId])
@@ -806,6 +807,58 @@ enum DeliveryProposalKind {
   ENTREGA_RECURRENTE
 }
 
+enum DeliveryWindowStatus {
+  ACTIVA
+  COMPLETADA
+  VENCIDA
+  CANCELADA
+}
+
+model ClientDeliveryWindow {
+  id                String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String               @map("organization_id")
+  externalRequestId String               @map("external_request_id") @db.Uuid
+  label             String?              @map("label")
+  clientId          String               @map("client_id") @db.Uuid
+  vehicleId         String               @map("vehicle_id") @db.Uuid
+  vehicle           Vehicle              @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  driverId          String               @map("driver_id") @db.Uuid
+  driver            Drivers              @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  startDate         DateTime             @map("start_date") @db.Date
+  endDate           DateTime             @map("end_date") @db.Date
+  startTime         String               @map("start_time")
+  endTime           String               @map("end_time")
+  status            DeliveryWindowStatus @default(ACTIVA)
+  closedAt          DateTime?            @map("closed_at")
+  closedReason      String?              @map("closed_reason") @db.Text
+  closedByUserId    String?              @map("closed_by_user_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  wastes               ClientDeliveryWindowWaste[]
+  services             ScheduledService[]                @relation("DeliveryWindowServices")
+  proposalTrip         WasteRequestDeliveryProposalTrip? @relation("ProposalTripWindow")
+  replacementProposals WasteRequestDeliveryProposal[]    @relation("ProposalReplacesWindow")
+
+  @@index([organizationId, vehicleId, status])
+  @@index([externalRequestId, status])
+  @@map("client_delivery_windows")
+}
+
+model ClientDeliveryWindowWaste {
+  id                String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  windowId          String               @map("window_id") @db.Uuid
+  window            ClientDeliveryWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
+  wasteTypeId       String               @map("waste_type_id") @db.Uuid
+  wasteType         TipoResiduo          @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict)
+  declaredQuantity  Decimal?             @map("declared_quantity") @db.Decimal(10, 2)
+  measurementUnitId String?              @map("measurement_unit_id")
+
+  @@unique([windowId, wasteTypeId])
+  @@map("client_delivery_window_wastes")
+}
+
 enum DeliveryProposalStatus {
   PENDIENTE
   APROBADA
@@ -828,12 +881,14 @@ model WasteRequestDeliveryProposal {
   recurringFrom     DateTime? @map("recurring_from") @db.Date
   recurringTo       DateTime? @map("recurring_to") @db.Date
 
-  replacesScheduledServiceId String?           @map("replaces_scheduled_service_id") @db.Uuid
-  replacesScheduledService   ScheduledService? @relation("ProposalReplacesService", fields: [replacesScheduledServiceId], references: [id], onDelete: SetNull)
-  replacesFixedRouteId       String?           @map("replaces_fixed_route_id") @db.Uuid
-  replacesFixedRoute         FixedRoute?       @relation("ProposalReplacesRoute", fields: [replacesFixedRouteId], references: [id], onDelete: SetNull)
-  createdFixedRouteId        String?           @unique @map("created_fixed_route_id") @db.Uuid
-  createdFixedRoute          FixedRoute?       @relation("ProposalCreatedRoute", fields: [createdFixedRouteId], references: [id], onDelete: SetNull)
+  replacesScheduledServiceId String?               @map("replaces_scheduled_service_id") @db.Uuid
+  replacesScheduledService   ScheduledService?     @relation("ProposalReplacesService", fields: [replacesScheduledServiceId], references: [id], onDelete: SetNull)
+  replacesFixedRouteId       String?               @map("replaces_fixed_route_id") @db.Uuid
+  replacesFixedRoute         FixedRoute?           @relation("ProposalReplacesRoute", fields: [replacesFixedRouteId], references: [id], onDelete: SetNull)
+  createdFixedRouteId        String?               @unique @map("created_fixed_route_id") @db.Uuid
+  createdFixedRoute          FixedRoute?           @relation("ProposalCreatedRoute", fields: [createdFixedRouteId], references: [id], onDelete: SetNull)
+  replacesDeliveryWindowId   String?               @map("replaces_delivery_window_id") @db.Uuid
+  replacesDeliveryWindow     ClientDeliveryWindow? @relation("ProposalReplacesWindow", fields: [replacesDeliveryWindowId], references: [id], onDelete: SetNull)
 
   observations       String?   @db.Text
   proposedByUserId   String    @map("proposed_by_user_id")
@@ -851,9 +906,10 @@ model WasteRequestDeliveryProposal {
   trips WasteRequestDeliveryProposalTrip[]
 
   @@unique([organizationId, folio])
-  @@unique([wasteRequestId], where: raw("((status = 'PENDIENTE'::\"DeliveryProposalStatus\") AND (kind = 'ENTREGA_SOLICITUD'::\"DeliveryProposalKind\") AND (replaces_scheduled_service_id IS NULL))"), map: "delivery_proposals_pending_request_key")
+  @@unique([wasteRequestId], where: raw("((status = 'PENDIENTE'::\"DeliveryProposalStatus\") AND (kind = 'ENTREGA_SOLICITUD'::\"DeliveryProposalKind\") AND (replaces_scheduled_service_id IS NULL) AND (replaces_delivery_window_id IS NULL))"), map: "delivery_proposals_pending_request_key")
   @@unique([replacesScheduledServiceId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "delivery_proposals_pending_service_key")
   @@unique([replacesFixedRouteId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "delivery_proposals_pending_route_key")
+  @@unique([replacesDeliveryWindowId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "delivery_proposals_pending_window_key")
   @@index([organizationId, status, proposedAt])
   @@index([wasteRequestId, status])
   @@index([clientId, status])
@@ -888,6 +944,13 @@ model WasteRequestDeliveryProposalTrip {
 
   scheduledServiceId String?           @unique @map("scheduled_service_id") @db.Uuid
   scheduledService   ScheduledService? @relation("ProposalTripService", fields: [scheduledServiceId], references: [id], onDelete: SetNull)
+
+  windowEndDate         DateTime?             @map("window_end_date") @db.Date
+  windowEndTime         String?               @map("window_end_time")
+  proposedWindowEndDate DateTime?             @map("proposed_window_end_date") @db.Date
+  proposedWindowEndTime String?               @map("proposed_window_end_time")
+  deliveryWindowId      String?               @unique @map("delivery_window_id") @db.Uuid
+  deliveryWindow        ClientDeliveryWindow? @relation("ProposalTripWindow", fields: [deliveryWindowId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1337,6 +1400,7 @@ model Vehicle {
   vehicleDepartures     VehicleDeparture[]
   disposalTrips         DisposalTrip[]
   deliveryProposalTrips WasteRequestDeliveryProposalTrip[]
+  deliveryWindows       ClientDeliveryWindow[]
 
   @@unique([organizationId, plate], where: { deletedAt: null }, map: "vehicles_organization_id_plate_key")
   @@index([organizationId])
@@ -1585,6 +1649,10 @@ model ScheduledService {
   proposalTrip          WasteRequestDeliveryProposalTrip? @relation("ProposalTripService")
   replacingProposals    WasteRequestDeliveryProposal[]    @relation("ProposalReplacesService")
 
+  deliveryWindowId String?               @map("delivery_window_id") @db.Uuid
+  deliveryWindow   ClientDeliveryWindow? @relation("DeliveryWindowServices", fields: [deliveryWindowId], references: [id], onDelete: SetNull)
+  outsideWindow    Boolean               @default(false) @map("outside_window")
+
   @@unique([fixedRouteStopId, serviceDate])
   @@unique([externalRequestId, requestSequence])
   @@index([externalRequestId])
@@ -1593,6 +1661,7 @@ model ScheduledService {
   @@index([serviceDate])
   @@index([driverId])
   @@index([referenceWasteRequestId])
+  @@index([deliveryWindowId])
   @@map("scheduled_services")
 }
 
@@ -1884,6 +1953,7 @@ model Drivers {
   disposalTrips         DisposalTrip[]                     @relation("DisposalTripDriver")
   unloadedTrips         DisposalTrip[]                     @relation("DisposalTripUnloadDriver")
   deliveryProposalTrips WasteRequestDeliveryProposalTrip[]
+  deliveryWindows       ClientDeliveryWindow[]
 
   @@unique([organizationId, userId])
   @@unique([organizationId, typeDocument, numberDocument], where: { deletedAt: null, clientId: null }, map: "drivers_organization_id_type_document_number_document_key")
