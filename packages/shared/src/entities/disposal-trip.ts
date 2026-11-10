@@ -1,6 +1,7 @@
 import type { ScheduledServiceSource, ScheduledServiceStatus } from './fixed-route';
 import type { CodeNameRef } from './treatment';
 import type { KgTotal } from '../lib/measurement-units';
+import type { PlateDeliveryWindow } from './delivery-window';
 
 export const DISPOSAL_TRIP_STATUSES = ['PENDIENTE_INGRESO', 'EN_PLANTA', 'FINALIZADO'] as const;
 export type DisposalTripStatus = (typeof DISPOSAL_TRIP_STATUSES)[number];
@@ -187,6 +188,7 @@ export type WeighingTripService = {
     discharges: WeighingServiceDischarge[];
     allowedWasteTypes: WeighingWasteTypeOption[] | null;
     declaredKgSuggestions: WeighingDeclaredKgSuggestion[];
+    outsideWindow: boolean;
 };
 
 export type PlateLookupVehicle = {
@@ -281,6 +283,7 @@ export type PlateLookupResult = {
     upcomingServices: PlateUpcomingService[];
     clientOwner: PlateClientOwner | null;
     clientDeliveries: PlateClientDelivery[];
+    deliveryWindow: PlateDeliveryWindow | null;
     lastWeighing: PlateLastWeighing | null;
     history: PlateHistoryItem[];
 };

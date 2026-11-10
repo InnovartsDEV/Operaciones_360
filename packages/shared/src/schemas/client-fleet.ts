@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { driverDocumentTypes, isValidDriverDocumentNumber, type DriverDocumentType } from './driver';
 import { WEEKDAY_CODES } from './fixed-route';
+import { deliveryWindowRangeFieldsSchema, refineDeliveryWindowRange } from './delivery-window';
 
 export const CLIENT_FLEET_PLATE_TAKEN_MESSAGE = 'Esta placa ya está registrada. Comunícate con Bioger.';
 export const CLIENT_DELIVERY_NO_CONTRACT_MESSAGE =
@@ -147,6 +148,30 @@ export const clientDeliveryPlanSchema = z
     .object({ vehicles: clientDeliveryVehiclesSchema })
     .superRefine((data, ctx) => refineDistinctDeliverySlots(data.vehicles, ctx, 'vehicles'));
 export type ClientDeliveryPlan = z.infer<typeof clientDeliveryPlanSchema>;
+
+export const clientDeliveryWindowVehicleSchema = deliveryWindowRangeFieldsSchema
+    .extend({
+        wastes: z
+            .array(deliveryVehicleWasteSchema)
+            .min(1, 'Agrega al menos un residuo.')
+            .max(50)
+            .refine((wastes) => new Set(wastes.map((w) => w.wasteTypeId)).size === wastes.length, {
+                message: 'Hay residuos repetidos.',
+            }),
+    })
+    .superRefine((data, ctx) => refineDeliveryWindowRange(data, ctx));
+export type ClientDeliveryWindowVehicle = z.infer<typeof clientDeliveryWindowVehicleSchema>;
+
+export const clientDeliveryWindowVehiclesSchema = z
+    .array(clientDeliveryWindowVehicleSchema)
+    .min(1, 'Agrega un vehículo.')
+    .max(CLIENT_DELIVERY_MAX_VEHICLES, `Máximo ${CLIENT_DELIVERY_MAX_VEHICLES} vehículos por entrega.`)
+    .refine((vehicles) => new Set(vehicles.map((v) => v.vehicleId)).size === vehicles.length, {
+        message: 'Hay vehículos repetidos.',
+    });
+
+export const clientDeliveryWindowPlanSchema = z.object({ vehicles: clientDeliveryWindowVehiclesSchema });
+export type ClientDeliveryWindowPlan = z.infer<typeof clientDeliveryWindowPlanSchema>;
 
 export const rescheduleClientDeliverySchema = clientDeliveryConfirmationSchema.extend({
     scheduledServiceId: z.string().min(1),

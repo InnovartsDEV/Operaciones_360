@@ -2,8 +2,13 @@ import { z } from "zod";
 import { WEEKDAY_CODES } from "./fixed-route";
 import {
   clientDeliveryVehiclesSchema,
+  clientDeliveryWindowVehiclesSchema,
   refineDistinctDeliverySlots,
 } from "./client-fleet";
+import {
+  deliveryWindowRangeFieldsSchema,
+  refineDeliveryWindowRange,
+} from "./delivery-window";
 
 export const DELIVERY_PROPOSAL_KINDS = [
   "ENTREGA_SOLICITUD",
@@ -206,6 +211,24 @@ export type ProposeRequestDelivery = z.infer<
   typeof proposeRequestDeliverySchema
 >;
 
+export const proposeRequestDeliveryWindowSchema = z.object({
+  vehicles: clientDeliveryWindowVehiclesSchema,
+  observations: observationsSchema,
+});
+export type ProposeRequestDeliveryWindow = z.infer<
+  typeof proposeRequestDeliveryWindowSchema
+>;
+
+export const requestDeliveryWindowChangeSchema = deliveryWindowRangeFieldsSchema
+  .extend({
+    replacesDeliveryWindowId: z.string().min(1),
+    observations: observationsSchema,
+  })
+  .superRefine((data, ctx) => refineDeliveryWindowRange(data, ctx));
+export type RequestDeliveryWindowChange = z.infer<
+  typeof requestDeliveryWindowChangeSchema
+>;
+
 export const createDeliveryReplacementSchema = z
   .object({
     replacesScheduledServiceId: z.string().min(1).nullish(),
@@ -272,6 +295,8 @@ export const approveDeliveryProposalTripSchema = z.object({
   driverId: z.string().min(1).optional(),
   date: dateOnlySchema.optional(),
   time: timeSchema.optional(),
+  windowEndDate: dateOnlySchema.optional(),
+  windowEndTime: timeSchema.optional(),
 });
 export type ApproveDeliveryProposalTrip = z.infer<
   typeof approveDeliveryProposalTripSchema

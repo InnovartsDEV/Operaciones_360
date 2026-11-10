@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { WasteRequestStatus } from '../entities/waste-request';
 import { NIT_DOCUMENT_TYPE_CODE } from '../const/waste-request-catalogs';
 import { getCitiesByDepartment } from '../const/colombia-divipola';
-import { clientDeliveryPlanSchema, wasteRequestDeliverySchema } from './client-fleet';
+import { clientDeliveryWindowPlanSchema, wasteRequestDeliverySchema } from './client-fleet';
 import { generatorIdsSchema } from './generator';
 
 export const wasteRequestChannelSchema = z.enum(['PORTAL', 'INTERNAL']);
@@ -529,7 +529,7 @@ export const clientRespondWasteRequestSchema = z
     .object({
         decision: z.enum(['ACEPTADA_CLIENTE', 'RECHAZADA_CLIENTE']),
         reason: z.string().trim().max(500).optional(),
-        delivery: clientDeliveryPlanSchema.optional(),
+        delivery: clientDeliveryWindowPlanSchema.optional(),
     })
     .refine((data) => data.decision !== 'RECHAZADA_CLIENTE' || !!data.reason?.trim(), {
         message: 'Debe indicar un motivo de rechazo.',

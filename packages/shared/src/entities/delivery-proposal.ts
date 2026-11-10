@@ -27,7 +27,12 @@ export type DeliveryProposalTrip = {
   proposedDriverName: string | null;
   proposedDate: string | null;
   proposedTime: string | null;
+  windowEndDate: string | null;
+  windowEndTime: string | null;
+  proposedWindowEndDate: string | null;
+  proposedWindowEndTime: string | null;
   scheduledServiceId: string | null;
+  deliveryWindowId: string | null;
   wastes: DeliveryProposalTripWaste[];
 };
 
@@ -36,6 +41,7 @@ export type DeliveryProposalCurrent = {
   driverName: string | null;
   date: string | null;
   time: string | null;
+  endTime: string | null;
   weekdays: WeekdayCode[];
   startDate: string | null;
   endDate: string | null;
@@ -57,6 +63,7 @@ export type DeliveryProposal = {
   recurringTo: string | null;
   replacesScheduledServiceId: string | null;
   replacesFixedRouteId: string | null;
+  replacesDeliveryWindowId: string | null;
   createdFixedRouteId: string | null;
   observations: string | null;
   proposedAt: string;

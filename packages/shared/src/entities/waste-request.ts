@@ -2,6 +2,7 @@ import type { SelectableTarifaResiduo, SelectableTarifaVehiculo } from './tarifa
 import type { TreatmentWithDisposalSite } from './treatment';
 import type { ScheduledServiceStatus } from './fixed-route';
 import type { DeliveryProposal } from './delivery-proposal';
+import type { ClientDeliveryWindow } from './delivery-window';
 import type { DisposalTripStatus } from './disposal-trip';
 import type { GeneratorRef } from './generator';
 
@@ -29,6 +30,7 @@ export type WasteRequestService = {
     requestSequence: number | null;
     status: ScheduledServiceStatus;
     isClientDelivery: boolean;
+    deliveryWindowId: string | null;
     vehicleId: string;
     vehiclePlate: string | null;
     driverId: string | null;
@@ -183,6 +185,8 @@ export type WasteRequest = {
     deliveryVehicles?: WasteRequestDeliveryVehicle[];
     deliveryProposal?: DeliveryProposal | null;
     deliveryProposals?: DeliveryProposal[];
+    deliveryWindows?: ClientDeliveryWindow[];
+    canAddDeliveryVehicle?: boolean;
     services: WasteRequestService[];
     nextService: WasteRequestService | null;
     overdue: boolean;
