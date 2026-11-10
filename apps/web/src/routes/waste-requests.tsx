@@ -6,6 +6,7 @@ import type { ColumnDef, RowSelectionState, VisibilityState } from '@tanstack/re
 import { motion } from 'motion/react';
 import {
     NIT_DOCUMENT_TYPE_CODE,
+    scheduledVehicleCount,
     CLIENT_CREDIT_STUDY_STATUS_LABEL,
     type Client,
     WASTE_REQUEST_DISPLAY_STATUSES,
@@ -1233,15 +1234,15 @@ function WasteRequestsTable({
                 header: 'Programación',
                 cell: ({ row }) => {
                     const next = row.original.nextService;
-                    const active = row.original.services.filter((service) => service.status !== 'CANCELADO');
+                    const vehicles = scheduledVehicleCount(row.original.services);
                     if (!next) {
                         return (
                             <span className="text-muted-foreground">
-                                {active.length > 0 ? `${active.length} ${active.length === 1 ? 'vehículo' : 'vehículos'}` : '—'}
+                                {vehicles > 0 ? `${vehicles} ${vehicles === 1 ? 'vehículo' : 'vehículos'}` : '—'}
                             </span>
                         );
                     }
-                    const others = active.length - 1;
+                    const others = vehicles - 1;
                     return (
                         <TruncatedText
                             value={`${formatDateOnly(next.serviceDate)}${next.pickupTime ? ` ${next.pickupTime}` : ''} · ${next.vehiclePlate ?? '—'}${others > 0 ? ` +${others} ${others === 1 ? 'vehículo' : 'vehículos'}` : ''}`}

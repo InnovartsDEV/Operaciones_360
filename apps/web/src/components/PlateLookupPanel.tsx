@@ -4,6 +4,8 @@ import {
     normalizePlate,
     type ClientArrivalResult,
     type PlateClientDelivery,
+    type PlateDeliveryWindow,
+    DELIVERY_WINDOW_OUTSIDE_LABEL,
     type PlateClientOwner,
     vehicleNeedsTare,
     type PlateHistoryItem,
@@ -204,85 +206,70 @@ function formatCapacity(capacity: { value: number; unit: string | null }): strin
     return capacity.unit ? `${capacity.value} ${capacity.unit}` : `${capacity.value} (sin unidad configurada)`;
 }
 
+function formatKgValue(value: number) {
+    return value.toLocaleString('es-CO', { maximumFractionDigits: 2 });
+}
+
+function DeliveryWindowBlock({ window }: { window: PlateDeliveryWindow }) {
+    return (
+        <div className="grid gap-2 rounded-lg border p-2 text-sm">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-medium">Franja de ingreso</span>
+                {window.requestFolio && <span className="text-muted-foreground">Solicitud {window.requestFolio}</span>}
+            </p>
+            <p className="text-muted-foreground">
+                Del {formatDateOnly(window.startDate)} al {formatDateOnly(window.endDate)} · de {window.startTime} a{' '}
+                {window.endTime}
+            </p>
+            <p className="tabular-nums text-muted-foreground">
+                {window.entriesCount} {window.entriesCount === 1 ? 'ingreso' : 'ingresos'} ·{' '}
+                {formatKgValue(window.deliveredKg)}
+                {window.requestedKg !== null ? ` de ${formatKgValue(window.requestedKg)}` : ''} kg entregados
+            </p>
+            {window.outsideReason && (
+                <Alert className="border-amber-500/40 text-amber-700 dark:text-amber-400">
+                    <AlertTriangle />
+                    <AlertDescription>
+                        {DELIVERY_WINDOW_OUTSIDE_LABEL}: {window.outsideReason}
+                    </AlertDescription>
+                </Alert>
+            )}
+        </div>
+    );
+}
+
 function ClientArrivalSection({
-    vehicleId,
     owner,
     deliveries,
-    canRegister,
-    isOnline,
+    deliveryWindow,
 }: {
-    vehicleId: string;
     owner: PlateClientOwner;
     deliveries: PlateClientDelivery[];
-    canRegister: boolean;
-    isOnline: boolean;
+    deliveryWindow: PlateDeliveryWindow | null;
 }) {
-    const queryClient = useQueryClient();
-    const [manifestNumber, setManifestNumber] = useState('');
-    const arrival = useMutation({
-        mutationFn: () =>
-            apiClient.post<ClientArrivalResult>('/api/weighing/client-arrivals', {
-                vehicleId,
-                manifestNumber: manifestNumber.trim() || null,
-            }),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: weighingKeys.all() }),
-    });
-
     return (
         <section className="grid gap-2">
             <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 Entregas del cliente
                 <Badge variant="outline">Flota de {owner.name}</Badge>
             </h3>
-            {deliveries.length === 0 ? (
+            {deliveryWindow && <DeliveryWindowBlock window={deliveryWindow} />}
+            {deliveries.length === 0 && !deliveryWindow && (
                 <p className="text-sm text-muted-foreground">No hay entrega programada para este vehículo.</p>
-            ) : (
-                <>
-                    <ul className="grid gap-1 text-sm">
-                        {deliveries.map((delivery) => (
-                            <li key={delivery.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border p-2">
-                                <span className="font-medium">{serviceTitle(delivery)}</span>
-                                <span className="text-muted-foreground">
-                                    {formatDateOnly(delivery.serviceDate)}
-                                    {delivery.pickupTime ? ` · ${delivery.pickupTime}` : ''}
-                                </span>
-                                {delivery.overdue && <Badge variant="destructive">Entrega pendiente</Badge>}
-                            </li>
-                        ))}
-                    </ul>
-                    {canRegister && (
-                        <div className="flex flex-wrap items-end gap-2">
-                            <div className="flex flex-col gap-1.5 sm:w-64">
-                                <Label htmlFor="client-arrival-manifest">Número de manifiesto (opcional)</Label>
-                                <Input
-                                    id="client-arrival-manifest"
-                                    autoComplete="off"
-                                    maxLength={100}
-                                    value={manifestNumber}
-                                    onChange={(event) => setManifestNumber(event.target.value)}
-                                />
-                            </div>
-                            <Button
-                                type="button"
-                                disabled={!isOnline || arrival.isPending}
-                                onClick={() => arrival.mutate()}
-                            >
-                                <LogIn />
-                                {arrival.isPending ? 'Registrando…' : 'Registrar llegada'}
-                            </Button>
-                        </div>
-                    )}
-                    {arrival.isError && (
-                        <Alert variant="destructive">
-                            <AlertCircle />
-                            <AlertDescription>
-                                {arrival.error instanceof Error
-                                    ? arrival.error.message
-                                    : 'No se pudo registrar la llegada.'}
-                            </AlertDescription>
-                        </Alert>
-                    )}
-                </>
+            )}
+            {deliveries.length > 0 && (
+                <ul className="grid gap-1 text-sm">
+                    {deliveries.map((delivery) => (
+                        <li key={delivery.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border p-2">
+                            <span className="font-medium">{serviceTitle(delivery)}</span>
+                            <span className="text-muted-foreground">
+                                {formatDateOnly(delivery.serviceDate)}
+                                {delivery.pickupTime ? ` · ${delivery.pickupTime}` : ''}
+                            </span>
+                            {delivery.overdue && <Badge variant="destructive">Entrega pendiente</Badge>}
+                        </li>
+                    ))}
+                </ul>
             )}
         </section>
     );
@@ -305,8 +292,17 @@ function LookupResult({
     onOpenTrip: (tripId: string) => void;
     onShowInTable: (plate: string) => void;
 }) {
-    const { vehicle, openTrip, pendingServices, upcomingServices, lastWeighing, history, clientOwner, clientDeliveries } =
-        result;
+    const {
+        vehicle,
+        openTrip,
+        pendingServices,
+        upcomingServices,
+        lastWeighing,
+        history,
+        clientOwner,
+        clientDeliveries,
+        deliveryWindow,
+    } = result;
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const effectiveId =
         pendingServices.length === 1
@@ -316,9 +312,46 @@ function LookupResult({
               : null;
     const selected = pendingServices.find((service) => service.id === effectiveId) ?? null;
 
-    const showEntry = vehicle.isActive && canEnter && openTrip?.status === 'PENDIENTE_INGRESO';
+    const queryClient = useQueryClient();
+    const arrival = useMutation({
+        mutationFn: () =>
+            apiClient.post<ClientArrivalResult>('/api/weighing/client-arrivals', {
+                vehicleId: vehicle.id,
+                manifestNumber: null,
+            }),
+        onSuccess: async (data) => {
+            await queryClient.invalidateQueries({ queryKey: weighingKeys.all() });
+            onOpenTrip(data.tripId);
+        },
+    });
+    const canArriveAndWeigh =
+        vehicle.isActive &&
+        canEnter &&
+        !!clientOwner &&
+        (clientDeliveries.length > 0 || !!deliveryWindow) &&
+        (!openTrip || (openTrip.status === 'PENDIENTE_INGRESO' && pendingServices.length === 0));
+    const showEntry =
+        vehicle.isActive &&
+        canEnter &&
+        openTrip?.status === 'PENDIENTE_INGRESO' &&
+        pendingServices.length > 0 &&
+        !canArriveAndWeigh;
     const showExit =
         vehicle.isActive && canExit && openTrip?.status === 'EN_PLANTA' && !tripUsesTare(openTrip);
+    const nextStep = canArriveAndWeigh
+        ? {
+              title: 'Vehículo listo para ingresar',
+              description: deliveryWindow?.outsideReason
+                  ? `Se registra la llegada y se abre el pesaje lleno. ${DELIVERY_WINDOW_OUTSIDE_LABEL}: ${deliveryWindow.outsideReason}.`
+                  : 'Se registra la llegada y se abre el pesaje lleno.',
+          }
+        : showEntry
+          ? { title: 'Llegada registrada', description: 'Falta el pesaje lleno del vehículo.' }
+          : showExit && openTrip
+            ? openTrip.unloadedAt
+                ? { title: 'Vehículo en planta', description: 'Ya descargó. Falta el pesaje vacío.' }
+                : { title: 'Vehículo en planta', description: 'Falta confirmar la descarga en celda.' }
+            : null;
 
     return (
         <div className="flex flex-col gap-5">
@@ -354,6 +387,62 @@ function LookupResult({
                 </Alert>
             )}
 
+            {(canArriveAndWeigh || showEntry || showExit) && (
+                <div className="grid gap-2 rounded-lg border bg-muted/30 p-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        {nextStep && (
+                            <div className="grid gap-0.5">
+                                <p className="text-sm font-medium">{nextStep.title}</p>
+                                <p className="text-sm text-muted-foreground">{nextStep.description}</p>
+                            </div>
+                        )}
+                        <div className="flex flex-wrap gap-2 *:w-full sm:*:w-auto">
+                        {canArriveAndWeigh && (
+                            <Button
+                                type="button"
+                                disabled={!isOnline || opening || arrival.isPending}
+                                onClick={() => arrival.mutate()}
+                            >
+                                <LogIn />
+                                {arrival.isPending ? 'Registrando…' : 'Registrar pesaje lleno'}
+                            </Button>
+                        )}
+                        {showEntry && openTrip && (
+                            <Button
+                                type="button"
+                                disabled={!isOnline || opening || !selected}
+                                onClick={() => onOpenTrip(openTrip.id)}
+                            >
+                                <LogIn />
+                                Registrar pesaje lleno
+                            </Button>
+                        )}
+                        {showExit && openTrip && (
+                            <Button type="button" disabled={!isOnline || opening} onClick={() => onOpenTrip(openTrip.id)}>
+                                {openTrip.unloadedAt ? <LogOut /> : <PackageCheck />}
+                                {openTrip.unloadedAt ? 'Registrar pesaje vacío' : 'Confirmar descarga'}
+                            </Button>
+                        )}
+                        </div>
+                    </div>
+                    {showEntry && !selected && (
+                        <p className="text-right text-xs text-muted-foreground">
+                            Marca abajo el servicio que vas a pesar.
+                        </p>
+                    )}
+                    {arrival.isError && (
+                        <Alert variant="destructive">
+                            <AlertCircle />
+                            <AlertDescription>
+                                {arrival.error instanceof Error
+                                    ? arrival.error.message
+                                    : 'No se pudo registrar la llegada.'}
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </div>
+            )}
+
             <section className="grid gap-1 text-sm">
                 <h3 className="font-medium">Tara y último pesaje</h3>
                 <p className="tabular-nums">
@@ -381,13 +470,7 @@ function LookupResult({
             </section>
 
             {clientOwner && (
-                <ClientArrivalSection
-                    vehicleId={vehicle.id}
-                    owner={clientOwner}
-                    deliveries={clientDeliveries}
-                    canRegister={vehicle.isActive && canEnter}
-                    isOnline={isOnline}
-                />
+                <ClientArrivalSection owner={clientOwner} deliveries={clientDeliveries} deliveryWindow={deliveryWindow} />
             )}
 
             <section className="grid gap-2">
@@ -454,27 +537,6 @@ function LookupResult({
                     <HistoryRows items={history} />
                 </CollapsibleContent>
             </Collapsible>
-
-            {(showEntry || showExit) && openTrip && (
-                <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-                    {showEntry && (
-                        <Button
-                            type="button"
-                            disabled={!isOnline || opening || !selected}
-                            onClick={() => onOpenTrip(openTrip.id)}
-                        >
-                            <LogIn />
-                            Registrar pesaje lleno
-                        </Button>
-                    )}
-                    {showExit && (
-                        <Button type="button" disabled={!isOnline || opening} onClick={() => onOpenTrip(openTrip.id)}>
-                            {openTrip.unloadedAt ? <LogOut /> : <PackageCheck />}
-                            {openTrip.unloadedAt ? 'Registrar pesaje vacío' : 'Confirmar descarga'}
-                        </Button>
-                    )}
-                </div>
-            )}
         </div>
     );
 }

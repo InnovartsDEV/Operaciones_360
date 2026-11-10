@@ -40,6 +40,7 @@ export function PortalDetailDesktop({
     approvalDocuments,
     itemRows,
     pickupRows,
+    deliveryWindowsSlot,
     quoteRows,
     quoteDocuments,
     uploadingQuoteDocumentKind,
@@ -261,6 +262,7 @@ export function PortalDetailDesktop({
                             {pickupRows.map((row) => (
                                 <Row key={row.label} label={row.label} value={row.value} />
                             ))}
+                            {deliveryWindowsSlot}
                         </div>
                     </Section>
 

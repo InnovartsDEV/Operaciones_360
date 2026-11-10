@@ -1,5 +1,7 @@
 import {
     CLIENT_DELIVERY_PENDING_LABEL,
+    deliveryWindowApprovedTimelineText,
+    scheduledVehicleCount,
     isWasteRequestInProgress,
     type WasteRequest,
     type WasteRequestDocument,
@@ -20,7 +22,8 @@ export type TimelineStepKey =
     | 'en_camino'
     | 'recolectada'
     | 'pesada'
-    | 'completada';
+    | 'completada'
+    | 'ingresos';
 
 export type TimelineStep = {
     key: TimelineStepKey;
@@ -87,11 +90,15 @@ export function buildPortalTimeline(
     documents?: WasteRequestDocument[],
 ): TimelineStep[] {
     const active = wasteRequest.services.filter((service) => service.status !== 'CANCELADO');
-    const vehiclesSuffix = active.length > 1 ? ` (${active.length} vehículos)` : '';
+    const vehicleCount = scheduledVehicleCount(active);
+    const vehiclesSuffix = vehicleCount > 1 ? ` (${vehicleCount} vehículos)` : '';
     const status = wasteRequest.status;
     const closed = status === 'CERRADA';
     const inProgress = isWasteRequestInProgress(status);
     const transport = wasteRequest.requiresTransport;
+    const windows = transport ? [] : (wasteRequest.deliveryWindows ?? []);
+    const activeWindows = windows.filter((window) => window.status === 'ACTIVA');
+    const shownWindow = activeWindows[0] ?? windows[windows.length - 1] ?? null;
     const scheduled = scheduledLabel(active);
     const quoteDate = latestQuoteDate(documents);
     const accepted =
@@ -102,6 +109,7 @@ export function buildPortalTimeline(
         !wasteRequest.quoteRespondedAt && !quoteDate && (inProgress || closed);
     const isScheduled =
         (inProgress && active.length > 0 && (!wasteRequest.pendienteDeProgramacion || status === 'EN_EJECUCION')) ||
+        (inProgress && activeWindows.length > 0) ||
         closed;
     const onTheWay = active.some(
         (service) =>
@@ -112,7 +120,45 @@ export function buildPortalTimeline(
     );
     const collected = active.length > 0 && active.every(isCollected);
     const arrived = active.some((service) => !!service.arrivedAt || service.status === 'RECOLECTANDO');
-    const weighed = active.length > 0 && active.every((service) => !!service.weighedAt);
+    const weighed =
+        windows.length > 0
+            ? closed ||
+              (!!wasteRequest.progress &&
+                  wasteRequest.progress.requestedKg !== null &&
+                  wasteRequest.progress.deliveredKg >= wasteRequest.progress.requestedKg)
+            : active.length > 0 && active.every((service) => !!service.weighedAt);
+    const windowEntries = windows.flatMap((window) => window.entries);
+    const weighedEntries = windowEntries.filter((entry) => entry.allocatedKg !== null);
+    const lastEntryDate = latestOf(weighedEntries.map((entry) => entry.serviceDate));
+    const windowProgress = wasteRequest.progress;
+    const windowKgText = windowProgress
+        ? windowProgress.requestedKg !== null
+            ? `${formatWeightKg(windowProgress.deliveredKg)} de ${formatWeightKg(windowProgress.requestedKg)}`
+            : formatWeightKg(windowProgress.deliveredKg)
+        : null;
+    const ingresosText = `${weighedEntries.length} ${weighedEntries.length === 1 ? 'ingreso' : 'ingresos'}${windowKgText ? ` · ${windowKgText}` : ''}.`;
+    const ingresoDrafts: StepDraft[] =
+        windows.length > 0
+            ? [
+                  {
+                      key: 'ingresos',
+                      reached: weighedEntries.length > 0,
+                      date: lastEntryDate ? formatDateOnly(lastEntryDate) : null,
+                      title: 'Ingresos a planta',
+                      doneText: ingresosText,
+                      currentText:
+                          weighedEntries.length > 0 ? ingresosText : 'Esperamos el primer ingreso de tu vehículo.',
+                  },
+              ]
+            : [];
+    const windowText = shownWindow
+        ? deliveryWindowApprovedTimelineText(
+              formatDateOnly(shownWindow.startDate),
+              formatDateOnly(shownWindow.endDate),
+              shownWindow.startTime,
+              shownWindow.endTime,
+          )
+        : null;
     const weighedAt = latestOf(active.map((service) => service.weighedAt));
     const progress = wasteRequest.progress;
     const partialWeighText =
@@ -159,9 +205,11 @@ export function buildPortalTimeline(
         {
             key: 'programada',
             reached: isScheduled,
-            date: scheduled,
+            date: shownWindow ? formatDateOnly(shownWindow.startDate) : scheduled,
             title: 'Programada',
-            doneText: transport
+            doneText: windowText
+                ? windowText
+                : transport
                 ? `Recolección programada${scheduled ? ` para ${scheduled}` : ''}.`
                 : `Entrega en planta programada${scheduled ? ` para ${scheduled}` : ''}.`,
             currentText: transport ? 'Estamos agendando tu recolección.' : deliveryPendingText,
@@ -190,6 +238,7 @@ export function buildPortalTimeline(
                   },
               ] satisfies StepDraft[])
             : []),
+        ...ingresoDrafts,
         {
             key: 'pesada',
             reached: weighed,

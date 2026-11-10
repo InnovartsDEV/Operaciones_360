@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE,
+  DELIVERY_WINDOW_END_DATE_MESSAGE,
+  DELIVERY_WINDOW_END_TIME_MESSAGE,
   WEEKDAY_CODES,
   type ApproveDeliveryProposal,
   type ApproveDeliveryProposalTrip,
@@ -52,9 +54,35 @@ type CompareRow = { label: string; values: string[]; span?: boolean };
 type TripAdjustment = {
   date: string | null;
   time: string | null;
+  windowEndDate: string | null;
+  windowEndTime: string | null;
   vehicleId: string;
   driverId: string;
 };
+
+function usesDeliveryWindow(proposal: DeliveryProposalDetail) {
+  return (
+    proposal.kind === "ENTREGA_SOLICITUD" &&
+    !proposal.replacesScheduledServiceId
+  );
+}
+
+function scheduleLabel(
+  from: string | null | undefined,
+  to: string | null | undefined,
+) {
+  return from && to ? `${from} – ${to}` : (from ?? "—");
+}
+
+function windowRangeError(value: TripAdjustment): string | null {
+  if (value.date && value.windowEndDate && value.windowEndDate < value.date) {
+    return DELIVERY_WINDOW_END_DATE_MESSAGE;
+  }
+  if (value.time && value.windowEndTime && value.windowEndTime <= value.time) {
+    return DELIVERY_WINDOW_END_TIME_MESSAGE;
+  }
+  return null;
+}
 
 function sameDays(a: readonly WeekdayCode[], b: readonly WeekdayCode[]) {
   return a.length === b.length && a.every((day) => b.includes(day));
@@ -76,6 +104,7 @@ function buildCompareColumns(
   trip: DeliveryProposalTrip,
 ) {
   const recurring = proposal.kind === "ENTREGA_RECURRENTE";
+  const window = usesDeliveryWindow(proposal);
   const showApproved =
     proposal.status === "APROBADA" && proposal.reviewAdjusted;
   const titles: string[] = [];
@@ -85,6 +114,8 @@ function buildCompareColumns(
     titles.push("Actual");
     columns.push({
       fecha: dateLabel(proposal.current.date),
+      hasta: dateLabel(proposal.current.endDate),
+      horario: scheduleLabel(proposal.current.time, proposal.current.endTime),
       hora: proposal.current.time ?? "—",
       vehiculo: proposal.current.vehiclePlate ?? "—",
       conductor: proposal.current.driverName ?? "—",
@@ -102,6 +133,8 @@ function buildCompareColumns(
   titles.push("Propuesto");
   columns.push({
     fecha: dateLabel(trip?.proposedDate),
+    hasta: dateLabel(trip?.proposedWindowEndDate),
+    horario: scheduleLabel(trip?.proposedTime, trip?.proposedWindowEndTime),
     hora: trip?.proposedTime ?? "—",
     vehiculo: trip?.proposedVehiclePlate || "—",
     conductor: trip?.proposedDriverName ?? "—",
@@ -116,6 +149,8 @@ function buildCompareColumns(
     titles.push("Aprobado");
     columns.push({
       fecha: dateLabel(trip?.date),
+      hasta: dateLabel(trip?.windowEndDate),
+      horario: scheduleLabel(trip?.time, trip?.windowEndTime),
       hora: trip?.time ?? "—",
       vehiculo: trip?.vehiclePlate || "—",
       conductor: trip?.driverName ?? "—",
@@ -128,10 +163,16 @@ function buildCompareColumns(
   }
 
   const rows: CompareRow[] = [];
-  if (!recurring) {
-    rows.push({ label: "Fecha", values: columns.map((c) => c.fecha) });
+  if (window) {
+    rows.push({ label: "Desde", values: columns.map((c) => c.fecha) });
+    rows.push({ label: "Hasta", values: columns.map((c) => c.hasta) });
+    rows.push({ label: "Horario", values: columns.map((c) => c.horario) });
+  } else {
+    if (!recurring) {
+      rows.push({ label: "Fecha", values: columns.map((c) => c.fecha) });
+    }
+    rows.push({ label: "Hora", values: columns.map((c) => c.hora) });
   }
-  rows.push({ label: "Hora", values: columns.map((c) => c.hora) });
   rows.push({ label: "Vehículo", values: columns.map((c) => c.vehiculo) });
   rows.push({ label: "Conductor", values: columns.map((c) => c.conductor) });
   if (recurring) {
@@ -267,6 +308,7 @@ function ReviewBody({
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const recurring = proposal.kind === "ENTREGA_RECURRENTE";
+  const window = usesDeliveryWindow(proposal);
   const editable =
     proposal.status === "PENDIENTE" && can("deliveryProposal", "approve");
 
@@ -283,6 +325,10 @@ function ReviewBody({
       {
         date: trip.date ? trip.date.slice(0, 10) : null,
         time: trip.time ?? null,
+        windowEndDate: trip.windowEndDate
+          ? trip.windowEndDate.slice(0, 10)
+          : null,
+        windowEndTime: trip.windowEndTime ?? null,
         vehicleId: trip.vehicleId ?? "",
         driverId: trip.driverId ?? "",
       },
@@ -346,7 +392,11 @@ function ReviewBody({
         !!value?.time &&
         !!value.vehicleId &&
         !!value.driverId &&
-        (recurring || !!value.date)
+        (recurring || !!value.date) &&
+        (!window ||
+          (!!value.windowEndDate &&
+            !!value.windowEndTime &&
+            !windowRangeError(value)))
       );
     }) &&
     (!recurring ||
@@ -375,6 +425,18 @@ function ReviewBody({
         adjustment.time = value.time;
       if (!recurring && value.date && value.date !== before.date)
         adjustment.date = value.date;
+      if (
+        window &&
+        value.windowEndDate &&
+        value.windowEndDate !== before.windowEndDate
+      )
+        adjustment.windowEndDate = value.windowEndDate;
+      if (
+        window &&
+        value.windowEndTime &&
+        value.windowEndTime !== before.windowEndTime
+      )
+        adjustment.windowEndTime = value.windowEndTime;
       if (Object.keys(adjustment).length > 1) trips.push(adjustment);
     }
     if (trips.length > 0) body.trips = trips;
@@ -569,23 +631,65 @@ function ReviewBody({
                 <div className="grid gap-4 border-t border-border pt-3 sm:grid-cols-2">
                   {!recurring && (
                     <div className="grid gap-2">
-                      <Label htmlFor={`proposal-date-${trip.id}`}>Fecha</Label>
+                      <Label htmlFor={`proposal-date-${trip.id}`}>
+                        {window ? "Desde" : "Fecha"}
+                      </Label>
                       <DatePicker
                         id={`proposal-date-${trip.id}`}
                         value={value.date}
                         onChange={(date) => updateTrip(trip.id, { date })}
-                        minDate={todayInBogota()}
+                        minDate={window ? undefined : todayInBogota()}
+                      />
+                    </div>
+                  )}
+                  {window && (
+                    <div className="grid gap-2">
+                      <Label htmlFor={`proposal-end-date-${trip.id}`}>
+                        Hasta
+                      </Label>
+                      <DatePicker
+                        id={`proposal-end-date-${trip.id}`}
+                        value={value.windowEndDate}
+                        onChange={(windowEndDate) =>
+                          updateTrip(trip.id, { windowEndDate })
+                        }
+                        minDate={
+                          value.date && value.date > todayInBogota()
+                            ? value.date
+                            : todayInBogota()
+                        }
                       />
                     </div>
                   )}
                   <div className="grid gap-2">
-                    <Label htmlFor={`proposal-time-${trip.id}`}>Hora</Label>
+                    <Label htmlFor={`proposal-time-${trip.id}`}>
+                      {window ? "Hora inicio" : "Hora"}
+                    </Label>
                     <TimePicker
                       id={`proposal-time-${trip.id}`}
                       value={value.time}
                       onChange={(time) => updateTrip(trip.id, { time })}
                     />
                   </div>
+                  {window && (
+                    <div className="grid gap-2">
+                      <Label htmlFor={`proposal-end-time-${trip.id}`}>
+                        Hora fin
+                      </Label>
+                      <TimePicker
+                        id={`proposal-end-time-${trip.id}`}
+                        value={value.windowEndTime}
+                        onChange={(windowEndTime) =>
+                          updateTrip(trip.id, { windowEndTime })
+                        }
+                      />
+                    </div>
+                  )}
+                  {window && windowRangeError(value) && (
+                    <p className="text-xs text-destructive sm:col-span-2">
+                      {windowRangeError(value)}
+                    </p>
+                  )}
                   <div className="grid gap-2">
                     <Label htmlFor={`proposal-vehicle-${trip.id}`}>Vehículo</Label>
                     <Select

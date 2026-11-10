@@ -28,6 +28,7 @@ import {
     type WeighingEntryDraft,
     type WeighingSuggestedTreatment,
     type WeighingTripDetail,
+    DELIVERY_WINDOW_OUTSIDE_LABEL,
     type WeighingTripService,
     type WeighingWasteTypeOption,
 } from '@repo/shared';
@@ -450,6 +451,11 @@ export function WeighingEntryForm({
                             {service.clientName && <span>Cliente: {service.clientName}</span>}
                             {service.manifestNumber && <span>Manifiesto: {service.manifestNumber}</span>}
                             {service.driverName && <span>Conductor: {service.driverName}</span>}
+                            {service.outsideWindow && (
+                                <span className="font-medium text-amber-700 dark:text-amber-400">
+                                    {DELIVERY_WINDOW_OUTSIDE_LABEL}
+                                </span>
+                            )}
                         </div>
                         {!service.clientId && (
                             <ClientPicker

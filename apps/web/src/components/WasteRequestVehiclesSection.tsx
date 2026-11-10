@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { isWasteRequestInProgress, type WasteRequest, type WasteRequestService } from '@repo/shared';
+import {
+    DELIVERY_WINDOW_OUTSIDE_LABEL,
+    DELIVERY_WINDOW_STATUS_LABELS,
+    isWasteRequestInProgress,
+    type ClientDeliveryWindow,
+    type WasteRequest,
+    type WasteRequestService,
+} from '@repo/shared';
 import { AlertCircle, CalendarClock, Pencil, Plus, Truck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -11,6 +18,7 @@ import { DisposalTripStatusBadge } from './disposal-trip-status-badge';
 import { WasteRequestScheduleForm, type WasteRequestScheduleMode } from './forms/WasteRequestScheduleForm';
 import { WasteRequestDeliveryRescheduleForm } from './forms/WasteRequestDeliveryRescheduleForm';
 import { wasteRequestsQueryKey } from './forms/WasteRequestForm';
+import { DeliveryWindowCancelForm, DeliveryWindowEditForm } from './forms/DeliveryWindowForm';
 import { ResponsiveDialog, ResponsiveDialogContent } from './responsive-dialog';
 import { Alert, AlertDescription } from './ui/alert';
 import { Badge } from './ui/badge';
@@ -35,10 +43,17 @@ export function WasteRequestVehiclesSection({
     const [scheduleMode, setScheduleMode] = useState<WasteRequestScheduleMode | null>(null);
     const [deliveryTarget, setDeliveryTarget] = useState<WasteRequestService | null>(null);
     const [cancelTarget, setCancelTarget] = useState<WasteRequestService | null>(null);
+    const [windowEditTarget, setWindowEditTarget] = useState<ClientDeliveryWindow | null>(null);
+    const [windowCancelTarget, setWindowCancelTarget] = useState<ClientDeliveryWindow | null>(null);
     const editable = canManage && isWasteRequestInProgress(wasteRequest.status);
     const canAdd = editable && wasteRequest.requiresTransport;
+    const windows = wasteRequest.deliveryWindows ?? [];
+    const windowServiceIds = new Set(
+        windows.flatMap((window) => window.entries.map((entry) => entry.scheduledServiceId)),
+    );
+    const services = wasteRequest.services.filter((service) => !windowServiceIds.has(service.id));
 
-    if (wasteRequest.services.length === 0 && !canAdd) return null;
+    if (services.length === 0 && windows.length === 0 && !canAdd) return null;
 
     return (
         <section className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-4">
@@ -48,7 +63,7 @@ export function WasteRequestVehiclesSection({
                         <CalendarClock className="size-3.5" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground">
-                        Vehículos ({wasteRequest.services.filter((service) => service.status !== 'CANCELADO').length})
+                        Vehículos ({services.filter((service) => service.status !== 'CANCELADO').length})
                     </h3>
                 </div>
                 {canAdd && (
@@ -58,11 +73,21 @@ export function WasteRequestVehiclesSection({
                     </Button>
                 )}
             </div>
-            {wasteRequest.services.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aún no hay vehículos programados.</p>
+            {windows.length > 0 && (
+                <DeliveryWindowsList
+                    windows={windows}
+                    editable={editable}
+                    onEdit={setWindowEditTarget}
+                    onCancel={setWindowCancelTarget}
+                />
+            )}
+            {services.length === 0 ? (
+                windows.length === 0 && (
+                    <p className="text-sm text-muted-foreground">Aún no hay vehículos programados.</p>
+                )
             ) : (
                 <ul className="flex flex-col divide-y divide-border">
-                    {wasteRequest.services.map((service) => {
+                    {services.map((service) => {
                         const cancelled = service.status === 'CANCELADO';
                         const changeable = editable && isChangeable(service);
                         return (
@@ -160,7 +185,131 @@ export function WasteRequestVehiclesSection({
                     )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
+
+            <ResponsiveDialog open={!!windowEditTarget} onOpenChange={(open) => !open && setWindowEditTarget(null)}>
+                <ResponsiveDialogContent>
+                    {windowEditTarget && (
+                        <DeliveryWindowEditForm
+                            wasteRequest={wasteRequest}
+                            window={windowEditTarget}
+                            onDone={() => setWindowEditTarget(null)}
+                        />
+                    )}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+
+            <ResponsiveDialog open={!!windowCancelTarget} onOpenChange={(open) => !open && setWindowCancelTarget(null)}>
+                <ResponsiveDialogContent>
+                    {windowCancelTarget && (
+                        <DeliveryWindowCancelForm
+                            wasteRequest={wasteRequest}
+                            window={windowCancelTarget}
+                            onDone={() => setWindowCancelTarget(null)}
+                        />
+                    )}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </section>
+    );
+}
+
+function formatKg(value: number) {
+    return `${value.toLocaleString('es-CO', { maximumFractionDigits: 2 })} kg`;
+}
+
+function DeliveryWindowsList({
+    windows,
+    editable,
+    onEdit,
+    onCancel,
+}: {
+    windows: ClientDeliveryWindow[];
+    editable: boolean;
+    onEdit: (window: ClientDeliveryWindow) => void;
+    onCancel: (window: ClientDeliveryWindow) => void;
+}) {
+    return (
+        <div className="flex flex-col gap-2">
+            <h4 className="text-sm font-medium text-foreground">Franjas de ingreso</h4>
+            <ul className="flex flex-col gap-2">
+                {windows.map((window) => {
+                    const active = window.status === 'ACTIVA';
+                    return (
+                        <li
+                            key={window.id}
+                            className={cn(
+                                'flex flex-col gap-2 rounded-lg border border-border bg-background p-3 text-sm',
+                                !active && 'opacity-70',
+                            )}
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex min-w-0 flex-col gap-0.5">
+                                    <span className="flex items-center gap-2 font-medium text-foreground">
+                                        <Truck className="size-3.5 text-muted-foreground" />
+                                        <span className="font-mono">{window.vehiclePlate}</span> · {window.driverName}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                        Del {formatDateOnly(window.startDate)} al {formatDateOnly(window.endDate)} · de{' '}
+                                        {window.startTime} a {window.endTime}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                        {window.entries.length} {window.entries.length === 1 ? 'ingreso' : 'ingresos'} ·{' '}
+                                        {formatKg(window.deliveredKg)} entregados
+                                    </span>
+                                    {window.closedReason && (
+                                        <span className="text-xs text-muted-foreground">{window.closedReason}</span>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Badge variant={active ? 'default' : 'outline'}>
+                                        {DELIVERY_WINDOW_STATUS_LABELS[window.status]}
+                                    </Badge>
+                                    {window.changeInReview && <Badge variant="outline">Cambio en revisión</Badge>}
+                                    {editable && active && (
+                                        <>
+                                            <Button size="sm" variant="ghost" onClick={() => onEdit(window)}>
+                                                <Pencil />
+                                                Editar franja
+                                            </Button>
+                                            <Button size="sm" variant="ghost" onClick={() => onCancel(window)}>
+                                                <XCircle />
+                                                Cancelar franja
+                                            </Button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                            {window.entries.length > 0 && (
+                                <ul className="flex flex-col divide-y divide-border border-t border-border">
+                                    {window.entries.map((entry) => (
+                                        <li
+                                            key={entry.scheduledServiceId}
+                                            className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+                                        >
+                                            <span className="text-muted-foreground">
+                                                {formatDateOnly(entry.serviceDate)}
+                                                {entry.serviceNumber ? ` · ${entry.serviceNumber}` : ''}
+                                                {entry.ticketNumber !== null ? ` · Tiquete N.º ${entry.ticketNumber}` : ''}
+                                            </span>
+                                            <span className="flex items-center gap-2">
+                                                {entry.outsideWindow && (
+                                                    <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-400">
+                                                        {DELIVERY_WINDOW_OUTSIDE_LABEL}
+                                                    </Badge>
+                                                )}
+                                                <span className="font-medium text-foreground">
+                                                    {entry.allocatedKg !== null ? formatKg(entry.allocatedKg) : 'Sin pesar'}
+                                                </span>
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
     );
 }
 

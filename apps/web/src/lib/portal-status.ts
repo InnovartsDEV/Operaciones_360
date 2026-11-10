@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
     ClientPortalRequestServiceDetail,
     QuoteAuthorizationDocuments,
@@ -24,6 +25,7 @@ export type PortalDetailViewProps = {
     approvalDocuments?: { label: string; url: string }[];
     itemRows: LabeledRow[];
     pickupRows: LabeledRow[];
+    deliveryWindowsSlot?: ReactNode;
     quoteRows: LabeledRow[];
     responding: boolean;
     quoteDocuments?: QuoteAuthorizationDocuments;
@@ -49,6 +51,24 @@ export function statusPresentation(wasteRequest: WasteRequest): StatusPresentati
             description:
                 'La fecha programada ya pasó y el servicio aún no se ha realizado. Nuestro equipo te contactará para reprogramarlo.',
             tone: 'destructive',
+        };
+    }
+
+    if (
+        !wasteRequest.requiresTransport &&
+        (wasteRequest.deliveryWindows?.length ?? 0) > 0 &&
+        (wasteRequest.status === 'PROGRAMADA' || wasteRequest.status === 'EN_EJECUCION') &&
+        wasteRequest.pendienteDeProgramacion
+    ) {
+        const progress = wasteRequest.progress;
+        return {
+            icon: Clock,
+            heading: 'Programa una nueva franja para entregar lo que falta',
+            description:
+                progress && progress.requestedKg !== null
+                    ? `Ya entregaste ${formatWeightKg(progress.deliveredKg)} de ${formatWeightKg(progress.requestedKg)}. Tu franja de ingreso terminó: solicita una nueva para tu vehículo.`
+                    : 'Tu franja de ingreso terminó: solicita una nueva para tu vehículo.',
+            tone: 'amber',
         };
     }
 

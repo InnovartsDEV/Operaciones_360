@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DELIVERY_PROPOSAL_SENT_MESSAGE,
-  type ClientDeliveryPlan,
+  type ClientDeliveryWindowPlan,
   type ClientPortalWasteRequest,
   type ClientRespondWasteRequest,
   type AxleConfiguration,
@@ -36,6 +36,7 @@ import {
 } from "../../components/ui/alert-dialog";
 import { Skeleton } from "../../components/ui/skeleton";
 import { PortalAcceptDeliveryDialog } from "../../components/portal/PortalAcceptDeliveryDialog";
+import { PortalDeliveryWindowsCard } from "../../components/portal/PortalDeliveryWindowsCard";
 import { Button } from "../../components/ui/button";
 import { deliveryProposalStatusLabel } from "../../lib/delivery-proposal";
 
@@ -156,8 +157,9 @@ function PortalDetailPage() {
   });
 
   const [proposingDelivery, setProposingDelivery] = useState(false);
+  const [addingVehicle, setAddingVehicle] = useState(false);
   const proposeDelivery = useMutation({
-    mutationFn: (body: ClientDeliveryPlan) =>
+    mutationFn: (body: ClientDeliveryWindowPlan) =>
       apiClient.post(
         `/api/client-portal/waste-requests/${id}/delivery-proposal`,
         body,
@@ -165,6 +167,7 @@ function PortalDetailPage() {
     onSuccess: async () => {
       toast.success(DELIVERY_PROPOSAL_SENT_MESSAGE);
       setProposingDelivery(false);
+      setAddingVehicle(false);
       await queryClient.invalidateQueries({ queryKey: requestQueryKey });
     },
     onError: (err) =>
@@ -220,8 +223,15 @@ function PortalDetailPage() {
     ),
   );
   const firstProposalTrip = proposalTrips[0];
+  const deliveryWindows = wasteRequest.deliveryWindows ?? [];
+  const windowServiceIds = new Set(
+    deliveryWindows.flatMap((window) =>
+      window.entries.map((entry) => entry.scheduledServiceId),
+    ),
+  );
   const activeServices = wasteRequest.services.filter(
-    (service) => service.status !== "CANCELADO",
+    (service) =>
+      service.status !== "CANCELADO" && !windowServiceIds.has(service.id),
   );
   const vehicleRows: LabeledRow[] =
     activeServices.length > 0
@@ -250,16 +260,19 @@ function PortalDetailPage() {
         }));
   const awaitingDelivery =
     !wasteRequest.requiresTransport &&
-    ((wasteRequest.status === "PROGRAMADA" &&
+    (((wasteRequest.status === "PROGRAMADA" ||
+      wasteRequest.status === "EN_EJECUCION") &&
       wasteRequest.pendienteDeProgramacion) ||
       wasteRequest.status === "PENDIENTE_CREACION_SIESA");
   const canProposeAgain =
     awaitingDelivery && deliveryProposal?.status === "RECHAZADA";
   const canProposeFirst =
     awaitingDelivery &&
-    (!deliveryProposal || deliveryProposal.status === "CANCELADA");
+    (!deliveryProposal ||
+      deliveryProposal.status === "CANCELADA" ||
+      deliveryProposal.status === "APROBADA");
   const proposalInReview =
-    awaitingDelivery && deliveryProposal?.status === "PENDIENTE";
+    !wasteRequest.requiresTransport && deliveryProposal?.status === "PENDIENTE";
   const proposalInReviewWhen = [
     firstProposalTrip?.proposedDate
       ? formatDateOnly(firstProposalTrip.proposedDate)
@@ -288,7 +301,9 @@ function PortalDetailPage() {
     {
       label: "Fecha estimada",
       value:
-        vehicleRows.length === 0 && wasteRequest.deliveryDate
+        vehicleRows.length === 0 &&
+        deliveryWindows.length === 0 &&
+        wasteRequest.deliveryDate
           ? formatDateOnly(wasteRequest.deliveryDate)
           : null,
     },
@@ -434,6 +449,13 @@ function PortalDetailPage() {
     approvalDocuments,
     itemRows,
     pickupRows,
+    deliveryWindowsSlot: (
+      <PortalDeliveryWindowsCard
+        wasteRequest={wasteRequest}
+        requestedKg={wasteRequest.progress?.requestedKg ?? null}
+        onAddVehicle={() => setAddingVehicle(true)}
+      />
+    ),
     quoteRows,
     quoteDocuments: awaitingQuoteResponse ? quoteDocuments : undefined,
     uploadingQuoteDocumentKind: uploadingKind,
@@ -475,8 +497,9 @@ function PortalDetailPage() {
 
           <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Indícanos los vehículos, fechas y conductores de tu entrega en
-              planta.
+              {deliveryWindows.length > 0
+                ? "Tu franja de ingreso terminó y aún faltan residuos por entregar. Programa una nueva franja."
+                : "Indícanos los vehículos, fechas y conductores de tu entrega en planta."}
             </span>
             <Button
               size="lg"
@@ -511,6 +534,17 @@ function PortalDetailPage() {
           mode="propose"
           open={proposingDelivery}
           onOpenChange={setProposingDelivery}
+          wasteRequest={wasteRequest}
+          submitting={proposeDelivery.isPending}
+          onConfirm={(delivery) => proposeDelivery.mutate(delivery)}
+        />
+      )}
+      {wasteRequest.canAddDeliveryVehicle && (
+        <PortalAcceptDeliveryDialog
+          key={addingVehicle ? "add-open" : "add-closed"}
+          mode="add"
+          open={addingVehicle}
+          onOpenChange={setAddingVehicle}
           wasteRequest={wasteRequest}
           submitting={proposeDelivery.isPending}
           onConfirm={(delivery) => proposeDelivery.mutate(delivery)}

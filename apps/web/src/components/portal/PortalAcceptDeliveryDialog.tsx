@@ -2,8 +2,9 @@ import { newUuid } from "@/lib/uuid";
 import { useState } from 'react';
 import {
     CLIENT_DELIVERY_MAX_VEHICLES,
-    clientDeliveryPlanSchema,
-    type ClientDeliveryPlan,
+    DELIVERY_WINDOW_HELP_TEXT,
+    clientDeliveryWindowPlanSchema,
+    type ClientDeliveryWindowPlan,
     type WasteRequest,
 } from '@repo/shared';
 import { Plus, Trash2 } from 'lucide-react';
@@ -26,13 +27,23 @@ import { TimePicker } from '../ui/time-picker';
 import { ClientDriverForm } from '../client-fleet/ClientDriverForm';
 import { useClientFleetDrivers } from '../client-fleet/client-fleet-api';
 
+export type PortalDeliveryDialogMode = 'accept' | 'propose' | 'add';
+
 type DeliveryRow = {
     key: string;
-    date: string | null;
-    time: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    startTime: string | null;
+    endTime: string | null;
     vehicleId: string;
     driverId: string;
     wasteTypeIds: string[];
+};
+
+const TITLES: Record<PortalDeliveryDialogMode, string> = {
+    accept: 'Aceptar cotización y solicitar entrega',
+    propose: 'Solicitar entrega',
+    add: 'Agregar vehículo',
 };
 
 function requestWastes(wasteRequest: WasteRequest) {
@@ -44,13 +55,42 @@ function requestWastes(wasteRequest: WasteRequest) {
     });
 }
 
-function initialRows(wasteRequest: WasteRequest, vehicleIds: string[], allWasteTypeIds: string[]): DeliveryRow[] {
-    const previous = wasteRequest.deliveryProposal?.trips ?? [];
+function emptyRow(vehicleId: string, wasteTypeIds: string[], startDate: string | null = null): DeliveryRow {
+    return {
+        key: newUuid(),
+        startDate,
+        endDate: null,
+        startTime: null,
+        endTime: null,
+        vehicleId,
+        driverId: '',
+        wasteTypeIds,
+    };
+}
+
+function initialRows(
+    wasteRequest: WasteRequest,
+    mode: PortalDeliveryDialogMode,
+    vehicleIds: string[],
+    allWasteTypeIds: string[],
+): DeliveryRow[] {
+    if (mode === 'add') {
+        const busy = new Set(
+            (wasteRequest.deliveryWindows ?? [])
+                .filter((window) => window.status === 'ACTIVA')
+                .map((window) => window.vehicleId),
+        );
+        return [emptyRow(vehicleIds.find((id) => !busy.has(id)) ?? '', allWasteTypeIds)];
+    }
+    const previous =
+        wasteRequest.deliveryProposal?.status === 'APROBADA' ? [] : (wasteRequest.deliveryProposal?.trips ?? []);
     if (previous.length > 0) {
         return previous.map((trip) => ({
             key: trip.id,
-            date: trip.date ? trip.date.slice(0, 10) : null,
-            time: trip.time,
+            startDate: trip.date ? trip.date.slice(0, 10) : null,
+            endDate: trip.windowEndDate ? trip.windowEndDate.slice(0, 10) : null,
+            startTime: trip.time,
+            endTime: trip.windowEndTime,
             vehicleId: vehicleIds.includes(trip.vehicleId) ? trip.vehicleId : '',
             driverId: trip.driverId ?? '',
             wasteTypeIds: trip.wastes
@@ -60,14 +100,11 @@ function initialRows(wasteRequest: WasteRequest, vehicleIds: string[], allWasteT
     }
     const principal = wasteRequest.deliveryVehicles?.find((vehicle) => vehicle.isPrincipal && vehicle.isActive);
     return [
-        {
-            key: newUuid(),
-            date: wasteRequest.deliveryDate ? wasteRequest.deliveryDate.slice(0, 10) : null,
-            time: null,
-            vehicleId: principal?.id ?? vehicleIds[0] ?? '',
-            driverId: '',
-            wasteTypeIds: allWasteTypeIds,
-        },
+        emptyRow(
+            principal?.id ?? vehicleIds[0] ?? '',
+            allWasteTypeIds,
+            wasteRequest.deliveryDate ? wasteRequest.deliveryDate.slice(0, 10) : null,
+        ),
     ];
 }
 
@@ -83,8 +120,8 @@ export function PortalAcceptDeliveryDialog({
     onOpenChange: (open: boolean) => void;
     wasteRequest: WasteRequest;
     submitting: boolean;
-    onConfirm: (delivery: ClientDeliveryPlan) => void;
-    mode?: 'accept' | 'propose';
+    onConfirm: (delivery: ClientDeliveryWindowPlan) => void;
+    mode?: PortalDeliveryDialogMode;
 }) {
     const basePath = `/api/client-portal/organizations/${wasteRequest.organizationId}/fleet`;
     const drivers = useClientFleetDrivers(basePath, open);
@@ -95,6 +132,7 @@ export function PortalAcceptDeliveryDialog({
     const [rows, setRows] = useState<DeliveryRow[]>(() =>
         initialRows(
             wasteRequest,
+            mode,
             vehicles.map((vehicle) => vehicle.id),
             allWasteTypeIds,
         ),
@@ -107,32 +145,40 @@ export function PortalAcceptDeliveryDialog({
     const effectiveMin = contractStart && contractStart > minDate ? contractStart : minDate;
     const contractEnd = wasteRequest.contractEndDate?.slice(0, 10);
 
-    const dateErrorOf = (date: string | null) =>
-        date && date < minDate
-            ? 'La fecha no puede ser anterior a hoy.'
+    const dateErrorOf = (date: string | null, field: 'desde' | 'hasta') =>
+        field === 'desde' && date && date < minDate
+            ? 'La fecha desde no puede ser anterior a hoy.'
             : date && ((contractEnd && date > contractEnd) || (contractStart && date < contractStart))
               ? 'La fecha debe estar dentro de la vigencia del contrato.'
               : null;
 
-    const plan: ClientDeliveryPlan = {
+    const plan: ClientDeliveryWindowPlan = {
         vehicles: rows.map((row) => ({
-            date: row.date ?? '',
-            time: row.time ?? '',
             vehicleId: row.vehicleId,
             driverId: row.driverId,
+            startDate: row.startDate ?? '',
+            endDate: row.endDate ?? '',
+            startTime: row.startTime ?? '',
+            endTime: row.endTime ?? '',
             wastes: row.wasteTypeIds.map((wasteTypeId) => ({ wasteTypeId })),
         })),
     };
-    const parsed = clientDeliveryPlanSchema.safeParse(plan);
-    const duplicateErrors = new Map<number, string>();
+    const parsed = clientDeliveryWindowPlanSchema.safeParse(plan);
+    const rowErrors = new Map<number, string>();
+    let planError: string | null = null;
     if (!parsed.success) {
         for (const issue of parsed.error.issues) {
-            if (issue.code === 'custom' && typeof issue.path[1] === 'number') {
-                duplicateErrors.set(issue.path[1], issue.message);
+            if (issue.code !== 'custom') continue;
+            if (typeof issue.path[1] === 'number') {
+                if (!rowErrors.has(issue.path[1])) rowErrors.set(issue.path[1], issue.message);
+            } else {
+                planError = issue.message;
             }
         }
     }
-    const complete = parsed.success && rows.every((row) => !dateErrorOf(row.date));
+    const complete =
+        parsed.success &&
+        rows.every((row) => !dateErrorOf(row.startDate, 'desde') && !dateErrorOf(row.endDate, 'hasta'));
 
     const updateRow = (key: string, patch: Partial<DeliveryRow>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -142,18 +188,7 @@ export function PortalAcceptDeliveryDialog({
                 ? row.wasteTypeIds.filter((id) => id !== wasteTypeId)
                 : [...row.wasteTypeIds, wasteTypeId],
         });
-    const addRow = () =>
-        setRows((current) => [
-            ...current,
-            {
-                key: newUuid(),
-                date: current[current.length - 1]?.date ?? null,
-                time: null,
-                vehicleId: '',
-                driverId: '',
-                wasteTypeIds: allWasteTypeIds,
-            },
-        ]);
+    const addRow = () => setRows((current) => [...current, emptyRow('', allWasteTypeIds)]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -169,15 +204,15 @@ export function PortalAcceptDeliveryDialog({
                 ) : (
                     <>
                         <DialogHeader>
-                            <DialogTitle>
-                                {mode === 'accept' ? 'Aceptar cotización y solicitar entrega' : 'Solicitar entrega'}
-                            </DialogTitle>
+                            <DialogTitle>{TITLES[mode]}</DialogTitle>
                             <DialogDescription>
-                                Indica cada vehículo que llevará residuos a planta: cuándo, con qué conductor y qué
-                                residuos lleva. Bioger revisará y confirmará tu entrega.
+                                Indica cada vehículo que llevará residuos a planta: entre qué fechas y en qué horario
+                                puede ingresar, con qué conductor y qué residuos lleva. Bioger revisará y confirmará tu
+                                entrega.
                                 {mode === 'accept' && ' Una vez aceptada no podrás cambiar tu respuesta.'}
                             </DialogDescription>
                         </DialogHeader>
+                        <p className="text-sm text-muted-foreground">{DELIVERY_WINDOW_HELP_TEXT}</p>
                         {vehicles.length === 0 && (
                             <p className="text-xs text-destructive">
                                 Ninguno de los vehículos elegidos sigue activo. Comunícate con tu asesor.
@@ -186,14 +221,15 @@ export function PortalAcceptDeliveryDialog({
                         <div className="flex max-h-[55vh] flex-col gap-3 overflow-y-auto pr-1">
                             {rows.map((row, index) => {
                                 const prefix = `delivery-${row.key}`;
-                                const dateError = dateErrorOf(row.date);
-                                const rowError = duplicateErrors.get(index);
+                                const startError = dateErrorOf(row.startDate, 'desde');
+                                const endError = dateErrorOf(row.endDate, 'hasta');
+                                const rowError = rowErrors.get(index);
                                 return (
                                     <fieldset
                                         key={row.key}
                                         className={cn(
                                             'grid gap-3 rounded-md border border-border p-3',
-                                            (dateError || rowError) && 'border-destructive/60',
+                                            (startError || endError || rowError) && 'border-destructive/60',
                                         )}
                                     >
                                         <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-medium">
@@ -215,22 +251,41 @@ export function PortalAcceptDeliveryDialog({
                                         </legend>
                                         <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="grid gap-1.5">
-                                                <Label htmlFor={`${prefix}-date`}>Fecha de entrega</Label>
+                                                <Label htmlFor={`${prefix}-start-date`}>Desde</Label>
                                                 <DatePicker
-                                                    id={`${prefix}-date`}
-                                                    value={row.date}
-                                                    onChange={(date) => updateRow(row.key, { date })}
+                                                    id={`${prefix}-start-date`}
+                                                    value={row.startDate}
+                                                    onChange={(startDate) => updateRow(row.key, { startDate })}
                                                     minDate={effectiveMin}
-                                                    aria-invalid={!!dateError}
+                                                    aria-invalid={!!startError}
                                                 />
-                                                {dateError && <p className="text-xs text-destructive">{dateError}</p>}
+                                                {startError && <p className="text-xs text-destructive">{startError}</p>}
                                             </div>
                                             <div className="grid gap-1.5">
-                                                <Label htmlFor={`${prefix}-time`}>Hora de entrega</Label>
+                                                <Label htmlFor={`${prefix}-end-date`}>Hasta</Label>
+                                                <DatePicker
+                                                    id={`${prefix}-end-date`}
+                                                    value={row.endDate}
+                                                    onChange={(endDate) => updateRow(row.key, { endDate })}
+                                                    minDate={row.startDate && row.startDate > effectiveMin ? row.startDate : effectiveMin}
+                                                    aria-invalid={!!endError}
+                                                />
+                                                {endError && <p className="text-xs text-destructive">{endError}</p>}
+                                            </div>
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor={`${prefix}-start-time`}>Hora inicio</Label>
                                                 <TimePicker
-                                                    id={`${prefix}-time`}
-                                                    value={row.time}
-                                                    onChange={(time) => updateRow(row.key, { time })}
+                                                    id={`${prefix}-start-time`}
+                                                    value={row.startTime}
+                                                    onChange={(startTime) => updateRow(row.key, { startTime })}
+                                                />
+                                            </div>
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor={`${prefix}-end-time`}>Hora fin</Label>
+                                                <TimePicker
+                                                    id={`${prefix}-end-time`}
+                                                    value={row.endTime}
+                                                    onChange={(endTime) => updateRow(row.key, { endTime })}
                                                 />
                                             </div>
                                             <div className="grid gap-1.5">
@@ -309,6 +364,7 @@ export function PortalAcceptDeliveryDialog({
                                 );
                             })}
                         </div>
+                        {planError && <p className="text-xs text-destructive">{planError}</p>}
                         <Button
                             type="button"
                             variant="outline"

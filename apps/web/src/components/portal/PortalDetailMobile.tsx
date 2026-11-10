@@ -33,6 +33,7 @@ export function PortalDetailMobile({
     approvalDocuments,
     itemRows,
     pickupRows,
+    deliveryWindowsSlot,
     quoteRows,
     quoteDocuments,
     uploadingQuoteDocumentKind,
@@ -165,6 +166,7 @@ export function PortalDetailMobile({
                     {pickupRows.map((row) => (
                         <Row key={row.label} label={row.label} value={row.value} />
                     ))}
+                    {deliveryWindowsSlot}
                 </Section>
 
                 {wasteRequest.observations && (
