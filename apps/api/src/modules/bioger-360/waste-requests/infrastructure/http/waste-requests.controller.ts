@@ -32,7 +32,9 @@ import type { WasteRequestClientStatus } from '../../domain/ports/waste-request.
 import {
   AddWasteRequestVehicleDto,
   CancelWasteRequestVehicleDto,
+  CancelDeliveryWindowDto,
   CloseWasteRequestDto,
+  UpdateDeliveryWindowDto,
   UpdateWasteRequestVehicleDto,
   AssignWasteRequestMemberDto,
   CarteraDecisionDto,
@@ -405,6 +407,42 @@ export class WasteRequestsController {
       id,
       session.session.activeOrganizationId!,
       dto,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Patch(':id/delivery-windows/:windowId')
+  updateDeliveryWindow(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('windowId') windowId: string,
+    @Body() dto: UpdateDeliveryWindowDto,
+  ) {
+    return this.wasteRequestsService.updateDeliveryWindow(
+      id,
+      session.session.activeOrganizationId!,
+      windowId,
+      dto,
+      session.user.id,
+    );
+  }
+
+  @Audited('WasteRequest')
+  @MemberHasPermission({ permissions: { wasteRequest: ['update'] } })
+  @Post(':id/delivery-windows/:windowId/cancel')
+  cancelDeliveryWindow(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Param('windowId') windowId: string,
+    @Body() dto: CancelDeliveryWindowDto,
+  ) {
+    return this.wasteRequestsService.cancelDeliveryWindow(
+      id,
+      session.session.activeOrganizationId!,
+      windowId,
+      dto.reason,
       session.user.id,
     );
   }

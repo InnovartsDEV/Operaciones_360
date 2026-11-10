@@ -1,9 +1,15 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import {
   normalizePlate,
   parkEntryTypeOf,
   type PlateClientDelivery,
   type PlateClientOwner,
+  type PlateDeliveryWindow,
   type PlateHistoryItem,
   type PlateLastWeighing,
   type PlateLookupOpenTrip,
@@ -36,6 +42,14 @@ import {
   type DisposalTripRepositoryPort,
 } from '../domain/ports/disposal-trip.repository.port';
 import { DisposalTripsService } from './disposal-trips.service';
+import {
+  DeliveryWindowsService,
+  deliveryWindowOutsideReason,
+} from '../../scheduled-services/application/delivery-windows.service';
+import {
+  DELIVERY_WINDOW_PROGRESS_PORT,
+  type DeliveryWindowProgressPort,
+} from '../../domain/ports/delivery-window-progress.port';
 
 const HISTORY_SIZE = 10;
 const UPCOMING_STATUSES: ScheduledServiceStatus[] = [
@@ -67,6 +81,10 @@ export class PlateLookupService {
     private readonly vehicles: VehiclesService,
     private readonly disposalTripsService: DisposalTripsService,
     private readonly routeSchedule: RouteScheduleService,
+    private readonly deliveryWindows: DeliveryWindowsService,
+    @Optional()
+    @Inject(DELIVERY_WINDOW_PROGRESS_PORT)
+    private readonly windowProgress?: DeliveryWindowProgressPort,
   ) {}
 
   async lookup(
@@ -148,7 +166,8 @@ export class PlateLookupService {
       this.historyOf(organizationId, recent),
     ]);
 
-    const { clientOwner, clientDeliveries } = await this.clientFleetOf(
+    const { clientOwner, clientDeliveries, deliveryWindow } =
+      await this.clientFleetOf(
       organizationId,
       vehicleEntity.clientId,
       record.id,
@@ -169,6 +188,7 @@ export class PlateLookupService {
       upcomingServices,
       clientOwner,
       clientDeliveries,
+      deliveryWindow,
       lastWeighing: lastFinalized ? this.toLastWeighing(lastFinalized) : null,
       history,
     };
@@ -182,19 +202,24 @@ export class PlateLookupService {
   ): Promise<{
     clientOwner: PlateClientOwner | null;
     clientDeliveries: PlateClientDelivery[];
+    deliveryWindow: PlateDeliveryWindow | null;
   }> {
-    if (!clientId) return { clientOwner: null, clientDeliveries: [] };
+    if (!clientId) {
+      return { clientOwner: null, clientDeliveries: [], deliveryWindow: null };
+    }
     await this.routeSchedule.materializeForDate(organizationId, today);
-    const [owners, due] = await Promise.all([
+    const [owners, due, deliveryWindow] = await Promise.all([
       this.clientDirectory.findOrganizationClients(organizationId, [clientId]),
       this.scheduledServices.findClientDeliveriesDue(
         organizationId,
         vehicleId,
         today,
       ),
+      this.deliveryWindowOf(organizationId, vehicleId, toIsoDate(today)),
     ]);
     const todayKey = toIsoDate(today);
     return {
+      deliveryWindow,
       clientOwner: { id: clientId, name: owners[clientId]?.name ?? 'Cliente' },
       clientDeliveries: due.map((service) => {
         const serviceDate = toIsoDate(service.serviceDate);
@@ -208,6 +233,41 @@ export class PlateLookupService {
           overdue: serviceDate < todayKey,
         };
       }),
+    };
+  }
+
+  private async deliveryWindowOf(
+    organizationId: string,
+    vehicleId: string,
+    today: string,
+  ): Promise<PlateDeliveryWindow | null> {
+    const window = await this.deliveryWindows.findVigenteForVehicle(
+      organizationId,
+      vehicleId,
+      today,
+    );
+    if (!window) return null;
+    const [entriesCount, progress] = await Promise.all([
+      this.deliveryWindows.countEntries(window.id),
+      this.windowProgress
+        ? this.windowProgress.findProgress(
+            organizationId,
+            window.externalRequestId,
+          )
+        : Promise.resolve(null),
+    ]);
+    return {
+      id: window.id,
+      externalRequestId: window.externalRequestId,
+      requestFolio: window.label,
+      startDate: toIsoDate(window.startDate),
+      endDate: toIsoDate(window.endDate),
+      startTime: window.startTime,
+      endTime: window.endTime,
+      entriesCount,
+      requestedKg: progress?.requestedKg ?? null,
+      deliveredKg: progress?.deliveredKg ?? 0,
+      outsideReason: deliveryWindowOutsideReason(window, new Date()),
     };
   }
 

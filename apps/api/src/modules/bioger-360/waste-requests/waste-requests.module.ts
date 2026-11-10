@@ -42,6 +42,8 @@ import { WASTE_REQUEST_REVALIDATION_PORT } from './domain/ports/waste-request-re
 import { CLIENT_TARIFF_GENERATION_REPOSITORY } from './domain/ports/client-tariff-generation.repository.port';
 import { PrismaClientTariffGenerationRepository } from './infrastructure/persistence/prisma-client-tariff-generation.repository';
 
+import { DeliveryWindowExpiryScheduler } from './application/delivery-window-expiry.scheduler';
+
 @Module({
   imports: [
     ClientsModule,
@@ -73,6 +75,7 @@ import { PrismaClientTariffGenerationRepository } from './infrastructure/persist
   ],
   providers: [
     WasteRequestsService,
+    DeliveryWindowExpiryScheduler,
     WasteRequestDocumentsService,
     WasteRequestCatalogsService,
     WasteRequestDraftsService,

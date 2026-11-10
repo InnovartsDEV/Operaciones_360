@@ -8,6 +8,7 @@ import { WeighingSettingsModule } from '../weighing-settings/weighing-settings.m
 import { FileStorageModule } from '../../../common/storage/file-storage.module';
 import { ClientServicesService } from './application/client-services.service';
 import { ClientDeliveriesService } from './application/client-deliveries.service';
+import { DeliveryWindowsService } from './application/delivery-windows.service';
 import { ScheduledServiceNumberService } from '../fixed-routes/application/scheduled-service-number.service';
 import { CollectionEvidenceService } from './application/collection-evidence.service';
 import { ScheduledServicesService } from './application/scheduled-services.service';
@@ -31,6 +32,7 @@ import { ScheduledServicesController } from './infrastructure/http/scheduled-ser
     CollectionEvidenceService,
     ClientServicesService,
     ClientDeliveriesService,
+    DeliveryWindowsService,
     ScheduledServiceNumberService,
   ],
   exports: [
@@ -38,6 +40,7 @@ import { ScheduledServicesController } from './infrastructure/http/scheduled-ser
     CollectionEvidenceService,
     ClientServicesService,
     ClientDeliveriesService,
+    DeliveryWindowsService,
   ],
 })
 export class ScheduledServicesModule {}

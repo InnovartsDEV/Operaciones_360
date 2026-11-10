@@ -1,6 +1,8 @@
 import { createZodDto } from 'nestjs-zod';
 import {
   addWasteRequestVehicleSchema,
+  cancelDeliveryWindowSchema,
+  updateDeliveryWindowSchema,
   cancelWasteRequestVehicleSchema,
   closeWasteRequestSchema,
   updateWasteRequestVehicleSchema,
@@ -56,6 +58,14 @@ export class SetWasteRequestAxleConfigurationDto extends createZodDto(
 
 export class RescheduleClientDeliveryDto extends createZodDto(
   rescheduleClientDeliverySchema,
+) {}
+
+export class UpdateDeliveryWindowDto extends createZodDto(
+  updateDeliveryWindowSchema,
+) {}
+
+export class CancelDeliveryWindowDto extends createZodDto(
+  cancelDeliveryWindowSchema,
 ) {}
 
 export class ScheduleWasteRequestDto extends createZodDto(

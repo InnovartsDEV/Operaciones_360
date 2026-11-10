@@ -53,6 +53,7 @@ export type CreateProposalInput = {
   recurringTo?: string | null;
   replacesScheduledServiceId?: string | null;
   replacesFixedRouteId?: string | null;
+  replacesDeliveryWindowId?: string | null;
   trips: CreateProposalTrip[];
 };
 
@@ -61,6 +62,8 @@ export type CreateProposalTrip = {
   driverId: string | null;
   date: string | null;
   time: string | null;
+  windowEndDate?: string | null;
+  windowEndTime?: string | null;
   wastes: CreateProposalWaste[];
 };
 
@@ -109,7 +112,9 @@ export class DeliveryProposalStore {
 
   async create(input: CreateProposalInput): Promise<DeliveryProposal> {
     const isReplacement =
-      !!input.replacesScheduledServiceId || !!input.replacesFixedRouteId;
+      !!input.replacesScheduledServiceId ||
+      !!input.replacesFixedRouteId ||
+      !!input.replacesDeliveryWindowId;
     await this.assertNoPending(input);
     let row: ProposalRow;
     try {
@@ -134,6 +139,7 @@ export class DeliveryProposalStore {
             replacesScheduledServiceId:
               input.replacesScheduledServiceId ?? null,
             replacesFixedRouteId: input.replacesFixedRouteId ?? null,
+            replacesDeliveryWindowId: input.replacesDeliveryWindowId ?? null,
             observations: input.observations?.trim() || null,
             proposedByUserId: input.proposedByUserId,
             trips: {
@@ -147,6 +153,10 @@ export class DeliveryProposalStore {
                 proposedDriverId: trip.driverId,
                 proposedDate: dateOnly(trip.date),
                 proposedTime: trip.time,
+                windowEndDate: dateOnly(trip.windowEndDate),
+                windowEndTime: trip.windowEndTime ?? null,
+                proposedWindowEndDate: dateOnly(trip.windowEndDate),
+                proposedWindowEndTime: trip.windowEndTime ?? null,
                 wastes: {
                   create: this.dedupe(trip.wastes).map((waste) => ({
                     wasteTypeId: waste.wasteTypeId,
@@ -200,6 +210,7 @@ export class DeliveryProposalStore {
         OR: [
           { replacesScheduledServiceId: { not: null } },
           { replacesFixedRouteId: { not: null } },
+          { replacesDeliveryWindowId: { not: null } },
         ],
       });
     }
@@ -450,7 +461,9 @@ export class DeliveryProposalStore {
       kind: row.kind,
       status: row.status,
       isReplacement:
-        !!row.replacesScheduledServiceId || !!row.replacesFixedRouteId,
+        !!row.replacesScheduledServiceId ||
+        !!row.replacesFixedRouteId ||
+        !!row.replacesDeliveryWindowId,
       wasteRequestId: row.wasteRequestId,
       wasteRequestFolio: row.wasteRequest.folio,
       clientId: row.clientId,
@@ -460,6 +473,7 @@ export class DeliveryProposalStore {
       recurringTo: isoDate(row.recurringTo),
       replacesScheduledServiceId: row.replacesScheduledServiceId,
       replacesFixedRouteId: row.replacesFixedRouteId,
+      replacesDeliveryWindowId: row.replacesDeliveryWindowId,
       createdFixedRouteId: row.createdFixedRouteId,
       observations: row.observations,
       proposedAt: row.proposedAt.toISOString(),
@@ -488,7 +502,12 @@ export class DeliveryProposalStore {
           : null,
         proposedDate: isoDate(trip.proposedDate),
         proposedTime: trip.proposedTime,
+        windowEndDate: isoDate(trip.windowEndDate),
+        windowEndTime: trip.windowEndTime,
+        proposedWindowEndDate: isoDate(trip.proposedWindowEndDate),
+        proposedWindowEndTime: trip.proposedWindowEndTime,
         scheduledServiceId: trip.scheduledServiceId,
+        deliveryWindowId: trip.deliveryWindowId,
         wastes: trip.wastes.map((waste) => ({
           wasteTypeId: waste.wasteTypeId,
           wasteTypeName: waste.wasteType.name,
@@ -517,14 +536,20 @@ export class DeliveryProposalStore {
               status: 'PENDIENTE',
               replacesFixedRouteId: input.replacesFixedRouteId,
             }
-          : input.kind === 'ENTREGA_SOLICITUD'
+          : input.replacesDeliveryWindowId
             ? {
                 status: 'PENDIENTE',
-                kind: 'ENTREGA_SOLICITUD',
-                wasteRequestId: input.wasteRequestId,
-                replacesScheduledServiceId: null,
+                replacesDeliveryWindowId: input.replacesDeliveryWindowId,
               }
-            : null;
+            : input.kind === 'ENTREGA_SOLICITUD'
+              ? {
+                  status: 'PENDIENTE',
+                  kind: 'ENTREGA_SOLICITUD',
+                  wasteRequestId: input.wasteRequestId,
+                  replacesScheduledServiceId: null,
+                  replacesDeliveryWindowId: null,
+                }
+              : null;
     if (!where) return;
     const existing = await this.prisma.wasteRequestDeliveryProposal.count({
       where,

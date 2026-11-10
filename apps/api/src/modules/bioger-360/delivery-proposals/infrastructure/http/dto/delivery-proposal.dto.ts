@@ -4,8 +4,9 @@ import {
   cancelDeliveryProposalSchema,
   createDeliveryReplacementSchema,
   listDeliveryProposalsQuerySchema,
-  proposeRequestDeliverySchema,
+  proposeRequestDeliveryWindowSchema,
   rejectDeliveryProposalSchema,
+  requestDeliveryWindowChangeSchema,
 } from '@repo/shared';
 
 export class ApproveDeliveryProposalDto extends createZodDto(
@@ -25,7 +26,11 @@ export class CreateDeliveryReplacementDto extends createZodDto(
 ) {}
 
 export class ProposeRequestDeliveryDto extends createZodDto(
-  proposeRequestDeliverySchema,
+  proposeRequestDeliveryWindowSchema,
+) {}
+
+export class RequestDeliveryWindowChangeDto extends createZodDto(
+  requestDeliveryWindowChangeSchema,
 ) {}
 
 export class ListDeliveryProposalsQueryDto extends createZodDto(

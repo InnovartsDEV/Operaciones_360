@@ -39,6 +39,7 @@ export interface WasteRequestService {
   requestSequence: number | null;
   status: ScheduledServiceStatus;
   isClientDelivery: boolean;
+  deliveryWindowId: string | null;
   vehicleId: string;
   vehiclePlate: string | null;
   driverId: string | null;

@@ -44,6 +44,8 @@ export interface ScheduledService {
   externalRequestId: string | null;
   requestSequence?: number | null;
   isClientDelivery?: boolean;
+  deliveryWindowId?: string | null;
+  outsideWindow?: boolean;
   confirmedAt: Date | null;
   startedAt: Date | null;
   arrivedAt: Date | null;

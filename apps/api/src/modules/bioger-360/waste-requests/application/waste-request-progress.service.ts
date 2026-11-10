@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
+  DELIVERY_WINDOW_COMPLETED_REASON,
   WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT,
   WASTE_REQUEST_IN_PROGRESS_STATUSES,
   type WasteRequestProgress,
@@ -15,6 +16,7 @@ import {
   type ComputedProgress,
 } from '../domain/waste-request-progress';
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
+import { DeliveryWindowsService } from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -52,6 +54,8 @@ export class WasteRequestProgressService {
     private readonly prisma: PrismaService,
     private readonly auditLogService: AuditLogService,
     private readonly notifications: WasteRequestNotificationsService,
+    @Optional()
+    private readonly deliveryWindows?: DeliveryWindowsService,
   ) {}
 
   async recomputeForServices(input: {
@@ -110,6 +114,11 @@ export class WasteRequestProgressService {
       organizationId,
       wasteRequestId,
     );
+    const activeWindows = await this.syncDeliveryWindows(
+      organizationId,
+      wasteRequestId,
+      progress,
+    );
     const decision = decideProgressActions({
       status: request.status as WasteRequestStatus,
       pendienteDeProgramacion: request.pendienteDeProgramacion,
@@ -117,6 +126,7 @@ export class WasteRequestProgressService {
       hasFinalizedTrip: activeServices > pendingServices,
       activeServices,
       pendingServices,
+      activeWindows,
       notified: {
         closeSuggested: request.closeSuggestedAt !== null,
         overage: request.overageNotifiedAt !== null,
@@ -193,6 +203,33 @@ export class WasteRequestProgressService {
     for (const notice of decision.notify) {
       await this.sendNotice(organizationId, request, notice, progress);
     }
+  }
+
+  private async syncDeliveryWindows(
+    organizationId: string,
+    wasteRequestId: string,
+    progress: ComputedProgress,
+  ): Promise<number> {
+    if (!this.deliveryWindows) return 0;
+    const complete =
+      progress.requestedKg !== null &&
+      progress.requestedKg > 0 &&
+      progress.deliveredKg >= progress.requestedKg;
+    if (complete) {
+      await this.deliveryWindows.closeActiveForRequest(
+        organizationId,
+        wasteRequestId,
+        'COMPLETADA',
+        DELIVERY_WINDOW_COMPLETED_REASON,
+        null,
+      );
+      return 0;
+    }
+    const active = await this.deliveryWindows.findVigenteForRequest(
+      organizationId,
+      wasteRequestId,
+    );
+    return active.length;
   }
 
   async getProgress(

@@ -36,6 +36,7 @@ function service(
     discharges: [],
     allowedWasteTypes: null,
     declaredKgSuggestions: [],
+    outsideWindow: false,
     ...overrides,
   };
 }

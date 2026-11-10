@@ -18,6 +18,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 import { ClientRecurringDeliveriesService } from '../../../route-scheduling/fixed-routes/application/client-recurring-deliveries.service';
 import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
+import { DeliveryWindowsService } from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
 import { WasteRequestsService } from '../../waste-requests/application/waste-requests.service';
 import { DeliveryEligibilityService } from './delivery-eligibility.service';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
@@ -38,6 +39,8 @@ type FinalTrip = {
   driverId: string;
   date: string | null;
   time: string;
+  windowEndDate: string | null;
+  windowEndTime: string | null;
   wastes: FinalWaste[];
 };
 
@@ -49,6 +52,7 @@ type FinalRecurrence = {
 
 type ApprovalOutcome = {
   scheduledServiceIds?: string[];
+  deliveryWindowIds?: string[];
   createdFixedRouteId?: string | null;
 };
 
@@ -74,6 +78,7 @@ export class DeliveryProposalsService {
     private readonly wasteRequests: WasteRequestsService,
     private readonly clientDeliveries: ClientDeliveriesService,
     private readonly recurring: ClientRecurringDeliveriesService,
+    private readonly deliveryWindows: DeliveryWindowsService,
   ) {}
 
   async list(
@@ -127,6 +132,9 @@ export class DeliveryProposalsService {
         driverId: adjustment?.driverId ?? trip.driverId ?? '',
         date: adjustment?.date ?? isoDate(trip.serviceDate),
         time: adjustment?.time ?? trip.serviceTime ?? '',
+        windowEndDate:
+          adjustment?.windowEndDate ?? isoDate(trip.windowEndDate),
+        windowEndTime: adjustment?.windowEndTime ?? trip.windowEndTime,
         wastes: trip.wastes.map((waste) => ({
           wasteTypeId: waste.wasteTypeId,
           quantity:
@@ -142,6 +150,8 @@ export class DeliveryProposalsService {
       startDate: dto.startDate ?? isoDate(row.recurringFrom),
       endDate: dto.endDate ?? isoDate(row.recurringTo),
     };
+    const usesWindow =
+      row.kind === 'ENTREGA_SOLICITUD' && !row.replacesScheduledServiceId;
     for (const [index, final] of finals.entries()) {
       await atVehiclePosition(index, finals.length, () => {
         if (!final.driverId) {
@@ -152,6 +162,14 @@ export class DeliveryProposalsService {
         if (!final.time) throw new BadRequestException('Selecciona la hora.');
         if (row.kind !== 'ENTREGA_RECURRENTE' && !final.date) {
           throw new BadRequestException('Selecciona la fecha.');
+        }
+        if (usesWindow) {
+          if (!final.windowEndDate) {
+            throw new BadRequestException('Selecciona la fecha hasta.');
+          }
+          if (!final.windowEndTime) {
+            throw new BadRequestException('Selecciona la hora fin.');
+          }
         }
         return Promise.resolve();
       });
@@ -177,7 +195,10 @@ export class DeliveryProposalsService {
           final.vehicleId !== trip.proposedVehicleId ||
           final.driverId !== (trip.proposedDriverId ?? '') ||
           final.date !== isoDate(trip.proposedDate) ||
-          final.time !== (trip.proposedTime ?? '')
+          final.time !== (trip.proposedTime ?? '') ||
+          (usesWindow &&
+            (final.windowEndDate !== isoDate(trip.proposedWindowEndDate) ||
+              final.windowEndTime !== trip.proposedWindowEndTime))
         );
       }) ||
       (row.kind === 'ENTREGA_RECURRENTE' &&
@@ -213,6 +234,7 @@ export class DeliveryProposalsService {
       }),
       ...finals.map((final, index) => {
         const scheduledServiceId = outcome.scheduledServiceIds?.[index];
+        const deliveryWindowId = outcome.deliveryWindowIds?.[index];
         return this.prisma.wasteRequestDeliveryProposalTrip.update({
           where: { id: final.tripId },
           data: {
@@ -221,7 +243,14 @@ export class DeliveryProposalsService {
             serviceDate:
               row.kind === 'ENTREGA_RECURRENTE' ? null : dateOnly(final.date),
             serviceTime: final.time,
+            ...(usesWindow
+              ? {
+                  windowEndDate: dateOnly(final.windowEndDate),
+                  windowEndTime: final.windowEndTime,
+                }
+              : {}),
             ...(scheduledServiceId ? { scheduledServiceId } : {}),
+            ...(deliveryWindowId ? { deliveryWindowId } : {}),
           },
         });
       }),
@@ -258,6 +287,25 @@ export class DeliveryProposalsService {
     const first = finals[0];
 
     if (row.kind === 'ENTREGA_SOLICITUD') {
+      if (row.replacesDeliveryWindowId) {
+        return this.wasteRequests.approveRequestWindowChange(
+          row.wasteRequestId,
+          organizationId,
+          {
+            replacesWindowId: row.replacesDeliveryWindowId,
+            proposalFolio: row.folio,
+            window: {
+              vehicleId: first.vehicleId,
+              driverId: first.driverId,
+              startDate: first.date as string,
+              endDate: first.windowEndDate as string,
+              startTime: first.time,
+              endTime: first.windowEndTime as string,
+            },
+          },
+          actorUserId,
+        );
+      }
       if (row.replacesScheduledServiceId) {
         await this.assertServiceChangeable(row);
         await this.wasteRequests.rescheduleDelivery(
@@ -280,8 +328,10 @@ export class DeliveryProposalsService {
         finals.map((final) => ({
           vehicleId: final.vehicleId,
           driverId: final.driverId,
-          date: final.date as string,
-          time: final.time,
+          startDate: final.date as string,
+          endDate: final.windowEndDate as string,
+          startTime: final.time,
+          endTime: final.windowEndTime as string,
           wastes: final.wastes,
         })),
         actorUserId,
@@ -426,6 +476,7 @@ export class DeliveryProposalsService {
         driverName: snapshot.driverName,
         date: snapshot.serviceDate,
         time: snapshot.pickupTime,
+        endTime: null,
         weekdays: [],
         startDate: null,
         endDate: null,
@@ -444,10 +495,29 @@ export class DeliveryProposalsService {
         driverName: route.driverName,
         date: null,
         time: route.time,
+        endTime: null,
         weekdays: route.weekdays,
         startDate: route.startDate,
         endDate: route.endDate,
         status: route.status,
+      };
+    }
+    if (row.replacesDeliveryWindowId) {
+      const window = await this.deliveryWindows.findWindow(
+        row.organizationId,
+        row.replacesDeliveryWindowId,
+      );
+      if (!window) return null;
+      return {
+        vehiclePlate: window.vehicle.plate,
+        driverName: window.driver.name,
+        date: isoDate(window.startDate),
+        time: window.startTime,
+        endTime: window.endTime,
+        weekdays: [],
+        startDate: isoDate(window.startDate),
+        endDate: isoDate(window.endDate),
+        status: window.status,
       };
     }
     return null;

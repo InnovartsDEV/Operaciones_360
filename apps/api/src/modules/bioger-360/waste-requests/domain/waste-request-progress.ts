@@ -33,6 +33,7 @@ export type ProgressDecisionInput = {
   hasFinalizedTrip: boolean;
   activeServices: number;
   pendingServices: number;
+  activeWindows?: number;
   notified: {
     closeSuggested: boolean;
     overage: boolean;
@@ -212,7 +213,9 @@ export function decideProgressActions(
   }
 
   let pendienteDeProgramacion = false;
-  if (input.activeServices === 0) {
+  if ((input.activeWindows ?? 0) > 0) {
+    pendienteDeProgramacion = false;
+  } else if (input.activeServices === 0) {
     pendienteDeProgramacion = true;
   } else if (allWeighed && known && !progress.closeSuggested) {
     pendienteDeProgramacion = true;

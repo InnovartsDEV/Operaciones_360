@@ -33,20 +33,27 @@ import {
   type AssignWasteRequestMember,
   type CarteraDecision,
   type ClientDeliveryConfirmation,
-  type ClientDeliveryPlan,
-  type ClientDeliveryVehicle,
+  type ClientDeliveryWindowPlan,
+  type ClientDeliveryWindowVehicle,
   type AddWasteRequestVehicle,
   type AssignmentNotificationSummary,
   type ScheduleVehicle,
   type UpdateWasteRequestVehicle,
   type DeliveryProposal,
-  type ProposeRequestDelivery,
+  type ProposeRequestDeliveryWindow,
+  type RequestDeliveryWindowChange,
+  type UpdateDeliveryWindow,
   type ClientRespondWasteRequest,
   type QuoteContract,
   type RescheduleClientDelivery,
   type WasteRequestDeliveryInput,
   normalizePlate,
   DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE,
+  DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE,
+  DELIVERY_WINDOW_END_DATE_MESSAGE,
+  DELIVERY_WINDOW_END_TIME_MESSAGE,
+  DELIVERY_WINDOW_NOT_CHANGEABLE_MESSAGE,
+  deliveryWindowReplacedReason,
   WASTE_REQUEST_MAX_VEHICLES,
   scheduledServiceTimeConflictMessage,
   WASTE_REQUEST_CATALOG_CODES,
@@ -120,6 +127,10 @@ import {
   type ExclusiveDemandPort,
 } from '../../../route-scheduling/domain/ports/exclusive-demand.port';
 import { ClientDeliveriesService } from '../../../route-scheduling/scheduled-services/application/client-deliveries.service';
+import {
+  DeliveryWindowsService,
+  type DeliveryWindowRow,
+} from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
 import { ClientGeneratorsService } from '../../../route-scheduling/fleets/client-generators/application/client-generators.service';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
@@ -211,6 +222,8 @@ export class WasteRequestsService {
     private readonly clientTariffGeneration: ClientTariffGenerationService,
     @Optional()
     private readonly clientGenerators?: ClientGeneratorsService,
+    @Optional()
+    private readonly deliveryWindows?: DeliveryWindowsService,
   ) {}
 
   private async resolveGeneratorIds(
@@ -268,7 +281,12 @@ export class WasteRequestsService {
     if (wasteRequest.requiresTransport) {
       return wasteRequest;
     }
-    const [deliveryProposal, deliveryProposals] = await Promise.all([
+    const [
+      deliveryProposal,
+      deliveryProposals,
+      deliveryWindows,
+      canAddDeliveryVehicle,
+    ] = await Promise.all([
       this.deliveryProposals.currentRequestProposal(
         wasteRequest.organizationId,
         wasteRequest.id,
@@ -279,11 +297,22 @@ export class WasteRequestsService {
             wasteRequest.id,
           )
         : Promise.resolve(undefined),
+      this.deliveryWindows
+        ? this.deliveryWindows.listForRequest(
+            wasteRequest.organizationId,
+            wasteRequest.id,
+          )
+        : Promise.resolve([]),
+      this.deliveryWindows
+        ? this.canAddDeliveryVehicle(wasteRequest)
+        : Promise.resolve(false),
     ]);
     const withProposals = {
       ...wasteRequest,
       deliveryProposal,
       ...(deliveryProposals ? { deliveryProposals } : {}),
+      deliveryWindows,
+      canAddDeliveryVehicle,
     };
     if (
       (wasteRequest.deliveryVehicleIds?.length ?? 0) === 0 &&
@@ -352,74 +381,6 @@ export class WasteRequestsService {
     );
   }
 
-  private async assertDeliveryVehicles(
-    wasteRequest: WasteRequest,
-    vehicles: ClientDeliveryVehicle[],
-    restrictToChosenVehicles: boolean,
-  ): Promise<void> {
-    const requestWasteTypes = new Set(
-      wasteRequest.items.map((item) => item.wasteTypeId),
-    );
-    for (const [index, vehicle] of vehicles.entries()) {
-      await atVehiclePosition(index, vehicles.length, async () => {
-        await this.assertDeliveryConfirmation(
-          wasteRequest,
-          vehicle,
-          restrictToChosenVehicles,
-        );
-        if (
-          vehicle.wastes.some(
-            (waste) => !requestWasteTypes.has(waste.wasteTypeId),
-          )
-        ) {
-          throw new BadRequestException(
-            'Los residuos de la entrega deben ser de la solicitud.',
-          );
-        }
-      });
-    }
-  }
-
-  private async scheduleClientDelivery(
-    wasteRequest: WasteRequest,
-    vehicles: ClientDeliveryVehicle[],
-    actorUserId: string | null,
-  ): Promise<{ wasteRequest: WasteRequest; scheduledServiceIds: string[] }> {
-    const scheduled = await this.clientDeliveries.scheduleForRequest({
-      organizationId: wasteRequest.organizationId,
-      clientId: wasteRequest.clientId,
-      externalRequestId: wasteRequest.id,
-      label: wasteRequest.folio,
-      vehicles: vehicles.map((vehicle) => ({
-        vehicleId: vehicle.vehicleId,
-        driverId: vehicle.driverId,
-        serviceDate: vehicle.date,
-        pickupTime: vehicle.time,
-        wastes: vehicle.wastes.map((waste) => ({
-          wasteTypeId: waste.wasteTypeId,
-          quantity: waste.quantity ?? null,
-          measurementUnitId: waste.measurementUnitId ?? null,
-        })),
-      })),
-    });
-    const earliestDate = vehicles.map((vehicle) => vehicle.date).sort()[0];
-    const updated = await this.wasteRequestRepository.updateStatus(
-      wasteRequest.id,
-      {
-        status: wasteRequest.status,
-        statusReason: null,
-        statusChangedAt: new Date(),
-        statusChangedBy: actorUserId,
-        pendienteDeProgramacion: false,
-        deliveryDate: parseDateOnly(earliestDate),
-      },
-    );
-    return {
-      wasteRequest: updated,
-      scheduledServiceIds: scheduled.map((service) => service.id),
-    };
-  }
-
   private canProposeRequestDelivery(wasteRequest: WasteRequest): boolean {
     if (wasteRequest.requiresTransport) {
       return false;
@@ -432,7 +393,7 @@ export class WasteRequestsService {
 
   private async createRequestDeliveryProposal(
     wasteRequest: WasteRequest,
-    vehicles: ClientDeliveryVehicle[],
+    windows: ClientDeliveryWindowVehicle[],
     observations: string | null,
     actorUserId: string,
   ): Promise<DeliveryProposal> {
@@ -443,23 +404,13 @@ export class WasteRequestsService {
       kind: 'ENTREGA_SOLICITUD',
       proposedByUserId: actorUserId,
       observations,
-      trips: vehicles.map((vehicle) => ({
-        vehicleId: vehicle.vehicleId,
-        driverId: vehicle.driverId,
-        date: vehicle.date,
-        time: vehicle.time,
-        wastes: vehicle.wastes.map((waste) => ({
-          wasteTypeId: waste.wasteTypeId,
-          quantity: waste.quantity ?? null,
-          measurementUnitId: waste.measurementUnitId ?? null,
-        })),
-      })),
+      trips: windows.map((window) => this.toProposalTrip(window)),
     });
   }
 
   private async tryCreateRequestDeliveryProposal(
     wasteRequest: WasteRequest,
-    delivery: ClientDeliveryPlan,
+    delivery: ClientDeliveryWindowPlan,
     actorUserId: string | null,
   ): Promise<void> {
     try {
@@ -480,16 +431,19 @@ export class WasteRequestsService {
   async proposeRequestDelivery(
     id: string,
     accounts: ClientPortalOwnership[],
-    dto: ProposeRequestDelivery,
+    dto: ProposeRequestDeliveryWindow,
     actorUserId: string,
   ): Promise<DeliveryProposal> {
     const wasteRequest = await this.findOneForClientPortal(id, accounts);
-    if (!this.canProposeRequestDelivery(wasteRequest)) {
+    if (
+      !this.canProposeRequestDelivery(wasteRequest) &&
+      !(await this.canAddDeliveryVehicle(wasteRequest))
+    ) {
       throw new ConflictException(
         'Esta solicitud no tiene una entrega pendiente por programar.',
       );
     }
-    await this.assertDeliveryVehicles(wasteRequest, dto.vehicles, true);
+    await this.assertDeliveryWindows(wasteRequest, dto.vehicles, 'propose');
     return this.createRequestDeliveryProposal(
       wasteRequest,
       dto.vehicles,
@@ -501,29 +455,401 @@ export class WasteRequestsService {
   async approveRequestDelivery(
     id: string,
     organizationId: string,
-    vehicles: ClientDeliveryVehicle[],
+    windows: ClientDeliveryWindowVehicle[],
     actorUserId: string | null,
-  ): Promise<{ scheduledServiceIds: string[] }> {
+  ): Promise<{ deliveryWindowIds: string[] }> {
     const wasteRequest = await this.findOne(id, organizationId);
     if (wasteRequest.status === 'PENDIENTE_CREACION_SIESA') {
       throw new ConflictException(DELIVERY_PROPOSAL_AWAITING_SIESA_MESSAGE);
     }
+    const addingVehicle =
+      !wasteRequest.pendienteDeProgramacion &&
+      (await this.canAddDeliveryVehicle(wasteRequest));
     if (
       wasteRequest.requiresTransport ||
       !isWasteRequestInProgress(wasteRequest.status) ||
-      !wasteRequest.pendienteDeProgramacion
+      (!wasteRequest.pendienteDeProgramacion && !addingVehicle)
     ) {
       throw new ConflictException(
         'La solicitud debe estar programada y pendiente de programación para aprobar su entrega.',
       );
     }
-    await this.assertDeliveryVehicles(wasteRequest, vehicles, true);
-    const { scheduledServiceIds } = await this.scheduleClientDelivery(
+    await this.assertDeliveryWindows(wasteRequest, windows, 'approve');
+    const created = await this.windows.create({
+      organizationId,
+      clientId: wasteRequest.clientId,
+      externalRequestId: wasteRequest.id,
+      label: wasteRequest.folio,
+      windows: windows.map((window) => this.toWindowInput(window)),
+    });
+    await this.refreshDeliveryFromWindows(wasteRequest);
+    return { deliveryWindowIds: created.map((window) => window.id) };
+  }
+
+  async approveRequestWindowChange(
+    id: string,
+    organizationId: string,
+    input: {
+      replacesWindowId: string;
+      proposalFolio: string;
+      window: Omit<ClientDeliveryWindowVehicle, 'wastes'>;
+    },
+    actorUserId: string | null,
+  ): Promise<{ deliveryWindowIds: string[] }> {
+    const wasteRequest = await this.findOne(id, organizationId);
+    if (!isWasteRequestInProgress(wasteRequest.status)) {
+      throw new ConflictException(DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE);
+    }
+    const current = await this.windows.findWindow(
+      organizationId,
+      input.replacesWindowId,
+    );
+    if (
+      !current ||
+      current.externalRequestId !== wasteRequest.id ||
+      current.status !== 'ACTIVA'
+    ) {
+      throw new ConflictException(DELIVERY_PROPOSAL_NOT_CHANGEABLE_MESSAGE);
+    }
+    const window: ClientDeliveryWindowVehicle = {
+      ...input.window,
+      wastes: this.windowWastesOf(current),
+    };
+    await this.assertDeliveryWindows(wasteRequest, [window], 'approve', [
+      current.id,
+    ]);
+    const created = await this.windows.create({
+      organizationId,
+      clientId: wasteRequest.clientId,
+      externalRequestId: wasteRequest.id,
+      label: wasteRequest.folio,
+      windows: [this.toWindowInput(window)],
+      replaces: {
+        windowId: current.id,
+        reason: deliveryWindowReplacedReason(input.proposalFolio),
+        userId: actorUserId,
+      },
+    });
+    await this.refreshDeliveryFromWindows(wasteRequest);
+    return { deliveryWindowIds: created.map((row) => row.id) };
+  }
+
+  async requestDeliveryWindowChange(
+    id: string,
+    accounts: ClientPortalOwnership[],
+    dto: RequestDeliveryWindowChange,
+    actorUserId: string,
+  ): Promise<DeliveryProposal> {
+    const wasteRequest = await this.findOneForClientPortal(id, accounts);
+    const current = await this.windows.findWindow(
+      wasteRequest.organizationId,
+      dto.replacesDeliveryWindowId,
+    );
+    if (
+      !current ||
+      current.externalRequestId !== wasteRequest.id ||
+      current.status !== 'ACTIVA' ||
+      !isWasteRequestInProgress(wasteRequest.status)
+    ) {
+      throw new ConflictException(DELIVERY_WINDOW_NOT_CHANGEABLE_MESSAGE);
+    }
+    const window: ClientDeliveryWindowVehicle = {
+      vehicleId: dto.vehicleId,
+      driverId: dto.driverId,
+      startDate: dto.startDate,
+      endDate: dto.endDate,
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      wastes: this.windowWastesOf(current),
+    };
+    await this.assertDeliveryWindows(wasteRequest, [window], 'propose', [
+      current.id,
+    ]);
+    return this.deliveryProposals.create({
+      organizationId: wasteRequest.organizationId,
+      clientId: wasteRequest.clientId,
+      wasteRequestId: wasteRequest.id,
+      kind: 'ENTREGA_SOLICITUD',
+      proposedByUserId: actorUserId,
+      observations: dto.observations ?? null,
+      replacesDeliveryWindowId: current.id,
+      trips: [this.toProposalTrip(window)],
+    });
+  }
+
+  async updateDeliveryWindow(
+    id: string,
+    organizationId: string,
+    windowId: string,
+    dto: UpdateDeliveryWindow,
+    actorUserId: string,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    const current = await this.requireRequestWindow(wasteRequest, windowId);
+    if (current.status !== 'ACTIVA') {
+      throw new ConflictException(DELIVERY_WINDOW_NOT_CHANGEABLE_MESSAGE);
+    }
+    const window: ClientDeliveryWindowVehicle = {
+      ...dto,
+      wastes: this.windowWastesOf(current),
+    };
+    await this.assertDeliveryWindows(wasteRequest, [window], 'approve', [
+      current.id,
+    ]);
+    const updated = await this.windows.update(organizationId, current.id, dto);
+    await this.refreshDeliveryFromWindows(wasteRequest);
+    await this.recordDeliveryWindowAudit(
+      'deliveryWindow.updated',
       wasteRequest,
-      vehicles,
+      current.id,
+      actorUserId,
+      {
+        before: {
+          vehicleId: current.vehicleId,
+          driverId: current.driverId,
+          startDate: current.startDate.toISOString().slice(0, 10),
+          endDate: current.endDate.toISOString().slice(0, 10),
+          startTime: current.startTime,
+          endTime: current.endTime,
+        },
+        after: {
+          vehicleId: updated.vehicleId,
+          driverId: updated.driverId,
+          startDate: dto.startDate,
+          endDate: dto.endDate,
+          startTime: dto.startTime,
+          endTime: dto.endTime,
+        },
+      },
+    );
+    return this.findOne(id, organizationId);
+  }
+
+  async cancelDeliveryWindow(
+    id: string,
+    organizationId: string,
+    windowId: string,
+    reason: string,
+    actorUserId: string,
+  ) {
+    const wasteRequest = await this.findOne(id, organizationId);
+    const current = await this.requireRequestWindow(wasteRequest, windowId);
+    await this.windows.cancel(
+      organizationId,
+      current.id,
+      reason.trim(),
       actorUserId,
     );
-    return { scheduledServiceIds };
+    await this.recordDeliveryWindowAudit(
+      'deliveryWindow.cancelled',
+      wasteRequest,
+      current.id,
+      actorUserId,
+      { reason: reason.trim() },
+    );
+    await this.progressService.recompute(organizationId, wasteRequest.id);
+    return this.findOne(id, organizationId);
+  }
+
+  private async requireRequestWindow(
+    wasteRequest: WasteRequest,
+    windowId: string,
+  ): Promise<DeliveryWindowRow> {
+    const window = await this.windows.findWindow(
+      wasteRequest.organizationId,
+      windowId,
+    );
+    if (!window || window.externalRequestId !== wasteRequest.id) {
+      throw new NotFoundException('Franja de ingreso no encontrada.');
+    }
+    return window;
+  }
+
+  private async recordDeliveryWindowAudit(
+    action: 'deliveryWindow.updated' | 'deliveryWindow.cancelled',
+    wasteRequest: WasteRequest,
+    windowId: string,
+    actorUserId: string,
+    body: Record<string, unknown>,
+  ): Promise<void> {
+    await this.auditLogService
+      .record({
+        action,
+        entityType: 'ClientDeliveryWindow',
+        entityId: windowId,
+        organizationId: wasteRequest.organizationId,
+        actorUserId,
+        requestId: null,
+        ipAddress: null,
+        userAgent: null,
+        metadata: {
+          body: {
+            wasteRequestId: wasteRequest.id,
+            folio: wasteRequest.folio,
+            ...body,
+          },
+        },
+      })
+      .catch(() => undefined);
+  }
+
+  private get windows(): DeliveryWindowsService {
+    if (!this.deliveryWindows) {
+      throw new Error('El servicio de franjas de ingreso no está disponible.');
+    }
+    return this.deliveryWindows;
+  }
+
+  private async canAddDeliveryVehicle(
+    wasteRequest: WasteRequest,
+  ): Promise<boolean> {
+    if (
+      wasteRequest.requiresTransport ||
+      !isWasteRequestInProgress(wasteRequest.status)
+    ) {
+      return false;
+    }
+    if (
+      wasteRequest.requestedKg !== null &&
+      wasteRequest.deliveredKg >= wasteRequest.requestedKg
+    ) {
+      return false;
+    }
+    const active = await this.windows.findVigenteForRequest(
+      wasteRequest.organizationId,
+      wasteRequest.id,
+    );
+    return active.length > 0;
+  }
+
+  private async assertDeliveryWindows(
+    wasteRequest: WasteRequest,
+    windows: ClientDeliveryWindowVehicle[],
+    mode: 'propose' | 'approve',
+    excludeWindowIds: string[] = [],
+  ): Promise<void> {
+    const requestWasteTypes = new Set(
+      wasteRequest.items.map((item) => item.wasteTypeId),
+    );
+    const today = this.todayIso();
+    for (const [index, window] of windows.entries()) {
+      await atVehiclePosition(index, windows.length, async () => {
+        if (
+          wasteRequest.deliveryVehicleIds.length > 0 &&
+          !wasteRequest.deliveryVehicleIds.includes(window.vehicleId)
+        ) {
+          throw new BadRequestException(
+            'El vehículo debe ser uno de los elegidos en la solicitud.',
+          );
+        }
+        await this.windows.assertFleet(
+          wasteRequest.organizationId,
+          wasteRequest.clientId,
+          window.vehicleId,
+          window.driverId,
+        );
+        if (window.endDate < window.startDate) {
+          throw new BadRequestException(DELIVERY_WINDOW_END_DATE_MESSAGE);
+        }
+        if (window.endTime <= window.startTime) {
+          throw new BadRequestException(DELIVERY_WINDOW_END_TIME_MESSAGE);
+        }
+        if (mode === 'propose' && window.startDate < today) {
+          throw new BadRequestException(
+            'La fecha desde no puede ser anterior a hoy.',
+          );
+        }
+        if (window.endDate < today) {
+          throw new BadRequestException(
+            'La fecha hasta no puede ser anterior a hoy.',
+          );
+        }
+        this.assertWithinContract(
+          wasteRequest,
+          window.startDate,
+          'La fecha desde',
+        );
+        this.assertWithinContract(
+          wasteRequest,
+          window.endDate,
+          'La fecha hasta',
+        );
+        if (
+          window.wastes.some(
+            (waste) => !requestWasteTypes.has(waste.wasteTypeId),
+          )
+        ) {
+          throw new BadRequestException(
+            'Los residuos de la entrega deben ser de la solicitud.',
+          );
+        }
+        await this.windows.assertNoOverlap(
+          wasteRequest.organizationId,
+          window,
+          excludeWindowIds,
+        );
+      });
+    }
+  }
+
+  private async refreshDeliveryFromWindows(
+    wasteRequest: WasteRequest,
+  ): Promise<void> {
+    const active = await this.windows.findVigenteForRequest(
+      wasteRequest.organizationId,
+      wasteRequest.id,
+    );
+    const earliest = active
+      .map((window) => window.startDate)
+      .sort((a, b) => a.getTime() - b.getTime())[0];
+    await this.prisma.wasteRequest.update({
+      where: { id: wasteRequest.id },
+      data: {
+        pendienteDeProgramacion: false,
+        ...(earliest ? { deliveryDate: earliest } : {}),
+      },
+    });
+  }
+
+  private toWindowInput(window: ClientDeliveryWindowVehicle) {
+    return {
+      vehicleId: window.vehicleId,
+      driverId: window.driverId,
+      startDate: window.startDate,
+      endDate: window.endDate,
+      startTime: window.startTime,
+      endTime: window.endTime,
+      wastes: window.wastes.map((waste) => ({
+        wasteTypeId: waste.wasteTypeId,
+        quantity: waste.quantity ?? null,
+        measurementUnitId: waste.measurementUnitId ?? null,
+      })),
+    };
+  }
+
+  private toProposalTrip(window: ClientDeliveryWindowVehicle) {
+    return {
+      vehicleId: window.vehicleId,
+      driverId: window.driverId,
+      date: window.startDate,
+      time: window.startTime,
+      windowEndDate: window.endDate,
+      windowEndTime: window.endTime,
+      wastes: window.wastes.map((waste) => ({
+        wasteTypeId: waste.wasteTypeId,
+        quantity: waste.quantity ?? null,
+        measurementUnitId: waste.measurementUnitId ?? null,
+      })),
+    };
+  }
+
+  private windowWastesOf(window: DeliveryWindowRow) {
+    return window.wastes.map((waste) => ({
+      wasteTypeId: waste.wasteTypeId,
+      quantity:
+        waste.declaredQuantity === null ? null : Number(waste.declaredQuantity),
+      measurementUnitId: waste.measurementUnitId,
+    }));
   }
 
   async rescheduleDelivery(
@@ -3203,7 +3529,7 @@ export class WasteRequestsService {
     decision: ClientRespondWasteRequest['decision'],
     reason: string | null,
     actorUserId: string,
-    delivery: ClientDeliveryPlan | null = null,
+    delivery: ClientDeliveryWindowPlan | null = null,
   ) {
     const wasteRequest = await this.findOneForClientPortal(id, accounts);
     return this.applyClientDecision(
@@ -3220,7 +3546,7 @@ export class WasteRequestsService {
     decision: ClientRespondWasteRequest['decision'],
     reason: string | null,
     actorUserId: string | null,
-    delivery: ClientDeliveryPlan | null = null,
+    delivery: ClientDeliveryWindowPlan | null = null,
   ) {
     if (wasteRequest.status !== 'COTIZADA') {
       throw new BadRequestException(
@@ -3240,10 +3566,10 @@ export class WasteRequestsService {
             'Indica la fecha, hora, vehículo y conductor de la entrega en planta.',
           );
         }
-        await this.assertDeliveryVehicles(
+        await this.assertDeliveryWindows(
           wasteRequest,
           delivery.vehicles,
-          true,
+          'propose',
         );
       }
       const negotiated = this.negotiatedClientTariffs(wasteRequest);

@@ -775,6 +775,28 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         );
       }
     }
+    if (data.status === 'RECHAZADA' || data.status === 'CERRADA') {
+      try {
+        await client.clientDeliveryWindow.updateMany({
+          where: { externalRequestId: id, status: 'ACTIVA' },
+          data: {
+            status: 'CANCELADA',
+            closedAt: new Date(),
+            closedReason:
+              data.statusReason ??
+              (data.status === 'CERRADA'
+                ? 'Solicitud cerrada'
+                : 'Solicitud rechazada'),
+            closedByUserId: data.statusChangedBy ?? null,
+          },
+        });
+      } catch (error) {
+        new Logger(PrismaWasteRequestRepository.name).error(
+          'No se pudieron cancelar las franjas de ingreso de ' + id,
+          error,
+        );
+      }
+    }
     return hydrate(client, row);
   }
 

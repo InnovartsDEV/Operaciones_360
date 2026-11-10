@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   DISPOSAL_ENTRY_BELOW_TARE_MESSAGE,
+  DELIVERY_WINDOW_VEHICLE_IN_PLANT_MESSAGE,
   disposalOverCapacityMessage,
   exceedsVehicleMaxLoad,
   vehicleMaxLoadKg,
@@ -99,6 +100,7 @@ import {
   type DeclaredKgInput,
 } from '../domain/net-weight-allocation';
 import { ClientGeneratorsService } from '../../fleets/client-generators/application/client-generators.service';
+import { DeliveryWindowsService } from '../../scheduled-services/application/delivery-windows.service';
 
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 const BOGOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -242,6 +244,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     private readonly vehicles?: VehiclesService,
     @Optional()
     private readonly clientGenerators?: ClientGeneratorsService,
+    @Optional()
+    private readonly deliveryWindows?: DeliveryWindowsService,
   ) {}
 
   async findClientWasteTypeOptions(
@@ -501,36 +505,67 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       input.vehicleId,
     );
     if (!vehicle) throw new NotFoundException('Vehículo no encontrado.');
-    const today = bogotaToday(new Date());
-    const due = await this.scheduledServices.findClientDeliveriesDue(
+    const now = new Date();
+    const today = bogotaToday(now);
+    const openTrip = await this.disposalTrips.findOpenTripByVehicle(
       organizationId,
       vehicle.id,
-      today,
     );
-    if (due.length === 0) {
-      const arrived = (
-        await this.scheduledServices.findByVehicleForTrip(
-          organizationId,
-          vehicle.id,
-          today,
-        )
-      ).some(
-        (service) =>
-          service.isClientDelivery && service.status === 'PENDIENTE_INGRESO',
-      );
+    if (openTrip?.status === 'EN_PLANTA') {
+      throw new ConflictException(DELIVERY_WINDOW_VEHICLE_IN_PLANT_MESSAGE);
+    }
+    const [due, tripServices, window] = await Promise.all([
+      this.scheduledServices.findClientDeliveriesDue(
+        organizationId,
+        vehicle.id,
+        today,
+      ),
+      this.scheduledServices.findByVehicleForTrip(
+        organizationId,
+        vehicle.id,
+        today,
+      ),
+      this.deliveryWindows
+        ? this.deliveryWindows.findVigenteForVehicle(
+            organizationId,
+            vehicle.id,
+            toIsoDate(today),
+          )
+        : Promise.resolve(null),
+    ]);
+    const arrived = tripServices.some(
+      (service) =>
+        service.isClientDelivery && service.status === 'PENDIENTE_INGRESO',
+    );
+    if (arrived) {
+      throw new BadRequestException('La llegada ya fue registrada.');
+    }
+    if (due.length === 0 && !window) {
       throw new BadRequestException(
-        arrived
-          ? 'La llegada ya fue registrada.'
-          : 'No hay entrega programada para este vehículo.',
+        'No hay entrega programada para este vehículo.',
       );
     }
-    const serviceIds = await this.scheduledServices.registerClientArrival({
-      organizationId,
-      serviceIds: due.map((service) => service.id),
-      userId: actorUserId,
-      manifestNumber: input.manifestNumber?.trim() || null,
-      at: new Date(),
-    });
+    const manifestNumber = input.manifestNumber?.trim() || null;
+    const windowArrival =
+      window && this.deliveryWindows
+        ? await this.deliveryWindows.createArrivalService({
+            window,
+            at: now,
+            userId: actorUserId,
+            manifestNumber,
+          })
+        : null;
+    const serviceIds =
+      due.length > 0
+        ? await this.scheduledServices.registerClientArrival({
+            organizationId,
+            serviceIds: due.map((service) => service.id),
+            userId: actorUserId,
+            manifestNumber,
+            at: now,
+          })
+        : [];
+    if (windowArrival) serviceIds.push(windowArrival.serviceId);
     if (serviceIds.length === 0) {
       throw new BadRequestException('La llegada ya fue registrada.');
     }
@@ -551,7 +586,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         body: {
           plate: trip.plate,
           serviceIds,
-          manifestNumber: input.manifestNumber?.trim() || null,
+          manifestNumber,
+          deliveryWindowId: window?.id ?? null,
+          outsideWindow: windowArrival?.outsideWindow ?? false,
         },
       },
     });
@@ -1467,6 +1504,7 @@ export class DisposalTripsService implements OnApplicationBootstrap {
           suggestedTreatments: treatments[discharge.wasteTypeId] ?? [],
         })),
         allowedWasteTypes: allowedByService.get(service.id) ?? null,
+        outsideWindow: service.outsideWindow ?? false,
         declaredKgSuggestions: distinct([
           ...dischargedWasteTypeIds(service),
           ...service.wasteTypes.map((wasteType) => wasteType.id),

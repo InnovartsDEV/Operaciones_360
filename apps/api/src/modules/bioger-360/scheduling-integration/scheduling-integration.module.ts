@@ -31,6 +31,8 @@ import { TreatmentCatalogAdapter } from './adapters/treatment-catalog.adapter';
 import { PortalCollectionNotificationAdapter } from './adapters/portal-collection-notification.adapter';
 import { CLIENT_CONTRACT_COVERAGE_PORT } from '../../route-scheduling/domain/ports/client-contract-coverage.port';
 import { ClientContractCoverageAdapter } from './adapters/client-contract-coverage.adapter';
+import { DELIVERY_WINDOW_PROGRESS_PORT } from '../../route-scheduling/domain/ports/delivery-window-progress.port';
+import { WasteRequestDeliveryWindowProgressAdapter } from './adapters/waste-request-delivery-window-progress.adapter';
 
 @Global()
 @Module({
@@ -88,6 +90,10 @@ import { ClientContractCoverageAdapter } from './adapters/client-contract-covera
       provide: CLIENT_CONTRACT_COVERAGE_PORT,
       useClass: ClientContractCoverageAdapter,
     },
+    {
+      provide: DELIVERY_WINDOW_PROGRESS_PORT,
+      useClass: WasteRequestDeliveryWindowProgressAdapter,
+    },
   ],
   exports: [
     EXCLUSIVE_DEMAND_PORT,
@@ -104,6 +110,7 @@ import { ClientContractCoverageAdapter } from './adapters/client-contract-covera
     COLLECTION_NOTIFICATION_PORT,
     SERVICE_COMPLETION_PORT,
     CLIENT_CONTRACT_COVERAGE_PORT,
+    DELIVERY_WINDOW_PROGRESS_PORT,
   ],
 })
 export class SchedulingIntegrationModule {}

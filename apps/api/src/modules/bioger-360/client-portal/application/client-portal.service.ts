@@ -6,7 +6,8 @@ import {
 import {
   parseBranding,
   type ClientRespondWasteRequest,
-  type ProposeRequestDelivery,
+  type ProposeRequestDeliveryWindow,
+  type RequestDeliveryWindowChange,
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CollectionEvidenceService } from '../../../route-scheduling/scheduled-services/application/collection-evidence.service';
@@ -206,10 +207,24 @@ export class ClientPortalService {
   async proposeRequestDelivery(
     userId: string,
     id: string,
-    dto: ProposeRequestDelivery,
+    dto: ProposeRequestDeliveryWindow,
   ) {
     const accounts = await this.myAccounts(userId);
     return this.wasteRequestsService.proposeRequestDelivery(
+      id,
+      accounts,
+      dto,
+      userId,
+    );
+  }
+
+  async requestDeliveryWindowChange(
+    userId: string,
+    id: string,
+    dto: RequestDeliveryWindowChange,
+  ) {
+    const accounts = await this.myAccounts(userId);
+    return this.wasteRequestsService.requestDeliveryWindowChange(
       id,
       accounts,
       dto,
