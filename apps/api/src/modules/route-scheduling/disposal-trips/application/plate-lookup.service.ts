@@ -168,11 +168,11 @@ export class PlateLookupService {
 
     const { clientOwner, clientDeliveries, deliveryWindow } =
       await this.clientFleetOf(
-      organizationId,
-      vehicleEntity.clientId,
-      record.id,
-      today,
-    );
+        organizationId,
+        vehicleEntity.clientId,
+        record.id,
+        today,
+      );
 
     return {
       vehicle,

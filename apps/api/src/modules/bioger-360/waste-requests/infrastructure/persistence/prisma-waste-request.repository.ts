@@ -442,7 +442,11 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         closeSuggestedAt: { not: null },
       };
       where.AND = [
-        ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+        ...(Array.isArray(where.AND)
+          ? where.AND
+          : where.AND
+            ? [where.AND]
+            : []),
         query.readyToClose ? readyToClose : { NOT: readyToClose },
       ];
     }
@@ -489,7 +493,8 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           requesterPhone: data.requesterPhone,
           legalRepresentative: data.legalRepresentative,
           legalRepresentativeDocument: data.legalRepresentativeDocument,
-          legalRepresentativeDocumentPlace: data.legalRepresentativeDocumentPlace,
+          legalRepresentativeDocumentPlace:
+            data.legalRepresentativeDocumentPlace,
           isPublicUtility: data.isPublicUtility,
           nuapCode: data.nuapCode,
           contractType: data.contractType,

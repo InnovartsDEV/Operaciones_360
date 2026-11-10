@@ -5,9 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { totalRequestedKg } from '../../waste-requests/domain/waste-request-progress';
 
 @Injectable()
-export class WasteRequestDeliveryWindowProgressAdapter
-  implements DeliveryWindowProgressPort
-{
+export class WasteRequestDeliveryWindowProgressAdapter implements DeliveryWindowProgressPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async findProgress(

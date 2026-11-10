@@ -14,7 +14,6 @@ import { validateTariffGeneration } from '../domain/tariff-generation';
 import { ClientTariffGenerationService } from './client-tariff-generation.service';
 import { isTariffExpired } from '../../tariffs/domain/tariff-validity';
 import { AxleConfigurationsService } from '../../../parameters/axle-configurations/application/axle-configurations.service';
-import { parseDateOnly } from '../../../../common/date/parse-date-only';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import {
@@ -456,7 +455,6 @@ export class WasteRequestsService {
     id: string,
     organizationId: string,
     windows: ClientDeliveryWindowVehicle[],
-    actorUserId: string | null,
   ): Promise<{ deliveryWindowIds: string[] }> {
     const wasteRequest = await this.findOne(id, organizationId);
     if (wasteRequest.status === 'PENDIENTE_CREACION_SIESA') {

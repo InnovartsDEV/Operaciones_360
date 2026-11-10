@@ -130,12 +130,13 @@ export class DeliveryWindowsService {
     vehicleId: string,
     driverId: string,
   ): Promise<{ plate: string }> {
-    const { vehicle, driver } = await this.clientDeliveries.assertFleetOwnership(
-      organizationId,
-      clientId,
-      vehicleId,
-      driverId,
-    );
+    const { vehicle, driver } =
+      await this.clientDeliveries.assertFleetOwnership(
+        organizationId,
+        clientId,
+        vehicleId,
+        driverId,
+      );
     if (!driver) {
       throw new BadRequestException('Selecciona el conductor de la entrega.');
     }
@@ -144,7 +145,10 @@ export class DeliveryWindowsService {
 
   async assertNoOverlap(
     organizationId: string,
-    window: Pick<DeliveryWindowRangeInput, 'vehicleId' | 'startDate' | 'endDate'>,
+    window: Pick<
+      DeliveryWindowRangeInput,
+      'vehicleId' | 'startDate' | 'endDate'
+    >,
     excludeIds: string[] = [],
     client: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<void> {

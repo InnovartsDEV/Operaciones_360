@@ -1220,7 +1220,11 @@ export class DisposalTripsService implements OnApplicationBootstrap {
     for (const [clientId, ids] of idsByClient) {
       refs.set(
         clientId,
-        await this.clientGenerators.assertAllowed(organizationId, clientId, ids),
+        await this.clientGenerators.assertAllowed(
+          organizationId,
+          clientId,
+          ids,
+        ),
       );
     }
     return entries.map((entry) => {

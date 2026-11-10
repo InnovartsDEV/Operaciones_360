@@ -132,8 +132,7 @@ export class DeliveryProposalsService {
         driverId: adjustment?.driverId ?? trip.driverId ?? '',
         date: adjustment?.date ?? isoDate(trip.serviceDate),
         time: adjustment?.time ?? trip.serviceTime ?? '',
-        windowEndDate:
-          adjustment?.windowEndDate ?? isoDate(trip.windowEndDate),
+        windowEndDate: adjustment?.windowEndDate ?? isoDate(trip.windowEndDate),
         windowEndTime: adjustment?.windowEndTime ?? trip.windowEndTime,
         wastes: trip.wastes.map((waste) => ({
           wasteTypeId: waste.wasteTypeId,
@@ -334,7 +333,6 @@ export class DeliveryProposalsService {
           endTime: final.windowEndTime as string,
           wastes: final.wastes,
         })),
-        actorUserId,
       );
     }
 

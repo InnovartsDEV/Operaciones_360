@@ -94,7 +94,10 @@ export class DeliveryWindowExpiryScheduler {
       Math.round((requestedKg - Number(request.deliveredKg)) * 100) / 100;
     if (shortfallKg <= 0) return;
     const accounts = await this.prisma.clientPortalAccount.findMany({
-      where: { organizationId: group.organizationId, clientId: request.clientId },
+      where: {
+        organizationId: group.organizationId,
+        clientId: request.clientId,
+      },
       select: { userId: true },
     });
     if (accounts.length === 0) return;
