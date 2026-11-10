@@ -50,11 +50,13 @@ export class CollectionEvidenceService {
     const services = ids
       .map((id) => byId.get(id))
       .filter((service): service is ScheduledService => service !== undefined);
-    const [clientNames, parameterNames, disposalCells] = await Promise.all([
-      this.resolveClientNames(organizationId, services),
-      this.resolveParameterNames(organizationId, services),
-      this.resolveDisposalCells(organizationId, services),
-    ]);
+    const [clientNames, parameterNames, disposalCells, weighedManifests] =
+      await Promise.all([
+        this.resolveClientNames(organizationId, services),
+        this.resolveParameterNames(organizationId, services),
+        this.resolveDisposalCells(organizationId, services),
+        this.resolveWeighedManifests(organizationId, services),
+      ]);
     return services.map((service) => ({
       scheduledServiceId: service.id,
       serviceNumber: service.serviceNumber,
@@ -67,8 +69,39 @@ export class CollectionEvidenceService {
         clientNames,
         parameterNames,
         disposalCells.get(service.id) ?? {},
+        weighedManifests.get(service.id) ?? null,
       ),
     }));
+  }
+
+  private async resolveWeighedManifests(
+    organizationId: string,
+    services: ScheduledService[],
+  ): Promise<Map<string, string>> {
+    const ids = services
+      .filter((service) => service.result && !service.result.manifestNumber)
+      .map((service) => service.id);
+    if (ids.length === 0) return new Map();
+    const entries = await this.prisma.disposalTripEntry.findMany({
+      where: {
+        organizationId,
+        scheduledServiceId: { in: ids },
+        manifestNumber: { not: null },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { scheduledServiceId: true, manifestNumber: true },
+    });
+    const byService = new Map<string, string[]>();
+    for (const entry of entries) {
+      const manifest = entry.manifestNumber?.trim();
+      if (!manifest) continue;
+      const list = byService.get(entry.scheduledServiceId) ?? [];
+      if (!list.includes(manifest)) list.push(manifest);
+      byService.set(entry.scheduledServiceId, list);
+    }
+    return new Map(
+      [...byService].map(([serviceId, list]) => [serviceId, list.join(', ')]),
+    );
   }
 
   async findOne(
@@ -105,6 +138,7 @@ export class CollectionEvidenceService {
     clientNames: Record<string, string>,
     parameterNames: Record<string, string>,
     disposalCells: Record<string, string>,
+    weighedManifest: string | null,
   ): CollectionEvidence | null {
     const result = service.result;
     if (!result) return null;
@@ -116,7 +150,7 @@ export class CollectionEvidenceService {
         : null,
       executionResult: result.executionResult,
       recordedAt: result.recordedAt.toISOString(),
-      manifestNumber: result.manifestNumber,
+      manifestNumber: result.manifestNumber ?? weighedManifest,
       discharges: result.discharges.map((discharge) => ({
         wasteTypeName: parameterNames[discharge.wasteTypeId] ?? null,
         quantity: discharge.quantity,

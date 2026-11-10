@@ -96,7 +96,7 @@ export function PortalSidebar() {
                                                 <SidebarMenuSubButton asChild isActive={pathname.startsWith('/portal/flota')}>
                                                     <Link to="/portal/flota">
                                                         <Truck />
-                                                        <span>Mi flota</span>
+                                                        <span>Mis flotas</span>
                                                     </Link>
                                                 </SidebarMenuSubButton>
                                             </SidebarMenuSubItem>

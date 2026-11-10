@@ -41,8 +41,10 @@ export function ScaleSelectField({
     const errorId = `${id}-error`;
 
     return (
-        <div className="grid gap-2">
-            <Label htmlFor={id}>{label}</Label>
+        <div className="grid content-start gap-2">
+            <div className="flex h-5 items-center">
+                <Label htmlFor={id}>{label}</Label>
+            </div>
             <Select value={value || undefined} onValueChange={onChange} disabled={sortedScales.length === 0}>
                 <SelectTrigger
                     id={id}
@@ -124,8 +126,8 @@ export function WeightField({
     });
 
     return (
-        <div className="grid gap-2">
-            <div className="flex items-center gap-1.5">
+        <div className="grid content-start gap-2">
+            <div className="flex h-5 items-center gap-1.5">
                 <Label htmlFor={id}>{label}</Label>
                 {labelAdornment}
             </div>

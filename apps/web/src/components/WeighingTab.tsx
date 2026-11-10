@@ -159,12 +159,17 @@ export function WeighingTab() {
     const detailVehicleTypeName = detailVehicle?.vehicleTypeId
         ? (vehicleTypeNameById.get(detailVehicle.vehicleTypeId) ?? '—')
         : '—';
-    const detailDriverName = detailTrip?.driverId ? (driverNameById.get(detailTrip.driverId) ?? '—') : '—';
+    const detailDriverName =
+        detailTrip?.driverName ?? (detailTrip?.driverId ? (driverNameById.get(detailTrip.driverId) ?? '—') : '—');
 
     const visibleTrips = useMemo(
         () =>
             (trips ?? []).filter((trip) =>
-                matchesTripSearch(trip, trip.driverId ? (driverNameById.get(trip.driverId) ?? null) : null, search),
+                matchesTripSearch(
+                    trip,
+                    trip.driverName ?? (trip.driverId ? (driverNameById.get(trip.driverId) ?? null) : null),
+                    search,
+                ),
             ),
         [trips, driverNameById, search],
     );

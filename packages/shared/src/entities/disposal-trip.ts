@@ -105,6 +105,7 @@ export type DisposalTrip = {
     vehicleId: string;
     plate: string;
     driverId: string | null;
+    driverName: string | null;
     disposalSites: CodeNameRef[];
     serviceDate: string;
     tripNumber: number;

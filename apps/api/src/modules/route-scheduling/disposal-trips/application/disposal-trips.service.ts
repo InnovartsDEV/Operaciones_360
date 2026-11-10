@@ -172,6 +172,7 @@ export function toDisposalTripView(
     vehicleId: trip.vehicleId,
     plate: trip.plate,
     driverId: trip.driverId,
+    driverName: null,
     disposalSites: tripSites,
     serviceDate: toIsoDate(trip.serviceDate),
     tripNumber: trip.tripNumber,
@@ -361,7 +362,8 @@ export class DisposalTripsService implements OnApplicationBootstrap {
       (trip) =>
         trip.status === 'PENDIENTE_INGRESO' && trip.entries.length === 0,
     );
-    const [clients, sites, enteredServices, pendingServices] =
+    const driverIds = distinct(trips.map((trip) => trip.driverId));
+    const [clients, sites, enteredServices, pendingServices, driverNames] =
       await Promise.all([
         clientIds.length > 0
           ? this.clientDirectory.findOrganizationClients(
@@ -378,6 +380,9 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         Promise.all(
           pendingTrips.map((trip) => this.tripServices(organizationId, trip)),
         ),
+        driverIds.length > 0
+          ? this.disposalTrips.findDriverNames(organizationId, driverIds)
+          : Promise.resolve({} as Record<string, string>),
       ]);
     const names = Object.fromEntries(
       Object.values(clients).map((client) => [client.id, client.name]),
@@ -391,15 +396,16 @@ export class DisposalTripsService implements OnApplicationBootstrap {
         sortParkEntryTypes(pendingServices[index].map(parkEntryTypeOf)),
       ]),
     );
-    return trips.map((trip) =>
-      toDisposalTripView(
+    return trips.map((trip) => ({
+      ...toDisposalTripView(
         trip,
         names,
         sites,
         entryTypeByService,
         pendingTypesByTrip.get(trip.id) ?? [],
       ),
-    );
+      driverName: trip.driverId ? (driverNames[trip.driverId] ?? null) : null,
+    }));
   }
 
   private readonly logger = new Logger(DisposalTripsService.name);
