@@ -175,9 +175,10 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
     function handleSubmit(event: FormEvent) {
         event.preventDefault();
         if (!canSubmit) return;
-        record.mutate(
+        void record.record(
             {
                 serviceId: service.id,
+                serviceName: service.clientName ?? service.label ?? 'Servicio',
                 photos,
                 manifestNumber: manifestNumber.trim(),
                 discharges: discharges.map((row) => ({
@@ -186,7 +187,7 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                     measurementUnitId: unitOf(row),
                 })),
             },
-            { onSuccess: onDone },
+            onDone,
         );
     }
 
@@ -270,16 +271,16 @@ function CollectionRecordForm({ service, onDone }: { service: DriverServiceItem;
                     <EvidenceUploader
                         files={photos}
                         onChange={setPhotos}
-                        disabled={record.isPending}
+                        disabled={record.isBusy}
                         labelId="collection-photos-label"
                     />
                 </div>
                 <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={onDone} disabled={record.isPending}>
+                    <Button type="button" variant="ghost" onClick={onDone} disabled={record.isBusy}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={!canSubmit || record.isPending}>
-                        {record.isPending ? 'Guardando…' : 'Confirmar recolección'}
+                    <Button type="submit" disabled={!canSubmit || record.isBusy}>
+                        {record.preparing ? 'Preparando evidencias…' : record.isBusy ? 'Guardando…' : 'Confirmar recolección'}
                     </Button>
                 </DialogFooter>
             </form>

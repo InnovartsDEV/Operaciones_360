@@ -6,6 +6,12 @@ export const driverHistoryQuerySchema = z.object({
 });
 export type DriverHistoryQuery = z.infer<typeof driverHistoryQuerySchema>;
 
+export const DRIVER_OCCURRED_AT_INVALID_MESSAGE = 'La hora registrada en el dispositivo no es válida.';
+
+export const driverOccurredAtSchema = z.iso
+    .datetime({ offset: true, error: DRIVER_OCCURRED_AT_INVALID_MESSAGE })
+    .optional();
+
 export const DRIVER_COLLECTION_UNIT_REQUIRED_MESSAGE = 'Selecciona la unidad de medida de cada residuo.';
 
 export const driverCollectionDischargeSchema = z.object({
@@ -32,6 +38,7 @@ export const driverCollectionInputSchema = z.object({
             DRIVER_COLLECTION_MAX_DISCHARGES,
             `Puedes registrar como máximo ${DRIVER_COLLECTION_MAX_DISCHARGES} tipos de residuo.`,
         ),
+    occurredAt: driverOccurredAtSchema,
 });
 export type DriverCollectionInput = z.infer<typeof driverCollectionInputSchema>;
 
@@ -40,6 +47,7 @@ export const DRIVER_SERVICE_STALE_STATUS_MESSAGE =
 
 export const driverAdvanceServiceSchema = z.object({
     from: z.enum(['PROGRAMADO', 'CONFIRMADO', 'EN_RUTA', 'RECOLECTANDO', 'PENDIENTE_INGRESO', 'EJECUTADO', 'CANCELADO']),
+    occurredAt: driverOccurredAtSchema,
 });
 export type DriverAdvanceService = z.infer<typeof driverAdvanceServiceSchema>;
 
@@ -58,12 +66,14 @@ export const startRouteSchema = z.object({
     checklist: departureChecklistSchema.optional(),
     lat: z.number().min(-90).max(90).nullable().optional(),
     lng: z.number().min(-180).max(180).nullable().optional(),
+    occurredAt: driverOccurredAtSchema,
 });
 
 export const vehicleDepartureSchema = z.object({
     checklist: departureChecklistSchema,
     lat: z.number().min(-90).max(90).nullable().optional(),
     lng: z.number().min(-180).max(180).nullable().optional(),
+    occurredAt: driverOccurredAtSchema,
 });
 export type VehicleDepartureInput = z.infer<typeof vehicleDepartureSchema>;
 
@@ -77,5 +87,6 @@ export type StartRoute = z.infer<typeof startRouteSchema>;
 export const driverConfirmUnloadSchema = z.object({
     lat: z.number().min(-90).max(90).nullable().optional(),
     lng: z.number().min(-180).max(180).nullable().optional(),
+    occurredAt: driverOccurredAtSchema,
 });
 export type DriverConfirmUnload = z.infer<typeof driverConfirmUnloadSchema>;

@@ -9,8 +9,8 @@ import { fadeUp } from '../lib/motion';
 import { AuthLayout } from '../components/AuthLayout';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { Button } from '../components/ui/button';
 import { Alert, AlertDescription } from '../components/ui/alert';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export const Route = createFileRoute('/portal_/registro')({
     component: ClientRegisterPage,
@@ -162,9 +162,9 @@ function ClientRegisterPage() {
                     {showPassword ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}
                 </button>
 
-                <Button type="submit" size="lg" className="w-full" disabled={register.isPending}>
+                <OnlineButton type="submit" size="lg" className="w-full" disabled={register.isPending}>
                     {register.isPending ? 'Creando…' : 'Crear cuenta'}
-                </Button>
+                </OnlineButton>
             </motion.form>
 
             <motion.p variants={fadeUp} className="text-center text-sm text-muted-foreground">

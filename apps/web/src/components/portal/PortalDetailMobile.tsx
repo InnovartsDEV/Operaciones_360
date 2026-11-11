@@ -25,6 +25,7 @@ import {
     Section,
     StatusIcon,
 } from './PortalDetailParts';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function PortalDetailMobile({
     wasteRequest,
@@ -227,15 +228,15 @@ export function PortalDetailMobile({
                 <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     {!rejecting && (
                         <div className="flex gap-2">
-                            <Button
+                            <OnlineButton
                                 size="lg"
                                 className="h-11 flex-1"
                                 onClick={onAccept}
                                 disabled={responding || acceptBlockedNotice !== null}
                             >
                                 Aceptar cotización
-                            </Button>
-                            <Button
+                            </OnlineButton>
+                            <OnlineButton
                                 variant="destructive"
                                 size="lg"
                                 className="h-11 px-4"
@@ -243,7 +244,7 @@ export function PortalDetailMobile({
                                 disabled={responding}
                             >
                                 Rechazar
-                            </Button>
+                            </OnlineButton>
                         </div>
                     )}
                     {rejecting && (
@@ -269,7 +270,7 @@ export function PortalDetailMobile({
                                 >
                                     Cancelar
                                 </Button>
-                                <Button
+                                <OnlineButton
                                     variant="destructive"
                                     disabled={!reason.trim() || responding}
                                     onClick={() =>
@@ -280,7 +281,7 @@ export function PortalDetailMobile({
                                     }
                                 >
                                     Confirmar rechazo
-                                </Button>
+                                </OnlineButton>
                             </div>
                         </div>
                     )}

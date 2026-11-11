@@ -12,10 +12,30 @@ import {
     driverRole,
 } from './access-control';
 import { translateApiMessage } from './i18n-errors';
+import { OFFLINE_MESSAGE } from './api-client';
 
+
+function offlineResponse() {
+    return new Response(JSON.stringify({ code: 'OFFLINE', message: OFFLINE_MESSAGE, status: 503 }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+    });
+}
+
+async function fetchOrOffline(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (method === 'GET') return fetch(input, init);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return offlineResponse();
+    try {
+        return await fetch(input, init);
+    } catch (error) {
+        if (error instanceof TypeError) return offlineResponse();
+        throw error;
+    }
+}
 
 async function authFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-    const response = await fetch(input, init);
+    const response = await fetchOrOffline(input, init);
     if (!response.ok) {
         try {
             const clone = response.clone();

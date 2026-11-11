@@ -11,6 +11,7 @@ import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription } from '../ui/alert';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function WasteRequestCarteraDecisionForm({
     wasteRequest,
@@ -93,9 +94,9 @@ export function WasteRequestCarteraDecisionForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !reason.trim() || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !reason.trim() || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Confirmar'}
-                    </Button>
+                    </OnlineButton>
                 </DialogFooter>
             </form>
         </>

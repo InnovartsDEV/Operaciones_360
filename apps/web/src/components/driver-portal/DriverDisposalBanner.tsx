@@ -146,15 +146,15 @@ function UnloadConfirmation({
             <Button
                 type="button"
                 className="h-11 w-full sm:w-fit"
-                disabled={confirm.isPending}
+                disabled={confirm.isBusy}
                 onClick={() => setConfirming(true)}
             >
-                {confirm.isPending ? (
+                {confirm.isBusy ? (
                     <Loader2 className="animate-spin" aria-hidden="true" />
                 ) : (
                     <PackageCheck aria-hidden="true" />
                 )}
-                {confirm.isPending ? 'Confirmando…' : 'Confirmar descarga en celda'}
+                {confirm.isBusy ? 'Confirmando…' : 'Confirmar descarga en celda'}
             </Button>
             <AlertDialog open={confirming} onOpenChange={(open) => !open && setConfirming(false)}>
                 <AlertDialogContent>
@@ -169,7 +169,7 @@ function UnloadConfirmation({
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => confirm.mutate(tripId)}>Sí, confirmar</AlertDialogAction>
+                        <AlertDialogAction onClick={() => void confirm.confirm(tripId)}>Sí, confirmar</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

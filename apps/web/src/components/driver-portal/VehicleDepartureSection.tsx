@@ -79,23 +79,23 @@ function VehicleDepartureCard({ status }: { status: DriverVehicleDepartureStatus
                 </>
             ) : (
                 <>
-                    <DepartureChecklist value={checklist} onChange={setChecklist} disabled={register.isPending} />
+                    <DepartureChecklist value={checklist} onChange={setChecklist} disabled={register.isBusy} />
                     <Button
                         type="button"
                         className={cn('h-11 w-full sm:w-fit', !complete && 'opacity-50')}
-                        aria-disabled={!complete || register.isPending}
-                        disabled={register.isPending}
+                        aria-disabled={!complete || register.isBusy}
+                        disabled={register.isBusy}
                         onClick={() => {
                             if (!complete) return;
-                            register.mutate(status.vehicleId);
+                            void register.register(status);
                         }}
                     >
-                        {register.isPending ? (
+                        {register.isBusy ? (
                             <Loader2 className="animate-spin" aria-hidden="true" />
                         ) : (
                             <CheckCircle2 aria-hidden="true" />
                         )}
-                        {register.isPending ? 'Registrando…' : 'Confirmar y salir a ruta'}
+                        {register.isBusy ? 'Registrando…' : 'Confirmar y salir a ruta'}
                     </Button>
                 </>
             )}

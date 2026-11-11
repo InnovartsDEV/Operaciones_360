@@ -20,6 +20,7 @@ import {
     CommandList,
 } from '../ui/command';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function WasteRequestAssigneeForm({
     wasteRequest,
@@ -138,9 +139,9 @@ export function WasteRequestAssigneeForm({
                         <Button type="button" variant="ghost" onClick={onDone}>
                             Cancelar
                         </Button>
-                        <Button type="submit" disabled={save.isPending || !memberId || !isOnline}>
+                        <OnlineButton type="submit" disabled={save.isPending || !memberId || !isOnline}>
                             {save.isPending ? 'Guardando…' : 'Asignar'}
-                        </Button>
+                        </OnlineButton>
                     </div>
                 </DialogFooter>
             </form>

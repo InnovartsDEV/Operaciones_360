@@ -17,11 +17,11 @@ function OfflinePage() {
             <div className="flex flex-col gap-2">
                 <h1 className="text-xl font-semibold text-foreground">Sin conexión</h1>
                 <p className="max-w-sm text-sm text-muted-foreground">
-                    No hay datos guardados para mostrar. Conéctate a internet al menos una vez para cargar la
-                    programación y las rutas fijas.
+                    No hay datos guardados para mostrar. Conéctate a internet al menos una vez para cargar esta
+                    información en el dispositivo.
                 </p>
             </div>
-            <Button onClick={() => router.navigate({ to: '/route-schedule' })}>Reintentar</Button>
+            <Button onClick={() => router.navigate({ to: '/' })}>Reintentar</Button>
         </main>
     );
 }

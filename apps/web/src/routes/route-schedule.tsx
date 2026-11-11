@@ -69,7 +69,6 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { useOnlineStatus } from '../hooks/use-online-status';
-import { InstallBanner } from '../components/pwa/InstallBanner';
 import { OfflineEmptyState } from '../components/pwa/OfflineEmptyState';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { DateRangePicker, formatDateRangeLabel, type DateRangeValue } from '../components/ui/date-range-picker';
@@ -430,7 +429,6 @@ function RouteSchedulePage() {
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Programación' }]}>
-            <InstallBanner />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-semibold text-foreground">Programación</h1>

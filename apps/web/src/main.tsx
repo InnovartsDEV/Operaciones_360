@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { queryClient } from './lib/query-client'
-import { queryPersister } from './lib/query-persister'
+import { QUERY_CACHE_BUSTER, queryPersister } from './lib/query-persister'
 import { PERSISTED_QUERY_ROOTS, QUERY_CACHE_MAX_AGE } from './lib/offline'
 import { registerSchedulingMutationDefaults } from './features/scheduling/api/mutations'
+import { registerDriverMutationDefaults } from './lib/driver-portal-mutations'
 import { Spinner } from './components/ui/spinner'
 import { routeTree } from './routeTree.gen'
 import { installStaleChunkRecovery } from './lib/stale-chunk-recovery'
@@ -13,6 +14,7 @@ import './index.css'
 
 installStaleChunkRecovery()
 registerSchedulingMutationDefaults(queryClient)
+registerDriverMutationDefaults(queryClient)
 
 const router = createRouter({
   routeTree,
@@ -40,12 +42,13 @@ createRoot(document.getElementById('root')!).render(
       persistOptions={{
         persister: queryPersister,
         maxAge: QUERY_CACHE_MAX_AGE,
-        buster: import.meta.env.VITE_APP_VERSION,
+        buster: QUERY_CACHE_BUSTER,
         dehydrateOptions: {
           shouldDehydrateQuery: (query) =>
             query.state.status === 'success' &&
             typeof query.queryKey[0] === 'string' &&
             PERSISTED_QUERY_ROOTS.has(query.queryKey[0]),
+          shouldDehydrateMutation: (mutation) => mutation.state.status === 'pending',
         },
       }}
       onSuccess={() => {

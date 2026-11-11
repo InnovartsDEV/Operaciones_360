@@ -161,7 +161,12 @@ export class DriverPortalController {
     @Session() session: UserSession,
     @Param('id') id: string,
     @UploadedFiles() photos: Express.Multer.File[] | undefined,
-    @Body() body: { manifestNumber?: unknown; discharges?: unknown },
+    @Body()
+    body: {
+      manifestNumber?: unknown;
+      discharges?: unknown;
+      occurredAt?: unknown;
+    },
   ) {
     return this.service.recordCollection(
       session.user.id,
@@ -169,6 +174,7 @@ export class DriverPortalController {
       {
         manifestNumber: body.manifestNumber,
         discharges: body.discharges,
+        occurredAt: body.occurredAt,
       },
       photos,
     );

@@ -27,6 +27,7 @@ import {
     wastesPayload,
     type DeliveryWasteLine,
 } from './delivery-helpers';
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function ClientRecurringDeliveryForm({
     organizationId,
@@ -210,9 +211,9 @@ export function ClientRecurringDeliveryForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Enviando…' : 'Enviar a aprobación'}
-                    </Button>
+                    </OnlineButton>
                 </div>
             </form>
         </>

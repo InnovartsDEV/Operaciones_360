@@ -7,6 +7,8 @@ import { driverProfileQueryOptions } from '../lib/driver-portal';
 import { useApplyBrandingValue } from '../lib/org-branding';
 import { DriverSidebar } from '../components/driver-portal/DriverSidebar';
 import { OfflineBanner } from '../components/pwa/OfflineBanner';
+import { InstallBanner } from '../components/pwa/InstallBanner';
+import { DriverFailedActions } from '../components/driver-portal/DriverFailedActions';
 import { Separator } from '../components/ui/separator';
 import { SidebarProvider, Sidebar, SidebarInset, SidebarTrigger } from '../components/ui/sidebar';
 
@@ -51,8 +53,10 @@ function DriverShell() {
                         {breadcrumbFor(pathname)}
                     </p>
                 </header>
-                <div className="px-4 pt-4 empty:hidden md:px-6">
+                <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden md:px-6">
                     <OfflineBanner />
+                    <DriverFailedActions />
+                    <InstallBanner />
                 </div>
                 <motion.main
                     key={pathname}

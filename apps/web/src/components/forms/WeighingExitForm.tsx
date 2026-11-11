@@ -29,6 +29,7 @@ import { Textarea } from '../ui/textarea';
 import { cn } from '@/lib/utils';
 import { ScaleSelectField, WeightField } from './weighing-fields';
 import { WeighingDialogFrame } from './weighing-dialog-frame';
+import { OnlineButton } from '@/components/OnlineButton';
 
 function toLocalInput(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, '0');
@@ -143,9 +144,9 @@ export function WeighingExitForm({
                     <Button type="button" variant="ghost" onClick={onDone}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Registrando…' : 'Registrar pesaje vacío'}
-                    </Button>
+                    </OnlineButton>
                 </>
             }
         >

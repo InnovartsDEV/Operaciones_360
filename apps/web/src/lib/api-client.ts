@@ -1,6 +1,6 @@
 import type { AssignmentNotificationSummary } from '@repo/shared';
 import { translateApiMessage, translateIssueList } from './i18n-errors';
-import { clearPersistedQueries } from './query-persister';
+import { clearPersistedQueryData } from './query-persister';
 
 type ApiEnvelope<T> = {
     success: boolean;
@@ -44,7 +44,7 @@ async function fetchOrOffline(input: string, init: RequestInit): Promise<Respons
 function redirectToLoginOnSessionExpired(statusCode: number) {
     if (statusCode !== 401) return;
     if (window.location.pathname.startsWith('/login')) return;
-    void clearPersistedQueries().finally(() => {
+    void clearPersistedQueryData().finally(() => {
         window.location.href = '/login';
     });
 }

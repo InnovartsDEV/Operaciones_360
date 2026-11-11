@@ -9,6 +9,7 @@ import { pageFade } from '../lib/motion';
 import { PortalSidebar } from '../components/portal/PortalSidebar';
 import { PortalNotificationsBell } from '../components/portal/PortalNotificationsBell';
 import { OfflineBanner } from '../components/pwa/OfflineBanner';
+import { InstallBanner } from '../components/pwa/InstallBanner';
 import { Separator } from '../components/ui/separator';
 import {
     SidebarProvider,
@@ -73,8 +74,9 @@ function PortalShell() {
                         <PortalNotificationsBell />
                     </div>
                 </header>
-                <div className="px-4 pt-4 empty:hidden md:px-6">
+                <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden md:px-6">
                     <OfflineBanner />
+                    <InstallBanner />
                 </div>
                 <motion.main key={pathname} {...pageFade} className="flex min-w-0 w-full flex-1 flex-col gap-4 px-4 py-6 sm:px-6 md:py-8">
                     <Outlet />

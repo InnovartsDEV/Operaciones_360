@@ -29,6 +29,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Skeleton } from './ui/skeleton';
+import { OnlineButton } from '@/components/OnlineButton';
 
 
 const UPCOMING_STATUS_LABEL: Partial<Record<PlateUpcomingService['status'], string>> = {
@@ -610,10 +611,10 @@ export function PlateLookupPanel({
                         onChange={(event) => setInput(event.target.value.toUpperCase())}
                     />
                 </div>
-                <Button type="submit" disabled={!isOnline || input.trim().length === 0}>
+                <OnlineButton type="submit" disabled={!isOnline || input.trim().length === 0}>
                     <Search />
                     Consultar
-                </Button>
+                </OnlineButton>
                 {!isOnline && <p className="text-sm text-muted-foreground">La consulta requiere conexión.</p>}
             </form>
 

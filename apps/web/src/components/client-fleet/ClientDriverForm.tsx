@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { CLIENT_DRIVER_DOCUMENT_TYPES, clientFleetKeys } from './client-fleet-api';
+import { OnlineButton } from '@/components/OnlineButton';
 
 const documentNumberMaxLength: Record<DriverDocumentType, number> = {
     CC: 10,
@@ -171,9 +172,9 @@ export function ClientDriverForm({
                     <Button type="button" variant="ghost" onClick={() => onDone()}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
-                    </Button>
+                    </OnlineButton>
                 </div>
             </form>
         </>

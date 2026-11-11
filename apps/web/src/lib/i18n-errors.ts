@@ -26,6 +26,7 @@ type ErrorContext = {
 
 /** Códigos de better-auth -> mensaje seguro en español. */
 const AUTH_ERROR_CODE_MAP: Record<string, string> = {
+  OFFLINE: "Sin conexión a internet.",
   INVALID_EMAIL_OR_PASSWORD: "Correo/usuario o contraseña incorrectos.",
   INVALID_PASSWORD: "La contraseña no es válida.",
   USER_ALREADY_EXISTS: "Ya existe una cuenta con este correo.",

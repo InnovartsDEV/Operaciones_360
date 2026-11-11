@@ -1,11 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useMutationState } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { isOfflineError } from '../lib/api-client';
+
+function isWaitingForNetwork(state: { status: string; isPaused: boolean; failureReason: unknown }) {
+    return state.status === 'pending' && (state.isPaused || isOfflineError(state.failureReason));
+}
 
 export function usePendingMutationCount() {
     const paused = useMutationState({
         filters: { status: 'pending' },
-        select: (mutation) => mutation.state.isPaused,
+        select: (mutation) => isWaitingForNetwork(mutation.state),
     });
     return paused.filter(Boolean).length;
 }
@@ -15,7 +20,7 @@ export function usePendingMutationSync() {
         select: (mutation) => ({
             id: mutation.mutationId,
             status: mutation.state.status,
-            isPaused: mutation.state.isPaused,
+            isPaused: isWaitingForNetwork(mutation.state),
         }),
     });
     const queuedIds = useRef(new Set<number>());

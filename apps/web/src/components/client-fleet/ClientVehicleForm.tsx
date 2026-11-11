@@ -19,6 +19,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import { clientFleetKeys, type ClientFleetCatalogs } from './client-fleet-api';
+import { OnlineButton } from '@/components/OnlineButton';
 
 const NO_TYPE = '__none__';
 
@@ -270,9 +271,9 @@ export function ClientVehicleForm({
                     <Button type="button" variant="ghost" onClick={() => onDone()}>
                         Cancelar
                     </Button>
-                    <Button type="submit" disabled={save.isPending || !isOnline}>
+                    <OnlineButton type="submit" disabled={save.isPending || !isOnline}>
                         {save.isPending ? 'Guardando…' : 'Guardar'}
-                    </Button>
+                    </OnlineButton>
                 </div>
             </form>
         </>

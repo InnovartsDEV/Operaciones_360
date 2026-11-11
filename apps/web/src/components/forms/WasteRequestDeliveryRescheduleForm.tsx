@@ -30,6 +30,7 @@ import {
 } from "../ui/select";
 import { TimePicker } from "../ui/time-picker";
 import { useOnlineStatus } from "../../hooks/use-online-status";
+import { OnlineButton } from '@/components/OnlineButton';
 
 export function WasteRequestDeliveryRescheduleForm({
   wasteRequest,
@@ -169,12 +170,12 @@ export function WasteRequestDeliveryRescheduleForm({
           >
             Cancelar
           </Button>
-          <Button
+          <OnlineButton
             type="submit"
             disabled={!complete || save.isPending || !isOnline}
           >
             {save.isPending ? "Guardando…" : "Reprogramar"}
-          </Button>
+          </OnlineButton>
         </DialogFooter>
       </form>
     </>

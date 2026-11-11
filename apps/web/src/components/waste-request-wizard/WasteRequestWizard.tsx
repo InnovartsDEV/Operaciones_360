@@ -33,6 +33,7 @@ import {
 } from './apply-catalog-defaults';
 import type { ClientFleetSource } from './DeliveryVehiclesSection';
 import type { Catalogs, WizardStepId, WizardTransport } from './types';
+import { OnlineButton } from '@/components/OnlineButton';
 
 const STEP_ICONS: Record<WizardStepId, typeof ClipboardList> = {
     requester: ClipboardList,
@@ -289,9 +290,9 @@ export function WasteRequestWizard({
                         </Button>
                     )}
                     {isLastStep ? (
-                        <Button onClick={handleSubmit} disabled={submit.isPending}>
+                        <OnlineButton onClick={handleSubmit} disabled={submit.isPending}>
                             {submit.isPending ? 'Enviando…' : 'Enviar solicitud'}
-                        </Button>
+                        </OnlineButton>
                     ) : (
                         <Button onClick={handleNext}>Siguiente</Button>
                     )}
