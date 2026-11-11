@@ -116,10 +116,6 @@ function ScaleAgentFields({ initial, onDone }: { initial: ScaleAgentSettings; on
                     onChange={(e) => setRequest(e.target.value)}
                     aria-describedby="scale-agent-request-hint"
                 />
-                <p id="scale-agent-request-hint" className="text-xs text-muted-foreground">
-                    Texto que se envía al agente para pedir el peso, tal como lo indica Realtech. Vacío si el agente
-                    envía el peso sin que se lo pidan.
-                </p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onDone}>

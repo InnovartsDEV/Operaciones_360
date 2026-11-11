@@ -20,7 +20,9 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:seed": "prisma db seed",
     "db:seed:prod": "node dist/prisma/seed.js",
-    "db:seed:etapa2": "node -r ts-node/register scripts/seed-etapa2.ts"
+    "db:seed:etapa2": "node -r ts-node/register scripts/seed-etapa2.ts",
+    "db:seed:prueba-bascula": "node -r ts-node/register scripts/seed-prueba-bascula.ts",
+    "db:seed:prueba-bascula:prod": "node dist/scripts/seed-prueba-bascula.js"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",
