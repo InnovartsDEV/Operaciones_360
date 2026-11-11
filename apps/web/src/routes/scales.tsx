@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Scale } from '@repo/shared';
-import { Plus, Pencil, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, AlertCircle, PlugZap } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
 import { AppLayout } from '../components/AppLayout';
 import { ScaleForm, scalesQueryKey } from '../components/forms/ScaleForm';
+import { ScaleAgentSettingsForm } from '../components/forms/ScaleAgentSettingsForm';
 import { StatStrip } from '../components/StatStrip';
 import { WeighingTab } from '../components/WeighingTab';
 import { Button } from '../components/ui/button';
@@ -72,6 +73,15 @@ function ScalesPage() {
     const [editingScale, setEditingScale] = useState<Scale | null>(null);
     const [showForm, setShowForm] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Scale | null>(null);
+    const [showAgentSettings, setShowAgentSettings] = useState(false);
+    const canConfigureAgent = can('organization', 'update');
+
+    const agentSettingsButton = canConfigureAgent && (
+        <Button variant="outline" disabled={!isOnline} onClick={() => setShowAgentSettings(true)}>
+            <PlugZap />
+            Conexión del agente
+        </Button>
+    );
 
     const stats = useMemo(() => {
         if (!scales) return null;
@@ -171,11 +181,16 @@ function ScalesPage() {
                             <TabsTrigger value="weighing">Pesaje</TabsTrigger>
                             <TabsTrigger value="scales">Básculas</TabsTrigger>
                         </TabsList>
-                        {activeTab === 'scales' && can('scale', 'create') && (
-                            <Button disabled={!isOnline} onClick={startCreate}>
-                                <Plus />
-                                Crear báscula
-                            </Button>
+                        {activeTab === 'scales' && (
+                            <div className="flex flex-wrap gap-2">
+                                {agentSettingsButton}
+                                {can('scale', 'create') && (
+                                    <Button disabled={!isOnline} onClick={startCreate}>
+                                        <Plus />
+                                        Crear báscula
+                                    </Button>
+                                )}
+                            </div>
                         )}
                     </div>
 
@@ -205,12 +220,15 @@ function ScalesPage() {
                 <>
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <h1 className="text-2xl font-semibold text-foreground">Básculas</h1>
-                        {can('scale', 'create') && (
-                            <Button disabled={!isOnline} onClick={startCreate}>
-                                <Plus />
-                                Crear báscula
-                            </Button>
-                        )}
+                        <div className="flex flex-wrap gap-2">
+                            {agentSettingsButton}
+                            {can('scale', 'create') && (
+                                <Button disabled={!isOnline} onClick={startCreate}>
+                                    <Plus />
+                                    Crear báscula
+                                </Button>
+                            )}
+                        </div>
                     </div>
                     <ScalesContent
                         scales={scales}
@@ -229,6 +247,12 @@ function ScalesPage() {
                         scale={editingScale ?? undefined}
                         onDone={() => setShowForm(false)}
                     />
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+
+            <ResponsiveDialog open={showAgentSettings} onOpenChange={setShowAgentSettings}>
+                <ResponsiveDialogContent size="form">
+                    {showAgentSettings && <ScaleAgentSettingsForm onDone={() => setShowAgentSettings(false)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
 

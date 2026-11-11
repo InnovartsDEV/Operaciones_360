@@ -5,13 +5,14 @@ import {
     type DisposalTripStatus,
     type NetWeightMethod,
     type OrganizationWeighingSettings,
-    type ScaleReading,
     type UpdateOrganizationWeighing,
     type WeighingTripDetail,
 } from '@repo/shared';
 import { apiClient, ApiError, OFFLINE_MESSAGE } from './api-client';
 import { translateApiMessage } from './i18n-errors';
+import { queryClient } from './query-client';
 import { STALE } from './query-config';
+import { readScaleFromAgent } from './scale-agent';
 
 export type WeighingTripFilters = {
     status: DisposalTripStatus | null;
@@ -59,8 +60,11 @@ export function confirmTripUnload(tripId: string) {
     return apiClient.post<DisposalTrip>(`/api/weighing/trips/${encodeURIComponent(tripId)}/unload`, {});
 }
 
-export function readScaleWeight(scaleId: string) {
-    return apiClient.post<ScaleReading>(`/api/weighing/scales/${encodeURIComponent(scaleId)}/read`, {});
+export async function readScaleWeight(scaleCode: string) {
+    const settings = await queryClient
+        .fetchQuery({ ...weighingSettingsQueryOptions(), staleTime: 0 })
+        .catch(() => queryClient.getQueryData<OrganizationWeighingSettings>(weighingSettingsQueryKey));
+    return readScaleFromAgent(scaleCode, settings?.scaleAgent ?? { url: null, request: null });
 }
 
 function normalizeSearch(value: string): string {

@@ -26,7 +26,7 @@ export class WeighingSettingsController {
   ) {
     return this.weighingSettings.update(
       session.session.activeOrganizationId!,
-      { enabled: dto.enabled },
+      dto,
       session.user.id,
     );
   }

@@ -52,6 +52,7 @@ const ACTION_LABEL: Record<string, { label: string; variant: AuditBadgeVariant }
     exitRegistered: { label: 'Salida de báscula', variant: 'secondary' },
     weighingEnabled: { label: 'Pesaje activado', variant: 'default' },
     weighingDisabled: { label: 'Pesaje desactivado', variant: 'destructive' },
+    scaleAgentUpdated: { label: 'Conexión del agente de báscula', variant: 'secondary' },
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -60,6 +61,8 @@ const FIELD_LABELS: Record<string, string> = {
     description: 'Descripción',
     active: 'Activo',
     enabled: 'Activo',
+    url: 'URL del agente',
+    request: 'Mensaje de lectura',
     status: 'Estado',
     role: 'Rol',
     email: 'Correo',

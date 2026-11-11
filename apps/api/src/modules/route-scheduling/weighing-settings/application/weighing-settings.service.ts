@@ -3,9 +3,14 @@ import {
   parseWeighingSettings,
   serializeWeighingSettings,
   type OrganizationWeighingSettings,
+  type UpdateOrganizationWeighing,
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
+
+function normalizeText(value: string | null): string | null {
+  return value !== null && value.trim() ? value.trim() : null;
+}
 
 @Injectable()
 export class WeighingSettingsService {
@@ -35,7 +40,7 @@ export class WeighingSettingsService {
 
   async update(
     organizationId: string,
-    settings: OrganizationWeighingSettings,
+    input: UpdateOrganizationWeighing,
     actorUserId: string,
   ): Promise<OrganizationWeighingSettings> {
     const { before, after } = await this.prisma.$transaction(async (tx) => {
@@ -46,39 +51,86 @@ export class WeighingSettingsService {
       if (!organization) {
         throw new NotFoundException('Organización no encontrada.');
       }
+      const current = parseWeighingSettings(organization.metadata);
+      const next: OrganizationWeighingSettings = {
+        enabled: input.enabled ?? current.enabled,
+        scaleAgent: input.scaleAgent
+          ? {
+              url: normalizeText(input.scaleAgent.url),
+              request: normalizeText(input.scaleAgent.request),
+            }
+          : current.scaleAgent,
+      };
       const updated = await tx.organization.update({
         where: { id: organizationId },
         data: {
-          metadata: serializeWeighingSettings(organization.metadata, settings),
+          metadata: serializeWeighingSettings(organization.metadata, next),
         },
         select: { metadata: true },
       });
       return {
-        before: parseWeighingSettings(organization.metadata),
+        before: current,
         after: parseWeighingSettings(updated.metadata),
       };
     });
 
     if (before.enabled !== after.enabled) {
-      await this.auditLogService.record({
+      await this.record(organizationId, actorUserId, {
         action: after.enabled
           ? 'organization.weighingEnabled'
           : 'organization.weighingDisabled',
-        entityType: 'OrganizationWeighingSettings',
-        entityId: organizationId,
-        organizationId,
-        actorUserId,
-        requestId: null,
-        ipAddress: null,
-        userAgent: null,
-        metadata: {
-          changes: { enabled: { from: before.enabled, to: after.enabled } },
-          before,
-          after,
-        },
+        changes: { enabled: { from: before.enabled, to: after.enabled } },
+        before,
+        after,
+      });
+    }
+
+    const agentChanges: Record<string, { from: string | null; to: string | null }> = {};
+    if (before.scaleAgent.url !== after.scaleAgent.url) {
+      agentChanges.url = { from: before.scaleAgent.url, to: after.scaleAgent.url };
+    }
+    if (before.scaleAgent.request !== after.scaleAgent.request) {
+      agentChanges.request = {
+        from: before.scaleAgent.request,
+        to: after.scaleAgent.request,
+      };
+    }
+    if (Object.keys(agentChanges).length > 0) {
+      await this.record(organizationId, actorUserId, {
+        action: 'organization.scaleAgentUpdated',
+        changes: agentChanges,
+        before,
+        after,
       });
     }
 
     return after;
+  }
+
+  private async record(
+    organizationId: string,
+    actorUserId: string,
+    entry: {
+      action: string;
+      changes: Record<string, unknown>;
+      before: OrganizationWeighingSettings;
+      after: OrganizationWeighingSettings;
+    },
+  ) {
+    await this.auditLogService.record({
+      action: entry.action,
+      entityType: 'OrganizationWeighingSettings',
+      entityId: organizationId,
+      organizationId,
+      actorUserId,
+      requestId: null,
+      ipAddress: null,
+      userAgent: null,
+      metadata: {
+        changes: entry.changes,
+        before: entry.before,
+        after: entry.after,
+      },
+    });
   }
 }

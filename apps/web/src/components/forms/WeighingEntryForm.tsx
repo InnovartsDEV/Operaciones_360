@@ -251,7 +251,7 @@ export function WeighingEntryForm({
     });
 
     const readScale = useMutation({
-        mutationFn: () => readScaleWeight(scaleId),
+        mutationFn: () => readScaleWeight(selectedScale?.code ?? ''),
         onSuccess: (reading) => setWeightInput(formatWeightInput(String(reading.weight).replace(/\./g, ','))),
         onError: (error) => toast.error((error as ApiError).message ?? 'No se pudo leer la báscula.'),
     });
@@ -352,7 +352,7 @@ export function WeighingEntryForm({
                         error={submitted || (weight !== null && weightError) ? weightError : null}
                         onRead={() => readScale.mutate()}
                         reading={readScale.isPending}
-                        readDisabled={!selectedScale || !isOnline}
+                        readDisabled={!selectedScale}
                         labelAdornment={<DeclaredWeightIcon declared={detail.declaredWeight} />}
                     />
                 </fieldset>

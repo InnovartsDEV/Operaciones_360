@@ -1,9 +1,16 @@
+export type ScaleAgentSettings = {
+    url: string | null;
+    request: string | null;
+};
+
 export type OrganizationWeighingSettings = {
     enabled: boolean;
+    scaleAgent: ScaleAgentSettings;
 };
 
 const METADATA_FEATURES_KEY = 'features';
 const WEIGHING_FEATURE_KEY = 'weighing';
+const SCALE_AGENT_KEY = 'scaleAgent';
 
 type OrganizationMetadata = Record<string, unknown>;
 
@@ -17,15 +24,25 @@ function parseMetadata(metadata: string | null | undefined): OrganizationMetadat
     }
 }
 
-function featuresOf(metadata: OrganizationMetadata): Record<string, unknown> {
-    const features = metadata[METADATA_FEATURES_KEY];
-    return features && typeof features === 'object' && !Array.isArray(features)
-        ? (features as Record<string, unknown>)
-        : {};
+function objectAt(source: OrganizationMetadata, key: string): Record<string, unknown> {
+    const value = source[key];
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function optionalText(value: unknown): string | null {
+    return typeof value === 'string' && value.trim() ? value : null;
 }
 
 export function parseWeighingSettings(metadata: string | null | undefined): OrganizationWeighingSettings {
-    return { enabled: featuresOf(parseMetadata(metadata))[WEIGHING_FEATURE_KEY] === true };
+    const parsed = parseMetadata(metadata);
+    const agent = objectAt(parsed, SCALE_AGENT_KEY);
+    return {
+        enabled: objectAt(parsed, METADATA_FEATURES_KEY)[WEIGHING_FEATURE_KEY] === true,
+        scaleAgent: {
+            url: optionalText(agent.url),
+            request: optionalText(agent.request),
+        },
+    };
 }
 
 export function serializeWeighingSettings(
@@ -33,6 +50,7 @@ export function serializeWeighingSettings(
     settings: OrganizationWeighingSettings,
 ): string {
     const parsed = parseMetadata(currentMetadata);
-    parsed[METADATA_FEATURES_KEY] = { ...featuresOf(parsed), [WEIGHING_FEATURE_KEY]: settings.enabled };
+    parsed[METADATA_FEATURES_KEY] = { ...objectAt(parsed, METADATA_FEATURES_KEY), [WEIGHING_FEATURE_KEY]: settings.enabled };
+    parsed[SCALE_AGENT_KEY] = { url: settings.scaleAgent.url, request: settings.scaleAgent.request };
     return JSON.stringify(parsed);
 }
