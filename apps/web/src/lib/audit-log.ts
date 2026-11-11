@@ -63,6 +63,8 @@ const FIELD_LABELS: Record<string, string> = {
     enabled: 'Activo',
     url: 'URL del agente',
     request: 'Mensaje de lectura',
+    aesKey: 'Llave AES',
+    aesIv: 'IV AES',
     status: 'Estado',
     role: 'Rol',
     email: 'Correo',

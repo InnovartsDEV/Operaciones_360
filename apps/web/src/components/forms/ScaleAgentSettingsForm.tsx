@@ -43,6 +43,8 @@ function ScaleAgentFields({ initial, onDone }: { initial: ScaleAgentSettings; on
     const queryClient = useQueryClient();
     const [url, setUrl] = useState(initial.url ?? '');
     const [request, setRequest] = useState(initial.request ?? '');
+    const [aesKey, setAesKey] = useState(initial.aesKey ?? '');
+    const [aesIv, setAesIv] = useState(initial.aesIv ?? '');
     const [urlError, setUrlError] = useState<string | null>(null);
 
     const save = useMutation({
@@ -59,13 +61,20 @@ function ScaleAgentFields({ initial, onDone }: { initial: ScaleAgentSettings; on
         const parsed = scaleAgentSettingsSchema.safeParse({
             url: url.trim() ? url.trim() : null,
             request: request.trim() ? request : null,
+            aesKey: aesKey.trim() ? aesKey.trim() : null,
+            aesIv: aesIv.trim() ? aesIv.trim() : null,
         });
         if (!parsed.success) {
             setUrlError(parsed.error.issues[0]?.message ?? 'Revisa la URL del agente.');
             return;
         }
         setUrlError(null);
-        save.mutate(parsed.data);
+        save.mutate({
+            url: parsed.data.url,
+            request: parsed.data.request,
+            aesKey: parsed.data.aesKey ?? null,
+            aesIv: parsed.data.aesIv ?? null,
+        });
     }
 
     return (
@@ -110,12 +119,43 @@ function ScaleAgentFields({ initial, onDone }: { initial: ScaleAgentSettings; on
                 <Textarea
                     id="scale-agent-request"
                     rows={3}
+                    placeholder={'{"type":"obtener_peso"}'}
                     spellCheck={false}
                     className="font-mono text-xs"
                     value={request}
                     onChange={(e) => setRequest(e.target.value)}
                     aria-describedby="scale-agent-request-hint"
                 />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-2">
+                    <Label htmlFor="scale-agent-aes-key">Llave AES</Label>
+                    <Input
+                        id="scale-agent-aes-key"
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="font-mono text-xs"
+                        value={aesKey}
+                        onChange={(e) => setAesKey(e.target.value)}
+                        aria-describedby="scale-agent-aes-hint"
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="scale-agent-aes-iv">IV AES</Label>
+                    <Input
+                        id="scale-agent-aes-iv"
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="font-mono text-xs"
+                        value={aesIv}
+                        onChange={(e) => setAesIv(e.target.value)}
+                        aria-describedby="scale-agent-aes-hint"
+                    />
+                </div>
+                <p id="scale-agent-aes-hint" className="text-xs text-muted-foreground sm:col-span-2">
+                    Las entrega Realtech para descifrar el peso y el código de báscula. Déjalas vacías si el agente
+                    envía el peso sin cifrar.
+                </p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onDone}>

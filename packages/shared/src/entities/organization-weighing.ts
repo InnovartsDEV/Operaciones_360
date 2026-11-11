@@ -1,6 +1,8 @@
 export type ScaleAgentSettings = {
     url: string | null;
     request: string | null;
+    aesKey: string | null;
+    aesIv: string | null;
 };
 
 export type OrganizationWeighingSettings = {
@@ -41,6 +43,8 @@ export function parseWeighingSettings(metadata: string | null | undefined): Orga
         scaleAgent: {
             url: optionalText(agent.url),
             request: optionalText(agent.request),
+            aesKey: optionalText(agent.aesKey),
+            aesIv: optionalText(agent.aesIv),
         },
     };
 }
@@ -51,6 +55,11 @@ export function serializeWeighingSettings(
 ): string {
     const parsed = parseMetadata(currentMetadata);
     parsed[METADATA_FEATURES_KEY] = { ...objectAt(parsed, METADATA_FEATURES_KEY), [WEIGHING_FEATURE_KEY]: settings.enabled };
-    parsed[SCALE_AGENT_KEY] = { url: settings.scaleAgent.url, request: settings.scaleAgent.request };
+    parsed[SCALE_AGENT_KEY] = {
+        url: settings.scaleAgent.url,
+        request: settings.scaleAgent.request,
+        aesKey: settings.scaleAgent.aesKey,
+        aesIv: settings.scaleAgent.aesIv,
+    };
     return JSON.stringify(parsed);
 }

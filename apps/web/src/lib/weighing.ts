@@ -64,7 +64,8 @@ export async function readScaleWeight(scaleCode: string) {
     const settings = await queryClient
         .fetchQuery({ ...weighingSettingsQueryOptions(), staleTime: 0 })
         .catch(() => queryClient.getQueryData<OrganizationWeighingSettings>(weighingSettingsQueryKey));
-    return readScaleFromAgent(scaleCode, settings?.scaleAgent ?? { url: null, request: null });
+    console.log('[Báscula]', 'Configuración del agente cargada:', settings ? 'sí' : 'no');
+    return readScaleFromAgent(scaleCode, settings?.scaleAgent ?? { url: null, request: null, aesKey: null, aesIv: null });
 }
 
 function normalizeSearch(value: string): string {

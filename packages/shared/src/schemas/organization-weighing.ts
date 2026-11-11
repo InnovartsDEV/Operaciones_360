@@ -8,6 +8,8 @@ export const scaleAgentSettingsSchema = z.object({
         .regex(/^wss?:\/\/\S+$/i, 'La URL del agente debe empezar por ws:// o wss://.')
         .nullable(),
     request: z.string().max(2000).nullable(),
+    aesKey: z.string().trim().max(200).nullable().optional(),
+    aesIv: z.string().trim().max(200).nullable().optional(),
 });
 export type UpdateScaleAgentSettings = z.infer<typeof scaleAgentSettingsSchema>;
 

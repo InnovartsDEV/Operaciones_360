@@ -8,8 +8,10 @@ import { PERSISTED_QUERY_ROOTS, QUERY_CACHE_MAX_AGE } from './lib/offline'
 import { registerSchedulingMutationDefaults } from './features/scheduling/api/mutations'
 import { Spinner } from './components/ui/spinner'
 import { routeTree } from './routeTree.gen'
+import { installStaleChunkRecovery } from './lib/stale-chunk-recovery'
 import './index.css'
 
+installStaleChunkRecovery()
 registerSchedulingMutationDefaults(queryClient)
 
 const router = createRouter({

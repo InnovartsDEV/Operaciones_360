@@ -8,8 +8,27 @@ import {
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditLogService } from '../../../audit/application/audit-log.service';
 
-function normalizeText(value: string | null): string | null {
-  return value !== null && value.trim() ? value.trim() : null;
+const SECRET_MASK = '••••••';
+
+function normalizeText(value: string | null | undefined): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function maskSecret(value: string | null): string | null {
+  return value ? SECRET_MASK : null;
+}
+
+function withMaskedSecrets(
+  settings: OrganizationWeighingSettings,
+): OrganizationWeighingSettings {
+  return {
+    ...settings,
+    scaleAgent: {
+      ...settings.scaleAgent,
+      aesKey: maskSecret(settings.scaleAgent.aesKey),
+      aesIv: maskSecret(settings.scaleAgent.aesIv),
+    },
+  };
 }
 
 @Injectable()
@@ -58,6 +77,8 @@ export class WeighingSettingsService {
           ? {
               url: normalizeText(input.scaleAgent.url),
               request: normalizeText(input.scaleAgent.request),
+              aesKey: normalizeText(input.scaleAgent.aesKey),
+              aesIv: normalizeText(input.scaleAgent.aesIv),
             }
           : current.scaleAgent,
       };
@@ -95,6 +116,14 @@ export class WeighingSettingsService {
         to: after.scaleAgent.request,
       };
     }
+    for (const field of ['aesKey', 'aesIv'] as const) {
+      if (before.scaleAgent[field] !== after.scaleAgent[field]) {
+        agentChanges[field] = {
+          from: maskSecret(before.scaleAgent[field]),
+          to: maskSecret(after.scaleAgent[field]),
+        };
+      }
+    }
     if (Object.keys(agentChanges).length > 0) {
       await this.record(organizationId, actorUserId, {
         action: 'organization.scaleAgentUpdated',
@@ -128,8 +157,8 @@ export class WeighingSettingsService {
       userAgent: null,
       metadata: {
         changes: entry.changes,
-        before: entry.before,
-        after: entry.after,
+        before: withMaskedSecrets(entry.before),
+        after: withMaskedSecrets(entry.after),
       },
     });
   }
