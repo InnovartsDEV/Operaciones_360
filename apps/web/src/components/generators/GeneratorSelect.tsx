@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     Select,
     SelectContent,
@@ -107,8 +107,8 @@ export function GeneratorSelect({
             >
                 <Plus />
             </Button>
-            <Dialog open={formOpen} onOpenChange={setFormOpen}>
-                <DialogContent className="sm:max-w-xl">
+            <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
+                <ResponsiveDialogContent className="sm:max-w-xl">
                     {formOpen && basePath && (
                         <GeneratorForm
                             basePath={basePath}
@@ -118,8 +118,8 @@ export function GeneratorSelect({
                             }}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </div>
     );
 }

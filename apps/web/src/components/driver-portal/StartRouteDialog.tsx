@@ -5,7 +5,8 @@ import { formatTime, getCurrentPositionOnce, initials, useStartDriverRoute } fro
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { DepartureChecklist } from './DepartureChecklist';
 import {
     CHECKED_BOX_CLASS as CHECKED_BOX,
@@ -25,11 +26,11 @@ export function StartRouteDialog({
     onOpenChange: (open: boolean) => void;
 }) {
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[40rem]">
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[40rem]">
                 {open && <StartRouteForm route={route} onDone={() => onOpenChange(false)} />}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 

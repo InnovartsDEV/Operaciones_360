@@ -8,7 +8,7 @@ import { apiClient, type ApiError } from '@/lib/api-client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
     AlertDialog,
@@ -191,13 +191,13 @@ export function GeneratorsPanel({
                     emptyMessage="Aún no hay generadores registrados."
                 />
             )}
-            <Dialog open={formOpen} onOpenChange={setFormOpen}>
-                <DialogContent className="sm:max-w-xl">
+            <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
+                <ResponsiveDialogContent className="sm:max-w-xl">
                     {formOpen && (
                         <GeneratorForm basePath={basePath} generator={editing} onDone={() => setFormOpen(false)} />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
             <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

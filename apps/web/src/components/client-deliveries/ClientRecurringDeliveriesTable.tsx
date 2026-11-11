@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { DataTable } from '@/components/data-table';
 import { RowActions, type RowAction } from '@/components/row-actions';
 import { useOnlineStatus } from '../../hooks/use-online-status';
@@ -210,8 +210,8 @@ export function ClientRecurringDeliveriesTable({
                 emptyMessage="No tienes entregas recurrentes programadas."
             />
 
-            <Dialog open={!!changing} onOpenChange={(open) => !open && setChanging(null)}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <ResponsiveDialog open={!!changing} onOpenChange={(open) => !open && setChanging(null)}>
+                <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
                     {changing && (
                         <ClientDeliveryReplacementForm
                             key={changing.id}
@@ -232,8 +232,8 @@ export function ClientRecurringDeliveriesTable({
                             onDone={() => setChanging(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             <AlertDialog open={!!terminating} onOpenChange={(open) => !open && setTerminating(null)}>
                 <AlertDialogContent>

@@ -8,7 +8,7 @@ import { apiClient, type ApiError } from '@/lib/api-client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -333,8 +333,8 @@ function ClientVehiclesSection({
                     toolbar={<SearchBox value={search} onChange={setSearch} label="Buscar por placa, nombre o tipo" />}
                 />
             )}
-            <Dialog open={formOpen} onOpenChange={setFormOpen}>
-                <DialogContent className="sm:max-w-xl">
+            <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
+                <ResponsiveDialogContent className="sm:max-w-xl">
                     {formOpen && (
                         <ClientVehicleForm
                             basePath={basePath}
@@ -344,8 +344,8 @@ function ClientVehiclesSection({
                             onDone={() => setFormOpen(false)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </section>
     );
 }
@@ -488,13 +488,13 @@ function ClientDriversSection({ basePath, canEdit }: { basePath: string; canEdit
                     toolbar={<SearchBox value={search} onChange={setSearch} label="Buscar por nombre o documento" />}
                 />
             )}
-            <Dialog open={formOpen} onOpenChange={setFormOpen}>
-                <DialogContent className="sm:max-w-lg">
+            <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
+                <ResponsiveDialogContent className="sm:max-w-lg">
                     {formOpen && (
                         <ClientDriverForm basePath={basePath} driver={editing} onDone={() => setFormOpen(false)} />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </section>
     );
 }

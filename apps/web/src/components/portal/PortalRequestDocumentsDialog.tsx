@@ -7,13 +7,8 @@ import { portalDateTime } from '../../lib/portal';
 import { DocumentViewerDialog } from '../DocumentViewerDialogLazy';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Button } from '../ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '../ui/dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Skeleton } from '../ui/skeleton';
 
 function isViewable(mimeType: string) {
@@ -49,8 +44,8 @@ export function PortalRequestDocumentsDialog({
 
     return (
         <>
-            <Dialog open={!!wasteRequest} onOpenChange={(open) => !open && close()}>
-                <DialogContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden sm:max-w-lg">
+            <ResponsiveDialog open={!!wasteRequest} onOpenChange={(open) => !open && close()}>
+                <ResponsiveDialogContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>Documentos de la solicitud</DialogTitle>
                         <DialogDescription>
@@ -134,8 +129,8 @@ export function PortalRequestDocumentsDialog({
                             })}
                         </div>
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
 
             {wasteRequest && viewing && (
                 <DocumentViewerDialog

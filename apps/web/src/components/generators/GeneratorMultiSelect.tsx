@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { GeneratorForm } from './GeneratorForm';
 import { generatorDocumentLabel, useGenerators } from './generators-api';
@@ -74,8 +74,8 @@ export function GeneratorMultiSelect({
                     </Button>
                 </div>
             )}
-            <Dialog open={formOpen} onOpenChange={setFormOpen}>
-                <DialogContent className="sm:max-w-xl">
+            <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
+                <ResponsiveDialogContent className="sm:max-w-xl">
                     {formOpen && (
                         <GeneratorForm
                             basePath={basePath}
@@ -85,8 +85,8 @@ export function GeneratorMultiSelect({
                             }}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </div>
     );
 }

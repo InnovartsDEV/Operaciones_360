@@ -8,13 +8,8 @@ import { portalCurrency, portalDate, wasteSummary } from '../../lib/portal';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '../ui/dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 import { PortalStatusRail } from './PortalStatusRail';
@@ -376,8 +371,8 @@ export function PortalDetailDesktop({
                 </CardContent>
             </Card>
 
-            <Dialog open={quoteDetailOpen} onOpenChange={handleQuoteDetailOpenChange}>
-                <DialogContent className="sm:max-w-sm">
+            <ResponsiveDialog open={quoteDetailOpen} onOpenChange={handleQuoteDetailOpenChange}>
+                <ResponsiveDialogContent className="sm:max-w-sm">
                     <DialogHeader>
                         <DialogTitle>
                             {rejecting ? 'Rechazar cotización' : 'Detalle de la cotización'}
@@ -426,8 +421,8 @@ export function PortalDetailDesktop({
                             </div>
                         </div>
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </div>
     );
 }

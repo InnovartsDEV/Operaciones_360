@@ -11,7 +11,8 @@ import {
 import type { ApiError } from '../../lib/api-client';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -32,11 +33,11 @@ export function CollectionRecordDialog({
     onOpenChange: (open: boolean) => void;
 }) {
     return (
-        <Dialog open={!!service} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[40rem]">
+        <ResponsiveDialog open={!!service} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent className="sm:max-w-[40rem]">
                 {service && <CollectionRecordForm service={service} onDone={() => onOpenChange(false)} />}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 

@@ -12,7 +12,7 @@ import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
-import { Dialog, DialogContent } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '../responsive-dialog';
 import { PortalDeliveryWindowChangeForm } from './PortalDeliveryWindowChangeForm';
 
 function WindowEntries({ window }: { window: ClientDeliveryWindow }) {
@@ -120,8 +120,8 @@ export function PortalDeliveryWindowsCard({
                     );
                 })}
             </ul>
-            <Dialog open={!!changeTarget} onOpenChange={(open) => !open && setChangeTarget(null)}>
-                <DialogContent className="sm:max-w-xl">
+            <ResponsiveDialog open={!!changeTarget} onOpenChange={(open) => !open && setChangeTarget(null)}>
+                <ResponsiveDialogContent>
                     {changeTarget && (
                         <PortalDeliveryWindowChangeForm
                             wasteRequest={wasteRequest}
@@ -129,8 +129,8 @@ export function PortalDeliveryWindowsCard({
                             onDone={() => setChangeTarget(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </div>
     );
 }

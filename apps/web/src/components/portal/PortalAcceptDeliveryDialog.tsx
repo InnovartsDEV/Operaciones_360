@@ -14,8 +14,6 @@ import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { DatePicker } from '../ui/date-picker';
 import {
-    Dialog,
-    DialogContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
@@ -24,6 +22,7 @@ import {
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { TimePicker } from '../ui/time-picker';
+import { ResponsiveDialog, ResponsiveDialogContent } from '../responsive-dialog';
 import { ClientDriverForm } from '../client-fleet/ClientDriverForm';
 import { useClientFleetDrivers } from '../client-fleet/client-fleet-api';
 
@@ -191,8 +190,8 @@ export function PortalAcceptDeliveryDialog({
     const addRow = () => setRows((current) => [...current, emptyRow('', allWasteTypeIds)]);
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-2xl">
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent size="wide">
                 {creatingDriverFor ? (
                     <ClientDriverForm
                         basePath={basePath}
@@ -394,7 +393,7 @@ export function PortalAcceptDeliveryDialog({
                         </DialogFooter>
                     </>
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

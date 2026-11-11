@@ -10,7 +10,7 @@ import {
 import { Eye, FileText, Pencil, Search } from 'lucide-react';
 import { pendingReplacementServiceIds } from '../../lib/delivery-proposal';
 import { ClientDeliveryReplacementForm } from '../client-deliveries/ClientDeliveryReplacementForm';
-import { Dialog, DialogContent } from '../ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import {
     formatServiceDate,
     formatServiceWaste,
@@ -285,8 +285,8 @@ export function PortalServicesTable({
                 </div>
             }
         />
-        <Dialog open={!!changing} onOpenChange={(open) => !open && setChanging(null)}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <ResponsiveDialog open={!!changing} onOpenChange={(open) => !open && setChanging(null)}>
+            <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
                 {changing && organizationId && (
                     <ClientDeliveryReplacementForm
                         key={changing.id}
@@ -303,8 +303,8 @@ export function PortalServicesTable({
                         onDone={() => setChanging(null)}
                     />
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
         </>
     );
 }

@@ -19,7 +19,7 @@ import { PortalServicesTable } from '../../components/portal/PortalServicesTable
 import { OfflineOrSkeleton } from '../../components/pwa/OfflineOrSkeleton';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
-import { Dialog, DialogContent } from '../../components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
@@ -201,8 +201,8 @@ function PortalServicesPage() {
                 )}
             </Tabs>
 
-            <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <ResponsiveDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+                <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
                     {dialog === 'single' && organization && references.data && (
                         <ClientDeliveryForm
                             organizationId={organization.organizationId}
@@ -217,8 +217,8 @@ function PortalServicesPage() {
                             onDone={() => setDialog(null)}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         </div>
     );
 }
