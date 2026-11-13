@@ -188,7 +188,7 @@ export class CollectionEvidenceService {
           .filter((id): id is string => id !== null),
       ),
     ];
-    const [byRequest, routes] = await Promise.all([
+    const [byRequest, routes, tripEntries] = await Promise.all([
       requestIds.length > 0 && this.finalDestination
         ? this.finalDestination.findRequestWasteTypeDisposalSiteIds(
             organizationId,
@@ -203,10 +203,37 @@ export class CollectionEvidenceService {
         : Promise.resolve(
             [] as { id: string; disposalSiteId: string | null }[],
           ),
+      withResult.length > 0
+        ? this.prisma.disposalTripEntry.findMany({
+            where: {
+              organizationId,
+              scheduledServiceId: { in: withResult.map((service) => service.id) },
+              disposalSiteId: { not: null },
+            },
+            select: {
+              scheduledServiceId: true,
+              wasteTypeId: true,
+              disposalSiteId: true,
+            },
+          })
+        : Promise.resolve(
+            [] as {
+              scheduledServiceId: string;
+              wasteTypeId: string;
+              disposalSiteId: string | null;
+            }[],
+          ),
     ]);
     const routeSite = new Map(
       routes.map((route) => [route.id, route.disposalSiteId]),
     );
+    const weighedSites = new Map<string, Record<string, string>>();
+    for (const entry of tripEntries) {
+      if (!entry.disposalSiteId) continue;
+      const sites = weighedSites.get(entry.scheduledServiceId) ?? {};
+      sites[entry.wasteTypeId] = entry.disposalSiteId;
+      weighedSites.set(entry.scheduledServiceId, sites);
+    }
     const siteIdsByService = new Map<string, Record<string, string>>();
     for (const service of withResult) {
       const requestSites =
@@ -216,9 +243,13 @@ export class CollectionEvidenceService {
       const fallback = service.fixedRouteId
         ? (routeSite.get(service.fixedRouteId) ?? null)
         : null;
+      const weighed = weighedSites.get(service.id) ?? {};
       const sites: Record<string, string> = {};
       for (const discharge of service.result?.discharges ?? []) {
-        const siteId = requestSites[discharge.wasteTypeId] ?? fallback;
+        const siteId =
+          weighed[discharge.wasteTypeId] ??
+          requestSites[discharge.wasteTypeId] ??
+          fallback;
         if (siteId) sites[discharge.wasteTypeId] = siteId;
       }
       siteIdsByService.set(service.id, sites);
