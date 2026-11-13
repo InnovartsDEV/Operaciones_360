@@ -13,6 +13,12 @@ import { Button } from './ui/button';
 
 const percentFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 });
 
+function progressColor(percent: number): string {
+    if (percent < 30) return 'bg-red-500';
+    if (percent < 70) return 'bg-orange-500';
+    return 'bg-emerald-500';
+}
+
 export function WasteRequestProgressBar({
     progress,
     className,
@@ -34,8 +40,8 @@ export function WasteRequestProgressBar({
         >
             <div
                 className={cn(
-                    'h-full rounded-full transition-[width] duration-500',
-                    progress.closeSuggested ? 'bg-emerald-500' : 'bg-primary',
+                    'h-full rounded-full transition-[width,background-color] duration-500',
+                    progressColor(percent),
                 )}
                 style={{ width: `${filled}%` }}
             />
