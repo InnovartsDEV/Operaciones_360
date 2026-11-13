@@ -84,6 +84,7 @@ type DataTableProps<TData, TV> = {
     columnVisibility?: VisibilityState;
     onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
     renderMobileCard?: (row: Row<TData>) => React.ReactNode;
+    scrollX?: boolean;
     /** Paginación en servidor: la tabla deja de trocear `data` y avisa de los cambios de página. */
     manualPagination?: boolean;
     /** Total de filas en servidor. Obligatorio con manualPagination. */
@@ -238,6 +239,7 @@ export function DataTable<TData, TV = unknown>({
     columnVisibility,
     onColumnVisibilityChange,
     renderMobileCard,
+    scrollX = false,
     manualPagination = false,
     rowCount: serverRowCount,
     pagination: controlledPagination,
@@ -420,7 +422,13 @@ export function DataTable<TData, TV = unknown>({
                     )}
                 </>
             ) : (
-                <div className="rounded-lg border border-border">
+                <div
+                    className={cn(
+                        'rounded-lg border border-border',
+                        scrollX &&
+                            'overflow-x-auto [&_[data-slot=table-container]]:w-max [&_[data-slot=table-container]]:min-w-full [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:top-0',
+                    )}
+                >
                     <Table>
                         <TableHeader>
                             {table.getHeaderGroups().map((headerGroup) => {

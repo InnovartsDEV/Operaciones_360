@@ -32,6 +32,8 @@ import { ClientPortalServicesController } from './infrastructure/http/client-por
 import { ClientPortalServicesService } from './application/client-portal-services.service';
 import { ClientPortalGeneratorsController } from './infrastructure/http/client-portal-generators.controller';
 import { ClientPortalGeneratorsService } from './application/client-portal-generators.service';
+import { ClientPortalReportsController } from './infrastructure/http/client-portal-reports.controller';
+import { ClientPortalReportsService } from './application/client-portal-reports.service';
 
 @Module({
   imports: [
@@ -64,6 +66,7 @@ import { ClientPortalGeneratorsService } from './application/client-portal-gener
     ClientPortalFleetController,
     ClientPortalDeliveriesController,
     ClientPortalGeneratorsController,
+    ClientPortalReportsController,
   ],
   providers: [
     ClientPortalService,
@@ -75,6 +78,7 @@ import { ClientPortalGeneratorsService } from './application/client-portal-gener
     ClientPortalFleetService,
     ClientPortalDeliveriesService,
     ClientPortalGeneratorsService,
+    ClientPortalReportsService,
   ],
 })
 export class ClientPortalModule {}
