@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { VEHICLE_DOCUMENT_MIN_EXPIRY_DATE } from '../const/vehicle-documents';
 
-function isRealIsoDate(value: string): boolean {
+export function isRealIsoDate(value: string): boolean {
     const year = Number(value.slice(0, 4));
     const month = Number(value.slice(5, 7));
     const day = Number(value.slice(8, 10));
