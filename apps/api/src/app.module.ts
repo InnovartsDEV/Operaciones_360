@@ -139,6 +139,14 @@ export class AppModule implements NestModule {
           path: 'vehicles/:id/documents/:type',
           method: RequestMethod.POST,
         },
+        {
+          path: 'ai/ocr/vehicle-registration-card',
+          method: RequestMethod.POST,
+        },
+        {
+          path: 'vehicles/:id/technical-sheet',
+          method: RequestMethod.PUT,
+        },
       )
       .forRoutes('*');
   }

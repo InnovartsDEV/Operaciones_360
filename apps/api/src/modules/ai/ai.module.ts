@@ -17,6 +17,10 @@ import { WasteRequestsModule } from '../bioger-360/waste-requests/waste-requests
 import { AuditModule } from '../audit/audit.module';
 import { LLM_PORT } from './domain/ports/llm.port';
 import { OpenAiLlmAdapter } from './infrastructure/llm/openai-llm.adapter';
+import { VISION_EXTRACTION_PORT } from './domain/ports/vision-extraction.port';
+import { OpenAiVisionAdapter } from './infrastructure/llm/openai-vision.adapter';
+import { AiOcrController } from './infrastructure/http/ai-ocr.controller';
+import { VehicleRegistrationCardOcrService } from './application/ocr/vehicle-registration-card-ocr.service';
 import { AiController } from './infrastructure/http/ai.controller';
 import { AiService } from './application/ai.service';
 import { CompanyTools } from './application/tools/company-tools';
@@ -51,7 +55,7 @@ import { ToolRegistry } from './application/tools/tool-registry';
     WasteRequestsModule,
     AuditModule,
   ],
-  controllers: [AiController],
+  controllers: [AiController, AiOcrController],
   providers: [
     AiService,
     CompanyTools,
@@ -66,7 +70,9 @@ import { ToolRegistry } from './application/tools/tool-registry';
     WasteRequestTools,
     PermissionGate,
     ToolRegistry,
+    VehicleRegistrationCardOcrService,
     { provide: LLM_PORT, useClass: OpenAiLlmAdapter },
+    { provide: VISION_EXTRACTION_PORT, useClass: OpenAiVisionAdapter },
   ],
 })
 export class AiModule {}
