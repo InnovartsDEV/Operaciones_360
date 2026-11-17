@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   StreamableFile,
@@ -32,6 +33,7 @@ import {
 import { FleetOwnerQueryDto } from '../../../fleets/fleet-owner-query.dto';
 import { VehiclesService } from '../../application/vehicles.service';
 import { VehicleDocumentsService } from '../../application/vehicle-documents.service';
+import { VehicleTechnicalSheetService } from '../../application/vehicle-technical-sheet.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { SetVehicleActiveDto } from './dto/set-vehicle-active.dto';
@@ -42,6 +44,7 @@ export class VehiclesController {
   constructor(
     private readonly vehiclesService: VehiclesService,
     private readonly vehicleDocuments: VehicleDocumentsService,
+    private readonly technicalSheets: VehicleTechnicalSheetService,
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectory: ClientDirectoryPort,
   ) {}
@@ -190,5 +193,62 @@ export class VehiclesController {
       type,
     );
     return this.vehicleDocuments.toResponse(vehicle);
+  }
+
+  @Get(':id/technical-sheet')
+  technicalSheet(@Session() session: UserSession, @Param('id') id: string) {
+    return this.technicalSheets.find(id, session.session.activeOrganizationId!);
+  }
+
+  @Audited('VehicleTechnicalSheet', { model: null })
+  @MemberHasPermission({ permissions: { vehicle: ['update'] } })
+  @Put(':id/technical-sheet')
+  @UseInterceptors(FileInterceptor('card'))
+  saveTechnicalSheet(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @UploadedFile() card: Express.Multer.File | undefined,
+    @Body() body: { data?: unknown },
+  ) {
+    return this.technicalSheets.save({
+      vehicleId: id,
+      organizationId: session.session.activeOrganizationId!,
+      userId: session.user.id,
+      data: body?.data,
+      card,
+    });
+  }
+
+  @SkipApiResponse()
+  @Get(':id/technical-sheet/card')
+  async technicalSheetCard(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { absolutePath, mimeType, fileName } =
+      await this.technicalSheets.resolveCard(
+        id,
+        session.session.activeOrganizationId!,
+      );
+    res.set({
+      'Content-Type': mimeType,
+      'Content-Disposition': contentDisposition('inline', fileName),
+    });
+    return new StreamableFile(createReadStream(absolutePath));
+  }
+
+  @Audited('VehicleTechnicalSheet', { model: null })
+  @MemberHasPermission({ permissions: { vehicle: ['update'] } })
+  @Delete(':id/technical-sheet/card')
+  removeTechnicalSheetCard(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+  ) {
+    return this.technicalSheets.removeCard(
+      id,
+      session.session.activeOrganizationId!,
+      session.user.id,
+    );
   }
 }

@@ -1401,6 +1401,7 @@ model Vehicle {
   disposalTrips         DisposalTrip[]
   deliveryProposalTrips WasteRequestDeliveryProposalTrip[]
   deliveryWindows       ClientDeliveryWindow[]
+  technicalSheet        VehicleTechnicalSheet?
 
   @@unique([organizationId, plate], where: { deletedAt: null }, map: "vehicles_organization_id_plate_key")
   @@index([organizationId])
@@ -1408,6 +1409,47 @@ model Vehicle {
   @@index([axleConfigurationId])
   @@index([organizationId, clientId])
   @@map("vehicles")
+}
+
+model VehicleTechnicalSheet {
+  id                   String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId       String    @map("organization_id")
+  vehicleId            String    @unique @map("vehicle_id") @db.Uuid
+  vehicle              Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  licenseNumber        String?   @map("license_number")
+  plate                String?   @map("plate")
+  brand                String?   @map("brand")
+  line                 String?   @map("line")
+  modelYear            Int?      @map("model_year")
+  engineDisplacementCc Int?      @map("engine_displacement_cc")
+  color                String?   @map("color")
+  serviceType          String?   @map("service_type")
+  vehicleClass         String?   @map("vehicle_class")
+  bodyType             String?   @map("body_type")
+  fuelType             String?   @map("fuel_type")
+  capacity             String?   @map("capacity")
+  engineNumber         String?   @map("engine_number")
+  vin                  String?   @map("vin")
+  serialNumber         String?   @map("serial_number")
+  chassisNumber        String?   @map("chassis_number")
+  powerHp              Int?      @map("power_hp")
+  doors                Int?      @map("doors")
+  ownerName            String?   @map("owner_name")
+  ownerIdentification  String?   @map("owner_identification")
+  registrationDate     DateTime? @map("registration_date") @db.Date
+  issueDate            DateTime? @map("issue_date") @db.Date
+  transitAuthority     String?   @map("transit_authority")
+  cardStoragePath      String?   @map("card_storage_path")
+  cardFileName         String?   @map("card_file_name")
+  cardMimeType         String?   @map("card_mime_type")
+  cardUploadedAt       DateTime? @map("card_uploaded_at")
+  extractedByOcr       Boolean   @default(false) @map("extracted_by_ocr")
+  updatedByUserId      String?   @map("updated_by_user_id")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@map("vehicle_technical_sheets")
 }
 
 model FixedRoute {

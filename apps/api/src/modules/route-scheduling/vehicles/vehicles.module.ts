@@ -10,6 +10,9 @@ import { PrismaVehicleRepository } from './infrastructure/persistence/prisma-veh
 import { VehiclesService } from './application/vehicles.service';
 import { VehicleDocumentsService } from './application/vehicle-documents.service';
 import { VEHICLE_REPOSITORY } from './domain/ports/vehicle.repository.port';
+import { VEHICLE_TECHNICAL_SHEET_REPOSITORY } from './domain/ports/vehicle-technical-sheet.repository.port';
+import { PrismaVehicleTechnicalSheetRepository } from './infrastructure/persistence/prisma-vehicle-technical-sheet.repository';
+import { VehicleTechnicalSheetService } from './application/vehicle-technical-sheet.service';
 
 @Module({
   imports: [
@@ -27,7 +30,12 @@ import { VEHICLE_REPOSITORY } from './domain/ports/vehicle.repository.port';
   providers: [
     VehiclesService,
     VehicleDocumentsService,
+    VehicleTechnicalSheetService,
     { provide: VEHICLE_REPOSITORY, useClass: PrismaVehicleRepository },
+    {
+      provide: VEHICLE_TECHNICAL_SHEET_REPOSITORY,
+      useClass: PrismaVehicleTechnicalSheetRepository,
+    },
   ],
   exports: [VEHICLE_REPOSITORY, VehiclesService, VehicleDocumentsService],
 })
