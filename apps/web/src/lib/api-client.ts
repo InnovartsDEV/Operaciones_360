@@ -92,9 +92,10 @@ async function requestForm<T>(
     path: string,
     formData: FormData,
     headers?: Record<string, string>,
+    method: 'POST' | 'PUT' = 'POST',
 ): Promise<T> {
     const response = await fetchOrOffline(`${import.meta.env.VITE_API_URL}${path}`, {
-        method: 'POST',
+        method,
         credentials: 'include',
         headers,
         body: formData,
@@ -119,6 +120,7 @@ export const apiClient = {
         }),
     postForm: <T>(path: string, formData: FormData, headers?: Record<string, string>) =>
         requestForm<T>(path, formData, headers),
+    putForm: <T>(path: string, formData: FormData) => requestForm<T>(path, formData, undefined, 'PUT'),
     patch: <T>(path: string, data?: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(data) }),
     put: <T>(path: string, data?: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(data) }),
     delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),

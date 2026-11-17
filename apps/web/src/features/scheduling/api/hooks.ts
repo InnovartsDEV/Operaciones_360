@@ -27,6 +27,9 @@ import type {
     VehicleAssignment,
     VehicleAvailability,
     VehicleDocumentType,
+    VehicleRegistrationCardOcrResult,
+    SaveVehicleTechnicalSheet,
+    VehicleTechnicalSheetView,
 } from '@repo/shared';
 import { apiClient, type ApiError } from '@/lib/api-client';
 import { buildVehicleDocumentForm, type VehicleDocumentUploadInput } from '@/lib/vehicle-documents';
@@ -80,6 +83,50 @@ export function useDeleteVehicleDocument(vehicleId: string) {
         },
         onError: (error) => {
             toast.error((error as ApiError).message ?? 'No se pudo eliminar el documento.');
+        },
+    });
+}
+
+export function vehicleTechnicalSheetCardUrl(vehicleId: string) {
+    return `${import.meta.env.VITE_API_URL}/api/vehicles/${vehicleId}/technical-sheet/card`;
+}
+
+export function useVehicleTechnicalSheet(vehicleId: string, enabled = true) {
+    return useQuery({
+        queryKey: schedulingKeys.vehicleTechnicalSheet(vehicleId),
+        queryFn: () => apiClient.get<VehicleTechnicalSheetView | null>(`/api/vehicles/${vehicleId}/technical-sheet`),
+        enabled: enabled && !!vehicleId,
+    });
+}
+
+export function useSaveVehicleTechnicalSheet(vehicleId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ data, card }: { data: SaveVehicleTechnicalSheet; card: File | null }) => {
+            const formData = new FormData();
+            formData.append('data', JSON.stringify(data));
+            if (card) formData.append('card', card);
+            return apiClient.putForm<VehicleTechnicalSheetView>(
+                `/api/vehicles/${vehicleId}/technical-sheet`,
+                formData,
+            );
+        },
+        onSuccess: (sheet) => {
+            queryClient.setQueryData(schedulingKeys.vehicleTechnicalSheet(vehicleId), sheet);
+            toast.success('Hoja de vida guardada.');
+        },
+    });
+}
+
+export function useScanVehicleRegistrationCard() {
+    return useMutation({
+        mutationFn: (images: File[]) => {
+            const formData = new FormData();
+            for (const image of images) formData.append('files', image);
+            return apiClient.postForm<VehicleRegistrationCardOcrResult>(
+                '/api/ai/ocr/vehicle-registration-card',
+                formData,
+            );
         },
     });
 }

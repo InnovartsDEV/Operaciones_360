@@ -5,6 +5,7 @@ export const schedulingKeys = {
     driversByOwner: (owner: string) =>
         (owner === 'bioger' ? ['drivers'] : ['drivers', 'owner', owner]) as readonly string[],
     vehicle: (id: string) => ['vehicles', id] as const,
+    vehicleTechnicalSheet: (id: string) => ['vehicles', id, 'technical-sheet'] as const,
     drivers: () => ['drivers'] as const,
     driverCrewMembers: () => ['driver-crew-members'] as const,
     transportationCompanies: () => ['transportation-companies'] as const,
