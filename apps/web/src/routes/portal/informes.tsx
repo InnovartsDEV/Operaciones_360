@@ -133,8 +133,8 @@ function ReportsPage() {
         const ticket = filters.ticket.trim();
         return report.rows.filter(
             (row) =>
-                (filters.wasteTypeId === ALL || row.wasteTypeId === filters.wasteTypeId) &&
-                (filters.generatorId === ALL || row.generatorId === filters.generatorId) &&
+                (filters.wasteTypeId === ALL || row.wasteTypeIds.includes(filters.wasteTypeId)) &&
+                (filters.generatorId === ALL || row.generatorIds.includes(filters.generatorId)) &&
                 (filters.plate === ALL || row.plate === filters.plate) &&
                 (!ticket || String(row.ticketNumber ?? '').includes(ticket)),
         );
@@ -150,9 +150,9 @@ function ReportsPage() {
             difference += row.differenceKg ?? 0;
         }
         return {
-            tickets: new Set(rows.map((row) => row.tripId)).size,
-            requested,
-            net,
+            tickets: rows.length,
+            requested: Math.round(requested * 100) / 100,
+            net: Math.round(net * 100) / 100,
             difference: Math.round(difference * 100) / 100,
         };
     }, [rows]);

@@ -1,4 +1,4 @@
-import type { DisposalTripStatus, ParkEntryType } from './disposal-trip';
+import type { DisposalTripStatus, NetWeightMethod, ParkEntryType } from './disposal-trip';
 
 export const CLIENT_WEIGHING_REPORT_STATUSES = ['PENDIENTE', 'COMPLETO', 'CON_NOVEDAD'] as const;
 export type ClientWeighingReportStatus = (typeof CLIENT_WEIGHING_REPORT_STATUSES)[number];
@@ -20,15 +20,17 @@ export type ClientWeighingReportRow = {
     plate: string;
     entryType: ParkEntryType;
     driverName: string | null;
-    generatorId: string | null;
+    generatorIds: string[];
     generatorName: string;
-    wasteTypeId: string;
+    wasteTypeIds: string[];
     wasteTypeName: string;
     treatmentName: string | null;
     requestedKg: number | null;
     fullWeight: number | null;
     emptyWeight: number | null;
     netWeight: number | null;
+    netWeightMethod: NetWeightMethod | null;
+    sharedTrip: boolean;
     differenceKg: number | null;
     observations: string | null;
     tripStatus: DisposalTripStatus;

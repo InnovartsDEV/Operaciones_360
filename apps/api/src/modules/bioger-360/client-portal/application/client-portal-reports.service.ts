@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   parkEntryTypeOf,
+  sortParkEntryTypes,
   type ClientWeighingReport,
   type ClientWeighingReportQuery,
   type ClientWeighingReportRow,
@@ -12,6 +13,14 @@ import { PrismaService } from '../../../prisma/prisma.service';
 
 function toNumber(value: Prisma.Decimal | null | undefined): number | null {
   return value === null || value === undefined ? null : Number(value);
+}
+
+function roundKg(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function distinct<T>(values: T[]): T[] {
+  return [...new Set(values)];
 }
 
 function reportStatus(
@@ -94,6 +103,7 @@ export class ClientPortalReportsService {
               exitWeight: true,
               tareWeight: true,
               netWeight: true,
+              netWeightMethod: true,
               observations: true,
               dateReviewNeeded: true,
               _count: { select: { entries: true } },
@@ -130,15 +140,31 @@ export class ClientPortalReportsService {
       treatments.map((item) => [item.id, item.name]),
     );
 
-    const rows: ClientWeighingReportRow[] = entries.map((entry) => {
-      const trip = entry.trip;
-      const netWeight =
-        toNumber(entry.allocatedNetWeight) ??
-        (trip._count.entries === 1 ? toNumber(trip.netWeight) : null);
-      const requestedKg = toNumber(entry.declaredKg);
+    const entriesByTrip = new Map<string, typeof entries>();
+    for (const entry of entries) {
+      const group = entriesByTrip.get(entry.trip.id);
+      if (group) group.push(entry);
+      else entriesByTrip.set(entry.trip.id, [entry]);
+    }
+
+    const rows: ClientWeighingReportRow[] = [...entriesByTrip.values()].map((group) => {
+      const trip = group[0].trip;
+      const allocated = group.map((entry) => toNumber(entry.allocatedNetWeight));
+      const netWeight = allocated.every((value) => value !== null)
+        ? roundKg(allocated.reduce<number>((sum, value) => sum + (value ?? 0), 0))
+        : trip._count.entries === group.length
+          ? toNumber(trip.netWeight)
+          : null;
+      const declared = group.map((entry) => toNumber(entry.declaredKg));
+      const requestedKg = declared.every((value) => value !== null)
+        ? roundKg(declared.reduce<number>((sum, value) => sum + (value ?? 0), 0))
+        : null;
       const observations = trip.observations?.trim() || null;
+      const entryTypes = sortParkEntryTypes(
+        [...new Set(group.map((entry) => parkEntryTypeOf(entry.scheduledService)))],
+      );
       return {
-        id: entry.id,
+        id: trip.id,
         tripId: trip.id,
         ticketNumber: trip.ticketNumber,
         serviceDate: trip.serviceDate.toISOString().slice(0, 10),
@@ -146,17 +172,27 @@ export class ClientPortalReportsService {
         exitAt: trip.exitAt?.toISOString() ?? null,
         clientName: client.name,
         plate: trip.plate,
-        entryType: parkEntryTypeOf(entry.scheduledService),
+        entryType: entryTypes[0],
         driverName: trip.driver?.name ?? null,
-        generatorId: entry.generatorId,
-        generatorName: entry.generatorName,
-        wasteTypeId: entry.wasteTypeId,
-        wasteTypeName: entry.wasteType.name,
-        treatmentName: treatmentName.get(entry.treatmentId) ?? null,
+        generatorIds: distinct(
+          group.flatMap((entry) => (entry.generatorId ? [entry.generatorId] : [])),
+        ),
+        generatorName: distinct(group.map((entry) => entry.generatorName)).join(', '),
+        wasteTypeIds: distinct(group.map((entry) => entry.wasteTypeId)),
+        wasteTypeName: distinct(group.map((entry) => entry.wasteType.name)).join(', '),
+        treatmentName:
+          distinct(
+            group.flatMap((entry) => {
+              const name = treatmentName.get(entry.treatmentId);
+              return name ? [name] : [];
+            }),
+          ).join(', ') || null,
         requestedKg,
         fullWeight: toNumber(trip.entryWeight),
         emptyWeight: toNumber(trip.exitWeight) ?? toNumber(trip.tareWeight),
         netWeight,
+        netWeightMethod: trip.netWeightMethod,
+        sharedTrip: trip._count.entries > group.length,
         differenceKg:
           netWeight !== null && requestedKg !== null
             ? Math.round((netWeight - requestedKg) * 100) / 100

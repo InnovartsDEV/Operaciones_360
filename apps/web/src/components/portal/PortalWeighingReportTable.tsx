@@ -7,12 +7,13 @@ import {
     type ClientWeighingReportRow,
     type ClientWeighingReportStatus,
 } from '@repo/shared';
-import { Scale } from 'lucide-react';
+import { Info, Scale } from 'lucide-react';
 import { formatWeightKg } from '../../lib/weighing';
 import { cn } from '../../lib/utils';
 import { DataTable } from '../data-table';
 import { RowActions } from '../row-actions';
 import { Badge } from '../ui/badge';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 const dateTimeFormatter = new Intl.DateTimeFormat('es-CO', {
     dateStyle: 'short',
@@ -36,6 +37,66 @@ function Text({ value, className }: { value: string | null | undefined; classNam
 
 function Kg({ value }: { value: number | null }) {
     return <span className="block text-right text-[13px] text-foreground tabular-nums">{formatWeightKg(value)}</span>;
+}
+
+function HintHeader({ label, hint }: { label: string; hint: string }) {
+    return (
+        <span className="inline-flex items-center gap-1">
+            {label}
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span
+                        tabIndex={0}
+                        aria-label={hint}
+                        onClick={(event) => event.stopPropagation()}
+                        className="inline-flex size-4 cursor-help items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                    >
+                        <Info className="size-3.5" />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-64 text-left font-normal">{hint}</TooltipContent>
+            </Tooltip>
+        </span>
+    );
+}
+
+function CalcBadge({ children, hint }: { children: string; hint?: string }) {
+    return (
+        <Badge
+            variant="outline"
+            title={hint}
+            className="ml-auto h-4 px-1.5 text-[10px] font-normal text-muted-foreground"
+        >
+            {children}
+        </Badge>
+    );
+}
+
+function KgWithBadge({ value, badge, hint }: { value: number | null; badge: string | null; hint?: string }) {
+    return (
+        <div className="flex flex-col items-end gap-0.5">
+            <Kg value={value} />
+            {badge && <CalcBadge hint={hint}>{badge}</CalcBadge>}
+        </div>
+    );
+}
+
+function emptyWeightBadge(row: ClientWeighingReportRow): string | null {
+    if (row.emptyWeight === null) return null;
+    return row.netWeightMethod === 'ENTRADA_TARA' ? 'Tara registrada' : 'Pesado a la salida';
+}
+
+function netWeightBadge(row: ClientWeighingReportRow): { label: string; hint: string } | null {
+    if (row.netWeight === null) return null;
+    if (row.sharedTrip) {
+        return {
+            label: 'Tu parte del viaje',
+            hint: 'El vehículo trajo residuos de varios clientes: el neto del tiquete se reparte en proporción a lo declarado por cada uno.',
+        };
+    }
+    return row.netWeightMethod === 'ENTRADA_TARA'
+        ? { label: 'Lleno − tara', hint: 'Peso lleno menos la tara registrada del vehículo.' }
+        : { label: 'Lleno − salida', hint: 'Peso lleno menos el peso del vehículo vacío al salir.' };
 }
 
 function Difference({ value }: { value: number | null }) {
@@ -152,38 +213,70 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
             },
             {
                 id: 'requestedKg',
-                header: 'Cantidad solicitada',
+                header: () => (
+                    <HintHeader
+                        label="Cantidad solicitada"
+                        hint="Kilos declarados para este ticket: lo informado por el conductor o, si no hay, lo que pediste en la solicitud. Si el ticket trae varios residuos, es la suma."
+                    />
+                ),
                 accessorFn: (row) => row.requestedKg ?? -1,
                 meta: { mobileLabel: 'Solicitado' },
                 cell: ({ row }) => <Kg value={row.original.requestedKg} />,
             },
             {
                 id: 'fullWeight',
-                header: 'Peso lleno',
+                header: () => (
+                    <HintHeader label="Peso lleno" hint="Peso del vehículo cargado al ingresar al parque (báscula de entrada)." />
+                ),
                 accessorFn: (row) => row.fullWeight ?? -1,
                 meta: { mobileLabel: 'Peso lleno' },
                 cell: ({ row }) => <Kg value={row.original.fullWeight} />,
             },
             {
                 id: 'emptyWeight',
-                header: 'Peso vacío',
+                header: () => (
+                    <HintHeader
+                        label="Peso vacío"
+                        hint="Peso del vehículo sin carga: se pesa al salir tras descargar o, si el vehículo ya tiene tara registrada, se usa esa tara."
+                    />
+                ),
                 accessorFn: (row) => row.emptyWeight ?? -1,
                 meta: { mobileLabel: 'Peso vacío' },
-                cell: ({ row }) => <Kg value={row.original.emptyWeight} />,
+                cell: ({ row }) => (
+                    <KgWithBadge value={row.original.emptyWeight} badge={emptyWeightBadge(row.original)} />
+                ),
             },
             {
                 id: 'netWeight',
-                header: 'Peso neto recibido',
+                header: () => (
+                    <HintHeader
+                        label="Peso neto recibido"
+                        hint="Peso lleno menos peso vacío: lo que realmente descargaste. Coincide con el neto del tiquete, salvo cuando el vehículo trajo residuos de otros clientes (ahí ves solo tu parte)."
+                    />
+                ),
                 accessorFn: (row) => row.netWeight ?? -1,
                 meta: { mobileLabel: 'Neto recibido' },
-                cell: ({ row }) => <Kg value={row.original.netWeight} />,
+                cell: ({ row }) => {
+                    const badge = netWeightBadge(row.original);
+                    return <KgWithBadge value={row.original.netWeight} badge={badge?.label ?? null} hint={badge?.hint} />;
+                },
             },
             {
                 id: 'difference',
-                header: 'Diferencia',
+                header: () => (
+                    <HintHeader
+                        label="Diferencia"
+                        hint="Peso neto recibido menos cantidad solicitada. Positiva: llegó más de lo declarado; negativa: llegó menos."
+                    />
+                ),
                 accessorFn: (row) => row.differenceKg ?? 0,
                 meta: { mobileLabel: 'Diferencia' },
-                cell: ({ row }) => <Difference value={row.original.differenceKg} />,
+                cell: ({ row }) => (
+                    <div className="flex flex-col items-end gap-0.5">
+                        <Difference value={row.original.differenceKg} />
+                        {row.original.differenceKg !== null && <CalcBadge>Neto − solicitado</CalcBadge>}
+                    </div>
+                ),
             },
             {
                 id: 'observations',
@@ -201,7 +294,12 @@ export function PortalWeighingReportTable({ rows }: { rows: ClientWeighingReport
             },
             {
                 id: 'status',
-                header: 'Estado',
+                header: () => (
+                    <HintHeader
+                        label="Estado"
+                        hint="Pendiente: el vehículo aún no termina el pesaje. Completo: pesaje cerrado sin observaciones. Con novedad: falta el neto, hay observaciones o la fecha quedó en revisión."
+                    />
+                ),
                 accessorFn: (row) => CLIENT_WEIGHING_REPORT_STATUS_LABEL[row.status],
                 meta: { mobileLabel: 'Estado' },
                 cell: ({ row }) => (
