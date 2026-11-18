@@ -9,8 +9,18 @@ import DocViewer, {
 import '@cyntler/react-doc-viewer/dist/index.css';
 import { renderAsync } from 'docx-preview';
 import { AlertCircle, Download } from 'lucide-react';
+import pdfWorkerUrl from 'pdfjs-dist-doc-viewer/build/pdf.worker.min.mjs?url';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+
+const DOC_VIEWER_PDFJS_VERSION = '4.3.136';
+
+const docViewerPdfjs = (
+    globalThis as { pdfjsLib?: { version?: string; GlobalWorkerOptions?: { workerSrc: string } } }
+).pdfjsLib;
+if (docViewerPdfjs?.GlobalWorkerOptions && docViewerPdfjs.version === DOC_VIEWER_PDFJS_VERSION) {
+    docViewerPdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+}
 
 const documentLoadErrors = new Map<string, string>();
 const DOCUMENT_LOAD_ERROR_EVENT = 'document-viewer:load-error';
