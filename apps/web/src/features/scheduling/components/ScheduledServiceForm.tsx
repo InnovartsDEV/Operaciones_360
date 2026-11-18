@@ -153,27 +153,6 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                     </Alert>
                 )}
                 <div className="grid gap-2">
-                    <Label htmlFor="ss-vehicle">Vehículo</Label>
-                    <Select value={vehicleId || undefined} onValueChange={handleVehicleChange}>
-                        <SelectTrigger id="ss-vehicle" className="w-full">
-                            <SelectValue placeholder="Selecciona un vehículo" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {activeVehicles?.map((v) => (
-                                <SelectItem key={v.id} value={v.id}>
-                                    <span className="flex items-center gap-2">
-                                        <span>
-                                            {v.plate}
-                                            {v.name ? ` — ${v.name}` : ''}
-                                        </span>
-                                        <VehicleDocsBadge documents={v.documents} />
-                                    </span>
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
                     <Label htmlFor="ss-client">Cliente</Label>
                     {selectedClient ? (
                         <div className="flex items-center justify-between rounded-md border border-border p-2 text-sm">
@@ -223,6 +202,20 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                     )}
                     <ClientCarteraNotice clientId={clientId} />
                 </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-date">Fecha</Label>
+                        <DatePicker
+                            id="ss-date"
+                            value={serviceDate}
+                            onChange={(value) => setServiceDate(value ?? '')}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="ss-time">Hora</Label>
+                        <TimePicker id="ss-time" value={pickupTime} onChange={setPickupTime} />
+                    </div>
+                </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ss-waste-types">Tipo de residuo</Label>
                     <WasteTypeMultiSelect
@@ -247,19 +240,26 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                                 : 'Elige primero el cliente y la fecha.'}
                     </p>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="grid gap-2">
-                        <Label htmlFor="ss-date">Fecha</Label>
-                        <DatePicker
-                            id="ss-date"
-                            value={serviceDate}
-                            onChange={(value) => setServiceDate(value ?? '')}
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="ss-time">Hora</Label>
-                        <TimePicker id="ss-time" value={pickupTime} onChange={setPickupTime} />
-                    </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="ss-vehicle">Vehículo</Label>
+                    <Select value={vehicleId || undefined} onValueChange={handleVehicleChange}>
+                        <SelectTrigger id="ss-vehicle" className="w-full">
+                            <SelectValue placeholder="Selecciona un vehículo" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {activeVehicles?.map((v) => (
+                                <SelectItem key={v.id} value={v.id}>
+                                    <span className="flex items-center gap-2">
+                                        <span>
+                                            {v.plate}
+                                            {v.name ? ` — ${v.name}` : ''}
+                                        </span>
+                                        <VehicleDocsBadge documents={v.documents} />
+                                    </span>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ss-driver">Conductor (opcional)</Label>
