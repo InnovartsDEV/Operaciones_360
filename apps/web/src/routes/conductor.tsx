@@ -10,6 +10,7 @@ import { OfflineBanner } from '../components/pwa/OfflineBanner';
 import { InstallBanner } from '../components/pwa/InstallBanner';
 import { DriverFailedActions } from '../components/driver-portal/DriverFailedActions';
 import { Separator } from '../components/ui/separator';
+import { HelpButton } from '../components/HelpButton';
 import { SidebarProvider, Sidebar, SidebarInset, SidebarTrigger } from '../components/ui/sidebar';
 
 export const Route = createFileRoute('/conductor')({
@@ -52,6 +53,9 @@ function DriverShell() {
                         </span>
                         {breadcrumbFor(pathname)}
                     </p>
+                    <div className="ml-auto">
+                        <HelpButton />
+                    </div>
                 </header>
                 <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden md:px-6">
                     <OfflineBanner />

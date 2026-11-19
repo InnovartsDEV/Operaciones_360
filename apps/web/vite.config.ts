@@ -58,10 +58,10 @@ export default defineConfig(() => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],
-        globIgnores: ['**/geist-cyrillic*.woff2', '**/geist-vietnamese*.woff2', '**/apple-splash-*.png'],
+        globIgnores: ['**/geist-cyrillic*.woff2', '**/geist-vietnamese*.woff2', '**/apple-splash-*.png', 'manual/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/public\//, /^\/plantillas-api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/public\//, /^\/plantillas-api\//, /^\/manual(\/|$)/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: false,

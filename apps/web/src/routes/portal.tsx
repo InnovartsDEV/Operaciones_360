@@ -11,6 +11,7 @@ import { PortalNotificationsBell } from '../components/portal/PortalNotification
 import { OfflineBanner } from '../components/pwa/OfflineBanner';
 import { InstallBanner } from '../components/pwa/InstallBanner';
 import { Separator } from '../components/ui/separator';
+import { HelpButton } from '../components/HelpButton';
 import {
     SidebarProvider,
     Sidebar,
@@ -70,7 +71,8 @@ function PortalShell() {
                         </span>
                         {breadcrumbPart}
                     </p>
-                    <div className="ml-auto">
+                    <div className="ml-auto flex items-center gap-1">
+                        <HelpButton />
                         <PortalNotificationsBell />
                     </div>
                 </header>
