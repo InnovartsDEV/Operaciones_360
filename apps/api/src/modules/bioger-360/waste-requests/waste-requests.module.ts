@@ -112,6 +112,7 @@ import { DeliveryWindowExpiryScheduler } from './application/delivery-window-exp
     WasteRequestDraftsService,
     QuoteAuthorizationDocumentsService,
     WASTE_REQUEST_REVALIDATION_PORT,
+    CARTERA_CHECK_PORT,
   ],
 })
 export class WasteRequestsModule {}

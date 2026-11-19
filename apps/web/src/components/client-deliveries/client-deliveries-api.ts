@@ -1,5 +1,6 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type {
+    ClientDeliveryCarteraStatus,
     ClientDeliveryReference,
     ClientRecurringDelivery,
     DeliveryProposal,
@@ -18,7 +19,17 @@ export const clientDeliveryKeys = {
     recurring: (organizationId: string) => ['client-deliveries', organizationId, 'recurring'] as const,
     proposals: (organizationId: string) => ['client-deliveries', organizationId, 'proposals'] as const,
     units: (organizationId: string) => ['client-deliveries', organizationId, 'units'] as const,
+    carteraStatus: (organizationId: string) => ['client-deliveries', organizationId, 'cartera-status'] as const,
 };
+
+export function useDeliveryCarteraStatus(organizationId: string, enabled = true) {
+    return useQuery({
+        enabled,
+        queryKey: clientDeliveryKeys.carteraStatus(organizationId),
+        queryFn: () =>
+            apiClient.get<ClientDeliveryCarteraStatus>(`${deliveriesBasePath(organizationId)}/cartera-status`),
+    });
+}
 
 export function useDeliveryReferences(organizationId: string, enabled = true) {
     return useQuery({

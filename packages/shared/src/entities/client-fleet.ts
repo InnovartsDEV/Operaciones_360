@@ -49,7 +49,15 @@ export type ClientDeliveryReference = {
     wastes: ClientDeliveryReferenceWaste[];
 };
 
-export type ClientRecurringDeliveryStatus = 'ACTIVA' | 'PAUSADA' | 'TERMINADA';
+export const CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE =
+    'Esta acción está bloqueada porque te encuentras con cartera vencida, por favor comunícate con el Área Comercial.';
+
+export type ClientDeliveryCarteraStatus = {
+    blocked: boolean;
+    message: string | null;
+};
+
+export type ClientRecurringDeliveryStatus ='ACTIVA' | 'PAUSADA' | 'TERMINADA';
 
 export type ClientRecurringDelivery = {
     id: string;

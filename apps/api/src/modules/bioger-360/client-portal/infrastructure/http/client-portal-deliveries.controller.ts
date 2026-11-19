@@ -34,6 +34,14 @@ export class ClientPortalDeliveriesController {
     return this.service.listReferences(session.user.id, organizationId);
   }
 
+  @Get('cartera-status')
+  getCarteraStatus(
+    @Session() session: UserSession,
+    @Param('organizationId') organizationId: string,
+  ) {
+    return this.service.getCarteraStatus(session.user.id, organizationId);
+  }
+
   @Get('proposals')
   listProposals(
     @Session() session: UserSession,

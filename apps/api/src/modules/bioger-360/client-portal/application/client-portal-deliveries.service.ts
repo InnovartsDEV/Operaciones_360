@@ -1,9 +1,14 @@
 import {
   BadRequestException,
+  ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE,
+  normalizeDocumentNumber,
+  type ClientDeliveryCarteraStatus,
   type ClientDeliveryReference,
   type ClientRecurringDelivery,
   type ClientRecurringDeliveryAction,
@@ -23,6 +28,10 @@ import {
 import { DeliveryProposalNotifier } from '../../delivery-proposals/application/delivery-proposal-notifier.service';
 import { DeliveryProposalStore } from '../../delivery-proposals/application/delivery-proposal-store.service';
 import { atVehiclePosition } from '../../../../common/http/vehicle-position-error';
+import {
+  CARTERA_CHECK_PORT,
+  type CarteraCheckPort,
+} from '../../waste-requests/domain/ports/cartera-check.port';
 
 const ELIGIBLE_STATUSES = ELIGIBLE_REFERENCE_STATUSES;
 
@@ -39,7 +48,21 @@ export class ClientPortalDeliveriesService {
     private readonly eligibility: DeliveryEligibilityService,
     private readonly proposals: DeliveryProposalStore,
     private readonly notifier: DeliveryProposalNotifier,
+    @Inject(CARTERA_CHECK_PORT)
+    private readonly carteraCheck: CarteraCheckPort,
   ) {}
+
+  async getCarteraStatus(
+    userId: string,
+    organizationId: string,
+  ): Promise<ClientDeliveryCarteraStatus> {
+    const clientId = await this.requireClientId(userId, organizationId);
+    const blocked = await this.hasOverdueCartera(organizationId, clientId);
+    return {
+      blocked,
+      message: blocked ? CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE : null,
+    };
+  }
 
   async listReferences(
     userId: string,
@@ -123,6 +146,7 @@ export class ClientPortalDeliveriesService {
     dto: CreateClientDelivery,
   ): Promise<DeliveryProposal> {
     const clientId = await this.requireClientId(userId, organizationId);
+    await this.assertNoOverdueCartera(organizationId, clientId);
     const dates = dto.vehicles.map((vehicle) => vehicle.date).sort();
     for (const date of dates) this.eligibility.assertNotPast(date);
     const reference = await this.eligibility.requireEligible(
@@ -179,6 +203,7 @@ export class ClientPortalDeliveriesService {
     dto: CreateClientRecurringDelivery,
   ): Promise<DeliveryProposal> {
     const clientId = await this.requireClientId(userId, organizationId);
+    await this.assertNoOverdueCartera(organizationId, clientId);
     this.eligibility.assertNotPast(dto.startDate);
     const reference = await this.eligibility.requireEligible(
       organizationId,
@@ -411,6 +436,31 @@ export class ClientPortalDeliveriesService {
         ? (folios.get(row.referenceWasteRequestId) ?? null)
         : null,
     }));
+  }
+
+  private async assertNoOverdueCartera(
+    organizationId: string,
+    clientId: string,
+  ): Promise<void> {
+    if (await this.hasOverdueCartera(organizationId, clientId)) {
+      throw new ForbiddenException(CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE);
+    }
+  }
+
+  private async hasOverdueCartera(
+    organizationId: string,
+    clientId: string,
+  ): Promise<boolean> {
+    const client = await this.prisma.client.findFirst({
+      where: { id: clientId, organizationId },
+      select: { siesaVerified: true, document: true, documentNumber: true },
+    });
+    if (!client?.siesaVerified) return false;
+    const result = await this.carteraCheck.check(
+      organizationId,
+      client.documentNumber ?? normalizeDocumentNumber(client.document),
+    );
+    return result.hasOverdue;
   }
 
   private requireClientId(userId: string, organizationId: string) {

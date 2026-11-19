@@ -1,11 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { AlertCircle, CalendarPlus, Info, Package, Repeat, Send } from 'lucide-react';
+import { AlertCircle, Ban, CalendarPlus, Info, Package, Repeat, Send } from 'lucide-react';
+import { CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE } from '@repo/shared';
 import { apiClient, type ApiError } from '../../lib/api-client';
 import type { ClientPortalOrganization } from '../../lib/portal';
 import { useOnlineStatus } from '../../hooks/use-online-status';
 import {
+    useDeliveryCarteraStatus,
     useDeliveryProposals,
     useDeliveryReferences,
     useRecurringDeliveries,
@@ -20,6 +22,7 @@ import { OfflineOrSkeleton } from '../../components/pwa/OfflineOrSkeleton';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
@@ -56,6 +59,8 @@ function PortalServicesPage() {
     const references = useDeliveryReferences(organizationId, !!organization);
     const recurring = useRecurringDeliveries(organizationId, !!organization);
     const proposals = useDeliveryProposals(organizationId, !!organization);
+    const carteraStatus = useDeliveryCarteraStatus(organizationId, !!organization && dialog !== null);
+    const carteraBlocked = carteraStatus.data?.blocked === true;
     const active = usePortalServices('activos');
     const done = usePortalServices('realizados');
 
@@ -203,14 +208,43 @@ function PortalServicesPage() {
 
             <ResponsiveDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
                 <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-                    {dialog === 'single' && organization && references.data && (
+                    {dialog !== null && carteraStatus.isPending && (
+                        <div className="flex flex-col gap-3">
+                            <Skeleton className="h-6 w-1/2" />
+                            <Skeleton className="h-24 w-full rounded-lg" />
+                        </div>
+                    )}
+                    {dialog !== null && carteraBlocked && (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle>
+                                    {dialog === 'recurring' ? 'Entregas recurrentes' : 'Solicitar entrega'}
+                                </DialogTitle>
+                                <DialogDescription className="sr-only">
+                                    Acción bloqueada por cartera vencida
+                                </DialogDescription>
+                            </DialogHeader>
+                            <Alert variant="destructive">
+                                <Ban />
+                                <AlertDescription>
+                                    {carteraStatus.data?.message ?? CLIENT_OVERDUE_CARTERA_BLOCK_MESSAGE}
+                                </AlertDescription>
+                            </Alert>
+                            <DialogFooter>
+                                <Button variant="outline" onClick={() => setDialog(null)}>
+                                    Cerrar
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                    {dialog !== null && !carteraStatus.isPending && !carteraBlocked && dialog === 'single' && organization && references.data && (
                         <ClientDeliveryForm
                             organizationId={organization.organizationId}
                             references={references.data}
                             onDone={() => setDialog(null)}
                         />
                     )}
-                    {dialog === 'recurring' && organization && references.data && (
+                    {dialog !== null && !carteraStatus.isPending && !carteraBlocked && dialog === 'recurring' && organization && references.data && (
                         <ClientRecurringDeliveryForm
                             organizationId={organization.organizationId}
                             references={references.data}
