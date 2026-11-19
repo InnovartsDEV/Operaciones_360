@@ -42,3 +42,11 @@ apps/api/uploads
 schema_dump.sql
 schema.sql
 AGENTS-FRONT.md
+docs/manual-media/entrega/
+docs/manual-media/salida/
+docs/manual-media/captures/
+docs/manual-media/videos/*/
+!docs/manual-media/videos/_plantilla/
+docs/manual-media/videos/_plantilla/.hyperframes/
+docs/manual-media/demo-accounts.json
+docs/videos/
