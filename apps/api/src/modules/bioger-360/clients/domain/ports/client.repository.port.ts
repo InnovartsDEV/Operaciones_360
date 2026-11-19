@@ -37,6 +37,13 @@ export type RecordCreditStudyData = {
   creditStudyBy: string | null;
 };
 
+export type SetOverdueCarteraActionsData = {
+  allowOverdueCarteraActions: boolean;
+  overdueCarteraActionsReason: string;
+  overdueCarteraActionsAt: Date;
+  overdueCarteraActionsBy: string | null;
+};
+
 export type ClientPortalUser = {
   id: string;
   email: string;
@@ -78,5 +85,9 @@ export interface ClientRepositoryPort {
     options?: ClientUpdateOptions,
   ): Promise<Client>;
   recordCreditStudy(id: string, data: RecordCreditStudyData): Promise<Client>;
+  setOverdueCarteraActions(
+    id: string,
+    data: SetOverdueCarteraActionsData,
+  ): Promise<Client>;
   remove(id: string): Promise<Client>;
 }

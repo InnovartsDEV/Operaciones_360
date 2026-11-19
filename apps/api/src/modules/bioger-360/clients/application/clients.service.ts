@@ -8,6 +8,7 @@ import {
 import type {
   CreateClient,
   CreditStudyDecision,
+  OverdueCarteraActions,
   UpdateClient,
 } from '@repo/shared';
 import {
@@ -342,6 +343,21 @@ export class ClientsService {
         dto.status === 'RECHAZADO' ? (dto.reason?.trim() ?? null) : null,
       creditStudyAt: new Date(),
       creditStudyBy: actorUserId,
+    });
+  }
+
+  async setOverdueCarteraActions(
+    id: string,
+    organizationId: string,
+    dto: OverdueCarteraActions,
+    actorUserId: string | null,
+  ) {
+    await this.findOwned(id, organizationId);
+    return this.clientRepository.setOverdueCarteraActions(id, {
+      allowOverdueCarteraActions: dto.allowed,
+      overdueCarteraActionsReason: dto.reason.trim(),
+      overdueCarteraActionsAt: new Date(),
+      overdueCarteraActionsBy: actorUserId,
     });
   }
 

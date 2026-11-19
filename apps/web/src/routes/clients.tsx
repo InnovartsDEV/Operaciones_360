@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Client, Member } from '@repo/shared';
-import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck, Factory } from 'lucide-react';
+import { Plus, Pencil, AlertCircle, Tag, RefreshCw, Receipt, Send, Mail, Truck, Factory, ShieldCheck } from 'lucide-react';
 import { GeneratorsPanel } from '../components/generators/GeneratorsPanel';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
@@ -15,6 +15,7 @@ import { DataTable } from '../components/data-table';
 import { TruncatedText } from '../components/truncated-text';
 import { ClientForm, clientsQueryKey } from '../components/forms/ClientForm';
 import { ClientTariffsForm } from '../components/forms/ClientTariffsForm';
+import { ClientOverdueCarteraActionsForm } from '../components/forms/ClientOverdueCarteraActionsForm';
 import { ClientAccountStatement } from '../components/ClientAccountStatement';
 import { ClientFleetDialogContent } from '../components/client-fleet/ClientFleetDialogContent';
 import { ColumnMultiFilterHeader } from '../components/column-multi-filter-header';
@@ -203,6 +204,7 @@ function ClientsPage() {
     const [generatorsTarget, setGeneratorsTarget] = useState<Client | null>(null);
     const [accountStatementTarget, setAccountStatementTarget] = useState<Client | null>(null);
     const [inviteTarget, setInviteTarget] = useState<Client | null>(null);
+    const [overdueCarteraTarget, setOverdueCarteraTarget] = useState<Client | null>(null);
 
     function startCreate() {
         setEditingClient(null);
@@ -342,7 +344,17 @@ function ClientsPage() {
                 cell: ({ row }) => {
                     const cartera = row.original.cartera;
                     if (cartera === 'overdue') {
-                        return <Badge variant="destructive">Vencida</Badge>;
+                        return (
+                            <div className="flex flex-wrap items-center gap-1">
+                                <Badge variant="destructive">Vencida</Badge>
+                                {row.original.allowOverdueCarteraActions && (
+                                    <Badge variant="outline" title={row.original.overdueCarteraActionsReason ?? undefined}>
+                                        <ShieldCheck />
+                                        Permitido
+                                    </Badge>
+                                )}
+                            </div>
+                        );
                     }
                     if (cartera === 'unverified') {
                         return <Badge variant="outline">Sin verificar</Badge>;
@@ -425,6 +437,17 @@ function ClientsPage() {
                                           label: 'Editar',
                                           icon: Pencil,
                                           onSelect: () => startEdit(row.original),
+                                      },
+                                  ]
+                                : []),
+                            ...(can('client', 'allowOverdueCartera')
+                                ? [
+                                      {
+                                          label: row.original.allowOverdueCarteraActions
+                                              ? 'Quitar permiso con cartera'
+                                              : 'Permitir acciones con cartera',
+                                          icon: ShieldCheck,
+                                          onSelect: () => setOverdueCarteraTarget(row.original),
                                       },
                                   ]
                                 : []),
@@ -611,6 +634,17 @@ function ClientsPage() {
                     )}
                 </SheetContent>
             </Sheet>
+
+            <Dialog open={!!overdueCarteraTarget} onOpenChange={(open) => !open && setOverdueCarteraTarget(null)}>
+                <DialogContent className="sm:max-w-lg">
+                    {overdueCarteraTarget && (
+                        <ClientOverdueCarteraActionsForm
+                            client={overdueCarteraTarget}
+                            onDone={() => setOverdueCarteraTarget(null)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
 
             <AlertDialog open={!!inviteTarget} onOpenChange={(open) => !open && setInviteTarget(null)}>
                 <AlertDialogContent>

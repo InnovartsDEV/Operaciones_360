@@ -54,6 +54,7 @@ export const ACTION_LABELS: Record<string, string> = {
     delete: 'Eliminar',
     toggleActive: 'Activar/desactivar',
     invitePortal: 'Dar acceso al portal',
+    allowOverdueCartera: 'Permitir acciones con cartera vencida',
     read: 'Ver',
     assignMember: 'Asignar miembros',
     assignWasteType: 'Asignar tipo de residuo',

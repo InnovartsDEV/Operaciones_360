@@ -20,6 +20,7 @@ import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { SetClientActiveDto } from './dto/set-client-active.dto';
 import { RecordCreditStudyDto } from './dto/record-credit-study.dto';
+import { SetOverdueCarteraActionsDto } from './dto/set-overdue-cartera-actions.dto';
 import {
   parseCarteraFilter,
   parseSiesaVerifiedFilter,
@@ -138,6 +139,22 @@ export class ClientsController {
     @Body() dto: RecordCreditStudyDto,
   ) {
     return this.clientsService.recordCreditStudy(
+      id,
+      session.session.activeOrganizationId!,
+      dto,
+      session.user.id,
+    );
+  }
+
+  @Audited('Client')
+  @MemberHasPermission({ permissions: { client: ['allowOverdueCartera'] } })
+  @Patch(':id/overdue-cartera-actions')
+  setOverdueCarteraActions(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: SetOverdueCarteraActionsDto,
+  ) {
+    return this.clientsService.setOverdueCarteraActions(
       id,
       session.session.activeOrganizationId!,
       dto,

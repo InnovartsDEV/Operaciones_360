@@ -40,6 +40,10 @@ export interface Client {
   creditStudyReason: string | null;
   creditStudyAt: Date | null;
   creditStudyBy: string | null;
+  allowOverdueCarteraActions: boolean;
+  overdueCarteraActionsReason: string | null;
+  overdueCarteraActionsAt: Date | null;
+  overdueCarteraActionsBy: string | null;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

@@ -453,9 +453,16 @@ export class ClientPortalDeliveriesService {
   ): Promise<boolean> {
     const client = await this.prisma.client.findFirst({
       where: { id: clientId, organizationId },
-      select: { siesaVerified: true, document: true, documentNumber: true },
+      select: {
+        siesaVerified: true,
+        document: true,
+        documentNumber: true,
+        allowOverdueCarteraActions: true,
+      },
     });
-    if (!client?.siesaVerified) return false;
+    if (!client?.siesaVerified || client.allowOverdueCarteraActions) {
+      return false;
+    }
     const result = await this.carteraCheck.check(
       organizationId,
       client.documentNumber ?? normalizeDocumentNumber(client.document),

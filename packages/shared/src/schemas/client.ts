@@ -62,3 +62,13 @@ export const clientPortalRegisterSchema = z
         path: ['confirmPassword'],
     });
 export type ClientPortalRegister = z.infer<typeof clientPortalRegisterSchema>;
+
+export const overdueCarteraActionsSchema = z.object({
+    allowed: z.boolean(),
+    reason: z
+        .string()
+        .trim()
+        .min(5, 'Indica el motivo (mínimo 5 caracteres).')
+        .max(500, 'El motivo no puede superar 500 caracteres.'),
+});
+export type OverdueCarteraActions = z.infer<typeof overdueCarteraActionsSchema>;

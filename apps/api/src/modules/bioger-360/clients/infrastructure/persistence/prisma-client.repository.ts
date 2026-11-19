@@ -15,6 +15,7 @@ import {
   ClientRepositoryPort,
   ClientUpdateOptions,
   RecordCreditStudyData,
+  SetOverdueCarteraActionsData,
 } from '../../domain/ports/client.repository.port';
 
 function toClient(row: PrismaClient): Client {
@@ -335,6 +336,17 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         creditStudyAt: data.creditStudyAt,
         creditStudyBy: data.creditStudyBy,
       },
+    });
+    return toClient(row);
+  }
+
+  async setOverdueCarteraActions(
+    id: string,
+    data: SetOverdueCarteraActionsData,
+  ): Promise<Client> {
+    const row = await this.prisma.client.update({
+      where: { id },
+      data,
     });
     return toClient(row);
   }

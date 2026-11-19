@@ -40,6 +40,10 @@ export type Client = {
     creditStudyReason: string | null;
     creditStudyAt: string | null;
     creditStudyBy: string | null;
+    allowOverdueCarteraActions: boolean;
+    overdueCarteraActionsReason: string | null;
+    overdueCarteraActionsAt: string | null;
+    overdueCarteraActionsBy: string | null;
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;
