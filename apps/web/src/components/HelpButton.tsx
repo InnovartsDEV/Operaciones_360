@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router';
-import { CircleHelp } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { manualHref } from '../lib/manual-links';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -11,7 +11,7 @@ export function HelpButton() {
             <TooltipTrigger asChild>
                 <Button variant="ghost" size="icon" className="size-11" asChild>
                     <a href={manualHref(pathname)} target="_blank" rel="noopener" aria-label="Ayuda">
-                        <CircleHelp className="size-5" />
+                        <BookOpen />
                     </a>
                 </Button>
             </TooltipTrigger>
