@@ -22,6 +22,8 @@ import { OnlineButton } from '@/components/OnlineButton';
 
 export const clientsQueryKey = ['clients'] as const;
 
+const DOCUMENT_VALIDATION_EXEMPT_CODES = new Set(['1']);
+
 const emptyForm: CreateClient = {
     code: '',
     name: '',
@@ -118,12 +120,14 @@ export function ClientForm({
         },
     });
 
-    const documentInvalid = submitted && !isValidClientDocument(form.document);
+    const skipDocumentValidation = DOCUMENT_VALIDATION_EXEMPT_CODES.has(form.code.trim());
+    const documentValid = skipDocumentValidation || isValidClientDocument(form.document);
+    const documentInvalid = submitted && !documentValid;
 
     function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setSubmitted(true);
-        if (!isValidClientDocument(form.document)) {
+        if (!documentValid) {
             toast.error(CLIENT_DOCUMENT_INVALID_MESSAGE);
             return;
         }
