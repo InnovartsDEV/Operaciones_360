@@ -61,6 +61,41 @@ export const registerExitSchema = z.object({
 });
 export type RegisterExit = z.infer<typeof registerExitSchema>;
 
+export const allocationAdjustmentEntrySchema = z.object({
+    entryId: z.uuid('Residuo no válido.'),
+    allocatedKg: z
+        .number({ error: 'Ingresa los kg asignados.' })
+        .positive('Los kg asignados deben ser mayores a cero.')
+        .max(9_999_999_999),
+});
+
+export const adjustAllocationSchema = z
+    .object({
+        reason: z
+            .string()
+            .trim()
+            .min(5, 'Explica el motivo del ajuste (mínimo 5 caracteres).')
+            .max(500, 'El motivo no puede superar 500 caracteres.'),
+        entries: z
+            .array(allocationAdjustmentEntrySchema)
+            .min(1, 'Indica los kg asignados de los residuos.')
+            .max(DISPOSAL_TRIP_MAX_ENTRIES),
+    })
+    .superRefine((data, ctx) => {
+        const seen = new Set<string>();
+        data.entries.forEach((entry, index) => {
+            if (seen.has(entry.entryId)) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['entries', index, 'entryId'],
+                    message: 'El residuo aparece más de una vez.',
+                });
+            }
+            seen.add(entry.entryId);
+        });
+    });
+export type AdjustAllocation = z.infer<typeof adjustAllocationSchema>;
+
 export const disposalTripListQuerySchema = z.object({
     status: z.enum(DISPOSAL_TRIP_STATUSES).optional(),
     plate: z.string().trim().max(20).optional(),

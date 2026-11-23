@@ -10,7 +10,18 @@ import {
     type TreatmentWithWasteTypes,
     type WeighingTripDetail,
 } from '@repo/shared';
-import { AlertCircle, AlertTriangle, Eye, FileSpreadsheet, LogIn, LogOut, PackageCheck, Printer, Search } from 'lucide-react';
+import {
+    AlertCircle,
+    AlertTriangle,
+    Eye,
+    FileSpreadsheet,
+    LogIn,
+    LogOut,
+    PackageCheck,
+    Printer,
+    Search,
+    SlidersHorizontal,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { usePermissions } from '../lib/permissions';
@@ -40,6 +51,7 @@ import { CollectionEvidenceDetails } from './CollectionEvidenceDetails';
 import { PlateLookupPanel } from './PlateLookupPanel';
 import { WeighingEntryForm } from './forms/WeighingEntryForm';
 import { WeighingExitForm } from './forms/WeighingExitForm';
+import { WeighingAllocationForm } from './forms/WeighingAllocationForm';
 import { WeighingExportDialog } from './forms/WeighingExportDialog';
 import { WeighingUnloadConfirmDialog } from './forms/WeighingUnloadConfirmDialog';
 import { scalesQueryKey } from './forms/ScaleForm';
@@ -108,6 +120,7 @@ export function WeighingTab() {
     const canExit = can('weighing', 'registerExit');
     const canPrintTicket = can('weighing', 'read');
     const canExport = can('weighing', 'read');
+    const canAdjustAllocation = can('weighing', 'adjustAllocation');
 
     const [filters, setFilters] = useState<WeighingTripFilters>({ status: null, date: null });
     const [search, setSearch] = useState('');
@@ -115,6 +128,7 @@ export function WeighingTab() {
     const [exitTrip, setExitTrip] = useState<DisposalTrip | null>(null);
     const [unloadTrip, setUnloadTrip] = useState<DisposalTrip | null>(null);
     const [detailTrip, setDetailTrip] = useState<DisposalTrip | null>(null);
+    const [allocation, setAllocation] = useState<{ trip: DisposalTrip; fromDetail: boolean } | null>(null);
     const [showExport, setShowExport] = useState(false);
 
     const { data: trips, isPending, error } = useQuery(weighingTripsQueryOptions(filters));
@@ -211,6 +225,14 @@ export function WeighingTab() {
         lookup.mutate(trip);
     }
 
+    const canAdjustTrip = (trip: DisposalTrip) =>
+        canAdjustAllocation && trip.status === 'FINALIZADO' && trip.netWeight !== null && trip.entries.length > 0;
+
+    function closeAllocation(updated?: DisposalTrip) {
+        if (allocation?.fromDetail) setDetailTrip(updated ?? allocation.trip);
+        setAllocation(null);
+    }
+
     const renderTripActions = (trip: DisposalTrip) => {
         const showEntry = trip.status === 'PENDIENTE_INGRESO' && canEnter;
         const showExit = trip.status === 'EN_PLANTA' && canExit && !!trip.unloadedAt && !tripUsesTare(trip);
@@ -253,6 +275,16 @@ export function WeighingTab() {
                                   icon: LogOut,
                                   disabled: !isOnline || lookup.isPending,
                                   onSelect: () => setExitTrip(trip),
+                              },
+                          ]
+                        : []),
+                    ...(canAdjustTrip(trip)
+                        ? [
+                              {
+                                  label: 'Ajustar reparto',
+                                  icon: SlidersHorizontal,
+                                  disabled: !isOnline,
+                                  onSelect: () => setAllocation({ trip, fromDetail: false }),
                               },
                           ]
                         : []),
@@ -813,11 +845,37 @@ export function WeighingTab() {
                                         Regenerar tiquete de salida
                                     </Button>
                                 )}
+                                {canAdjustTrip(detailTrip) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => {
+                                            setAllocation({ trip: detailTrip, fromDetail: true });
+                                            setDetailTrip(null);
+                                        }}
+                                    >
+                                        <SlidersHorizontal data-icon="inline-start" />
+                                        Ajustar reparto
+                                    </Button>
+                                )}
                                 <Button type="button" variant="outline" onClick={() => setDetailTrip(null)}>
                                     Cerrar
                                 </Button>
                             </DialogFooter>
                         </>
+                    )}
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
+
+            <ResponsiveDialog open={!!allocation} onOpenChange={(open) => !open && closeAllocation()}>
+                <ResponsiveDialogContent size="form" fixedChrome>
+                    {allocation && (
+                        <WeighingAllocationForm
+                            key={allocation.trip.id}
+                            trip={allocation.trip}
+                            onCancel={() => closeAllocation()}
+                            onSaved={(updated) => closeAllocation(updated)}
+                        />
                     )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>

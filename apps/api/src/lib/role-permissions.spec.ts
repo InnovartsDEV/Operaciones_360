@@ -24,6 +24,7 @@ jest.mock('./access-control', () => {
 });
 
 const WEIGHING = ['read', 'registerEntry', 'registerExit'];
+const ADMIN_WEIGHING = [...WEIGHING, 'adjustAllocation'];
 
 function legacyAdminOverride(): Record<string, string[]> {
   const override: Record<string, string[]> = Object.fromEntries(
@@ -65,14 +66,14 @@ describe('role permissions', () => {
 
     expect(
       roles.find((role) => role.name === 'admin')?.permission.weighing,
-    ).toEqual(WEIGHING);
+    ).toEqual(ADMIN_WEIGHING);
   });
 
   it('keeps weighing for an admin override saved before the resource existed', async () => {
     const roles = await effective([['admin', legacyAdminOverride()]]);
     const admin = roles.find((role) => role.name === 'admin');
 
-    expect(admin?.permission.weighing).toEqual(WEIGHING);
+    expect(admin?.permission.weighing).toEqual(ADMIN_WEIGHING);
     expect(admin?.permission.auditLog).toEqual([]);
     expect(admin?.permission.organization).toBeDefined();
   });

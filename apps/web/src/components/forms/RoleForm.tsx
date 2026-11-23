@@ -75,6 +75,7 @@ export const ACTION_LABELS: Record<string, string> = {
     recordResult: 'Registrar resultado',
     registerEntry: 'Registrar ingreso',
     registerExit: 'Registrar salida',
+    adjustAllocation: 'Ajustar reparto',
     publish: 'Publicar',
     manageFields: 'Gestionar campos',
     approve: 'Aprobar',

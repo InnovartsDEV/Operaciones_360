@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -20,6 +21,7 @@ import {
   DISPOSAL_UNLOAD_ALREADY_CONFIRMED_MESSAGE,
   DISPOSAL_UNLOAD_PENDING_MESSAGE,
   HAZARDOUS_MANIFEST_MESSAGE,
+  type AdjustAllocation,
   type DisposalUnloadSource,
   type DeclaredKgSource,
   type WeighingDeclaredKgSuggestion,
@@ -99,6 +101,10 @@ import {
   suggestDeclaredKg,
   type DeclaredKgInput,
 } from '../domain/net-weight-allocation';
+import {
+  planAllocationAdjustment,
+  type AllocationAdjustmentIssue,
+} from '../domain/allocation-adjustment';
 import { ClientGeneratorsService } from '../../fleets/client-generators/application/client-generators.service';
 import { DeliveryWindowsService } from '../../scheduled-services/application/delivery-windows.service';
 
@@ -220,6 +226,45 @@ export function toDisposalTripView(
       createdAt: entry.createdAt.toISOString(),
     })),
   };
+}
+
+function allocationIssueException(
+  issue: AllocationAdjustmentIssue,
+): HttpException {
+  switch (issue.kind) {
+    case 'TRIP_NOT_FINALIZED':
+      return new ConflictException(
+        'Solo se puede ajustar el reparto de un viaje finalizado.',
+      );
+    case 'NET_WEIGHT_MISSING':
+      return new ConflictException(
+        'El viaje no tiene peso neto, no se puede repartir.',
+      );
+    case 'NO_ENTRIES':
+      return new ConflictException('El viaje no tiene residuos registrados.');
+    case 'UNKNOWN_ENTRY':
+      return new BadRequestException(
+        'Uno de los residuos no pertenece a este viaje.',
+      );
+    case 'DUPLICATE_ENTRY':
+      return new BadRequestException('Un residuo aparece más de una vez.');
+    case 'INVALID_KG':
+      return new BadRequestException(
+        'Los kg asignados deben ser mayores a cero.',
+      );
+    case 'MISSING_ENTRY':
+      return new BadRequestException(
+        'Indica los kg asignados de todos los residuos del viaje.',
+      );
+    case 'SUM_MISMATCH':
+      return new BadRequestException(
+        `La suma asignada (${issue.actualKg} kg) debe ser igual al peso neto del viaje (${issue.expectedKg} kg).`,
+      );
+    case 'NO_CHANGES':
+      return new BadRequestException(
+        'Los kg asignados no cambiaron, no hay nada que ajustar.',
+      );
+  }
 }
 
 @Injectable()
@@ -886,6 +931,60 @@ export class DisposalTripsService implements OnApplicationBootstrap {
 
     await this.notifyServicesCompleted(updated, 'SALIDA_BASCULA');
     await this.ensureOpenTripSafely(organizationId, updated.vehicleId);
+
+    const [view] = await this.toViews(organizationId, [updated]);
+    return view;
+  }
+
+  async adjustAllocation(
+    organizationId: string,
+    tripId: string,
+    input: AdjustAllocation,
+    actorUserId: string,
+  ): Promise<DisposalTripView> {
+    const trip = await this.findTrip(organizationId, tripId);
+    const plan = planAllocationAdjustment(trip, input.entries);
+    if (!plan.ok) throw allocationIssueException(plan.issue);
+
+    let updated: DisposalTrip;
+    try {
+      updated = await this.disposalTrips.adjustAllocation({
+        organizationId,
+        tripId: trip.id,
+        expectedUpdatedAt: trip.updatedAt,
+        entries: plan.changes.map((change) => ({
+          entryId: change.entryId,
+          allocatedNetWeight: change.allocatedNetWeight,
+        })),
+      });
+    } catch (error) {
+      if (error instanceof DisposalTripConflictError) {
+        throw new ConflictException(error.message);
+      }
+      throw error;
+    }
+
+    await this.auditLogService.record({
+      action: 'disposalTrip.allocationAdjusted',
+      entityType: 'DisposalTrip',
+      entityId: trip.id,
+      organizationId,
+      actorUserId,
+      requestId: null,
+      ipAddress: null,
+      userAgent: null,
+      metadata: {
+        body: {
+          plate: trip.plate,
+          ticketNumber: trip.ticketNumber,
+          netWeight: trip.netWeight,
+          reason: input.reason,
+          entries: plan.changes,
+        },
+      },
+    });
+
+    await this.notifyServicesCompleted(updated, 'AJUSTE_REPARTO');
 
     const [view] = await this.toViews(organizationId, [updated]);
     return view;

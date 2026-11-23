@@ -21,6 +21,7 @@ import type {
 } from '../../domain/entities/disposal-trip.entity';
 import {
   DisposalTripConflictError,
+  type AdjustTripAllocationInput,
   type AwaitingTripVehicle,
   type CatalogItemRecord,
   type DisposalTripListFilter,
@@ -49,6 +50,8 @@ export const TRIP_SERVICES_CHANGED_MESSAGE =
   'Los servicios del viaje cambiaron mientras registrabas el ingreso. Vuelve a consultar la placa.';
 export const TRIP_ALREADY_EXITED_MESSAGE =
   'La salida de este viaje ya fue registrada o el viaje no está en planta.';
+export const TRIP_CHANGED_MESSAGE =
+  'El viaje cambió mientras lo editabas. Recarga e intenta de nuevo.';
 
 type PrismaTripWithEntries = PrismaDisposalTrip & {
   entries: PrismaDisposalTripEntry[];
@@ -841,6 +844,43 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       });
     });
     return row ? toDisposalTrip(row) : null;
+  }
+
+  async adjustAllocation(
+    input: AdjustTripAllocationInput,
+  ): Promise<DisposalTrip> {
+    const row = await this.prisma.$transaction(async (tx) => {
+      const touched = await tx.disposalTrip.updateMany({
+        where: {
+          id: input.tripId,
+          organizationId: input.organizationId,
+          status: 'FINALIZADO',
+          updatedAt: input.expectedUpdatedAt,
+        },
+        data: { updatedAt: new Date() },
+      });
+      if (touched.count === 0) {
+        throw new DisposalTripConflictError(TRIP_CHANGED_MESSAGE);
+      }
+      for (const entry of input.entries) {
+        const updated = await tx.disposalTripEntry.updateMany({
+          where: {
+            id: entry.entryId,
+            tripId: input.tripId,
+            organizationId: input.organizationId,
+          },
+          data: { allocatedNetWeight: entry.allocatedNetWeight },
+        });
+        if (updated.count === 0) {
+          throw new DisposalTripConflictError(TRIP_CHANGED_MESSAGE);
+        }
+      }
+      return tx.disposalTrip.findUniqueOrThrow({
+        where: { id: input.tripId },
+        include: ENTRIES_INCLUDE,
+      });
+    });
+    return toDisposalTrip(row);
   }
 
   async ensureTicketNumber(

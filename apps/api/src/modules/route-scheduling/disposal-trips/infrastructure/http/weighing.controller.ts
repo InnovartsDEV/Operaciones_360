@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -32,6 +33,7 @@ import { RegisterEntryDto } from './dto/register-entry.dto';
 import { RegisterClientArrivalDto } from './dto/register-client-arrival.dto';
 import { RegisterExitDto } from './dto/register-exit.dto';
 import { CreateWeighingGeneratorDto } from './dto/create-weighing-generator.dto';
+import { AdjustAllocationDto } from './dto/adjust-allocation.dto';
 import { ClientWasteTypesQueryDto } from '../../../scheduled-services/infrastructure/http/dto/client-waste-types-query.dto';
 
 @RequireActiveOrg()
@@ -271,6 +273,21 @@ export class WeighingController {
     @Body() dto: RegisterExitDto,
   ) {
     return this.disposalTripsService.registerExit(
+      session.session.activeOrganizationId!,
+      id,
+      dto,
+      session.user.id,
+    );
+  }
+
+  @MemberHasPermission({ permissions: { weighing: ['adjustAllocation'] } })
+  @Patch('trips/:id/allocation')
+  adjustAllocation(
+    @Session() session: UserSession,
+    @Param('id') id: string,
+    @Body() dto: AdjustAllocationDto,
+  ) {
+    return this.disposalTripsService.adjustAllocation(
       session.session.activeOrganizationId!,
       id,
       dto,

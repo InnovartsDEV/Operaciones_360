@@ -115,6 +115,13 @@ export interface ConfirmTripUnloadInput {
   finalize: boolean;
 }
 
+export interface AdjustTripAllocationInput {
+  organizationId: string;
+  tripId: string;
+  expectedUpdatedAt: Date;
+  entries: { entryId: string; allocatedNetWeight: number }[];
+}
+
 export interface DisposalTripListFilter {
   organizationId: string;
   serviceDate: Date;
@@ -213,5 +220,6 @@ export interface DisposalTripRepositoryPort {
   registerEntry(input: RegisterTripEntryInput): Promise<DisposalTrip>;
   registerExit(input: RegisterTripExitInput): Promise<DisposalTrip>;
   confirmUnload(input: ConfirmTripUnloadInput): Promise<DisposalTrip | null>;
+  adjustAllocation(input: AdjustTripAllocationInput): Promise<DisposalTrip>;
   ensureTicketNumber(organizationId: string, tripId: string): Promise<number>;
 }
