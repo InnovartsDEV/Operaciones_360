@@ -53,6 +53,13 @@ const ACTION_LABEL: Record<string, { label: string; variant: AuditBadgeVariant }
     weighingEnabled: { label: 'Pesaje activado', variant: 'default' },
     weighingDisabled: { label: 'Pesaje desactivado', variant: 'destructive' },
     scaleAgentUpdated: { label: 'Conexión del agente de báscula', variant: 'secondary' },
+    allocationAdjusted: { label: 'Ajuste de reparto', variant: 'secondary' },
+    unloadConfirmed: { label: 'Descarga confirmada', variant: 'secondary' },
+    finalizedByUnload: { label: 'Finalizado por descarga', variant: 'default' },
+    clientArrivalRegistered: { label: 'Llegada de cliente', variant: 'secondary' },
+    negotiatedFromQuote: { label: 'Tarifa negociada en cotización', variant: 'secondary' },
+    executionStarted: { label: 'Inicio de ejecución', variant: 'default' },
+    mutated: { label: 'Sincronización', variant: 'secondary' },
 };
 
 const FIELD_LABELS: Record<string, string> = {
