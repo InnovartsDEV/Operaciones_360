@@ -1,6 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { WasteRequestReportsSummary } from '@repo/shared';
+import {
+    WASTE_REQUEST_DISPLAY_STATUSES,
+    WASTE_REQUEST_STATUS_LABEL,
+    type WasteRequestReportsSummary,
+    type WasteRequestStatus,
+} from '@repo/shared';
 import { AlertCircle, CheckCircle2, FileText, TrendingUp, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
@@ -18,15 +23,9 @@ export const Route = createFileRoute('/reports')({
     component: ReportsPage,
 });
 
-const STATUS_LABEL: Record<string, string> = {
-    PENDIENTE: 'Pendiente',
-    BLOQUEADA: 'Bloqueada',
-    PENDIENTE_COTIZACION: 'Pendiente de cotización',
-    COTIZADA: 'Cotizada',
-    PROGRAMADA: 'Programada',
-    CERRADA: 'Cerrada',
-    RECHAZADA: 'Rechazada',
-};
+const STATUS_ORDER = WASTE_REQUEST_DISPLAY_STATUSES.filter(
+    (status): status is WasteRequestStatus => status !== 'PENDIENTE_PROGRAMACION',
+);
 
 function StatCard({
     icon: Icon,
@@ -119,12 +118,14 @@ function ReportsPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {Object.entries(data.byStatus).map(([status, count]) => (
-                                            <TableRow key={status}>
-                                                <TableCell>{STATUS_LABEL[status] ?? status}</TableCell>
-                                                <TableCell className="text-right">{count}</TableCell>
-                                            </TableRow>
-                                        ))}
+                                        {STATUS_ORDER.filter((status) => (data.byStatus[status] ?? 0) > 0).map(
+                                            (status) => (
+                                                <TableRow key={status}>
+                                                    <TableCell>{WASTE_REQUEST_STATUS_LABEL[status]}</TableCell>
+                                                    <TableCell className="text-right">{data.byStatus[status]}</TableCell>
+                                                </TableRow>
+                                            ),
+                                        )}
                                     </TableBody>
                                 </Table>
                             </CardContent>
