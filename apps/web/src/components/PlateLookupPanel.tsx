@@ -339,6 +339,7 @@ function LookupResult({
         !canArriveAndWeigh;
     const showExit =
         vehicle.isActive && canExit && openTrip?.status === 'EN_PLANTA' && !tripUsesTare(openTrip);
+    const exitReady = !!openTrip && (!!openTrip.unloadedAt || !openTrip.unloadConfirmationRequired);
     const nextStep = canArriveAndWeigh
         ? {
               title: 'Vehículo listo para ingresar',
@@ -349,8 +350,13 @@ function LookupResult({
         : showEntry
           ? { title: 'Llegada registrada', description: 'Falta el pesaje lleno del vehículo.' }
           : showExit && openTrip
-            ? openTrip.unloadedAt
-                ? { title: 'Vehículo en planta', description: 'Ya descargó. Falta el pesaje vacío.' }
+            ? exitReady
+                ? {
+                      title: 'Vehículo en planta',
+                      description: openTrip.unloadedAt
+                          ? 'Ya descargó. Falta el pesaje vacío.'
+                          : 'Sus celdas no exigen confirmar la descarga. Falta el pesaje vacío.',
+                  }
                 : { title: 'Vehículo en planta', description: 'Falta confirmar la descarga en celda.' }
             : null;
 
@@ -363,7 +369,13 @@ function LookupResult({
                     {!vehicle.requiresExitWeighing && <Badge variant="outline">Sin pesaje de salida</Badge>}
                     {vehicleNeedsTare(vehicle) && <Badge variant="destructive">Falta tara</Badge>}
                     {openTrip && <DisposalTripStatusBadge status={openTrip.status} />}
-                    {openTrip && <UnloadPendingBadge status={openTrip.status} unloadedAt={openTrip.unloadedAt} />}
+                    {openTrip && (
+                        <UnloadPendingBadge
+                            status={openTrip.status}
+                            unloadedAt={openTrip.unloadedAt}
+                            unloadConfirmationRequired={openTrip.unloadConfirmationRequired}
+                        />
+                    )}
                 </p>
                 <p className="text-sm text-muted-foreground">
                     {vehicle.vehicleTypeName ?? 'Sin tipo de vehículo'}
@@ -420,8 +432,8 @@ function LookupResult({
                         )}
                         {showExit && openTrip && (
                             <Button type="button" disabled={!isOnline || opening} onClick={() => onOpenTrip(openTrip.id)}>
-                                {openTrip.unloadedAt ? <LogOut /> : <PackageCheck />}
-                                {openTrip.unloadedAt ? 'Registrar pesaje vacío' : 'Confirmar descarga'}
+                                {exitReady ? <LogOut /> : <PackageCheck />}
+                                {exitReady ? 'Registrar pesaje vacío' : 'Confirmar descarga'}
                             </Button>
                         )}
                         </div>
@@ -479,7 +491,7 @@ function LookupResult({
                 {pendingServices.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                         {openTrip?.status === 'EN_PLANTA'
-                            ? openTrip.unloadedAt
+                            ? exitReady
                                 ? 'El vehículo está en planta, pendiente de pesaje vacío.'
                                 : 'El vehículo está en planta, esperando la confirmación de descarga en celda.'
                             : 'Sin servicios pendientes para esta placa hoy.'}

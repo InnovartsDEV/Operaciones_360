@@ -17,6 +17,7 @@ const SITE_SELECT = {
   lat: true,
   lng: true,
   active: true,
+  requiresUnloadConfirmation: true,
   deletedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -42,6 +43,7 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
         lng: dto.lng,
         active: dto.active,
         kind: FACILITY,
+        requiresUnloadConfirmation: dto.requiresUnloadConfirmation,
       },
       select: SITE_SELECT,
     });
@@ -84,6 +86,7 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
         lat: dto.lat,
         lng: dto.lng,
         active: dto.active,
+        requiresUnloadConfirmation: dto.requiresUnloadConfirmation,
       },
       select: SITE_SELECT,
     });

@@ -9,6 +9,7 @@ export type DisposalSite = {
     lat: number | null;
     lng: number | null;
     active: boolean;
+    requiresUnloadConfirmation: boolean;
     deletedAt: string | null;
     createdAt: string;
     updatedAt: string;

@@ -7,6 +7,7 @@ import {
 import {
   normalizePlate,
   parkEntryTypeOf,
+  tripRequiresUnloadConfirmation,
   type PlateClientDelivery,
   type PlateClientOwner,
   type PlateDeliveryWindow,
@@ -284,6 +285,11 @@ export class PlateLookupService {
       driverName,
       unloadedAt: trip.unloadedAt ? trip.unloadedAt.toISOString() : null,
       unloadedSource: trip.unloadedSource,
+      unloadConfirmationRequired: tripRequiresUnloadConfirmation(
+        trip.entries.map(
+          (entry) => entry.disposalSiteRequiresUnloadConfirmation,
+        ),
+      ),
       netWeightMethod: trip.netWeightMethod,
     };
   }

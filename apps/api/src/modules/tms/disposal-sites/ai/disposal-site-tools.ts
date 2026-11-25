@@ -164,6 +164,7 @@ export class DisposalSiteTools implements AiToolCollection {
           lat: args.latitud ?? null,
           lng: args.longitud ?? null,
           active: args.activo ?? true,
+          requiresUnloadConfirmation: true,
         });
       },
     },

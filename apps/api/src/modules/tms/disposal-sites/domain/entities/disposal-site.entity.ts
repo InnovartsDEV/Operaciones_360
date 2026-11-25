@@ -9,6 +9,7 @@ export interface DisposalSite {
   lat: number | null;
   lng: number | null;
   active: boolean;
+  requiresUnloadConfirmation: boolean;
   deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

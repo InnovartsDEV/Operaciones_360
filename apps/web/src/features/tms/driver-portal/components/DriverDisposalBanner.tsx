@@ -47,12 +47,18 @@ function detail(disposal: ActiveDisposal) {
     if (disposal.status === 'EN_PLANTA') {
         const entry = disposal.trip?.entryAt ? ` a las ${formatTime(disposal.trip.entryAt)}` : '';
         if (disposal.trip?.unloadedAt) return `Ingreso a báscula registrado${entry}.`;
+        if (disposal.trip && !disposal.trip.unloadConfirmationRequired && disposal.trip.requiresExitWeighing) {
+            return `Ingreso a báscula registrado${entry}. Descarga y pasa por la báscula de salida; no necesitas confirmar la descarga.`;
+        }
         if (disposal.trip && !disposal.trip.requiresExitWeighing) {
             return `Ingreso a báscula registrado${entry}. Descarga y confirma la descarga; este vehículo no requiere pesaje de salida.`;
         }
         return `Ingreso a báscula registrado${entry}. Descarga y pasa por la báscula de salida.`;
     }
     if (disposal.status === 'FINALIZADO') {
+        if (disposal.trip && !disposal.trip.requiresExitWeighing && !disposal.trip.unloadConfirmationRequired) {
+            return 'Pesaje registrado en báscula. Tus servicios de hoy quedaron completados.';
+        }
         if (disposal.trip && !disposal.trip.requiresExitWeighing) {
             const unload = disposal.trip.unloadedAt ? ` a las ${formatTime(disposal.trip.unloadedAt)}` : '';
             return `Descarga confirmada${unload}. Tus servicios de hoy quedaron completados.`;
@@ -123,10 +129,12 @@ function UnloadConfirmation({
     tripId,
     unloadedAt,
     requiresExitWeighing,
+    optional,
 }: {
     tripId: string;
     unloadedAt: string | null;
     requiresExitWeighing: boolean;
+    optional: boolean;
 }) {
     const nextStep = requiresExitWeighing ? 'Pasa por la báscula de salida.' : 'Este vehículo no requiere pesaje de salida.';
     const [confirming, setConfirming] = useState(false);
@@ -143,8 +151,15 @@ function UnloadConfirmation({
 
     return (
         <>
+            {optional && (
+                <p className="text-xs text-muted-foreground">
+                    Las celdas de este viaje no exigen confirmar la descarga. Puedes confirmarla si quieres dejar
+                    registro.
+                </p>
+            )}
             <Button
                 type="button"
+                variant={optional ? 'outline' : 'default'}
                 className="h-11 w-full sm:w-fit"
                 disabled={confirm.isBusy}
                 onClick={() => setConfirming(true)}
@@ -154,7 +169,11 @@ function UnloadConfirmation({
                 ) : (
                     <PackageCheck aria-hidden="true" />
                 )}
-                {confirm.isBusy ? 'Confirmando…' : 'Confirmar descarga en celda'}
+                {confirm.isBusy
+                    ? 'Confirmando…'
+                    : optional
+                      ? 'Confirmar descarga (opcional)'
+                      : 'Confirmar descarga en celda'}
             </Button>
             <AlertDialog open={confirming} onOpenChange={(open) => !open && setConfirming(false)}>
                 <AlertDialogContent>
@@ -230,6 +249,7 @@ export function DriverDisposalBanner({ disposal }: { disposal: ActiveDisposal })
                     tripId={disposal.trip.id}
                     unloadedAt={disposal.trip.unloadedAt}
                     requiresExitWeighing={disposal.trip.requiresExitWeighing}
+                    optional={!disposal.trip.unloadConfirmationRequired}
                 />
             )}
 

@@ -21,13 +21,15 @@ const STATUS_DOT_CLASS: Record<DisposalTripStatus, string> = {
 export function UnloadPendingBadge({
     status,
     unloadedAt,
+    unloadConfirmationRequired = true,
     className,
 }: {
     status: DisposalTripStatus;
     unloadedAt: string | null;
+    unloadConfirmationRequired?: boolean;
     className?: string;
 }) {
-    if (status !== 'EN_PLANTA' || unloadedAt) return null;
+    if (status !== 'EN_PLANTA' || unloadedAt || !unloadConfirmationRequired) return null;
     return (
         <Badge
             variant="outline"

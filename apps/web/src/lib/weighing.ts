@@ -3,6 +3,7 @@ import {
     NET_WEIGHT_METHOD_LABEL,
     type DisposalTrip,
     type DisposalTripStatus,
+    type DisposalUnloadSource,
     type NetWeightMethod,
     type OrganizationWeighingSettings,
     type UpdateOrganizationWeighing,
@@ -106,6 +107,20 @@ const weightFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 
 export function tripUsesTare(trip: { netWeightMethod: NetWeightMethod | null }): boolean {
     return trip.netWeightMethod === 'ENTRADA_TARA';
 }
+
+export function canRegisterExit(trip: {
+    netWeightMethod: NetWeightMethod | null;
+    unloadedAt: string | null;
+    unloadConfirmationRequired: boolean;
+}): boolean {
+    return !tripUsesTare(trip) && (!!trip.unloadedAt || !trip.unloadConfirmationRequired);
+}
+
+export const UNLOAD_SOURCE_LABEL: Record<DisposalUnloadSource, string> = {
+    CONDUCTOR: 'Por el conductor',
+    BASCULA: 'Por báscula',
+    SISTEMA: 'Automática (no requerida)',
+};
 
 const TARE_EXIT_OFFSET_MS = 15 * 60 * 1000;
 
