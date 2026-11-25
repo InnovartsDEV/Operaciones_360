@@ -331,6 +331,7 @@ VITE_CARTO_API_KEY=...
 | `BETTER_AUTH_URL` | Sí | URL pública por la que se llega a la API. Como la web reenvía `/api`, es **el mismo dominio de la web**. |
 | `WEB_URL` | Sí | URL pública de la web. Se usa para armar los enlaces de los correos (verificación, restablecer contraseña, portal). |
 | `TRUSTED_ORIGINS` | Sí | Origen público de la web, **exacto y sin `/` al final** (`https://operations.tudominio.com`). Si no coincide, el login responde 403 *Invalid origin*. Varios orígenes se separan con coma. |
+| `AUTH_COOKIE_DOMAIN` | No | Dominio raíz para compartir la cookie de sesión entre subdominios (ej. `biogersaesp.com`, para que la web de plantillas en `scribe.biogersaesp.com` reciba la sesión). Vacío: la cookie queda solo para el host de la web. Al activarlo o cambiarlo, todos deben volver a iniciar sesión. |
 | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | Sí | Servidor de correo y remitente. |
 | `SMTP_USER`, `SMTP_PASS` | Según el servidor SMTP | Credenciales SMTP. |
 | `SMTP_SECURE` | No | `true` fuerza TLS directo, `false` fuerza STARTTLS. Vacío: se deduce del puerto (465 → TLS). |

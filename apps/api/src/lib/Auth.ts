@@ -133,6 +133,7 @@ export function createAuth(
   config: ConfigService,
 ) {
   const webUrl = config.get<string>('WEB_URL') ?? 'http://localhost:5173';
+  const cookieDomain = config.get<string>('AUTH_COOKIE_DOMAIN')?.trim();
   const policyExpiresAt = async () => {
     const { sessionExpirationMinutes } = await getSystemSettings(prisma);
     return new Date(Date.now() + sessionExpirationMinutes * 60 * 1000);
@@ -154,6 +155,14 @@ export function createAuth(
       database: {
         generateId: false,
       },
+      ...(cookieDomain
+        ? {
+            crossSubDomainCookies: {
+              enabled: true,
+              domain: cookieDomain,
+            },
+          }
+        : {}),
     },
 
     session: {
