@@ -1,0 +1,302 @@
+# Plan: migración al modelo de datos estándar
+
+Rama: `feat/modelo-estandar` · Base de pruebas: `postgres-estandar` (copia de QA) · Fecha: 2026-11-24
+Modelo ER de referencia: https://claude.ai/artifact/XwtBQc27JYtMKz7FtFwJqd (v3)
+
+## 1. Objetivo
+
+Dejar la base de datos de Operations360 con un núcleo de transporte genérico, más una extensión de residuos.
+Así puede entrar a trabajar una empresa que no maneja residuos sin tocar ninguna tabla de residuos.
+Bioger 360 debe seguir funcionando exactamente igual.
+
+**No es objetivo de este plan:**
+
+- Funciones nuevas: optimización de rutas, GPS continuo, costos, liquidación de transportadores.
+  El modelo les deja el espacio, pero no se construyen aquí.
+- Cambiar el frontend o el contrato de la API.
+- Tocar producción. Todo se ensaya en la base de pruebas. El paso a producción tendrá su propio plan.
+
+## 2. Garantías (no negociables)
+
+| # | Garantía | Cómo se verifica |
+|---|---|---|
+| G1 | Cada fila migrada conserva su id actual | Consulta de cuadre: cada id viejo existe en la tabla nueva |
+| G2 | Mismo contrato de la API: endpoints y forma de respuesta | Foto de respuestas antes y después, comparada con un diff (sección 7.3) |
+| G3 | Las reglas de dominio no cambian | Las 80 pruebas `*.spec.ts` en verde sin modificar las pruebas de dominio |
+| G4 | Los 15 puertos de `route-scheduling/domain/ports` no cambian | Revisión del diff: solo cambian los adaptadores de persistencia |
+| G5 | Los consecutivos siguen desde el último valor actual | Cuadre: `max` de cada consecutivo antes = `lastValue` después |
+| G6 | Los totales de negocio no cambian | Cuadre de kg y dinero (sección 7.1) con diferencia cero |
+| G7 | Se conservan los índices únicos parciales y CHECK existentes | Inventario de los 29 índices/CHECK de las migraciones, recreados sobre las tablas nuevas |
+
+## 3. Lo que ya sabemos del código
+
+- **Hay SQL escrito a mano en 11 archivos** (`$queryRaw` / `Prisma.sql`). Nombran tablas que se van a renombrar, y si una tabla cambia de nombre TypeScript no avisa: falla al ejecutar. Cada renombre debe actualizar estos archivos (tarea F1.6):
+
+  | Archivo | Tablas |
+  |---|---|
+  | `common/sql/search-sql.ts` | (función común de búsqueda) |
+  | `bioger-360/scheduling-integration/adapters/client-directory.adapter.ts` | `clients` |
+  | `bioger-360/scheduling-integration/adapters/client-waste-types.adapter.ts` | `tipo_residuo` |
+  | `parameters/axle-configurations/.../prisma-axle-configuration.repository.ts` | `configuracion_ejes` |
+  | `parameters/infrastructure/persistence/prisma-parameter.repository.ts` | `parameters` |
+  | `parameters/waste-types/.../prisma-waste-type.repository.ts` | `tipo_residuo` |
+  | `route-scheduling/fixed-routes/.../fixed-route-stop-lock.ts` | `fixed_route_stops` (bloqueo de fila) |
+  | `route-scheduling/fixed-routes/.../prisma-fixed-route.repository.ts` | `fixed_route_crew_members`, `drivers`, `vehicles` |
+  | `route-scheduling/fixed-routes/.../prisma-scheduled-service.repository.ts` | `scheduled_services` |
+  | `route-scheduling/scheduled-services/application/delivery-windows.service.ts` | `scheduled_services` |
+  | `route-scheduling/vehicles/.../prisma-vehicle.repository.ts` | `vehicles`, `drivers`, `disposal_sites` |
+- **Archivos guardados con nombre aleatorio** (`randomUUID()`), no con ids de tablas. Mover tablas no rompe rutas de archivos.
+- **Un objeto de base fuera de Prisma:** la función `f_unaccent` (migración `20260929130000_parameter_search_indexes`). No depende de tablas de residuos.
+- **29 índices únicos parciales o CHECK** escritos a mano en las migraciones. Hay que inventariarlos (tarea F1.4).
+- **Uso de tablas desde el código** (archivos que llaman `prisma.<modelo>`, sin pruebas):
+
+  | Modelo | Archivos | | Modelo | Archivos |
+  |---|---|---|---|---|
+  | `wasteRequest` | 20 | | `disposalTripEntry` | 7 |
+  | `scheduledService` | 17 | | `disposalSite` | 7 |
+  | `tipoResiduo` | 16 | | `fixedRoute` | 7 |
+  | `client` | 16 | | `tratamiento` / `tarifaResiduo` | 7 / 7 |
+  | `vehicle` | 14 | | `wasteRequestItem` / `scheduledServiceDischarge` / `disposalTrip` | 5 / 5 / 5 |
+  | `drivers` | 12 | | resto | 1 a 4 |
+
+- **Frontend:** 268 archivos importan `@repo/shared`. Como la API no cambia de forma, no se tocan en esta etapa.
+- **Trabajo en paralelo:** `feat/liquidacion-clientes` tiene la liquidación sin commit (2 migraciones nuevas y el módulo `liquidations`). El dominio de cobros (fase D6) se coordina con esa rama.
+
+## 4. Estrategia
+
+### 4.1 Dos tipos de cambio
+
+| Tipo | Cuándo | Cómo | Ejemplos |
+|---|---|---|---|
+| **Renombrar** | La tabla nueva es la misma tabla con otro nombre, más o menos columnas | `ALTER TABLE ... RENAME` y mover columnas. Las FK y los id se conservan solos | `TipoResiduo → item_type`, `Drivers → driver`, `TransportationCompany → carrier`, `DisposalSite → location`, `FixedRoute → route_template`, `ClientDeliveryWindow → receiving_window`, `WasteRequest → order` |
+| **Reestructurar** | Una tabla se parte en varias o varias se juntan | Crear las tablas nuevas, copiar con `INSERT ... SELECT` conservando los id y borrar las viejas al final | `ScheduledService + DisposalTrip → trip / trip_stop / weighing`, `*WasteType + Discharge + DisposalTripEntry → trip_stop_line`, `TarifaResiduo + TarifaVehiculo + Tariff → tariff` |
+
+Renombrar tiene menos riesgo y es más barato. Se usa siempre que se pueda.
+
+### 4.2 Expandir → cambiar → contraer, por dominio
+
+1. **Expandir:** una migración crea las tablas o columnas nuevas y copia los datos. Lo viejo sigue existiendo.
+2. **Cambiar:** los repositorios y adaptadores pasan a leer y escribir lo nuevo. La API responde igual.
+3. **Contraer:** una migración aparte borra lo viejo, solo cuando el dominio pasó todos los controles.
+
+En la base de pruebas cada dominio se puede ensayar todas las veces que haga falta, restaurando el dump.
+
+### 4.3 Orden de los dominios
+
+```
+D0 Preparación ─► D1 Empresa ─► D2 Maestros ─► D3 Recursos ─► D4 Demanda ─► D5 Ejecución ─► D6 Cobros
+                  (solo agrega)  (renombres)    (renombres)    (renombre +    (reestructura,  (coordinar con
+                                                               extensión)     el más grande)  liquidación)
+```
+
+Cada dominio depende de los anteriores por sus FK. No se empieza uno hasta cerrar el anterior.
+
+## 5. Fases
+
+### D0 · Preparación (sin tocar el schema)
+
+| Tarea | Detalle | Hecho cuando |
+|---|---|---|
+| F0.1 | Worktree `feat/modelo-estandar` y servicio `postgres-estandar` | ✅ Hecho |
+| F0.2 | Restaurar un dump (se usó la **base local de desarrollo** en lugar de QA, `dumps/local-2026-11-24.dump`) | ✅ Restaurado. Se quitaron solo en la base de pruebas las 2 migraciones de liquidación que la rama no tiene (`liquidations`: 7, `liquidation_lines`: 18). `prisma migrate status`: al día, 125 migraciones. `migrate diff` contra el schema: vacío |
+| F0.3 | Revisar qué tan completa es la copia | ✅ Ver sección 5.1 |
+| F0.4 | Escribir las consultas de cuadre y guardar la **foto inicial** | ✅ `scripts/modelo-estandar/baseline.sql` → `out/baseline-before.txt` |
+| F0.5 | Script de foto de la API y **foto inicial** de respuestas | ✅ `scripts/modelo-estandar/api-snapshot.sh` → `out/snapshots/before/`. 46 rutas: 41 responden 200 y 5 responden 404 (hallazgo H1). Dos corridas seguidas dan resultados **idénticos**, así que el diff sirve como control |
+| F0.6 | Correr `pnpm test` en la rama | ✅ 80 suites, 993 pruebas en verde |
+| F0.7 | Levantar la API de la rama contra la base de pruebas (puerto 3001, Redis `/1`) | ✅ Arranca sin errores. `/api/health` responde 200 y las rutas protegidas responden 401 sin sesión. Usuario de prueba `qa.estandar@local.test` (admin de BIOGER), creado **solo en la base de pruebas** |
+
+**Hallazgos de la preparación**
+
+| # | Hallazgo | Qué hacer |
+|---|---|---|
+| H1 | `GET weighing/trips/:id/detail` responde 404 "Vehículo no encontrado." cuando el vehículo del viaje fue borrado lógicamente (tiquetes 11 a 15). El historial de báscula se pierde al borrar un vehículo | Es un error que ya existe. **No se corrige dentro de la migración**, para no mover la foto de la API (G2). Se arregla aparte, antes o después |
+| H2 | Gran parte de los datos está borrada lógicamente: solo 11 de 110 solicitudes siguen vivas | La migración copia también lo borrado (con su `deletedAt`). El cuadre cuenta las dos cosas |
+| H3 | `GET route-schedule/week` sin `start` responde 500 en vez de 400 | Error que ya existe; se anota y se arregla aparte |
+| H4 | `GET fixed-routes` responde vacío aunque existe 1 ruta activa sin borrar | Revisar el filtro por defecto antes de D5; quedó en la foto tal como está |
+| H5 | Un cliente (GARCIA GUARDO) tiene una tarifa `ACTIVA` que apunta a un residuo **borrado**. La programación igual deja crear servicios con ese residuo, y la recolección del conductor lo rechaza ("no son válidos para tu organización") | Error de datos y de validación que ya existe. La migración copia la tarifa tal cual. Se reporta para limpiar los datos y alinear la validación de la programación con la de la recolección |
+| H6 | `GET route-schedule/week` arma los objetos con las claves en distinto orden entre una llamada y otra | Inofensivo. La foto de la API ordena las claves antes de comparar |
+| H7 | `PATCH fixed-routes/:id` **sin** el campo `crew` borra toda la tripulación de la ruta: `crew` tiene `.default([])` en el schema y el valor por defecto sobrevive al `.partial()`. Reproducido en la base de pruebas | Hoy la web siempre manda `crew`, así que no afecta a los usuarios. Es un error latente para otros clientes de la API. Se arregla aparte (por ejemplo, `updateFixedRouteSchema` sin el valor por defecto) |
+
+### 5.1 Qué trae la copia (foto inicial, 2026-11-24)
+
+| Dato | Valor |
+|---|---|
+| Organizaciones | 1 |
+| Clientes / tipos de residuo / celdas | 1976 / 752 / 32 |
+| Vehículos / conductores | 100 (20 de flota de cliente) / 70 (1 de cliente) |
+| Solicitudes | 110: PROGRAMADA 66, BLOQUEADA 10, RECHAZADA 10, CERRADA 8, PENDIENTE_COTIZACION 8, COTIZADA 6, EN_EJECUCION 2 |
+| Servicios | 47 (AD_HOC 41, FIXED_ROUTE 6): CANCELADO 20, EJECUTADO 18, PROGRAMADO 9. 19 de entrega del cliente, 6 dentro de ventana |
+| Viajes a báscula / entradas | 17 (todos FINALIZADO) / 18. 2 vehículos con más de un viaje el mismo día |
+| Kg netos | 147.468 (igual a la suma de lo repartido por cliente) |
+| Propuestas | 7 aprobadas (5 de solicitud, 1 adicional, 1 recurrente que creó ruta). 2 ajustadas en la revisión |
+| Ventanas de entrega | 2 (1 completada, 1 vencida) |
+| Rutas fijas | 1, con 1 parada |
+| Tarifas | 22 por residuo, 21 por vehículo, 21 versiones de cliente |
+
+**Casos agregados (2026-11-24)**, con los scripts de `scripts/modelo-estandar/casos/`:
+
+| Script | Cómo | Qué deja |
+|---|---|---|
+| `01-flota-rutas.mjs` | API, flujos reales | Transportadora con teléfono y correo, zona con subzona, tripulante de conductor, hoja de vida del vehículo (capacidad en texto: "4.500 kg"), ruta fija con 2 paradas, 4 residuos, tripulación, zona y celda, exclusión de una parada |
+| `02-conductor-bascula.mjs` | API, flujos reales (admin + portal del conductor) | Acceso al portal de 2 conductores por el flujo oficial, 5 servicios puntuales del día, salidas de vehículo con checklist, inicio de ruta fija (`RouteDeparture`), servicios en `CONFIRMADO`, `EN_RUTA`, `PENDIENTE_INGRESO` y `EJECUTADO`, recolección con foto y manifiesto, entrada a báscula, descarga confirmada por el conductor (viaje `FINALIZADO` porque el vehículo no exige salida), viaje en `PENDIENTE_INGRESO` |
+| `03-en-planta.mjs` | API, flujos reales | Viaje `EN_PLANTA` (vehículo BGR360, que exige pesaje de salida), con kg declarado en la entrada y descarga del conductor |
+| `04-sinteticos.sql` | SQL, clonando filas reales (marca `SIN-*` / `[sintético]`) | Solicitudes `PENDIENTE`, `RECHAZADA_CLIENTE` y `PENDIENTE_CREACION_SIESA`. Propuestas pendiente, rechazada y cancelada, y pendientes que reemplazan un servicio, una ruta y una ventana. Servicio fuera de ventana. Una entrada con kg declarado `CLIENTE` |
+
+Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin) y los conductores "Conductor Prueba A/B" (`conductor.a@` / `conductor.b@local.test`) y Carlos Andrés Rojas (`carlos.rojas@example.com`), todos con clave fijada por el administrador.
+
+**Punto de partida de cada ensayo:** `dumps/estandar-con-casos-2026-11-24.dump`. La foto de datos (`out/baseline-before.txt`, 88 filas) y la foto de la API (`out/snapshots/before/`, 74 rutas: 69 responden 200 y 5 responden 404 por H1) se tomaron sobre ese dump. Dos y tres corridas seguidas salen idénticas.
+
+**Lo que sigue sin cubrir:**
+
+- Ventanas de entrega en `ACTIVA` y `CANCELADA` (solo hay `COMPLETADA` y `VENCIDA`).
+- Llegada de cliente a báscula sin servicio previo (`POST weighing/client-arrivals`).
+- Propuestas creadas desde el portal del cliente. Las que hay se clonaron por SQL; la forma de los datos es la misma.
+- Un viaje con pesaje de salida completo hecho hoy (los 17 viejos sí lo tienen).
+
+**Ojo:** algunas respuestas pueden depender de la fecha actual (por ejemplo, servicios atrasados). Las fotos antes y después se comparan **el mismo día**. Si no, hay que volver a tomar la foto inicial desde el dump.
+
+### D1 · Empresa y módulos (solo agrega)
+
+| Tarea | Detalle |
+|---|---|
+| F1.1 | Crear `organization_module`. Darle a Bioger `TMS_CORE`, `WEIGHING`, `WASTE`, `CUSTOMER_PORTAL`, `BILLING` |
+| F1.2 | Crear `organization_integration`. Mover el estado de Siesa desde `SystemSettings` a la organización de Bioger |
+| F1.3 | Crear `sequence_counter`. Copiar el último valor de `FolioCounter`, `ScheduledServiceCounter`, `DisposalTripTicketCounter`, `DeliveryProposalCounter` y `ScheduledServiceDischargeCounter` |
+| F1.4 | Inventariar los 29 índices parciales y CHECK: tabla, columnas y en qué tabla nueva quedarán |
+| F1.5 | Guard en la API y filtro de menú por módulo (sin cambiar lo que Bioger ve) |
+| F1.6 | Prueba que falle si un SQL a mano nombra una tabla que no existe: correr cada consulta de los 11 archivos contra la base de pruebas |
+
+**Riesgo:** bajo, porque solo agrega. **Salida:** Bioger ve exactamente lo mismo, y una organización nueva sin módulo `WASTE` no ve pantallas de residuos.
+
+### D2 · Maestros
+
+| Tarea | Detalle |
+|---|---|
+| F2.1 | `TipoResiduo → item_type`. Columnas RESPEL a `item_type_waste_profile` |
+| F2.2 | `DisposalSite → location` (kind `FACILITY`). Copiar las sedes del cliente y las direcciones de recolección como `CLIENT_SITE` |
+| F2.3 | `Generador → party` (role `GENERATOR`), `ClienteGenerador` como relación |
+| F2.4 | `Client`: columnas de residuos a `client_waste_profile`. `tolerance` queda en el núcleo como `tolerancePct` |
+| F2.5 | Residuos permitidos por cliente: hoy salen de `ClienteTarifaResiduo` en estado `ACTIVA` (adaptador `client-waste-types`). No hay tabla propia; en el núcleo saldrán de `client_tariff` |
+| F2.6 | Adaptadores: `client-waste-types`, `waste-treatment-catalog`, `client-directory` y `client-final-destination` sobre las tablas nuevas |
+
+**Riesgo:** medio, porque `tipoResiduo` se usa en 16 archivos y `client` en 16.
+
+### D3 · Recursos
+
+| Tarea | Detalle |
+|---|---|
+| F3.1 | `Drivers → driver`, `TransportationCompany → carrier` (+ `isOwnFleet`), `VehicleAssigned → vehicle_assignment` |
+| F3.2 | `Vehicle.documents` (Json) → filas en `resource_document`, con un CHECK que exige exactamente un dueño |
+| F3.3 | `Vehicle.capacityKg` / `capacityM3`: pasar `VehicleTechnicalSheet.capacity` (texto) a número cuando se pueda; reportar los que no |
+| F3.4 | `Scale.locationId` |
+| F3.5 | El semáforo de documentos lee `resource_document` |
+
+**Riesgo:** medio. `Vehicle.documents` es Json, así que hay que revisar todas las formas que tiene en QA.
+
+### D4 · Demanda
+
+| Tarea | Detalle |
+|---|---|
+| F4.1 | `WasteRequest → order`. Campos de residuos a `order_waste`. Avance (`requestedKg`, `deliveredKg → fulfilledKg`, avisos) en el núcleo |
+| F4.2 | `WasteRequestItem → order_line` (+ `order_line_waste` con tratamiento y celda) |
+| F4.3 | `WasteRequestDocument → order_document`, `WasteRequestGenerador → order_waste_generator` |
+| F4.4 | `order_status_history`: crear con el último cambio conocido de cada solicitud |
+| F4.5 | Los estados de `WasteRequestStatus` se conservan tal cual en esta etapa (ver decisión abierta P3) |
+
+**Riesgo:** alto, porque `wasteRequest` se usa en 20 archivos y es el corazón del portal y de la cotización.
+
+### D5 · Planeación y ejecución (el más grande)
+
+| Tarea | Detalle |
+|---|---|
+| F5.1 | `FixedRoute / FixedRouteStop / FixedRouteStopWasteType / RouteExclusion → route_template / _stop / _stop_line / route_exception` (renombres) |
+| F5.2 | Crear `trip`: uno por vehículo + fecha que aparezca en `ScheduledService`, `DisposalTrip`, `RouteDeparture` o `VehicleDeparture`. `source = CLIENT_ARRIVAL` para las llegadas de cliente |
+| F5.3 | `ScheduledService → trip_stop` (PICKUP o DELIVERY) **con el mismo id** |
+| F5.4 | `DisposalTrip → trip_stop` (UNLOAD) + `weighing` **con `weighing.id` = `DisposalTrip.id`** |
+| F5.5 | `ScheduledServiceWasteType` + `ScheduledServiceDischarge` + `DisposalTripEntry → trip_stop_line`, con una línea por parada + ítem (clave actual `servicio:residuo`). Id = `DisposalTripEntry.id` si existe; si no, el de `ScheduledServiceWasteType`. Generador, tratamiento, celda y manifiesto van a `trip_stop_line_waste` |
+| F5.6 | `ScheduledServiceResultPhoto` + `manifestNumber → stop_evidence` |
+| F5.7 | Tripulaciones → `trip_crew_member`. `RouteDeparture` + `VehicleDeparture → vehicle_departure` |
+| F5.8 | `ClientDeliveryWindow(+Waste) → receiving_window(+_line)` |
+| F5.9 | `WasteRequestDeliveryProposal(+Trip, +TripWaste) → schedule_proposal(+_item, +_item_line)` |
+| F5.10 | Adaptadores de `disposal-trips`, `driver-portal`, `scheduled-services`, `fixed-routes`, `delivery-proposals`, `client-portal` |
+
+**Riesgo:** muy alto. Toca la báscula, el portal del conductor y el portal del cliente.
+**Control extra:** abrir 5 QR de tiquetes viejos y 5 fotos viejas desde el portal del cliente.
+
+### D6 · Cobros (coordinar con liquidación)
+
+| Tarea | Detalle |
+|---|---|
+| F6.0 | **Antes de empezar:** mezclar `feat/liquidacion-clientes` en `main` y traerla a esta rama |
+| F6.1 | `TarifaResiduo + TarifaVehiculo + Tariff → tariff` (con `basis`) + `tariff_waste_dimension` |
+| F6.2 | `ClienteTarifa* + ClientTariff → client_tariff / client_tariff_version` |
+| F6.3 | `Liquidation → settlement` (kind `CUSTOMER`), `LiquidationLine → charge` |
+| F6.4 | `cost` vacía (queda lista, sin uso todavía) |
+
+**Riesgo:** alto. Lo cubren las pruebas de `liquidation-calculation` y el cuadre de totales.
+
+## 6. Cada dominio se cierra así
+
+1. Restaurar el dump de QA limpio.
+2. Aplicar todas las migraciones hasta el dominio actual.
+3. Correr el cuadre (7.1): **diferencia cero**.
+4. `pnpm test`: **todo en verde**.
+5. Foto de la API (7.3): **sin diferencias**, salvo las que estén aprobadas y anotadas.
+6. Recorrido manual de los flujos que toca el dominio (7.4).
+7. Commit del dominio. El siguiente dominio no se empieza hasta cerrar este.
+
+## 7. Controles
+
+### 7.1 Cuadre de datos (`scripts/modelo-estandar/reconcile.sql`)
+
+| Control | Antes | Después |
+|---|---|---|
+| Conteo por tabla y estado | `WasteRequest` por `status`, `ScheduledService` por `status`, `DisposalTrip` por `status`… | Lo mismo sobre `order`, `trip_stop`, `weighing`… |
+| Id conservados | Lista de ids viejos | Todos existen en la tabla nueva (0 faltantes) |
+| Kg netos por cliente y mes | `sum(DisposalTripEntry.allocatedNetWeight)` | `sum(trip_stop_line.allocatedWeightKg)` |
+| Kg pedidos y entregados por solicitud | `WasteRequest.requestedKg / deliveredKg` | `order.requestedKg / fulfilledKg` |
+| Total por liquidación | `sum(LiquidationLine.amount)` | `sum(charge.amount)` |
+| Consecutivos | `max` de folio, servicio, tiquete, propuesta | `sequence_counter.lastValue` |
+| Huérfanos | — | 0 FK rotas en tablas nuevas |
+
+### 7.2 Pruebas
+
+- **Dominio (80 specs):** no se modifican. Si una falla, el error está en la migración, no en la prueba.
+- **Repositorios:** pruebas nuevas de integración contra `postgres-estandar` para cada repositorio reescrito.
+
+### 7.3 Foto de la API (`scripts/modelo-estandar/api-snapshot.ts`)
+
+Se llaman los GET clave con los mismos datos, antes y después, y se comparan los JSON. Por ejemplo:
+`waste-requests`, `waste-requests/:id`, `route-schedule/week`, `weighing/trips`, `weighing/trips/:id/detail`,
+`driver-portal/services/today`, `liquidations/:id`, `client-portal/weighings/:tripId`, `client-portal/services/:id`, `delivery-proposals`.
+
+### 7.4 Recorrido manual
+
+Los 10 flujos: solicitud, avance, programación, ventanas, propuestas, conductor, báscula, liquidación, tarifas, portal y Siesa. Más los QR de tiquetes viejos y las fotos viejas.
+
+## 8. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| A la copia de QA le faltan casos reales | F0.3 lo detecta; los casos que falten se crean a mano antes de la foto inicial |
+| Choque con `feat/liquidacion-clientes` | D1 a D5 no tocan liquidación; F6.0 mezcla antes de D6 |
+| Formas raras en columnas Json (`Vehicle.documents`, `contractVehicles`, `checklist`) | Inventario de formas en F0.3; lo que no se pueda migrar se reporta, no se descarta en silencio |
+| Se pierden índices parciales o CHECK | F1.4 los inventaría; G7 lo controla |
+| Nombres de acciones en `AuditLog` (`disposalTrip.*`) | Los registros viejos no se tocan; las acciones nuevas mantienen el mismo nombre en esta etapa |
+| `prisma migrate` genera DROP + CREATE en lugar de RENAME | Las migraciones de renombre se escriben o revisan a mano (`--create-only`) |
+| Tipos generados del frontend (`routeTree.gen.ts`, `@repo/shared`) | No cambian, porque la API no cambia |
+
+## 9. Volver atrás
+
+- **Base de pruebas:** restaurar el dump (`pg_restore --clean`).
+- **Rama:** cada dominio es un commit aparte; se revierte el commit.
+- **Producción:** fuera de este plan. Se hace solo cuando D1 a D6 estén cerrados en pruebas, con respaldo completo y ventana acordada.
+
+## 10. Decisiones abiertas
+
+| # | Pregunta | Por qué importa |
+|---|---|---|
+| P1 | ¿La copia de QA tiene datos sensibles que haya que enmascarar? | Define si F0.2 necesita un paso de anonimizado |
+| P2 | ¿Cuándo se mezcla `feat/liquidacion-clientes` en `main`? | Bloquea el inicio de D6 |
+| P3 | ¿Los estados de `WasteRequest` pasan ya a los estados genéricos de `Order`, o en una etapa posterior? | Cambiarlos ahora toca el portal y la API (rompe G2) |
+| P4 | ¿Las columnas pasan a snake_case en esta etapa, o solo los nombres de tablas? | Cambiar columnas multiplica el tamaño de las migraciones de renombre |

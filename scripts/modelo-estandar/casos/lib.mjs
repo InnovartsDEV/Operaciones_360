@@ -1,0 +1,89 @@
+// Utilidades para crear casos de prueba contra la API de la rama (base postgres-estandar).
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const ROOT = join(here, '..', '..', '..');
+export const API = process.env.API_URL ?? 'http://localhost:3001/api';
+const STATE = join(here, '..', 'out', 'casos-state.json');
+
+/** Ids creados por los casos, para que cada grupo pueda usar los del anterior. */
+export const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
+export function save(key, value) {
+  state[key] = value;
+  writeFileSync(STATE, JSON.stringify(state, null, 2));
+  return value;
+}
+
+/** Sesión: cookie de better-auth por usuario. */
+export async function login(email, password, organizationId) {
+  const res = await fetch(`${API}/auth/sign-in/email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost:5173' },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error(`login ${email}: ${res.status} ${await res.text()}`);
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const session = { cookie };
+  if (organizationId) {
+    const r = await call(session, 'POST', 'auth/organization/set-active', { organizationId });
+    if (!r.ok) throw new Error(`set-active: ${r.status} ${JSON.stringify(r.body)}`);
+  }
+  return session;
+}
+
+export async function call(session, method, path, body) {
+  const res = await fetch(`${API}/${path}`, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost:5173',
+      ...(session?.cookie ? { cookie: session.cookie } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  // better-auth renueva cookies (p. ej. al activar la organización): se guardan en la sesión.
+  if (session) {
+    const jar = new Map(session.cookie ? session.cookie.split('; ').map((c) => c.split(/=(.*)/s).slice(0, 2)) : []);
+    for (const c of res.headers.getSetCookie()) {
+      const [k, v] = c.split(';')[0].split(/=(.*)/s);
+      jar.set(k, v);
+    }
+    session.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+  }
+  const text = await res.text();
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { parsed = text; }
+  return { ok: res.ok, status: res.status, body: parsed, data: parsed?.data ?? parsed };
+}
+
+/** Llama y registra el resultado. Lanza si falla, salvo que se pida tolerar. */
+export async function step(name, session, method, path, body, { allowFail = false } = {}) {
+  const r = await call(session, method, path, body);
+  const msg = r.ok ? 'ok' : JSON.stringify(r.body?.message ?? r.body).slice(0, 300);
+  console.log(`${r.ok ? '✔' : '✘'} ${r.status} ${name} — ${msg}`);
+  if (!r.ok && !allowFail) throw new Error(`Falló: ${name}`);
+  return r;
+}
+
+/** Consulta de una fila a la base de pruebas. */
+export function sql(query) {
+  const out = execFileSync(
+    'docker',
+    ['compose', 'exec', '-T', 'postgres-estandar', 'psql', '-U', 'estandar', '-d', 'estandar', '-tA', '-F', '|', '-c', query],
+    { cwd: ROOT, encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' } },
+  );
+  return out.trim().split('\n').filter(Boolean).map((l) => l.split('|'));
+}
+
+export const ORG = '01a17f12-f80d-7a94-9db6-7aa0f21f1ce5';
+export const ADMIN = { email: 'qa.estandar@local.test', password: 'Estandar#2026x' };
+
+/** Fecha AAAA-MM-DD a n días de hoy (UTC). */
+export function day(n = 0) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

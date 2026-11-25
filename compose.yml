@@ -24,6 +24,31 @@ services:
       timeout: 5s
       retries: 10
 
+  # Isolated database for the standard data model migration (feat/modelo-estandar).
+  # Holds a restored QA dump so the migration can be rehearsed and reconciled
+  # without touching the dev database above. Opt-in only:
+  #   docker compose --profile estandar up -d postgres-estandar
+  # Host connection: postgresql://estandar:estandar@localhost:5433/estandar
+  postgres-estandar:
+    image: postgres:18-alpine
+    profiles: ['estandar']
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: estandar
+      POSTGRES_PASSWORD: estandar
+      POSTGRES_DB: estandar
+      TZ: UTC
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres_estandar_data:/var/lib/postgresql
+      - ./scripts/modelo-estandar/dumps:/dumps:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U estandar']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   # Backs the mail queue (BullMQ) — see apps/api/src/modules/mail.
   redis:
     image: redis:7-alpine
@@ -102,3 +127,4 @@ services:
 
 volumes:
   postgres_data:
+  postgres_estandar_data:
