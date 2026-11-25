@@ -451,7 +451,7 @@ async function main() {
     [
       'Pasos para la prueba:',
       '  1. Como administrador: /scales → pestaña Básculas → "Conexión del agente": URL ws://localhost:<puerto> y mensaje de lectura.',
-      '  2. En el PC de la báscula (con el agente de Realtech abierto): /scales → pestaña Pesaje → abre uno de los vehículos de la tabla.',
+      '  2. En el PC de la báscula (con el agente abierto): /scales → pestaña Pesaje → abre uno de los vehículos de la tabla.',
       `  3. Elige la báscula ${scale.code} y pulsa "Leer báscula".`,
       '  4. Al terminar, limpia los datos con --limpiar.',
     ].join('\n'),

@@ -65,7 +65,7 @@ export function ScalesPage() {
     const agentSettingsButton = canConfigureAgent && (
         <Button variant="outline" disabled={!isOnline} onClick={() => setShowAgentSettings(true)}>
             <PlugZap />
-            Conexión del agente
+            Conexión de báscula
         </Button>
     );
     const ticketHeaderButton = canConfigureAgent && (

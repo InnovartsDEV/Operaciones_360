@@ -13,6 +13,7 @@ import { translateApiMessage } from './i18n-errors';
 import { queryClient } from './query-client';
 import { STALE } from './query-config';
 import { readScaleFromAgent } from './scale-agent';
+import { readScaleFromSerial } from './scale-serial';
 
 export type WeighingTripFilters = {
     status: DisposalTripStatus | null;
@@ -64,7 +65,10 @@ export async function readScaleWeight(scaleCode: string) {
     const settings = await queryClient
         .fetchQuery({ ...weighingSettingsQueryOptions(), staleTime: 0 })
         .catch(() => queryClient.getQueryData<OrganizationWeighingSettings>(weighingSettingsQueryKey));
-    console.log('[Báscula]', 'Configuración del agente cargada:', settings ? 'sí' : 'no');
+    console.log('[Báscula]', 'Configuración cargada:', settings ? settings.scaleReader : 'no');
+    if (settings?.scaleReader === 'serial') {
+        return readScaleFromSerial(scaleCode, settings.scaleSerial);
+    }
     return readScaleFromAgent(scaleCode, settings?.scaleAgent ?? { url: null, request: null, aesKey: null, aesIv: null });
 }
 

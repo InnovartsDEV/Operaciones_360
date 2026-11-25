@@ -53,7 +53,7 @@ const ACTION_LABEL: Record<string, { label: string; variant: AuditBadgeVariant }
     exitRegistered: { label: 'Salida de báscula', variant: 'secondary' },
     weighingEnabled: { label: 'Pesaje activado', variant: 'default' },
     weighingDisabled: { label: 'Pesaje desactivado', variant: 'destructive' },
-    scaleAgentUpdated: { label: 'Conexión del agente de báscula', variant: 'secondary' },
+    scaleAgentUpdated: { label: 'Conexión de báscula', variant: 'secondary' },
     ticketHeaderUpdated: { label: 'Encabezado del tiquete', variant: 'secondary' },
     allocationAdjusted: { label: 'Ajuste de reparto', variant: 'secondary' },
     unloadConfirmed: { label: 'Descarga confirmada', variant: 'secondary' },
