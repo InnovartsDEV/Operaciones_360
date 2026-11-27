@@ -1,0 +1,72 @@
+# Traspaso · estandarización del modelo de datos
+
+Punto de partida para seguir el trabajo en una sesión nueva. Actualizado: 2026-11-27.
+
+## Qué es esto
+
+Operations360 hoy está pensado para la operación de residuos de Bioger. Va a entrar otra empresa que **no** maneja residuos.
+Antes de construir funciones de TMS se está **estandarizando la base de datos**: un núcleo genérico de transporte y una extensión de residuos que solo usa la empresa que la necesita.
+Bioger 360 no se puede romper.
+
+| Documento | Para qué |
+|---|---|
+| [plan.md](plan.md) | Plan por dominios (D0 a D6), garantías, controles, riesgos, hallazgos y decisiones abiertas |
+| [convenciones-bd.md](convenciones-bd.md) | Estándar de base de datos, medido contra el estado actual |
+| Modelo ER (v4) | https://claude.ai/artifact/XwtBQc27JYtMKz7FtFwJqd |
+
+## Dónde se trabaja
+
+- **Este clon** (`operations360/Operations360-estandar`): repositorio propio con su `.git`, rama `feat/modelo-estandar` y **sin remoto**. El dueño lo subirá después a un repo privado suyo. **Nunca se sube a `InnovartsDEV/Operations-360`.**
+- El repo de la empresa (`operations360/AuthModule`) está en `main`. La liquidación en curso quedó en commit local `4cbe062`, en la rama `feat/liquidacion-clientes`. No se toca desde aquí.
+- Commits: solo cuando el dueño lo pide. Push: nunca, salvo que lo pida.
+
+## Entorno de pruebas
+
+| Pieza | Cómo |
+|---|---|
+| Base de pruebas | `docker compose --profile estandar up -d postgres-estandar` · puerto 5433 · usuario, clave y base `estandar` |
+| Volver al punto de partida | `powershell -File scripts/modelo-estandar/reset.ps1`: borra el schema, restaura `dumps/estandar-con-casos-2026-11-24.dump` y aplica las migraciones de la rama |
+| API de la rama | Desde `apps/api`: `DATABASE_URL=postgresql://estandar:estandar@localhost:5433/estandar?schema=public`, `REDIS_URL=redis://localhost:6379/1`, `PORT=3001`, `pnpm exec nest start`. Redis es el contenedor `authmodule-redis-1` |
+| Usuario de prueba | `qa.estandar@local.test` / `Estandar#2026x` (admin de BIOGER y superadmin), **solo en la base de pruebas** |
+| Conductores de prueba | `conductor.a@local.test`, `conductor.b@local.test`, `carlos.rojas@example.com`, clave `Conductor#2026x` |
+| Casos de prueba | `scripts/modelo-estandar/casos/` (01 a 04 crean datos; 05 comprueba que Siesa sea opcional) |
+| Controles | `baseline.sql` (foto de datos), `api-snapshot.sh` (foto de la API, que depende de la fecha: se compara el mismo día) |
+| Pruebas | `pnpm --filter api test`: 80 suites, 1006 pruebas en verde al 2026-11-27 |
+
+Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Por eso fallan la herramienta Bash, las preguntas con diálogo y a veces Grep. Se trabaja con PowerShell.
+
+## Hecho
+
+| Commit | Qué |
+|---|---|
+| `dfc9e79` | Entorno de pruebas, plan, scripts de casos y controles |
+| `78573ee` | D1: `organization_modules` y `sequence_counter` (consecutivos genéricos, ya usados por el código) |
+| `b5c6871` | D1: Siesa **opcional por organización** (`organization_integration`). `service_number` único por organización |
+| `9a24cd2` | Estándar de base de datos (`convenciones-bd.md`) |
+
+## Decisiones tomadas
+
+- Núcleo genérico más extensión de residuos 1:1, módulos activables por empresa.
+- `Trip` = jornada de un vehículo en una fecha, con varias paradas de descarga, cada una con su pesaje.
+- Documentos de vehículo, conductor y transportadora: 3 llaves foráneas opcionales con un CHECK que exige exactamente una.
+- Propuestas de entrega → `ScheduleProposal` genérica. Ventanas de entrega → `ReceivingWindow`.
+- `Party` separado de `Client`.
+- Modelos en inglés y en singular; columnas en snake_case.
+- Se conservan los ids, la API no cambia y las pruebas de dominio no se modifican.
+- Siesa es una integración opcional para todas las empresas. Las credenciales siguen en variables de entorno.
+
+## Siguiente paso
+
+1. **Que el dueño responda E1 a E4** (`convenciones-bd.md` §10): plural o singular, idioma de los enums, `timestamptz`, y pasar `organization_id` a UUID con llave foránea.
+2. Terminar D1:
+   - F1.4: inventario de índices.
+   - F1.5: filtro de menú y API por módulo.
+   - F1.6: prueba del SQL escrito a mano.
+   - D1.7: `organization_id` a UUID con llave foránea, si E4 se aprueba.
+3. D2, maestros. Incluye corregir H8: `clients.document` es único en toda la base.
+
+## Pendiente de responder por el dueño
+
+- E1 a E4: ver `convenciones-bd.md`.
+- P1 a P6: ver `plan.md` §10. Datos sensibles; cuándo se mezcla la liquidación; estados de las solicitudes; columnas en snake_case; credenciales de Siesa por empresa; qué pasa con los clientes al activar Siesa.
+- ¿A qué se dedica la empresa nueva? Cambia los estados del servicio y el modelo de cobro.
