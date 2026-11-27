@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
+import { nextSequence } from '../src/common/sequence/next-sequence';
 import {
   clientContactEmail,
   DISPOSAL_TRIP_ORIGIN_PARAMETER_TYPE_CODE,
@@ -104,12 +105,7 @@ async function parameterOfType(
 async function nextDischargeConsecutive(
   organizationId: string,
 ): Promise<number> {
-  const counter = await prisma.scheduledServiceDischargeCounter.upsert({
-    where: { organizationId },
-    update: { lastNumber: { increment: 1 } },
-    create: { organizationId, lastNumber: 1 },
-  });
-  return counter.lastNumber;
+  return nextSequence(prisma, organizationId, 'DISCHARGE');
 }
 
 type Discharge = { wasteTypeId: string; quantity: number; unitId: string };

@@ -6,6 +6,7 @@ import type {
   ScheduledServiceResultPhoto as PrismaScheduledServiceResultPhoto,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { nextSequence } from '../../../../../common/sequence/next-sequence';
 import { ScheduledServiceResult } from '../../domain/entities/scheduled-service-result.entity';
 import {
   RecordScheduledServiceResultInput,
@@ -110,13 +111,13 @@ export async function upsertResultInTx(
     ).length;
     let nextConsecutive = 0;
     if (newCount > 0) {
-      const counter = await tx.scheduledServiceDischargeCounter.upsert({
-        where: { organizationId: input.organizationId },
-        create: { organizationId: input.organizationId, lastNumber: newCount },
-        update: { lastNumber: { increment: newCount } },
-        select: { lastNumber: true },
-      });
-      nextConsecutive = counter.lastNumber - newCount + 1;
+      const lastReserved = await nextSequence(
+        tx,
+        input.organizationId,
+        'DISCHARGE',
+        newCount,
+      );
+      nextConsecutive = lastReserved - newCount + 1;
     }
     await tx.scheduledServiceDischarge.createMany({
       data: input.discharges.map((discharge) => ({

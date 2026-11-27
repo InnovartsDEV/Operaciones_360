@@ -159,14 +159,18 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 
 | Tarea | Detalle |
 |---|---|
-| F1.1 | Crear `organization_module`. Darle a Bioger `TMS_CORE`, `WEIGHING`, `WASTE`, `CUSTOMER_PORTAL`, `BILLING` |
-| F1.2 | Crear `organization_integration`. Mover el estado de Siesa desde `SystemSettings` a la organización de Bioger |
-| F1.3 | Crear `sequence_counter`. Copiar el último valor de `FolioCounter`, `ScheduledServiceCounter`, `DisposalTripTicketCounter`, `DeliveryProposalCounter` y `ScheduledServiceDischargeCounter` |
+| F1.1 | ✅ Crear `organization_module`. Las organizaciones que ya existen quedan con `TMS_CORE`, `WEIGHING`, `WASTE`, `CUSTOMER_PORTAL` y `BILLING` (migración `20261127175211_estandar_d1_modulos_y_consecutivos`). Todavía nada lo lee: el filtro es F1.5 |
+| F1.2 | ⏸ Crear `organization_integration`. **Bloqueado por una decisión:** hoy Siesa es de una sola empresa (un conector con credenciales globales sincroniza clientes sin organización). Hay que decidir a qué organización pertenece y si las credenciales pasan a la base o siguen en variables de entorno |
+| F1.3 | ✅ Crear `sequence_counter` y copiar el último valor de los 5 contadores (107, 52, 19, 7, 16 en la copia). El código ya usa la tabla nueva por medio de `common/sequence/next-sequence.ts`, en los 5 lugares y en los 2 scripts de datos de prueba. Los contadores viejos se conservan sin uso hasta la contracción. Verificado en la API real: un servicio nuevo salió `SRV-000053` y el contador viejo no se movió |
 | F1.4 | Inventariar los 29 índices parciales y CHECK: tabla, columnas y en qué tabla nueva quedarán |
 | F1.5 | Guard en la API y filtro de menú por módulo (sin cambiar lo que Bioger ve) |
 | F1.6 | Prueba que falle si un SQL a mano nombra una tabla que no existe: correr cada consulta de los 11 archivos contra la base de pruebas |
 
 **Riesgo:** bajo, porque solo agrega. **Salida:** Bioger ve exactamente lo mismo, y una organización nueva sin módulo `WASTE` no ve pantallas de residuos.
+
+**Controles de F1.1 y F1.3 (2026-11-27):** `tsc` sin errores. 80 suites y 993 pruebas en verde. Solo cambiaron 2 pruebas de repositorio, que revisaban el nombre de la tabla del contador; las de dominio no se tocaron. No se repitió la foto de la API, porque estos cambios no alteran ninguna lectura. Se toma completa al cerrar D1.
+
+**Ensayos:** `scripts/modelo-estandar/reset.ps1` borra el schema, restaura el dump con casos y aplica las migraciones de la rama.
 
 ### D2 · Maestros
 

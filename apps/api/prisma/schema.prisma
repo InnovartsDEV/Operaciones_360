@@ -156,7 +156,62 @@ model Organization {
   members     Member[]
   invitations Invitation[]
 
+  modules          OrganizationModule[]
+  sequenceCounters SequenceCounter[]
+
   @@map("organization")
+}
+
+/// Módulos funcionales que una organización tiene activos (modelo estándar, dominio 1).
+/// Bioger tiene todos; una empresa nueva activa solo los que usa.
+enum OrganizationModuleCode {
+  TMS_CORE
+  WEIGHING
+  WASTE
+  CUSTOMER_PORTAL
+  BILLING
+  CARRIER_SETTLEMENT
+}
+
+model OrganizationModule {
+  id             String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String                 @map("organization_id") @db.Uuid
+  module         OrganizationModuleCode
+  enabled        Boolean                @default(true)
+  config         Json                   @default("{}")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, module])
+  @@map("organization_module")
+}
+
+/// Consecutivos por organización (folios, números de servicio, tiquetes…).
+/// Reemplaza a FolioCounter, ScheduledServiceCounter, DisposalTripTicketCounter,
+/// DeliveryProposalCounter y ScheduledServiceDischargeCounter.
+enum SequenceScope {
+  ORDER_FOLIO
+  SERVICE_NUMBER
+  WEIGHING_TICKET
+  PROPOSAL_FOLIO
+  DISCHARGE
+}
+
+model SequenceCounter {
+  id             String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  scope          SequenceScope
+  /// Subdivisión opcional del consecutivo (vacío = uno solo por organización).
+  scopeKey       String        @default("") @map("scope_key")
+  lastValue      Int           @default(0) @map("last_value")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, scope, scopeKey])
+  @@map("sequence_counter")
 }
 
 model Member {

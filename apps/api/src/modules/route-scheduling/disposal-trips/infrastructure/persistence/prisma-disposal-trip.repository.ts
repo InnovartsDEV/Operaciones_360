@@ -14,6 +14,7 @@ import {
   normalizePlate,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { nextSequence } from '../../../../../common/sequence/next-sequence';
 import { allocateNetWeight } from '../../domain/net-weight-allocation';
 import type {
   DisposalTrip,
@@ -162,13 +163,7 @@ async function nextTicketNumber(
   tx: Prisma.TransactionClient,
   organizationId: string,
 ): Promise<number> {
-  const counter = await tx.disposalTripTicketCounter.upsert({
-    where: { organizationId },
-    create: { organizationId, lastNumber: 1 },
-    update: { lastNumber: { increment: 1 } },
-    select: { lastNumber: true },
-  });
-  return counter.lastNumber;
+  return nextSequence(tx, organizationId, 'WEIGHING_TICKET');
 }
 
 async function nextTripNumber(

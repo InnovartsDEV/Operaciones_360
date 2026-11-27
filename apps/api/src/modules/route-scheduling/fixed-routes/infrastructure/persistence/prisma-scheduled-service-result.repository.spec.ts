@@ -61,20 +61,21 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
         },
       ),
     },
-    scheduledServiceDischargeCounter: {
+    // Consecutivo de descargas: tabla genérica sequence_counter (scope DISCHARGE).
+    sequenceCounter: {
       upsert: jest.fn(
         ({
           update,
           create,
         }: {
-          update: { lastNumber: { increment: number } };
-          create: { lastNumber: number };
+          update: { lastValue: { increment: number } };
+          create: { lastValue: number };
         }) => {
           counter =
             counter === 0
-              ? create.lastNumber
-              : counter + update.lastNumber.increment;
-          return Promise.resolve({ lastNumber: counter });
+              ? create.lastValue
+              : counter + update.lastValue.increment;
+          return Promise.resolve({ lastValue: counter });
         },
       ),
     },
@@ -232,11 +233,17 @@ describe('upsertResultInTx', () => {
       ],
     });
     expect(result.discharges.map((d) => d.consecutive)).toEqual([21, 22]);
-    expect(tx.scheduledServiceDischargeCounter.upsert).toHaveBeenCalledTimes(1);
-    expect(tx.scheduledServiceDischargeCounter.upsert).toHaveBeenCalledWith(
+    expect(tx.sequenceCounter.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.sequenceCounter.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { organizationId: 'org-1' },
-        update: { lastNumber: { increment: 2 } },
+        where: {
+          organizationId_scope_scopeKey: {
+            organizationId: 'org-1',
+            scope: 'DISCHARGE',
+            scopeKey: '',
+          },
+        },
+        update: { lastValue: { increment: 2 } },
       }),
     );
   });
@@ -271,7 +278,7 @@ describe('upsertResultInTx', () => {
       discharges: [{ wasteTypeId: 'wt-1', quantity: 40 }],
     });
     expect(result.discharges.map((d) => d.consecutive)).toEqual([3]);
-    expect(tx.scheduledServiceDischargeCounter.upsert).not.toHaveBeenCalled();
+    expect(tx.sequenceCounter.upsert).not.toHaveBeenCalled();
   });
 
   it('does not reuse the consecutive of a removed discharge', async () => {

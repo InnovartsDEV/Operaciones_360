@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import { nextSequence } from '../src/common/sequence/next-sequence';
 
 const MARKER = '[PRUEBA BÁSCULA]';
 const FOLIO_PREFIX = 'PRUEBA-BASC-';
@@ -102,12 +103,7 @@ async function cleanPreviousRuns(organizationId: string) {
 async function nextDischargeConsecutive(
   organizationId: string,
 ): Promise<number> {
-  const counter = await prisma.scheduledServiceDischargeCounter.upsert({
-    where: { organizationId },
-    create: { organizationId, lastNumber: 1 },
-    update: { lastNumber: { increment: 1 } },
-  });
-  return counter.lastNumber;
+  return nextSequence(prisma, organizationId, 'DISCHARGE');
 }
 
 async function findCatalog(organizationId: string) {

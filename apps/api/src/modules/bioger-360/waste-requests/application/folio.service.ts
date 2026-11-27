@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { nextSequence } from '../../../../common/sequence/next-sequence';
 
 const FOLIO_PREFIX = 'PAB';
 const FOLIO_PAD_LENGTH = 5;
@@ -10,11 +11,7 @@ export class FolioService {
     tx: Prisma.TransactionClient,
     organizationId: string,
   ): Promise<string> {
-    const counter = await tx.folioCounter.upsert({
-      where: { organizationId },
-      create: { organizationId, lastValue: 1 },
-      update: { lastValue: { increment: 1 } },
-    });
-    return `${FOLIO_PREFIX}-${String(counter.lastValue).padStart(FOLIO_PAD_LENGTH, '0')}`;
+    const value = await nextSequence(tx, organizationId, 'ORDER_FOLIO');
+    return `${FOLIO_PREFIX}-${String(value).padStart(FOLIO_PAD_LENGTH, '0')}`;
   }
 }

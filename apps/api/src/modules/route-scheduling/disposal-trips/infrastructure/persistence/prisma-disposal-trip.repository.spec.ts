@@ -70,8 +70,9 @@ function makePrisma() {
     createMany: jest.fn().mockResolvedValue({ count: 1 }),
     update: jest.fn().mockResolvedValue({}),
   };
+  // Consecutivo de tiquetes: tabla genérica sequence_counter (scope WEIGHING_TICKET).
   const disposalTripTicketCounter = {
-    upsert: jest.fn().mockResolvedValue({ lastNumber: 7 }),
+    upsert: jest.fn().mockResolvedValue({ lastValue: 7 }),
   };
   const vehicle = {
     findFirst: jest.fn().mockResolvedValue(null),
@@ -86,7 +87,7 @@ function makePrisma() {
     disposalTrip,
     scheduledService,
     disposalTripEntry,
-    disposalTripTicketCounter,
+    sequenceCounter: disposalTripTicketCounter,
   };
   const prisma = {
     ...tx,
@@ -475,9 +476,19 @@ describe('PrismaDisposalTripRepository', () => {
 
       expect(disposalTripTicketCounter.upsert).toHaveBeenCalledWith(
         containing({
-          where: { organizationId: 'org-1' },
-          create: { organizationId: 'org-1', lastNumber: 1 },
-          update: { lastNumber: { increment: 1 } },
+          where: {
+            organizationId_scope_scopeKey: {
+              organizationId: 'org-1',
+              scope: 'WEIGHING_TICKET',
+              scopeKey: '',
+            },
+          },
+          create: {
+            organizationId: 'org-1',
+            scope: 'WEIGHING_TICKET',
+            lastValue: 1,
+          },
+          update: { lastValue: { increment: 1 } },
         }),
       );
       expect(disposalTrip.updateMany).toHaveBeenCalledWith(

@@ -16,6 +16,7 @@ import {
   type WeekdayCode,
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { nextSequence } from '../../../../common/sequence/next-sequence';
 import { DeliveryProposalNotifier } from './delivery-proposal-notifier.service';
 
 export const PROPOSAL_INCLUDE = {
@@ -119,12 +120,12 @@ export class DeliveryProposalStore {
     let row: ProposalRow;
     try {
       row = await this.prisma.$transaction(async (tx) => {
-        const counter = await tx.deliveryProposalCounter.upsert({
-          where: { organizationId: input.organizationId },
-          create: { organizationId: input.organizationId, lastNumber: 1 },
-          update: { lastNumber: { increment: 1 } },
-        });
-        const folio = `${DELIVERY_PROPOSAL_FOLIO_PREFIX}${String(counter.lastNumber).padStart(6, '0')}`;
+        const number = await nextSequence(
+          tx,
+          input.organizationId,
+          'PROPOSAL_FOLIO',
+        );
+        const folio = `${DELIVERY_PROPOSAL_FOLIO_PREFIX}${String(number).padStart(6, '0')}`;
         return tx.wasteRequestDeliveryProposal.create({
           data: {
             organizationId: input.organizationId,
