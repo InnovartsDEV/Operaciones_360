@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { SiesaClientsSyncService } from './siesa-clients-sync.service';
 import type { SiesaSyncHealthService } from './siesa-sync-health.service';
 import type { SiesaClientsGatewayPort } from '../domain/ports/siesa-clients-gateway.port';
@@ -94,6 +95,8 @@ describe('SiesaClientsSyncService', () => {
         ...config,
       } as SiesaConfigService,
       {
+        // Siesa activo para la organización, como Bioger hoy.
+        assertEnabled: jest.fn().mockResolvedValue(undefined),
         recordSuccess: jest.fn().mockResolvedValue(undefined),
         recordFailure: jest.fn().mockResolvedValue(undefined),
         ...syncHealth,
@@ -212,7 +215,26 @@ describe('SiesaClientsSyncService', () => {
     );
 
     await expect(service.pullClients('org-1')).rejects.toThrow('Siesa timeout');
-    expect(recordFailure).toHaveBeenCalledWith('Siesa timeout');
+    expect(recordFailure).toHaveBeenCalledWith('org-1', 'Siesa timeout');
+  });
+
+  it('does not call Siesa for an organization without the integration', async () => {
+    const pullClients = jest.fn();
+    const service = makeService(
+      { pullClients },
+      {},
+      {},
+      {
+        assertEnabled: jest
+          .fn()
+          .mockRejectedValue(new BadRequestException('Siesa no activo')),
+      },
+    );
+
+    await expect(service.pullClients('org-new')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(pullClients).not.toHaveBeenCalled();
   });
 
   it('skips a client that fails to upsert (e.g. duplicate document number) without blocking the rest', async () => {

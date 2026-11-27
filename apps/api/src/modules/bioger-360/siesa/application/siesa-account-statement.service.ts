@@ -9,6 +9,7 @@ import {
   SIESA_ACCOUNT_STATEMENT_GATEWAY,
   type SiesaAccountStatementGatewayPort,
 } from '../domain/ports/siesa-account-statement-gateway.port';
+import { SiesaSyncHealthService } from './siesa-sync-health.service';
 
 @Injectable()
 export class SiesaAccountStatementService {
@@ -17,6 +18,7 @@ export class SiesaAccountStatementService {
     private readonly accountStatementGateway: SiesaAccountStatementGatewayPort,
     @Inject(CLIENT_REPOSITORY)
     private readonly clientRepository: ClientRepositoryPort,
+    private readonly siesaIntegration: SiesaSyncHealthService,
   ) {}
 
   async forClient(
@@ -27,6 +29,7 @@ export class SiesaAccountStatementService {
     if (!client || client.organizationId !== organizationId) {
       throw new NotFoundException('Cliente no encontrado.');
     }
+    await this.siesaIntegration.assertEnabled(organizationId);
     return this.accountStatementGateway.pullAccountStatement(client.code);
   }
   async carteraStatusForClient(
@@ -36,6 +39,10 @@ export class SiesaAccountStatementService {
     const client = await this.clientRepository.findById(clientId);
     if (!client || client.organizationId !== organizationId) {
       throw new NotFoundException('Cliente no encontrado.');
+    }
+    // Sin Siesa no hay cartera externa que consultar: el cliente no aparece en mora.
+    if (!(await this.siesaIntegration.isEnabled(organizationId))) {
+      return { hasOverdue: false, checkFailed: false };
     }
     try {
       const rows = await this.accountStatementGateway.pullAccountStatement(

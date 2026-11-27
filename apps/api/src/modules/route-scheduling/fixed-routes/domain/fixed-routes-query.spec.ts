@@ -22,9 +22,15 @@ describe('fixedRoutesQuerySchema', () => {
   });
 
   it('rejects invalid ids, weekdays and long searches', () => {
-    expect(fixedRoutesQuerySchema.safeParse({ vehicleId: 'veh-1' }).success).toBe(false);
-    expect(fixedRoutesQuerySchema.safeParse({ driverId: 'drv-1' }).success).toBe(false);
-    expect(fixedRoutesQuerySchema.safeParse({ weekday: 'Lunes' }).success).toBe(false);
+    expect(
+      fixedRoutesQuerySchema.safeParse({ vehicleId: 'veh-1' }).success,
+    ).toBe(false);
+    expect(
+      fixedRoutesQuerySchema.safeParse({ driverId: 'drv-1' }).success,
+    ).toBe(false);
+    expect(fixedRoutesQuerySchema.safeParse({ weekday: 'Lunes' }).success).toBe(
+      false,
+    );
     expect(
       fixedRoutesQuerySchema.safeParse({ search: 'a'.repeat(101) }).success,
     ).toBe(false);

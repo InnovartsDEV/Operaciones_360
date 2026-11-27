@@ -16,6 +16,7 @@ import {
   SIESA_ACCOUNT_STATEMENT_GATEWAY,
   type SiesaAccountStatementGatewayPort,
 } from '../domain/ports/siesa-account-statement-gateway.port';
+import { SiesaSyncHealthService } from './siesa-sync-health.service';
 
 const CACHE_TTL_SECONDS = 60 * 60 * 24;
 const WARM_CONCURRENCY = 10;
@@ -40,6 +41,7 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
     @Inject(SIESA_ACCOUNT_STATEMENT_GATEWAY)
     private readonly accountStatementGateway: SiesaAccountStatementGatewayPort,
     private readonly prisma: PrismaService,
+    private readonly siesaIntegration: SiesaSyncHealthService,
   ) {}
 
   onModuleInit(): void {
@@ -53,13 +55,10 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
 
   async warmAllOrganizations(): Promise<void> {
     try {
-      const groups = await this.prisma.client.groupBy({
-        by: ['organizationId'],
-        where: { deletedAt: null },
-      });
-      await Promise.all(
-        groups.map((group) => this.warmUp(group.organizationId)),
-      );
+      // Solo las organizaciones con Siesa activo tienen cartera que consultar.
+      const organizationIds =
+        await this.siesaIntegration.enabledOrganizationIds();
+      await Promise.all(organizationIds.map((id) => this.warmUp(id)));
     } catch (error) {
       this.logger.warn(
         `No se pudieron preparar las carteras: ${
@@ -71,6 +70,7 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
 
   async warmUp(organizationId: string): Promise<void> {
     if (this.warming.has(organizationId)) return;
+    if (!(await this.siesaIntegration.isEnabled(organizationId))) return;
     this.warming.add(organizationId);
     try {
       const clients = await this.listClients(organizationId);
@@ -136,6 +136,9 @@ export class CarteraCacheService implements OnModuleInit, ClientCarteraPort {
   ): Promise<Map<string, ClientCarteraValue>> {
     const snapshot = await this.getSnapshot(organizationId);
     if (clients.length === 0) return snapshot.statuses;
+    if (!(await this.siesaIntegration.isEnabled(organizationId))) {
+      return snapshot.statuses;
+    }
     const missing = clients.filter(
       (client) => !snapshot.statuses.has(client.id),
     );

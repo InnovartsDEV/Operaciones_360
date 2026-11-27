@@ -2,6 +2,7 @@ import { CarteraCacheService } from './cartera-cache.service';
 import type { SiesaAccountStatementRow } from '../domain/entities/siesa-account-statement.entity';
 import type { SiesaAccountStatementGatewayPort } from '../domain/ports/siesa-account-statement-gateway.port';
 import type { PrismaService } from '../../../prisma/prisma.service';
+import type { SiesaSyncHealthService } from './siesa-sync-health.service';
 
 class FakePipeline {
   constructor(private readonly redis: FakeRedis) {}
@@ -83,6 +84,10 @@ describe('CarteraCacheService', () => {
   let redis: FakeRedis;
   let pullAccountStatement: jest.Mock;
   let prisma: { client: { findMany: jest.Mock; groupBy: jest.Mock } };
+  let siesaIntegration: {
+    isEnabled: jest.Mock;
+    enabledOrganizationIds: jest.Mock;
+  };
   let service: CarteraCacheService;
 
   beforeEach(() => {
@@ -101,11 +106,39 @@ describe('CarteraCacheService', () => {
         groupBy: jest.fn().mockResolvedValue([{ organizationId: 'org-1' }]),
       },
     };
+    // Siesa activo para org-1, como Bioger hoy.
+    siesaIntegration = {
+      isEnabled: jest.fn((orgId: string) => Promise.resolve(orgId === 'org-1')),
+      enabledOrganizationIds: jest.fn().mockResolvedValue(['org-1']),
+    };
     service = new CarteraCacheService(
       redis as never,
       gateway,
       prisma as unknown as PrismaService,
+      siesaIntegration as unknown as SiesaSyncHealthService,
     );
+  });
+
+  it('no consulta Siesa para una organización que no lo tiene activo', async () => {
+    await service.warmUp('org-sin-siesa');
+    const statuses = await service.resolveForClients('org-sin-siesa', [
+      { id: 'c1', code: 'C1' },
+    ]);
+
+    expect(pullAccountStatement).not.toHaveBeenCalled();
+    expect(statuses.size).toBe(0);
+  });
+
+  it('al preparar todas las carteras solo recorre las organizaciones con Siesa', async () => {
+    pullAccountStatement.mockResolvedValue([alDiaRow()]);
+
+    await service.warmAllOrganizations();
+
+    expect(siesaIntegration.enabledOrganizationIds).toHaveBeenCalled();
+    const calls = prisma.client.findMany.mock.calls as [
+      { where: { organizationId: string } },
+    ][];
+    expect(calls.map(([args]) => args.where.organizationId)).toEqual(['org-1']);
   });
 
   it('guarda la cartera consultada en Siesa y la vuelve a leer', async () => {

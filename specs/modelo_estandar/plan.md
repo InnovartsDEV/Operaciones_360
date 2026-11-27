@@ -160,13 +160,18 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Tarea | Detalle |
 |---|---|
 | F1.1 | ✅ Crear `organization_module`. Las organizaciones que ya existen quedan con `TMS_CORE`, `WEIGHING`, `WASTE`, `CUSTOMER_PORTAL` y `BILLING` (migración `20261127175211_estandar_d1_modulos_y_consecutivos`). Todavía nada lo lee: el filtro es F1.5 |
-| F1.2 | ⏸ Crear `organization_integration`. **Bloqueado por una decisión:** hoy Siesa es de una sola empresa (un conector con credenciales globales sincroniza clientes sin organización). Hay que decidir a qué organización pertenece y si las credenciales pasan a la base o siguen en variables de entorno |
+| F1.2 | ✅ `organization_integration`: **Siesa es opcional por organización** (decisión del 2026-11-27). Las organizaciones que ya existen quedan con Siesa activo y heredan el estado de la última sincronización; las nuevas no tienen fila, así que no tienen Siesa. Las credenciales siguen en variables de entorno (ver P5). Sin Siesa: la sincronización y el estado de cuenta responden 400 "no activo", la cartera se da por al día sin consultar a Siesa, la caché de cartera no la consulta y los clientes nacen con `siesaVerified = true`, así que nunca quedan en `PENDIENTE_CREACION_SIESA`. La sincronización diaria recorre cada organización con Siesa activo (antes, solo la de `CLIENT_PORTAL_ORG_SLUG`). Comprobado en la API real con `casos/05-siesa-opcional.mjs`: 9 de 9 |
+| F1.2b | ✅ `scheduled_services.service_number` pasa a ser único **por organización** (antes, único en toda la base: el primer servicio de una segunda empresa chocaba con `SRV-000001` de Bioger). Comprobado: otra empresa puede tener `SRV-000001` y una misma empresa no puede repetirlo |
 | F1.3 | ✅ Crear `sequence_counter` y copiar el último valor de los 5 contadores (107, 52, 19, 7, 16 en la copia). El código ya usa la tabla nueva por medio de `common/sequence/next-sequence.ts`, en los 5 lugares y en los 2 scripts de datos de prueba. Los contadores viejos se conservan sin uso hasta la contracción. Verificado en la API real: un servicio nuevo salió `SRV-000053` y el contador viejo no se movió |
 | F1.4 | Inventariar los 29 índices parciales y CHECK: tabla, columnas y en qué tabla nueva quedarán |
 | F1.5 | Guard en la API y filtro de menú por módulo (sin cambiar lo que Bioger ve) |
 | F1.6 | Prueba que falle si un SQL a mano nombra una tabla que no existe: correr cada consulta de los 11 archivos contra la base de pruebas |
 
 **Riesgo:** bajo, porque solo agrega. **Salida:** Bioger ve exactamente lo mismo, y una organización nueva sin módulo `WASTE` no ve pantallas de residuos.
+
+**Hallazgo H8 (para D2):** `clients.document` es **único en toda la base** (`clients_document_key`), no por organización. Si Bioger y otra empresa atienden al mismo cliente (mismo NIT), la segunda no puede registrarlo, y la API responde 500 en vez de 409. Se corrige en D2 cambiando el índice a `(organization_id, document)`. Es el único otro índice único global que afecta a una segunda empresa: los demás están acotados por un registro padre.
+
+**Controles de F1.2 (2026-11-27):** `tsc` sin errores. 80 suites y 1006 pruebas en verde (13 nuevas para Siesa opcional). Se ajustaron 4 pruebas de servicios y adaptadores de Siesa, que construían el servicio sin la integración; las de dominio no se tocaron.
 
 **Controles de F1.1 y F1.3 (2026-11-27):** `tsc` sin errores. 80 suites y 993 pruebas en verde. Solo cambiaron 2 pruebas de repositorio, que revisaban el nombre de la tabla del contador; las de dominio no se tocaron. No se repitió la foto de la API, porque estos cambios no alteran ninguna lectura. Se toma completa al cerrar D1.
 
@@ -304,3 +309,5 @@ Los 10 flujos: solicitud, avance, programación, ventanas, propuestas, conductor
 | P2 | ¿Cuándo se mezcla `feat/liquidacion-clientes` en `main`? | Bloquea el inicio de D6 |
 | P3 | ¿Los estados de `WasteRequest` pasan ya a los estados genéricos de `Order`, o en una etapa posterior? | Cambiarlos ahora toca el portal y la API (rompe G2) |
 | P4 | ¿Las columnas pasan a snake_case en esta etapa, o solo los nombres de tablas? | Cambiar columnas multiplica el tamaño de las migraciones de renombre |
+| P5 | Las credenciales de Siesa siguen en variables de entorno, compartidas: si dos organizaciones activan Siesa, ambas leen la **misma** compañía de Siesa. ¿Hace falta que cada organización tenga sus propias credenciales (guardadas cifradas)? | Solo importa si otra empresa usa Siesa con otra compañía |
+| P6 | Si una organización que ya tiene clientes activa Siesa después, sus clientes ya están "verificados" y no esperan a ser creados en Siesa. ¿Hay que marcarlos como pendientes al activarlo? | Define la pantalla o el proceso de activación |

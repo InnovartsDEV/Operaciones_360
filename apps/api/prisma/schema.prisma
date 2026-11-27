@@ -157,9 +157,36 @@ model Organization {
   invitations Invitation[]
 
   modules          OrganizationModule[]
+  integrations     OrganizationIntegration[]
   sequenceCounters SequenceCounter[]
 
   @@map("organization")
+}
+
+/// Sistemas externos que una organización puede conectar. Todos son opcionales.
+enum IntegrationProvider {
+  SIESA
+}
+
+/// Integración de una organización con un sistema externo (modelo estándar, dominio 1).
+/// Sin fila o con `enabled = false`, la organización trabaja sin ese sistema.
+model OrganizationIntegration {
+  id                String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String              @map("organization_id") @db.Uuid
+  provider          IntegrationProvider
+  enabled           Boolean             @default(true)
+  /// Ajustes no secretos del proveedor. Las credenciales siguen en variables de entorno.
+  config            Json                @default("{}")
+  lastSyncSuccessAt DateTime?           @map("last_sync_success_at")
+  lastSyncErrorAt   DateTime?           @map("last_sync_error_at")
+  lastSyncError     String?             @map("last_sync_error") @db.Text
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, provider])
+  @@map("organization_integration")
 }
 
 /// Módulos funcionales que una organización tiene activos (modelo estándar, dominio 1).
@@ -1723,7 +1750,8 @@ model ScheduledService {
   label           String?  @map("label")
   estimatedLoad   Float?   @map("estimated_load")
 
-  serviceNumber String? @unique @map("service_number")
+  /// Consecutivo por organización (sequence_counter SERVICE_NUMBER): único dentro de cada organización.
+  serviceNumber String? @map("service_number")
 
   notificationEmail    String?   @map("notification_email")
   notificationSentAt   DateTime? @map("notification_sent_at")
@@ -1757,6 +1785,7 @@ model ScheduledService {
 
   @@unique([fixedRouteStopId, serviceDate])
   @@unique([externalRequestId, requestSequence])
+  @@unique([organizationId, serviceNumber])
   @@index([externalRequestId])
   @@index([organizationId])
   @@index([organizationId, serviceDate])

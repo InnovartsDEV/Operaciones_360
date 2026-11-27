@@ -215,9 +215,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       if (condition) conditions.push(condition);
     }
     if (clientIds && clientIds.length > 0) {
-      conditions.push(
-        Prisma.sql`s.client_id IN (${Prisma.join(clientIds)})`,
-      );
+      conditions.push(Prisma.sql`s.client_id IN (${Prisma.join(clientIds)})`);
     }
     const where = Prisma.join(conditions, ' AND ');
     const from = Prisma.sql`fixed_routes fr

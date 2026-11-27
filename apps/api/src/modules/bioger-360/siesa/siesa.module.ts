@@ -6,7 +6,6 @@ import { SiesaCoreModule } from './siesa-core.module';
 import { CarteraCacheModule } from './cartera-cache.module';
 import { SiesaClientsSyncService } from './application/siesa-clients-sync.service';
 import { SiesaClientsSyncScheduler } from './application/siesa-clients-sync.scheduler';
-import { SiesaSyncHealthService } from './application/siesa-sync-health.service';
 import { SiesaAccountStatementService } from './application/siesa-account-statement.service';
 
 @Module({
@@ -20,14 +19,9 @@ import { SiesaAccountStatementService } from './application/siesa-account-statem
   providers: [
     SiesaClientsSyncService,
     SiesaClientsSyncScheduler,
-    SiesaSyncHealthService,
     SiesaAccountStatementService,
   ],
-  exports: [
-    SiesaCoreModule,
-    CarteraCacheModule,
-    SiesaClientsSyncService,
-    SiesaSyncHealthService,
-  ],
+  // SiesaSyncHealthService (integración opcional por organización) llega por SiesaCoreModule.
+  exports: [SiesaCoreModule, CarteraCacheModule, SiesaClientsSyncService],
 })
 export class SiesaModule {}

@@ -1,5 +1,9 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SiesaAccountStatementService } from './siesa-account-statement.service';
+import {
+  SIESA_NOT_ENABLED_MESSAGE,
+  type SiesaSyncHealthService,
+} from './siesa-sync-health.service';
 import type { ClientRepositoryPort } from '../../clients/domain/ports/client.repository.port';
 import type { SiesaAccountStatementGatewayPort } from '../domain/ports/siesa-account-statement-gateway.port';
 
@@ -9,6 +13,7 @@ const CLIENT_ID = 'client-1';
 function makeService(options: {
   client?: { id: string; code: string; organizationId: string } | null;
   pull?: jest.Mock;
+  siesaEnabled?: boolean;
 }) {
   const client =
     options.client === undefined
@@ -16,14 +21,44 @@ function makeService(options: {
       : options.client;
   const findById = jest.fn().mockResolvedValue(client);
   const pull = options.pull ?? jest.fn().mockResolvedValue([]);
+  const enabled = options.siesaEnabled ?? true;
+  const siesaIntegration = {
+    isEnabled: jest.fn().mockResolvedValue(enabled),
+    assertEnabled: jest.fn(() =>
+      enabled
+        ? Promise.resolve()
+        : Promise.reject(new BadRequestException(SIESA_NOT_ENABLED_MESSAGE)),
+    ),
+  };
   const service = new SiesaAccountStatementService(
     {
       pullAccountStatement: pull,
     } as unknown as SiesaAccountStatementGatewayPort,
     { findById } as unknown as ClientRepositoryPort,
+    siesaIntegration as unknown as SiesaSyncHealthService,
   );
   return { service, pull };
 }
+
+describe('SiesaAccountStatementService sin Siesa activo', () => {
+  it('reports the client up to date without calling Siesa', async () => {
+    const { service, pull } = makeService({ siesaEnabled: false });
+
+    const result = await service.carteraStatusForClient(ORG_ID, CLIENT_ID);
+
+    expect(result).toEqual({ hasOverdue: false, checkFailed: false });
+    expect(pull).not.toHaveBeenCalled();
+  });
+
+  it('rejects the account statement request', async () => {
+    const { service, pull } = makeService({ siesaEnabled: false });
+
+    await expect(service.forClient(ORG_ID, CLIENT_ID)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(pull).not.toHaveBeenCalled();
+  });
+});
 
 describe('SiesaAccountStatementService.carteraStatusForClient', () => {
   it('reports overdue when a row has positive balance and overdue days', async () => {

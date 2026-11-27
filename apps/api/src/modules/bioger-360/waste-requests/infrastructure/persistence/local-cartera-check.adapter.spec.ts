@@ -67,9 +67,55 @@ function makeAdapter(
       pullAccountStatement: jest.fn().mockResolvedValue([]),
       ...accountStatement,
     } as SiesaAccountStatementGatewayPort,
-    syncHealth as SiesaSyncHealthService,
+    {
+      // Siesa activo para la organización, como Bioger hoy.
+      isEnabled: jest.fn().mockResolvedValue(true),
+      ...syncHealth,
+    } as SiesaSyncHealthService,
   );
 }
+
+describe('LocalCarteraCheckAdapter sin Siesa activo', () => {
+  it('answers from the local client without calling Siesa or failing', async () => {
+    const pullAccountStatement = jest.fn();
+    const adapter = makeAdapter(
+      {
+        findByDocumentNumber: jest
+          .fn()
+          .mockResolvedValue({ id: 'client-1', code: 'C-1' }),
+      },
+      { pullAccountStatement },
+      { isEnabled: jest.fn().mockResolvedValue(false) },
+    );
+
+    const result = await adapter.check('org-new', '900123456');
+
+    expect(result).toEqual({
+      found: true,
+      hasOverdue: false,
+      clientId: 'client-1',
+      checkFailed: false,
+    });
+    expect(pullAccountStatement).not.toHaveBeenCalled();
+  });
+
+  it('treats an unknown document as a new client without a failed check', async () => {
+    const adapter = makeAdapter(
+      { findByDocumentNumber: jest.fn().mockResolvedValue(null) },
+      {},
+      { isEnabled: jest.fn().mockResolvedValue(false) },
+    );
+
+    const result = await adapter.check('org-new', '900123456');
+
+    expect(result).toEqual({
+      found: false,
+      hasOverdue: false,
+      clientId: null,
+      checkFailed: false,
+    });
+  });
+});
 
 describe('LocalCarteraCheckAdapter', () => {
   it('queries the Siesa account statement live using the client code when the client exists locally', async () => {

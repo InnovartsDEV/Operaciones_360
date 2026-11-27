@@ -72,8 +72,17 @@ export class LocalCarteraCheckAdapter implements CarteraCheckPort {
       organizationId,
       normalizedDocumentNumber,
     );
+    // Sin Siesa no hay cartera externa: se responde con lo que hay en la base, sin mora ni fallo.
+    if (!(await this.siesaSyncHealth.isEnabled(organizationId))) {
+      return {
+        found: client !== null,
+        hasOverdue: false,
+        clientId: client?.id ?? null,
+        checkFailed: false,
+      };
+    }
     if (!client) {
-      const health = await this.siesaSyncHealth.getHealth();
+      const health = await this.siesaSyncHealth.getHealth(organizationId);
       return {
         found: false,
         hasOverdue: false,

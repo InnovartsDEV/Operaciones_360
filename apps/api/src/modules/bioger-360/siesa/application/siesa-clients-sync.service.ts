@@ -60,18 +60,20 @@ export class SiesaClientsSyncService {
   ) {}
 
   async pullClients(organizationId: string): Promise<Client[]> {
+    await this.siesaSyncHealth.assertEnabled(organizationId);
     let payloads: SiesaClientPayload[];
     try {
       payloads = await this.siesaClientsGateway.pullClients();
     } catch (error) {
       await this.siesaSyncHealth.recordFailure(
+        organizationId,
         error instanceof Error
           ? error.message
           : 'Error desconocido al consultar Siesa',
       );
       throw error;
     }
-    await this.siesaSyncHealth.recordSuccess();
+    await this.siesaSyncHealth.recordSuccess(organizationId);
     const clients: Client[] = [];
     for (const payload of payloads) {
       try {

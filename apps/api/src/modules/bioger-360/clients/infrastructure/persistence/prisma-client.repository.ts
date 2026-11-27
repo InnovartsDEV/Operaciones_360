@@ -6,6 +6,7 @@ import {
   type UpdateClient,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import { initialSiesaVerified } from '../../../siesa/application/siesa-sync-health.service';
 import { Client } from '../../domain/entities/client.entity';
 import {
   ClientBasicInfo,
@@ -86,7 +87,9 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         isHospital: dto.isHospital,
         requiresExitWeighing: dto.requiresExitWeighing,
         creditStatus: dto.creditStatus,
-        siesaVerified: options.siesaVerified ?? false,
+        siesaVerified:
+          options.siesaVerified ??
+          (await initialSiesaVerified(this.prisma, organizationId)),
       },
     });
     return toClient(row);

@@ -11,6 +11,7 @@ import { SIESA_AUTH_STRATEGY } from './domain/ports/siesa-auth-strategy.port';
 import { SIESA_HTTP_CLIENT } from './domain/ports/siesa-http-client.port';
 import { SIESA_CLIENTS_GATEWAY } from './domain/ports/siesa-clients-gateway.port';
 import { SIESA_ACCOUNT_STATEMENT_GATEWAY } from './domain/ports/siesa-account-statement-gateway.port';
+import { SiesaSyncHealthService } from './application/siesa-sync-health.service';
 
 /**
  * Infraestructura de Siesa sin dependencias de otros módulos de negocio.
@@ -27,6 +28,7 @@ import { SIESA_ACCOUNT_STATEMENT_GATEWAY } from './domain/ports/siesa-account-st
   ],
   providers: [
     SiesaConfigService,
+    SiesaSyncHealthService,
     { provide: SIESA_AUTH_STRATEGY, useClass: SiesaConniTokenStrategy },
     { provide: SIESA_HTTP_CLIENT, useClass: SiesaHttpClientAdapter },
     { provide: SIESA_CLIENTS_GATEWAY, useClass: SiesaClientsGateway },
@@ -37,6 +39,7 @@ import { SIESA_ACCOUNT_STATEMENT_GATEWAY } from './domain/ports/siesa-account-st
   ],
   exports: [
     SiesaConfigService,
+    SiesaSyncHealthService,
     SIESA_AUTH_STRATEGY,
     SIESA_HTTP_CLIENT,
     SIESA_CLIENTS_GATEWAY,
