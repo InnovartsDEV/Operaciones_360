@@ -12,6 +12,8 @@ const FLOWS = [
   { id: '07-bascula', title: 'Pesaje en la báscula', who: 'Báscula', color: '#6b3fa0', outro: 'Peso neto = peso lleno − peso vacío.' },
   { id: '08-cierre', title: 'Avance y cierre', who: 'Comercial', color: '#1f6b34', outro: 'El cierre siempre lo hace una persona, con motivo.' },
   { id: '09-cliente-resultado', title: 'Lo que ve el cliente al final', who: 'Cliente · portal', color: '#2f5f9e', outro: 'El cliente consulta sus pesajes cuando quiera.' },
+  { id: '00a-autorregistro', kicker: 'Cliente nuevo', title: 'El cliente se registra solo', who: 'Cliente nuevo', color: '#2f5f9e', outro: 'Ya puede pedir su primer servicio.' },
+  { id: '00b-invitacion', kicker: 'Cliente nuevo', title: 'El comercial invita al cliente', who: 'Comercial y cliente', color: '#1f6b34', outro: 'Ya puede pedir su primer servicio.' },
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -68,7 +70,7 @@ function titleScene(id, flow, n) {
   </style>
   <div id="root" data-composition-id="${id}" data-width="1920" data-height="1080">
     <div id="${id}-wrap">
-      <div id="${id}-kicker">Manual Bioger 360 · Flujo ${n}</div>
+      <div id="${id}-kicker">Manual Bioger 360 · ${esc(flow.kicker ?? `Flujo ${n}`)}</div>
       <div id="${id}-chip" class="chip">${esc(flow.who)}</div>
       <div id="${id}-title">${esc(flow.title)}</div>
       <div id="${id}-sub">${esc(flow.sub)}</div>
@@ -191,6 +193,8 @@ const SUBS = {
   '07-bascula': 'Pesaje lleno, descarga, pesaje vacío y tiquete.',
   '08-cierre': 'Seguir los kilos entregados y cerrar la solicitud.',
   '09-cliente-resultado': 'Línea de tiempo, servicios e informe de pesajes.',
+  '00a-autorregistro': 'Registro en el portal, verificación del correo y primera entrada.',
+  '00b-invitacion': 'Crear el cliente, darle acceso y que cree su contraseña.',
 };
 
 const only = process.argv.slice(2);

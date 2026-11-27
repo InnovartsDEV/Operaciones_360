@@ -14,7 +14,7 @@ const quality = process.env.QUALITY ?? 'delivery';
 const only = process.argv.slice(2);
 const flows = fs
   .readdirSync(path.join(root, 'videos'))
-  .filter((d) => /^\d\d-/.test(d) && (!only.length || only.includes(d)));
+  .filter((d) => /^\d\d[a-z]?-/.test(d) && (!only.length || only.includes(d)));
 
 for (const flow of flows) {
   const dir = path.join(root, 'videos', flow);
