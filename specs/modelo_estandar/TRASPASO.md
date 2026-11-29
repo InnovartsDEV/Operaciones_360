@@ -33,7 +33,7 @@ Bioger 360 no se puede romper.
 | Conductores de prueba | `conductor.a@local.test`, `conductor.b@local.test`, `carlos.rojas@example.com`, clave `Conductor#2026x` |
 | Casos de prueba | `scripts/modelo-estandar/casos/` (01 a 04 crean datos; 05 comprueba que Siesa sea opcional; 06 comprueba los módulos por organización) |
 | Controles | `baseline.sql` (foto de datos), `api-snapshot.sh` (foto de la API, que depende de la fecha: se compara el mismo día) |
-| Pruebas | `pnpm --filter api test`: 80 suites, 1006 pruebas en verde al 2026-11-27 |
+| Pruebas | `pnpm --filter api test`: 83 suites, 1027 pruebas en verde al 2026-11-29. Incluye la revisión del SQL escrito a mano contra `schema.prisma` (F1.6): si un renombre deja una consulta con un nombre viejo, falla con archivo y línea |
 
 Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Por eso fallan la herramienta Bash, las preguntas con diálogo y a veces Grep. Se trabaja con PowerShell.
 
@@ -60,8 +60,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 ## Siguiente paso
 
 1. E1 a E4 aprobados el 2026-11-27 (`convenciones-bd.md` §10): tablas en plural, enums en inglés con traducción en la API, `timestamptz`, `organization_id` a UUID ya.
-2. Terminar D1 (D1.7, F1.4 y F1.5 hechos, ver `plan.md`):
-   - F1.6: prueba del SQL escrito a mano.
+2. D1 terminado el 2026-11-29 (F1.1 a F1.6 y D1.7, ver `plan.md`). Queda:
+   - Contracción de D1: borrar los 5 contadores viejos y las columnas `siesa_*` de `system_settings` cuando nada los lea.
    - Pendiente menor de F1.5: pantalla para que el superadmin active o apague módulos (hoy solo por API, `PUT /api/admin/organizations/:id/modules`).
 3. D2, maestros. Incluye corregir H8: `clients.document` es único en toda la base.
 
