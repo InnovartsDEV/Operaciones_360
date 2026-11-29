@@ -294,7 +294,7 @@ export class ClientRecurringDeliveriesService {
         where: { id: { in: routes.map((route) => route.driverId) } },
         select: { id: true, name: true },
       }),
-      this.prisma.tipoResiduo.findMany({
+      this.prisma.itemType.findMany({
         where: { id: { in: [...wasteIds] } },
         select: { id: true, name: true },
       }),

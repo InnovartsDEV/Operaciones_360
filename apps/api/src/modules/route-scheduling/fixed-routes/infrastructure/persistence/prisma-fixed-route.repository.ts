@@ -85,7 +85,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       }
     }
     if (ids.size === 0) return new Map();
-    const parameters = await this.prisma.tipoResiduo.findMany({
+    const parameters = await this.prisma.itemType.findMany({
       where: { id: { in: [...ids] } },
       select: { id: true, name: true },
     });

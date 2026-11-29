@@ -37,7 +37,7 @@ export class WasteRequestWasteDetailAdapter implements ServiceWasteDetailPort {
         where: { organizationId, id: { in: unitIds } },
         select: { id: true, name: true },
       }),
-      this.prisma.tipoResiduo.findMany({
+      this.prisma.itemType.findMany({
         where: { organizationId, id: { in: wasteTypeIds } },
         select: { id: true, name: true },
       }),

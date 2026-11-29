@@ -30,7 +30,7 @@ function build(
     clienteTarifaResiduo: {
       findMany: jest.fn().mockResolvedValue(options.assignments ?? []),
     },
-    tipoResiduo: {
+    itemType: {
       findMany: jest.fn().mockResolvedValue(options.parameters ?? []),
     },
     tratamientoTipoResiduo: {
@@ -73,7 +73,7 @@ describe('ClientWasteTypesAdapter', () => {
     await expect(
       adapter.findAllowedWasteTypes(ORG, CLIENT, DATE),
     ).resolves.toEqual([]);
-    expect(prisma.tipoResiduo.findMany).not.toHaveBeenCalled();
+    expect(prisma.itemType.findMany).not.toHaveBeenCalled();
   });
 
   it('filters tariffs by organization, active status, deletion and expiry', async () => {
@@ -132,15 +132,15 @@ describe('ClientWasteTypesAdapter', () => {
 
     const result = await adapter.findAllowedWasteTypes(ORG, CLIENT, DATE);
 
-    expect(prisma.tipoResiduo.findMany).toHaveBeenCalledWith({
+    expect(prisma.itemType.findMany).toHaveBeenCalledWith({
       where: { id: { in: ['wt-2', 'wt-1'] }, organizationId: ORG },
       select: {
         id: true,
         code: true,
         name: true,
-        codigoRespel: true,
-        peligroso: true,
-        ordinario: true,
+        wasteProfile: {
+          select: { respelCode: true, hazardous: true, ordinary: true },
+        },
       },
       orderBy: { name: 'asc' },
     });

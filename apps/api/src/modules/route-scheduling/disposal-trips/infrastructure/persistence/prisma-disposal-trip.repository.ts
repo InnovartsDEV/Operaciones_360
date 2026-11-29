@@ -35,6 +35,10 @@ import {
   type PlateVehicleRecord,
   type WeighingVehicleRecord,
 } from '../../domain/ports/disposal-trip.repository.port';
+import {
+  WASTE_PROFILE_SELECT,
+  wasteFlags,
+} from '../../../../../lib/item-type-waste-profile';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -442,11 +446,13 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   ): Promise<string[]> {
     const uuids = [...new Set(ids)].filter(isUuid);
     if (uuids.length === 0) return [];
-    const rows = await this.prisma.tipoResiduo.findMany({
+    const rows = await this.prisma.itemType.findMany({
       where: { organizationId, id: { in: uuids } },
-      select: { id: true, codigoRespel: true, peligroso: true },
+      select: { id: true, wasteProfile: { select: WASTE_PROFILE_SELECT } },
     });
-    return rows.filter((row) => isHazardousWasteType(row)).map((row) => row.id);
+    return rows
+      .filter((row) => isHazardousWasteType(wasteFlags(row.wasteProfile)))
+      .map((row) => row.id);
   }
 
   async findWasteTypeFlags(
@@ -455,11 +461,16 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   ): Promise<Record<string, WasteTypeFlags>> {
     const uuids = [...new Set(ids)].filter(isUuid);
     if (uuids.length === 0) return {};
-    const rows = await this.prisma.tipoResiduo.findMany({
+    const rows = await this.prisma.itemType.findMany({
       where: { organizationId, id: { in: uuids } },
-      select: { id: true, codigoRespel: true, peligroso: true },
+      select: { id: true, wasteProfile: { select: WASTE_PROFILE_SELECT } },
     });
-    return Object.fromEntries(rows.map((row) => [row.id, row]));
+    return Object.fromEntries(
+      rows.map((row) => {
+        const { codigoRespel, peligroso } = wasteFlags(row.wasteProfile);
+        return [row.id, { id: row.id, codigoRespel, peligroso }];
+      }),
+    );
   }
 
   async findVehiclesAwaitingTrip(): Promise<AwaitingTripVehicle[]> {
@@ -626,7 +637,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         where: { organizationId, id: { in: uuids } },
         select: { id: true, name: true },
       }),
-      this.prisma.tipoResiduo.findMany({
+      this.prisma.itemType.findMany({
         where: { organizationId, id: { in: uuids } },
         select: { id: true, name: true },
       }),

@@ -196,7 +196,7 @@ export class TarifasResiduoService {
     measurementUnitId: string,
   ) {
     const [wasteType, tratamiento, unit] = await Promise.all([
-      this.prisma.tipoResiduo.findFirst({
+      this.prisma.itemType.findFirst({
         where: { id: wasteTypeId, organizationId, deletedAt: null },
         select: { id: true },
       }),

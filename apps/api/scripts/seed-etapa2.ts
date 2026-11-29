@@ -167,11 +167,11 @@ async function main() {
   );
   if (!documentType) throw new Error('No hay tipos de documento configurados.');
 
-  const respel = await prisma.tipoResiduo.findFirstOrThrow({
-    where: { organizationId, peligroso: true, active: true, deletedAt: null },
+  const respel = await prisma.itemType.findFirstOrThrow({
+    where: { organizationId, wasteProfile: { is: { hazardous: true } }, active: true, deletedAt: null },
   });
-  const ordinary = await prisma.tipoResiduo.findFirstOrThrow({
-    where: { organizationId, peligroso: false, active: true, deletedAt: null },
+  const ordinary = await prisma.itemType.findFirstOrThrow({
+    where: { organizationId, NOT: { wasteProfile: { is: { hazardous: true } } }, active: true, deletedAt: null },
   });
   const axle = await prisma.configuracionEjes.findFirstOrThrow({
     where: {

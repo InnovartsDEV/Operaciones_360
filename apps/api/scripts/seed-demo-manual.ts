@@ -80,7 +80,7 @@ async function findCatalog(organizationId: string) {
       tratamiento: { organizationId, active: true, deletedAt: null },
       wasteType: { organizationId, active: true, deletedAt: null },
     },
-    include: { wasteType: true, tratamiento: true },
+    include: { wasteType: { include: { wasteProfile: true } }, tratamiento: true },
   });
   const existingDemo = await prisma.tarifaResiduo.findFirst({
     where: { organizationId, name: { startsWith: 'Tarifa demo' } },
@@ -98,19 +98,19 @@ async function findCatalog(organizationId: string) {
     ? [reuse]
     : links.filter((l) => isFree(l) && !/prueba|qa|test/i.test(`${l.wasteType.name} ${l.tratamiento.name}`));
   let pick =
-    clean.find((l) => !l.wasteType.peligroso && /aceite|papel|cart|pl[aá]stic|lodo|org[aá]nic/i.test(l.wasteType.name)) ??
-    clean.find((l) => !l.wasteType.peligroso) ??
+    clean.find((l) => !l.wasteType.wasteProfile?.hazardous && /aceite|papel|cart|pl[aá]stic|lodo|org[aá]nic/i.test(l.wasteType.name)) ??
+    clean.find((l) => !l.wasteType.wasteProfile?.hazardous) ??
     clean[0];
   if (!pick) {
     const treatment = links.find((l) => l.tratamiento.active && !/prueba|qa|test/i.test(l.tratamiento.name))?.tratamiento;
     const disposalSiteId = links.find((l) => l.disposalSiteId)?.disposalSiteId;
     if (!treatment || !disposalSiteId) throw new Error('No hay tratamiento ni celda para crear el catálogo demo.');
-    const candidates = await prisma.tipoResiduo.findMany({
+    const candidates = await prisma.itemType.findMany({
       where: {
         organizationId,
         active: true,
         deletedAt: null,
-        peligroso: false,
+        NOT: { wasteProfile: { is: { hazardous: true } } },
         name: { not: { contains: 'PRUEBA' } },
         OR: [{ name: { contains: 'PLASTIC', mode: 'insensitive' } }, { name: { contains: 'CARTON', mode: 'insensitive' } }, { name: { contains: 'PAPEL', mode: 'insensitive' } }],
       },
@@ -122,7 +122,7 @@ async function findCatalog(organizationId: string) {
       where: { tratamientoId_wasteTypeId: { tratamientoId: treatment.id, wasteTypeId: wasteType.id } },
       create: { tratamientoId: treatment.id, wasteTypeId: wasteType.id, disposalSiteId },
       update: { disposalSiteId },
-      include: { wasteType: true, tratamiento: true },
+      include: { wasteType: { include: { wasteProfile: true } }, tratamiento: true },
     });
     pick = link;
   }

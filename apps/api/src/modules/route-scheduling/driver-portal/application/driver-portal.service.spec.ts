@@ -268,7 +268,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     parameter: {
       findMany: jest.fn(findCatalogParameters),
     },
-    tipoResiduo: {
+    itemType: {
       findMany: jest.fn(({ where }: { where: { id?: { in: string[] } } }) =>
         Promise.resolve(
           WASTE_TYPES.filter((w) => !where.id || where.id.in.includes(w.id)),

@@ -396,7 +396,7 @@ async function main() {
     'Tipo de documento',
   );
   for (const item of TIPO_RESIDUO_DEFAULTS) {
-    const existing = await prisma.tipoResiduo.findFirst({
+    const existing = await prisma.itemType.findFirst({
       where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
     });
     if (existing) {
@@ -406,15 +406,20 @@ async function main() {
     const respel = item.attributes.codigo_respel;
     const codigoRespel =
       typeof respel === 'string' && respel.trim() !== '' ? respel.trim() : null;
-    await prisma.tipoResiduo.create({
+    await prisma.itemType.create({
       data: {
         organizationId: seededOrg.id,
         code: item.code,
         name: item.name,
         description: item.description ?? null,
-        codigoRespel,
-        peligroso: item.attributes.peligroso === true || codigoRespel !== null,
-        ordinario: item.attributes.ordinario === true,
+        wasteProfile: {
+          create: {
+            respelCode: codigoRespel,
+            hazardous:
+              item.attributes.peligroso === true || codigoRespel !== null,
+            ordinary: item.attributes.ordinario === true,
+          },
+        },
       },
     });
     console.log(`Tipo de residuo creado: ${item.code}`);
@@ -469,7 +474,7 @@ async function main() {
       },
       select: { id: true, code: true },
     }),
-    prisma.tipoResiduo.findMany({
+    prisma.itemType.findMany({
       where: {
         organizationId: seededOrg.id,
         code: { in: Object.keys(TIPO_RESIDUO_CELDA_DEFAULTS) },
@@ -532,7 +537,7 @@ async function main() {
       select: { id: true },
     });
     if (kgUnit) {
-      const filled = await prisma.tipoResiduo.updateMany({
+      const filled = await prisma.itemType.updateMany({
         where: {
           organizationId: organization.id,
           defaultMeasurementUnitId: null,

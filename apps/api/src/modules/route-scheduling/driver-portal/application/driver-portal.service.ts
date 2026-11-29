@@ -1430,7 +1430,7 @@ export class DriverPortalService {
   private async findOrganizationWasteTypes(
     organizationId: string,
   ): Promise<DriverWasteType[]> {
-    return this.prisma.tipoResiduo.findMany({
+    return this.prisma.itemType.findMany({
       where: { organizationId, active: true, deletedAt: null },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
@@ -1486,7 +1486,7 @@ export class DriverPortalService {
         where: { organizationId, id: { in: uniqueIds } },
         select: { id: true, name: true },
       }),
-      this.prisma.tipoResiduo.findMany({
+      this.prisma.itemType.findMany({
         where: { organizationId, id: { in: uniqueIds } },
         select: { id: true, name: true },
       }),

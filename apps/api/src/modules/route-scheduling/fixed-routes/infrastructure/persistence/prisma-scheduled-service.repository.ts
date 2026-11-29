@@ -285,7 +285,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
       }
     }
     if (ids.size === 0) return new Map();
-    const parameters = await this.prisma.tipoResiduo.findMany({
+    const parameters = await this.prisma.itemType.findMany({
       where: {
         id: { in: [...ids] },
         organizationId: { in: [...organizationIds] },

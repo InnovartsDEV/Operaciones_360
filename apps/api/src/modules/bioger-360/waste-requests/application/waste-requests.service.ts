@@ -1819,7 +1819,7 @@ export class WasteRequestsService {
     wasteTypeId: string,
     clientValue: string,
   ): Promise<string> {
-    const wasteType = await this.prisma.tipoResiduo.findFirst({
+    const wasteType = await this.prisma.itemType.findFirst({
       where: { id: wasteTypeId, organizationId, active: true, deletedAt: null },
       select: { defaultMeasurementUnitId: true, lockMeasurementUnit: true },
     });

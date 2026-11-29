@@ -316,7 +316,7 @@ export class CollectionEvidenceService {
         where: { organizationId, id: { in: uuids } },
         select: { id: true, name: true },
       }),
-      this.prisma.tipoResiduo.findMany({
+      this.prisma.itemType.findMany({
         where: { organizationId, id: { in: uuids } },
         select: { id: true, name: true },
       }),

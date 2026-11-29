@@ -34,7 +34,7 @@ function build(
     findByIdWithWasteTypes: jest.fn().mockResolvedValue(reread),
   };
   const prisma = {
-    tipoResiduo: {
+    itemType: {
       count: jest.fn(({ where }: { where: { id: { in: string[] } } }) =>
         Promise.resolve(
           where.id.in.filter((id) => wasteTypeIds.includes(id)).length,
@@ -96,7 +96,7 @@ describe('TreatmentsService.setWasteTypes', () => {
     await expect(
       service.setWasteTypes(TREATMENT_ID, ORG, items),
     ).rejects.toThrow(INVALID_WASTE_MESSAGE);
-    expect(prisma.tipoResiduo.count).toHaveBeenCalled();
+    expect(prisma.itemType.count).toHaveBeenCalled();
     expect(prisma.disposalSite.count).not.toHaveBeenCalled();
     expect(repository.replaceWasteTypes).not.toHaveBeenCalled();
   });
@@ -198,7 +198,7 @@ describe('TreatmentsService.setWasteTypes', () => {
 
     await service.setWasteTypes(TREATMENT_ID, ORG, []);
 
-    expect(prisma.tipoResiduo.count).not.toHaveBeenCalled();
+    expect(prisma.itemType.count).not.toHaveBeenCalled();
     expect(prisma.disposalSite.count).not.toHaveBeenCalled();
     expect(repository.replaceWasteTypes).toHaveBeenCalledWith(TREATMENT_ID, []);
   });

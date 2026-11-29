@@ -140,7 +140,7 @@ export class TreatmentsService {
   ) {
     if (wasteTypeIds.length === 0) return;
     const unique = [...new Set(wasteTypeIds)];
-    const count = await this.prisma.tipoResiduo.count({
+    const count = await this.prisma.itemType.count({
       where: { id: { in: unique }, organizationId, deletedAt: null },
     });
     if (count !== unique.length) {

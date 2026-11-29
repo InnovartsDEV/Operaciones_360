@@ -196,7 +196,8 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 
 | Tarea | Detalle |
 |---|---|
-| F2.1 | `TipoResiduo → item_type`. Columnas RESPEL a `item_type_waste_profile` |
+| F2.0 | ✅ Las 3 tablas de D1 pasan a plural (`organization_modules`, `organization_integrations`, `sequence_counters`) y sus instantes a `timestamptz` (E1 y E3) |
+| F2.1 | ✅ `tipo_residuo` → `item_types` (modelo `ItemType`), con instantes en `timestamptz`. `codigo_respel`, `peligroso` y `ordinario` pasan a `item_type_waste_profiles` (1:1, `respel_code`, `hazardous`, `ordinary`): 752 perfiles copiados (612 con RESPEL) y la migración se detiene si alguno no cuadra antes de borrar las columnas viejas. Solo se copian perfiles de organizaciones con `WASTE`; una empresa sin residuos crea tipos de carga sin perfil. La API sigue respondiendo `codigoRespel`, `peligroso` y `ordinario` (helper `lib/item-type-waste-profile.ts`) |
 | F2.2 | `DisposalSite → location` (kind `FACILITY`). Copiar las sedes del cliente y las direcciones de recolección como `CLIENT_SITE` |
 | F2.3 | `Generador → party` (role `GENERATOR`), `ClienteGenerador` como relación |
 | F2.4 | `Client`: columnas de residuos a `client_waste_profile`. `tolerance` queda en el núcleo como `tolerancePct` |
@@ -204,6 +205,12 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | F2.6 | Adaptadores: `client-waste-types`, `waste-treatment-catalog`, `client-directory` y `client-final-destination` sobre las tablas nuevas |
 
 **Riesgo:** medio, porque `tipoResiduo` se usa en 16 archivos y `client` en 16.
+
+**Cómo se controla D2:** foto de la API y de datos tomadas una sola vez "antes de D2", con el código y la base del cierre de D1 (`5603833`, en un worktree aparte): `out/snapshots/antes-d2` (81 rutas; se agregaron listas y búsquedas de clientes, tipos de residuo, celdas y residuos permitidos por cliente) y `out/baseline-antes-d2.txt`. Cada paso se compara contra ellas. `baseline.sql` conserva los nombres viejos y `scripts/modelo-estandar/renames.sed` los traduce a los nuevos para la foto de después. `casos/07-d2-maestros.mjs` prueba la escritura por la API y revisa en qué tabla queda cada dato.
+
+**Controles de F2.0 y F2.1 (2026-11-29):** `migrate diff` vacío. 83 suites y 1027 pruebas en verde; cambiaron solo los mocks de 6 pruebas de servicios, adaptadores y repositorios (el nombre del cliente de Prisma `itemType` y la forma de la fila con `wasteProfile`); las de dominio no se tocaron. API real: 81 rutas idénticas a "antes de D2" y 88 de 88 datos de control iguales. `casos/07`: 12 de 12.
+
+**Hallazgo H12 (aparte de la migración):** `PATCH /api/waste-types/:id` con solo algunos campos vuelve `peligroso`, `ordinario` y `lockMeasurementUnit` a `false` y `active` a `true`, porque `updateWasteTypeSchema` es `createWasteTypeSchema.partial()` y los `.default()` se siguen aplicando. Ya pasaba antes de D2; la pantalla no lo sufre porque envía el formulario completo. No se corrige aquí para no mover la foto de la API.
 
 ### D3 · Recursos
 

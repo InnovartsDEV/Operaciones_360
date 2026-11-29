@@ -7,6 +7,12 @@ import {
   type WasteTypeListQuery,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import {
+  WITH_WASTE_PROFILE,
+  createWasteProfile,
+  updateWasteProfile,
+  withWasteFlags,
+} from '../../../../../lib/item-type-waste-profile';
 import { WasteTypeEntity } from '../../domain/entities/waste-type.entity';
 import {
   WasteTypePage,
@@ -21,24 +27,24 @@ function escapeLike(value: string): string {
 export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(
+  async create(
     organizationId: string,
     dto: CreateWasteType,
   ): Promise<WasteTypeEntity> {
-    return this.prisma.tipoResiduo.create({
+    const row = await this.prisma.itemType.create({
       data: {
         organizationId,
         code: dto.code,
         name: dto.name,
         description: dto.description,
-        codigoRespel: dto.codigoRespel,
-        peligroso: dto.peligroso,
-        ordinario: dto.ordinario,
         defaultMeasurementUnitId: dto.defaultMeasurementUnitId,
         lockMeasurementUnit: dto.lockMeasurementUnit,
         active: dto.active,
+        wasteProfile: createWasteProfile(dto),
       },
+      include: WITH_WASTE_PROFILE,
     });
+    return withWasteFlags(row);
   }
 
   async findPage(
@@ -48,14 +54,15 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
     if (query.search) {
       return this.searchPage(organizationId, query);
     }
-    const where: Prisma.TipoResiduoWhereInput = {
+    const where: Prisma.ItemTypeWhereInput = {
       organizationId,
       deletedAt: null,
       ...(query.active === undefined ? {} : { active: query.active }),
     };
     const [items, total] = await Promise.all([
-      this.prisma.tipoResiduo.findMany({
+      this.prisma.itemType.findMany({
         where,
+        include: WITH_WASTE_PROFILE,
         orderBy:
           query.sort === 'name'
             ? [{ name: 'asc' }, { id: 'asc' }]
@@ -63,9 +70,9 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
         take: query.limit,
         skip: query.offset,
       }),
-      this.prisma.tipoResiduo.count({ where }),
+      this.prisma.itemType.count({ where }),
     ]);
-    return { items, total };
+    return { items: items.map(withWasteFlags), total };
   }
 
   private async searchPage(
@@ -88,70 +95,86 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
         : Prisma.sql`created_at ASC, id ASC`;
     const [rows, counts] = await Promise.all([
       this.prisma.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT id FROM tipo_residuo WHERE ${where} ORDER BY ${order} LIMIT ${query.limit} OFFSET ${query.offset}`,
+        Prisma.sql`SELECT id FROM item_types WHERE ${where} ORDER BY ${order} LIMIT ${query.limit} OFFSET ${query.offset}`,
       ),
       this.prisma.$queryRaw<{ total: bigint }[]>(
-        Prisma.sql`SELECT COUNT(*) AS total FROM tipo_residuo WHERE ${where}`,
+        Prisma.sql`SELECT COUNT(*) AS total FROM item_types WHERE ${where}`,
       ),
     ]);
     const ids = rows.map((row) => row.id);
     const found = ids.length
-      ? await this.prisma.tipoResiduo.findMany({ where: { id: { in: ids } } })
+      ? await this.prisma.itemType.findMany({
+          where: { id: { in: ids } },
+          include: WITH_WASTE_PROFILE,
+        })
       : [];
     const byId = new Map(found.map((wasteType) => [wasteType.id, wasteType]));
     const items = ids
       .map((id) => byId.get(id))
-      .filter((wasteType): wasteType is (typeof found)[number] => !!wasteType);
+      .filter((wasteType): wasteType is (typeof found)[number] => !!wasteType)
+      .map(withWasteFlags);
     return { items, total: Number(counts[0]?.total ?? 0) };
   }
 
-  findById(id: string): Promise<WasteTypeEntity | null> {
-    return this.prisma.tipoResiduo.findFirst({
+  async findById(id: string): Promise<WasteTypeEntity | null> {
+    const row = await this.prisma.itemType.findFirst({
       where: { id, deletedAt: null },
+      include: WITH_WASTE_PROFILE,
     });
+    return row ? withWasteFlags(row) : null;
   }
 
-  findManyByIds(
+  async findManyByIds(
     organizationId: string,
     ids: string[],
   ): Promise<WasteTypeEntity[]> {
-    return this.prisma.tipoResiduo.findMany({
+    const rows = await this.prisma.itemType.findMany({
       where: { organizationId, id: { in: ids }, deletedAt: null },
+      include: WITH_WASTE_PROFILE,
       orderBy: { name: 'asc' },
     });
+    return rows.map(withWasteFlags);
   }
 
-  findByCode(
+  async findByCode(
     organizationId: string,
     code: string,
   ): Promise<WasteTypeEntity | null> {
-    return this.prisma.tipoResiduo.findFirst({
+    const row = await this.prisma.itemType.findFirst({
       where: { organizationId, code, deletedAt: null },
+      include: WITH_WASTE_PROFILE,
     });
+    return row ? withWasteFlags(row) : null;
   }
 
-  update(id: string, dto: UpdateWasteType): Promise<WasteTypeEntity> {
-    return this.prisma.tipoResiduo.update({
+  async update(id: string, dto: UpdateWasteType): Promise<WasteTypeEntity> {
+    const profile = await this.prisma.itemTypeWasteProfile.findUnique({
+      where: { itemTypeId: id },
+      select: { itemTypeId: true },
+    });
+    const row = await this.prisma.itemType.update({
       where: { id },
       data: {
         code: dto.code,
         name: dto.name,
         description: dto.description,
-        codigoRespel: dto.codigoRespel,
-        peligroso: dto.peligroso,
-        ordinario: dto.ordinario,
         defaultMeasurementUnitId: dto.defaultMeasurementUnitId,
         lockMeasurementUnit: dto.lockMeasurementUnit,
         active: dto.active,
+        wasteProfile: updateWasteProfile(dto, profile !== null),
       },
+      include: WITH_WASTE_PROFILE,
     });
+    return withWasteFlags(row);
   }
 
-  remove(id: string): Promise<WasteTypeEntity> {
-    return this.prisma.tipoResiduo.update({
+  async remove(id: string): Promise<WasteTypeEntity> {
+    const row = await this.prisma.itemType.update({
       where: { id },
       data: { deletedAt: new Date() },
+      include: WITH_WASTE_PROFILE,
     });
+    return withWasteFlags(row);
   }
 
   async isMeasurementUnit(

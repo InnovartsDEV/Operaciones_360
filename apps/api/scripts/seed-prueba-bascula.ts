@@ -141,13 +141,16 @@ async function findCatalog(organizationId: string) {
   });
   for (const hazardous of [false, true])
     for (const tariff of tariffs) {
-      const wasteType = await prisma.tipoResiduo.findFirst({
+      const wasteType = await prisma.itemType.findFirst({
         where: {
           id: tariff.wasteTypeId,
-          peligroso: hazardous,
+          ...(hazardous
+            ? { wasteProfile: { is: { hazardous: true } } }
+            : { NOT: { wasteProfile: { is: { hazardous: true } } } }),
           active: true,
           deletedAt: null,
         },
+        include: { wasteProfile: true },
       });
       if (!wasteType) continue;
       const treatment = await prisma.tratamiento.findFirst({
@@ -360,7 +363,7 @@ async function main() {
         scheduledServiceId: service.id,
         executionResult: 'EJECUTADO',
         servicesAttendedCount: 1,
-        manifestNumber: catalog.wasteType.peligroso
+        manifestNumber: catalog.wasteType.wasteProfile?.hazardous
           ? `MAN-PRUEBA-${RUN}-${seed.key}`
           : null,
       },
@@ -394,7 +397,7 @@ async function main() {
         ? 'Entrada + salida (dos lecturas)'
         : `Solo entrada, neto con tara ${seed.tareWeight.toLocaleString('es-CO')} kg`,
       declarado: `${seed.kg.toLocaleString('es-CO')} kg ${catalog.wasteType.name}`,
-      manifiesto: catalog.wasteType.peligroso
+      manifiesto: catalog.wasteType.wasteProfile?.hazardous
         ? `MAN-PRUEBA-${RUN}-${seed.key}`
         : '—',
     });

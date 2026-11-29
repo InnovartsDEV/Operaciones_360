@@ -3,6 +3,10 @@ import { Prisma } from '@prisma/client';
 import { isHazardousWasteType, isOrdinaryWasteType } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { escapeLike } from '../../../../common/sql/search-sql';
+import {
+  WASTE_PROFILE_SELECT,
+  wasteFlags,
+} from '../../../../lib/item-type-waste-profile';
 import type {
   ClientWasteType,
   ClientWasteTypeOptionsPage,
@@ -114,7 +118,11 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         ? Prisma.sql`id = ANY(${tariffIds}::uuid[])`
         : Prisma.sql`active = true AND deleted_at IS NULL`,
     ];
-    if (!client.domiciliary) base.push(Prisma.sql`ordinario = false`);
+    if (!client.domiciliary) {
+      base.push(
+        Prisma.sql`NOT EXISTS (SELECT 1 FROM item_type_waste_profiles p WHERE p.item_type_id = item_types.id AND p.ordinary)`,
+      );
+    }
 
     const filters = [...base];
     if (query.ids) {
@@ -136,14 +144,14 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
 
     const [rows, counts, defaults] = await Promise.all([
       this.prisma.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT id FROM tipo_residuo WHERE ${where} ORDER BY f_unaccent(name) ASC, id ASC LIMIT ${query.limit} OFFSET ${query.offset}`,
+        Prisma.sql`SELECT id FROM item_types WHERE ${where} ORDER BY f_unaccent(name) ASC, id ASC LIMIT ${query.limit} OFFSET ${query.offset}`,
       ),
       this.prisma.$queryRaw<{ total: bigint }[]>(
-        Prisma.sql`SELECT COUNT(*) AS total FROM tipo_residuo WHERE ${where}`,
+        Prisma.sql`SELECT COUNT(*) AS total FROM item_types WHERE ${where}`,
       ),
       source === 'TARIFA'
         ? this.prisma.$queryRaw<{ id: string }[]>(
-            Prisma.sql`SELECT id FROM tipo_residuo WHERE ${Prisma.join(base, ' AND ')}`,
+            Prisma.sql`SELECT id FROM item_types WHERE ${Prisma.join(base, ' AND ')}`,
           )
         : Promise.resolve<{ id: string }[]>([]),
     ]);
@@ -234,7 +242,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
 
   private activeCatalogWhere(
     organizationId: string,
-  ): Prisma.TipoResiduoWhereInput {
+  ): Prisma.ItemTypeWhereInput {
     return {
       organizationId,
       active: true,
@@ -243,19 +251,17 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
   }
 
   private async loadWasteTypes(
-    where: Prisma.TipoResiduoWhereInput,
+    where: Prisma.ItemTypeWhereInput,
     domiciliary: boolean,
     sites: Map<string, string[]> = new Map(),
   ): Promise<ClientWasteType[]> {
-    const parameters = await this.prisma.tipoResiduo.findMany({
+    const parameters = await this.prisma.itemType.findMany({
       where,
       select: {
         id: true,
         code: true,
         name: true,
-        codigoRespel: true,
-        peligroso: true,
-        ordinario: true,
+        wasteProfile: { select: WASTE_PROFILE_SELECT },
       },
       orderBy: { name: 'asc' },
     });
@@ -264,8 +270,8 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         id: parameter.id,
         code: parameter.code,
         name: parameter.name,
-        hazardous: isHazardousWasteType(parameter),
-        ordinary: isOrdinaryWasteType(parameter),
+        hazardous: isHazardousWasteType(wasteFlags(parameter.wasteProfile)),
+        ordinary: isOrdinaryWasteType(wasteFlags(parameter.wasteProfile)),
         disposalSiteIds: sites.get(parameter.id) ?? [],
       }))
       .filter((wasteType) => domiciliary || !wasteType.ordinary);
@@ -284,13 +290,11 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
           })
         : null,
       UUID_PATTERN.test(wasteTypeId)
-        ? this.prisma.tipoResiduo.findFirst({
+        ? this.prisma.itemType.findFirst({
             where: { id: wasteTypeId, organizationId },
             select: {
               name: true,
-              codigoRespel: true,
-              peligroso: true,
-              ordinario: true,
+              wasteProfile: { select: WASTE_PROFILE_SELECT },
             },
           })
         : null,
@@ -302,7 +306,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         !!client &&
         !client.domiciliary &&
         !!wasteType &&
-        isOrdinaryWasteType(wasteType),
+        isOrdinaryWasteType(wasteFlags(wasteType.wasteProfile)),
     };
   }
 }
