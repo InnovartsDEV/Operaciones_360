@@ -62,7 +62,7 @@ describe('ClientWasteTypesAdapter', () => {
     ).resolves.toEqual([]);
     expect(prisma.client.findFirst).toHaveBeenCalledWith({
       where: { id: CLIENT, organizationId: ORG },
-      select: { id: true, domiciliary: true },
+      select: { id: true, wasteProfile: { select: { domiciliary: true } } },
     });
     expect(prisma.clienteTarifaResiduo.findMany).not.toHaveBeenCalled();
   });

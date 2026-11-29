@@ -6,6 +6,13 @@ import {
   type UpdateClient,
 } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import {
+  WITH_CLIENT_WASTE_PROFILE,
+  createClientWasteProfile,
+  updateClientWasteProfile,
+  withClientWasteFields,
+  type ClientWasteFields,
+} from '../../../../../lib/client-waste-profile';
 import { initialSiesaVerified } from '../../../siesa/application/siesa-sync-health.service';
 import { Client } from '../../domain/entities/client.entity';
 import {
@@ -19,9 +26,11 @@ import {
   SetOverdueCarteraActionsData,
 } from '../../domain/ports/client.repository.port';
 
-function toClient(row: PrismaClient): Client {
+function toClient(
+  row: PrismaClient & { wasteProfile: ClientWasteFields | null },
+): Client {
   return {
-    ...row,
+    ...withClientWasteFields(row),
     tolerance: row.tolerance === null ? null : row.tolerance.toNumber(),
     creditLimit: row.creditLimit === null ? null : row.creditLimit.toNumber(),
   };
@@ -66,7 +75,6 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         legalRepresentativeDocument: dto.legalRepresentativeDocument,
         legalRepresentativeDocumentPlace: dto.legalRepresentativeDocumentPlace,
         daysDelinquent: dto.daysDelinquent,
-        environmentalAuthorityNum: dto.environmentalAuthorityNum,
         address: dto.address,
         phone: dto.phone,
         contact: dto.contact,
@@ -77,20 +85,17 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         city: dto.city,
         deparment: dto.deparment,
         country: dto.country,
-        domiciliary: dto.domiciliary,
         idAssignedMember: dto.idAssignedMember,
-        isShip: dto.isShip,
-        isRouteSheet: dto.isRouteSheet,
         isCheckEnabled: dto.isCheckEnabled,
         tolerance: dto.tolerance,
-        validationType: dto.validationType,
-        isHospital: dto.isHospital,
         requiresExitWeighing: dto.requiresExitWeighing,
         creditStatus: dto.creditStatus,
         siesaVerified:
           options.siesaVerified ??
           (await initialSiesaVerified(this.prisma, organizationId)),
+        wasteProfile: createClientWasteProfile(dto),
       },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return toClient(row);
   }
@@ -131,6 +136,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     const [rows, total] = await Promise.all([
       this.prisma.client.findMany({
         where,
+        include: WITH_CLIENT_WASTE_PROFILE,
         orderBy: { createdAt: 'asc' },
         take: query.limit,
         skip: query.offset ?? 0,
@@ -151,6 +157,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
   async findById(id: string): Promise<Client | null> {
     const row = await this.prisma.client.findUnique({
       where: { id, deletedAt: null },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return row ? toClient(row) : null;
   }
@@ -170,6 +177,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
   ): Promise<Client | null> {
     const row = await this.prisma.client.findFirst({
       where: { organizationId, code, deletedAt: null },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return row ? toClient(row) : null;
   }
@@ -180,6 +188,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
   ): Promise<Client | null> {
     const row = await this.prisma.client.findFirst({
       where: { organizationId, document, deletedAt: null },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return row ? toClient(row) : null;
   }
@@ -191,6 +200,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     if (!documentNumber) return null;
     const row = await this.prisma.client.findFirst({
       where: { organizationId, documentNumber, deletedAt: null },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return row ? toClient(row) : null;
   }
@@ -205,6 +215,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         email: { equals: email, mode: 'insensitive' },
         deletedAt: null,
       },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return row ? toClient(row) : null;
   }
@@ -286,6 +297,10 @@ export class PrismaClientRepository implements ClientRepositoryPort {
       dto.document,
       dto.documentNumber,
     );
+    const profile = await db.clientWasteProfile.findUnique({
+      where: { clientId: id },
+      select: { clientId: true },
+    });
     const row = await db.client.update({
       where: { id },
       data: {
@@ -299,7 +314,6 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         legalRepresentativeDocument: dto.legalRepresentativeDocument,
         legalRepresentativeDocumentPlace: dto.legalRepresentativeDocumentPlace,
         daysDelinquent: dto.daysDelinquent,
-        environmentalAuthorityNum: dto.environmentalAuthorityNum,
         address: dto.address,
         phone: dto.phone,
         contact: dto.contact,
@@ -310,18 +324,15 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         city: dto.city,
         deparment: dto.deparment,
         country: dto.country,
-        domiciliary: dto.domiciliary,
         idAssignedMember: dto.idAssignedMember,
-        isShip: dto.isShip,
-        isRouteSheet: dto.isRouteSheet,
         isCheckEnabled: dto.isCheckEnabled,
         tolerance: dto.tolerance,
-        validationType: dto.validationType,
-        isHospital: dto.isHospital,
         requiresExitWeighing: dto.requiresExitWeighing,
         creditStatus: dto.creditStatus,
         siesaVerified: options.siesaVerified,
+        wasteProfile: updateClientWasteProfile(dto, profile !== null),
       },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return toClient(row);
   }
@@ -339,6 +350,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
         creditStudyAt: data.creditStudyAt,
         creditStudyBy: data.creditStudyBy,
       },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return toClient(row);
   }
@@ -350,6 +362,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     const row = await this.prisma.client.update({
       where: { id },
       data,
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return toClient(row);
   }
@@ -358,6 +371,7 @@ export class PrismaClientRepository implements ClientRepositoryPort {
     const row = await this.prisma.client.update({
       where: { id },
       data: { deletedAt: new Date() },
+      include: WITH_CLIENT_WASTE_PROFILE,
     });
     return toClient(row);
   }

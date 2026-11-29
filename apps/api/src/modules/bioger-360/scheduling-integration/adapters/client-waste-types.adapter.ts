@@ -32,7 +32,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
 
     const client = await this.prisma.client.findFirst({
       where: { id: clientId, organizationId },
-      select: { id: true, domiciliary: true },
+      select: { id: true, wasteProfile: { select: { domiciliary: true } } },
     });
     if (!client) return [];
 
@@ -63,7 +63,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
 
     return this.loadWasteTypes(
       { id: { in: wasteTypeIds }, organizationId },
-      client.domiciliary,
+      client.wasteProfile?.domiciliary ?? false,
     );
   }
 
@@ -82,7 +82,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     if (!UUID_PATTERN.test(clientId)) return empty;
     const client = await this.prisma.client.findFirst({
       where: { id: clientId, organizationId },
-      select: { domiciliary: true },
+      select: { wasteProfile: { select: { domiciliary: true } } },
     });
     if (!client) return empty;
 
@@ -118,7 +118,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         ? Prisma.sql`id = ANY(${tariffIds}::uuid[])`
         : Prisma.sql`active = true AND deleted_at IS NULL`,
     ];
-    if (!client.domiciliary) {
+    if (!client.wasteProfile?.domiciliary) {
       base.push(
         Prisma.sql`NOT EXISTS (SELECT 1 FROM item_type_waste_profiles p WHERE p.item_type_id = item_types.id AND p.ordinary)`,
       );
@@ -203,12 +203,12 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     if (!UUID_PATTERN.test(clientId)) return [];
     const client = await this.prisma.client.findFirst({
       where: { id: clientId, organizationId },
-      select: { domiciliary: true },
+      select: { wasteProfile: { select: { domiciliary: true } } },
     });
     if (!client) return [];
     return this.loadWasteTypes(
       this.activeCatalogWhere(organizationId),
-      client.domiciliary,
+      client.wasteProfile?.domiciliary ?? false,
     );
   }
 
@@ -286,7 +286,10 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
       UUID_PATTERN.test(clientId)
         ? this.prisma.client.findFirst({
             where: { id: clientId, organizationId },
-            select: { name: true, domiciliary: true },
+            select: {
+              name: true,
+              wasteProfile: { select: { domiciliary: true } },
+            },
           })
         : null,
       UUID_PATTERN.test(wasteTypeId)
@@ -304,7 +307,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
       wasteTypeName: wasteType?.name ?? 'seleccionado',
       blockedAsOrdinary:
         !!client &&
-        !client.domiciliary &&
+        !client.wasteProfile?.domiciliary &&
         !!wasteType &&
         isOrdinaryWasteType(wasteFlags(wasteType.wasteProfile)),
     };

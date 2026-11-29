@@ -607,7 +607,7 @@ model Client {
   organizationId                   String   @map("organization_id") @db.Uuid
   code                             String
   name                             String   @db.VarChar(150)
-  document                         String   @unique
+  document                         String
   documentNumber                   String?  @map("document_number")
   isActive                         Boolean  @default(true) @map("is_active")
   isBusinessAgent                  Boolean  @default(false) @map("is_business_agent")
@@ -615,7 +615,6 @@ model Client {
   legalRepresentativeDocument      String?  @map("legal_representative_document")
   legalRepresentativeDocumentPlace String?  @map("legal_representative_document_place")
   daysDelinquent                   Int      @default(0) @map("days_delinquent")
-  environmentalAuthorityNum        String?  @map("environmental_authority_num")
   address                          String?
   phone                            String?
   contact                          String   @default("")
@@ -624,15 +623,10 @@ model Client {
   economicActivity                 String   @default("") @map("economic_activity")
   admissionDate                    String   @default("") @map("admission_date")
   city                             String   @default("")
-  deparment                        String   @default("")
+  deparment                        String   @default("") @map("department")
   country                          String   @default("")
-  domiciliary                      Boolean  @default(false)
-  isShip                           Boolean  @default(false) @map("is_ship")
-  isRouteSheet                     Boolean  @default(false) @map("is_route_sheet")
   isCheckEnabled                   Boolean? @default(true) @map("is_check_enabled")
-  tolerance                        Decimal? @default(0) @db.Decimal
-  validationType                   Int      @default(1) @map("validation_type")
-  isHospital                       Boolean  @default(false) @map("is_hospital")
+  tolerance                        Decimal? @default(0) @map("tolerance_pct") @db.Decimal
   requiresExitWeighing             Boolean  @default(true) @map("requires_exit_weighing")
   creditStatus                     String   @default("AL_DIA") @map("credit_status")
   siesaVerified                    Boolean  @default(false) @map("siesa_verified")
@@ -640,19 +634,20 @@ model Client {
   creditStudyStatus ClientCreditStudyStatus? @map("credit_study_status")
   creditLimit       Decimal?                 @map("credit_limit") @db.Decimal
   creditStudyReason String?                  @map("credit_study_reason")
-  creditStudyAt     DateTime?                @map("credit_study_at")
+  creditStudyAt     DateTime?                @map("credit_study_at") @db.Timestamptz(3)
   creditStudyBy     String?                  @map("credit_study_by")
 
   allowOverdueCarteraActions  Boolean   @default(false) @map("allow_overdue_cartera_actions")
   overdueCarteraActionsReason String?   @map("overdue_cartera_actions_reason")
-  overdueCarteraActionsAt     DateTime? @map("overdue_cartera_actions_at")
+  overdueCarteraActionsAt     DateTime? @map("overdue_cartera_actions_at") @db.Timestamptz(3)
   overdueCarteraActionsBy     String?   @map("overdue_cartera_actions_by")
 
-  deletedAt DateTime? @map("deleted_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  idAssignedMember String? @map("id_assigned_member") @db.Uuid
+  idAssignedMember String? @map("assigned_member_id") @db.Uuid
+  wasteProfile     ClientWasteProfile?
   assignedMember   Member? @relation(fields: [idAssignedMember], references: [id], onDelete: SetNull)
 
   wasteRequests        WasteRequest[]
@@ -669,11 +664,29 @@ model Client {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
+  @@unique([organizationId, document])
   @@unique([organizationId, documentNumber], where: { deletedAt: null })
   @@unique([organizationId, email], where: { deletedAt: null })
   @@index([organizationId])
   @@index([idAssignedMember])
   @@map("clients")
+}
+
+/// Extensión de residuos 1:1 de clients: solo la llenan las organizaciones con el módulo WASTE.
+model ClientWasteProfile {
+  clientId                  String   @id @map("client_id") @db.Uuid
+  isHospital                Boolean  @default(false) @map("is_hospital")
+  isShip                    Boolean  @default(false) @map("is_ship")
+  domiciliary               Boolean  @default(false)
+  environmentalAuthorityNum String?  @map("environmental_authority_num")
+  isRouteSheet              Boolean  @default(false) @map("is_route_sheet")
+  validationType            Int      @default(1) @map("validation_type")
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("client_waste_profiles")
 }
 
 model SystemSettings {

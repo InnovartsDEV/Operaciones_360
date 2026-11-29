@@ -91,6 +91,39 @@ if (docType) {
   }
 }
 
+// --- F2.4 · clients + client_waste_profiles + H8 ---------------------------------
+const sharedDocument = `9${stamp}11`;
+const bClient = await call(bioger, 'POST', 'clients', {
+  code: `D2C-${stamp}`,
+  name: `Cliente prueba D2 ${stamp}`,
+  document: sharedDocument,
+  domiciliary: true,
+  isHospital: true,
+  environmentalAuthorityNum: 'CVC-D2',
+  tolerance: 7,
+  deparment: 'Valle del Cauca',
+});
+check('BIOGER crea un cliente con datos de residuos', bClient.ok, bClient.ok ? '' : JSON.stringify(bClient.body).slice(0, 200));
+if (bClient.ok) {
+  const c = bClient.data;
+  check(
+    'La API devuelve los datos de residuos, la tolerancia y el departamento igual que antes',
+    c.domiciliary === true && c.isHospital === true && c.environmentalAuthorityNum === 'CVC-D2' && Number(c.tolerance) === 7 && c.deparment === 'Valle del Cauca',
+    JSON.stringify({ d: c.domiciliary, h: c.isHospital, e: c.environmentalAuthorityNum, t: c.tolerance, dep: c.deparment }),
+  );
+  const [[dom, hosp, env]] = sql(`select domiciliary, is_hospital, environmental_authority_num from client_waste_profiles where client_id = '${c.id}'`);
+  check('Los datos de residuos quedan en client_waste_profiles', dom === 't' && hosp === 't' && env === 'CVC-D2', `${dom} ${hosp} ${env}`);
+  const [[tol, dep]] = sql(`select tolerance_pct, department from clients where id = '${c.id}'`);
+  check('La tolerancia y el departamento quedan en las columnas nuevas', Number(tol) === 7 && dep === 'Valle del Cauca', `${tol} ${dep}`);
+
+  const edited = await call(bioger, 'PATCH', `clients/${c.id}`, { domiciliary: false, isShip: true });
+  const [[dom2, ship2]] = sql(`select domiciliary, is_ship from client_waste_profiles where client_id = '${c.id}'`);
+  check('Editar los datos de residuos actualiza el perfil', edited.ok && dom2 === 'f' && ship2 === 't', `${edited.status} ${dom2} ${ship2}`);
+
+  const dup = await call(bioger, 'POST', 'clients', { code: `D2D-${stamp}`, name: 'Duplicado', document: sharedDocument });
+  check('En la misma empresa el documento sigue sin poder repetirse', !dup.ok, String(dup.status));
+}
+
 // --- Empresa sin residuos: tipo de carga sin perfil ---------------------------
 const org = await call(bioger, 'POST', 'auth/organization/create', {
   name: `Empresa Prueba D2 ${stamp}`,
@@ -106,6 +139,13 @@ if (org.ok) {
     const [[count]] = sql(`select count(*) from item_type_waste_profiles where item_type_id = '${pallet.data.id}'`);
     check('Sin datos de residuos no se crea perfil de residuos', count === '0', count);
     check('La API lo devuelve sin RESPEL', pallet.data.codigoRespel === null && pallet.data.peligroso === false && pallet.data.ordinario === false);
+  }
+  const nClient = await call(nueva, 'POST', 'clients', { code: `D2N-${stamp}`, name: 'Cliente otra empresa', document: sharedDocument });
+  check('H8: otra empresa registra un cliente con el mismo documento', nClient.ok, nClient.ok ? '' : `${nClient.status} ${JSON.stringify(nClient.body).slice(0, 160)}`);
+  if (nClient.ok) {
+    const [[count]] = sql(`select count(*) from client_waste_profiles where client_id = '${nClient.data.id}'`);
+    check('Su cliente no tiene perfil de residuos', count === '0', count);
+    check('La API lo devuelve con los valores de siempre', nClient.data.domiciliary === false && nClient.data.validationType === 1, JSON.stringify({ d: nClient.data.domiciliary, v: nClient.data.validationType }));
   }
 }
 

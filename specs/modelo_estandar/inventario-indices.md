@@ -74,7 +74,7 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 
 **D6-c · Versiones de tarifa del cliente.** Al juntar `tarifa_residuo` y `tarifa_vehiculo` en `tariffs`, las dos llaves de `cliente_tarifa_version` se vuelven una sola (`tariff_id`, obligatoria). El CHECK deja de hacer falta y se reemplaza por `NOT NULL`. La columna `tipo` sobra, porque `tariffs.basis` ya dice de qué tipo es.
 
-**D2 · H8.** `clients_document_key` (único en `document`, en toda la base) no es parcial, pero es la otra regla de clientes que hay que tocar: se borra en D2 y queda el índice por empresa que ya existe.
+**D2 · H8.** ✅ `clients_document_key` (único en `document`, en toda la base) se reemplazó en F2.4 por `clients_organization_id_document_key` (único por empresa).
 
 ## 5. Hallazgos
 

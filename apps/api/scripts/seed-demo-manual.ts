@@ -205,12 +205,13 @@ async function main() {
       admissionDate: '2026-01-15',
       creditStatus: 'AL DIA',
       daysDelinquent: 0,
-      validationType: 0,
       legalRepresentative: 'Jorge Enrique Salazar',
       legalRepresentativeDocument: '16789456',
       legalRepresentativeDocumentPlace: 'Cali',
-      environmentalAuthorityNum: 'CVC-2026-0451',
       idAssignedMember: comercial?.id ?? null,
+      wasteProfile: {
+        create: { validationType: 0, environmentalAuthorityNum: 'CVC-2026-0451' },
+      },
     },
   });
   await prisma.clienteTarifaResiduo.create({ data: { clientId: client.id, tarifaResiduoId: tarifaResiduo.id } });
