@@ -26,7 +26,7 @@ describe('PrismaFixedRouteRepository.findAll', () => {
     expect(sql.sql).toContain('LEFT JOIN vehicles v ON v.id = fr.vehicle_id');
     expect(sql.sql).toContain('LEFT JOIN drivers d ON d.id = fr.driver_id');
     expect(sql.sql).toContain(
-      'LEFT JOIN disposal_sites ds ON ds.id = fr.disposal_site_id',
+      'LEFT JOIN locations ds ON ds.id = fr.disposal_site_id',
     );
     expect(sql.sql).toContain(
       'LEFT JOIN fixed_route_stops s ON s.fixed_route_id = fr.id',

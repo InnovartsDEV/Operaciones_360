@@ -156,10 +156,11 @@ export class TreatmentsService {
   ) {
     const unique = [...new Set(disposalSiteIds)];
     if (unique.length === 0) return;
-    const count = await this.prisma.disposalSite.count({
+    const count = await this.prisma.location.count({
       where: {
         id: { in: unique },
         organizationId,
+        kind: 'FACILITY',
         deletedAt: null,
         active: true,
       },

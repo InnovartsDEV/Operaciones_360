@@ -183,11 +183,11 @@ async function main() {
     orderBy: { pesoMaximoKg: 'desc' },
   });
 
-  const site = await prisma.disposalSite.upsert({
+  const site = await prisma.location.upsert({
     where: {
       id:
         (
-          await prisma.disposalSite.findFirst({
+          await prisma.location.findFirst({
             where: { organizationId, code: `${TAG}-CELDA` },
           })
         )?.id ?? randomUUID(),

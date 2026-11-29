@@ -63,7 +63,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 2. D1 terminado el 2026-11-29 (F1.1 a F1.6 y D1.7, ver `plan.md`). Queda:
    - Contracción de D1: borrar los 5 contadores viejos y las columnas `siesa_*` de `system_settings` cuando nada los lea.
    - Pendiente menor de F1.5: pantalla para que el superadmin active o apague módulos (hoy solo por API, `PUT /api/admin/organizations/:id/modules`).
-3. D2, maestros. Incluye corregir H8: `clients.document` es único en toda la base.
+3. D2 terminado el 2026-11-29 (F2.0 a F2.7, ver `plan.md`): `item_types`, `waste_treatments`, `parties`, `clients` + `client_waste_profiles`, `locations`. H8 corregido.
+4. Siguiente: D3, recursos (transportadoras, conductores, vehículos, documentos). Incluye H11: los catálogos de la flota del cliente salen de `/api/waste-requests/catalogs`.
 
 ## Pendiente de responder por el dueño
 

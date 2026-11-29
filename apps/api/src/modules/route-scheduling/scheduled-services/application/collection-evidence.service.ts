@@ -261,7 +261,7 @@ export class CollectionEvidenceService {
     ];
     const result = new Map<string, Record<string, string>>();
     if (siteIds.length === 0) return result;
-    const rows = await this.prisma.disposalSite.findMany({
+    const rows = await this.prisma.location.findMany({
       where: { organizationId, id: { in: siteIds } },
       select: { id: true, name: true },
     });

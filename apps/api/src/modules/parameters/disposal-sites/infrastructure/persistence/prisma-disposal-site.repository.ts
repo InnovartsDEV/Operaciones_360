@@ -14,6 +14,24 @@ const REF_SELECT = {
   name: true,
 } as const;
 
+const FACILITY = 'FACILITY' as const;
+
+const SITE_SELECT = {
+  id: true,
+  organizationId: true,
+  code: true,
+  name: true,
+  address: true,
+  schedule: true,
+  capacity: true,
+  lat: true,
+  lng: true,
+  active: true,
+  deletedAt: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
 @Injectable()
 export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -22,7 +40,7 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
     organizationId: string,
     dto: CreateDisposalSite,
   ): Promise<DisposalSite> {
-    return this.prisma.disposalSite.create({
+    return this.prisma.location.create({
       data: {
         organizationId,
         code: dto.code,
@@ -33,20 +51,24 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
         lat: dto.lat,
         lng: dto.lng,
         active: dto.active,
+        kind: FACILITY,
       },
+      select: SITE_SELECT,
     });
   }
 
   findAll(organizationId: string): Promise<DisposalSite[]> {
-    return this.prisma.disposalSite.findMany({
-      where: { organizationId, deletedAt: null },
+    return this.prisma.location.findMany({
+      where: { organizationId, kind: FACILITY, deletedAt: null },
+      select: SITE_SELECT,
       orderBy: { createdAt: 'asc' },
     });
   }
 
   findById(id: string): Promise<DisposalSite | null> {
-    return this.prisma.disposalSite.findUnique({
-      where: { id, deletedAt: null },
+    return this.prisma.location.findUnique({
+      where: { id, kind: FACILITY, deletedAt: null },
+      select: SITE_SELECT,
     });
   }
 
@@ -54,13 +76,14 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
     organizationId: string,
     code: string,
   ): Promise<DisposalSite | null> {
-    return this.prisma.disposalSite.findFirst({
-      where: { organizationId, code, deletedAt: null },
+    return this.prisma.location.findFirst({
+      where: { organizationId, code, kind: FACILITY, deletedAt: null },
+      select: SITE_SELECT,
     });
   }
 
   update(id: string, dto: UpdateDisposalSite): Promise<DisposalSite> {
-    return this.prisma.disposalSite.update({
+    return this.prisma.location.update({
       where: { id },
       data: {
         code: dto.code,
@@ -72,13 +95,15 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
         lng: dto.lng,
         active: dto.active,
       },
+      select: SITE_SELECT,
     });
   }
 
   remove(id: string): Promise<DisposalSite> {
-    return this.prisma.disposalSite.update({
+    return this.prisma.location.update({
       where: { id },
       data: { deletedAt: new Date() },
+      select: SITE_SELECT,
     });
   }
 

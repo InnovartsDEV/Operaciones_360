@@ -41,7 +41,7 @@ function build(
         ),
       ),
     },
-    disposalSite: {
+    location: {
       count: jest.fn().mockResolvedValue(options.cellCount ?? 0),
     },
   };
@@ -68,7 +68,7 @@ describe('TreatmentsService.setWasteTypes', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(repository.replaceWasteTypes).not.toHaveBeenCalled();
-    expect(prisma.disposalSite.count).not.toHaveBeenCalled();
+    expect(prisma.location.count).not.toHaveBeenCalled();
   });
 
   it('throws NotFound when the treatment does not exist', async () => {
@@ -97,7 +97,7 @@ describe('TreatmentsService.setWasteTypes', () => {
       service.setWasteTypes(TREATMENT_ID, ORG, items),
     ).rejects.toThrow(INVALID_WASTE_MESSAGE);
     expect(prisma.itemType.count).toHaveBeenCalled();
-    expect(prisma.disposalSite.count).not.toHaveBeenCalled();
+    expect(prisma.location.count).not.toHaveBeenCalled();
     expect(repository.replaceWasteTypes).not.toHaveBeenCalled();
   });
 
@@ -128,10 +128,11 @@ describe('TreatmentsService.setWasteTypes', () => {
       await expect(
         service.setWasteTypes(TREATMENT_ID, ORG, items),
       ).rejects.toThrow(INVALID_CELL_MESSAGE);
-      expect(prisma.disposalSite.count).toHaveBeenCalledWith({
+      expect(prisma.location.count).toHaveBeenCalledWith({
         where: {
           id: { in: ['celda-04', 'celda-ajena'] },
           organizationId: ORG,
+          kind: 'FACILITY',
           deletedAt: null,
           active: true,
         },
@@ -151,10 +152,11 @@ describe('TreatmentsService.setWasteTypes', () => {
       service.setWasteTypes(TREATMENT_ID, ORG, items),
     ).resolves.toBeDefined();
 
-    expect(prisma.disposalSite.count).toHaveBeenCalledWith({
+    expect(prisma.location.count).toHaveBeenCalledWith({
       where: {
         id: { in: ['celda-04'] },
         organizationId: ORG,
+        kind: 'FACILITY',
         deletedAt: null,
         active: true,
       },
@@ -174,10 +176,11 @@ describe('TreatmentsService.setWasteTypes', () => {
 
     const result = await service.setWasteTypes(TREATMENT_ID, ORG, items);
 
-    expect(prisma.disposalSite.count).toHaveBeenCalledWith({
+    expect(prisma.location.count).toHaveBeenCalledWith({
       where: {
         id: { in: ['celda-04', 'celda-02'] },
         organizationId: ORG,
+        kind: 'FACILITY',
         deletedAt: null,
         active: true,
       },
@@ -199,7 +202,7 @@ describe('TreatmentsService.setWasteTypes', () => {
     await service.setWasteTypes(TREATMENT_ID, ORG, []);
 
     expect(prisma.itemType.count).not.toHaveBeenCalled();
-    expect(prisma.disposalSite.count).not.toHaveBeenCalled();
+    expect(prisma.location.count).not.toHaveBeenCalled();
     expect(repository.replaceWasteTypes).toHaveBeenCalledWith(TREATMENT_ID, []);
   });
 

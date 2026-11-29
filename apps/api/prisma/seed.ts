@@ -425,13 +425,13 @@ async function main() {
     console.log(`Tipo de residuo creado: ${item.code}`);
   }
   for (const item of CELDA_TRATAMIENTO_DEFAULTS) {
-    const existingSite = await prisma.disposalSite.findFirst({
+    const existingSite = await prisma.location.findFirst({
       where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
     });
     if (existingSite) {
       console.log(`Celda de disposición ya existe: ${item.code}, se omite`);
     } else {
-      await prisma.disposalSite.create({
+      await prisma.location.create({
         data: {
           organizationId: seededOrg.id,
           code: item.code,
@@ -458,7 +458,7 @@ async function main() {
   }
   const celdaCodes = CELDA_TRATAMIENTO_DEFAULTS.map((item) => item.code);
   const [seededSites, seededTreatments, seededWasteTypes] = await Promise.all([
-    prisma.disposalSite.findMany({
+    prisma.location.findMany({
       where: {
         organizationId: seededOrg.id,
         code: { in: celdaCodes },

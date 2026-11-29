@@ -672,7 +672,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   ): Promise<Record<string, CodeNameRef>> {
     const uuids = [...new Set(ids)].filter(isUuid);
     if (uuids.length === 0) return {};
-    const rows = await this.prisma.disposalSite.findMany({
+    const rows = await this.prisma.location.findMany({
       where: { organizationId, id: { in: uuids } },
       select: { id: true, code: true, name: true },
     });

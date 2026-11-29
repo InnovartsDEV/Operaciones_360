@@ -221,7 +221,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     const from = Prisma.sql`fixed_routes fr
       LEFT JOIN vehicles v ON v.id = fr.vehicle_id
       LEFT JOIN drivers d ON d.id = fr.driver_id
-      LEFT JOIN disposal_sites ds ON ds.id = fr.disposal_site_id
+      LEFT JOIN locations ds ON ds.id = fr.disposal_site_id
       LEFT JOIN fixed_route_stops s ON s.fixed_route_id = fr.id
       LEFT JOIN fixed_route_crew_members cm ON cm.fixed_route_id = fr.id`;
     const rows = await this.prisma.$queryRaw<{ id: string }[]>(

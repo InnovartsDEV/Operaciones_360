@@ -100,4 +100,4 @@ WHERE contype = 'c' AND connamespace = 'public'::regnamespace
 ORDER BY 1, 2, 3;
 ```
 
-Línea base del 2026-11-29: 23 índices y 3 CHECK. Al cerrar cada dominio el número puede cambiar solo por lo que dicen las notas de arriba, y cada diferencia se explica en `plan.md`.
+Línea base del 2026-11-29: 23 índices y 3 CHECK. Al cerrar D2 (2026-11-29): 23 índices y 6 CHECK (`out/indices-d2.txt`). Cambian de nombre con su tabla `item_types_organization_id_code_key` y `waste_treatments_organization_id_code_key`, y se agregan `locations_client_site_check`, `location_time_windows_weekday_check` y `location_time_windows_times_check`. Al cerrar cada dominio el número puede cambiar solo por lo que dicen las notas de arriba, y cada diferencia se explica en `plan.md`.

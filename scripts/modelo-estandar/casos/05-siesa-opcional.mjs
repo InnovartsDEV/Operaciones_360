@@ -39,7 +39,7 @@ if (!org.ok) {
 check('Crear organización nueva', org.ok, org.ok ? slug : JSON.stringify(org.body).slice(0, 200));
 const newOrgId = org.body?.id;
 const s = await login(ADMIN.email, ADMIN.password, newOrgId);
-const rows = sql(`select count(*) from organization_integration where organization_id = '${newOrgId}'`);
+const rows = sql(`select count(*) from organization_integrations where organization_id = '${newOrgId}'`);
 check('La organización nueva no tiene integración Siesa', rows[0][0] === '0', `filas: ${rows[0][0]}`);
 
 const c2 = await call(s, 'POST', 'clients', newClient('SINSIESA'));

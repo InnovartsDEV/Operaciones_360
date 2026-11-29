@@ -80,7 +80,7 @@ function makePrisma() {
   };
   const parameter = { findMany: jest.fn().mockResolvedValue([]) };
   const itemType = { findMany: jest.fn().mockResolvedValue([]) };
-  const disposalSite = { findMany: jest.fn().mockResolvedValue([]) };
+  const location = { findMany: jest.fn().mockResolvedValue([]) };
   const scale = { findFirst: jest.fn().mockResolvedValue(null) };
   const tx = {
     vehicle,
@@ -93,7 +93,7 @@ function makePrisma() {
     ...tx,
     parameter,
     itemType,
-    disposalSite,
+    location,
     scale,
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
@@ -107,7 +107,7 @@ function makePrisma() {
     vehicle,
     parameter,
     itemType,
-    disposalSite,
+    location,
     scale,
   };
 }
@@ -295,9 +295,9 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('findDisposalSites', () => {
     it('resolves the code and name of the distinct sites in one query', async () => {
-      const { repository, disposalSite } = makePrisma();
+      const { repository, location } = makePrisma();
       const other = '0190a000-0000-7000-8000-00000000000b';
-      disposalSite.findMany.mockResolvedValue([
+      location.findMany.mockResolvedValue([
         { id: UUID, code: 'CEL-A', name: 'Celda A' },
         { id: other, code: 'CEL-B', name: 'Celda B' },
       ]);
@@ -308,20 +308,20 @@ describe('PrismaDisposalTripRepository', () => {
         [UUID]: { id: UUID, code: 'CEL-A', name: 'Celda A' },
         [other]: { id: other, code: 'CEL-B', name: 'Celda B' },
       });
-      expect(disposalSite.findMany).toHaveBeenCalledTimes(1);
-      expect(disposalSite.findMany).toHaveBeenCalledWith({
+      expect(location.findMany).toHaveBeenCalledTimes(1);
+      expect(location.findMany).toHaveBeenCalledWith({
         where: { organizationId: 'org-1', id: { in: [UUID, other] } },
         select: { id: true, code: true, name: true },
       });
     });
 
     it('skips the query when there are no valid ids', async () => {
-      const { repository, disposalSite } = makePrisma();
+      const { repository, location } = makePrisma();
 
       await expect(repository.findDisposalSites('org-1', [])).resolves.toEqual(
         {},
       );
-      expect(disposalSite.findMany).not.toHaveBeenCalled();
+      expect(location.findMany).not.toHaveBeenCalled();
     });
   });
 

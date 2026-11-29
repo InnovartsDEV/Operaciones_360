@@ -124,6 +124,19 @@ if (bClient.ok) {
   check('En la misma empresa el documento sigue sin poder repetirse', !dup.ok, String(dup.status));
 }
 
+// --- F2.2 · locations ---------------------------------------------------------------
+const site = await call(bioger, 'POST', 'disposal-sites', { code: `CEL-${stamp}`, name: `Celda prueba D2 ${stamp}` });
+check('BIOGER crea una celda', site.ok, site.ok ? '' : JSON.stringify(site.body).slice(0, 200));
+if (site.ok) {
+  const [[kind]] = sql(`select kind from locations where id = '${site.data.id}'`);
+  check('La celda queda en locations como FACILITY', kind === 'FACILITY', kind);
+  check('La respuesta no trae campos nuevos', !('kind' in site.data) && !('clientId' in site.data), Object.keys(site.data).join(','));
+  const list = await call(bioger, 'GET', 'disposal-sites');
+  check('La lista de celdas la incluye', Array.isArray(list.data) && list.data.some((item) => item.id === site.data.id), String(list.data?.length));
+  const removed = await call(bioger, 'DELETE', `disposal-sites/${site.data.id}`);
+  check('BIOGER borra la celda de prueba', removed.ok, String(removed.status));
+}
+
 // --- Empresa sin residuos: tipo de carga sin perfil ---------------------------
 const org = await call(bioger, 'POST', 'auth/organization/create', {
   name: `Empresa Prueba D2 ${stamp}`,

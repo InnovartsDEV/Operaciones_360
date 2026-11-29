@@ -290,7 +290,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     },
     disposalTripEntry: { findFirst: jest.fn().mockResolvedValue(null) },
     disposalTrip: { findFirst: jest.fn().mockResolvedValue(null) },
-    disposalSite: { findMany: jest.fn().mockResolvedValue([]) },
+    location: { findMany: jest.fn().mockResolvedValue([]) },
     wasteRequest: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const service = new DriverPortalService(
@@ -1129,7 +1129,7 @@ describe('DriverPortalService.getDisposal', () => {
       ],
       { routes: [makeRoute({ disposalSiteId: SITE.id })] },
     );
-    prisma.disposalSite.findMany.mockResolvedValue([SITE]);
+    prisma.location.findMany.mockResolvedValue([SITE]);
     prisma.disposalTrip.findFirst.mockResolvedValueOnce({
       id: 'trip-1',
       tripNumber: 1,
@@ -1174,7 +1174,7 @@ describe('DriverPortalService.getDisposal', () => {
     const { service, prisma } = build([
       makeService({ status: 'EJECUTADO', completedAt: new Date() }),
     ]);
-    prisma.disposalSite.findMany.mockResolvedValue([SITE]);
+    prisma.location.findMany.mockResolvedValue([SITE]);
     prisma.disposalTrip.findFirst.mockResolvedValueOnce({
       id: 'trip-1',
       tripNumber: 1,

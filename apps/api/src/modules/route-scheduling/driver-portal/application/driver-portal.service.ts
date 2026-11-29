@@ -456,7 +456,7 @@ export class DriverPortalService {
         select: { plate: true },
       }),
       route.disposalSiteId
-        ? this.prisma.disposalSite.findFirst({
+        ? this.prisma.location.findFirst({
             where: { id: route.disposalSiteId, deletedAt: null },
             select: {
               id: true,
@@ -1015,7 +1015,7 @@ export class DriverPortalService {
     organizationId: string,
     siteIds: string[],
   ): Promise<DriverDisposalSite[]> {
-    return this.prisma.disposalSite.findMany({
+    return this.prisma.location.findMany({
       where: { id: { in: siteIds }, organizationId, deletedAt: null },
       select: {
         id: true,
