@@ -70,7 +70,7 @@ function makePrisma() {
     createMany: jest.fn().mockResolvedValue({ count: 1 }),
     update: jest.fn().mockResolvedValue({}),
   };
-  // Consecutivo de tiquetes: tabla genérica sequence_counter (scope WEIGHING_TICKET).
+  // Consecutivo de tiquetes: tabla genérica sequence_counters (scope WEIGHING_TICKET).
   const disposalTripTicketCounter = {
     upsert: jest.fn().mockResolvedValue({ lastValue: 7 }),
   };

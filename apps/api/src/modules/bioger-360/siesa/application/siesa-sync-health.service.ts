@@ -43,7 +43,7 @@ export type SiesaSyncHealth = {
 };
 
 /**
- * Siesa es una integración opcional por organización (tabla organization_integration).
+ * Siesa es una integración opcional por organización (tabla organization_integrations).
  * Una organización sin fila, o con `enabled = false`, trabaja sin Siesa: no se sincronizan
  * clientes, no se consulta cartera y sus clientes no esperan a ser creados en Siesa.
  * Las credenciales de conexión siguen en variables de entorno.

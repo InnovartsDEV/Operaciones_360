@@ -6,7 +6,7 @@ import { SiesaSyncHealthService } from './siesa-sync-health.service';
 
 /**
  * Sincronización diaria de clientes desde Siesa, para cada organización que tiene
- * la integración activa (organization_integration, provider SIESA).
+ * la integración activa (organization_integrations, provider SIESA).
  */
 @Injectable()
 export class SiesaClientsSyncScheduler {

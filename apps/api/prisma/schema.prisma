@@ -230,16 +230,16 @@ model OrganizationIntegration {
   enabled           Boolean             @default(true)
   /// Ajustes no secretos del proveedor. Las credenciales siguen en variables de entorno.
   config            Json                @default("{}")
-  lastSyncSuccessAt DateTime?           @map("last_sync_success_at")
-  lastSyncErrorAt   DateTime?           @map("last_sync_error_at")
+  lastSyncSuccessAt DateTime?           @map("last_sync_success_at") @db.Timestamptz(3)
+  lastSyncErrorAt   DateTime?           @map("last_sync_error_at") @db.Timestamptz(3)
   lastSyncError     String?             @map("last_sync_error") @db.Text
-  createdAt         DateTime            @default(now()) @map("created_at")
-  updatedAt         DateTime            @updatedAt @map("updated_at")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, provider])
-  @@map("organization_integration")
+  @@map("organization_integrations")
 }
 
 /// Módulos funcionales que una organización tiene activos (modelo estándar, dominio 1).
@@ -259,13 +259,13 @@ model OrganizationModule {
   module         OrganizationModuleCode
   enabled        Boolean                @default(true)
   config         Json                   @default("{}")
-  createdAt      DateTime               @default(now()) @map("created_at")
-  updatedAt      DateTime               @updatedAt @map("updated_at")
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, module])
-  @@map("organization_module")
+  @@map("organization_modules")
 }
 
 /// Consecutivos por organización (folios, números de servicio, tiquetes…).
@@ -286,12 +286,12 @@ model SequenceCounter {
   /// Subdivisión opcional del consecutivo (vacío = uno solo por organización).
   scopeKey       String        @default("") @map("scope_key")
   lastValue      Int           @default(0) @map("last_value")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@unique([organizationId, scope, scopeKey])
-  @@map("sequence_counter")
+  @@map("sequence_counters")
 }
 
 model Member {
@@ -1880,7 +1880,7 @@ model ScheduledService {
   label           String?  @map("label")
   estimatedLoad   Float?   @map("estimated_load")
 
-  /// Consecutivo por organización (sequence_counter SERVICE_NUMBER): único dentro de cada organización.
+  /// Consecutivo por organización (sequence_counters SERVICE_NUMBER): único dentro de cada organización.
   serviceNumber String? @map("service_number")
 
   notificationEmail    String?   @map("notification_email")

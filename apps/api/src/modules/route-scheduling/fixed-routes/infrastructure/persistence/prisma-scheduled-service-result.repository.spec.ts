@@ -61,7 +61,7 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
         },
       ),
     },
-    // Consecutivo de descargas: tabla genérica sequence_counter (scope DISCHARGE).
+    // Consecutivo de descargas: tabla genérica sequence_counters (scope DISCHARGE).
     sequenceCounter: {
       upsert: jest.fn(
         ({
