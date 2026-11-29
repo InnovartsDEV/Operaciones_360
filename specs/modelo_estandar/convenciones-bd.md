@@ -12,8 +12,8 @@ Es la regla más importante: con varias empresas, ninguna fila puede quedar sin 
 | Regla | Hoy |
 |---|---|
 | Toda tabla de negocio tiene `organization_id uuid NOT NULL` | 55 de 77 la tienen. Las 22 restantes son tablas hijas (líneas, fotos, teléfonos…) que dependen de su tabla padre |
-| `organization_id` es **UUID** | ❌ Solo 5 de 55. Las otras **50 lo guardan como `text`** |
-| `organization_id` tiene **llave foránea** a `organization`, con `ON DELETE RESTRICT` | ❌ Solo 3 de 55 (las creadas el 2026-11-27). La base acepta filas de una empresa que no existe |
+| `organization_id` es **UUID** | ✅ Todas desde D1.7 (antes, 50 lo guardaban como `text`) |
+| `organization_id` tiene **llave foránea** a `organization`, con `ON DELETE RESTRICT` | ✅ Todas desde D1.7. Las 3 tablas de configuración de D1 (`organization_module`, `organization_integration`) y `member`/`invitation` usan `CASCADE`, porque no existen sin la empresa |
 | Toda restricción única de negocio **incluye `organization_id`** | ❌ `clients.document` es única en toda la base (H8). `service_number` ya se corrigió en D1 |
 | Las consultas por empresa tienen índice que **empieza por `organization_id`** | Parcial |
 
@@ -24,14 +24,14 @@ Es la regla más importante: con varias empresas, ninguna fila puede quedar sin 
 | Elemento | Regla | Ejemplo | Hoy |
 |---|---|---|---|
 | Modelo de Prisma | Inglés, singular, PascalCase | `ItemType`, `Driver` | 15 en español (`TipoResiduo`, `TarifaResiduo`…), 2 en plural (`Drivers`, `ConfiguracionEjes`) |
-| Tabla | snake_case, **ver decisión E1** (plural o singular), con `@@map` | `item_types` | 61 en plural y 16 en singular |
+| Tabla | snake_case, **en plural** (E1), con `@@map` | `item_types` | 61 en plural y 16 en singular |
 | Columna | snake_case con `@map`; en el código, camelCase | `service_date` ↔ `serviceDate` | Bien: 874 de 878. Faltan 4 de `UserPreference` |
 | Llave foránea | `<entidad>_id` | `vehicle_id` | Bien |
 | Booleano | `is_` / `has_` / `requires_` | `is_active`, `requires_exit_weighing` | Mezclado: `active` en 12 tablas, `isActive` en 5 |
 | Fecha y hora de un evento | `<verbo>_at` | `confirmed_at`, `unloaded_at` | Bien |
 | Fecha de negocio sin hora | `<nombre>_date` | `service_date` | Bien |
 | Enum (tipo) | Inglés, PascalCase, singular | `TripStatus` | Bien |
-| Enum (valores) | **ver decisión E2** | `IN_PROGRESS` / `EN_RUTA` | 12 de 25 en español |
+| Enum (valores) | Inglés, SCREAMING_SNAKE_CASE; la API traduce (E2) | `IN_PROGRESS` | 12 de 25 en español |
 | Errores de escritura | Se corrigen al migrar | `deparment` → `department` | 2 |
 
 **Excepción fija:** las tablas de better-auth (`users`, `session`, `account`, `organization`, `member`, `invitation`, `verification`, `two_factor`) conservan los nombres que exige la librería.
@@ -69,7 +69,7 @@ Es la regla más importante: con varias empresas, ninguna fila puede quedar sin 
 | Coordenadas | `double precision` (`Float`), siempre en par `lat` / `lng` | Bien |
 | Fecha de negocio (día del servicio, vigencias) | `date` (`@db.Date`) | Bien (34) |
 | Hora del día (franja, hora de recogida) | `time` (`@db.Time`) | ❌ 8 columnas guardan "HH:mm" como texto |
-| Instante (evento) | **ver decisión E3** | Hoy `timestamp(3)` sin zona horaria, en UTC (138 columnas) |
+| Instante (evento) | `timestamptz(3)` (E3) | Hoy `timestamp(3)` sin zona horaria, en UTC (138 columnas) |
 | Días de la semana | Arreglo de un enum `Weekday` (`MON`…`SUN`) | Hoy `String[]` con "Lun", "Mar"…, en español y sin validar |
 | Lista de ids (`delivery_vehicle_ids`) | Tabla intermedia con llave foránea | Hoy `String[]` sin integridad |
 | Correos de notificación | Tabla de contactos o `String[]` validado | Se decide en D2 |
@@ -115,11 +115,13 @@ Toda llave foránea tiene índice.
 - Cada migración se ensaya con `scripts/modelo-estandar/reset.ps1` y pasa los controles del plan §6.
 - El SQL escrito a mano en el código (11 archivos) se actualiza en el mismo commit que el renombre (F1.6).
 
-## 10. Decisiones abiertas
+## 10. Decisiones
 
-| # | Decisión | Opciones | Recomendación |
+Aprobadas por el dueño el 2026-11-27.
+
+| # | Decisión | Elegido | Cómo se aplica |
 |---|---|---|---|
-| E1 | Tablas en plural o en singular | Plural (`vehicles`), como 61 de 77 hoy · Singular (`vehicle`) | **Plural**: menos renombres, y es lo que ya domina. Las 3 tablas creadas hoy en singular se renombran |
-| E2 | Idioma de los valores de los enums | Inglés (`IN_PROGRESS`), cambiando lo que la API entrega · Español, como 12 de 25 hoy · Inglés en la base y traducción a la salida de la API | **Inglés en la base con traducción en la API**, así la API no cambia (G2) |
-| E3 | Instantes con o sin zona horaria | `timestamptz` · `timestamp` en UTC, como hoy | **`timestamptz`**: Colombia no tiene horario de verano, pero una empresa en otra zona horaria o un servidor mal configurado corrompen las fechas sin avisar. Se cambia tabla por tabla al migrar cada dominio |
-| E4 | `organization_id` de `text` a `uuid` con llave foránea | En cada dominio al migrarlo · En una migración aparte para las 50 tablas, ya | **Migración aparte, ya** (D1.7): es un cambio de tipo y no de nombres, no toca la API, y es la base de todo lo demás |
+| E1 | Tablas en plural o en singular | **Plural** | Lo que ya domina (61 de 77). Las tablas en singular, incluidas las 3 creadas en D1, se renombran al migrar su dominio |
+| E2 | Idioma de los valores de los enums | **Inglés en la base, traducción en la API** | La API sigue entregando los valores actuales (G2). La traducción vive en una capa de mapeo, no en los controladores |
+| E3 | Instantes con o sin zona horaria | **`timestamptz`** (`@db.Timestamptz(3)`) | Las tablas nuevas lo usan desde ya. Las existentes se cambian tabla por tabla al migrar cada dominio, convirtiendo desde UTC |
+| E4 | `organization_id` de `text` a `uuid` con llave foránea | **Migración aparte, ya** (D1.7) | ✅ Hecho: 50 tablas cambian de tipo y 52 ganan llave foránea con `ON DELETE RESTRICT`. No toca la API |
