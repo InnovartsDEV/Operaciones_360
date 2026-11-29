@@ -214,9 +214,9 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
 
   private async loadDisposalSites(
     organizationId: string,
-    where: Prisma.TratamientoTipoResiduoWhereInput,
+    where: Prisma.WasteTreatmentRuleWhereInput,
   ): Promise<Map<string, string[]>> {
-    const links = await this.prisma.tratamientoTipoResiduo.findMany({
+    const links = await this.prisma.wasteTreatmentRule.findMany({
       where: {
         AND: [
           where,

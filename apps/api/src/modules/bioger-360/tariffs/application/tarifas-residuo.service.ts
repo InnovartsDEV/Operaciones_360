@@ -200,7 +200,7 @@ export class TarifasResiduoService {
         where: { id: wasteTypeId, organizationId, deletedAt: null },
         select: { id: true },
       }),
-      this.prisma.tratamiento.findFirst({
+      this.prisma.wasteTreatment.findFirst({
         where: { id: tratamientoId, organizationId, deletedAt: null },
         select: { id: true },
       }),
@@ -225,7 +225,7 @@ export class TarifasResiduoService {
     if (!unit) {
       throw new BadRequestException('Unidad de medida no válida.');
     }
-    const pair = await this.prisma.tratamientoTipoResiduo.findUnique({
+    const pair = await this.prisma.wasteTreatmentRule.findUnique({
       where: { tratamientoId_wasteTypeId: { tratamientoId, wasteTypeId } },
       select: { id: true },
     });

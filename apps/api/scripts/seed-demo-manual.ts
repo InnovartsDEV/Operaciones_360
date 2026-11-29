@@ -74,7 +74,7 @@ async function findCatalog(organizationId: string) {
     },
   });
   if (!kg) throw new Error('No existe la unidad de medida KG.');
-  const links = await prisma.tratamientoTipoResiduo.findMany({
+  const links = await prisma.wasteTreatmentRule.findMany({
     where: {
       disposalSiteId: { not: null },
       tratamiento: { organizationId, active: true, deletedAt: null },
@@ -118,7 +118,7 @@ async function findCatalog(organizationId: string) {
     });
     const wasteType = candidates.find((w) => !/qa|test/i.test(w.name) && isFree({ wasteTypeId: w.id, tratamientoId: treatment.id }));
     if (!wasteType) throw new Error('No hay residuo no peligroso disponible para la demo.');
-    const link = await prisma.tratamientoTipoResiduo.upsert({
+    const link = await prisma.wasteTreatmentRule.upsert({
       where: { tratamientoId_wasteTypeId: { tratamientoId: treatment.id, wasteTypeId: wasteType.id } },
       create: { tratamientoId: treatment.id, wasteTypeId: wasteType.id, disposalSiteId },
       update: { disposalSiteId },

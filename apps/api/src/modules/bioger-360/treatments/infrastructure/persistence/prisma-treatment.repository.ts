@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, Tratamiento as PrismaTratamiento } from '@prisma/client';
+import type { Prisma, WasteTreatment as PrismaTratamiento } from '@prisma/client';
 import type {
   CreateTreatment,
   Treatment,
@@ -41,9 +41,9 @@ const WITH_WASTE_TYPES_INCLUDE = {
     },
     orderBy: { wasteType: { name: 'asc' } },
   },
-} satisfies Prisma.TratamientoInclude;
+} satisfies Prisma.WasteTreatmentInclude;
 
-type TreatmentRowWithWasteTypes = Prisma.TratamientoGetPayload<{
+type TreatmentRowWithWasteTypes = Prisma.WasteTreatmentGetPayload<{
   include: typeof WITH_WASTE_TYPES_INCLUDE;
 }>;
 
@@ -68,7 +68,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
     organizationId: string,
     dto: CreateTreatment,
   ): Promise<TreatmentEntity> {
-    const row = await this.prisma.tratamiento.create({
+    const row = await this.prisma.wasteTreatment.create({
       data: {
         organizationId,
         code: dto.code,
@@ -84,7 +84,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
     organizationId: string,
     query: TreatmentListQuery,
   ): Promise<TreatmentWithWasteTypesEntity[]> {
-    const rows = await this.prisma.tratamiento.findMany({
+    const rows = await this.prisma.wasteTreatment.findMany({
       where: {
         organizationId,
         deletedAt: null,
@@ -111,7 +111,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
   async findByIdWithWasteTypes(
     id: string,
   ): Promise<TreatmentWithWasteTypesEntity | null> {
-    const row = await this.prisma.tratamiento.findUnique({
+    const row = await this.prisma.wasteTreatment.findUnique({
       where: { id, deletedAt: null },
       include: WITH_WASTE_TYPES_INCLUDE,
     });
@@ -119,7 +119,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
   }
 
   async findById(id: string): Promise<TreatmentEntity | null> {
-    const row = await this.prisma.tratamiento.findUnique({
+    const row = await this.prisma.wasteTreatment.findUnique({
       where: { id, deletedAt: null },
     });
     return row ? toTreatment(row) : null;
@@ -129,14 +129,14 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
     organizationId: string,
     code: string,
   ): Promise<TreatmentEntity | null> {
-    const row = await this.prisma.tratamiento.findFirst({
+    const row = await this.prisma.wasteTreatment.findFirst({
       where: { organizationId, code, deletedAt: null },
     });
     return row ? toTreatment(row) : null;
   }
 
   async update(id: string, dto: UpdateTreatment): Promise<TreatmentEntity> {
-    const row = await this.prisma.tratamiento.update({
+    const row = await this.prisma.wasteTreatment.update({
       where: { id },
       data: {
         ...(dto.code !== undefined ? { code: dto.code } : {}),
@@ -151,7 +151,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
   }
 
   async setActive(id: string, active: boolean): Promise<TreatmentEntity> {
-    const row = await this.prisma.tratamiento.update({
+    const row = await this.prisma.wasteTreatment.update({
       where: { id },
       data: { active },
     });
@@ -159,7 +159,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
   }
 
   async remove(id: string): Promise<TreatmentEntity> {
-    const row = await this.prisma.tratamiento.update({
+    const row = await this.prisma.wasteTreatment.update({
       where: { id },
       data: { deletedAt: new Date() },
     });
@@ -172,14 +172,14 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
   ): Promise<void> {
     const wasteTypeIds = items.map((item) => item.wasteTypeId);
     await this.prisma.$transaction([
-      this.prisma.tratamientoTipoResiduo.deleteMany({
+      this.prisma.wasteTreatmentRule.deleteMany({
         where: {
           tratamientoId: treatmentId,
           wasteTypeId: { notIn: wasteTypeIds },
         },
       }),
       ...items.map((item) =>
-        this.prisma.tratamientoTipoResiduo.upsert({
+        this.prisma.wasteTreatmentRule.upsert({
           where: {
             tratamientoId_wasteTypeId: {
               tratamientoId: treatmentId,
@@ -201,7 +201,7 @@ export class PrismaTreatmentRepository implements TreatmentRepositoryPort {
     organizationId: string,
     wasteTypeId: string,
   ): Promise<TreatmentWithDisposalSiteEntity[]> {
-    const rows = await this.prisma.tratamiento.findMany({
+    const rows = await this.prisma.wasteTreatment.findMany({
       where: {
         organizationId,
         deletedAt: null,

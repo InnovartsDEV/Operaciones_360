@@ -120,8 +120,11 @@ export class ClientPortalReportsService {
           },
         },
       }),
-      this.prisma.clienteGenerador.findMany({
-        where: { clientId: client.id, generador: { organizationId } },
+      this.prisma.clientParty.findMany({
+        where: {
+          clientId: client.id,
+          generador: { organizationId, role: 'GENERATOR' },
+        },
         select: { generador: { select: { id: true, name: true } } },
       }),
     ]);
@@ -131,7 +134,7 @@ export class ClientPortalReportsService {
     ];
     const treatments =
       treatmentIds.length > 0
-        ? await this.prisma.tratamiento.findMany({
+        ? await this.prisma.wasteTreatment.findMany({
             where: { organizationId, id: { in: treatmentIds } },
             select: { id: true, name: true },
           })
@@ -147,66 +150,82 @@ export class ClientPortalReportsService {
       else entriesByTrip.set(entry.trip.id, [entry]);
     }
 
-    const rows: ClientWeighingReportRow[] = [...entriesByTrip.values()].map((group) => {
-      const trip = group[0].trip;
-      const allocated = group.map((entry) => toNumber(entry.allocatedNetWeight));
-      const netWeight = allocated.every((value) => value !== null)
-        ? roundKg(allocated.reduce<number>((sum, value) => sum + (value ?? 0), 0))
-        : trip._count.entries === group.length
-          ? toNumber(trip.netWeight)
+    const rows: ClientWeighingReportRow[] = [...entriesByTrip.values()].map(
+      (group) => {
+        const trip = group[0].trip;
+        const allocated = group.map((entry) =>
+          toNumber(entry.allocatedNetWeight),
+        );
+        const netWeight = allocated.every((value) => value !== null)
+          ? roundKg(
+              allocated.reduce<number>((sum, value) => sum + (value ?? 0), 0),
+            )
+          : trip._count.entries === group.length
+            ? toNumber(trip.netWeight)
+            : null;
+        const declared = group.map((entry) => toNumber(entry.declaredKg));
+        const requestedKg = declared.every((value) => value !== null)
+          ? roundKg(
+              declared.reduce<number>((sum, value) => sum + (value ?? 0), 0),
+            )
           : null;
-      const declared = group.map((entry) => toNumber(entry.declaredKg));
-      const requestedKg = declared.every((value) => value !== null)
-        ? roundKg(declared.reduce<number>((sum, value) => sum + (value ?? 0), 0))
-        : null;
-      const observations = trip.observations?.trim() || null;
-      const entryTypes = sortParkEntryTypes(
-        [...new Set(group.map((entry) => parkEntryTypeOf(entry.scheduledService)))],
-      );
-      return {
-        id: trip.id,
-        tripId: trip.id,
-        ticketNumber: trip.ticketNumber,
-        serviceDate: trip.serviceDate.toISOString().slice(0, 10),
-        entryAt: trip.entryAt?.toISOString() ?? null,
-        exitAt: trip.exitAt?.toISOString() ?? null,
-        clientName: client.name,
-        plate: trip.plate,
-        entryType: entryTypes[0],
-        driverName: trip.driver?.name ?? null,
-        generatorIds: distinct(
-          group.flatMap((entry) => (entry.generatorId ? [entry.generatorId] : [])),
-        ),
-        generatorName: distinct(group.map((entry) => entry.generatorName)).join(', '),
-        wasteTypeIds: distinct(group.map((entry) => entry.wasteTypeId)),
-        wasteTypeName: distinct(group.map((entry) => entry.wasteType.name)).join(', '),
-        treatmentName:
-          distinct(
-            group.flatMap((entry) => {
-              const name = treatmentName.get(entry.treatmentId);
-              return name ? [name] : [];
-            }),
-          ).join(', ') || null,
-        requestedKg,
-        fullWeight: toNumber(trip.entryWeight),
-        emptyWeight: toNumber(trip.exitWeight) ?? toNumber(trip.tareWeight),
-        netWeight,
-        netWeightMethod: trip.netWeightMethod,
-        sharedTrip: trip._count.entries > group.length,
-        differenceKg:
-          netWeight !== null && requestedKg !== null
-            ? Math.round((netWeight - requestedKg) * 100) / 100
-            : null,
-        observations,
-        tripStatus: trip.status,
-        status: reportStatus(
-          trip.status,
+        const observations = trip.observations?.trim() || null;
+        const entryTypes = sortParkEntryTypes([
+          ...new Set(
+            group.map((entry) => parkEntryTypeOf(entry.scheduledService)),
+          ),
+        ]);
+        return {
+          id: trip.id,
+          tripId: trip.id,
+          ticketNumber: trip.ticketNumber,
+          serviceDate: trip.serviceDate.toISOString().slice(0, 10),
+          entryAt: trip.entryAt?.toISOString() ?? null,
+          exitAt: trip.exitAt?.toISOString() ?? null,
+          clientName: client.name,
+          plate: trip.plate,
+          entryType: entryTypes[0],
+          driverName: trip.driver?.name ?? null,
+          generatorIds: distinct(
+            group.flatMap((entry) =>
+              entry.generatorId ? [entry.generatorId] : [],
+            ),
+          ),
+          generatorName: distinct(
+            group.map((entry) => entry.generatorName),
+          ).join(', '),
+          wasteTypeIds: distinct(group.map((entry) => entry.wasteTypeId)),
+          wasteTypeName: distinct(
+            group.map((entry) => entry.wasteType.name),
+          ).join(', '),
+          treatmentName:
+            distinct(
+              group.flatMap((entry) => {
+                const name = treatmentName.get(entry.treatmentId);
+                return name ? [name] : [];
+              }),
+            ).join(', ') || null,
+          requestedKg,
+          fullWeight: toNumber(trip.entryWeight),
+          emptyWeight: toNumber(trip.exitWeight) ?? toNumber(trip.tareWeight),
           netWeight,
-          trip.dateReviewNeeded,
+          netWeightMethod: trip.netWeightMethod,
+          sharedTrip: trip._count.entries > group.length,
+          differenceKg:
+            netWeight !== null && requestedKg !== null
+              ? Math.round((netWeight - requestedKg) * 100) / 100
+              : null,
           observations,
-        ),
-      };
-    });
+          tripStatus: trip.status,
+          status: reportStatus(
+            trip.status,
+            netWeight,
+            trip.dateReviewNeeded,
+            observations,
+          ),
+        };
+      },
+    );
 
     return {
       rows,

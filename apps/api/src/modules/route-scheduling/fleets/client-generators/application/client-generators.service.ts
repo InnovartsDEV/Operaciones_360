@@ -46,7 +46,7 @@ const generatorSelect = {
   documentNumber: true,
   active: true,
   documentType: { select: { name: true } },
-} satisfies Prisma.GeneradorSelect;
+} satisfies Prisma.PartySelect;
 
 function isOwn(row: GeneratorRow, identity: ClientIdentity): boolean {
   return (
@@ -79,11 +79,12 @@ export class ClientGeneratorsService {
   ): Promise<Generator[]> {
     const identity = await this.clientIdentity(organizationId, clientId);
     await this.ensureLinked(organizationId, clientId, identity);
-    const links = await this.prisma.clienteGenerador.findMany({
+    const links = await this.prisma.clientParty.findMany({
       where: {
         clientId,
         generador: {
           organizationId,
+          role: 'GENERATOR',
           ...(options.includeInactive ? {} : { active: true }),
         },
       },
@@ -154,11 +155,11 @@ export class ClientGeneratorsService {
     if (!UUID_PATTERN.test(generatorId)) {
       throw new NotFoundException('Generador no encontrado.');
     }
-    const removed = await this.prisma.clienteGenerador.deleteMany({
+    const removed = await this.prisma.clientParty.deleteMany({
       where: {
         clientId,
         generadorId: generatorId,
-        generador: { organizationId },
+        generador: { organizationId, role: 'GENERATOR' },
         client: { organizationId, deletedAt: null },
       },
     });
@@ -177,7 +178,7 @@ export class ClientGeneratorsService {
       this.requireLinked(organizationId, clientId, generatorId),
       this.clientIdentity(organizationId, clientId),
     ]);
-    const data: Prisma.GeneradorUncheckedUpdateInput = {};
+    const data: Prisma.PartyUncheckedUpdateInput = {};
     if (dto.name !== undefined) data.name = dto.name.trim();
     if (dto.documentTypeId !== undefined || dto.documentNumber !== undefined) {
       const type = await this.requireDocumentType(
@@ -195,7 +196,7 @@ export class ClientGeneratorsService {
       data.documentNumber = documentNumber;
     }
     try {
-      const row = await this.prisma.generador.update({
+      const row = await this.prisma.party.update({
         where: { id: generatorId },
         data,
         select: generatorSelect,
@@ -219,7 +220,7 @@ export class ClientGeneratorsService {
       this.requireLinked(organizationId, clientId, generatorId),
       this.clientIdentity(organizationId, clientId),
     ]);
-    const row = await this.prisma.generador.update({
+    const row = await this.prisma.party.update({
       where: { id: generatorId },
       data: { active },
       select: generatorSelect,
@@ -236,11 +237,11 @@ export class ClientGeneratorsService {
     if (ids.some((id) => !UUID_PATTERN.test(id))) {
       throw new BadRequestException(GENERATOR_NOT_ALLOWED_MESSAGE);
     }
-    const links = await this.prisma.clienteGenerador.findMany({
+    const links = await this.prisma.clientParty.findMany({
       where: {
         clientId,
         generadorId: { in: ids },
-        generador: { organizationId, active: true },
+        generador: { organizationId, role: 'GENERATOR', active: true },
       },
       select: { generador: { select: generatorSelect } },
     });
@@ -318,15 +319,19 @@ export class ClientGeneratorsService {
     identity: ClientIdentity,
   ): Promise<string | null> {
     if (!identity) return null;
-    const existing = await this.prisma.generador.findUnique({
+    const existing = await this.prisma.party.findUnique({
       where: {
-        organizationId_documentTypeId_documentNumber: {
+        organizationId_role_documentTypeId_documentNumber: {
           organizationId,
+          role: 'GENERATOR',
           documentTypeId: identity.documentTypeId,
           documentNumber: identity.documentNumber,
         },
       },
-      select: { id: true, clientes: { where: { clientId }, select: { id: true } } },
+      select: {
+        id: true,
+        clientes: { where: { clientId }, select: { id: true } },
+      },
     });
     if (existing && existing.clientes.length > 0) return existing.id;
     const generatorId =
@@ -347,25 +352,26 @@ export class ClientGeneratorsService {
     data: { name: string; documentTypeId: string; documentNumber: string },
   ): Promise<GeneratorRow> {
     const where = {
-      organizationId_documentTypeId_documentNumber: {
+      organizationId_role_documentTypeId_documentNumber: {
         organizationId,
+        role: 'GENERATOR' as const,
         documentTypeId: data.documentTypeId,
         documentNumber: data.documentNumber,
       },
     };
-    const existing = await this.prisma.generador.findUnique({
+    const existing = await this.prisma.party.findUnique({
       where,
       select: generatorSelect,
     });
     if (existing) return existing;
     try {
-      return await this.prisma.generador.create({
+      return await this.prisma.party.create({
         data: { organizationId, ...data },
         select: generatorSelect,
       });
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-      return this.prisma.generador.findUniqueOrThrow({
+      return this.prisma.party.findUniqueOrThrow({
         where,
         select: generatorSelect,
       });
@@ -373,7 +379,7 @@ export class ClientGeneratorsService {
   }
 
   private async link(clientId: string, generadorId: string) {
-    await this.prisma.clienteGenerador.upsert({
+    await this.prisma.clientParty.upsert({
       where: { clientId_generadorId: { clientId, generadorId } },
       create: { clientId, generadorId },
       update: {},
@@ -388,11 +394,11 @@ export class ClientGeneratorsService {
     if (!UUID_PATTERN.test(generatorId)) {
       throw new NotFoundException('Generador no encontrado.');
     }
-    const link = await this.prisma.clienteGenerador.findFirst({
+    const link = await this.prisma.clientParty.findFirst({
       where: {
         clientId,
         generadorId: generatorId,
-        generador: { organizationId },
+        generador: { organizationId, role: 'GENERATOR' },
         client: { organizationId, deletedAt: null },
       },
       select: { generador: { select: generatorSelect } },

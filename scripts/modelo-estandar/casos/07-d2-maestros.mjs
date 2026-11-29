@@ -51,6 +51,46 @@ if (created.ok) {
   check('BIOGER borra el tipo de prueba', removed.ok, String(removed.status));
 }
 
+// --- F2.7 · waste_treatments -----------------------------------------------------
+const treatments = await call(bioger, 'GET', 'treatments');
+const treatmentList = treatments.data?.items ?? treatments.data;
+check('BIOGER lista sus tratamientos', treatments.ok && Array.isArray(treatmentList) && treatmentList.length > 0, String(treatmentList?.length));
+const [[ruleCount]] = sql(`select count(*) from waste_treatment_rules r join waste_treatments t on t.id = r.treatment_id where t.organization_id = '${ORG}'`);
+check('Las reglas residuo + tratamiento siguen unidas a sus tratamientos', Number(ruleCount) > 0, ruleCount);
+
+// --- F2.3 · parties + client_parties ---------------------------------------------
+const [[clientId]] = sql(`select id from clients where organization_id = '${ORG}' and deleted_at is null order by code limit 1`);
+const docTypes = await call(bioger, 'GET', `clients/${clientId}/generators/document-types`);
+const docType = (docTypes.data ?? [])[0];
+check('Hay tipos de documento para generadores', !!docType, JSON.stringify(docTypes.body).slice(0, 120));
+if (docType) {
+  const gen = await call(bioger, 'POST', `clients/${clientId}/generators`, {
+    name: `Generador prueba D2 ${stamp}`,
+    documentTypeId: docType.id,
+    documentNumber: `77${stamp}`,
+  });
+  check('BIOGER agrega un generador al cliente', gen.ok, gen.ok ? '' : JSON.stringify(gen.body).slice(0, 200));
+  if (gen.ok) {
+    const genId = gen.data.id ?? gen.data?.generator?.id;
+    const [[role]] = sql(`select role from parties where id = '${genId}'`);
+    check('El generador queda en parties con role GENERATOR', role === 'GENERATOR', role);
+    const [[linked]] = sql(`select count(*) from client_parties where client_id = '${clientId}' and party_id = '${genId}'`);
+    check('Y queda vinculado al cliente en client_parties', linked === '1', linked);
+    const list = await call(bioger, 'GET', `clients/${clientId}/generators`);
+    const items = list.data?.items ?? list.data;
+    check('La lista de generadores del cliente lo incluye', Array.isArray(items) && items.some((item) => item.id === genId), String(items?.length));
+    const again = await call(bioger, 'POST', `clients/${clientId}/generators`, {
+      name: `Generador prueba D2 ${stamp}`,
+      documentTypeId: docType.id,
+      documentNumber: `77${stamp}`,
+    });
+    const [[same]] = sql(`select count(*) from parties where document_number = '77${stamp}'`);
+    check('El mismo documento no crea un segundo generador', same === '1', `${again.status} ${same}`);
+    const removed = await call(bioger, 'DELETE', `clients/${clientId}/generators/${genId}`);
+    check('BIOGER quita el generador de prueba', removed.ok, String(removed.status));
+  }
+}
+
 // --- Empresa sin residuos: tipo de carga sin perfil ---------------------------
 const org = await call(bioger, 'POST', 'auth/organization/create', {
   name: `Empresa Prueba D2 ${stamp}`,

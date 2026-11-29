@@ -33,7 +33,7 @@ function build(
     itemType: {
       findMany: jest.fn().mockResolvedValue(options.parameters ?? []),
     },
-    tratamientoTipoResiduo: {
+    wasteTreatmentRule: {
       findMany: jest.fn().mockResolvedValue([]),
     },
   };

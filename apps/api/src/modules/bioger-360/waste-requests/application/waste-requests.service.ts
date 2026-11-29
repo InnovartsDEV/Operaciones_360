@@ -1777,7 +1777,7 @@ export class WasteRequestsService {
     clientValue: string | null | undefined,
   ): Promise<string | null> {
     const link = treatmentId
-      ? await this.prisma.tratamientoTipoResiduo.findUnique({
+      ? await this.prisma.wasteTreatmentRule.findUnique({
           where: {
             tratamientoId_wasteTypeId: {
               tratamientoId: treatmentId,

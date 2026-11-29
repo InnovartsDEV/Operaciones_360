@@ -81,7 +81,7 @@ async function cleanPreviousRuns(organizationId: string) {
     where: { organizationId, name: { startsWith: MARKER }, deletedAt: null },
     data: { isActive: false, deletedAt: now },
   });
-  await prisma.generador.updateMany({
+  await prisma.party.updateMany({
     where: { organizationId, name: { startsWith: MARKER }, active: true },
     data: { active: false },
   });
@@ -153,11 +153,11 @@ async function findCatalog(organizationId: string) {
         include: { wasteProfile: true },
       });
       if (!wasteType) continue;
-      const treatment = await prisma.tratamiento.findFirst({
+      const treatment = await prisma.wasteTreatment.findFirst({
         where: { id: tariff.tratamientoId, active: true, deletedAt: null },
       });
       if (!treatment) continue;
-      const link = await prisma.tratamientoTipoResiduo.findFirst({
+      const link = await prisma.wasteTreatmentRule.findFirst({
         where: {
           tratamientoId: treatment.id,
           wasteTypeId: wasteType.id,
@@ -243,7 +243,7 @@ async function main() {
     data: { clientId: client.id, tarifaResiduoId: catalog.tariff.id },
   });
 
-  const generator = await prisma.generador.create({
+  const generator = await prisma.party.create({
     data: {
       organizationId,
       name: `${MARKER} Generador ${RUN}`,
@@ -251,7 +251,7 @@ async function main() {
       documentNumber: `PB${RUN}`,
     },
   });
-  await prisma.clienteGenerador.create({
+  await prisma.clientParty.create({
     data: { clientId: client.id, generadorId: generator.id },
   });
 

@@ -5,7 +5,7 @@ function build() {
   const deleteManyOp = Symbol('deleteMany');
   const upsertOps: symbol[] = [];
   const prisma = {
-    tratamientoTipoResiduo: {
+    wasteTreatmentRule: {
       deleteMany: jest.fn().mockReturnValue(deleteManyOp),
       upsert: jest.fn().mockImplementation(() => {
         const op = Symbol('upsert');
@@ -30,7 +30,7 @@ describe('PrismaTreatmentRepository.replaceWasteTypes', () => {
       { wasteTypeId: 'lodos', disposalSiteId: 'celda-02' },
     ]);
 
-    expect(prisma.tratamientoTipoResiduo.deleteMany).toHaveBeenCalledWith({
+    expect(prisma.wasteTreatmentRule.deleteMany).toHaveBeenCalledWith({
       where: {
         tratamientoId: 'tr-1',
         wasteTypeId: { notIn: ['aceite', 'lodos'] },
@@ -46,8 +46,8 @@ describe('PrismaTreatmentRepository.replaceWasteTypes', () => {
       { wasteTypeId: 'lodos', disposalSiteId: 'celda-02' },
     ]);
 
-    expect(prisma.tratamientoTipoResiduo.upsert).toHaveBeenCalledTimes(2);
-    expect(prisma.tratamientoTipoResiduo.upsert).toHaveBeenNthCalledWith(1, {
+    expect(prisma.wasteTreatmentRule.upsert).toHaveBeenCalledTimes(2);
+    expect(prisma.wasteTreatmentRule.upsert).toHaveBeenNthCalledWith(1, {
       where: {
         tratamientoId_wasteTypeId: {
           tratamientoId: 'tr-1',
@@ -61,7 +61,7 @@ describe('PrismaTreatmentRepository.replaceWasteTypes', () => {
       },
       update: { disposalSiteId: 'celda-04' },
     });
-    expect(prisma.tratamientoTipoResiduo.upsert).toHaveBeenNthCalledWith(
+    expect(prisma.wasteTreatmentRule.upsert).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
         create: {
@@ -93,9 +93,9 @@ describe('PrismaTreatmentRepository.replaceWasteTypes', () => {
 
     await repository.replaceWasteTypes('tr-1', []);
 
-    expect(prisma.tratamientoTipoResiduo.deleteMany).toHaveBeenCalledWith({
+    expect(prisma.wasteTreatmentRule.deleteMany).toHaveBeenCalledWith({
       where: { tratamientoId: 'tr-1', wasteTypeId: { notIn: [] } },
     });
-    expect(prisma.tratamientoTipoResiduo.upsert).not.toHaveBeenCalled();
+    expect(prisma.wasteTreatmentRule.upsert).not.toHaveBeenCalled();
   });
 });

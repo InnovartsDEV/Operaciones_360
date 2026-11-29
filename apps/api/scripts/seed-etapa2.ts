@@ -199,11 +199,11 @@ async function main() {
       name: 'Celda pruebas Etapa 2',
     },
   });
-  const treatment = await prisma.tratamiento.upsert({
+  const treatment = await prisma.wasteTreatment.upsert({
     where: {
       id:
         (
-          await prisma.tratamiento.findFirst({
+          await prisma.wasteTreatment.findFirst({
             where: { organizationId, code: `${TAG}-TRAT` },
           })
         )?.id ?? randomUUID(),
@@ -216,16 +216,16 @@ async function main() {
     },
   });
   for (const wasteType of [respel, ordinary]) {
-    const link = await prisma.tratamientoTipoResiduo.findFirst({
+    const link = await prisma.wasteTreatmentRule.findFirst({
       where: { tratamientoId: treatment.id, wasteTypeId: wasteType.id },
     });
     if (link) {
-      await prisma.tratamientoTipoResiduo.update({
+      await prisma.wasteTreatmentRule.update({
         where: { id: link.id },
         data: { disposalSiteId: site.id },
       });
     } else {
-      await prisma.tratamientoTipoResiduo.create({
+      await prisma.wasteTreatmentRule.create({
         data: {
           tratamientoId: treatment.id,
           wasteTypeId: wasteType.id,

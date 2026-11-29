@@ -80,7 +80,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
   ): Promise<DisposalSiteMap> {
     const map: DisposalSiteMap = new Map();
     if (rows.length === 0) return map;
-    const links = await this.prisma.tratamientoTipoResiduo.findMany({
+    const links = await this.prisma.wasteTreatmentRule.findMany({
       where: {
         OR: rows.map((row) => ({
           tratamientoId: row.tratamientoId,

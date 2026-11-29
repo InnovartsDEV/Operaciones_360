@@ -440,13 +440,13 @@ async function main() {
       });
       console.log(`Celda de disposición creada: ${item.code}`);
     }
-    const existingTreatment = await prisma.tratamiento.findFirst({
+    const existingTreatment = await prisma.wasteTreatment.findFirst({
       where: { organizationId: seededOrg.id, code: item.code, deletedAt: null },
     });
     if (existingTreatment) {
       console.log(`Tratamiento ya existe: ${item.code}, se omite`);
     } else {
-      await prisma.tratamiento.create({
+      await prisma.wasteTreatment.create({
         data: {
           organizationId: seededOrg.id,
           code: item.code,
@@ -466,7 +466,7 @@ async function main() {
       },
       select: { id: true, code: true },
     }),
-    prisma.tratamiento.findMany({
+    prisma.wasteTreatment.findMany({
       where: {
         organizationId: seededOrg.id,
         code: { in: celdaCodes },
@@ -496,7 +496,7 @@ async function main() {
       );
       continue;
     }
-    await prisma.tratamientoTipoResiduo.upsert({
+    await prisma.wasteTreatmentRule.upsert({
       where: {
         tratamientoId_wasteTypeId: { tratamientoId, wasteTypeId: wasteType.id },
       },

@@ -44,7 +44,7 @@ function build() {
       );
     },
   );
-  const prisma = { tratamientoTipoResiduo: { findUnique } };
+  const prisma = { wasteTreatmentRule: { findUnique } };
   const treatments = [
     { id: 'T01', disposalSite: { id: 'celda-04' } },
     { id: 'T02', disposalSite: { id: 'celda-02' } },

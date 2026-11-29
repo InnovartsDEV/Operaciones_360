@@ -83,7 +83,7 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
   }
 
   async findTreatmentLinks(id: string): Promise<DisposalSiteTreatmentLink[]> {
-    const links = await this.prisma.tratamientoTipoResiduo.findMany({
+    const links = await this.prisma.wasteTreatmentRule.findMany({
       where: { disposalSiteId: id, tratamiento: { deletedAt: null } },
       select: {
         id: true,
@@ -103,7 +103,7 @@ export class PrismaDisposalSiteRepository implements DisposalSiteRepositoryPort 
   }
 
   countActiveTreatmentLinks(id: string): Promise<number> {
-    return this.prisma.tratamientoTipoResiduo.count({
+    return this.prisma.wasteTreatmentRule.count({
       where: {
         disposalSiteId: id,
         tratamiento: { deletedAt: null, active: true },
