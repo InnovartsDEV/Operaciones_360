@@ -66,6 +66,9 @@ los enums `Liquidation*` y sus 2 filas en `_prisma_migrations`).
 docker compose exec -T postgres-estandar psql -U estandar -d estandar -tA < scripts/modelo-estandar/baseline.sql \
   > scripts/modelo-estandar/out/baseline-before.txt
 
+# Índices parciales y CHECK (control G7), comparar con out/indices-before.txt
+docker compose exec -T postgres-estandar psql -U estandar -d estandar -AtF '|' < scripts/modelo-estandar/indices-check.sql \n  > scripts/modelo-estandar/out/indices-after.txt
+
 # API de la rama contra la base de pruebas (puerto 3001, Redis /1 para no compartir la cola de correos)
 cd apps/api && DATABASE_URL=postgresql://estandar:estandar@localhost:5433/estandar?schema=public \
   REDIS_URL=redis://localhost:6379/1 PORT=3001 pnpm exec nest start

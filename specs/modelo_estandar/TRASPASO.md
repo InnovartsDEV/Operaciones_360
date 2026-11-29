@@ -1,6 +1,6 @@
 # Traspaso · estandarización del modelo de datos
 
-Punto de partida para seguir el trabajo en una sesión nueva. Actualizado: 2026-11-27.
+Punto de partida para seguir el trabajo en una sesión nueva. Actualizado: 2026-11-29.
 
 ## Qué es esto
 
@@ -12,6 +12,7 @@ Bioger 360 no se puede romper.
 |---|---|
 | [plan.md](plan.md) | Plan por dominios (D0 a D6), garantías, controles, riesgos, hallazgos y decisiones abiertas |
 | [convenciones-bd.md](convenciones-bd.md) | Estándar de base de datos, medido contra el estado actual |
+| [inventario-indices.md](inventario-indices.md) | Índices parciales y CHECK de hoy, a qué tabla van y cómo se recrean (F1.4) |
 | [mapa-tablas.md](mapa-tablas.md) | Cada tabla de hoy: a qué tabla va, en qué capa y qué cambio necesita. Sus nombres mandan sobre los del plan y del modelo ER |
 | Modelo ER (v4) | https://claude.ai/artifact/XwtBQc27JYtMKz7FtFwJqd |
 
@@ -59,8 +60,7 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 ## Siguiente paso
 
 1. E1 a E4 aprobados el 2026-11-27 (`convenciones-bd.md` §10): tablas en plural, enums en inglés con traducción en la API, `timestamptz`, `organization_id` a UUID ya.
-2. Terminar D1 (D1.7 ya está hecho, sin commit: ver `plan.md`):
-   - F1.4: inventario de índices.
+2. Terminar D1 (D1.7 en `08c6491`; F1.4 hecho, ver `inventario-indices.md`):
    - F1.5: filtro de menú y API por módulo.
    - F1.6: prueba del SQL escrito a mano.
 3. D2, maestros. Incluye corregir H8: `clients.document` es único en toda la base.
