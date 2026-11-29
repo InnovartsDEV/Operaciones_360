@@ -334,7 +334,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     filter: ScheduledServicePageFilter,
   ): Promise<ScheduledServicePage> {
     const conditions: Prisma.Sql[] = [
-      Prisma.sql`ss.organization_id = ${organizationId}`,
+      Prisma.sql`ss.organization_id = ${organizationId}::uuid`,
       Prisma.sql`ss.service_date >= ${filter.startDate}::date`,
       Prisma.sql`ss.service_date <= ${filter.endDate}::date`,
     ];
@@ -426,7 +426,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
     const rows = await this.prisma.$queryRaw<
       { vehicle_id: string; date: string; count: number; load: number }[]
     >(
-      Prisma.sql`SELECT vehicle_id, service_date::text AS date, COUNT(*)::int AS count, COALESCE(SUM(estimated_load), 0)::float8 AS load FROM scheduled_services WHERE organization_id = ${organizationId} AND service_date >= ${startDate}::date AND service_date <= ${endDate}::date GROUP BY vehicle_id, service_date`,
+      Prisma.sql`SELECT vehicle_id, service_date::text AS date, COUNT(*)::int AS count, COALESCE(SUM(estimated_load), 0)::float8 AS load FROM scheduled_services WHERE organization_id = ${organizationId}::uuid AND service_date >= ${startDate}::date AND service_date <= ${endDate}::date GROUP BY vehicle_id, service_date`,
     );
     return rows.map((row) => ({
       vehicleId: row.vehicle_id,

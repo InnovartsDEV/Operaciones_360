@@ -190,7 +190,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     clientIds: string[] | undefined,
   ): Promise<string[]> {
     const conditions: Prisma.Sql[] = [
-      Prisma.sql`fr.organization_id = ${organizationId}`,
+      Prisma.sql`fr.organization_id = ${organizationId}::uuid`,
       Prisma.sql`fr.deleted_at IS NULL`,
       Prisma.sql`fr.client_id IS NULL`,
     ];

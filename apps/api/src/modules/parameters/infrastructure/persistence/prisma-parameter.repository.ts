@@ -110,7 +110,7 @@ export class PrismaParameterRepository implements ParameterRepositoryPort {
   ): Promise<ParameterPage> {
     const pattern = `%${escapeLike(filter.search!)}%`;
     const conditions = [
-      Prisma.sql`organization_id = ${organizationId}`,
+      Prisma.sql`organization_id = ${organizationId}::uuid`,
       Prisma.sql`deleted_at IS NULL`,
       Prisma.sql`(f_unaccent(name) ILIKE f_unaccent(${pattern}) OR f_unaccent(code) ILIKE f_unaccent(${pattern}))`,
     ];

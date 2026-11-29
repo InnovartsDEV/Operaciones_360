@@ -1,0 +1,115 @@
+-- Modelo estandar, D1.7 (decision E4): organization_id pasa de text a uuid y gana llave foranea
+-- a organization con ON DELETE RESTRICT. Se escribe a mano porque Prisma haria DROP + ADD
+-- de la columna. El cast conserva los datos: se comprobo antes que todos los valores son UUID
+-- validos y que ninguno apunta a una organizacion inexistente.
+
+-- AlterColumnType
+ALTER TABLE "areas" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "audit_logs" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "client_delivery_windows" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "client_portal_accounts" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "client_portal_notifications" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "cliente_tarifa_generacion" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "cliente_tarifa_version" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "clients" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "configuracion_ejes" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "delivery_proposal_counters" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "disposal_sites" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "disposal_trip_entries" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "disposal_trip_ticket_counters" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "disposal_trips" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "driver_crew_members" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "drivers" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "email_logs" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "fixed_route_stop_waste_types" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "fixed_routes" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "form_submissions" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "forms" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "generadores" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "organization_role" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "parameter_types" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "parameters" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "role_permission_overrides" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "route_departures" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "route_exclusions" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "scales" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "scheduled_service_discharge_counters" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "scheduled_service_discharges" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "scheduled_service_results" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "scheduled_service_waste_types" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "scheduled_services" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "tarifa_migracion_pendiente" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "tarifa_residuo" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "tarifa_vehiculo" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "tariffs" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "tipo_residuo" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "transportation_companies" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "tratamientos" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "vehicle_assigned" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "vehicle_departures" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "vehicle_technical_sheets" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "vehicles" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "waste_request_delivery_proposals" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "waste_request_drafts" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "waste_request_notification_settings" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "waste_requests" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+ALTER TABLE "zones" ALTER COLUMN "organization_id" SET DATA TYPE UUID USING "organization_id"::uuid;
+
+-- CreateIndex
+CREATE INDEX "client_portal_notifications_organization_id_idx" ON "client_portal_notifications"("organization_id");
+CREATE INDEX "cliente_tarifa_version_organization_id_idx" ON "cliente_tarifa_version"("organization_id");
+CREATE INDEX "tarifa_migracion_pendiente_organization_id_idx" ON "tarifa_migracion_pendiente"("organization_id");
+
+-- AddForeignKey
+ALTER TABLE "areas" ADD CONSTRAINT "areas_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "client_delivery_windows" ADD CONSTRAINT "client_delivery_windows_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "client_portal_accounts" ADD CONSTRAINT "client_portal_accounts_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "client_portal_notifications" ADD CONSTRAINT "client_portal_notifications_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "cliente_tarifa_generacion" ADD CONSTRAINT "cliente_tarifa_generacion_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "cliente_tarifa_version" ADD CONSTRAINT "cliente_tarifa_version_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "clients" ADD CONSTRAINT "clients_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "configuracion_ejes" ADD CONSTRAINT "configuracion_ejes_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "delivery_proposal_counters" ADD CONSTRAINT "delivery_proposal_counters_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "disposal_sites" ADD CONSTRAINT "disposal_sites_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "disposal_trip_entries" ADD CONSTRAINT "disposal_trip_entries_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "disposal_trip_ticket_counters" ADD CONSTRAINT "disposal_trip_ticket_counters_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "disposal_trips" ADD CONSTRAINT "disposal_trips_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "driver_crew_members" ADD CONSTRAINT "driver_crew_members_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "drivers" ADD CONSTRAINT "drivers_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "fixed_route_stop_waste_types" ADD CONSTRAINT "fixed_route_stop_waste_types_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "fixed_routes" ADD CONSTRAINT "fixed_routes_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "folio_counters" ADD CONSTRAINT "folio_counters_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "form_submissions" ADD CONSTRAINT "form_submissions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "forms" ADD CONSTRAINT "forms_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "generadores" ADD CONSTRAINT "generadores_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "organization_role" ADD CONSTRAINT "organization_role_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "parameter_types" ADD CONSTRAINT "parameter_types_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "parameters" ADD CONSTRAINT "parameters_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "role_permission_overrides" ADD CONSTRAINT "role_permission_overrides_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "route_departures" ADD CONSTRAINT "route_departures_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "route_exclusions" ADD CONSTRAINT "route_exclusions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scales" ADD CONSTRAINT "scales_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scheduled_service_counters" ADD CONSTRAINT "scheduled_service_counters_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scheduled_service_discharge_counters" ADD CONSTRAINT "scheduled_service_discharge_counters_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scheduled_service_discharges" ADD CONSTRAINT "scheduled_service_discharges_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scheduled_service_results" ADD CONSTRAINT "scheduled_service_results_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scheduled_service_waste_types" ADD CONSTRAINT "scheduled_service_waste_types_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scheduled_services" ADD CONSTRAINT "scheduled_services_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "tarifa_migracion_pendiente" ADD CONSTRAINT "tarifa_migracion_pendiente_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "tarifa_residuo" ADD CONSTRAINT "tarifa_residuo_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "tarifa_vehiculo" ADD CONSTRAINT "tarifa_vehiculo_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "tariffs" ADD CONSTRAINT "tariffs_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "tipo_residuo" ADD CONSTRAINT "tipo_residuo_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "transportation_companies" ADD CONSTRAINT "transportation_companies_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "tratamientos" ADD CONSTRAINT "tratamientos_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "vehicle_assigned" ADD CONSTRAINT "vehicle_assigned_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "vehicle_departures" ADD CONSTRAINT "vehicle_departures_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "vehicle_technical_sheets" ADD CONSTRAINT "vehicle_technical_sheets_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "waste_request_delivery_proposals" ADD CONSTRAINT "waste_request_delivery_proposals_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "waste_request_drafts" ADD CONSTRAINT "waste_request_drafts_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "waste_request_notification_settings" ADD CONSTRAINT "waste_request_notification_settings_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "waste_requests" ADD CONSTRAINT "waste_requests_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "zones" ADD CONSTRAINT "zones_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

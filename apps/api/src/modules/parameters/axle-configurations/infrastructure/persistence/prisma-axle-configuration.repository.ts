@@ -117,7 +117,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
   ): Promise<AxleConfigurationPage> {
     const pattern = `%${escapeLike(filters.search!)}%`;
     const conditions = [
-      Prisma.sql`c.organization_id = ${organizationId}`,
+      Prisma.sql`c.organization_id = ${organizationId}::uuid`,
       Prisma.sql`c.deleted_at IS NULL`,
       Prisma.sql`(f_unaccent(c.designacion) ILIKE f_unaccent(${pattern}) OR f_unaccent(p.name) ILIKE f_unaccent(${pattern}))`,
     ];

@@ -109,7 +109,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     const source = tariffIds.length > 0 ? 'TARIFA' : 'CATALOGO';
 
     const base = [
-      Prisma.sql`organization_id = ${organizationId}`,
+      Prisma.sql`organization_id = ${organizationId}::uuid`,
       source === 'TARIFA'
         ? Prisma.sql`id = ANY(${tariffIds}::uuid[])`
         : Prisma.sql`active = true AND deleted_at IS NULL`,
