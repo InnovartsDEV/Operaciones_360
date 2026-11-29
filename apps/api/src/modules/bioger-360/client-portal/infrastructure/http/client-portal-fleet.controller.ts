@@ -10,8 +10,10 @@ import {
   UpdateClientVehicleDto,
 } from '../../../clients/infrastructure/http/dto/client-fleet.dto';
 import { ClientPortalFleetService } from '../../application/client-portal-fleet.service';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @Roles(['client'])
+@RequiresModule('CUSTOMER_PORTAL')
 @Controller('client-portal/organizations/:organizationId/fleet')
 export class ClientPortalFleetController {
   constructor(private readonly service: ClientPortalFleetService) {}

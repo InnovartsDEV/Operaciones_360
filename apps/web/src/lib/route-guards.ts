@@ -4,7 +4,12 @@ import { sessionQueryOptions } from './session';
 import { isOfflineError } from './api-client';
 import { isBrowserOffline } from './offline';
 import { externalHomePath, isClient, isDriver, isSuperAdmin } from './roles';
-import { activeMemberQueryOptions, resolvePermissions, rolesQueryOptions } from './permissions';
+import {
+    activeMemberQueryOptions,
+    organizationModulesQueryOptions,
+    resolvePermissions,
+    rolesQueryOptions,
+} from './permissions';
 
 function isNetworkFailure(error: unknown) {
     return isOfflineError(error) || error instanceof TypeError || isBrowserOffline();
@@ -84,17 +89,20 @@ export async function requirePermission(
     const organizationId = session.session.activeOrganizationId ?? undefined;
     const rolesOptions = rolesQueryOptions(organizationId);
     const activeMemberOptions = activeMemberQueryOptions(organizationId);
-    const [roles, activeMember] = await loadOrOffline(
+    const modulesOptions = organizationModulesQueryOptions(organizationId);
+    const [roles, activeMember, modules] = await loadOrOffline(
         () =>
             Promise.all([
                 queryClient.ensureQueryData(rolesOptions),
                 queryClient.ensureQueryData(activeMemberOptions),
+                queryClient.ensureQueryData(modulesOptions),
             ]),
         () =>
             queryClient.getQueryData(rolesOptions.queryKey) !== undefined &&
-            queryClient.getQueryData(activeMemberOptions.queryKey) !== undefined,
+            queryClient.getQueryData(activeMemberOptions.queryKey) !== undefined &&
+            queryClient.getQueryData(modulesOptions.queryKey) !== undefined,
     );
-    const granted = resolvePermissions(roles, activeMember?.role);
+    const granted = resolvePermissions(roles, activeMember?.role, modules);
     const resources = Array.isArray(resource) ? resource : [resource];
     const hasAccess = resources.some((r) =>
         action ? granted.has(`${r}:${action}`) : [...granted].some((key) => key.startsWith(`${r}:`)),

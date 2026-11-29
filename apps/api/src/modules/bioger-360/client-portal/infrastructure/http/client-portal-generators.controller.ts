@@ -12,8 +12,10 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Audited } from '../../../../audit/infrastructure/http/audited.decorator';
 import { CreateGeneratorDto } from '../../../clients/infrastructure/http/dto/generators.dto';
 import { ClientPortalGeneratorsService } from '../../application/client-portal-generators.service';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @Roles(['client'])
+@RequiresModule('CUSTOMER_PORTAL', 'WASTE')
 @Controller('client-portal/organizations/:organizationId/generators')
 export class ClientPortalGeneratorsController {
   constructor(private readonly service: ClientPortalGeneratorsService) {}

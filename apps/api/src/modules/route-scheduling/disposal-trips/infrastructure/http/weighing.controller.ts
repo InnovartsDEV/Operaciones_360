@@ -35,8 +35,10 @@ import { RegisterExitDto } from './dto/register-exit.dto';
 import { CreateWeighingGeneratorDto } from './dto/create-weighing-generator.dto';
 import { AdjustAllocationDto } from './dto/adjust-allocation.dto';
 import { ClientWasteTypesQueryDto } from '../../../scheduled-services/infrastructure/http/dto/client-waste-types-query.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WEIGHING')
 @Controller('weighing')
 export class WeighingController {
   constructor(

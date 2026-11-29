@@ -50,8 +50,10 @@ import {
   WasteRequestPrecheckDto,
 } from './dto/create-waste-request.dto';
 import { VehiclesAvailabilityQueryDto } from './dto/vehicles-availability-query.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WASTE')
 @Controller('waste-requests')
 export class WasteRequestsController {
   constructor(

@@ -21,8 +21,10 @@ import {
   SetGeneratorActiveDto,
   UpdateGeneratorDto,
 } from './dto/generators.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WASTE')
 @Controller('clients/:id/generators')
 export class ClientGeneratorsController {
   constructor(private readonly generators: ClientGeneratorsService) {}

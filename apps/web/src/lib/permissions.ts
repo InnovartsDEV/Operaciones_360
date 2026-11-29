@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import type { Role } from '@repo/shared';
-import { resolveGrantedPermissions } from '@repo/shared';
+import type { OrganizationModuleCode, OrganizationModules, Role } from '@repo/shared';
+import { filterGrantedByModules, resolveGrantedPermissions } from '@repo/shared';
 import { apiClient } from './api-client';
 import { STALE } from './query-config';
 import { authClient } from './auth-client';
@@ -13,6 +13,18 @@ export function rolesQueryKey(organizationId: string | undefined) {
 
 export function activeMemberQueryKey(organizationId: string | undefined) {
     return ['active-member', organizationId] as const;
+}
+
+export function organizationModulesQueryKey(organizationId: string | undefined) {
+    return ['organization-modules', organizationId] as const;
+}
+
+export function organizationModulesQueryOptions(organizationId: string | undefined) {
+    return queryOptions({
+        queryKey: organizationModulesQueryKey(organizationId),
+        queryFn: async () => (await apiClient.get<OrganizationModules>('/api/organization/modules')).modules,
+        staleTime: STALE.session,
+    });
 }
 
 export function rolesQueryOptions(organizationId: string | undefined) {
@@ -35,9 +47,13 @@ export function activeMemberQueryOptions(organizationId: string | undefined) {
     });
 }
 
-export function resolvePermissions(roles: Role[] | undefined, memberRole: string | undefined | null) {
-    if (!roles) return new Set<string>();
-    return resolveGrantedPermissions(roles, memberRole);
+export function resolvePermissions(
+    roles: Role[] | undefined,
+    memberRole: string | undefined | null,
+    modules: readonly OrganizationModuleCode[] | undefined,
+) {
+    if (!roles || !modules) return new Set<string>();
+    return filterGrantedByModules(resolveGrantedPermissions(roles, memberRole), modules);
 }
 
 export function usePermissions() {
@@ -50,10 +66,14 @@ export function usePermissions() {
         ...activeMemberQueryOptions(organizationId),
         enabled: !!organizationId,
     });
+    const modulesQuery = useQuery({
+        ...organizationModulesQueryOptions(organizationId),
+        enabled: !!organizationId,
+    });
 
     const granted = useMemo(
-        () => resolvePermissions(rolesQuery.data, activeMemberQuery.data?.role),
-        [rolesQuery.data, activeMemberQuery.data],
+        () => resolvePermissions(rolesQuery.data, activeMemberQuery.data?.role, modulesQuery.data),
+        [rolesQuery.data, activeMemberQuery.data, modulesQuery.data],
     );
 
     function can(resource: string, action: string) {
@@ -67,12 +87,17 @@ export function usePermissions() {
         return false;
     }
 
+    function hasModule(module: OrganizationModuleCode) {
+        return modulesQuery.data?.includes(module) ?? false;
+    }
+
     return {
         can,
         canAny,
+        hasModule,
         role: activeMemberQuery.data?.role,
         memberId: activeMemberQuery.data?.id,
         isSuperAdmin: isSuperAdmin(session?.user.role),
-        isPending: rolesQuery.isPending || activeMemberQuery.isPending,
+        isPending: rolesQuery.isPending || activeMemberQuery.isPending || modulesQuery.isPending,
     };
 }

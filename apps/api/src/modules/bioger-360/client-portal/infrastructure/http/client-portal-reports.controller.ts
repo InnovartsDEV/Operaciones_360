@@ -4,12 +4,14 @@ import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { createZodDto } from 'nestjs-zod';
 import { clientWeighingReportQuerySchema } from '@repo/shared';
 import { ClientPortalReportsService } from '../../application/client-portal-reports.service';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 class ClientWeighingReportQueryDto extends createZodDto(
   clientWeighingReportQuerySchema,
 ) {}
 
 @Roles(['client'])
+@RequiresModule('CUSTOMER_PORTAL', 'WASTE')
 @Controller('client-portal/organizations/:organizationId/reports')
 export class ClientPortalReportsController {
   constructor(private readonly service: ClientPortalReportsService) {}

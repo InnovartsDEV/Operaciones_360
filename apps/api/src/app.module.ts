@@ -25,6 +25,7 @@ import { AreasModule } from './modules/areas/areas.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { OrganizationBrandingModule } from './modules/organization-branding/organization-branding.module';
+import { OrganizationModulesModule } from './modules/organization-modules/organization-modules.module';
 import { UsersModule } from './modules/users/users.module';
 import { ZonesModule } from './modules/parameters/zones/zones.module';
 import { DisposalSitesModule } from './modules/parameters/disposal-sites/disposal-sites.module';
@@ -77,6 +78,7 @@ import { RequestContextMiddleware } from './common/middleware/request-context.mi
     RolesModule,
     OrganizationsModule,
     OrganizationBrandingModule,
+    OrganizationModulesModule,
     UsersModule,
     ZonesModule,
     DisposalSitesModule,

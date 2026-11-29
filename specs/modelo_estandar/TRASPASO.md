@@ -29,9 +29,9 @@ Bioger 360 no se puede romper.
 | Base de pruebas | `docker compose --profile estandar up -d postgres-estandar` · puerto 5433 · usuario, clave y base `estandar` |
 | Volver al punto de partida | `powershell -File scripts/modelo-estandar/reset.ps1`: borra el schema, restaura `dumps/estandar-con-casos-2026-11-24.dump` y aplica las migraciones de la rama |
 | API de la rama | Desde `apps/api`: `DATABASE_URL=postgresql://estandar:estandar@localhost:5433/estandar?schema=public`, `REDIS_URL=redis://localhost:6379/1`, `PORT=3001`, `pnpm exec nest start`. Redis es el contenedor `authmodule-redis-1` |
-| Usuario de prueba | `qa.estandar@local.test` / `Estandar#2026x` (admin de BIOGER y superadmin), **solo en la base de pruebas** |
+| Usuario de prueba | `qa.estandar@local.test` / `Estandar#2026x` (admin de BIOGER y superadmin), **solo en la base de pruebas**. En el dump es `user`; `reset.ps1` lo deja como superadmin |
 | Conductores de prueba | `conductor.a@local.test`, `conductor.b@local.test`, `carlos.rojas@example.com`, clave `Conductor#2026x` |
-| Casos de prueba | `scripts/modelo-estandar/casos/` (01 a 04 crean datos; 05 comprueba que Siesa sea opcional) |
+| Casos de prueba | `scripts/modelo-estandar/casos/` (01 a 04 crean datos; 05 comprueba que Siesa sea opcional; 06 comprueba los módulos por organización) |
 | Controles | `baseline.sql` (foto de datos), `api-snapshot.sh` (foto de la API, que depende de la fecha: se compara el mismo día) |
 | Pruebas | `pnpm --filter api test`: 80 suites, 1006 pruebas en verde al 2026-11-27 |
 
@@ -60,9 +60,9 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 ## Siguiente paso
 
 1. E1 a E4 aprobados el 2026-11-27 (`convenciones-bd.md` §10): tablas en plural, enums en inglés con traducción en la API, `timestamptz`, `organization_id` a UUID ya.
-2. Terminar D1 (D1.7 en `08c6491`; F1.4 hecho, ver `inventario-indices.md`):
-   - F1.5: filtro de menú y API por módulo.
+2. Terminar D1 (D1.7, F1.4 y F1.5 hechos, ver `plan.md`):
    - F1.6: prueba del SQL escrito a mano.
+   - Pendiente menor de F1.5: pantalla para que el superadmin active o apague módulos (hoy solo por API, `PUT /api/admin/organizations/:id/modules`).
 3. D2, maestros. Incluye corregir H8: `clients.document` es único en toda la base.
 
 ## Pendiente de responder por el dueño

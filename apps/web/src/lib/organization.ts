@@ -1,11 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
-import { resolveGrantedPermissions } from '@repo/shared';
 import { apiClient } from './api-client';
 import { authClient } from './auth-client';
 import { clearPersistedQueryData } from './query-persister';
 import { sessionQueryKey, sessionQueryOptions } from './session';
-import { activeMemberQueryOptions, rolesQueryOptions } from './permissions';
+import {
+    activeMemberQueryOptions,
+    organizationModulesQueryOptions,
+    resolvePermissions,
+    rolesQueryOptions,
+} from './permissions';
 import { NAV_GROUPS } from './nav-links';
 
 export async function switchOrganization(
@@ -63,12 +67,21 @@ async function homePathForOrganization(
 ): Promise<string> {
     const rolesOptions = rolesQueryOptions(organizationId);
     const memberOptions = activeMemberQueryOptions(organizationId);
-    const [roles, activeMember] = await Promise.all(
+    const modulesOptions = organizationModulesQueryOptions(organizationId);
+    const [roles, activeMember, modules] = await Promise.all(
         preferCache
-            ? [queryClient.ensureQueryData(rolesOptions), queryClient.ensureQueryData(memberOptions)]
-            : [queryClient.fetchQuery(rolesOptions), queryClient.fetchQuery(memberOptions)],
+            ? [
+                  queryClient.ensureQueryData(rolesOptions),
+                  queryClient.ensureQueryData(memberOptions),
+                  queryClient.ensureQueryData(modulesOptions),
+              ]
+            : [
+                  queryClient.fetchQuery(rolesOptions),
+                  queryClient.fetchQuery(memberOptions),
+                  queryClient.fetchQuery(modulesOptions),
+              ],
     );
-    const granted = resolveGrantedPermissions(roles, activeMember?.role);
+    const granted = resolvePermissions(roles, activeMember?.role, modules);
 
     const hasResource = (resource: string) => [...granted].some((key) => key.startsWith(`${resource}:`));
 

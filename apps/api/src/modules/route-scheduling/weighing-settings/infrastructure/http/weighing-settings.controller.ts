@@ -7,8 +7,10 @@ import {
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { WeighingSettingsService } from '../../application/weighing-settings.service';
 import { UpdateWeighingSettingsDto } from './dto/update-weighing-settings.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WEIGHING')
 @Controller('organization/weighing-settings')
 export class WeighingSettingsController {
   constructor(private readonly weighingSettings: WeighingSettingsService) {}

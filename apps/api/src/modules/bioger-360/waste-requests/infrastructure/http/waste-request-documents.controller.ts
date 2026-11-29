@@ -23,8 +23,10 @@ import { Audited } from '../../../../audit/infrastructure/http/audited.decorator
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WASTE')
 @Controller('waste-requests/:wasteRequestId/documents')
 export class WasteRequestDocumentsController {
   constructor(

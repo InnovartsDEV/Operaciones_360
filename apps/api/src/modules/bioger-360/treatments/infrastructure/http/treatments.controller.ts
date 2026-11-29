@@ -21,8 +21,10 @@ import { CreateTreatmentDto } from './dto/create-treatment.dto';
 import { SetTreatmentActiveDto } from './dto/set-treatment-active.dto';
 import { SetTreatmentWasteTypesDto } from './dto/set-treatment-waste-types.dto';
 import { UpdateTreatmentDto } from './dto/update-treatment.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WASTE')
 @Controller('treatments')
 export class TreatmentsController {
   constructor(private readonly treatmentsService: TreatmentsService) {}

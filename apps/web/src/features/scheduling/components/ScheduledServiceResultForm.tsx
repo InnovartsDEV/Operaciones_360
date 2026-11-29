@@ -27,6 +27,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { schedulingKeys } from '../api/query-keys';
 import { useClientWasteTypes, useServiceWeighingInfo } from '../api/hooks';
+import { usePermissions } from '@/lib/permissions';
 
 type DischargeRow = { wasteTypeId: string; quantity: string };
 
@@ -100,9 +101,11 @@ export function ScheduledServiceResultForm({
     service: ScheduledService;
     onDone: () => void;
 }) {
-    const weighingQuery = useServiceWeighingInfo(service.id);
+    const { hasModule, isPending: permissionsPending } = usePermissions();
+    const weighingEnabled = hasModule('WEIGHING');
+    const weighingQuery = useServiceWeighingInfo(service.id, weighingEnabled);
 
-    if (weighingQuery.isPending) {
+    if (permissionsPending || (weighingEnabled && weighingQuery.isPending)) {
         return (
             <>
                 <DialogHeader>
@@ -113,7 +116,13 @@ export function ScheduledServiceResultForm({
         );
     }
 
-    return <ResultFormBody service={service} weighing={weighingQuery.data ?? null} onDone={onDone} />;
+    return (
+        <ResultFormBody
+            service={service}
+            weighing={weighingEnabled ? (weighingQuery.data ?? null) : null}
+            onDone={onDone}
+        />
+    );
 }
 
 function ResultFormBody({

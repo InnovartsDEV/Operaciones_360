@@ -98,7 +98,8 @@ function buildClientsPath(
 
 function ClientsPage() {
     const queryClient = useQueryClient();
-    const { can } = usePermissions();
+    const { can, hasModule } = usePermissions();
+    const wasteEnabled = hasModule('WASTE');
     const navigate = useNavigate();
     const isOnline = useOnlineStatus();
     const [search, setSearch] = useState('');
@@ -426,11 +427,15 @@ function ClientsPage() {
                                 icon: Truck,
                                 onSelect: () => setFleetTarget(row.original),
                             },
-                            {
-                                label: 'Generadores',
-                                icon: Factory,
-                                onSelect: () => setGeneratorsTarget(row.original),
-                            },
+                            ...(wasteEnabled
+                                ? [
+                                      {
+                                          label: 'Generadores',
+                                          icon: Factory,
+                                          onSelect: () => setGeneratorsTarget(row.original),
+                                      },
+                                  ]
+                                : []),
                             ...(can('client', 'update')
                                 ? [
                                       {
@@ -479,7 +484,7 @@ function ClientsPage() {
                 ),
             },
         ];
-    }, [can, memberNameById, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
+    }, [can, wasteEnabled, memberNameById, toggleActive, carteraOptions, statusOptions, siesaOptions, carteraFilter, statusFilter, siesaFilter, navigate]);
 
     return (
         <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Clientes' }]}>

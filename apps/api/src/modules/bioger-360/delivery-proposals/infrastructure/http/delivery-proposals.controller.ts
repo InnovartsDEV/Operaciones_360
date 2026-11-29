@@ -20,8 +20,10 @@ import {
   ListDeliveryProposalsQueryDto,
   RejectDeliveryProposalDto,
 } from './dto/delivery-proposal.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WASTE')
 @Controller('delivery-proposals')
 export class DeliveryProposalsController {
   constructor(private readonly service: DeliveryProposalsService) {}

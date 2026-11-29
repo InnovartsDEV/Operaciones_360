@@ -20,6 +20,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'prisma migrate deploy falló' }
     Pop-Location
   }
+  docker compose exec -T postgres-estandar psql -U estandar -d estandar -v ON_ERROR_STOP=1 -qc `
+    "update users set role = 'superadmin' where email = 'qa.estandar@local.test';"
   docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc 'select count(*) || '' migraciones'' from _prisma_migrations'
 } finally {
   Pop-Location

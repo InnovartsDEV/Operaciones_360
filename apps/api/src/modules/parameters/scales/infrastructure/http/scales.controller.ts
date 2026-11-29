@@ -18,8 +18,10 @@ import { ScalesService } from '../../application/scales.service';
 import { CreateScaleDto } from './dto/create-scale.dto';
 import { UpdateScaleDto } from './dto/update-scale.dto';
 import { SetScaleActiveDto } from './dto/set-scale-active.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
+@RequiresModule('WEIGHING')
 @Controller('scales')
 export class ScalesController {
   constructor(private readonly scalesService: ScalesService) {}

@@ -16,8 +16,10 @@ import { Audited } from '../../../../audit/infrastructure/http/audited.decorator
 import { WasteTypeListQueryDto } from '../../../../parameters/waste-types/infrastructure/http/dto/waste-type-list-query.dto';
 import { CreateWasteRequestDto } from '../../../waste-requests/infrastructure/http/dto/create-waste-request.dto';
 import { ClientPortalRequestsService } from '../../application/client-portal-requests.service';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @Roles(['client'])
+@RequiresModule('CUSTOMER_PORTAL', 'WASTE')
 @Controller('client-portal/organizations/:organizationId')
 export class ClientPortalRequestsController {
   constructor(private readonly service: ClientPortalRequestsService) {}

@@ -18,8 +18,10 @@ import {
 } from './access-control';
 import { getSystemSettings } from './system-settings-cache';
 import { ensureStandardMeasurementUnits } from './measurement-units';
+import { ensureDefaultModules, getEnabledModules } from './organization-modules';
 import {
   MAX_SESSION_MINUTES,
+  arePermissionsInEnabledModules,
   NIT_INVALID_MESSAGE,
   isValidNit,
   normalizeDocumentNumber,
@@ -343,6 +345,7 @@ export function createAuth(
           },
           afterCreateOrganization: async ({ organization: org }) => {
             await ensureStandardMeasurementUnits(prisma, org.id);
+            await ensureDefaultModules(prisma, org.id);
           },
           beforeUpdateOrganization: async ({ organization: org, member }) => {
             if (org.nit === undefined) return;
@@ -384,6 +387,22 @@ export function createAuth(
       body.organizationId ?? session?.session?.activeOrganizationId;
     if (!session || !organizationId) return nativeHasPermission(input);
 
+    const permissionBody = body as {
+      permissions?: Record<string, string[]>;
+      permission?: Record<string, string[]>;
+    };
+    const requestedPermissions =
+      permissionBody.permissions ?? permissionBody.permission;
+    if (
+      requestedPermissions &&
+      !arePermissionsInEnabledModules(
+        requestedPermissions,
+        await getEnabledModules(prisma, organizationId as string),
+      )
+    ) {
+      return { error: null, success: false };
+    }
+
     const overrideRows = await prisma.rolePermissionOverride.findMany({
       where: { organizationId },
     });
@@ -396,7 +415,7 @@ export function createAuth(
     });
     if (!member) return nativeHasPermission(input);
 
-    const requested = body.permissions ?? body.permission;
+    const requested = requestedPermissions;
     if (!requested) return nativeHasPermission(input);
 
     const overrides = new Map<BuiltInRoleName, Record<string, string[]>>(

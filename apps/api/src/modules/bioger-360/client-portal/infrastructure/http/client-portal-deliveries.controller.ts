@@ -20,8 +20,10 @@ import {
   CancelDeliveryProposalDto,
   CreateDeliveryReplacementDto,
 } from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
+import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @Roles(['client'])
+@RequiresModule('CUSTOMER_PORTAL', 'WASTE')
 @Controller('client-portal/organizations/:organizationId/deliveries')
 export class ClientPortalDeliveriesController {
   constructor(private readonly service: ClientPortalDeliveriesService) {}
