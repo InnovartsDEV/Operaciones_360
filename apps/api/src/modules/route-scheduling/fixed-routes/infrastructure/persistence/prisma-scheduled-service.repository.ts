@@ -10,7 +10,7 @@ import type {
   ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
   StopEvidence as PrismaScheduledServiceResultPhoto,
   TripCrewMember as PrismaScheduledServiceCrewMember,
-  ScheduledServiceWasteType as PrismaScheduledServiceWasteType,
+  TripStopLine as PrismaScheduledServiceWasteType,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
@@ -158,11 +158,11 @@ async function replaceWasteTypes(
   organizationId: string,
   wasteTypeIds: string[],
 ): Promise<void> {
-  await tx.scheduledServiceWasteType.deleteMany({
+  await tx.tripStopLine.deleteMany({
     where: { scheduledServiceId },
   });
   if (wasteTypeIds.length > 0) {
-    await tx.scheduledServiceWasteType.createMany({
+    await tx.tripStopLine.createMany({
       data: wasteTypeIds.map((wasteTypeId) => ({
         scheduledServiceId,
         organizationId,

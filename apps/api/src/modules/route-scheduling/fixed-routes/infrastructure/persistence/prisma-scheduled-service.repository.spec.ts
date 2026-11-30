@@ -27,14 +27,14 @@ function makePrisma(lockedCount = 0) {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     createMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
-  const scheduledServiceWasteType = {
+  const tripStopLine = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     createMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
   const tx = {
     tripStop,
     tripCrewMember,
-    scheduledServiceWasteType,
+    tripStopLine,
   };
   const prisma = {
     ...tx,

@@ -402,10 +402,10 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         });
         if (pending.length === 0) continue;
         const serviceIds = pending.map((service) => service.id);
-        await tx.scheduledServiceWasteType.deleteMany({
+        await tx.tripStopLine.deleteMany({
           where: { scheduledServiceId: { in: serviceIds } },
         });
-        await tx.scheduledServiceWasteType.createMany({
+        await tx.tripStopLine.createMany({
           data: serviceIds.flatMap((scheduledServiceId) =>
             stop.wasteTypeIds.map((wasteTypeId) => ({
               organizationId,

@@ -17,3 +17,4 @@ s/where delivery_window_id is not null/where receiving_window_id is not null/
 s/where replaces_scheduled_service_id is not null/where replaces_trip_stop_id is not null/
 s/\(from\|join\) disposal_trips\b/\1 weighings/g
 s/on t\.id = e\.trip_id/on t.id = e.weighing_id/
+s/\(from\|join\) scheduled_service_waste_types\b/\1 trip_stop_lines/g
