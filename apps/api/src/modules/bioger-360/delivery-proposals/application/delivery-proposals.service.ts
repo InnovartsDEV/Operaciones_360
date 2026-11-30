@@ -215,7 +215,7 @@ export class DeliveryProposalsService {
       throw error;
     }
     await this.prisma.$transaction([
-      this.prisma.wasteRequestDeliveryProposal.update({
+      this.prisma.scheduleProposal.update({
         where: { id: row.id },
         data: {
           reviewAdjusted: adjusted,
@@ -234,7 +234,7 @@ export class DeliveryProposalsService {
       ...finals.map((final, index) => {
         const scheduledServiceId = outcome.scheduledServiceIds?.[index];
         const deliveryWindowId = outcome.deliveryWindowIds?.[index];
-        return this.prisma.wasteRequestDeliveryProposalTrip.update({
+        return this.prisma.scheduleProposalItem.update({
           where: { id: final.tripId },
           data: {
             vehicleId: final.vehicleId,

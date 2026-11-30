@@ -175,8 +175,8 @@ model Organization {
   organizationRoles                 OrganizationRole[]
   rolePermissionOverrides           RolePermissionOverride[]
   wasteRequests                     Order[]
-  clientDeliveryWindows             ClientDeliveryWindow[]
-  wasteRequestDeliveryProposals     WasteRequestDeliveryProposal[]
+  clientDeliveryWindows             ReceivingWindow[]
+  wasteRequestDeliveryProposals     ScheduleProposal[]
   deliveryProposalCounters          DeliveryProposalCounter[]
   wasteRequestDrafts                OrderDraft[]
   wasteRequestNotificationSettings  OrderNotificationSettings[]
@@ -192,11 +192,11 @@ model Organization {
   tratamientos                      WasteTreatment[]
   vehicles                          Vehicle[]
   vehicleTechnicalSheets            VehicleTechnicalSheet[]
-  fixedRoutes                       FixedRoute[]
+  fixedRoutes                       RouteTemplate[]
   vehicleDepartures                 VehicleDeparture[]
   routeDepartures                   RouteDeparture[]
-  fixedRouteStopWasteTypes          FixedRouteStopWasteType[]
-  routeExclusions                   RouteExclusion[]
+  fixedRouteStopWasteTypes          RouteTemplateStopLine[]
+  routeExclusions                   RouteException[]
   scheduledServiceCounters          ScheduledServiceCounter[]
   scheduledServices                 ScheduledService[]
   scheduledServiceWasteTypes        ScheduledServiceWasteType[]
@@ -414,16 +414,19 @@ model Parameter {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  itemTypeDefaultUnits      ItemType[]          @relation("ItemTypeDefaultUnit")
-  tarifasResiduoUnidad      TarifaResiduo[]     @relation("TarifaResiduoUnidad")
-  vehicles                  Vehicle[]           @relation("VehicleTypeVehicles")
-  wasteRequestsVehicleType  Order[]             @relation("WasteRequestVehicleType")
-  tariffsVehicleType        Tariff[]            @relation("TariffVehicleType")
-  tarifasVehiculo           TarifaVehiculo[]    @relation("TarifaVehiculoTipo")
-  axleConfigurations        ConfiguracionEjes[] @relation("ConfiguracionEjesTipo")
-  ordersRequesterDocType    Order[]             @relation("OrderRequesterDocumentType")
-  ordersPickupFrequency     Order[]             @relation("OrderPickupFrequency")
-  orderLinesMeasurementUnit OrderLine[]         @relation("OrderLineMeasurementUnit")
+  itemTypeDefaultUnits                     ItemType[]                 @relation("ItemTypeDefaultUnit")
+  tarifasResiduoUnidad                     TarifaResiduo[]            @relation("TarifaResiduoUnidad")
+  vehicles                                 Vehicle[]                  @relation("VehicleTypeVehicles")
+  wasteRequestsVehicleType                 Order[]                    @relation("WasteRequestVehicleType")
+  tariffsVehicleType                       Tariff[]                   @relation("TariffVehicleType")
+  tarifasVehiculo                          TarifaVehiculo[]           @relation("TarifaVehiculoTipo")
+  axleConfigurations                       ConfiguracionEjes[]        @relation("ConfiguracionEjesTipo")
+  ordersRequesterDocType                   Order[]                    @relation("OrderRequesterDocumentType")
+  ordersPickupFrequency                    Order[]                    @relation("OrderPickupFrequency")
+  orderLinesMeasurementUnit                OrderLine[]                @relation("OrderLineMeasurementUnit")
+  routeTemplateStopLinesMeasurementUnit    RouteTemplateStopLine[]    @relation("RouteTemplateStopLineMeasurementUnit")
+  receivingWindowLinesMeasurementUnit      ReceivingWindowLine[]      @relation("ReceivingWindowLineMeasurementUnit")
+  scheduleProposalItemLinesMeasurementUnit ScheduleProposalItemLine[] @relation("ScheduleProposalItemLineMeasurementUnit")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -476,16 +479,16 @@ model ItemType {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   wasteProfile               ItemTypeWasteProfile?
-  tratamientoWasteTypes      WasteTreatmentRule[]                    @relation("TratamientoWasteTypes")
+  tratamientoWasteTypes      WasteTreatmentRule[]        @relation("TratamientoWasteTypes")
   tariffs                    Tariff[]
   wasteRequestItems          OrderLine[]
-  fixedRouteStopWasteTypes   FixedRouteStopWasteType[]
+  fixedRouteStopWasteTypes   RouteTemplateStopLine[]
   scheduledServiceWasteTypes ScheduledServiceWasteType[]
   scheduledServiceDischarges ScheduledServiceDischarge[]
   disposalTripEntries        DisposalTripEntry[]
   tarifasResiduo             TarifaResiduo[]
-  deliveryProposalTripWastes WasteRequestDeliveryProposalTripWaste[]
-  deliveryWindowWastes       ClientDeliveryWindowWaste[]
+  deliveryProposalTripWastes ScheduleProposalItemLine[]
+  deliveryWindowWastes       ReceivingWindowLine[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -554,7 +557,7 @@ model Zone {
   parent   Zone?   @relation("ZoneHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
   children Zone[]  @relation("ZoneHierarchy")
 
-  fixedRoutes FixedRoute[]
+  fixedRoutes RouteTemplate[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -590,7 +593,7 @@ model Location {
 
   treatmentWasteTypes WasteTreatmentRule[]
   wasteRequests       OrderLineWaste[]
-  fixedRoutes         FixedRoute[]
+  fixedRoutes         RouteTemplate[]
   disposalTripEntries DisposalTripEntry[]
 
   timeWindows LocationTimeWindow[]
@@ -699,12 +702,13 @@ model Client {
   tarifasResiduo       ClienteTarifaResiduo[]
   tarifasVehiculo      ClienteTarifaVehiculo[]
   emailLogs            EmailLog[]
-  deliveryProposals    WasteRequestDeliveryProposal[]
+  deliveryProposals    ScheduleProposal[]
   tarifaGeneraciones   ClienteTarifaGeneracion[]
   tarifaVersiones      ClienteTarifaVersion[]
   generadores          ClientParty[]
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  routeTemplateStops RouteTemplateStop[] @relation("RouteTemplateStopClient")
 
   @@unique([organizationId, document])
   @@unique([organizationId, documentNumber], where: { deletedAt: null })
@@ -981,12 +985,14 @@ model Order {
 
   documents         OrderDocument[]
   items             OrderLine[]
-  deliveryProposals WasteRequestDeliveryProposal[]
+  deliveryProposals ScheduleProposal[]
   generadores       OrderWasteGenerator[]
   tarifaGeneracion  ClienteTarifaGeneracion?
   statusChanges     OrderStatusChange[]
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization              Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  referencingRouteTemplates RouteTemplate[]   @relation("RouteTemplateReferenceOrder")
+  receivingWindows          ReceivingWindow[] @relation("ReceivingWindowOrder")
 
   @@unique([organizationId, folio])
   @@index([organizationId])
@@ -1048,10 +1054,11 @@ enum DeliveryWindowStatus {
   CANCELADA
 }
 
-model ClientDeliveryWindow {
+model ReceivingWindow {
   id                String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId    String               @map("organization_id") @db.Uuid
-  externalRequestId String               @map("external_request_id") @db.Uuid
+  externalRequestId String               @map("order_id") @db.Uuid
+  order             Order                @relation("ReceivingWindowOrder", fields: [externalRequestId], references: [id], onDelete: Restrict)
   label             String?              @map("label")
   clientId          String               @map("client_id") @db.Uuid
   vehicleId         String               @map("vehicle_id") @db.Uuid
@@ -1063,36 +1070,38 @@ model ClientDeliveryWindow {
   startTime         String               @map("start_time")
   endTime           String               @map("end_time")
   status            DeliveryWindowStatus @default(ACTIVA)
-  closedAt          DateTime?            @map("closed_at")
+  closedAt          DateTime?            @map("closed_at") @db.Timestamptz(3)
   closedReason      String?              @map("closed_reason") @db.Text
   closedByUserId    String?              @map("closed_by_user_id")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  wastes               ClientDeliveryWindowWaste[]
-  services             ScheduledService[]                @relation("DeliveryWindowServices")
-  proposalTrip         WasteRequestDeliveryProposalTrip? @relation("ProposalTripWindow")
-  replacementProposals WasteRequestDeliveryProposal[]    @relation("ProposalReplacesWindow")
+  wastes               ReceivingWindowLine[]
+  services             ScheduledService[]    @relation("DeliveryWindowServices")
+  proposalTrip         ScheduleProposalItem? @relation("ProposalTripWindow")
+  replacementProposals ScheduleProposal[]    @relation("ProposalReplacesWindow")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, vehicleId, status])
   @@index([externalRequestId, status])
-  @@map("client_delivery_windows")
+  @@map("receiving_windows")
 }
 
-model ClientDeliveryWindowWaste {
-  id                String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  windowId          String               @map("window_id") @db.Uuid
-  window            ClientDeliveryWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
-  wasteTypeId       String               @map("waste_type_id") @db.Uuid
-  wasteType         ItemType             @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict)
-  declaredQuantity  Decimal?             @map("declared_quantity") @db.Decimal(10, 2)
-  measurementUnitId String?              @map("measurement_unit_id")
+model ReceivingWindowLine {
+  id                String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  windowId          String          @map("receiving_window_id") @db.Uuid
+  window            ReceivingWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
+  wasteTypeId       String          @map("item_type_id") @db.Uuid
+  wasteType         ItemType        @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict)
+  declaredQuantity  Decimal?        @map("declared_quantity") @db.Decimal(10, 2)
+  measurementUnitId String?         @map("measurement_unit_id") @db.Uuid
+  measurementUnit   Parameter?      @relation("ReceivingWindowLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
 
   @@unique([windowId, wasteTypeId])
-  @@map("client_delivery_window_wastes")
+  @@index([measurementUnitId])
+  @@map("receiving_window_lines")
 }
 
 enum DeliveryProposalStatus {
@@ -1102,11 +1111,11 @@ enum DeliveryProposalStatus {
   CANCELADA
 }
 
-model WasteRequestDeliveryProposal {
+model ScheduleProposal {
   id             String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String                 @map("organization_id") @db.Uuid
   folio          String
-  wasteRequestId String                 @map("waste_request_id") @db.Uuid
+  wasteRequestId String                 @map("order_id") @db.Uuid
   wasteRequest   Order                  @relation(fields: [wasteRequestId], references: [id], onDelete: Restrict)
   clientId       String                 @map("client_id") @db.Uuid
   client         Client                 @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -1117,41 +1126,41 @@ model WasteRequestDeliveryProposal {
   recurringFrom     DateTime? @map("recurring_from") @db.Date
   recurringTo       DateTime? @map("recurring_to") @db.Date
 
-  replacesScheduledServiceId String?               @map("replaces_scheduled_service_id") @db.Uuid
-  replacesScheduledService   ScheduledService?     @relation("ProposalReplacesService", fields: [replacesScheduledServiceId], references: [id], onDelete: SetNull)
-  replacesFixedRouteId       String?               @map("replaces_fixed_route_id") @db.Uuid
-  replacesFixedRoute         FixedRoute?           @relation("ProposalReplacesRoute", fields: [replacesFixedRouteId], references: [id], onDelete: SetNull)
-  createdFixedRouteId        String?               @unique @map("created_fixed_route_id") @db.Uuid
-  createdFixedRoute          FixedRoute?           @relation("ProposalCreatedRoute", fields: [createdFixedRouteId], references: [id], onDelete: SetNull)
-  replacesDeliveryWindowId   String?               @map("replaces_delivery_window_id") @db.Uuid
-  replacesDeliveryWindow     ClientDeliveryWindow? @relation("ProposalReplacesWindow", fields: [replacesDeliveryWindowId], references: [id], onDelete: SetNull)
+  replacesScheduledServiceId String?           @map("replaces_scheduled_service_id") @db.Uuid
+  replacesScheduledService   ScheduledService? @relation("ProposalReplacesService", fields: [replacesScheduledServiceId], references: [id], onDelete: SetNull)
+  replacesFixedRouteId       String?           @map("replaces_route_template_id") @db.Uuid
+  replacesFixedRoute         RouteTemplate?    @relation("ProposalReplacesRoute", fields: [replacesFixedRouteId], references: [id], onDelete: SetNull)
+  createdFixedRouteId        String?           @unique @map("created_route_template_id") @db.Uuid
+  createdFixedRoute          RouteTemplate?    @relation("ProposalCreatedRoute", fields: [createdFixedRouteId], references: [id], onDelete: SetNull)
+  replacesDeliveryWindowId   String?           @map("replaces_receiving_window_id") @db.Uuid
+  replacesDeliveryWindow     ReceivingWindow?  @relation("ProposalReplacesWindow", fields: [replacesDeliveryWindowId], references: [id], onDelete: SetNull)
 
   observations       String?   @db.Text
   proposedByUserId   String    @map("proposed_by_user_id")
-  proposedAt         DateTime  @default(now()) @map("proposed_at")
+  proposedAt         DateTime  @default(now()) @map("proposed_at") @db.Timestamptz(3)
   reviewedByMemberId String?   @map("reviewed_by_member_id") @db.Uuid
-  reviewedAt         DateTime? @map("reviewed_at")
+  reviewedAt         DateTime? @map("reviewed_at") @db.Timestamptz(3)
   reviewAdjusted     Boolean   @default(false) @map("review_adjusted")
   rejectionReason    String?   @map("rejection_reason") @db.Text
-  cancelledAt        DateTime? @map("cancelled_at")
+  cancelledAt        DateTime? @map("cancelled_at") @db.Timestamptz(3)
   cancelReason       String?   @map("cancel_reason") @db.Text
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  trips WasteRequestDeliveryProposalTrip[]
+  trips ScheduleProposalItem[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@unique([organizationId, folio])
-  @@unique([wasteRequestId], where: raw("((status = 'PENDIENTE'::\"DeliveryProposalStatus\") AND (kind = 'ENTREGA_SOLICITUD'::\"DeliveryProposalKind\") AND (replaces_scheduled_service_id IS NULL) AND (replaces_delivery_window_id IS NULL))"), map: "delivery_proposals_pending_request_key")
-  @@unique([replacesScheduledServiceId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "delivery_proposals_pending_service_key")
-  @@unique([replacesFixedRouteId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "delivery_proposals_pending_route_key")
-  @@unique([replacesDeliveryWindowId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "delivery_proposals_pending_window_key")
+  @@unique([wasteRequestId], where: raw("((status = 'PENDIENTE'::\"DeliveryProposalStatus\") AND (kind = 'ENTREGA_SOLICITUD'::\"DeliveryProposalKind\") AND (replaces_scheduled_service_id IS NULL) AND (replaces_receiving_window_id IS NULL))"), map: "schedule_proposals_pending_order_key")
+  @@unique([replacesScheduledServiceId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "schedule_proposals_pending_service_key")
+  @@unique([replacesFixedRouteId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "schedule_proposals_pending_route_key")
+  @@unique([replacesDeliveryWindowId], where: raw("(status = 'PENDIENTE'::\"DeliveryProposalStatus\")"), map: "schedule_proposals_pending_window_key")
   @@index([organizationId, status, proposedAt])
   @@index([wasteRequestId, status])
   @@index([clientId, status])
-  @@map("waste_request_delivery_proposals")
+  @@map("schedule_proposals")
 }
 
 model DeliveryProposalCounter {
@@ -1164,11 +1173,11 @@ model DeliveryProposalCounter {
   @@map("delivery_proposal_counters")
 }
 
-model WasteRequestDeliveryProposalTrip {
-  id         String                       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  proposalId String                       @map("proposal_id") @db.Uuid
-  proposal   WasteRequestDeliveryProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
-  position   Int                          @default(1)
+model ScheduleProposalItem {
+  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  proposalId String           @map("proposal_id") @db.Uuid
+  proposal   ScheduleProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  position   Int              @default(1)
 
   vehicleId   String    @map("vehicle_id") @db.Uuid
   vehicle     Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
@@ -1185,35 +1194,37 @@ model WasteRequestDeliveryProposalTrip {
   scheduledServiceId String?           @unique @map("scheduled_service_id") @db.Uuid
   scheduledService   ScheduledService? @relation("ProposalTripService", fields: [scheduledServiceId], references: [id], onDelete: SetNull)
 
-  windowEndDate         DateTime?             @map("window_end_date") @db.Date
-  windowEndTime         String?               @map("window_end_time")
-  proposedWindowEndDate DateTime?             @map("proposed_window_end_date") @db.Date
-  proposedWindowEndTime String?               @map("proposed_window_end_time")
-  deliveryWindowId      String?               @unique @map("delivery_window_id") @db.Uuid
-  deliveryWindow        ClientDeliveryWindow? @relation("ProposalTripWindow", fields: [deliveryWindowId], references: [id], onDelete: SetNull)
+  windowEndDate         DateTime?        @map("window_end_date") @db.Date
+  windowEndTime         String?          @map("window_end_time")
+  proposedWindowEndDate DateTime?        @map("proposed_window_end_date") @db.Date
+  proposedWindowEndTime String?          @map("proposed_window_end_time")
+  deliveryWindowId      String?          @unique @map("receiving_window_id") @db.Uuid
+  deliveryWindow        ReceivingWindow? @relation("ProposalTripWindow", fields: [deliveryWindowId], references: [id], onDelete: SetNull)
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  wastes WasteRequestDeliveryProposalTripWaste[]
+  wastes ScheduleProposalItemLine[]
 
   @@unique([proposalId, position])
   @@index([vehicleId])
   @@index([driverId])
-  @@map("waste_request_delivery_proposal_trips")
+  @@map("schedule_proposal_items")
 }
 
-model WasteRequestDeliveryProposalTripWaste {
-  id                String                           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tripId            String                           @map("trip_id") @db.Uuid
-  trip              WasteRequestDeliveryProposalTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  wasteTypeId       String                           @map("waste_type_id") @db.Uuid
-  wasteType         ItemType                         @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict)
-  declaredQuantity  Decimal?                         @map("declared_quantity") @db.Decimal(10, 2)
-  measurementUnitId String?                          @map("measurement_unit_id")
+model ScheduleProposalItemLine {
+  id                String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tripId            String               @map("proposal_item_id") @db.Uuid
+  trip              ScheduleProposalItem @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  wasteTypeId       String               @map("item_type_id") @db.Uuid
+  wasteType         ItemType             @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict)
+  declaredQuantity  Decimal?             @map("declared_quantity") @db.Decimal(10, 2)
+  measurementUnitId String?              @map("measurement_unit_id") @db.Uuid
+  measurementUnit   Parameter?           @relation("ScheduleProposalItemLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
 
   @@unique([tripId, wasteTypeId])
-  @@map("waste_request_delivery_proposal_trip_wastes")
+  @@index([measurementUnitId])
+  @@map("schedule_proposal_item_lines")
 }
 
 model OrderDraft {
@@ -1667,13 +1678,13 @@ model Vehicle {
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  fixedRoutes           FixedRoute[]
+  fixedRoutes           RouteTemplate[]
   vehicleAssigneds      VehicleAssignment[]
   routeDepartures       RouteDeparture[]
   vehicleDepartures     VehicleDeparture[]
   disposalTrips         DisposalTrip[]
-  deliveryProposalTrips WasteRequestDeliveryProposalTrip[]
-  deliveryWindows       ClientDeliveryWindow[]
+  deliveryProposalTrips ScheduleProposalItem[]
+  deliveryWindows       ReceivingWindow[]
   technicalSheet        VehicleTechnicalSheet?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -1731,7 +1742,7 @@ model VehicleTechnicalSheet {
   @@map("vehicle_technical_sheets")
 }
 
-model FixedRoute {
+model RouteTemplate {
   id                      String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId          String    @map("organization_id") @db.Uuid
   vehicleId               String    @map("vehicle_id") @db.Uuid
@@ -1744,22 +1755,23 @@ model FixedRoute {
   zone                    Zone?     @relation(fields: [zoneId], references: [id], onDelete: Restrict)
   name                    String?   @map("name")
   clientId                String?   @map("client_id") @db.Uuid
-  referenceWasteRequestId String?   @map("reference_waste_request_id") @db.Uuid
+  referenceWasteRequestId String?   @map("reference_order_id") @db.Uuid
+  referenceOrder          Order?    @relation("RouteTemplateReferenceOrder", fields: [referenceWasteRequestId], references: [id], onDelete: SetNull)
   pickupTime              String?   @map("pickup_time")
   weekdays                String[]  @map("weekdays")
   startDate               DateTime? @map("start_date") @db.Date
   endDate                 DateTime? @map("end_date") @db.Date
   isActive                Boolean   @default(true) @map("is_active")
-  deletedAt               DateTime? @map("deleted_at")
-  createdAt               DateTime  @default(now()) @map("created_at")
-  updatedAt               DateTime  @updatedAt @map("updated_at")
+  deletedAt               DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  stops      FixedRouteStop[]
-  crew       FixedRouteCrewMember[]
+  stops      RouteTemplateStop[]
+  crew       RouteTemplateCrewMember[]
   departures RouteDeparture[]
 
-  replacingProposals WasteRequestDeliveryProposal[] @relation("ProposalReplacesRoute")
-  createdByProposal  WasteRequestDeliveryProposal?  @relation("ProposalCreatedRoute")
+  replacingProposals ScheduleProposal[] @relation("ProposalReplacesRoute")
+  createdByProposal  ScheduleProposal?  @relation("ProposalCreatedRoute")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -1769,22 +1781,23 @@ model FixedRoute {
   @@index([disposalSiteId])
   @@index([zoneId])
   @@index([organizationId, clientId])
-  @@map("fixed_routes")
+  @@index([referenceWasteRequestId])
+  @@map("route_templates")
 }
 
-model FixedRouteCrewMember {
-  id             String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  fixedRouteId   String     @map("fixed_route_id") @db.Uuid
-  fixedRoute     FixedRoute @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+model RouteTemplateCrewMember {
+  id             String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  fixedRouteId   String        @map("route_template_id") @db.Uuid
+  fixedRoute     RouteTemplate @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   name           String
-  documentNumber String     @map("document_number")
+  documentNumber String        @map("document_number")
   role           String?
   email          String?
 
-  createdAt DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([fixedRouteId])
-  @@map("fixed_route_crew_members")
+  @@map("route_template_crew_members")
 }
 
 enum VehicleDepartureSource {
@@ -1816,21 +1829,21 @@ model VehicleDeparture {
 }
 
 model RouteDeparture {
-  id             String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId String     @map("organization_id") @db.Uuid
-  fixedRouteId   String     @map("fixed_route_id") @db.Uuid
-  fixedRoute     FixedRoute @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  vehicleId      String     @map("vehicle_id") @db.Uuid
-  vehicle        Vehicle    @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  driverId       String     @map("driver_id") @db.Uuid
-  driver         Driver     @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  serviceDate    DateTime   @map("service_date") @db.Date
-  departedAt     DateTime   @map("departed_at")
-  lat            Float?     @map("lat")
-  lng            Float?     @map("lng")
-  crew           Json       @map("crew")
-  checklist      Json       @map("checklist")
-  createdAt      DateTime   @default(now()) @map("created_at")
+  id             String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  fixedRouteId   String        @map("fixed_route_id") @db.Uuid
+  fixedRoute     RouteTemplate @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vehicleId      String        @map("vehicle_id") @db.Uuid
+  vehicle        Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  driverId       String        @map("driver_id") @db.Uuid
+  driver         Driver        @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  serviceDate    DateTime      @map("service_date") @db.Date
+  departedAt     DateTime      @map("departed_at")
+  lat            Float?        @map("lat")
+  lng            Float?        @map("lng")
+  crew           Json          @map("crew")
+  checklist      Json          @map("checklist")
+  createdAt      DateTime      @default(now()) @map("created_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -1840,53 +1853,56 @@ model RouteDeparture {
   @@map("route_departures")
 }
 
-model FixedRouteStop {
-  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  fixedRouteId String     @map("fixed_route_id") @db.Uuid
-  fixedRoute   FixedRoute @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  clientId     String     @map("client_id")
-  address      String?    @map("address")
-  lat          Float?     @map("lat")
-  lng          Float?     @map("lng")
-  order        Int        @default(0) @map("order")
-  createdAt    DateTime   @default(now()) @map("created_at")
+model RouteTemplateStop {
+  id           String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  fixedRouteId String        @map("route_template_id") @db.Uuid
+  fixedRoute   RouteTemplate @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  clientId     String        @map("client_id") @db.Uuid
+  client       Client        @relation("RouteTemplateStopClient", fields: [clientId], references: [id], onDelete: Restrict)
+  address      String?       @map("address")
+  lat          Float?        @map("lat")
+  lng          Float?        @map("lng")
+  order        Int           @default(0) @map("position")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  exclusions        RouteExclusion[]
+  exclusions        RouteException[]
   scheduledServices ScheduledService[]
-  wasteTypes        FixedRouteStopWasteType[]
+  wasteTypes        RouteTemplateStopLine[]
 
   @@unique([fixedRouteId, clientId])
   @@index([clientId])
-  @@map("fixed_route_stops")
+  @@map("route_template_stops")
 }
 
-model FixedRouteStopWasteType {
-  id                String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId    String         @map("organization_id") @db.Uuid
-  fixedRouteStopId  String         @map("fixed_route_stop_id") @db.Uuid
-  fixedRouteStop    FixedRouteStop @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  wasteTypeId       String         @map("waste_type_id") @db.Uuid
-  wasteType         ItemType       @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  declaredQuantity  Decimal?       @map("declared_quantity") @db.Decimal(10, 2)
-  measurementUnitId String?        @map("measurement_unit_id")
+model RouteTemplateStopLine {
+  id                String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String            @map("organization_id") @db.Uuid
+  fixedRouteStopId  String            @map("route_template_stop_id") @db.Uuid
+  fixedRouteStop    RouteTemplateStop @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  wasteTypeId       String            @map("item_type_id") @db.Uuid
+  wasteType         ItemType          @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  declaredQuantity  Decimal?          @map("declared_quantity") @db.Decimal(10, 2)
+  measurementUnitId String?           @map("measurement_unit_id") @db.Uuid
+  measurementUnit   Parameter?        @relation("RouteTemplateStopLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
 
-  createdAt DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
-  @@unique([fixedRouteStopId, wasteTypeId])
+  @@unique([fixedRouteStopId, wasteTypeId], map: "route_template_stop_lines_stop_id_item_type_id_key")
   @@index([organizationId])
-  @@map("fixed_route_stop_waste_types")
+  @@index([measurementUnitId])
+  @@map("route_template_stop_lines")
 }
 
-model RouteExclusion {
-  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId   String         @map("organization_id") @db.Uuid
-  fixedRouteStopId String         @map("fixed_route_stop_id") @db.Uuid
-  fixedRouteStop   FixedRouteStop @relation(fields: [fixedRouteStopId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  date             DateTime       @map("date") @db.Date
-  reason           String?        @map("reason")
-  createdAt        DateTime       @default(now()) @map("created_at")
+model RouteException {
+  id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId   String            @map("organization_id") @db.Uuid
+  fixedRouteStopId String            @map("route_template_stop_id") @db.Uuid
+  fixedRouteStop   RouteTemplateStop @relation(fields: [fixedRouteStopId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  date             DateTime          @map("date") @db.Date
+  reason           String?           @map("reason")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
   rescheduledServiceId String?           @map("rescheduled_service_id") @db.Uuid
   rescheduledService   ScheduledService? @relation(fields: [rescheduledServiceId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -1896,7 +1912,7 @@ model RouteExclusion {
   @@unique([fixedRouteStopId, date])
   @@index([organizationId])
   @@index([rescheduledServiceId])
-  @@map("route_exclusions")
+  @@map("route_exceptions")
 }
 
 enum ScheduledServiceSource {
@@ -1938,9 +1954,9 @@ model ScheduledService {
   status         ScheduledServiceStatus   @default(PROGRAMADO) @map("status")
   priority       ScheduledServicePriority @default(MEDIA) @map("priority")
 
-  fixedRouteId     String?         @map("fixed_route_id")
-  fixedRouteStopId String?         @map("fixed_route_stop_id") @db.Uuid
-  fixedRouteStop   FixedRouteStop? @relation(fields: [fixedRouteStopId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  fixedRouteId     String?            @map("fixed_route_id")
+  fixedRouteStopId String?            @map("fixed_route_stop_id") @db.Uuid
+  fixedRouteStop   RouteTemplateStop? @relation(fields: [fixedRouteStopId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   vehicleId String  @map("vehicle_id")
   clientId  String? @map("client_id")
@@ -1979,13 +1995,13 @@ model ScheduledService {
   crew                  ScheduledServiceCrewMember[]
   wasteTypes            ScheduledServiceWasteType[]
   disposalTripEntries   DisposalTripEntry[]
-  rescheduledExclusions RouteExclusion[]
-  proposalTrip          WasteRequestDeliveryProposalTrip? @relation("ProposalTripService")
-  replacingProposals    WasteRequestDeliveryProposal[]    @relation("ProposalReplacesService")
+  rescheduledExclusions RouteException[]
+  proposalTrip          ScheduleProposalItem?        @relation("ProposalTripService")
+  replacingProposals    ScheduleProposal[]           @relation("ProposalReplacesService")
 
-  deliveryWindowId String?               @map("delivery_window_id") @db.Uuid
-  deliveryWindow   ClientDeliveryWindow? @relation("DeliveryWindowServices", fields: [deliveryWindowId], references: [id], onDelete: SetNull)
-  outsideWindow    Boolean               @default(false) @map("outside_window")
+  deliveryWindowId String?          @map("delivery_window_id") @db.Uuid
+  deliveryWindow   ReceivingWindow? @relation("DeliveryWindowServices", fields: [deliveryWindowId], references: [id], onDelete: SetNull)
+  outsideWindow    Boolean          @default(false) @map("outside_window")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -2306,19 +2322,19 @@ model Driver {
   userId String? @map("user_id") @db.Uuid
   user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  companyId             String?                            @map("company_id") @db.Uuid
-  transportationCompany Carrier?                           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyId             String?                @map("company_id") @db.Uuid
+  transportationCompany Carrier?               @relation(fields: [companyId], references: [id], onDelete: SetNull)
   vehicleAssigneds      VehicleAssignment[]
   documents             ResourceDocument[]
   crewMembers           CrewMember[]
-  fixedRoutes           FixedRoute[]
+  fixedRoutes           RouteTemplate[]
   scheduledServices     ScheduledService[]
   routeDepartures       RouteDeparture[]
   vehicleDepartures     VehicleDeparture[]
-  disposalTrips         DisposalTrip[]                     @relation("DisposalTripDriver")
-  unloadedTrips         DisposalTrip[]                     @relation("DisposalTripUnloadDriver")
-  deliveryProposalTrips WasteRequestDeliveryProposalTrip[]
-  deliveryWindows       ClientDeliveryWindow[]
+  disposalTrips         DisposalTrip[]         @relation("DisposalTripDriver")
+  unloadedTrips         DisposalTrip[]         @relation("DisposalTripUnloadDriver")
+  deliveryProposalTrips ScheduleProposalItem[]
+  deliveryWindows       ReceivingWindow[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 

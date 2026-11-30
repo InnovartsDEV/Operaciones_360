@@ -248,7 +248,7 @@ export class ClientPortalServicesService {
     accounts: { organizationId: string; clientId: string }[],
   ) {
     if (accounts.length === 0) return;
-    const routes = await this.prisma.fixedRoute.findMany({
+    const routes = await this.prisma.routeTemplate.findMany({
       where: {
         isActive: true,
         deletedAt: null,

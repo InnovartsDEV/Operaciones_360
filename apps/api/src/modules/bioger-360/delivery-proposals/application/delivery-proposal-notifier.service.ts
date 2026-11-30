@@ -267,11 +267,10 @@ export class DeliveryProposalNotifier {
   }
 
   private async organizationIdOf(proposal: DeliveryProposal): Promise<string> {
-    const row =
-      await this.prisma.wasteRequestDeliveryProposal.findUniqueOrThrow({
-        where: { id: proposal.id },
-        select: { organizationId: true },
-      });
+    const row = await this.prisma.scheduleProposal.findUniqueOrThrow({
+      where: { id: proposal.id },
+      select: { organizationId: true },
+    });
     return row.organizationId;
   }
 

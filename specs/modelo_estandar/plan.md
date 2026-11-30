@@ -263,19 +263,37 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 
 | Tarea | Detalle |
 |---|---|
-| F5.1 | `FixedRoute / FixedRouteStop / FixedRouteStopWasteType / RouteExclusion → route_template / _stop / _stop_line / route_exception` (renombres) |
+| F5.1 | ✅ (D5.1) `fixed_routes` → `route_templates` (`RouteTemplate`; `reference_waste_request_id` → `reference_order_id`, con llave a `orders`), `fixed_route_stops` → `route_template_stops` (`order` → `position`; `client_id` de texto a `uuid` con llave a `clients`), `fixed_route_stop_waste_types` → `route_template_stop_lines` (`item_type_id`; `measurement_unit_id` a `uuid` con llave), `fixed_route_crew_members` → `route_template_crew_members`, `route_exclusions` → `route_exceptions`. Instantes en `timestamptz`. La búsqueda de rutas en SQL directo pasa a las tablas nuevas |
 | F5.2 | Crear `trip`: uno por vehículo + fecha que aparezca en `ScheduledService`, `DisposalTrip`, `RouteDeparture` o `VehicleDeparture`. `source = CLIENT_ARRIVAL` para las llegadas de cliente |
 | F5.3 | `ScheduledService → trip_stop` (PICKUP o DELIVERY) **con el mismo id** |
 | F5.4 | `DisposalTrip → trip_stop` (UNLOAD) + `weighing` **con `weighing.id` = `DisposalTrip.id`** |
 | F5.5 | `ScheduledServiceWasteType` + `ScheduledServiceDischarge` + `DisposalTripEntry → trip_stop_line`, con una línea por parada + ítem (clave actual `servicio:residuo`). Id = `DisposalTripEntry.id` si existe; si no, el de `ScheduledServiceWasteType`. Generador, tratamiento, celda y manifiesto van a `trip_stop_line_waste` |
 | F5.6 | `ScheduledServiceResultPhoto` + `manifestNumber → stop_evidence` |
 | F5.7 | Tripulaciones → `trip_crew_member`. `RouteDeparture` + `VehicleDeparture → vehicle_departure` |
-| F5.8 | `ClientDeliveryWindow(+Waste) → receiving_window(+_line)` |
-| F5.9 | `WasteRequestDeliveryProposal(+Trip, +TripWaste) → schedule_proposal(+_item, +_item_line)` |
+| F5.8 | ✅ (D5.1) `client_delivery_windows` → `receiving_windows` (`external_request_id` → `order_id`, con llave a `orders`), `client_delivery_window_wastes` → `receiving_window_lines` (`receiving_window_id`, `item_type_id`; `measurement_unit_id` a `uuid` con llave) |
+| F5.9 | ✅ (D5.1) `waste_request_delivery_proposals` → `schedule_proposals` (`order_id`, `replaces_route_template_id`, `created_route_template_id`, `replaces_receiving_window_id`; las 4 reglas de "una sola propuesta pendiente" pasan a `schedule_proposals_pending_*`), `_trips` → `schedule_proposal_items` (`receiving_window_id`), `_trip_wastes` → `schedule_proposal_item_lines` (`proposal_item_id`, `item_type_id`; `measurement_unit_id` a `uuid` con llave). Las columnas que apuntan a `scheduled_services` se renombran en D5.2 |
 | F5.10 | Adaptadores de `disposal-trips`, `driver-portal`, `scheduled-services`, `fixed-routes`, `delivery-proposals`, `client-portal` |
 
 **Riesgo:** muy alto. Toca la báscula, el portal del conductor y el portal del cliente.
 **Control extra:** abrir 5 QR de tiquetes viejos y 5 fotos viejas desde el portal del cliente.
+
+**D5 va por pasos**, cada uno con sus controles completos:
+
+| Paso | Qué | Estado |
+|---|---|---|
+| D5.1 | Renombres puros: F5.1, F5.8, F5.9 (10 tablas) | ✅ 2026-11-30 |
+| D5.2 | `trips` + `scheduled_services` → `trip_stops` (F5.2, F5.3) y lo que cuelga de ellas: resultados, fotos, tripulación (F5.6, F5.7 en parte) | Pendiente |
+| D5.3 | `disposal_trips` → `trip_stops` (`UNLOAD`) + `weighings` (F5.4) | Pendiente |
+| D5.4 | Líneas: `trip_stop_lines` + `trip_stop_line_wastes` (F5.5) | Pendiente |
+| D5.5 | Salidas a `vehicle_departures`, direcciones de recolección a `locations`, `trip_positions` vacía | Pendiente |
+
+**Viajes de varios días y remolques (Gan Dynamic, sin confirmar):** `trips` no lleva un único (vehículo, fecha); tiene fecha de inicio y de fin opcional, de modo que un viaje de varios días no obliga a partirlo. El remolque queda para un paso posterior como recurso adicional del viaje, sin cambiar lo que ya existe.
+
+**Cómo se controla D5:** la foto de la API crece a 507 rutas: cada ruta fija, cada servicio con su detalle y su información de pesaje, cada semana con servicios, las paradas planeadas por vehículo y día, la evidencia y las fotos de cada tiquete, cada propuesta, los servicios y pesajes del portal del cliente y 44 rutas del portal del conductor (`conductor.a@local.test`, al que `reset.ps1` le pone la clave del usuario QA solo en la base de pruebas). La vista semanal crea los servicios de las rutas fijas de sus 7 días **en paralelo**, así que el orden de creación y los números de servicio cambiaban en cada corrida; la foto ahora los crea antes, un día a la vez y en orden. `compare-snapshots.py` empareja los ids de esos servicios (y del generador del portal), que son nuevos en cada restauración, ignora las horas de hoy y la carpeta local de archivos subidos. El "antes" (`out/snapshots/antes-d5v2`, `out/baseline-antes-d5v2.txt`) se sacó con el código de D4 (`c3903c0`) en un worktree aparte, contra la base restaurada hasta D4. **Como los servicios dependen de la fecha de hoy, el "antes" solo vale el mismo día**: otro día hay que volver a sacarlo. `renames-d5.sed` traduce `baseline.sql`.
+
+**Cierre de D5.1 (2026-11-30), sobre la base recién restaurada con las 143 migraciones:** `migrate diff` vacío. 84 suites y 1037 pruebas en verde (cambiaron claves de mocks y el SQL esperado en 4 pruebas de repositorio); las de dominio no se tocaron. API: 507 de 507 rutas con el mismo estado y 0 diferencias de contenido. Datos de control: 137 filas iguales. G7 sigue en 33 (solo cambian nombres). `casos/10-d5-planeacion.mjs`: 18 de 18 (crea, busca, edita, excluye y borra una ruta fija por la API y prueba las llaves nuevas); casos 05 a 09 en verde.
+
+**Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 
 ### D6 · Cobros (coordinar con liquidación)
 

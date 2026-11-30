@@ -214,7 +214,7 @@ export class ClientServicesService {
     ];
     const routes =
       routeIds.length > 0
-        ? await this.prisma.fixedRoute.findMany({
+        ? await this.prisma.routeTemplate.findMany({
             where: { id: { in: routeIds } },
             select: { id: true, name: true },
           })

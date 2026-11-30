@@ -45,7 +45,7 @@ async function archivePreviousRun(organizationId: string) {
     select: { id: true },
   });
   const requestIds = requests.map((request) => request.id);
-  const routes = await prisma.fixedRoute.findMany({
+  const routes = await prisma.routeTemplate.findMany({
     where: { organizationId, name: { startsWith: `${TAG} ` }, deletedAt: null },
     select: { id: true },
   });
@@ -69,7 +69,7 @@ async function archivePreviousRun(organizationId: string) {
     },
     data: { status: 'CANCELADO' },
   });
-  await prisma.fixedRoute.updateMany({
+  await prisma.routeTemplate.updateMany({
     where: { id: { in: routes.map((route) => route.id) } },
     data: { isActive: false, deletedAt: now },
   });
@@ -625,7 +625,7 @@ async function main() {
   });
 
   const allWeekdays = [...WEEKDAY_CODES];
-  const routeR1 = await prisma.fixedRoute.create({
+  const routeR1 = await prisma.routeTemplate.create({
     data: {
       organizationId,
       name: `${TAG} ${RUN} Ruta R1 (cliente con contrato)`,
@@ -665,7 +665,7 @@ async function main() {
     fixedRouteStopId: routeR1.stops[0].id,
     discharges: [{ wasteTypeId: ordinary.id, quantity: 1000, unitId: kg.id }],
   });
-  await prisma.fixedRoute.create({
+  await prisma.routeTemplate.create({
     data: {
       organizationId,
       name: `${TAG} ${RUN} Ruta R2 (contrato vencido)`,

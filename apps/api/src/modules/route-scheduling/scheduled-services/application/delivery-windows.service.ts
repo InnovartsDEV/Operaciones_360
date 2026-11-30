@@ -61,9 +61,9 @@ const WINDOW_INCLUDE = {
   wastes: true,
   vehicle: { select: { plate: true, internalCode: true } },
   driver: { select: { name: true } },
-} satisfies Prisma.ClientDeliveryWindowInclude;
+} satisfies Prisma.ReceivingWindowInclude;
 
-export type DeliveryWindowRow = Prisma.ClientDeliveryWindowGetPayload<{
+export type DeliveryWindowRow = Prisma.ReceivingWindowGetPayload<{
   include: typeof WINDOW_INCLUDE;
 }>;
 
@@ -154,7 +154,7 @@ export class DeliveryWindowsService {
     client: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<void> {
     const today = this.todayIso();
-    const overlapping = await client.clientDeliveryWindow.findFirst({
+    const overlapping = await client.receivingWindow.findFirst({
       where: {
         organizationId,
         vehicleId: window.vehicleId,
@@ -212,7 +212,7 @@ export class DeliveryWindowsService {
     return this.prisma.$transaction(async (tx) => {
       const excludeIds: string[] = [];
       if (input.replaces) {
-        const replaced = await tx.clientDeliveryWindow.updateMany({
+        const replaced = await tx.receivingWindow.updateMany({
           where: {
             id: input.replaces.windowId,
             organizationId: input.organizationId,
@@ -242,7 +242,7 @@ export class DeliveryWindowsService {
           excludeIds,
           tx,
         );
-        const row = await tx.clientDeliveryWindow.create({
+        const row = await tx.receivingWindow.create({
           data: {
             organizationId: input.organizationId,
             externalRequestId: input.externalRequestId,
@@ -293,7 +293,7 @@ export class DeliveryWindowsService {
     await this.prisma.$transaction(async (tx) => {
       await this.lockVehicles(tx, [input.vehicleId, current.vehicleId]);
       await this.assertNoOverlap(organizationId, input, [current.id], tx);
-      const updated = await tx.clientDeliveryWindow.updateMany({
+      const updated = await tx.receivingWindow.updateMany({
         where: { id: current.id, status: 'ACTIVA' },
         data: {
           vehicleId: input.vehicleId,
@@ -337,7 +337,7 @@ export class DeliveryWindowsService {
     reason: string,
     userId: string | null,
   ): Promise<boolean> {
-    const { count } = await this.prisma.clientDeliveryWindow.updateMany({
+    const { count } = await this.prisma.receivingWindow.updateMany({
       where: { id: windowId, organizationId, status: 'ACTIVA' },
       data: {
         status,
@@ -356,7 +356,7 @@ export class DeliveryWindowsService {
     reason: string,
     userId: string | null,
   ): Promise<number> {
-    const { count } = await this.prisma.clientDeliveryWindow.updateMany({
+    const { count } = await this.prisma.receivingWindow.updateMany({
       where: { organizationId, externalRequestId, status: 'ACTIVA' },
       data: {
         status,
@@ -372,7 +372,7 @@ export class DeliveryWindowsService {
     organizationId: string,
     windowId: string,
   ): Promise<DeliveryWindowRow | null> {
-    return this.prisma.clientDeliveryWindow.findFirst({
+    return this.prisma.receivingWindow.findFirst({
       where: { id: windowId, organizationId },
       include: WINDOW_INCLUDE,
     });
@@ -392,7 +392,7 @@ export class DeliveryWindowsService {
     vehicleId: string,
     today: string = this.todayIso(),
   ): Promise<DeliveryWindowRow | null> {
-    return this.prisma.clientDeliveryWindow.findFirst({
+    return this.prisma.receivingWindow.findFirst({
       where: {
         organizationId,
         vehicleId,
@@ -409,7 +409,7 @@ export class DeliveryWindowsService {
     externalRequestId: string,
     today: string = this.todayIso(),
   ): Promise<DeliveryWindowRow[]> {
-    return this.prisma.clientDeliveryWindow.findMany({
+    return this.prisma.receivingWindow.findMany({
       where: {
         organizationId,
         externalRequestId,
@@ -422,7 +422,7 @@ export class DeliveryWindowsService {
   }
 
   async findExpiredActive(today: string): Promise<DeliveryWindowRow[]> {
-    return this.prisma.clientDeliveryWindow.findMany({
+    return this.prisma.receivingWindow.findMany({
       where: { status: 'ACTIVA', endDate: { lt: dateOnly(today) } },
       include: WINDOW_INCLUDE,
       orderBy: { endDate: 'asc' },
@@ -433,7 +433,7 @@ export class DeliveryWindowsService {
     organizationId: string,
     externalRequestId: string,
   ): Promise<ClientDeliveryWindow[]> {
-    const rows = await this.prisma.clientDeliveryWindow.findMany({
+    const rows = await this.prisma.receivingWindow.findMany({
       where: { organizationId, externalRequestId },
       include: {
         vehicle: { select: { plate: true, internalCode: true } },

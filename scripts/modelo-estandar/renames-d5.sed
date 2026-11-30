@@ -1,0 +1,13 @@
+s/\(from\|join\) fixed_route_stop_waste_types\b/\1 route_template_stop_lines/g
+s/\(from\|join\) fixed_route_crew_members\b/\1 route_template_crew_members/g
+s/\(from\|join\) fixed_route_stops\b/\1 route_template_stops/g
+s/\(from\|join\) fixed_routes\b/\1 route_templates/g
+s/\(from\|join\) route_exclusions\b/\1 route_exceptions/g
+s/\(from\|join\) client_delivery_window_wastes\b/\1 receiving_window_lines/g
+s/\(from\|join\) client_delivery_windows\b/\1 receiving_windows/g
+s/\(from\|join\) waste_request_delivery_proposal_trip_wastes\b/\1 schedule_proposal_item_lines/g
+s/\(from\|join\) waste_request_delivery_proposal_trips\b/\1 schedule_proposal_items/g
+s/\(from\|join\) waste_request_delivery_proposals\b/\1 schedule_proposals/g
+s/where replaces_fixed_route_id is not null/where replaces_route_template_id is not null/
+s/where replaces_delivery_window_id is not null/where replaces_receiving_window_id is not null/
+s/where created_fixed_route_id is not null/where created_route_template_id is not null/

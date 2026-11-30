@@ -4,11 +4,11 @@ import { PrismaFixedRouteRepository } from './prisma-fixed-route.repository';
 const ORG = 'org-1';
 
 function makeRepository() {
-  const fixedRoute = { findMany: jest.fn().mockResolvedValue([]) };
+  const routeTemplate = { findMany: jest.fn().mockResolvedValue([]) };
   const queryRaw = jest.fn().mockResolvedValue([]);
-  const prisma = { fixedRoute, $queryRaw: queryRaw };
+  const prisma = { routeTemplate, $queryRaw: queryRaw };
   const repository = new PrismaFixedRouteRepository(prisma as never);
-  return { repository, fixedRoute, queryRaw };
+  return { repository, routeTemplate, queryRaw };
 }
 
 function sqlOf(call: unknown[]): Prisma.Sql {
@@ -17,7 +17,7 @@ function sqlOf(call: unknown[]): Prisma.Sql {
 
 describe('PrismaFixedRouteRepository.findAll', () => {
   it('joins vehicles, drivers, disposal sites, stops and crew for the search', async () => {
-    const { repository, queryRaw, fixedRoute } = makeRepository();
+    const { repository, queryRaw, routeTemplate } = makeRepository();
     queryRaw.mockResolvedValue([{ id: 'route-1' }]);
 
     await repository.findAll(ORG, { search: 'abc' });
@@ -29,15 +29,15 @@ describe('PrismaFixedRouteRepository.findAll', () => {
       'LEFT JOIN locations ds ON ds.id = fr.disposal_site_id',
     );
     expect(sql.sql).toContain(
-      'LEFT JOIN fixed_route_stops s ON s.fixed_route_id = fr.id',
+      'LEFT JOIN route_template_stops s ON s.route_template_id = fr.id',
     );
     expect(sql.sql).toContain(
-      'LEFT JOIN fixed_route_crew_members cm ON cm.fixed_route_id = fr.id',
+      'LEFT JOIN route_template_crew_members cm ON cm.route_template_id = fr.id',
     );
     expect(sql.sql).toContain('SELECT DISTINCT fr.id');
     expect(sql.sql).toContain('f_unaccent');
     expect(sql.values).toEqual(expect.arrayContaining([ORG, '%abc%']));
-    expect(fixedRoute.findMany).toHaveBeenCalledWith(
+    expect(routeTemplate.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: { in: ['route-1'] } }),
       }),
@@ -45,7 +45,7 @@ describe('PrismaFixedRouteRepository.findAll', () => {
   });
 
   it('keeps the existing filters on the hydrated query', async () => {
-    const { repository, queryRaw, fixedRoute } = makeRepository();
+    const { repository, queryRaw, routeTemplate } = makeRepository();
     queryRaw.mockResolvedValue([{ id: 'route-1' }]);
 
     await repository.findAll(ORG, {
@@ -55,7 +55,7 @@ describe('PrismaFixedRouteRepository.findAll', () => {
       driverId: 'drv-1',
     });
 
-    expect(fixedRoute.findMany).toHaveBeenCalledWith(
+    expect(routeTemplate.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           vehicleId: 'veh-1',
@@ -76,17 +76,17 @@ describe('PrismaFixedRouteRepository.findAll', () => {
     });
 
     const sql = sqlOf(queryRaw.mock.calls[0] as unknown[]);
-    expect(sql.sql).toContain('s.client_id IN');
+    expect(sql.sql).toContain('s.client_id::text IN');
     expect(sql.values).toEqual(expect.arrayContaining(['cli-1', 'cli-2']));
   });
 
   it('does not run the search query when there is no search', async () => {
-    const { repository, queryRaw, fixedRoute } = makeRepository();
+    const { repository, queryRaw, routeTemplate } = makeRepository();
 
     await repository.findAll(ORG, { vehicleId: 'veh-1' });
 
     expect(queryRaw).not.toHaveBeenCalled();
-    expect(fixedRoute.findMany).toHaveBeenCalledWith(
+    expect(routeTemplate.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: undefined }),
       }),
@@ -94,12 +94,12 @@ describe('PrismaFixedRouteRepository.findAll', () => {
   });
 
   it('returns an empty list without hydrating when the search has no matches', async () => {
-    const { repository, queryRaw, fixedRoute } = makeRepository();
+    const { repository, queryRaw, routeTemplate } = makeRepository();
     queryRaw.mockResolvedValue([]);
 
     await expect(repository.findAll(ORG, { search: 'zzz' })).resolves.toEqual(
       [],
     );
-    expect(fixedRoute.findMany).not.toHaveBeenCalled();
+    expect(routeTemplate.findMany).not.toHaveBeenCalled();
   });
 });

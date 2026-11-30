@@ -80,6 +80,8 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 
 **D4 · H10.** ✅ CHECK `order_documents_parent_check` (pedido o borrador, exactamente uno), sobre `order_documents`. Los índices de las tablas de pedidos solo cambian de nombre con su tabla. G7 queda en 33 filas.
 
+**D5.1.** Solo nombres: `delivery_proposals_pending_{request,route,service,window}_key` pasan a `schedule_proposals_pending_{order,route,service,window}_key` (la condición de `_order_key` y `_window_key` usa `replaces_receiving_window_id`), y los CHECK `client_delivery_windows_{dates,times}_check` pasan a `receiving_windows_{dates,times}_check`. G7 sigue en 33 filas (`out/indices-d5.txt`).
+
 ## 5. Hallazgos
 
 **H10 · CHECK perdido en documentos de solicitud.** La migración `20260806120000_cu01_waste_request_fixes` creó `waste_request_documents_parent_check` (exactamente un padre: solicitud o borrador). La migración `20260922190243_convert_ids_to_uuidv7_and_restrict_cascades` borró y volvió a crear las columnas `waste_request_id` y `draft_id`, y con ellas se fue el CHECK, sin aviso. Hoy los 169 documentos lo cumplen, así que no hay datos dañados. Se vuelve a crear en D4 sobre `order_documents`; no se arregla antes, para no cambiar la base fuera de un dominio.

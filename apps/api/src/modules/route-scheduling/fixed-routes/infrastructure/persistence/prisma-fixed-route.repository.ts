@@ -33,10 +33,10 @@ const FOREIGN_KEY_ERROR_CODES = ['P2003', 'P2039'];
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type PrismaStopRow = Prisma.FixedRouteStopGetPayload<{
+type PrismaStopRow = Prisma.RouteTemplateStopGetPayload<{
   include: typeof WASTE_TYPES_INCLUDE;
 }>;
-type PrismaRouteRow = Prisma.FixedRouteGetPayload<{
+type PrismaRouteRow = Prisma.RouteTemplateGetPayload<{
   include: typeof FULL_INCLUDE;
 }>;
 
@@ -118,7 +118,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     organizationId: string,
     dto: FixedRouteToCreate,
   ): Promise<FixedRoute> {
-    const row = await this.prisma.fixedRoute.create({
+    const row = await this.prisma.routeTemplate.create({
       data: {
         organizationId,
         vehicleId: dto.vehicleId,
@@ -168,7 +168,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       ? await this.searchRouteIds(organizationId, search, filters.clientIds)
       : null;
     if (matchedIds && matchedIds.length === 0) return [];
-    const rows = await this.prisma.fixedRoute.findMany({
+    const rows = await this.prisma.routeTemplate.findMany({
       where: {
         organizationId,
         deletedAt: null,
@@ -205,7 +205,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
           Prisma.sql`fr.name`,
           Prisma.sql`ds.name`,
           Prisma.sql`s.address`,
-          Prisma.sql`s.client_id`,
+          Prisma.sql`s.client_id::text`,
           Prisma.sql`cm.name`,
           Prisma.sql`cm.document_number`,
           Prisma.sql`cm.role`,
@@ -215,15 +215,17 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       if (condition) conditions.push(condition);
     }
     if (clientIds && clientIds.length > 0) {
-      conditions.push(Prisma.sql`s.client_id IN (${Prisma.join(clientIds)})`);
+      conditions.push(
+        Prisma.sql`s.client_id::text IN (${Prisma.join(clientIds)})`,
+      );
     }
     const where = Prisma.join(conditions, ' AND ');
-    const from = Prisma.sql`fixed_routes fr
+    const from = Prisma.sql`route_templates fr
       LEFT JOIN vehicles v ON v.id = fr.vehicle_id
       LEFT JOIN drivers d ON d.id = fr.driver_id
       LEFT JOIN locations ds ON ds.id = fr.disposal_site_id
-      LEFT JOIN fixed_route_stops s ON s.fixed_route_id = fr.id
-      LEFT JOIN fixed_route_crew_members cm ON cm.fixed_route_id = fr.id`;
+      LEFT JOIN route_template_stops s ON s.route_template_id = fr.id
+      LEFT JOIN route_template_crew_members cm ON cm.route_template_id = fr.id`;
     const rows = await this.prisma.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT DISTINCT fr.id FROM ${from} WHERE ${where}`,
     );
@@ -231,7 +233,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   }
 
   async findById(id: string): Promise<FixedRoute | null> {
-    const row = await this.prisma.fixedRoute.findUnique({
+    const row = await this.prisma.routeTemplate.findUnique({
       where: { id, deletedAt: null },
       include: FULL_INCLUDE,
     });
@@ -243,7 +245,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     weekday: string,
     date: Date,
   ): Promise<FixedRoute[]> {
-    const rows = await this.prisma.fixedRoute.findMany({
+    const rows = await this.prisma.routeTemplate.findMany({
       where: fixedRouteActiveOnWhere(organizationId, weekday, date),
       include: FULL_INCLUDE,
     });
@@ -251,7 +253,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   }
 
   async findStopById(stopId: string): Promise<FixedRouteStop | null> {
-    const row = await this.prisma.fixedRouteStop.findUnique({
+    const row = await this.prisma.routeTemplateStop.findUnique({
       where: { id: stopId },
       include: WASTE_TYPES_INCLUDE,
     });
@@ -262,7 +264,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
 
   async findStopsByIds(stopIds: string[]): Promise<FixedRouteStop[]> {
     if (stopIds.length === 0) return [];
-    const rows = await this.prisma.fixedRouteStop.findMany({
+    const rows = await this.prisma.routeTemplateStop.findMany({
       where: { id: { in: stopIds } },
       include: WASTE_TYPES_INCLUDE,
     });
@@ -271,7 +273,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
 
   async findByIds(routeIds: string[]): Promise<FixedRoute[]> {
     if (routeIds.length === 0) return [];
-    const rows = await this.prisma.fixedRoute.findMany({
+    const rows = await this.prisma.routeTemplate.findMany({
       where: { id: { in: routeIds }, deletedAt: null },
       include: FULL_INCLUDE,
     });
@@ -279,7 +281,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   }
 
   async update(id: string, dto: FixedRouteToUpdate): Promise<FixedRoute> {
-    const row = await this.prisma.fixedRoute.update({
+    const row = await this.prisma.routeTemplate.update({
       where: { id },
       data: {
         vehicleId: dto.vehicleId,
@@ -298,7 +300,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
 
   async findStopIdsWithHistory(stopIds: string[]): Promise<string[]> {
     if (stopIds.length === 0) return [];
-    const rows = await this.prisma.fixedRouteStop.findMany({
+    const rows = await this.prisma.routeTemplateStop.findMany({
       where: {
         id: { in: stopIds },
         OR: [{ scheduledServices: { some: {} } }, { exclusions: { some: {} } }],
@@ -332,12 +334,12 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     stops: FixedRouteStopInput[],
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const route = await tx.fixedRoute.findUniqueOrThrow({
+      const route = await tx.routeTemplate.findUniqueOrThrow({
         where: { id: fixedRouteId },
         select: { organizationId: true },
       });
       const { organizationId } = route;
-      const current = await tx.fixedRouteStop.findMany({
+      const current = await tx.routeTemplateStop.findMany({
         where: { fixedRouteId },
       });
       const currentByClientId = new Map(
@@ -345,7 +347,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
       );
       const nextClientIds = new Set(stops.map((stop) => stop.clientId));
 
-      await tx.fixedRouteStop.deleteMany({
+      await tx.routeTemplateStop.deleteMany({
         where: {
           id: {
             in: current
@@ -366,21 +368,21 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         };
         const stopId = existing
           ? (
-              await tx.fixedRouteStop.update({
+              await tx.routeTemplateStop.update({
                 where: { id: existing.id },
                 data,
               })
             ).id
           : (
-              await tx.fixedRouteStop.create({
+              await tx.routeTemplateStop.create({
                 data: { fixedRouteId, clientId: stop.clientId, ...data },
               })
             ).id;
 
-        await tx.fixedRouteStopWasteType.deleteMany({
+        await tx.routeTemplateStopLine.deleteMany({
           where: { fixedRouteStopId: stopId },
         });
-        await tx.fixedRouteStopWasteType.createMany({
+        await tx.routeTemplateStopLine.createMany({
           data: stop.wasteTypeIds.map((wasteTypeId) => ({
             organizationId,
             fixedRouteStopId: stopId,
@@ -421,10 +423,10 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
     crew: CrewMemberInput[],
   ): Promise<FixedRoute> {
     await this.prisma.$transaction([
-      this.prisma.fixedRouteCrewMember.deleteMany({
+      this.prisma.routeTemplateCrewMember.deleteMany({
         where: { fixedRouteId },
       }),
-      this.prisma.fixedRouteCrewMember.createMany({
+      this.prisma.routeTemplateCrewMember.createMany({
         data: crew.map((member) => ({
           fixedRouteId,
           name: member.name,
@@ -440,7 +442,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   }
 
   async setActive(id: string, isActive: boolean): Promise<FixedRoute> {
-    const row = await this.prisma.fixedRoute.update({
+    const row = await this.prisma.routeTemplate.update({
       where: { id },
       data: { isActive },
       include: FULL_INCLUDE,
@@ -449,7 +451,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
   }
 
   async remove(id: string): Promise<FixedRoute> {
-    const row = await this.prisma.fixedRoute.update({
+    const row = await this.prisma.routeTemplate.update({
       where: { id },
       data: { deletedAt: new Date() },
       include: FULL_INCLUDE,

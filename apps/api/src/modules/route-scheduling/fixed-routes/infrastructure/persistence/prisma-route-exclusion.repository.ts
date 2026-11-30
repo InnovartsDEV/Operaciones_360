@@ -11,7 +11,7 @@ export class PrismaRouteExclusionRepository implements RouteExclusionRepositoryP
   constructor(private readonly prisma: PrismaService) {}
 
   create(data: RouteExclusionToCreate): Promise<RouteExclusion> {
-    return this.prisma.routeExclusion.create({
+    return this.prisma.routeException.create({
       data: {
         organizationId: data.organizationId,
         fixedRouteStopId: data.fixedRouteStopId,
@@ -22,7 +22,7 @@ export class PrismaRouteExclusionRepository implements RouteExclusionRepositoryP
   }
 
   async findExcludedStopIds(date: Date): Promise<string[]> {
-    const rows = await this.prisma.routeExclusion.findMany({
+    const rows = await this.prisma.routeException.findMany({
       where: { date },
       select: { fixedRouteStopId: true },
     });
@@ -33,7 +33,7 @@ export class PrismaRouteExclusionRepository implements RouteExclusionRepositoryP
     serviceIds: string[],
   ): Promise<Map<string, Date>> {
     if (serviceIds.length === 0) return new Map();
-    const rows = await this.prisma.routeExclusion.findMany({
+    const rows = await this.prisma.routeException.findMany({
       where: { rescheduledServiceId: { in: serviceIds } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { rescheduledServiceId: true, date: true },

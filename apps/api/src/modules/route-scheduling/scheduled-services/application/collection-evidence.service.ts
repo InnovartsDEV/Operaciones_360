@@ -196,7 +196,7 @@ export class CollectionEvidenceService {
           )
         : Promise.resolve({} as Record<string, Record<string, string>>),
       routeIds.length > 0
-        ? this.prisma.fixedRoute.findMany({
+        ? this.prisma.routeTemplate.findMany({
             where: { organizationId, id: { in: routeIds } },
             select: { id: true, disposalSiteId: true },
           })
@@ -207,7 +207,9 @@ export class CollectionEvidenceService {
         ? this.prisma.disposalTripEntry.findMany({
             where: {
               organizationId,
-              scheduledServiceId: { in: withResult.map((service) => service.id) },
+              scheduledServiceId: {
+                in: withResult.map((service) => service.id),
+              },
               disposalSiteId: { not: null },
             },
             select: {

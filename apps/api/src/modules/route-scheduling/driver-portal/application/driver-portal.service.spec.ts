@@ -276,7 +276,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
       ),
     },
     zone: { findMany: jest.fn().mockResolvedValue([]) },
-    routeExclusion: { findMany: jest.fn().mockResolvedValue([]) },
+    routeException: { findMany: jest.fn().mockResolvedValue([]) },
     vehicle: {
       findMany: jest.fn().mockResolvedValue([{ id: 'v-1', plate: 'ABC123' }]),
       findUnique: jest.fn().mockResolvedValue({

@@ -17,13 +17,13 @@ function makePrisma() {
     findUnique: jest.fn().mockResolvedValue(null),
     deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
-  const routeExclusion = {
+  const routeException = {
     findUnique: jest.fn().mockResolvedValue(null),
     create: jest.fn().mockResolvedValue({ id: 'created' }),
     update: jest.fn().mockResolvedValue({ id: 'converted' }),
   };
   const $executeRaw = jest.fn().mockResolvedValue(0);
-  const tx = { $executeRaw, scheduledService, routeExclusion };
+  const tx = { $executeRaw, scheduledService, routeException };
   const prisma = {
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
@@ -31,12 +31,12 @@ function makePrisma() {
     prisma as never,
     {} as never,
   );
-  return { repository, scheduledService, routeExclusion, $executeRaw };
+  return { repository, scheduledService, routeException, $executeRaw };
 }
 
 describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
   it('takes the stop lock before reading the service or the exclusion', async () => {
-    const { repository, scheduledService, routeExclusion, $executeRaw } =
+    const { repository, scheduledService, routeException, $executeRaw } =
       makePrisma();
 
     await repository.excludeStopOnDate(input);
@@ -50,12 +50,12 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
       scheduledService.findUnique.mock.invocationCallOrder[0],
     );
     expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      routeExclusion.findUnique.mock.invocationCallOrder[0],
+      routeException.findUnique.mock.invocationCallOrder[0],
     );
   });
 
   it('creates the exclusion and deletes the service', async () => {
-    const { repository, scheduledService, routeExclusion } = makePrisma();
+    const { repository, scheduledService, routeException } = makePrisma();
     scheduledService.findUnique.mockResolvedValue({
       id: 'ss-1',
       status: 'PROGRAMADO',
@@ -65,7 +65,7 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
     const result = await repository.excludeStopOnDate(input);
 
     expect(result).toEqual({ id: 'created' });
-    expect(routeExclusion.create).toHaveBeenCalledWith({
+    expect(routeException.create).toHaveBeenCalledWith({
       data: {
         organizationId: 'org-1',
         fixedRouteStopId: 'stop-1',
@@ -79,32 +79,32 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
   });
 
   it('deletes a moved service on a manually excluded day and returns the existing exclusion', async () => {
-    const { repository, scheduledService, routeExclusion } = makePrisma();
+    const { repository, scheduledService, routeException } = makePrisma();
     const existing = { id: 'manual-1', reason: 'Cliente cerrado' };
     scheduledService.findUnique.mockResolvedValue({
       id: 'ss-1',
       status: 'PROGRAMADO',
       result: null,
     });
-    routeExclusion.findUnique.mockResolvedValue(existing);
+    routeException.findUnique.mockResolvedValue(existing);
 
     const result = await repository.excludeStopOnDate(input);
 
     expect(result).toBe(existing);
-    expect(routeExclusion.create).not.toHaveBeenCalled();
+    expect(routeException.create).not.toHaveBeenCalled();
     expect(scheduledService.deleteMany).toHaveBeenCalledWith({
       where: { fixedRouteStopId: 'stop-1', serviceDate: DATE },
     });
   });
 
   it('turns an automatic exclusion into a manual one with the given reason', async () => {
-    const { repository, scheduledService, routeExclusion } = makePrisma();
+    const { repository, scheduledService, routeException } = makePrisma();
     scheduledService.findUnique.mockResolvedValue({
       id: 'ss-b',
       status: 'PROGRAMADO',
       result: null,
     });
-    routeExclusion.findUnique.mockResolvedValue({
+    routeException.findUnique.mockResolvedValue({
       id: 'auto-1',
       reason: 'Reprogramado al 27/10/2026',
       rescheduledServiceId: 'ss-a',
@@ -113,7 +113,7 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
     const result = await repository.excludeStopOnDate(input);
 
     expect(result).toEqual({ id: 'converted' });
-    expect(routeExclusion.update).toHaveBeenCalledWith({
+    expect(routeException.update).toHaveBeenCalledWith({
       where: { id: 'auto-1' },
       data: { rescheduledServiceId: null, reason: 'Cliente cerrado' },
     });
@@ -121,18 +121,18 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
   });
 
   it('rejects an already excluded day without a service', async () => {
-    const { repository, scheduledService, routeExclusion } = makePrisma();
-    routeExclusion.findUnique.mockResolvedValue({ id: 'manual-1' });
+    const { repository, scheduledService, routeException } = makePrisma();
+    routeException.findUnique.mockResolvedValue({ id: 'manual-1' });
 
     await expect(repository.excludeStopOnDate(input)).rejects.toBeInstanceOf(
       RouteStopAlreadyExcludedError,
     );
-    expect(routeExclusion.create).not.toHaveBeenCalled();
+    expect(routeException.create).not.toHaveBeenCalled();
     expect(scheduledService.deleteMany).not.toHaveBeenCalled();
   });
 
   it('rejects a service with a recorded result and changes nothing', async () => {
-    const { repository, scheduledService, routeExclusion } = makePrisma();
+    const { repository, scheduledService, routeException } = makePrisma();
     scheduledService.findUnique.mockResolvedValue({
       id: 'ss-1',
       status: 'PROGRAMADO',
@@ -142,14 +142,14 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
     await expect(repository.excludeStopOnDate(input)).rejects.toBeInstanceOf(
       ScheduledServiceHasCollectionError,
     );
-    expect(routeExclusion.create).not.toHaveBeenCalled();
+    expect(routeException.create).not.toHaveBeenCalled();
     expect(scheduledService.deleteMany).not.toHaveBeenCalled();
   });
 
   it.each(['PENDIENTE_INGRESO', 'EJECUTADO'])(
     'rejects a service in %s status and changes nothing',
     async (status) => {
-      const { repository, scheduledService, routeExclusion } = makePrisma();
+      const { repository, scheduledService, routeException } = makePrisma();
       scheduledService.findUnique.mockResolvedValue({
         id: 'ss-1',
         status,
@@ -159,14 +159,14 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
       await expect(repository.excludeStopOnDate(input)).rejects.toBeInstanceOf(
         ScheduledServiceHasCollectionError,
       );
-      expect(routeExclusion.create).not.toHaveBeenCalled();
+      expect(routeException.create).not.toHaveBeenCalled();
       expect(scheduledService.deleteMany).not.toHaveBeenCalled();
     },
   );
 
   it('maps a concurrent unique violation to RouteStopAlreadyExcludedError', async () => {
-    const { repository, routeExclusion } = makePrisma();
-    routeExclusion.create.mockRejectedValue(
+    const { repository, routeException } = makePrisma();
+    routeException.create.mockRejectedValue(
       Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
     );
 

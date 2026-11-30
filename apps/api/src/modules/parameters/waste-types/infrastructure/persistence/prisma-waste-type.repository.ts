@@ -211,7 +211,7 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
       this.prisma.tariff.count({ where: { wasteTypeId: id } }),
       this.prisma.tarifaResiduo.count({ where: { wasteTypeId: id } }),
       this.prisma.orderLine.count({ where: { wasteTypeId: id } }),
-      this.prisma.fixedRouteStopWasteType.count({
+      this.prisma.routeTemplateStopLine.count({
         where: { wasteTypeId: id },
       }),
       this.prisma.scheduledServiceWasteType.count({

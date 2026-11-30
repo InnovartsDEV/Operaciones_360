@@ -31,9 +31,9 @@ export const PROPOSAL_INCLUDE = {
       wastes: { include: { wasteType: { select: { name: true } } } },
     },
   },
-} satisfies Prisma.WasteRequestDeliveryProposalInclude;
+} satisfies Prisma.ScheduleProposalInclude;
 
-export type ProposalRow = Prisma.WasteRequestDeliveryProposalGetPayload<{
+export type ProposalRow = Prisma.ScheduleProposalGetPayload<{
   include: typeof PROPOSAL_INCLUDE;
 }>;
 
@@ -97,11 +97,11 @@ export class DeliveryProposalStore {
     wasteRequestId: string,
     status: 'RECHAZADA' | 'CERRADA' | 'PENDIENTE_COTIZACION',
   ): Promise<number> {
-    const where: Prisma.WasteRequestDeliveryProposalWhereInput =
+    const where: Prisma.ScheduleProposalWhereInput =
       status === 'RECHAZADA'
         ? { wasteRequestId, status: 'PENDIENTE' }
         : { wasteRequestId, status: 'PENDIENTE', kind: 'ENTREGA_SOLICITUD' };
-    const result = await client.wasteRequestDeliveryProposal.updateMany({
+    const result = await client.scheduleProposal.updateMany({
       where,
       data: {
         status: 'CANCELADA',
@@ -127,7 +127,7 @@ export class DeliveryProposalStore {
           'PROPOSAL_FOLIO',
         );
         const folio = `${DELIVERY_PROPOSAL_FOLIO_PREFIX}${String(number).padStart(6, '0')}`;
-        return tx.wasteRequestDeliveryProposal.create({
+        return tx.scheduleProposal.create({
           data: {
             organizationId: input.organizationId,
             folio,
@@ -190,7 +190,7 @@ export class DeliveryProposalStore {
     organizationId: string,
     id: string,
   ): Promise<ProposalRow | null> {
-    return this.prisma.wasteRequestDeliveryProposal.findFirst({
+    return this.prisma.scheduleProposal.findFirst({
       where: { id, organizationId },
       include: PROPOSAL_INCLUDE,
     });
@@ -206,7 +206,7 @@ export class DeliveryProposalStore {
     organizationId: string,
     query: ListDeliveryProposalsQuery,
   ): Promise<{ items: DeliveryProposal[]; total: number }> {
-    const filters: Prisma.WasteRequestDeliveryProposalWhereInput[] = [];
+    const filters: Prisma.ScheduleProposalWhereInput[] = [];
     if (query.onlyReplacements) {
       filters.push({
         OR: [
@@ -233,7 +233,7 @@ export class DeliveryProposalStore {
         ],
       });
     }
-    const where: Prisma.WasteRequestDeliveryProposalWhereInput = {
+    const where: Prisma.ScheduleProposalWhereInput = {
       organizationId,
       ...(query.tab === 'pending'
         ? { status: 'PENDIENTE' }
@@ -246,14 +246,14 @@ export class DeliveryProposalStore {
       ...(filters.length > 0 ? { AND: filters } : {}),
     };
     const [rows, total] = await Promise.all([
-      this.prisma.wasteRequestDeliveryProposal.findMany({
+      this.prisma.scheduleProposal.findMany({
         where,
         include: PROPOSAL_INCLUDE,
         orderBy: { proposedAt: query.sort === 'oldest' ? 'asc' : 'desc' },
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
-      this.prisma.wasteRequestDeliveryProposal.count({ where }),
+      this.prisma.scheduleProposal.count({ where }),
     ]);
     return { items: await this.toDtos(rows), total };
   }
@@ -267,13 +267,13 @@ export class DeliveryProposalStore {
       proposedAt: string;
     } | null;
   }> {
-    const where: Prisma.WasteRequestDeliveryProposalWhereInput = {
+    const where: Prisma.ScheduleProposalWhereInput = {
       organizationId,
       status: 'PENDIENTE',
     };
     const [count, row] = await Promise.all([
-      this.prisma.wasteRequestDeliveryProposal.count({ where }),
-      this.prisma.wasteRequestDeliveryProposal.findFirst({
+      this.prisma.scheduleProposal.count({ where }),
+      this.prisma.scheduleProposal.findFirst({
         where,
         orderBy: { proposedAt: 'desc' },
         select: {
@@ -303,7 +303,7 @@ export class DeliveryProposalStore {
   ): Promise<DeliveryProposal[]> {
     const since = new Date();
     since.setUTCDate(since.getUTCDate() - DELIVERY_PROPOSAL_HISTORY_DAYS);
-    const rows = await this.prisma.wasteRequestDeliveryProposal.findMany({
+    const rows = await this.prisma.scheduleProposal.findMany({
       where: {
         organizationId,
         clientId,
@@ -319,7 +319,7 @@ export class DeliveryProposalStore {
     organizationId: string,
     wasteRequestId: string,
   ): Promise<DeliveryProposal[]> {
-    const rows = await this.prisma.wasteRequestDeliveryProposal.findMany({
+    const rows = await this.prisma.scheduleProposal.findMany({
       where: { organizationId, wasteRequestId },
       include: PROPOSAL_INCLUDE,
       orderBy: { proposedAt: 'desc' },
@@ -331,7 +331,7 @@ export class DeliveryProposalStore {
     organizationId: string,
     wasteRequestId: string,
   ): Promise<DeliveryProposal | null> {
-    const row = await this.prisma.wasteRequestDeliveryProposal.findFirst({
+    const row = await this.prisma.scheduleProposal.findFirst({
       where: {
         organizationId,
         wasteRequestId,
@@ -352,12 +352,12 @@ export class DeliveryProposalStore {
     id: string,
     reason: string | null,
   ): Promise<DeliveryProposal> {
-    const row = await this.prisma.wasteRequestDeliveryProposal.findFirst({
+    const row = await this.prisma.scheduleProposal.findFirst({
       where: { id, organizationId, clientId },
       select: { id: true },
     });
     if (!row) throw new NotFoundException('Programación no encontrada.');
-    const updated = await this.prisma.wasteRequestDeliveryProposal.updateMany({
+    const updated = await this.prisma.scheduleProposal.updateMany({
       where: { id, status: 'PENDIENTE' },
       data: {
         status: 'CANCELADA',
@@ -381,7 +381,7 @@ export class DeliveryProposalStore {
     reviewedByMemberId: string | null,
     rejectionReason: string | null = null,
   ): Promise<void> {
-    const updated = await this.prisma.wasteRequestDeliveryProposal.updateMany({
+    const updated = await this.prisma.scheduleProposal.updateMany({
       where: { id, status: 'PENDIENTE' },
       data: {
         status: to,
@@ -396,7 +396,7 @@ export class DeliveryProposalStore {
   }
 
   async releaseClaim(id: string): Promise<void> {
-    await this.prisma.wasteRequestDeliveryProposal.updateMany({
+    await this.prisma.scheduleProposal.updateMany({
       where: { id, status: 'APROBADA' },
       data: {
         status: 'PENDIENTE',
@@ -527,7 +527,7 @@ export class DeliveryProposalStore {
   }
 
   private async assertNoPending(input: CreateProposalInput): Promise<void> {
-    const where: Prisma.WasteRequestDeliveryProposalWhereInput | null =
+    const where: Prisma.ScheduleProposalWhereInput | null =
       input.replacesScheduledServiceId
         ? {
             status: 'PENDIENTE',
@@ -553,7 +553,7 @@ export class DeliveryProposalStore {
                 }
               : null;
     if (!where) return;
-    const existing = await this.prisma.wasteRequestDeliveryProposal.count({
+    const existing = await this.prisma.scheduleProposal.count({
       where,
     });
     if (existing > 0) {

@@ -189,7 +189,7 @@ function makeDb() {
         return withRelations(row);
       }),
     },
-    routeExclusion: {
+    routeException: {
       findUnique: jest.fn(
         ({ where }: { where: { fixedRouteStopId_date: StopDate } }) =>
           state.exclusions.find(
@@ -286,7 +286,7 @@ function makeDb() {
             .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
       ),
     },
-    fixedRoute: {
+    routeTemplate: {
       count: jest.fn(
         ({
           where,
@@ -684,7 +684,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
     expect(db.exclusionsOn()).toEqual([
       { date: MONDAY, rescheduledServiceId: serviceId },
     ]);
-    expect(db.client.routeExclusion.updateMany).not.toHaveBeenCalled();
+    expect(db.client.routeException.updateMany).not.toHaveBeenCalled();
     expect(
       (await db.routeExclusions.findRescheduledOrigins([serviceId])).get(
         serviceId,

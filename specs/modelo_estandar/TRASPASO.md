@@ -69,7 +69,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
    - Pantalla de documentos de conductores y transportadoras (la tabla ya los admite). El dueño todavía no sabe qué documentos controla Gan Dynamic (2026-11-30): se deja como está.
    - Combinaciones de tractocamión con remolque, en D5 con los viajes.
 5. D4 terminado el 2026-11-30 (F4.1 a F4.5, ver `plan.md`): `orders` + `order_wastes`, `order_lines` + `order_line_wastes`, `order_documents` (H10 corregido), `order_drafts`, `order_notification_settings`, `order_waste_generators` y `order_status_changes` (historial con trigger). Estados sin cambio (P3). Las direcciones de recolección pasan a `locations` en D5.
-6. Siguiente: D5, planeación y ejecución (viajes, paradas, báscula, portal del conductor). Es el más grande. Antes conviene saber de Gan Dynamic cómo son sus viajes (varios días, tractocamión con remolque).
+6. D5 va por pasos (ver `plan.md`). D5.1 terminado el 2026-11-30: rutas fijas → `route_templates` (+ paradas, líneas, tripulación), `route_exceptions`, `receiving_windows` (+ líneas) y `schedule_proposals` (+ ítems y líneas), con llaves nuevas a clientes, pedidos y unidades de medida. La foto de la API ahora cubre 507 rutas (incluido el portal del conductor) y crea los servicios automáticos en orden; `compare-snapshots.py` compara. El "antes" se saca con el código de D4 en un worktree y solo vale el mismo día. Hallazgo H13 (ruta del servidor en un error de fotos) anotado, sin corregir.
+7. Siguiente: D5.2, viajes (`trips`) y paradas (`scheduled_services` → `trip_stops`). Sigue sin confirmar cómo son los viajes de Gan Dynamic (varios días, tractocamión con remolque); el diseño deja el viaje con fecha de fin opcional y el remolque para después.
 
 ## Pendiente de responder por el dueño
 

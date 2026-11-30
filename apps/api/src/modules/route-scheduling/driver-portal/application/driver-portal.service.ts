@@ -389,7 +389,7 @@ export class DriverPortalService {
         today,
       ),
       todayStopIds.length > 0
-        ? this.prisma.routeExclusion.findMany({
+        ? this.prisma.routeException.findMany({
             where: { fixedRouteStopId: { in: todayStopIds }, date: today },
             select: { fixedRouteStopId: true },
           })
@@ -478,7 +478,7 @@ export class DriverPortalService {
         route,
       ),
       this.routeDepartures.findForRoutesOnDate([route.id], today),
-      this.prisma.routeExclusion.findMany({
+      this.prisma.routeException.findMany({
         where: {
           fixedRouteStopId: { in: route.stops.map((stop) => stop.id) },
           date: today,

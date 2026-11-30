@@ -5,7 +5,7 @@ export function fixedRouteActiveOnWhere(
   organizationId: string,
   weekday: string,
   date: Date,
-): Prisma.FixedRouteWhereInput {
+): Prisma.RouteTemplateWhereInput {
   return {
     organizationId,
     deletedAt: null,
@@ -24,7 +24,7 @@ export async function routeServesStopOn(
   fixedRouteStopId: string,
   date: Date,
 ): Promise<boolean> {
-  const routes = await db.fixedRoute.count({
+  const routes = await db.routeTemplate.count({
     where: {
       ...fixedRouteActiveOnWhere(organizationId, weekdayCodeFor(date), date),
       stops: { some: { id: fixedRouteStopId } },

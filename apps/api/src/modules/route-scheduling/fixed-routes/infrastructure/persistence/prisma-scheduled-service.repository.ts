@@ -209,18 +209,18 @@ async function applyFixedRouteReschedule(
   });
   if (occupant) throw new FixedRouteStopOccupiedError(occupant.serviceNumber);
 
-  const targetExclusion = await tx.routeExclusion.findUnique({
+  const targetExclusion = await tx.routeException.findUnique({
     where: { fixedRouteStopId_date: { fixedRouteStopId, date: toDate } },
   });
   if (targetExclusion?.rescheduledServiceId === serviceId) {
-    const oldest = await tx.routeExclusion.findFirst({
+    const oldest = await tx.routeException.findFirst({
       where: { rescheduledServiceId: serviceId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
     });
-    await tx.routeExclusion.delete({ where: { id: targetExclusion.id } });
+    await tx.routeException.delete({ where: { id: targetExclusion.id } });
     if (oldest?.id === targetExclusion.id) {
-      await tx.routeExclusion.updateMany({
+      await tx.routeException.updateMany({
         where: { rescheduledServiceId: serviceId },
         data: { rescheduledServiceId: null },
       });
@@ -232,14 +232,14 @@ async function applyFixedRouteReschedule(
     throw new FixedRouteRescheduleConflictError();
   }
 
-  const originExclusion = await tx.routeExclusion.findUnique({
+  const originExclusion = await tx.routeException.findUnique({
     where: { fixedRouteStopId_date: { fixedRouteStopId, date: fromDate } },
   });
   if (
     !originExclusion &&
     (await routeServesStopOn(tx, organizationId, fixedRouteStopId, fromDate))
   ) {
-    await tx.routeExclusion.create({
+    await tx.routeException.create({
       data: {
         organizationId,
         fixedRouteStopId,
@@ -556,7 +556,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
       });
       if (existing) return existing;
 
-      const exclusion = await tx.routeExclusion.findUnique({
+      const exclusion = await tx.routeException.findUnique({
         where: {
           fixedRouteStopId_date: {
             fixedRouteStopId: data.fixedRouteStopId,
@@ -626,7 +626,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
         ) {
           throw new ScheduledServiceHasCollectionError();
         }
-        const existing = await tx.routeExclusion.findUnique({
+        const existing = await tx.routeException.findUnique({
           where: { fixedRouteStopId_date: { fixedRouteStopId, date } },
         });
         if (existing) {
@@ -635,7 +635,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
             where: { fixedRouteStopId, serviceDate: date },
           });
           if (!existing.rescheduledServiceId) return existing;
-          return tx.routeExclusion.update({
+          return tx.routeException.update({
             where: { id: existing.id },
             data: {
               rescheduledServiceId: null,
@@ -643,7 +643,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
             },
           });
         }
-        const created = await tx.routeExclusion.create({
+        const created = await tx.routeException.create({
           data: {
             organizationId,
             fixedRouteStopId,

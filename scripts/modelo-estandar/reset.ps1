@@ -22,9 +22,9 @@ try {
   }
   docker compose exec -T postgres-estandar psql -U estandar -d estandar -v ON_ERROR_STOP=1 -qc `
     "update users set role = 'superadmin' where email = 'qa.estandar@local.test';"
-  # Cliente de portal de prueba con la misma clave del usuario QA, para la foto del portal (D4).
+  # Cliente de portal (D4) y conductor (D5) de prueba con la misma clave del usuario QA, para la foto de los portales.
   docker compose exec -T postgres-estandar psql -U estandar -d estandar -v ON_ERROR_STOP=1 -qc `
-    'update account set password = (select a.password from account a join users u on u.id = a.\"userId\" where u.email = ''qa.estandar@local.test'' and a.\"providerId\" = ''credential'') where \"providerId\" = ''credential'' and \"userId\" = (select id from users where email = ''qa+portal-garcia@bioger.test'');'
+    'update account set password = (select a.password from account a join users u on u.id = a.\"userId\" where u.email = ''qa.estandar@local.test'' and a.\"providerId\" = ''credential'') where \"providerId\" = ''credential'' and \"userId\" in (select id from users where email in (''qa+portal-garcia@bioger.test'', ''conductor.a@local.test''));'
   docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc 'select count(*) || '' migraciones'' from _prisma_migrations'
 } finally {
   Pop-Location

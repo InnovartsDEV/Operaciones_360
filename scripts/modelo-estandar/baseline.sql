@@ -68,8 +68,8 @@ select 'case', 'proposals_created_route', count(*) from waste_request_delivery_p
 select 'case', 'proposals_review_adjusted', count(*) from waste_request_delivery_proposals where review_adjusted;
 select 'case', 'trips_multi_per_vehicle_day', count(*) from (
   select vehicle_id, service_date from disposal_trips group by 1, 2 having count(*) > 1) x;
-select 'case', 'entries_declared_source', coalesce(declared_kg_source::text, 'null') || ':' || count(*) from disposal_trip_entries group by declared_kg_source;
-select 'case', 'trips_unload_source', coalesce(unloaded_source::text, 'null') || ':' || count(*) from disposal_trips group by unloaded_source;
+select 'case', 'entries_declared_source', coalesce(declared_kg_source::text, 'null') || ':' || count(*) from disposal_trip_entries group by declared_kg_source order by 3;
+select 'case', 'trips_unload_source', coalesce(unloaded_source::text, 'null') || ':' || count(*) from disposal_trips group by unloaded_source order by 3;
 select 'case', 'client_fleet_vehicles', count(*) from vehicles where client_id is not null;
 select 'case', 'client_fleet_drivers', count(*) from drivers where client_id is not null;
 select 'case', 'vehicles_with_documents', count(*) from vehicles where documents is not null and documents::text not in ('{}', '[]', 'null');

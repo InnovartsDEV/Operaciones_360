@@ -811,7 +811,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     }
     if (data.status === 'RECHAZADA' || data.status === 'CERRADA') {
       try {
-        await client.clientDeliveryWindow.updateMany({
+        await client.receivingWindow.updateMany({
           where: { externalRequestId: id, status: 'ACTIVA' },
           data: {
             status: 'CANCELADA',

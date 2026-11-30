@@ -39,9 +39,11 @@ export type CreateClientRecurringRouteInput = {
 
 const ROUTE_INCLUDE = {
   stops: { include: { wasteTypes: true } },
-} satisfies Prisma.FixedRouteInclude;
+} satisfies Prisma.RouteTemplateInclude;
 
-type RouteRow = Prisma.FixedRouteGetPayload<{ include: typeof ROUTE_INCLUDE }>;
+type RouteRow = Prisma.RouteTemplateGetPayload<{
+  include: typeof ROUTE_INCLUDE;
+}>;
 
 const FUTURE_OPEN_STATUSES = ['PROGRAMADO', 'CONFIRMADO'] as const;
 
@@ -88,7 +90,7 @@ export class ClientRecurringDeliveriesService {
         'El conductor no pertenece a la flota activa del cliente.',
       );
     }
-    const route = await this.prisma.fixedRoute.create({
+    const route = await this.prisma.routeTemplate.create({
       data: {
         organizationId: input.organizationId,
         vehicleId: vehicle.id,
@@ -129,7 +131,7 @@ export class ClientRecurringDeliveriesService {
     organizationId: string,
     clientId: string,
   ): Promise<ClientRecurringDelivery[]> {
-    const routes = await this.prisma.fixedRoute.findMany({
+    const routes = await this.prisma.routeTemplate.findMany({
       where: { organizationId, clientId, deletedAt: null },
       include: ROUTE_INCLUDE,
       orderBy: { createdAt: 'desc' },
@@ -143,7 +145,7 @@ export class ClientRecurringDeliveriesService {
     routeId: string,
     action: ClientRecurringDeliveryAction['action'],
   ): Promise<ClientRecurringDelivery> {
-    const route = await this.prisma.fixedRoute.findFirst({
+    const route = await this.prisma.routeTemplate.findFirst({
       where: { id: routeId, organizationId, clientId, deletedAt: null },
       include: ROUTE_INCLUDE,
     });
@@ -165,13 +167,13 @@ export class ClientRecurringDeliveriesService {
           'La entrega recurrente ya terminó y no se puede reanudar.',
         );
       }
-      await this.prisma.fixedRoute.update({
+      await this.prisma.routeTemplate.update({
         where: { id: route.id },
         data: { isActive: true },
       });
     } else if (action === 'PAUSAR') {
       await this.prisma.$transaction([
-        this.prisma.fixedRoute.update({
+        this.prisma.routeTemplate.update({
           where: { id: route.id },
           data: { isActive: false },
         }),
@@ -181,7 +183,7 @@ export class ClientRecurringDeliveriesService {
       const yesterday = new Date(today);
       yesterday.setUTCDate(yesterday.getUTCDate() - 1);
       await this.prisma.$transaction([
-        this.prisma.fixedRoute.update({
+        this.prisma.routeTemplate.update({
           where: { id: route.id },
           data: { endDate: finished ? route.endDate : yesterday },
         }),
@@ -201,7 +203,7 @@ export class ClientRecurringDeliveriesService {
     clientId: string,
     routeId: string,
   ): Promise<ClientRecurringDelivery | null> {
-    const route = await this.prisma.fixedRoute.findFirst({
+    const route = await this.prisma.routeTemplate.findFirst({
       where: { id: routeId, organizationId, clientId, deletedAt: null },
       include: ROUTE_INCLUDE,
     });
@@ -214,7 +216,7 @@ export class ClientRecurringDeliveriesService {
     organizationId: string,
     routeId: string,
   ): Promise<ClientRecurringDeliveryWasteInput[]> {
-    const route = await this.prisma.fixedRoute.findFirst({
+    const route = await this.prisma.routeTemplate.findFirst({
       where: { id: routeId, organizationId },
       include: ROUTE_INCLUDE,
     });
@@ -238,7 +240,7 @@ export class ClientRecurringDeliveriesService {
     routeId: string,
     startDate: string,
   ): Promise<void> {
-    const route = await this.prisma.fixedRoute.findFirst({
+    const route = await this.prisma.routeTemplate.findFirst({
       where: { id: routeId, organizationId, clientId, deletedAt: null },
       select: { id: true, endDate: true },
     });
@@ -254,7 +256,7 @@ export class ClientRecurringDeliveriesService {
     const end = new Date(cutoff);
     end.setUTCDate(end.getUTCDate() - 1);
     await this.prisma.$transaction([
-      this.prisma.fixedRoute.update({
+      this.prisma.routeTemplate.update({
         where: { id: route.id },
         data: {
           endDate: route.endDate && route.endDate < end ? route.endDate : end,
