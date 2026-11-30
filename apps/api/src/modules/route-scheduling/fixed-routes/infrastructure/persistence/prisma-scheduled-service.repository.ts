@@ -7,7 +7,7 @@ import { Prisma } from '@prisma/client';
 import type {
   TripStop as PrismaScheduledService,
   TripStopResult as PrismaScheduledServiceResult,
-  ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
+  StopCollection as PrismaScheduledServiceDischarge,
   StopEvidence as PrismaScheduledServiceResultPhoto,
   TripCrewMember as PrismaScheduledServiceCrewMember,
   TripStopLine as PrismaScheduledServiceWasteType,

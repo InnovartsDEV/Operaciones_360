@@ -373,7 +373,7 @@ async function main() {
           : null,
       },
     });
-    await prisma.scheduledServiceDischarge.create({
+    await prisma.stopCollection.create({
       data: {
         organizationId,
         scheduledServiceResultId: result.id,

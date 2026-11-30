@@ -571,7 +571,7 @@ async function main() {
       },
     });
     for (const discharge of input.discharges) {
-      await prisma.scheduledServiceDischarge.create({
+      await prisma.stopCollection.create({
         data: {
           organizationId,
           scheduledServiceResultId: result.id,

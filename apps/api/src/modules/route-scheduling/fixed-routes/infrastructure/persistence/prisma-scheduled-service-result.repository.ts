@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
   TripStopResult as PrismaScheduledServiceResult,
-  ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
+  StopCollection as PrismaScheduledServiceDischarge,
   StopEvidence as PrismaScheduledServiceResultPhoto,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
@@ -87,7 +87,7 @@ export async function upsertResultInTx(
     },
   });
 
-  const previousDischarges = await tx.scheduledServiceDischarge.findMany({
+  const previousDischarges = await tx.stopCollection.findMany({
     where: { scheduledServiceResultId: result.id },
     select: { wasteTypeId: true, measurementUnitId: true, consecutive: true },
   });
@@ -102,7 +102,7 @@ export async function upsertResultInTx(
       discharge.consecutive,
     ]),
   );
-  await tx.scheduledServiceDischarge.deleteMany({
+  await tx.stopCollection.deleteMany({
     where: { scheduledServiceResultId: result.id },
   });
   if (input.discharges.length > 0) {
@@ -119,7 +119,7 @@ export async function upsertResultInTx(
       );
       nextConsecutive = lastReserved - newCount + 1;
     }
-    await tx.scheduledServiceDischarge.createMany({
+    await tx.stopCollection.createMany({
       data: input.discharges.map((discharge) => ({
         scheduledServiceResultId: result.id,
         organizationId: input.organizationId,

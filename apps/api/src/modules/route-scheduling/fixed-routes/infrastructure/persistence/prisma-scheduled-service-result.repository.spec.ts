@@ -79,7 +79,7 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
         },
       ),
     },
-    scheduledServiceDischarge: {
+    stopCollection: {
       findMany: jest.fn(() => Promise.resolve([...rows])),
       deleteMany: jest.fn(() => {
         rows = [];

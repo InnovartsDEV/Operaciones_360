@@ -326,13 +326,27 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Fase | Qué | Código | Estado |
 |---|---|---|---|
 | D5.4a | `scheduled_service_waste_types` → `trip_stop_lines` (lo programado, una fila por parada + ítem, mismos ids) | Solo nombres | ✅ 2026-11-30 |
-| D5.4b | `scheduled_service_discharges` (lo recolectado) se amarra a su línea con `trip_stop_line_id`, llenado por la base; crea la línea si se recogió algo no programado | Solo nombres | Pendiente |
+| D5.4b | `scheduled_service_discharges` (lo recolectado) → `stop_collections`, amarrado a su línea con `trip_stop_line_id`, llenado por la base. Lo no programado queda sin línea (decisión del dueño) | Solo nombres | ✅ 2026-11-30 |
 | D5.4c | `disposal_trip_entries` (lo pesado) se amarra a su línea igual | Solo nombres | Pendiente |
 | D5.4d | Generador, tratamiento, celda, manifiesto y origen salen de las entradas de báscula a `trip_stop_line_wastes` | Báscula, reportes del portal, avance de solicitudes | Pendiente; puede ir con D6 |
 
 **D5.4a (2026-11-30):** `scheduled_service_waste_types` → `trip_stop_lines` (modelo `TripStopLine`), mismos ids. `scheduled_service_id` → `trip_stop_id`, `waste_type_id` → `item_type_id`, `measurement_unit_id` de texto a `uuid` con llave a `parameters` (H9; los 8 valores eran válidos). `created_at` en `timestamptz`. Código: solo nombres del cliente de Prisma (4 archivos y 1 prueba de repositorio).
 
 **Cierre de D5.4a, sobre la base recién restaurada con las 146 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 507 de 507 rutas, mismo contenido que en D5.3 (solo las dos diferencias aprobadas en D5.2). Datos de control: 137 filas iguales. G7 sigue en 37. `casos/13-d5-lineas.mjs`: 10 de 10 (programa un servicio con dos residuos, lo edita a uno, lo cancela y revisa las líneas; prueba las llaves nuevas); casos 05 a 12 en verde.
+
+**D5.4b (2026-11-30): lo recolectado amarrado a la línea.**
+
+**Decisión del dueño (2026-11-30): amarre opcional.** El plan decía crear la línea cuando el conductor recoge algo no programado, pero eso lo haría aparecer como programado en la agenda, los portales y la báscula, y cambiaría qué residuos acepta la báscula (unos 10 puntos de código leen las líneas como "lo programado"). Además, editar los residuos de un servicio borra y vuelve a crear sus líneas. Se eligió que cada recolección apunte a la línea programada de su parada e ítem cuando existe; lo no programado queda sin línea (1 de 16 en el dump) hasta que D5.4d o D6 cambien el código.
+
+| Qué | Detalle |
+|---|---|
+| `scheduled_service_discharges` → `stop_collections` | Modelo `StopCollection`, mismos ids, colgado del resultado de la parada como antes. `scheduled_service_result_id` → `trip_stop_result_id`, `waste_type_id` → `item_type_id`, `measurement_unit_id` de texto a `uuid` con llave a `parameters` (H9). `created_at` en `timestamptz` |
+| `trip_stop_line_id` (nueva, opcional) | Llave a `trip_stop_lines` con `ON DELETE SET NULL`. La API no la muestra |
+| Trigger `stop_collections_link_line` | Al guardar una recolección, la base busca su línea (misma parada e ítem). Lo que mande el código en esa columna no cuenta, así que el amarre no puede quedar mal |
+| Trigger `trip_stop_lines_link_collections` | Al crear o cambiar una línea, amarra las recolecciones de su parada e ítem. Si se quita un residuo del servicio, su recolección queda sin línea; si se vuelve a programar, se amarra sola |
+| Código | Solo nombres del cliente de Prisma (5 archivos, 1 prueba de repositorio y 2 scripts de semilla) |
+
+**Cierre de D5.4b, sobre la base recién restaurada con las 147 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 507 de 507 rutas, mismo contenido que en D5.4a (solo las diferencias aprobadas en D5.2). Datos de control: 137 filas iguales. G7 sigue en 37. `casos/14-d5-recolectado.mjs`: 12 de 12 (registra lo recogido con un residuo programado y otro no, edita los residuos del servicio dos veces, corrige lo recogido y comprueba que la base corrige un amarre puesto a mano); casos 05 a 13 en verde.
 
 **Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 

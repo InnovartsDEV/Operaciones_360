@@ -217,7 +217,7 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
       this.prisma.tripStopLine.count({
         where: { wasteTypeId: id },
       }),
-      this.prisma.scheduledServiceDischarge.count({
+      this.prisma.stopCollection.count({
         where: { wasteTypeId: id },
       }),
       this.prisma.disposalTripEntry.count({ where: { wasteTypeId: id } }),

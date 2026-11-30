@@ -73,7 +73,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 7. D5.2 terminado el 2026-11-30: `trips` (uno por vehículo y día, fecha de fin opcional para viajes de varios días) y `scheduled_services` → `trip_stops` (mismos ids, `trip_id` y `kind`), con resultados, evidencias y tripulación renombrados. Un trigger pone cada parada en su viaje y otro borra el viaje que queda vacío, así que el código que crea o mueve servicios no cambió. La API agrega `kind` y `tripId` a los servicios.
 8. D5.3 terminado el 2026-11-30: `disposal_trips` → `weighings` (mismos ids) colgados del viaje de su vehículo y día. **Decisión del dueño:** no se crean paradas `UNLOAD` desde la báscula (evita filtrar 80 consultas de servicios); la parada de descargue llega cuando un flujo la use. También se corrigió H14: la auditoría había dejado de guardar qué cambió en los modelos renombrados (D2 a D5) y en los campos de perfiles de residuos.
 9. D5.4 va en 4 fases por decisión del dueño (ver `plan.md`); cada fase con su commit y revisión antes de seguir. D5.4a terminada el 2026-11-30: lo programado (`scheduled_service_waste_types`) → `trip_stop_lines`, mismos ids.
-10. Siguiente: D5.4b, amarrar lo recolectado por el conductor (`scheduled_service_discharges`) a su línea. Esperar el visto bueno del dueño antes de empezarla.
+10. D5.4a en commit `eed8518`. D5.4b terminada el 2026-11-30: lo recolectado (`scheduled_service_discharges`) → `stop_collections`, mismos ids, amarrado por la base a su línea con `trip_stop_line_id`. **Decisión del dueño: amarre opcional**, lo no programado queda sin línea hasta D5.4d/D6.
+11. Siguiente: D5.4c, amarrar lo pesado (`disposal_trip_entries`) a su línea. Esperar el visto bueno del dueño antes de empezarla.
 
 ## Pendiente de responder por el dueño
 
