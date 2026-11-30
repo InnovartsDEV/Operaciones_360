@@ -1,8 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  createOrderLineWaste,
+  createOrderWaste,
+  ORDER_LINE_WASTE_SELECT,
+  ORDER_WASTE_SELECT,
+  orderLineWasteFields,
+  orderWasteFields,
+  type OrderLineWasteRow,
+  type OrderWasteFields,
+} from '../../../../../lib/order-waste-profile';
+import {
   Prisma,
-  type WasteRequest as PrismaWasteRequest,
-  type WasteRequestItem as PrismaWasteRequestItem,
+  type Order as PrismaWasteRequest,
+  type OrderLine as PrismaWasteRequestItem,
   type WasteRequestStatus,
 } from '@prisma/client';
 import {
@@ -45,9 +55,11 @@ const wasteRequestInclude = {
   assignedMember: {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
+  wasteProfile: { select: ORDER_WASTE_SELECT },
   items: {
+    orderBy: { id: 'asc' },
     include: {
-      treatment: { select: { id: true, name: true, active: true } },
+      wasteProfile: { select: ORDER_LINE_WASTE_SELECT },
       wasteType: { select: { id: true, code: true, name: true } },
     },
   },
@@ -78,10 +90,11 @@ type PrismaWasteRequestGenerator = {
 
 type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
   wasteType: { id: string; code: string; name: string } | null;
-  treatment: { id: string; name: string; active: boolean } | null;
+  wasteProfile?: OrderLineWasteRow;
 };
 
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
+  wasteProfile?: OrderWasteFields | null;
   client?: { siesaVerified: boolean } | null;
   items?: PrismaWasteRequestItemWithTreatment[];
   generadores?: PrismaWasteRequestGenerator[];
@@ -91,9 +104,13 @@ type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   } | null;
 };
 
-function toItem(item: PrismaWasteRequestItemWithTreatment) {
+function toItem({
+  wasteProfile,
+  ...item
+}: PrismaWasteRequestItemWithTreatment) {
   return {
     ...item,
+    ...orderLineWasteFields(wasteProfile),
     approximateQuantity: item.approximateQuantity.toNumber(),
     tariffValue: item.tariffValue === null ? null : item.tariffValue.toNumber(),
     listTariffValue:
@@ -138,9 +155,10 @@ function toWasteRequest(
         ? Math.round(row.tripsCount * ratesSum * 100) / 100
         : null;
   }
-  const { client, generadores, ...rest } = row;
+  const { client, generadores, wasteProfile, ...rest } = row;
   return {
     ...rest,
+    ...orderWasteFields(wasteProfile),
     generators: (generadores ?? [])
       .map(({ generador }) => ({
         id: generador.id,
@@ -251,7 +269,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       try {
         const row = await this.prisma.$transaction(async (tx) => {
           const folio = await this.folioService.next(tx, organizationId);
-          const created = await tx.wasteRequest.create({
+          const created = await tx.order.create({
             data: {
               organizationId,
               folio,
@@ -271,9 +289,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               legalRepresentativeDocument: data.legalRepresentativeDocument,
               legalRepresentativeDocumentPlace:
                 data.legalRepresentativeDocumentPlace,
-              isPublicUtility: data.isPublicUtility,
-              nuapCode: data.nuapCode,
-              contractType: data.contractType,
+              wasteProfile: createOrderWaste(data),
               generadores: {
                 create: data.generatorIds.map((generadorId) => ({
                   generadorId,
@@ -324,8 +340,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                   listTariffValue: item.listTariffValue,
                   lineValue: item.lineValue,
                   requestedKg: item.requestedKg,
-                  treatmentId: item.treatmentId,
-                  disposalSiteId: item.disposalSiteId,
+                  wasteProfile: createOrderLineWaste(item),
                 })),
               },
             },
@@ -333,11 +348,11 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           });
 
           if (data.draftId) {
-            await tx.wasteRequestDocument.updateMany({
+            await tx.orderDocument.updateMany({
               where: { draftId: data.draftId },
               data: { wasteRequestId: created.id, draftId: null },
             });
-            await tx.wasteRequestDraft.update({
+            await tx.orderDraft.update({
               where: { id: data.draftId },
               data: { consumedAt: new Date() },
             });
@@ -358,7 +373,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     organizationId: string,
     query: WasteRequestListQuery,
   ): Promise<WasteRequestPage> {
-    const where: Prisma.WasteRequestWhereInput = {
+    const where: Prisma.OrderWhereInput = {
       organizationId,
       deletedAt: null,
       ...(query.status === 'PENDIENTE_PROGRAMACION'
@@ -401,7 +416,13 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           }
         : {}),
       ...(query.treatmentId
-        ? { items: { some: { treatmentId: query.treatmentId } } }
+        ? {
+            items: {
+              some: {
+                wasteProfile: { is: { treatmentId: query.treatmentId } },
+              },
+            },
+          }
         : {}),
       ...(query.wasteTypeId
         ? { items: { some: { wasteTypeId: query.wasteTypeId } } }
@@ -437,7 +458,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     }
 
     if (query.readyToClose !== undefined) {
-      const readyToClose: Prisma.WasteRequestWhereInput = {
+      const readyToClose: Prisma.OrderWhereInput = {
         status: { in: IN_PROGRESS_STATUSES },
         closeSuggestedAt: { not: null },
       };
@@ -452,21 +473,21 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     }
 
     const [rows, total] = await Promise.all([
-      this.prisma.wasteRequest.findMany({
+      this.prisma.order.findMany({
         where,
         include: wasteRequestInclude,
-        orderBy: { submittedAt: 'desc' },
+        orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
         take: query.limit,
         skip: query.offset,
       }),
-      this.prisma.wasteRequest.count({ where }),
+      this.prisma.order.count({ where }),
     ]);
 
     return { items: await hydrateMany(this.prisma, rows), total };
   }
 
   async findById(id: string): Promise<WasteRequest | null> {
-    const row = await this.prisma.wasteRequest.findUnique({
+    const row = await this.prisma.order.findUnique({
       where: { id, deletedAt: null },
       include: wasteRequestInclude,
     });
@@ -475,11 +496,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
 
   async update(id: string, data: WasteRequestToUpdate): Promise<WasteRequest> {
     const row = await this.prisma.$transaction(async (tx) => {
-      await tx.wasteRequestItem.deleteMany({ where: { wasteRequestId: id } });
-      await tx.wasteRequestGenerador.deleteMany({
+      await tx.orderLine.deleteMany({ where: { wasteRequestId: id } });
+      await tx.orderWasteGenerator.deleteMany({
         where: { wasteRequestId: id },
       });
-      return tx.wasteRequest.update({
+      await tx.orderWaste.deleteMany({ where: { orderId: id } });
+      return tx.order.update({
         where: { id, deletedAt: null },
         include: wasteRequestInclude,
         data: {
@@ -495,9 +517,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           legalRepresentativeDocument: data.legalRepresentativeDocument,
           legalRepresentativeDocumentPlace:
             data.legalRepresentativeDocumentPlace,
-          isPublicUtility: data.isPublicUtility,
-          nuapCode: data.nuapCode,
-          contractType: data.contractType,
+          wasteProfile: createOrderWaste(data),
           generadores: {
             create: data.generatorIds.map((generadorId) => ({ generadorId })),
           },
@@ -545,8 +565,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               listTariffValue: item.listTariffValue,
               lineValue: item.lineValue,
               requestedKg: item.requestedKg,
-              treatmentId: item.treatmentId,
-              disposalSiteId: item.disposalSiteId,
+              wasteProfile: createOrderLineWaste(item),
             })),
           },
         },
@@ -569,7 +588,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     contract: WasteRequestContractData,
   ): Promise<WasteRequest> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.wasteRequest.update({
+      await tx.order.update({
         where: { id },
         data: {
           contractStartDate: parseDateOnly(contract.startDate),
@@ -579,13 +598,13 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         },
       });
       for (const item of pricing.items) {
-        await tx.wasteRequestItem.update({
+        await tx.orderLine.update({
           where: { id: item.id },
           data: { tariffValue: item.tariffValue, lineValue: item.lineValue },
         });
       }
       if (pricing.vehicleTariffValue !== undefined) {
-        await tx.wasteRequest.update({
+        await tx.order.update({
           where: { id },
           data: {
             vehicleTariffValue: pricing.vehicleTariffValue,
@@ -602,7 +621,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     axleConfigurationId: string,
     tripsCount: number,
   ): Promise<void> {
-    await this.prisma.wasteRequest.update({
+    await this.prisma.order.update({
       where: { id },
       data: { axleConfigurationId, tripsCount },
     });
@@ -615,21 +634,31 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       if (transport) {
-        await tx.wasteRequest.update({
+        await tx.order.update({
           where: { id },
           data: transport,
         });
       }
       for (const item of items) {
-        await tx.wasteRequestItem.update({
+        await tx.orderLine.update({
           where: { id: item.id, wasteRequestId: id },
           data: {
             tarifaResiduoId: item.tarifaResiduoId,
             tariffValue: item.tariffValue,
             listTariffValue: item.listTariffValue,
             lineValue: item.lineValue,
-            treatmentId: item.treatmentId,
-            disposalSiteId: item.disposalSiteId,
+            wasteProfile: {
+              upsert: {
+                create: {
+                  treatmentId: item.treatmentId,
+                  disposalSiteId: item.disposalSiteId,
+                },
+                update: {
+                  treatmentId: item.treatmentId,
+                  disposalSiteId: item.disposalSiteId,
+                },
+              },
+            },
           },
         });
       }
@@ -713,7 +742,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     data: WasteRequestStatusUpdate,
   ): Promise<WasteRequest> {
-    const row = await client.wasteRequest.update({
+    const row = await client.order.update({
       where: { id },
       include: wasteRequestInclude,
       data: {
@@ -809,7 +838,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     data: WasteRequestCarteraUpdate,
   ): Promise<WasteRequest> {
-    const row = await this.prisma.wasteRequest.update({
+    const row = await this.prisma.order.update({
       where: { id },
       include: wasteRequestInclude,
       data: {
@@ -829,7 +858,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   }
 
   async remove(id: string): Promise<WasteRequest> {
-    const row = await this.prisma.wasteRequest.update({
+    const row = await this.prisma.order.update({
       where: { id },
       include: wasteRequestInclude,
       data: { deletedAt: new Date() },
@@ -841,7 +870,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     accounts: ClientPortalOwnership[],
   ): Promise<WasteRequest[]> {
     if (accounts.length === 0) return [];
-    const rows = await this.prisma.wasteRequest.findMany({
+    const rows = await this.prisma.order.findMany({
       where: {
         deletedAt: null,
         OR: accounts.map((a) => ({
@@ -850,7 +879,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         })),
       },
       include: wasteRequestInclude,
-      orderBy: { submittedAt: 'desc' },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
     });
     return hydrateMany(this.prisma, rows);
   }

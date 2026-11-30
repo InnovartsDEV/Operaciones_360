@@ -41,7 +41,7 @@ export class PortalCollectionNotificationAdapter implements CollectionNotificati
         select: { name: true },
       }),
       requestId
-        ? this.prisma.wasteRequest.findFirst({
+        ? this.prisma.order.findFirst({
             where: { id: requestId, organizationId, clientId },
             select: { id: true, folio: true },
           })

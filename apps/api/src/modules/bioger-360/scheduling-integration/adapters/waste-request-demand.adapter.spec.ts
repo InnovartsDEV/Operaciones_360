@@ -3,7 +3,7 @@ import type { PrismaService } from '../../../prisma/prisma.service';
 
 function makePrisma(overrides: { groupBy?: jest.Mock; findMany?: jest.Mock }) {
   return {
-    wasteRequestItem: {
+    orderLine: {
       groupBy: overrides.groupBy ?? jest.fn().mockResolvedValue([]),
     },
     parameter: {

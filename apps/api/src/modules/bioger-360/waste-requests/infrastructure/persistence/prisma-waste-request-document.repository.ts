@@ -10,7 +10,7 @@ export class PrismaWasteRequestDocumentRepository implements WasteRequestDocumen
   constructor(private readonly prisma: PrismaService) {}
 
   create(data: CreateWasteRequestDocument) {
-    return this.prisma.wasteRequestDocument.create({
+    return this.prisma.orderDocument.create({
       data: {
         wasteRequestId: data.wasteRequestId ?? null,
         draftId: data.draftId ?? null,
@@ -26,7 +26,7 @@ export class PrismaWasteRequestDocumentRepository implements WasteRequestDocumen
   }
 
   findByWasteRequest(wasteRequestId: string) {
-    return this.prisma.wasteRequestDocument.findMany({
+    return this.prisma.orderDocument.findMany({
       where: { wasteRequestId },
       orderBy: { uploadedAt: 'asc' },
     });
@@ -34,29 +34,29 @@ export class PrismaWasteRequestDocumentRepository implements WasteRequestDocumen
 
   findByWasteRequestIds(wasteRequestIds: string[]) {
     if (wasteRequestIds.length === 0) return Promise.resolve([]);
-    return this.prisma.wasteRequestDocument.findMany({
+    return this.prisma.orderDocument.findMany({
       where: { wasteRequestId: { in: wasteRequestIds } },
       orderBy: { uploadedAt: 'asc' },
     });
   }
 
   findByDraft(draftId: string) {
-    return this.prisma.wasteRequestDocument.findMany({
+    return this.prisma.orderDocument.findMany({
       where: { draftId },
       orderBy: { uploadedAt: 'asc' },
     });
   }
 
   findById(id: string) {
-    return this.prisma.wasteRequestDocument.findUnique({ where: { id } });
+    return this.prisma.orderDocument.findUnique({ where: { id } });
   }
 
   async delete(id: string) {
-    await this.prisma.wasteRequestDocument.delete({ where: { id } });
+    await this.prisma.orderDocument.delete({ where: { id } });
   }
 
   async reparentDraftToRequest(draftId: string, wasteRequestId: string) {
-    await this.prisma.wasteRequestDocument.updateMany({
+    await this.prisma.orderDocument.updateMany({
       where: { draftId },
       data: { wasteRequestId, draftId: null },
     });

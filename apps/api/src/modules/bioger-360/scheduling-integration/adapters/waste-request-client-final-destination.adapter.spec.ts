@@ -3,7 +3,7 @@ import type { PrismaService } from '../../../prisma/prisma.service';
 
 function makeAdapter(findMany?: jest.Mock) {
   const prisma = {
-    wasteRequest: {
+    order: {
       findMany: findMany ?? jest.fn().mockResolvedValue([]),
     },
   } as unknown as PrismaService;
@@ -27,9 +27,9 @@ describe('WasteRequestClientFinalDestinationAdapter', () => {
       {
         clientId: 'client-1',
         items: [
-          { disposalSiteId: 'ds-1' },
-          { disposalSiteId: 'ds-2' },
-          { disposalSiteId: 'ds-1' },
+          { wasteProfile: { disposalSiteId: 'ds-1' } },
+          { wasteProfile: { disposalSiteId: 'ds-2' } },
+          { wasteProfile: { disposalSiteId: 'ds-1' } },
         ],
       },
     ]);
@@ -57,9 +57,9 @@ describe('WasteRequestClientFinalDestinationAdapter', () => {
       {
         clientId: 'client-1',
         items: [
-          { disposalSiteId: null },
-          { disposalSiteId: 'ds-1' },
-          { disposalSiteId: null },
+          { wasteProfile: { disposalSiteId: null } },
+          { wasteProfile: { disposalSiteId: 'ds-1' } },
+          { wasteProfile: { disposalSiteId: null } },
         ],
       },
     ]);
@@ -87,9 +87,18 @@ describe('WasteRequestClientFinalDestinationAdapter', () => {
 
   it('keeps only the most recent request per client, ordered desc by submittedAt', async () => {
     const findMany = jest.fn().mockResolvedValue([
-      { clientId: 'client-1', items: [{ disposalSiteId: 'ds-latest' }] },
-      { clientId: 'client-1', items: [{ disposalSiteId: 'ds-older' }] },
-      { clientId: 'client-2', items: [{ disposalSiteId: 'ds-2' }] },
+      {
+        clientId: 'client-1',
+        items: [{ wasteProfile: { disposalSiteId: 'ds-latest' } }],
+      },
+      {
+        clientId: 'client-1',
+        items: [{ wasteProfile: { disposalSiteId: 'ds-older' } }],
+      },
+      {
+        clientId: 'client-2',
+        items: [{ wasteProfile: { disposalSiteId: 'ds-2' } }],
+      },
     ]);
     const adapter = makeAdapter(findMany);
 
@@ -105,11 +114,12 @@ describe('WasteRequestClientFinalDestinationAdapter', () => {
   });
 
   it('skips rows without a client id', async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([
-        { clientId: null, items: [{ disposalSiteId: 'ds-1' }] },
-      ]);
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        clientId: null,
+        items: [{ wasteProfile: { disposalSiteId: 'ds-1' } }],
+      },
+    ]);
     const adapter = makeAdapter(findMany);
 
     const result = await adapter.findClientFinalDestinationSiteIds('org-1', [

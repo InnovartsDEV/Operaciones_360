@@ -14,7 +14,7 @@ export class WasteRequestDemandAdapter implements ExclusiveDemandPort {
     targetUnitId?: string | null,
   ): Promise<number | null> {
     if (!clientId) return null;
-    const groups = await this.prisma.wasteRequestItem.groupBy({
+    const groups = await this.prisma.orderLine.groupBy({
       by: ['measurementUnitId'],
       _sum: { approximateQuantity: true },
       _count: { _all: true },

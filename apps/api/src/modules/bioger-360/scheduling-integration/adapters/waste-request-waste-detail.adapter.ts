@@ -15,12 +15,14 @@ export class WasteRequestWasteDetailAdapter implements ServiceWasteDetailPort {
     externalRequestId: string,
   ): Promise<ScheduleExpectedWaste[]> {
     if (!UUID_PATTERN.test(externalRequestId)) return [];
-    const items = await this.prisma.wasteRequestItem.findMany({
+    const items = await this.prisma.orderLine.findMany({
       where: {
         wasteRequestId: externalRequestId,
         wasteRequest: { organizationId, deletedAt: null },
       },
-      include: { treatment: { select: { name: true } } },
+      include: {
+        wasteProfile: { select: { treatment: { select: { name: true } } } },
+      },
       orderBy: { createdAt: 'asc' },
     });
     if (items.length === 0) return [];
@@ -50,7 +52,7 @@ export class WasteRequestWasteDetailAdapter implements ServiceWasteDetailPort {
       wasteTypeName: wasteTypeNameById.get(item.wasteTypeId) ?? null,
       quantity: item.approximateQuantity.toNumber(),
       unitName: unitNameById.get(item.measurementUnitId) ?? null,
-      treatmentName: item.treatment?.name ?? null,
+      treatmentName: item.wasteProfile?.treatment?.name ?? null,
     }));
   }
 }

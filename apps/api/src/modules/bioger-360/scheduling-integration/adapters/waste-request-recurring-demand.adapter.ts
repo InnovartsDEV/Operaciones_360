@@ -32,7 +32,7 @@ export class WasteRequestRecurringDemandAdapter implements RecurringDemandPort {
         where: { id: { in: ids }, organizationId, deletedAt: null },
         select: { id: true, address: true },
       }),
-      this.prisma.wasteRequest.findMany({
+      this.prisma.order.findMany({
         where: { organizationId, clientId: { in: ids }, deletedAt: null },
         distinct: ['clientId'],
         orderBy: [{ clientId: 'asc' }, { submittedAt: 'desc' }],

@@ -72,7 +72,7 @@ export class DeliveryEligibilityService {
     fromDate: string,
     toDate: string,
   ): Promise<EligibleRequest> {
-    const request = await this.prisma.wasteRequest.findFirst({
+    const request = await this.prisma.order.findFirst({
       where: {
         id: wasteRequestId,
         organizationId,

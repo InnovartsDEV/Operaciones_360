@@ -25,7 +25,7 @@ async function cleanPrevious(organizationId: string) {
     select: { id: true },
   });
   const clientIds = clients.map((c) => c.id);
-  const requests = await prisma.wasteRequest.findMany({
+  const requests = await prisma.order.findMany({
     where: { organizationId, clientId: { in: clientIds }, deletedAt: null },
     select: { id: true },
   });
@@ -47,7 +47,7 @@ async function cleanPrevious(organizationId: string) {
     data: { status: 'CANCELADO' },
   });
   await prisma.vehicleAssignment.deleteMany({ where: { organizationId, vehicleId: { in: vehicleIds } } });
-  await prisma.wasteRequest.updateMany({ where: { id: { in: requestIds } }, data: { deletedAt: now } });
+  await prisma.order.updateMany({ where: { id: { in: requestIds } }, data: { deletedAt: now } });
   await prisma.vehicle.updateMany({ where: { id: { in: vehicleIds } }, data: { isActive: false, deletedAt: now, plate: `${VEHICLE_PLATE}-X${Date.now().toString(36)}` } });
   await prisma.driver.updateMany({
     where: { organizationId, email: DRIVER_EMAIL, deletedAt: null },

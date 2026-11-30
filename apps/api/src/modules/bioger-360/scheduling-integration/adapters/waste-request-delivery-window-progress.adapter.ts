@@ -12,7 +12,7 @@ export class WasteRequestDeliveryWindowProgressAdapter implements DeliveryWindow
     organizationId: string,
     externalRequestId: string,
   ): Promise<DeliveryWindowProgress | null> {
-    const request = await this.prisma.wasteRequest.findFirst({
+    const request = await this.prisma.order.findFirst({
       where: { id: externalRequestId, organizationId, deletedAt: null },
       select: {
         deliveredKg: true,

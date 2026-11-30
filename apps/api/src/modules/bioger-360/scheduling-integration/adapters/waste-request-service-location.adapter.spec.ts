@@ -3,7 +3,7 @@ import type { PrismaService } from '../../../prisma/prisma.service';
 
 function makeAdapter(findMany?: jest.Mock) {
   const prisma = {
-    wasteRequest: {
+    order: {
       findMany: findMany ?? jest.fn().mockResolvedValue([]),
     },
   } as unknown as PrismaService;

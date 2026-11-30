@@ -39,11 +39,11 @@ function makeService(options: {
           ...options.request,
         };
   const tx = {
-    wasteRequest: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    wasteRequestItem: { update: jest.fn().mockResolvedValue({}) },
+    order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    orderLine: { update: jest.fn().mockResolvedValue({}) },
   };
   const prisma = {
-    wasteRequest: {
+    order: {
       findFirst: jest
         .fn()
         .mockImplementation(({ select }: { select: Record<string, unknown> }) =>
@@ -54,7 +54,7 @@ function makeService(options: {
           ),
         ),
     },
-    wasteRequestItem: {
+    orderLine: {
       findMany: jest.fn().mockResolvedValue([
         {
           id: 'item-1',
@@ -91,7 +91,7 @@ function makeService(options: {
           { externalRequestId: 'native:otro' },
         ]),
     },
-    wasteRequestNotificationSettings: {
+    orderNotificationSettings: {
       findUnique: jest
         .fn()
         .mockResolvedValue(
@@ -116,11 +116,9 @@ function makeService(options: {
   return { service, prisma, tx, auditLogService, notifications };
 }
 
-function updateData(tx: { wasteRequest: { updateMany: jest.Mock } }) {
+function updateData(tx: { order: { updateMany: jest.Mock } }) {
   return (
-    tx.wasteRequest.updateMany.mock.calls[0] as [
-      { data: Record<string, unknown> },
-    ]
+    tx.order.updateMany.mock.calls[0] as [{ data: Record<string, unknown> }]
   )[0].data;
 }
 
@@ -143,7 +141,7 @@ describe('WasteRequestProgressService', () => {
       status: 'EN_EJECUCION',
       statusReason: 'En ejecución: primer pesaje finalizado (tiquete N.º 41)',
     });
-    expect(tx.wasteRequestItem.update).toHaveBeenCalledWith({
+    expect(tx.orderLine.update).toHaveBeenCalledWith({
       where: { id: 'item-1' },
       data: { deliveredKg: 6800 },
     });
@@ -291,7 +289,7 @@ describe('WasteRequestProgressService', () => {
     notifications.notifyProgress.mockRejectedValue(new Error('smtp down'));
 
     await expect(service.recompute(ORG, REQUEST_ID)).resolves.toBeUndefined();
-    expect(tx.wasteRequest.updateMany).toHaveBeenCalled();
+    expect(tx.order.updateMany).toHaveBeenCalled();
   });
 
   it('recomputes only requests linked by externalRequestId', async () => {
@@ -306,8 +304,8 @@ describe('WasteRequestProgressService', () => {
       ticketNumber: 5,
     });
 
-    expect(prisma.wasteRequest.findFirst).toHaveBeenCalledTimes(1);
-    expect(prisma.wasteRequest.findFirst).toHaveBeenCalledWith(
+    expect(prisma.order.findFirst).toHaveBeenCalledTimes(1);
+    expect(prisma.order.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: REQUEST_ID }) as unknown,
       }),

@@ -268,7 +268,7 @@ export class ClientGeneratorsService {
     const ids = [...new Set(requestIds)].filter((id) => UUID_PATTERN.test(id));
     const result = new Map<string, string[]>();
     if (ids.length === 0) return result;
-    const rows = await this.prisma.wasteRequestGenerador.findMany({
+    const rows = await this.prisma.orderWasteGenerator.findMany({
       where: { wasteRequestId: { in: ids } },
       select: { wasteRequestId: true, generadorId: true },
     });

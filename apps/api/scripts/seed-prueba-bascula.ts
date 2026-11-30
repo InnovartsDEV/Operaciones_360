@@ -38,7 +38,7 @@ async function cleanPreviousRuns(organizationId: string) {
     select: { id: true },
   });
   const vehicleIds = vehicles.map((vehicle) => vehicle.id);
-  const requests = await prisma.wasteRequest.findMany({
+  const requests = await prisma.order.findMany({
     where: {
       organizationId,
       folio: { startsWith: FOLIO_PREFIX },
@@ -70,7 +70,7 @@ async function cleanPreviousRuns(organizationId: string) {
   await prisma.vehicleAssignment.deleteMany({
     where: { organizationId, vehicleId: { in: vehicleIds } },
   });
-  await prisma.wasteRequest.updateMany({
+  await prisma.order.updateMany({
     where: { id: { in: requestIds } },
     data: { deletedAt: now },
   });
@@ -261,7 +261,7 @@ async function main() {
     { key: 'V2', requiresExitWeighing: false, tareWeight: 8000, kg: 2000 },
   ];
 
-  const request = await prisma.wasteRequest.create({
+  const request = await prisma.order.create({
     data: {
       organizationId,
       folio: `${FOLIO_PREFIX}${RUN}`,
@@ -294,8 +294,12 @@ async function main() {
             measurementUnitId: catalog.kg.id,
             requestedKg: vehicleSeeds.reduce((sum, seed) => sum + seed.kg, 0),
             tarifaResiduoId: catalog.tariff.id,
-            treatmentId: catalog.treatment.id,
-            disposalSiteId: catalog.disposalSiteId,
+            wasteProfile: {
+              create: {
+                treatmentId: catalog.treatment.id,
+                disposalSiteId: catalog.disposalSiteId,
+              },
+            },
           },
         ],
       },

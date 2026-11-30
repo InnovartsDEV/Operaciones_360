@@ -36,7 +36,7 @@ async function archivePreviousRun(organizationId: string) {
     select: { id: true },
   });
   const vehicleIds = vehicles.map((vehicle) => vehicle.id);
-  const requests = await prisma.wasteRequest.findMany({
+  const requests = await prisma.order.findMany({
     where: {
       organizationId,
       folio: { startsWith: `${TAG}-` },
@@ -73,7 +73,7 @@ async function archivePreviousRun(organizationId: string) {
     where: { id: { in: routes.map((route) => route.id) } },
     data: { isActive: false, deletedAt: now },
   });
-  await prisma.wasteRequest.updateMany({
+  await prisma.order.updateMany({
     where: { id: { in: requestIds } },
     data: { deletedAt: now },
   });
@@ -281,7 +281,7 @@ async function main() {
       },
     }));
 
-  await prisma.wasteRequestNotificationSettings.upsert({
+  await prisma.orderNotificationSettings.upsert({
     where: { organizationId },
     update: {},
     create: {
@@ -402,7 +402,7 @@ async function main() {
     const requestedKg = items.every((item) => item.requestedKg !== null)
       ? items.reduce((sum, item) => sum + (item.requestedKg ?? 0), 0)
       : null;
-    return prisma.wasteRequest.create({
+    return prisma.order.create({
       data: {
         organizationId,
         folio: `${TAG}-${RUN}-${key}`,

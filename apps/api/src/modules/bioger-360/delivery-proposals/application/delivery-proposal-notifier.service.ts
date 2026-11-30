@@ -250,7 +250,7 @@ export class DeliveryProposalNotifier {
     wasteRequestId: string | null,
   ): Promise<string[]> {
     if (wasteRequestId) {
-      const request = await this.prisma.wasteRequest.findUnique({
+      const request = await this.prisma.order.findUnique({
         where: { id: wasteRequestId },
         select: {
           assignedMember: { select: { user: { select: { email: true } } } },
@@ -259,11 +259,10 @@ export class DeliveryProposalNotifier {
       const email = request?.assignedMember?.user.email;
       if (email) return [email];
     }
-    const settings =
-      await this.prisma.wasteRequestNotificationSettings.findUnique({
-        where: { organizationId },
-        select: { commercialEmails: true },
-      });
+    const settings = await this.prisma.orderNotificationSettings.findUnique({
+      where: { organizationId },
+      select: { commercialEmails: true },
+    });
     return settings?.commercialEmails ?? [];
   }
 

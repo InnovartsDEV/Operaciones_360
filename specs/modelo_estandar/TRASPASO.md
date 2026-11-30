@@ -68,7 +68,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
    - Pantalla de superadmin para módulos y configuración de flota (hoy solo por API).
    - Pantalla de documentos de conductores y transportadoras (la tabla ya los admite). El dueño todavía no sabe qué documentos controla Gan Dynamic (2026-11-30): se deja como está.
    - Combinaciones de tractocamión con remolque, en D5 con los viajes.
-5. Siguiente: D4, demanda (solicitudes → pedidos). Riesgo alto.
+5. D4 terminado el 2026-11-30 (F4.1 a F4.5, ver `plan.md`): `orders` + `order_wastes`, `order_lines` + `order_line_wastes`, `order_documents` (H10 corregido), `order_drafts`, `order_notification_settings`, `order_waste_generators` y `order_status_changes` (historial con trigger). Estados sin cambio (P3). Las direcciones de recolección pasan a `locations` en D5.
+6. Siguiente: D5, planeación y ejecución (viajes, paradas, báscula, portal del conductor). Es el más grande. Antes conviene saber de Gan Dynamic cómo son sus viajes (varios días, tractocamión con remolque).
 
 ## Pendiente de responder por el dueño
 

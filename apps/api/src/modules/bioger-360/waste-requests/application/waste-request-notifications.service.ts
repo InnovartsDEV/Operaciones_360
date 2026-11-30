@@ -26,10 +26,9 @@ export class WasteRequestNotificationsService {
   ) {}
 
   async getSettings(organizationId: string) {
-    const settings =
-      await this.prisma.wasteRequestNotificationSettings.findUnique({
-        where: { organizationId },
-      });
+    const settings = await this.prisma.orderNotificationSettings.findUnique({
+      where: { organizationId },
+    });
     return {
       commercialEmails: settings?.commercialEmails ?? [],
       accountingEmails: settings?.accountingEmails ?? [],
@@ -47,7 +46,7 @@ export class WasteRequestNotificationsService {
       dto.closeTolerancePercent !== undefined
         ? { closeTolerancePercent: dto.closeTolerancePercent }
         : {};
-    const settings = await this.prisma.wasteRequestNotificationSettings.upsert({
+    const settings = await this.prisma.orderNotificationSettings.upsert({
       where: { organizationId },
       update: {
         commercialEmails: dto.commercialEmails,

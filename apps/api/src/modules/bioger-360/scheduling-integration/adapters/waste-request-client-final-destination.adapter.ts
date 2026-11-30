@@ -12,12 +12,15 @@ export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDes
   ): Promise<Record<string, string[]>> {
     if (clientIds.length === 0) return {};
 
-    const wasteRequests = await this.prisma.wasteRequest.findMany({
+    const wasteRequests = await this.prisma.order.findMany({
       where: { organizationId, clientId: { in: clientIds }, deletedAt: null },
       orderBy: { submittedAt: 'desc' },
       select: {
         clientId: true,
-        items: { select: { disposalSiteId: true } },
+        items: {
+          orderBy: { id: 'asc' },
+          select: { wasteProfile: { select: { disposalSiteId: true } } },
+        },
       },
     });
 
@@ -27,7 +30,7 @@ export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDes
       result[wasteRequest.clientId] = Array.from(
         new Set(
           wasteRequest.items
-            .map((item) => item.disposalSiteId)
+            .map((item) => item.wasteProfile?.disposalSiteId ?? null)
             .filter((id): id is string => id !== null),
         ),
       );
@@ -42,9 +45,15 @@ export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDes
   ): Promise<Record<string, string[]>> {
     if (requestIds.length === 0) return {};
 
-    const wasteRequests = await this.prisma.wasteRequest.findMany({
+    const wasteRequests = await this.prisma.order.findMany({
       where: { organizationId, id: { in: requestIds }, deletedAt: null },
-      select: { id: true, items: { select: { disposalSiteId: true } } },
+      select: {
+        id: true,
+        items: {
+          orderBy: { id: 'asc' },
+          select: { wasteProfile: { select: { disposalSiteId: true } } },
+        },
+      },
     });
 
     const result: Record<string, string[]> = {};
@@ -52,7 +61,7 @@ export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDes
       result[wasteRequest.id] = Array.from(
         new Set(
           wasteRequest.items
-            .map((item) => item.disposalSiteId)
+            .map((item) => item.wasteProfile?.disposalSiteId ?? null)
             .filter((id): id is string => id !== null),
         ),
       );
@@ -67,11 +76,17 @@ export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDes
   ): Promise<Record<string, Record<string, string>>> {
     if (requestIds.length === 0) return {};
 
-    const wasteRequests = await this.prisma.wasteRequest.findMany({
+    const wasteRequests = await this.prisma.order.findMany({
       where: { organizationId, id: { in: requestIds }, deletedAt: null },
       select: {
         id: true,
-        items: { select: { wasteTypeId: true, disposalSiteId: true } },
+        items: {
+          orderBy: { id: 'asc' },
+          select: {
+            wasteTypeId: true,
+            wasteProfile: { select: { disposalSiteId: true } },
+          },
+        },
       },
     });
 
@@ -79,8 +94,9 @@ export class WasteRequestClientFinalDestinationAdapter implements ClientFinalDes
     for (const wasteRequest of wasteRequests) {
       const byWasteType: Record<string, string> = {};
       for (const item of wasteRequest.items) {
-        if (item.disposalSiteId && !byWasteType[item.wasteTypeId]) {
-          byWasteType[item.wasteTypeId] = item.disposalSiteId;
+        const disposalSiteId = item.wasteProfile?.disposalSiteId;
+        if (disposalSiteId && !byWasteType[item.wasteTypeId]) {
+          byWasteType[item.wasteTypeId] = disposalSiteId;
         }
       }
       result[wasteRequest.id] = byWasteType;

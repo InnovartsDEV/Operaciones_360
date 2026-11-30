@@ -246,13 +246,18 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 
 | Tarea | Detalle |
 |---|---|
-| F4.1 | `WasteRequest → order`. Campos de residuos a `order_waste`. Avance (`requestedKg`, `deliveredKg → fulfilledKg`, avisos) en el núcleo |
-| F4.2 | `WasteRequestItem → order_line` (+ `order_line_waste` con tratamiento y celda) |
-| F4.3 | `WasteRequestDocument → order_document`, `WasteRequestGenerador → order_waste_generator` |
-| F4.4 | `order_status_history`: crear con el último cambio conocido de cada solicitud |
-| F4.5 | Los estados de `WasteRequestStatus` se conservan tal cual en esta etapa (ver decisión abierta P3) |
+| F4.1 | ✅ `waste_requests` → `orders` (modelo `Order`). `delivered_kg` → `fulfilled_kg` (en Prisma sigue `deliveredKg`). `is_public_utility`, `nuap_code` y `contract_type` pasan a `order_wastes` (1:1): 113 perfiles copiados y cuadrados antes de borrar las columnas; un perfil que no existe vale `false`/`null`. H9: `requester_document_type_id` y `pickup_frequency_id` pasan a `uuid` con llave a `parameters`; `status_changed_by` a `uuid` **sin** llave, porque 52 de 70 valores son de usuarios que ya no existen. Instantes en `timestamptz` |
+| F4.2 | ✅ `waste_request_items` → `order_lines` (`OrderLine`; `waste_request_id` → `order_id`, `waste_type_id` → `item_type_id`, `delivered_kg` → `fulfilled_kg`). `treatment_id` y `disposal_site_id` pasan a `order_line_wastes` (1:1): 113 copiados y cuadrados. `measurement_unit_id` a `uuid` con llave (H9). Las líneas se leen en orden de creación (`id`) y las listas desempatan por `id`: antes los empates salían en el orden físico de la tabla, que la migración cambia |
+| F4.3 | ✅ `waste_request_documents` → `order_documents` con CHECK `order_documents_parent_check` (H10 corregido: pedido o borrador, exactamente uno); `waste_request_drafts` → `order_drafts`; `waste_request_notification_settings` → `order_notification_settings`; `waste_request_generador` → `order_waste_generators` (`party_id`). Los modelos de Prisma pasan a `OrderDocument`, `OrderDraft`, `OrderNotificationSettings`, `OrderWasteGenerator`; los nombres de campo se conservan, así que la API no cambia |
+| F4.4 | ✅ `order_status_changes`: arranca con el último cambio conocido de cada pedido (113) y un trigger en `orders` registra la creación y cada cambio de estado (estado anterior, nuevo, motivo, usuario, fecha), sin tocar el código que cambia estados. Todavía no hay endpoint que lo muestre |
+| F4.5 | ✅ Los estados y los enums (`WasteRequestStatus`, `WasteRequestChannel`, `WasteRequestPaymentTerms`) se conservan tal cual (P3) |
+| — | **Cambio de alcance:** las direcciones de recolección no se copian a `locations` en D4; se hace en D5, que es donde las paradas las leen. Copiarlas ahora dejaría datos que nadie usa |
 
-**Riesgo:** alto, porque `wasteRequest` se usa en 20 archivos y es el corazón del portal y de la cotización.
+**Riesgo:** alto, porque `wasteRequest` se usa en 28 archivos y es el corazón del portal y de la cotización.
+
+**Cómo se controla D4:** foto "antes de D4" sobre la base restaurada con el código de D3 (`out/snapshots/antes-d4`, 169 rutas: las 99 de D3 más filtros de la lista, configuración de avisos, exportación, cada solicitud viva con sus documentos y 37 rutas del portal del cliente con el cliente de prueba `qa+portal-garcia@bioger.test`, al que `reset.ps1` le pone la clave del usuario QA solo en la base de pruebas) y `out/baseline-antes-d4.txt` (137 filas: documentos por tipo, datos de residuos del pedido, cantidades, valores y avance de las líneas). `renames-d4.sed` traduce `baseline.sql`. `casos/09-d4-pedidos.mjs` crea, edita, rechaza y borra una solicitud por la API y revisa cada tabla.
+
+**Cierre de D4 (2026-11-30), sobre la base recién restaurada con las 142 migraciones:** `migrate diff` vacío. 84 suites y 1037 pruebas en verde (cambiaron claves de mocks del cliente de Prisma en 7 pruebas de servicios y adaptadores y la forma de fila en 1); las de dominio no se tocaron. API: 169 de 169 rutas con el mismo estado; mismo contenido en todas, salvo el orden de dos solicitudes enviadas en el mismo instante (RCH-00093 y RCH-00094), que antes dependía del orden físico, y el `id` del generador propio que el portal crea al listar generadores (comportamiento de antes). Datos de control iguales (la única diferencia, 8 → 9 generadores, es ese generador del portal). G7 de 32 a 33: CHECK `order_documents_parent_check`. `casos/09`: 18 de 18; casos 05 a 08 en verde.
 
 ### D5 · Planeación y ejecución (el más grande)
 

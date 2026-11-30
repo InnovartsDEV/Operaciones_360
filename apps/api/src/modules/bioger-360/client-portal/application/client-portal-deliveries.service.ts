@@ -70,7 +70,7 @@ export class ClientPortalDeliveriesService {
   ): Promise<ClientDeliveryReference[]> {
     const clientId = await this.requireClientId(userId, organizationId);
     const today = bogotaTodayDate();
-    const requests = await this.prisma.wasteRequest.findMany({
+    const requests = await this.prisma.order.findMany({
       where: {
         organizationId,
         clientId,
@@ -320,7 +320,7 @@ export class ClientPortalDeliveriesService {
         );
       }
       if (isRequestDelivery) {
-        const request = await this.prisma.wasteRequest.findFirst({
+        const request = await this.prisma.order.findFirst({
           where: { id: wasteRequestId, organizationId, clientId },
           select: { contractStartDate: true, contractEndDate: true },
         });
@@ -423,7 +423,7 @@ export class ClientPortalDeliveriesService {
       ),
     ];
     if (ids.length === 0) return rows;
-    const requests = await this.prisma.wasteRequest.findMany({
+    const requests = await this.prisma.order.findMany({
       where: { id: { in: ids } },
       select: { id: true, folio: true },
     });

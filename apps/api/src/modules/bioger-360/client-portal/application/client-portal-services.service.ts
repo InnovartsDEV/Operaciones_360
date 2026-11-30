@@ -112,7 +112,7 @@ export class ClientPortalServicesService {
     ];
     const references: { id: string; folio: string }[] =
       referenceIds.length > 0
-        ? await this.prisma.wasteRequest.findMany({
+        ? await this.prisma.order.findMany({
             where: { id: { in: referenceIds } },
             select: { id: true, folio: true },
           })
@@ -187,7 +187,7 @@ export class ClientPortalServicesService {
       services.map((service) => service.id),
     );
     if (requestIdOf.size === 0) return result;
-    const requests = await this.prisma.wasteRequest.findMany({
+    const requests = await this.prisma.order.findMany({
       where: {
         id: { in: [...new Set(requestIdOf.values())] },
         OR: services.map((service) => ({

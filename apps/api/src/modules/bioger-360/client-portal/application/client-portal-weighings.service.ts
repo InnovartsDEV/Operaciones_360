@@ -29,7 +29,7 @@ export class ClientPortalWeighingsService {
       this.prisma,
       services.map((service) => service.scheduledServiceId),
     );
-    const requests = await this.prisma.wasteRequest.findMany({
+    const requests = await this.prisma.order.findMany({
       where: {
         organizationId,
         clientId: { in: clientIds },

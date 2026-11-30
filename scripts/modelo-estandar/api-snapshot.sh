@@ -15,19 +15,20 @@ mkdir -p "$OUT"
 
 q() { docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc "$1" | head -1; }
 
-WR=$(q "select id from waste_requests where status = 'PROGRAMADA' and deleted_at is null order by folio limit 1")
-WR_EXEC=$(q "select id from waste_requests where status in ('EN_EJECUCION','CERRADA') and deleted_at is null order by folio limit 1")
+tbl() { [ "$(q "select to_regclass('$1') is not null")" = "t" ] && echo "$1" || echo "$2"; }
+WRT=$(tbl orders waste_requests)
+WR=$(q "select id from $WRT where status = 'PROGRAMADA' and deleted_at is null order by folio limit 1")
+WR_EXEC=$(q "select id from $WRT where status in ('EN_EJECUCION','CERRADA') and deleted_at is null order by folio limit 1")
 TRIP=$(q "select id from disposal_trips order by ticket_number limit 1")
 SVC=$(q "select id from scheduled_services where status = 'EJECUTADO' order by service_number limit 1")
 ROUTE=$(q "select id from fixed_routes limit 1")
-CLIENT=$(q "select c.id from clients c join waste_requests w on w.client_id = c.id where w.deleted_at is null and c.deleted_at is null order by c.code limit 1")
+CLIENT=$(q "select c.id from clients c join $WRT w on w.client_id = c.id where w.deleted_at is null and c.deleted_at is null order by c.code limit 1")
 VEH=$(q "select id from vehicles where client_id is null and deleted_at is null order by plate limit 1")
 WEEK=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from scheduled_services")
 # Casos creados por scripts/modelo-estandar/casos (día fijo en que se crearon, no "hoy").
 VEH_CASOS=$(q "select id from vehicles where plate = 'PRB101' and deleted_at is null")
 ROUTE_CASOS=$(q "select id from fixed_routes where name = 'Ruta prueba estándar'")
 CASOS_DAY=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from scheduled_services where label like '%(prueba estándar)'")
-tbl() { [ "$(q "select to_regclass('$1') is not null")" = "t" ] && echo "$1" || echo "$2"; }
 VEH_CLIENT=$(q "select id from vehicles where client_id is not null and deleted_at is null order by plate limit 1")
 DRV=$(q "select id from drivers where client_id is null and deleted_at is null order by number_document limit 1")
 CARRIER=$(q "select id from $(tbl carriers transportation_companies) where deleted_at is null order by number_document limit 1")
@@ -108,7 +109,7 @@ done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -
 while read -r id; do
   [ -n "$id" ] && ENDPOINTS+=("waste-requests/$id")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
-  "select id from waste_requests where folio like 'SIN-%' order by folio")
+  "select id from $WRT where folio like 'SIN-%' order by folio")
 while read -r id; do
   [ -n "$id" ] && ENDPOINTS+=("delivery-proposals/$id")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
@@ -120,11 +121,53 @@ while read -r t; do
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
   "select id from disposal_trips order by ticket_number")
 
+# D4: cada solicitud viva con sus documentos, filtros de la lista y configuración.
+ENDPOINTS+=(
+  "waste-requests?status=PROGRAMADA"
+  "waste-requests?clientId=$CLIENT"
+  "waste-requests?search=a"
+  "waste-requests/notification-settings"
+  "waste-requests/export"
+)
+while read -r id; do
+  [ -n "$id" ] && ENDPOINTS+=("waste-requests/$id" "waste-requests/$id/documents")
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+  "select id from $WRT where deleted_at is null order by folio")
+
 for ep in "${ENDPOINTS[@]}"; do
   name=$(echo "$ep" | sed -E 's#[/?=&]#_#g')
   code=$(curl -s -b "$JAR" -o "$OUT/$name.json" -w '%{http_code}' "$API/$ep")
   echo "$code $ep"
 done | tee "$OUT/_status.txt"
+
+# D4: portal del cliente, con el cliente de prueba (reset.ps1 le pone la clave del usuario QA).
+PJAR="$(dirname "$JAR")/cookies-portal.txt"
+rm -f "$PJAR"
+curl -s -c "$PJAR" -b "$PJAR" -H 'content-type: application/json' -H 'origin: http://localhost:5173' \
+  -d '{"email":"qa+portal-garcia@bioger.test","password":"Estandar#2026x"}' "$API/auth/sign-in/email" > /dev/null
+PORTAL_CLIENT=$(q "select cpa.client_id from client_portal_accounts cpa join users u on u.id = cpa.user_id where u.email = 'qa+portal-garcia@bioger.test'")
+PORTAL_ORG=$(q "select organization_id from client_portal_accounts where client_id = '$PORTAL_CLIENT'")
+PORTAL=(
+  "client-portal/waste-requests"
+  "client-portal/organizations"
+  "client-portal/organizations/$PORTAL_ORG/profile"
+  "client-portal/organizations/$PORTAL_ORG/deliveries/references"
+  "client-portal/organizations/$PORTAL_ORG/deliveries/proposals"
+  "client-portal/organizations/$PORTAL_ORG/deliveries/recurring"
+  "client-portal/organizations/$PORTAL_ORG/generators"
+  "client-portal/organizations/$PORTAL_ORG/reports/weighings"
+  "client-portal/notifications"
+  "client-portal/services"
+)
+while read -r id; do
+  [ -n "$id" ] && PORTAL+=("client-portal/waste-requests/$id" "client-portal/waste-requests/$id/documents" "client-portal/waste-requests/$id/quote-documents")
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+  "select id from $WRT where client_id = '$PORTAL_CLIENT' and deleted_at is null order by folio")
+for ep in "${PORTAL[@]}"; do
+  name="portal_$(echo "$ep" | sed -E 's#[/?=&]#_#g')"
+  code=$(curl -s -b "$PJAR" -o "$OUT/$name.json" -w '%{http_code}' "$API/$ep")
+  echo "$code portal $ep"
+done | tee -a "$OUT/_status.txt"
 
 # Ordena las claves de cada objeto (el orden de los arreglos se conserva: es información).
 # Algunas respuestas arman objetos en distinto orden según cómo terminan las promesas.

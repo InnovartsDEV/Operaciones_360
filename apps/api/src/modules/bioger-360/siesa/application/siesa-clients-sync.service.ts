@@ -100,7 +100,7 @@ export class SiesaClientsSyncService {
   ): Promise<void> {
     if (clientIds.length === 0) return;
 
-    const blockedRequests = await this.prisma.wasteRequest.findMany({
+    const blockedRequests = await this.prisma.order.findMany({
       where: {
         organizationId,
         status: 'PENDIENTE_CREACION_SIESA',

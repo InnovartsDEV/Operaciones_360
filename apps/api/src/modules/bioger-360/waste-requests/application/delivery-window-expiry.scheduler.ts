@@ -74,7 +74,7 @@ export class DeliveryWindowExpiryScheduler {
     group: ExpiredGroup,
     wasteRequestId: string,
   ): Promise<void> {
-    const request = await this.prisma.wasteRequest.findFirst({
+    const request = await this.prisma.order.findFirst({
       where: { id: wasteRequestId, organizationId: group.organizationId },
       select: {
         folio: true,

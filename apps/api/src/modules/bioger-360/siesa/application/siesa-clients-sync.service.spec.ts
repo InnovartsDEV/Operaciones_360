@@ -102,7 +102,7 @@ describe('SiesaClientsSyncService', () => {
         ...syncHealth,
       } as SiesaSyncHealthService,
       {
-        wasteRequest: { findMany: jest.fn().mockResolvedValue([]) },
+        order: { findMany: jest.fn().mockResolvedValue([]) },
         ...prisma,
       } as unknown as PrismaService,
       {
@@ -272,7 +272,7 @@ describe('SiesaClientsSyncService', () => {
       },
       {},
       {},
-      { wasteRequest: { findMany } } as unknown as Partial<PrismaService>,
+      { order: { findMany } } as unknown as Partial<PrismaService>,
       { revalidateClient },
     );
 
@@ -314,7 +314,7 @@ describe('SiesaClientsSyncService', () => {
       },
       {},
       {},
-      { wasteRequest: { findMany } } as unknown as Partial<PrismaService>,
+      { order: { findMany } } as unknown as Partial<PrismaService>,
       { revalidateClient },
     );
 

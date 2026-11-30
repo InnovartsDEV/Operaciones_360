@@ -13,7 +13,7 @@ function makeAdapter(overrides: {
     .mockResolvedValue(overrides.parameters ?? []);
   const prisma = {
     client: { findMany: clientFindMany },
-    wasteRequest: { findMany: requestFindMany },
+    order: { findMany: requestFindMany },
     parameter: { findMany: parameterFindMany },
   } as unknown as PrismaService;
 

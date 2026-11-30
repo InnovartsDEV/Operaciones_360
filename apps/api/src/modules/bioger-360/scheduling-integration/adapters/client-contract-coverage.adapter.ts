@@ -18,7 +18,7 @@ export class ClientContractCoverageAdapter implements ClientContractCoveragePort
     const windows = new Map<string, ContractWindow[]>();
     const ids = [...new Set(clientIds)];
     if (ids.length === 0) return windows;
-    const rows = await this.prisma.wasteRequest.findMany({
+    const rows = await this.prisma.order.findMany({
       where: {
         organizationId,
         clientId: { in: ids },

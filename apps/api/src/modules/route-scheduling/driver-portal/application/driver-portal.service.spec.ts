@@ -291,7 +291,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
     disposalTripEntry: { findFirst: jest.fn().mockResolvedValue(null) },
     disposalTrip: { findFirst: jest.fn().mockResolvedValue(null) },
     location: { findMany: jest.fn().mockResolvedValue([]) },
-    wasteRequest: { findMany: jest.fn().mockResolvedValue([]) },
+    order: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const service = new DriverPortalService(
     prisma as never,

@@ -34,7 +34,7 @@ export class WasteRequestDraftsService {
     await this.sweepExpired();
 
     const expiresAt = new Date(Date.now() + DRAFT_TTL_MS);
-    const draft = await this.prisma.wasteRequestDraft.create({
+    const draft = await this.prisma.orderDraft.create({
       data: { organizationId, channel, clientId, userId, expiresAt },
     });
     return {
@@ -49,7 +49,7 @@ export class WasteRequestDraftsService {
     channel: 'PORTAL' | 'INTERNAL',
     userId: string,
   ) {
-    const draft = await this.prisma.wasteRequestDraft.findUnique({
+    const draft = await this.prisma.orderDraft.findUnique({
       where: { id: draftId },
     });
     if (
@@ -100,7 +100,7 @@ export class WasteRequestDraftsService {
   }
 
   async sweepExpired() {
-    const expired = await this.prisma.wasteRequestDraft.findMany({
+    const expired = await this.prisma.orderDraft.findMany({
       where: {
         expiresAt: { lt: new Date() },
         consumedAt: null,
@@ -116,10 +116,10 @@ export class WasteRequestDraftsService {
       }
       await this.prisma
         .$transaction([
-          this.prisma.wasteRequestDocument.deleteMany({
+          this.prisma.orderDocument.deleteMany({
             where: { draftId: draft.id },
           }),
-          this.prisma.wasteRequestDraft.delete({ where: { id: draft.id } }),
+          this.prisma.orderDraft.delete({ where: { id: draft.id } }),
         ])
         .catch(() => undefined);
     }

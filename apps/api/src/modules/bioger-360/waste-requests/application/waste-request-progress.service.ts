@@ -89,7 +89,7 @@ export class WasteRequestProgressService {
     wasteRequestId: string,
     context: ProgressRecomputeContext = {},
   ): Promise<void> {
-    const request = await this.prisma.wasteRequest.findFirst({
+    const request = await this.prisma.order.findFirst({
       where: {
         id: wasteRequestId,
         organizationId,
@@ -138,7 +138,7 @@ export class WasteRequestProgressService {
     const notified = new Set(decision.notify);
     const startsExecution = decision.nextStatus === 'EN_EJECUCION';
     const updated = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.wasteRequest.updateMany({
+      const result = await tx.order.updateMany({
         where: {
           id: wasteRequestId,
           status: { in: WASTE_REQUEST_IN_PROGRESS_STATUSES },
@@ -170,7 +170,7 @@ export class WasteRequestProgressService {
       });
       if (result.count === 0) return false;
       for (const item of progress.items) {
-        await tx.wasteRequestItem.update({
+        await tx.orderLine.update({
           where: { id: item.itemId },
           data: { deliveredKg: item.deliveredKg },
         });
@@ -238,7 +238,7 @@ export class WasteRequestProgressService {
   ): Promise<WasteRequestProgress> {
     const [{ progress }, request] = await Promise.all([
       this.snapshot(organizationId, wasteRequestId),
-      this.prisma.wasteRequest.findFirst({
+      this.prisma.order.findFirst({
         where: { id: wasteRequestId, organizationId },
         select: { progressUpdatedAt: true },
       }),
@@ -293,11 +293,10 @@ export class WasteRequestProgressService {
   }
 
   async tolerancePercent(organizationId: string): Promise<number> {
-    const settings =
-      await this.prisma.wasteRequestNotificationSettings.findUnique({
-        where: { organizationId },
-        select: { closeTolerancePercent: true },
-      });
+    const settings = await this.prisma.orderNotificationSettings.findUnique({
+      where: { organizationId },
+      select: { closeTolerancePercent: true },
+    });
     return settings
       ? Number(settings.closeTolerancePercent)
       : WASTE_REQUEST_DEFAULT_CLOSE_TOLERANCE_PERCENT;
@@ -309,7 +308,7 @@ export class WasteRequestProgressService {
   ): Promise<ProgressSnapshot> {
     const [items, entries, activeServices, pendingServices, tolerance] =
       await Promise.all([
-        this.prisma.wasteRequestItem.findMany({
+        this.prisma.orderLine.findMany({
           where: { wasteRequestId },
           orderBy: { createdAt: 'asc' },
           select: {

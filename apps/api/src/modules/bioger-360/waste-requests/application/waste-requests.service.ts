@@ -801,7 +801,7 @@ export class WasteRequestsService {
     const earliest = active
       .map((window) => window.startDate)
       .sort((a, b) => a.getTime() - b.getTime())[0];
-    await this.prisma.wasteRequest.update({
+    await this.prisma.order.update({
       where: { id: wasteRequest.id },
       data: {
         pendienteDeProgramacion: false,
@@ -3679,12 +3679,12 @@ export class WasteRequestsService {
     organizationId: string,
   ): Promise<WasteRequestReportsSummary> {
     const [byStatus, byMember] = await Promise.all([
-      this.prisma.wasteRequest.groupBy({
+      this.prisma.order.groupBy({
         by: ['status'],
         where: { organizationId, deletedAt: null },
         _count: { _all: true },
       }),
-      this.prisma.wasteRequest.groupBy({
+      this.prisma.order.groupBy({
         by: ['assignedMemberId'],
         where: {
           organizationId,

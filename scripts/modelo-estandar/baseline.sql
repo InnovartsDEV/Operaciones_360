@@ -80,3 +80,17 @@ select 'count', 'vehicle_assigned', count(*) from vehicle_assigned;
 select 'count', 'driver_crew_members', count(*) from driver_crew_members;
 select 'count', 'scales', count(*) from scales;
 select 'doc.vehicle', v.plate || ':' || d.key || ':' || (d.value->>'expiresAt') || ':' || (d.value->>'fileName') || ':' || (d.value->>'uploadedBy'), 1 from vehicles v, jsonb_each(v.documents) d order by 2;
+
+-- 8. Pedidos (D4)
+select 'count', 'waste_request_documents', count(*) from waste_request_documents;
+select 'count', 'waste_request_drafts', count(*) from waste_request_drafts;
+select 'count', 'waste_request_generador', count(*) from waste_request_generador;
+select 'count', 'waste_request_notification_settings', count(*) from waste_request_notification_settings;
+select 'doc.kind', document_kind || ':' || case when waste_request_id is not null then 'request' else 'draft' end, count(*) from waste_request_documents group by 2 order by 2;
+select 'order.waste', 'public_utility:' || is_public_utility || ':nuap:' || (nuap_code is not null) || ':contract:' || coalesce(contract_type, '-'), count(*) from waste_requests group by 2 order by 2;
+select 'order.line', 'quantity', round(coalesce(sum(approximate_quantity), 0), 2) from waste_request_items;
+select 'order.line', 'fulfilled', round(coalesce(sum(delivered_kg), 0), 2) from waste_request_items;
+select 'order.line', 'with_treatment', count(*) from waste_request_items where treatment_id is not null;
+select 'order.line', 'with_site', count(*) from waste_request_items where disposal_site_id is not null;
+select 'order.line', 'value', round(coalesce(sum(line_value), 0), 2) from waste_request_items;
+select 'order.status_changed', status::text || ':' || (status_changed_at is not null), count(*) from waste_requests group by 2 order by 2;

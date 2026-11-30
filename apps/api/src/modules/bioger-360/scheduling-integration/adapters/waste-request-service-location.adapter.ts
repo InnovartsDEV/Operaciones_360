@@ -15,7 +15,7 @@ export class WasteRequestServiceLocationAdapter implements ServiceLocationPort {
   ): Promise<Record<string, ExternalServiceLocation>> {
     if (externalIds.length === 0) return {};
 
-    const wasteRequests = await this.prisma.wasteRequest.findMany({
+    const wasteRequests = await this.prisma.order.findMany({
       where: { organizationId, id: { in: externalIds }, deletedAt: null },
       select: {
         id: true,
