@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -219,7 +220,7 @@ function RouteSchedulePage() {
         (vehicles ?? []).find((vehicle) => vehicle.id === vehicleId)?.axleConfiguration?.pesoMaximoKg ?? null;
 
     const activeVehicles = useMemo(
-        () => (vehicles ?? []).filter((vehicle) => vehicle.isActive).sort((a, b) => a.plate.localeCompare(b.plate)),
+        () => (vehicles ?? []).filter((vehicle) => vehicle.isActive).sort((a, b) => vehicleLabel(a).localeCompare(vehicleLabel(b))),
         [vehicles],
     );
 
@@ -500,7 +501,7 @@ function RouteSchedulePage() {
                             <SelectItem value={ALL}>Todos</SelectItem>
                             {activeVehicles.map((vehicle) => (
                                 <SelectItem key={vehicle.id} value={vehicle.id}>
-                                    {vehicle.plate}
+                                    {vehicleLabel(vehicle)}
                                 </SelectItem>
                             ))}
                         </SelectContent>

@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -66,7 +67,7 @@ async function cleanPreviousRuns(organizationId: string) {
     },
     data: { status: 'CANCELADO' },
   });
-  await prisma.vehicleAssigned.deleteMany({
+  await prisma.vehicleAssignment.deleteMany({
     where: { organizationId, vehicleId: { in: vehicleIds } },
   });
   await prisma.wasteRequest.updateMany({
@@ -77,7 +78,7 @@ async function cleanPreviousRuns(organizationId: string) {
     where: { id: { in: vehicleIds } },
     data: { isActive: false, deletedAt: now },
   });
-  const drivers = await prisma.drivers.updateMany({
+  const drivers = await prisma.driver.updateMany({
     where: { organizationId, name: { startsWith: MARKER }, deletedAt: null },
     data: { isActive: false, deletedAt: now },
   });
@@ -309,7 +310,7 @@ async function main() {
     manifiesto: string;
   }[] = [];
   for (const [index, seed] of vehicleSeeds.entries()) {
-    const driver = await prisma.drivers.create({
+    const driver = await prisma.driver.create({
       data: {
         organizationId,
         name: `${MARKER} Conductor ${seed.key} ${RUN}`,
@@ -328,7 +329,7 @@ async function main() {
         tareWeight: seed.tareWeight,
       },
     });
-    await prisma.vehicleAssigned.create({
+    await prisma.vehicleAssignment.create({
       data: { organizationId, driverId: driver.id, vehicleId: vehicle.id },
     });
 
@@ -382,7 +383,7 @@ async function main() {
       data: {
         organizationId,
         vehicleId: vehicle.id,
-        plate: vehicle.plate,
+        plate: vehicleLabel(vehicle),
         driverId: driver.id,
         serviceDate: today,
         tripNumber: 1,
@@ -391,7 +392,7 @@ async function main() {
     });
 
     rows.push({
-      vehiculo: vehicle.plate,
+      vehiculo: vehicleLabel(vehicle),
       conductor: driver.name,
       pesaje: seed.requiresExitWeighing
         ? 'Entrada + salida (dos lecturas)'

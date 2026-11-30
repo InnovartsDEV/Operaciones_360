@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import type { CreateVehicle } from '@repo/shared';
+import type { CreateVehicle, FleetSettings } from '@repo/shared';
 import type { VehicleRepositoryPort } from '../domain/ports/vehicle.repository.port';
 import { VehiclesService } from './vehicles.service';
 
@@ -11,7 +11,20 @@ interface BuildOptions {
   existing?: { id: string; isActive: boolean } | null;
   createError?: unknown;
   updateError?: unknown;
+  settings?: FleetSettings;
+  currentInternalCode?: string | null;
 }
+
+const STRICT: FleetSettings = {
+  requiresPlate: true,
+  requiresAxleConfiguration: true,
+  requiresTareWeight: true,
+};
+const FLEXIBLE: FleetSettings = {
+  requiresPlate: false,
+  requiresAxleConfiguration: false,
+  requiresTareWeight: false,
+};
 
 function build(options: BuildOptions = {}) {
   const { currentPlate = 'ABC123', existing = null } = options;
@@ -34,9 +47,12 @@ function build(options: BuildOptions = {}) {
       id: VEHICLE_ID,
       organizationId: ORG,
       plate: currentPlate,
+      internalCode: options.currentInternalCode ?? null,
       isActive: true,
       tareWeight: 12340,
+      vehicleTypeId: 'type-1',
     }),
+    findFleetSettings: jest.fn().mockResolvedValue(options.settings ?? STRICT),
     findByPlate: jest.fn().mockResolvedValue(existing),
     findAxleConfiguration: jest
       .fn()
@@ -211,6 +227,92 @@ describe('VehiclesService plate uniqueness', () => {
       await expect(
         service.update(VEHICLE_ID, ORG, { plate: 'xyz-999' }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('fleet settings', () => {
+    it('keeps requiring tare and axle configuration where the company asks for them', async () => {
+      const { service } = build();
+
+      await expect(
+        service.create(ORG, { ...baseDto, tareWeight: null }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.create(ORG, { ...baseDto, axleConfigurationId: null }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('creates equipment without plate, axle configuration or tare when the company does not require them', async () => {
+      const { service, repository } = build({ settings: FLEXIBLE });
+
+      await service.create(ORG, {
+        internalCode: ' EQ-01 ',
+        vehicleTypeId: 'type-9',
+        usageUnit: 'HOURS',
+        requiresExitWeighing: false,
+      });
+
+      expect(repository.findByPlate).not.toHaveBeenCalled();
+      expect(repository.findAxleConfiguration).not.toHaveBeenCalled();
+      expect(repository.create).toHaveBeenCalledWith(
+        ORG,
+        expect.objectContaining({
+          plate: null,
+          internalCode: 'EQ-01',
+          vehicleTypeId: 'type-9',
+          usageUnit: 'HOURS',
+        }),
+      );
+    });
+
+    it('requires a plate or an internal code', async () => {
+      const { service, repository } = build({ settings: FLEXIBLE });
+
+      await expect(
+        service.create(ORG, { plate: ' ', requiresExitWeighing: false }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('requires the plate when the company asks for it, even with an internal code', async () => {
+      const { service } = build();
+
+      await expect(
+        service.create(ORG, { ...baseDto, plate: null, internalCode: 'EQ-01' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('lets a flexible company remove the plate when the equipment has an internal code', async () => {
+      const { service, repository } = build({
+        settings: FLEXIBLE,
+        currentInternalCode: 'EQ-01',
+      });
+
+      await service.update(VEHICLE_ID, ORG, { plate: null });
+
+      expect(repository.update).toHaveBeenCalledWith(VEHICLE_ID, {
+        plate: null,
+      });
+    });
+
+    it('does not leave equipment without plate and internal code', async () => {
+      const { service, repository } = build({ settings: FLEXIBLE });
+
+      await expect(
+        service.update(VEHICLE_ID, ORG, { plate: null }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('drops the axle configuration of the old type when a flexible company changes the type', async () => {
+      const { service, repository } = build({ settings: FLEXIBLE });
+
+      await service.update(VEHICLE_ID, ORG, { vehicleTypeId: 'type-2' });
+
+      expect(repository.update).toHaveBeenCalledWith(VEHICLE_ID, {
+        vehicleTypeId: 'type-2',
+        axleConfigurationId: null,
+      });
     });
   });
 });

@@ -46,10 +46,10 @@ async function cleanPrevious(organizationId: string) {
     },
     data: { status: 'CANCELADO' },
   });
-  await prisma.vehicleAssigned.deleteMany({ where: { organizationId, vehicleId: { in: vehicleIds } } });
+  await prisma.vehicleAssignment.deleteMany({ where: { organizationId, vehicleId: { in: vehicleIds } } });
   await prisma.wasteRequest.updateMany({ where: { id: { in: requestIds } }, data: { deletedAt: now } });
   await prisma.vehicle.updateMany({ where: { id: { in: vehicleIds } }, data: { isActive: false, deletedAt: now, plate: `${VEHICLE_PLATE}-X${Date.now().toString(36)}` } });
-  await prisma.drivers.updateMany({
+  await prisma.driver.updateMany({
     where: { organizationId, email: DRIVER_EMAIL, deletedAt: null },
     data: { isActive: false, deletedAt: now, numberDocument: `X${Date.now().toString(36)}`, userId: null },
   });
@@ -228,10 +228,9 @@ async function main() {
       isActive: true,
       requiresExitWeighing: true,
       tareWeight: 8210,
-      documents: {},
     },
   });
-  const driver = await prisma.drivers.create({
+  const driver = await prisma.driver.create({
     data: {
       organizationId,
       name: 'Carlos Andrés Rojas',
@@ -242,7 +241,7 @@ async function main() {
       isActive: true,
     },
   });
-  await prisma.vehicleAssigned.create({ data: { organizationId, driverId: driver.id, vehicleId: vehicle.id, isActive: true } });
+  await prisma.vehicleAssignment.create({ data: { organizationId, driverId: driver.id, vehicleId: vehicle.id, isActive: true } });
 
   console.log(
     JSON.stringify({

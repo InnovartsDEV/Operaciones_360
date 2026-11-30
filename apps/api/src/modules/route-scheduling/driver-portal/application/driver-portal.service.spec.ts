@@ -263,8 +263,8 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
   );
   const materializeForDate = jest.fn();
   const prisma = {
-    drivers: { findFirst: jest.fn().mockResolvedValue(DRIVER) },
-    vehicleAssigned: { findMany: jest.fn().mockResolvedValue([]) },
+    driver: { findFirst: jest.fn().mockResolvedValue(DRIVER) },
+    vehicleAssignment: { findMany: jest.fn().mockResolvedValue([]) },
     parameter: {
       findMany: jest.fn(findCatalogParameters),
     },
@@ -935,6 +935,10 @@ function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
     organizationId: ORG,
     clientId: null,
     plate: 'ABC123',
+    internalCode: null,
+    usageUnit: 'KILOMETERS',
+    capacityKg: null,
+    capacityM3: null,
     name: 'Camión 1',
     codigoRunt: null,
     vehicleTypeId: null,

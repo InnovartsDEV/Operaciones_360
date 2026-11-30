@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,7 +73,7 @@ function toClientFleetVehicle(vehicle: Vehicle): ClientFleetVehicle {
     return {
         id: vehicle.id,
         clientId: vehicle.clientId as string,
-        plate: vehicle.plate,
+        plate: vehicleLabel(vehicle),
         name: vehicle.name,
         vehicleTypeId: vehicle.vehicleTypeId,
         vehicleTypeName: null,
@@ -480,7 +481,7 @@ function VehiclesPage() {
                                 {filteredVehicles.map((vehicle) => (
                                     <RecordCard
                                         key={vehicle.id}
-                                        title={<span className="font-mono">{vehicle.plate}</span>}
+                                        title={<span className="font-mono">{vehicleLabel(vehicle)}</span>}
                                         subtitle={
                                             vehicle.clientId ? (
                                                 <ClientFleetBadge clientName={vehicle.clientName} />
@@ -515,7 +516,7 @@ function VehiclesPage() {
                                         {filteredVehicles.map((vehicle) => (
                                             <MotionTableRow variants={rowFade} key={vehicle.id}>
                                                 <TableCell>{renderVehicleActions(vehicle)}</TableCell>
-                                                <TableCell className="font-mono text-xs">{vehicle.plate}</TableCell>
+                                                <TableCell className="font-mono text-xs">{vehicleLabel(vehicle)}</TableCell>
                                                 <TableCell>
                                                     {vehicle.clientId ? (
                                                         <ClientFleetBadge clientName={vehicle.clientName} />
@@ -577,7 +578,7 @@ function VehiclesPage() {
             <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>¿Eliminar {deleteTarget?.plate}?</AlertDialogTitle>
+                        <AlertDialogTitle>¿Eliminar {(deleteTarget ? vehicleLabel(deleteTarget) : "")}?</AlertDialogTitle>
                         <AlertDialogDescription>
                             Esta acción no se puede deshacer.
                         </AlertDialogDescription>

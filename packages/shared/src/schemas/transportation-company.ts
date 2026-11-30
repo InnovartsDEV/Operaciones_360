@@ -50,6 +50,7 @@ const transportationCompanyBaseSchema = z.object({
     deparment: requiredText('El departamento'),
     city: requiredText('La ciudad'),
     address: requiredText('La dirección'),
+    isOwnFleet: z.boolean().optional(),
     phones: z.array(transportationCompanyPhoneSchema).min(1, 'Agrega al menos un teléfono'),
     emails: z.array(transportationCompanyEmailSchema).min(1, 'Agrega al menos un correo'),
 });

@@ -17,7 +17,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   create(organizationId: string, dto: CreateDriver): Promise<Driver> {
-    return this.prisma.drivers.create({
+    return this.prisma.driver.create({
       data: {
         organizationId,
         name: dto.name,
@@ -35,7 +35,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
     organizationId: string,
     owner: FleetOwnerFilter = 'all',
   ): Promise<Driver[]> {
-    return this.prisma.drivers.findMany({
+    return this.prisma.driver.findMany({
       where: {
         organizationId,
         deletedAt: null,
@@ -48,7 +48,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
   }
 
   findById(id: string): Promise<Driver | null> {
-    return this.prisma.drivers.findUnique({
+    return this.prisma.driver.findUnique({
       where: { id, deletedAt: null },
       include: CREW_INCLUDE,
     });
@@ -59,7 +59,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
     typeDocument: string,
     numberDocument: string,
   ): Promise<Driver | null> {
-    return this.prisma.drivers.findFirst({
+    return this.prisma.driver.findFirst({
       where: {
         organizationId,
         clientId: null,
@@ -72,7 +72,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
   }
 
   update(id: string, dto: UpdateDriver): Promise<Driver> {
-    return this.prisma.drivers.update({
+    return this.prisma.driver.update({
       where: { id },
       data: {
         name: dto.name,
@@ -87,7 +87,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
   }
 
   setActive(id: string, isActive: boolean): Promise<Driver> {
-    return this.prisma.drivers.update({
+    return this.prisma.driver.update({
       where: { id },
       data: { isActive },
       include: CREW_INCLUDE,
@@ -95,7 +95,7 @@ export class PrismaDriverRepository implements DriverRepositoryPort {
   }
 
   remove(id: string): Promise<Driver> {
-    return this.prisma.drivers.update({
+    return this.prisma.driver.update({
       where: { id },
       data: { deletedAt: new Date() },
       include: CREW_INCLUDE,

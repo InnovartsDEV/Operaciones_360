@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -34,7 +35,7 @@ function toVehicle(row: VehicleRow): ClientFleetVehicle {
   return {
     id: row.id,
     clientId: row.clientId!,
-    plate: row.plate,
+    plate: vehicleLabel(row),
     name: row.name,
     vehicleTypeId: row.vehicleTypeId,
     vehicleTypeName: row.vehicleType?.name ?? null,
@@ -113,7 +114,7 @@ export class ClientFleetService {
     clientId: string,
     onlyActive = false,
   ): Promise<ClientFleetDriver[]> {
-    const rows = await this.prisma.drivers.findMany({
+    const rows = await this.prisma.driver.findMany({
       where: {
         organizationId,
         clientId,
@@ -166,7 +167,7 @@ export class ClientFleetService {
     driverId: string,
   ) {
     const row = UUID_PATTERN.test(driverId)
-      ? await this.prisma.drivers.findFirst({
+      ? await this.prisma.driver.findFirst({
           where: { id: driverId, organizationId, clientId, deletedAt: null },
         })
       : null;
@@ -294,7 +295,7 @@ export class ClientFleetService {
 
     if (dto.plate !== undefined) {
       const plate = this.requirePlate(dto.plate);
-      if (plate !== normalizePlate(current.plate)) {
+      if (plate !== normalizePlate(vehicleLabel(current))) {
         await this.assertPlateFree(organizationId, plate, vehicleId);
       }
       data.plate = plate;
@@ -375,7 +376,7 @@ export class ClientFleetService {
     numberDocument: string,
     excludeId?: string,
   ) {
-    const existing = await this.prisma.drivers.findFirst({
+    const existing = await this.prisma.driver.findFirst({
       where: {
         organizationId,
         clientId,
@@ -408,7 +409,7 @@ export class ClientFleetService {
       numberDocument,
     );
     try {
-      const row = await this.prisma.drivers.create({
+      const row = await this.prisma.driver.create({
         data: {
           organizationId,
           clientId,
@@ -458,7 +459,7 @@ export class ClientFleetService {
       );
     }
     try {
-      const row = await this.prisma.drivers.update({
+      const row = await this.prisma.driver.update({
         where: { id: driverId },
         data: {
           name: dto.name,
@@ -485,7 +486,7 @@ export class ClientFleetService {
     isActive: boolean,
   ): Promise<ClientFleetDriver> {
     await this.requireDriver(organizationId, clientId, driverId);
-    const row = await this.prisma.drivers.update({
+    const row = await this.prisma.driver.update({
       where: { id: driverId },
       data: { isActive },
     });

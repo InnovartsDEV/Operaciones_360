@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { addDays, format, parseISO, startOfWeek } from 'date-fns';
 import type {
     Driver,
@@ -35,7 +36,7 @@ export function buildLocalScheduleRows(
             const driver = service.driverId ? driverById.get(service.driverId) : undefined;
             return {
                 ...service,
-                vehiclePlate: vehicle?.plate ?? null,
+                vehiclePlate: (vehicle ? vehicleLabel(vehicle) : null),
                 vehicleName: vehicle?.name ?? null,
                 vehicleTypeId: vehicle?.vehicleTypeId ?? null,
                 driverDisplayName: driver?.name ?? service.driverName ?? null,

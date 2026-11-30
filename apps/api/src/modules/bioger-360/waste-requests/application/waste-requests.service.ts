@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -922,7 +923,9 @@ export class WasteRequestsService {
         vehicle,
       ]),
     );
-    const allowed = new Set(vehicles.map((row) => normalizePlate(row.plate)));
+    const allowed = new Set(
+      vehicles.map((row) => normalizePlate(vehicleLabel(row))),
+    );
     const extra = [...provided.keys()].filter((plate) => !allowed.has(plate));
     if (extra.length > 0) {
       throw new BadRequestException(
@@ -932,14 +935,14 @@ export class WasteRequestsService {
     return {
       ...contract,
       vehicles: vehicles.map((row) => {
-        const given = provided.get(normalizePlate(row.plate));
+        const given = provided.get(normalizePlate(vehicleLabel(row)));
         if (!given) {
           throw new BadRequestException(
-            `Indica el conductor del vehículo ${row.plate}.`,
+            `Indica el conductor del vehículo ${vehicleLabel(row)}.`,
           );
         }
         return {
-          plate: row.plate,
+          plate: vehicleLabel(row),
           vehicleType: row.vehicleType?.name ?? undefined,
           driver: given.driver,
           driverDocument: given.driverDocument,

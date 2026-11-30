@@ -64,10 +64,14 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
    - Contracción de D1: borrar los 5 contadores viejos y las columnas `siesa_*` de `system_settings` cuando nada los lea.
    - Pendiente menor de F1.5: pantalla para que el superadmin active o apague módulos (hoy solo por API, `PUT /api/admin/organizations/:id/modules`).
 3. D2 terminado el 2026-11-29 (F2.0 a F2.7, ver `plan.md`): `item_types`, `waste_treatments`, `parties`, `clients` + `client_waste_profiles`, `locations`. H8 corregido.
-4. Siguiente: D3, recursos (transportadoras, conductores, vehículos, documentos). Incluye H11: los catálogos de la flota del cliente salen de `/api/waste-requests/catalogs`.
+4. D3 terminado el 2026-11-30 (F3.1 a F3.7 y H11, ver `plan.md`): `carriers` (+ `is_own_fleet`), `crew_members`, `vehicle_assignments`, `resource_documents` (el JSON `vehicles.documents` desaparece), equipos sin placa en `vehicles` (`internal_code`, `usage_unit`, capacidades, `owner_party_id`), `scales.location_id`. Catálogos de flota en `GET /api/vehicles/catalogs`. Placa, configuración de ejes y tara son exigencias por empresa (`organization_fleet_settings`): Bioger las tiene todas activas, una empresa nueva ninguna; el superadmin las cambia con `PATCH /api/admin/organizations/:id/fleet-settings`. Queda:
+   - Pantalla de superadmin para módulos y configuración de flota (hoy solo por API).
+   - Pantalla de documentos de conductores y transportadoras (la tabla ya los admite). El dueño todavía no sabe qué documentos controla Gan Dynamic (2026-11-30): se deja como está.
+   - Combinaciones de tractocamión con remolque, en D5 con los viajes.
+5. Siguiente: D4, demanda (solicitudes → pedidos). Riesgo alto.
 
 ## Pendiente de responder por el dueño
 
 - M1 a M4 aprobadas el 2026-11-29 (`mapa-tablas.md` §9). P4 queda respondida por M4.
 - P1, P2, P3, P5 y P6: ver `plan.md` §10. Datos sensibles; cuándo se mezcla la liquidación; estados de las solicitudes; columnas en snake_case; credenciales de Siesa por empresa; qué pasa con los clientes al activar Siesa.
-- ¿A qué se dedica la empresa nueva? Cambia los estados del servicio y el modelo de cobro.
+- Empresa nueva (respuesta del dueño, 2026-11-30): **Gan Dynamic S.A.S.** Actividad principal: transporte de carga por carretera. También hace obras civiles, preparación de terrenos y alquiler de maquinaria o vehículos. **Decisión del 2026-11-30: entran el transporte de carga y el alquiler de maquinaria y vehículos; las obras civiles quedan fuera por ahora.** D3 tiene que modelar recursos generales (tractocamión, remolque, volqueta, máquina), con placa opcional y medidos por kilómetros o por horas. Mientras tanto **las solicitudes se quedan como están**: no se construye todavía el catálogo de estados por empresa. Puede cambiar la definición de `trips` (viajes de varios días) y obliga a pensar remolques y propietarios en D3.

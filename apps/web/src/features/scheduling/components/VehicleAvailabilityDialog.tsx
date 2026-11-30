@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { useState } from 'react';
 import type { Vehicle } from '@repo/shared';
 import { AlertTriangle, Loader2 } from 'lucide-react';
@@ -22,7 +23,7 @@ export function VehicleAvailabilityDialog({ vehicle, onClose }: { vehicle: Vehic
                 <DialogHeader>
                     <DialogTitle>Disponibilidad del vehículo</DialogTitle>
                     <DialogDescription>
-                        {vehicle.plate}
+                        {vehicleLabel(vehicle)}
                         {vehicle.name ? ` · ${vehicle.name}` : ''}.
                     </DialogDescription>
                 </DialogHeader>

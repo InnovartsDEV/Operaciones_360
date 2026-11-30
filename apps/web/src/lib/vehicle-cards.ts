@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { normalizePlate } from '@repo/shared';
 import type { Vehicle, VehicleDocumentStatus } from '@repo/shared';
 import { summarizeVehicleDocuments } from './vehicle-documents';
@@ -44,7 +45,7 @@ export function sortVehicles(
     const needsDocuments = sortKey === 'documents';
     const entries: SortEntry[] = vehicles.map((vehicle) => ({
         vehicle,
-        plate: normalizePlate(vehicle.plate),
+        plate: normalizePlate(vehicleLabel(vehicle)),
         type: needsType && vehicle.vehicleTypeId ? vehicleTypeName(vehicle.vehicleTypeId).toLowerCase() : '',
         rank: needsDocuments ? DOCUMENT_RANK[summarizeVehicleDocuments(vehicle.documents).status] : 0,
     }));

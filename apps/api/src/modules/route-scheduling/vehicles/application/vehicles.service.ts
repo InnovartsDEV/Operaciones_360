@@ -9,7 +9,9 @@ import {
   normalizePlate,
   type CreateVehicle,
   type FleetOwnerFilter,
+  type FleetSettings,
   type UpdateVehicle,
+  VEHICLE_IDENTIFIER_REQUIRED_MESSAGE,
   VEHICLE_TARE_REQUIRED_MESSAGE,
   vehicleNeedsTare,
 } from '@repo/shared';
@@ -79,14 +81,55 @@ export class VehiclesService {
     return axle;
   }
 
+  private duplicateMessage(plate: string | null, internalCode: string | null) {
+    return internalCode
+      ? `Ya existe un vehículo o equipo con la placa o el código interno "${internalCode}".`
+      : this.duplicatePlateMessage(plate ?? '');
+  }
+
+  private resolvePlate(
+    rawPlate: string | null | undefined,
+    settings: FleetSettings,
+  ) {
+    if (settings.requiresPlate) return this.requirePlate(rawPlate ?? '');
+    return normalizePlate(rawPlate ?? '') || null;
+  }
+
+  private async resolveVehicleType(
+    organizationId: string,
+    settings: FleetSettings,
+    axleConfigurationId: string | null | undefined,
+    vehicleTypeId: string | null | undefined,
+  ) {
+    if (axleConfigurationId) {
+      const axle = await this.resolveAxleConfiguration(
+        organizationId,
+        axleConfigurationId,
+        vehicleTypeId,
+      );
+      return axle.vehicleTypeId;
+    }
+    if (settings.requiresAxleConfiguration) {
+      throw new BadRequestException('Selecciona una configuración de ejes.');
+    }
+    return vehicleTypeId ?? null;
+  }
+
   async create(organizationId: string, dto: CreateVehicle) {
-    if (vehicleNeedsTare(dto)) {
+    const settings =
+      await this.vehicleRepository.findFleetSettings(organizationId);
+    if (settings.requiresTareWeight && vehicleNeedsTare(dto)) {
       throw new BadRequestException(VEHICLE_TARE_REQUIRED_MESSAGE);
     }
-    const plate = this.requirePlate(dto.plate);
-    await this.assertUniquePlate(organizationId, plate);
-    const axle = await this.resolveAxleConfiguration(
+    const plate = this.resolvePlate(dto.plate, settings);
+    const internalCode = dto.internalCode?.trim() || null;
+    if (!plate && !internalCode) {
+      throw new BadRequestException(VEHICLE_IDENTIFIER_REQUIRED_MESSAGE);
+    }
+    if (plate) await this.assertUniquePlate(organizationId, plate);
+    const vehicleTypeId = await this.resolveVehicleType(
       organizationId,
+      settings,
       dto.axleConfigurationId,
       dto.vehicleTypeId,
     );
@@ -94,11 +137,12 @@ export class VehiclesService {
       return await this.vehicleRepository.create(organizationId, {
         ...dto,
         plate,
-        vehicleTypeId: axle.vehicleTypeId,
+        internalCode,
+        vehicleTypeId,
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException(this.duplicatePlateMessage(plate));
+        throw new ConflictException(this.duplicateMessage(plate, internalCode));
       }
       throw error;
     }
@@ -124,7 +168,10 @@ export class VehiclesService {
 
   async update(id: string, organizationId: string, dto: UpdateVehicle) {
     const current = await this.findOwned(id, organizationId);
+    const settings =
+      await this.vehicleRepository.findFleetSettings(organizationId);
     if (
+      settings.requiresTareWeight &&
       vehicleNeedsTare({
         tareWeight:
           dto.tareWeight !== undefined ? dto.tareWeight : current.tareWeight,
@@ -141,25 +188,46 @@ export class VehiclesService {
       );
       changes.vehicleTypeId = axle.vehicleTypeId;
     } else if (
+      dto.axleConfigurationId === null &&
+      settings.requiresAxleConfiguration
+    ) {
+      throw new BadRequestException('Selecciona una configuración de ejes.');
+    } else if (
       dto.vehicleTypeId !== undefined &&
       dto.vehicleTypeId !== current.vehicleTypeId
     ) {
-      throw new BadRequestException(
-        'Selecciona una configuración de ejes del nuevo tipo de vehículo.',
-      );
+      if (settings.requiresAxleConfiguration) {
+        throw new BadRequestException(
+          'Selecciona una configuración de ejes del nuevo tipo de vehículo.',
+        );
+      }
+      changes.axleConfigurationId = null;
     }
-    if (dto.plate === undefined) {
-      return this.vehicleRepository.update(id, changes);
+    if (dto.internalCode !== undefined) {
+      changes.internalCode = dto.internalCode?.trim() || null;
     }
-    const plate = this.requirePlate(dto.plate);
-    if (plate !== normalizePlate(current.plate)) {
-      await this.assertUniquePlate(organizationId, plate, id);
+    let plate = current.plate;
+    if (dto.plate !== undefined) {
+      plate = this.resolvePlate(dto.plate, settings);
+      if (plate && plate !== normalizePlate(current.plate ?? '')) {
+        await this.assertUniquePlate(organizationId, plate, id);
+      }
+      changes.plate = plate;
+    }
+    const internalCode =
+      changes.internalCode !== undefined
+        ? changes.internalCode
+        : current.internalCode;
+    if (!plate && !internalCode) {
+      throw new BadRequestException(VEHICLE_IDENTIFIER_REQUIRED_MESSAGE);
     }
     try {
-      return await this.vehicleRepository.update(id, { ...changes, plate });
+      return await this.vehicleRepository.update(id, changes);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException(this.duplicatePlateMessage(plate));
+        throw new ConflictException(
+          this.duplicateMessage(plate, changes.internalCode ?? null),
+        );
       }
       throw error;
     }

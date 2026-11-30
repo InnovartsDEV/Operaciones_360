@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { Injectable } from '@nestjs/common';
 import type {
   DisposalTrip as PrismaDisposalTrip,
@@ -360,12 +361,19 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       select: {
         id: true,
         plate: true,
+        internalCode: true,
         name: true,
         requiresExitWeighing: true,
         tareWeight: true,
       },
     });
-    return row ? { ...row, tareWeight: decimalToNumber(row.tareWeight) } : null;
+    if (!row) return null;
+    const { internalCode, ...rest } = row;
+    return {
+      ...rest,
+      plate: vehicleLabel({ plate: row.plate, internalCode }),
+      tareWeight: decimalToNumber(row.tareWeight),
+    };
   }
 
   async findVehicleByPlate(
@@ -384,14 +392,20 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         vehicleTypeId: true,
       },
     });
-    return row ? { ...row, tareWeight: decimalToNumber(row.tareWeight) } : null;
+    return row
+      ? {
+          ...row,
+          plate: vehicleLabel(row),
+          tareWeight: decimalToNumber(row.tareWeight),
+        }
+      : null;
   }
 
   async findAssignedDriverIds(
     organizationId: string,
     vehicleId: string,
   ): Promise<string[]> {
-    const rows = await this.prisma.vehicleAssigned.findMany({
+    const rows = await this.prisma.vehicleAssignment.findMany({
       where: { organizationId, vehicleId, isActive: true, deletedAt: null },
       select: { driverId: true },
     });
@@ -701,7 +715,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   ): Promise<Record<string, string>> {
     const uuids = [...new Set(ids)].filter(isUuid);
     if (uuids.length === 0) return {};
-    const rows = await this.prisma.drivers.findMany({
+    const rows = await this.prisma.driver.findMany({
       where: { organizationId, id: { in: uuids } },
       select: { id: true, name: true },
     });

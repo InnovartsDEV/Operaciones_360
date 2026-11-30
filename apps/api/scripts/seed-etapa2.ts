@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
@@ -168,10 +169,20 @@ async function main() {
   if (!documentType) throw new Error('No hay tipos de documento configurados.');
 
   const respel = await prisma.itemType.findFirstOrThrow({
-    where: { organizationId, wasteProfile: { is: { hazardous: true } }, active: true, deletedAt: null },
+    where: {
+      organizationId,
+      wasteProfile: { is: { hazardous: true } },
+      active: true,
+      deletedAt: null,
+    },
   });
   const ordinary = await prisma.itemType.findFirstOrThrow({
-    where: { organizationId, NOT: { wasteProfile: { is: { hazardous: true } } }, active: true, deletedAt: null },
+    where: {
+      organizationId,
+      NOT: { wasteProfile: { is: { hazardous: true } } },
+      active: true,
+      deletedAt: null,
+    },
   });
   const axle = await prisma.configuracionEjes.findFirstOrThrow({
     where: {
@@ -306,7 +317,7 @@ async function main() {
   const c3 = await createClient('C3', `Cliente Tres ${RUN} (contrato vencido)`);
 
   async function createDriver(key: string, clientId: string | null = null) {
-    return prisma.drivers.create({
+    return prisma.driver.create({
       data: {
         organizationId,
         clientId,
@@ -338,7 +349,7 @@ async function main() {
       },
     });
     if (options.driverId && !options.clientId) {
-      await prisma.vehicleAssigned.create({
+      await prisma.vehicleAssignment.create({
         data: {
           organizationId,
           driverId: options.driverId,
@@ -697,7 +708,7 @@ async function main() {
       data: {
         organizationId,
         vehicleId: vehicle.id,
-        plate: vehicle.plate,
+        plate: vehicleLabel(vehicle),
         driverId: driver.id,
         serviceDate: today,
         tripNumber: 1,

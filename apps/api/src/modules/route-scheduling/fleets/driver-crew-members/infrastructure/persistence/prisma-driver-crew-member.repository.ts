@@ -15,7 +15,7 @@ export class PrismaDriverCrewMemberRepository implements DriverCrewMemberReposit
     organizationId: string,
     dto: CreateDriverCrewMember,
   ): Promise<DriverCrewMember> {
-    return this.prisma.driverCrewMember.create({
+    return this.prisma.crewMember.create({
       data: {
         organizationId,
         driverId: dto.driverId ?? null,
@@ -28,27 +28,27 @@ export class PrismaDriverCrewMemberRepository implements DriverCrewMemberReposit
   }
 
   findAll(organizationId: string): Promise<DriverCrewMember[]> {
-    return this.prisma.driverCrewMember.findMany({
+    return this.prisma.crewMember.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'asc' },
     });
   }
 
   findById(id: string): Promise<DriverCrewMember | null> {
-    return this.prisma.driverCrewMember.findUnique({ where: { id } });
+    return this.prisma.crewMember.findUnique({ where: { id } });
   }
 
   findByDocument(
     organizationId: string,
     documentNumber: string,
   ): Promise<DriverCrewMember | null> {
-    return this.prisma.driverCrewMember.findFirst({
+    return this.prisma.crewMember.findFirst({
       where: { organizationId, documentNumber },
     });
   }
 
   update(id: string, dto: UpdateDriverCrewMember): Promise<DriverCrewMember> {
-    return this.prisma.driverCrewMember.update({
+    return this.prisma.crewMember.update({
       where: { id },
       data: {
         driverId: dto.driverId,
@@ -61,6 +61,6 @@ export class PrismaDriverCrewMemberRepository implements DriverCrewMemberReposit
   }
 
   async remove(id: string): Promise<void> {
-    await this.prisma.driverCrewMember.delete({ where: { id } });
+    await this.prisma.crewMember.delete({ where: { id } });
   }
 }

@@ -27,6 +27,7 @@ export type TransportationCompany = {
     deparment: string;
     city: string;
     address: string;
+    isOwnFleet: boolean;
     isActive: boolean;
     deletedAt: string | null;
     createdAt: string;

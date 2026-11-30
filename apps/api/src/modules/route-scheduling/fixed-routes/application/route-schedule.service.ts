@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -387,8 +388,8 @@ export class RouteScheduleService {
       organizationId,
       dto.reason,
       service,
-      fromVehicle.id === toVehicle.id ? null : fromVehicle.plate,
-      toVehicle.plate,
+      fromVehicle.id === toVehicle.id ? null : vehicleLabel(fromVehicle),
+      vehicleLabel(toVehicle),
       driver,
       previousDriver,
     );

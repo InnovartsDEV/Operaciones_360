@@ -26,7 +26,7 @@ function makeService(options: {
   accounts?: { id: string; providerId: string }[];
 }) {
   const prisma = {
-    drivers: {
+    driver: {
       findFirst: jest
         .fn()
         .mockResolvedValue({ ...baseDriver, ...options.driver }),
@@ -94,7 +94,7 @@ describe('DriverPortalProvisioningService.grantAccess', () => {
       where: { id: 'user-new' },
       data: { role: 'driver', emailVerified: true },
     });
-    expect(prisma.drivers.update).toHaveBeenCalledWith({
+    expect(prisma.driver.update).toHaveBeenCalledWith({
       where: { id: 'drv-1' },
       data: { userId: 'user-new' },
     });
@@ -113,7 +113,7 @@ describe('DriverPortalProvisioningService.grantAccess', () => {
     const result = await service.grantAccess('drv-1', 'org-1');
 
     expect(createUser).not.toHaveBeenCalled();
-    expect(prisma.drivers.update).not.toHaveBeenCalled();
+    expect(prisma.driver.update).not.toHaveBeenCalled();
     expect(notifyDriverPortalInvitation).toHaveBeenCalled();
     expect(result).toEqual({ userId: 'user-1', resent: true });
   });
@@ -137,7 +137,7 @@ describe('DriverPortalProvisioningService.grantAccess', () => {
     await service.grantAccess('drv-1', 'org-1');
 
     expect(createUser).not.toHaveBeenCalled();
-    expect(prisma.drivers.update).toHaveBeenCalledWith({
+    expect(prisma.driver.update).toHaveBeenCalledWith({
       where: { id: 'drv-1' },
       data: { userId: 'user-3' },
     });
@@ -152,7 +152,7 @@ describe('DriverPortalProvisioningService.setPassword', () => {
     const result = await service.setPassword('drv-1', 'org-1', 'S3cret123');
 
     expect(createUser).toHaveBeenCalled();
-    expect(prisma.drivers.update).toHaveBeenCalledWith({
+    expect(prisma.driver.update).toHaveBeenCalledWith({
       where: { id: 'drv-1' },
       data: { userId: 'user-new' },
     });
@@ -175,7 +175,7 @@ describe('DriverPortalProvisioningService.setPassword', () => {
     const result = await service.setPassword('drv-1', 'org-1', 'S3cret123');
 
     expect(createUser).not.toHaveBeenCalled();
-    expect(prisma.drivers.update).not.toHaveBeenCalled();
+    expect(prisma.driver.update).not.toHaveBeenCalled();
     expect(linkAccount).toHaveBeenCalledWith({
       userId: 'user-1',
       providerId: 'credential',

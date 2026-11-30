@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { memo } from 'react';
 import { vehicleNeedsTare, type FixedRoute, type Vehicle } from '@repo/shared';
 import { FileText, Gauge, IdCard, Pencil, Trash2, Truck } from 'lucide-react';
@@ -47,7 +48,7 @@ function VehicleCardComponent({
 
     return (
         <article
-            aria-label={vehicle.plate}
+            aria-label={vehicleLabel(vehicle)}
             className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-3 text-card-foreground"
         >
             <div className="flex items-center gap-3">
@@ -61,7 +62,7 @@ function VehicleCardComponent({
                     <Truck className="size-6" />
                 </div>
                 <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-sm font-semibold text-foreground">{vehicle.plate}</p>
+                    <p className="truncate font-mono text-sm font-semibold text-foreground">{vehicleLabel(vehicle)}</p>
                     <p className="truncate text-xs text-muted-foreground" title={description || undefined}>
                         {description || 'Sin tipo'}
                     </p>

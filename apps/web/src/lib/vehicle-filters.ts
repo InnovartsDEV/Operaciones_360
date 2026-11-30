@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { normalizePlate } from '@repo/shared';
 import type { Vehicle } from '@repo/shared';
 
@@ -28,7 +29,7 @@ export function hasActiveVehicleFilters(filters: VehicleFilters): boolean {
 export function filterVehicles(vehicles: readonly Vehicle[], filters: VehicleFilters): Vehicle[] {
     const term = normalizePlate(filters.search);
     return vehicles.filter((vehicle) => {
-        if (term && !normalizePlate(vehicle.plate).includes(term)) return false;
+        if (term && !normalizePlate(vehicleLabel(vehicle)).includes(term)) return false;
         if (filters.status === 'active' && !vehicle.isActive) return false;
         if (filters.status === 'inactive' && vehicle.isActive) return false;
         if (filters.typeId !== ALL_VEHICLE_TYPES && vehicle.vehicleTypeId !== filters.typeId) return false;

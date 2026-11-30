@@ -37,6 +37,7 @@ import { VehicleTechnicalSheetService } from '../../application/vehicle-technica
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { SetVehicleActiveDto } from './dto/set-vehicle-active.dto';
+import { VehicleCatalogsService } from '../../application/vehicle-catalogs.service';
 
 @RequireActiveOrg()
 @Controller('vehicles')
@@ -45,6 +46,7 @@ export class VehiclesController {
     private readonly vehiclesService: VehiclesService,
     private readonly vehicleDocuments: VehicleDocumentsService,
     private readonly technicalSheets: VehicleTechnicalSheetService,
+    private readonly vehicleCatalogs: VehicleCatalogsService,
     @Inject(CLIENT_DIRECTORY_PORT)
     private readonly clientDirectory: ClientDirectoryPort,
   ) {}
@@ -81,6 +83,13 @@ export class VehiclesController {
       ...this.vehicleDocuments.toResponse(v, now),
       clientName: v.clientId ? (clientNames[v.clientId] ?? null) : null,
     }));
+  }
+
+  @Get('catalogs')
+  catalogs(@Session() session: UserSession) {
+    return this.vehicleCatalogs.forOrganization(
+      session.session.activeOrganizationId!,
+    );
   }
 
   @Get(':id')

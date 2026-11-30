@@ -27,6 +27,7 @@ export interface TransportationCompany {
   deparment: string;
   city: string;
   address: string;
+  isOwnFleet: boolean;
   isActive: boolean;
   deletedAt: Date | null;
   createdAt: Date;

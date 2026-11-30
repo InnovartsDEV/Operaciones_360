@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import type { DisposalSite, Driver, FixedRoute, Vehicle } from '@repo/shared';
 import {
     AlertTriangle,
@@ -106,7 +107,7 @@ export function FixedRouteCard({
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Truck className="size-3.5" />
                 <span className="font-mono">
-                    {vehicle ? `${vehicle.plate}${vehicle.name ? ` — ${vehicle.name}` : ''}` : 'Sin vehículo'}
+                    {vehicle ? `${vehicleLabel(vehicle)}${vehicle.name ? ` — ${vehicle.name}` : ''}` : 'Sin vehículo'}
                 </span>
             </div>
 

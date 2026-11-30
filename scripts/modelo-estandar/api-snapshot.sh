@@ -27,6 +27,12 @@ WEEK=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from scheduled_service
 VEH_CASOS=$(q "select id from vehicles where plate = 'PRB101' and deleted_at is null")
 ROUTE_CASOS=$(q "select id from fixed_routes where name = 'Ruta prueba estándar'")
 CASOS_DAY=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from scheduled_services where label like '%(prueba estándar)'")
+tbl() { [ "$(q "select to_regclass('$1') is not null")" = "t" ] && echo "$1" || echo "$2"; }
+VEH_CLIENT=$(q "select id from vehicles where client_id is not null and deleted_at is null order by plate limit 1")
+DRV=$(q "select id from drivers where client_id is null and deleted_at is null order by number_document limit 1")
+CARRIER=$(q "select id from $(tbl carriers transportation_companies) where deleted_at is null order by number_document limit 1")
+ASSIGN=$(q "select id from $(tbl vehicle_assignments vehicle_assigned) where deleted_at is null order by created_at limit 1")
+CREW=$(q "select id from $(tbl crew_members driver_crew_members) order by document_number limit 1")
 
 ENDPOINTS=(
   "waste-requests"
@@ -69,7 +75,28 @@ ENDPOINTS=(
   "weighing/trips"
   "weighing/trips/$TRIP/detail"
   "weighing/trips/$TRIP/evidence"
+  "vehicles?owner=bioger"
+  "vehicles?owner=clients"
+  "vehicles/$VEH_CLIENT"
+  "drivers/$DRV"
+  "transportation-companies/$CARRIER"
+  "vehicle-assignments"
+  "vehicle-assignments/$ASSIGN"
+  "driver-crew-members/$CREW"
+  "scales"
+  "axle-configurations"
+  "waste-requests/catalogs"
 )
+
+# Vehículos con documentos: el semáforo pasa del JSON a resource_documents en D3.
+if [ "$(q "select to_regclass('resource_documents') is not null")" = "t" ]; then
+  VEH_DOCS_SQL="select id from vehicles where id in (select vehicle_id from resource_documents) order by plate"
+else
+  VEH_DOCS_SQL="select id from vehicles where documents::text not in ('{}', 'null') order by plate"
+fi
+while read -r id; do
+  [ -n "$id" ] && ENDPOINTS+=("vehicles/$id")
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc "$VEH_DOCS_SQL")
 
 # Viajes de báscula: el listado filtra por un solo día (hoy por defecto), así que se pide cada fecha con viajes.
 while read -r d; do

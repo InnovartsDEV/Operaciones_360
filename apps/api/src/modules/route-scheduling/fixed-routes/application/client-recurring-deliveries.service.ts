@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -64,9 +65,9 @@ export class ClientRecurringDeliveriesService {
           deletedAt: null,
           isActive: true,
         },
-        select: { id: true, plate: true },
+        select: { id: true, plate: true, internalCode: true },
       }),
-      this.prisma.drivers.findFirst({
+      this.prisma.driver.findFirst({
         where: {
           id: input.driverId,
           organizationId: input.organizationId,
@@ -119,7 +120,7 @@ export class ClientRecurringDeliveriesService {
     });
     return {
       id: route.id,
-      vehiclePlate: vehicle.plate,
+      vehiclePlate: vehicleLabel(vehicle),
       driverName: driver.name,
     };
   }
@@ -288,9 +289,9 @@ export class ClientRecurringDeliveriesService {
     const [vehicles, drivers, wasteTypes, units] = await Promise.all([
       this.prisma.vehicle.findMany({
         where: { id: { in: routes.map((route) => route.vehicleId) } },
-        select: { id: true, plate: true },
+        select: { id: true, plate: true, internalCode: true },
       }),
-      this.prisma.drivers.findMany({
+      this.prisma.driver.findMany({
         where: { id: { in: routes.map((route) => route.driverId) } },
         select: { id: true, name: true },
       }),
@@ -305,7 +306,7 @@ export class ClientRecurringDeliveriesService {
           })
         : Promise.resolve([] as { id: string; name: string }[]),
     ]);
-    const plates = new Map(vehicles.map((v) => [v.id, v.plate]));
+    const plates = new Map(vehicles.map((v) => [v.id, vehicleLabel(v)]));
     const driverNames = new Map(drivers.map((d) => [d.id, d.name]));
     const wasteNames = new Map(wasteTypes.map((w) => [w.id, w.name]));
     const unitNames = new Map(units.map((u) => [u.id, u.name]));

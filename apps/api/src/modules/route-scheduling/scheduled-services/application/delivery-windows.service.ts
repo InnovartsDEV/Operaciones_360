@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -58,7 +59,7 @@ export type CreatedDeliveryWindow = {
 
 const WINDOW_INCLUDE = {
   wastes: true,
-  vehicle: { select: { plate: true } },
+  vehicle: { select: { plate: true, internalCode: true } },
   driver: { select: { name: true } },
 } satisfies Prisma.ClientDeliveryWindowInclude;
 
@@ -140,7 +141,7 @@ export class DeliveryWindowsService {
     if (!driver) {
       throw new BadRequestException('Selecciona el conductor de la entrega.');
     }
-    return { plate: vehicle.plate };
+    return { plate: vehicleLabel(vehicle) };
   }
 
   async assertNoOverlap(
@@ -163,13 +164,13 @@ export class DeliveryWindowsService {
         startDate: { lte: dateOnly(window.endDate) },
         AND: [{ endDate: { gte: dateOnly(window.startDate) } }],
       },
-      include: { vehicle: { select: { plate: true } } },
+      include: { vehicle: { select: { plate: true, internalCode: true } } },
       orderBy: { startDate: 'asc' },
     });
     if (overlapping) {
       throw new ConflictException(
         deliveryWindowOverlapMessage(
-          overlapping.vehicle.plate,
+          vehicleLabel(overlapping.vehicle),
           isoDate(overlapping.startDate),
           isoDate(overlapping.endDate),
         ),
@@ -435,7 +436,7 @@ export class DeliveryWindowsService {
     const rows = await this.prisma.clientDeliveryWindow.findMany({
       where: { organizationId, externalRequestId },
       include: {
-        vehicle: { select: { plate: true } },
+        vehicle: { select: { plate: true, internalCode: true } },
         driver: { select: { name: true } },
         wastes: { include: { wasteType: { select: { name: true } } } },
         replacementProposals: {
@@ -511,7 +512,7 @@ export class DeliveryWindowsService {
         requestFolio: row.label,
         clientId: row.clientId,
         vehicleId: row.vehicleId,
-        vehiclePlate: row.vehicle.plate,
+        vehiclePlate: vehicleLabel(row.vehicle),
         driverId: row.driverId,
         driverName: row.driver.name,
         startDate: isoDate(row.startDate),

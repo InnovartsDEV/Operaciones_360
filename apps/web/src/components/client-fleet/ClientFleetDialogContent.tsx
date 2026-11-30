@@ -14,7 +14,7 @@ export function ClientFleetDialogContent({ client, canEdit }: { client: Client; 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
                 <ClientFleetPanel
                     basePath={`/api/clients/${client.id}/fleet`}
-                    catalogsPath="/api/waste-requests/catalogs"
+                    catalogsPath="/api/vehicles/catalogs"
                     canEdit={canEdit}
                     internal
                 />

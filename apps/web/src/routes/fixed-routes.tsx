@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -249,7 +250,7 @@ function FixedRoutesPage() {
                         <SelectItem value="all">Todos los vehículos</SelectItem>
                         {vehicles?.map((vehicle) => (
                             <SelectItem key={vehicle.id} value={vehicle.id}>
-                                {vehicle.plate}
+                                {vehicleLabel(vehicle)}
                                 {vehicle.name ? ` — ${vehicle.name}` : ''}
                             </SelectItem>
                         ))}
@@ -385,7 +386,7 @@ function FixedRoutesPage() {
                             {effectiveShowPlannedRoute && plannedVehicleId && (
                                 <div>
                                     <p className="text-xs text-muted-foreground">
-                                        Vehículo {vehicleById.get(plannedVehicleId)?.plate ?? plannedVehicleId} ·{' '}
+                                        Vehículo {(vehicleById.get(plannedVehicleId) ? vehicleLabel(vehicleById.get(plannedVehicleId)!) : plannedVehicleId)} ·{' '}
                                         {format(new Date(`${plannedDate}T00:00:00`), 'PPP', { locale: es })}
                                     </p>
                                     {isPlannedRoutePending && (
@@ -400,7 +401,7 @@ function FixedRoutesPage() {
                                         (plannedSummary.drawn === 0 && plannedSummary.unplotted === 0 ? (
                                             <p className="text-xs text-muted-foreground">
                                                 Sin servicios programados para{' '}
-                                                {vehicleById.get(plannedVehicleId)?.plate ?? plannedVehicleId} el{' '}
+                                                {(vehicleById.get(plannedVehicleId) ? vehicleLabel(vehicleById.get(plannedVehicleId)!) : plannedVehicleId)} el{' '}
                                                 {format(new Date(`${plannedDate}T00:00:00`), 'PPP', { locale: es })}.
                                             </p>
                                         ) : (

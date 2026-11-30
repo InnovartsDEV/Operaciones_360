@@ -73,3 +73,10 @@ select 'case', 'trips_unload_source', coalesce(unloaded_source::text, 'null') ||
 select 'case', 'client_fleet_vehicles', count(*) from vehicles where client_id is not null;
 select 'case', 'client_fleet_drivers', count(*) from drivers where client_id is not null;
 select 'case', 'vehicles_with_documents', count(*) from vehicles where documents is not null and documents::text not in ('{}', '[]', 'null');
+
+-- 7. Recursos (D3)
+select 'count', 'transportation_companies', count(*) from transportation_companies;
+select 'count', 'vehicle_assigned', count(*) from vehicle_assigned;
+select 'count', 'driver_crew_members', count(*) from driver_crew_members;
+select 'count', 'scales', count(*) from scales;
+select 'doc.vehicle', v.plate || ':' || d.key || ':' || (d.value->>'expiresAt') || ':' || (d.value->>'fileName') || ':' || (d.value->>'uploadedBy'), 1 from vehicles v, jsonb_each(v.documents) d order by 2;

@@ -16,27 +16,75 @@ const NEW: StoredVehicleDocument = {
   expiresAt: '2027-01-01',
 };
 
-function row(documents: unknown) {
+type DocumentRow = {
+  type: string;
+  storagePath: string;
+  fileName: string;
+  mimeType: string;
+  expiresAt: Date | null;
+  uploadedAt: Date | null;
+  uploadedBy: 'STAFF' | 'DRIVER';
+  uploadedByUserId: string | null;
+};
+
+function toRow(type: string, document: StoredVehicleDocument): DocumentRow {
   return {
-    id: 'veh-1',
-    organizationId: 'org-1',
-    plate: 'ABC123',
-    name: null,
-    vehicleTypeId: null,
-    isActive: true,
-    documents,
-    deletedAt: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    type,
+    storagePath: document.storagePath,
+    fileName: document.fileName,
+    mimeType: document.mimeType,
+    expiresAt: new Date(`${document.expiresAt}T00:00:00.000Z`),
+    uploadedAt: new Date(document.uploadedAt),
+    uploadedBy: document.uploadedBy,
+    uploadedByUserId: document.uploadedByUserId,
   };
 }
 
-function build(locked: unknown[]) {
+function build(
+  locked: unknown[],
+  initial: Record<string, StoredVehicleDocument>,
+) {
+  let rows = Object.entries(initial).map(([type, document]) =>
+    toRow(type, document),
+  );
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue(locked),
+    resourceDocument: {
+      findMany: jest.fn(() => Promise.resolve([...rows])),
+      upsert: jest.fn(
+        ({
+          where,
+          create,
+        }: {
+          where: { vehicleId_type: { type: string } };
+          create: DocumentRow;
+        }) => {
+          rows = [
+            ...rows.filter((row) => row.type !== where.vehicleId_type.type),
+            { ...create, type: where.vehicleId_type.type },
+          ];
+          return Promise.resolve();
+        },
+      ),
+      deleteMany: jest.fn(({ where }: { where: { type: string } }) => {
+        rows = rows.filter((row) => row.type !== where.type);
+        return Promise.resolve();
+      }),
+    },
     vehicle: {
-      update: jest.fn(({ data }: { data: { documents: unknown } }) =>
-        Promise.resolve(row(data.documents)),
+      findUniqueOrThrow: jest.fn(() =>
+        Promise.resolve({
+          id: 'veh-1',
+          organizationId: 'org-1',
+          plate: 'ABC123',
+          name: null,
+          vehicleTypeId: null,
+          isActive: true,
+          documents: [...rows],
+          deletedAt: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
       ),
     },
   };
@@ -50,15 +98,17 @@ function build(locked: unknown[]) {
 
 describe('PrismaVehicleRepository documents', () => {
   it('replaces one type under a row lock and returns the previous document', async () => {
-    const { repository, tx } = build([
-      { documents: { SOAT: OLD, TECNOMECANICA: OLD } },
-    ]);
-    const change = await repository.setDocument('veh-1', 'SOAT', NEW);
-    expect(tx.vehicle.update).toHaveBeenCalledWith({
-      where: { id: 'veh-1' },
-      data: { documents: { SOAT: NEW, TECNOMECANICA: OLD } },
-      include: expect.any(Object) as unknown,
+    const { repository, tx } = build([{ organization_id: 'org-1' }], {
+      SOAT: OLD,
+      TECNOMECANICA: OLD,
     });
+    const change = await repository.setDocument('veh-1', 'SOAT', NEW);
+    expect(tx.$queryRaw).toHaveBeenCalled();
+    expect(tx.resourceDocument.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { vehicleId_type: { vehicleId: 'veh-1', type: 'SOAT' } },
+      }),
+    );
     expect(change?.previous).toEqual(OLD);
     expect(change?.vehicle.documents).toEqual({
       SOAT: NEW,
@@ -67,23 +117,23 @@ describe('PrismaVehicleRepository documents', () => {
   });
 
   it('removes one type and returns what was removed', async () => {
-    const { repository, tx } = build([
-      { documents: { SOAT: OLD, TECNOMECANICA: OLD } },
-    ]);
+    const { repository, tx } = build([{ organization_id: 'org-1' }], {
+      SOAT: OLD,
+      TECNOMECANICA: OLD,
+    });
     const change = await repository.removeDocument('veh-1', 'SOAT');
-    expect(tx.vehicle.update).toHaveBeenCalledWith({
-      where: { id: 'veh-1' },
-      data: { documents: { TECNOMECANICA: OLD } },
-      include: expect.any(Object) as unknown,
+    expect(tx.resourceDocument.deleteMany).toHaveBeenCalledWith({
+      where: { vehicleId: 'veh-1', type: 'SOAT' },
     });
     expect(change?.previous).toEqual(OLD);
+    expect(change?.vehicle.documents).toEqual({ TECNOMECANICA: OLD });
   });
 
   it('returns null for a missing or deleted vehicle', async () => {
-    const { repository, tx } = build([]);
+    const { repository, tx } = build([], {});
     await expect(repository.setDocument('veh-1', 'SOAT', NEW)).resolves.toBe(
       null,
     );
-    expect(tx.vehicle.update).not.toHaveBeenCalled();
+    expect(tx.resourceDocument.upsert).not.toHaveBeenCalled();
   });
 });

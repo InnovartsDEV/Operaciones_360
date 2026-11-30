@@ -22,6 +22,7 @@ function makeCompany(
     deparment: 'Antioquia',
     city: 'Medellín',
     address: 'Calle 1',
+    isOwnFleet: false,
     isActive: true,
     deletedAt: null,
     createdAt: new Date(),

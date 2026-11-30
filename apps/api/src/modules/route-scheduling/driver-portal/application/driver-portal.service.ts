@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { unlink } from 'fs/promises';
 import {
   BadRequestException,
@@ -381,7 +382,7 @@ export class DriverPortalService {
       }),
       this.prisma.vehicle.findMany({
         where: { id: { in: vehicleIds } },
-        select: { id: true, plate: true },
+        select: { id: true, plate: true, internalCode: true },
       }),
       this.routeDepartures.findForRoutesOnDate(
         activeRoutes.map((r) => r.id),
@@ -413,7 +414,10 @@ export class DriverPortalService {
           name: route.name,
           weekdays: route.weekdays,
           zone: route.zoneId ? (zoneById.get(route.zoneId) ?? null) : null,
-          vehiclePlate: vehicleById.get(route.vehicleId)?.plate ?? null,
+          vehiclePlate: (() => {
+            const vehicle = vehicleById.get(route.vehicleId);
+            return vehicle ? vehicleLabel(vehicle) : null;
+          })(),
           stopCount: route.stops.length,
           runsToday: scheduledToday && !rescheduledToday,
           rescheduledToday,
@@ -453,7 +457,7 @@ export class DriverPortalService {
         : Promise.resolve(null),
       this.prisma.vehicle.findUnique({
         where: { id: route.vehicleId },
-        select: { plate: true },
+        select: { plate: true, internalCode: true },
       }),
       route.disposalSiteId
         ? this.prisma.location.findFirst({
@@ -547,7 +551,7 @@ export class DriverPortalService {
       name: route.name,
       weekdays: route.weekdays,
       zone,
-      vehiclePlate: vehicle?.plate ?? null,
+      vehiclePlate: vehicle ? vehicleLabel(vehicle) : null,
       disposalSite,
       stops,
       crew: route.crew.map((member) => ({
@@ -688,7 +692,7 @@ export class DriverPortalService {
           id: { in: vehicleIds },
           organizationId: context.driver.organizationId,
         },
-        select: { id: true, plate: true, name: true },
+        select: { id: true, plate: true, internalCode: true, name: true },
       }),
       this.vehicleDepartures.findForVehiclesOnDate(vehicleIds, today),
     ]);
@@ -700,7 +704,7 @@ export class DriverPortalService {
         const departure = departureByVehicle.get(vehicle.id);
         return {
           vehicleId: vehicle.id,
-          plate: vehicle.plate,
+          plate: vehicleLabel(vehicle),
           name: vehicle.name,
           departure: departure
             ? {
@@ -973,14 +977,17 @@ export class DriverPortalService {
     });
   }
 
-  private findDisposalVehicle(
+  private async findDisposalVehicle(
     organizationId: string,
     vehicleId: string,
   ): Promise<DriverDisposalVehicle | null> {
-    return this.prisma.vehicle.findFirst({
+    const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, organizationId },
-      select: { id: true, plate: true, name: true },
+      select: { id: true, plate: true, internalCode: true, name: true },
     });
+    return vehicle
+      ? { id: vehicle.id, plate: vehicleLabel(vehicle), name: vehicle.name }
+      : null;
   }
 
   private async candidateDisposalSites(
@@ -1571,7 +1578,7 @@ export class DriverPortalService {
   }
 
   private async resolveContext(userId: string): Promise<DriverContext> {
-    const driver = await this.prisma.drivers.findFirst({
+    const driver = await this.prisma.driver.findFirst({
       where: { userId, isActive: true, deletedAt: null },
       orderBy: { createdAt: 'asc' },
       select: {
@@ -1591,7 +1598,7 @@ export class DriverPortalService {
       driver.organizationId,
       { driverId: driver.id },
     );
-    const assignments = await this.prisma.vehicleAssigned.findMany({
+    const assignments = await this.prisma.vehicleAssignment.findMany({
       where: {
         organizationId: driver.organizationId,
         driverId: driver.id,

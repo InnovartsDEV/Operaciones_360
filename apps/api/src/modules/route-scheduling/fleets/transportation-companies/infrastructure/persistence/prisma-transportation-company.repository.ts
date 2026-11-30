@@ -17,7 +17,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
     organizationId: string,
     dto: CreateTransportationCompany,
   ): Promise<TransportationCompany> {
-    return this.prisma.transportationCompany.create({
+    return this.prisma.carrier.create({
       data: {
         organizationId,
         name: dto.name,
@@ -27,6 +27,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
         deparment: dto.deparment,
         city: dto.city,
         address: dto.address,
+        isOwnFleet: dto.isOwnFleet ?? false,
         phones: { create: dto.phones },
         emails: { create: dto.emails },
       },
@@ -35,7 +36,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
   }
 
   findAll(organizationId: string): Promise<TransportationCompany[]> {
-    return this.prisma.transportationCompany.findMany({
+    return this.prisma.carrier.findMany({
       where: { organizationId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
       include,
@@ -43,7 +44,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
   }
 
   findById(id: string): Promise<TransportationCompany | null> {
-    return this.prisma.transportationCompany.findUnique({
+    return this.prisma.carrier.findUnique({
       where: { id, deletedAt: null },
       include,
     }) as unknown as Promise<TransportationCompany | null>;
@@ -54,7 +55,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
     typeDocument: string,
     numberDocument: string,
   ): Promise<TransportationCompany | null> {
-    return this.prisma.transportationCompany.findFirst({
+    return this.prisma.carrier.findFirst({
       where: {
         organizationId,
         typeDocument: typeDocument as TransportationCompany['typeDocument'],
@@ -69,7 +70,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
     id: string,
     dto: UpdateTransportationCompany,
   ): Promise<TransportationCompany> {
-    return this.prisma.transportationCompany.update({
+    return this.prisma.carrier.update({
       where: { id },
       data: {
         name: dto.name,
@@ -79,6 +80,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
         deparment: dto.deparment,
         city: dto.city,
         address: dto.address,
+        isOwnFleet: dto.isOwnFleet,
         ...(dto.phones
           ? { phones: { deleteMany: {}, create: dto.phones } }
           : {}),
@@ -91,7 +93,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
   }
 
   setActive(id: string, isActive: boolean): Promise<TransportationCompany> {
-    return this.prisma.transportationCompany.update({
+    return this.prisma.carrier.update({
       where: { id },
       data: { isActive },
       include,
@@ -99,7 +101,7 @@ export class PrismaTransportationCompanyRepository implements TransportationComp
   }
 
   remove(id: string): Promise<TransportationCompany> {
-    return this.prisma.transportationCompany.update({
+    return this.prisma.carrier.update({
       where: { id },
       data: { deletedAt: new Date() },
       include,

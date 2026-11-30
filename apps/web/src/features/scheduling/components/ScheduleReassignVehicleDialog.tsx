@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { useMemo, useState } from 'react';
 import type { ScheduleServiceRow } from '@repo/shared';
 import { AlertTriangle } from 'lucide-react';
@@ -45,7 +46,7 @@ export function ScheduleReassignVehicleDialog({
         () =>
             (vehicles ?? [])
                 .filter((vehicle) => !vehicle.clientId || vehicle.clientId === service.clientId)
-                .sort((a, b) => a.plate.localeCompare(b.plate)),
+                .sort((a, b) => vehicleLabel(a).localeCompare(vehicleLabel(b))),
         [vehicles, service.clientId],
     );
     const driverOptions = useMemo(
@@ -103,7 +104,7 @@ export function ScheduleReassignVehicleDialog({
                 <div className="grid gap-1 rounded-lg border bg-muted/30 p-3 text-sm">
                     <span className="text-xs text-muted-foreground">Asignación actual</span>
                     <span>
-                        {service.vehiclePlate ?? currentVehicle?.plate ?? 'Sin vehículo'} ·{' '}
+                        {service.vehiclePlate ?? (currentVehicle ? vehicleLabel(currentVehicle) : null) ?? 'Sin vehículo'} ·{' '}
                         {service.driverDisplayName ?? 'Sin conductor'}
                     </span>
                 </div>
@@ -116,7 +117,7 @@ export function ScheduleReassignVehicleDialog({
                         <SelectContent>
                             {vehicleOptions.map((vehicle) => (
                                 <SelectItem key={vehicle.id} value={vehicle.id}>
-                                    {vehicle.plate}
+                                    {vehicleLabel(vehicle)}
                                     {vehicle.id === service.vehicleId ? ' · actual' : ''}
                                 </SelectItem>
                             ))}

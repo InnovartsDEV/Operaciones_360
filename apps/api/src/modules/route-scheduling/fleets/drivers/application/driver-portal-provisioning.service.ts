@@ -43,7 +43,7 @@ export class DriverPortalProvisioningService {
     driverId: string,
     organizationId: string,
   ): Promise<DriverPortalAccessResult> {
-    const driver = await this.prisma.drivers.findFirst({
+    const driver = await this.prisma.driver.findFirst({
       where: { id: driverId, organizationId, deletedAt: null },
     });
     if (!driver) throw new NotFoundException('Conductor no encontrado.');
@@ -59,7 +59,7 @@ export class DriverPortalProvisioningService {
       driver.userId ?? (await this.resolveDriverUser(driver.name, email));
 
     if (!resent) {
-      await this.prisma.drivers.update({
+      await this.prisma.driver.update({
         where: { id: driver.id },
         data: { userId },
       });
@@ -80,7 +80,7 @@ export class DriverPortalProvisioningService {
     organizationId: string,
     password: string,
   ): Promise<DriverPortalSetPasswordResult> {
-    const driver = await this.prisma.drivers.findFirst({
+    const driver = await this.prisma.driver.findFirst({
       where: { id: driverId, organizationId, deletedAt: null },
     });
     if (!driver) throw new NotFoundException('Conductor no encontrado.');
@@ -113,7 +113,7 @@ export class DriverPortalProvisioningService {
       existingUserId ?? (await this.resolveDriverUser(driver.name, email));
 
     if (created) {
-      await this.prisma.drivers.update({
+      await this.prisma.driver.update({
         where: { id: driver.id },
         data: { userId },
       });

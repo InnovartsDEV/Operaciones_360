@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { vehicleNeedsTare, type Vehicle, type VehicleDocumentStatus } from '@repo/shared';
 import { AlertCircle, FileText, IdCard, Loader2 } from 'lucide-react';
 import type { ApiError } from '@/lib/api-client';
@@ -50,7 +51,7 @@ export function VehicleDetailDialog({
             <ResponsiveDialogContent size="detail" className="max-h-[90dvh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono">{vehicle.plate}</span>
+                        <span className="font-mono">{vehicleLabel(vehicle)}</span>
                         <Badge variant={vehicle.isActive ? 'default' : 'outline'}>
                             {vehicle.isActive ? 'Activo' : 'Inactivo'}
                         </Badge>
@@ -88,7 +89,7 @@ export function VehicleDetailDialog({
                         <TabsContent value="technical-sheet">
                             <VehicleTechnicalSheetSection
                                 vehicleId={vehicle.id}
-                                vehiclePlate={vehicle.plate}
+                                vehiclePlate={vehicleLabel(vehicle)}
                                 canEdit={canManageDocuments}
                             />
                         </TabsContent>

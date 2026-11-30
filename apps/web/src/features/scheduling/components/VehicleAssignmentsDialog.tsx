@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Driver, Vehicle, VehicleAssignment } from '@repo/shared';
@@ -82,7 +83,7 @@ export function VehicleAssignmentsDialog({
                 <DialogHeader>
                     <DialogTitle>Conductores asignados</DialogTitle>
                     <DialogDescription>
-                        Conductores asignados a {vehicle.plate}
+                        Conductores asignados a {vehicleLabel(vehicle)}
                         {vehicle.name ? ` · ${vehicle.name}` : ''}.
                     </DialogDescription>
                 </DialogHeader>

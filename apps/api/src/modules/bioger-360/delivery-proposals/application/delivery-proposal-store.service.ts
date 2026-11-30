@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import {
   ConflictException,
   Injectable,
@@ -25,7 +26,7 @@ export const PROPOSAL_INCLUDE = {
   trips: {
     orderBy: { position: 'asc' },
     include: {
-      vehicle: { select: { plate: true } },
+      vehicle: { select: { plate: true, internalCode: true } },
       driver: { select: { name: true } },
       wastes: { include: { wasteType: { select: { name: true } } } },
     },
@@ -430,10 +431,10 @@ export class DeliveryProposalStore {
     const [vehicles, drivers, units, members] = await Promise.all([
       this.prisma.vehicle.findMany({
         where: { id: { in: [...vehicleIds] } },
-        select: { id: true, plate: true },
+        select: { id: true, plate: true, internalCode: true },
       }),
       driverIds.size
-        ? this.prisma.drivers.findMany({
+        ? this.prisma.driver.findMany({
             where: { id: { in: [...driverIds] } },
             select: { id: true, name: true },
           })
@@ -451,7 +452,7 @@ export class DeliveryProposalStore {
           })
         : Promise.resolve([] as { id: string; user: { name: string } }[]),
     ]);
-    const plates = new Map(vehicles.map((v) => [v.id, v.plate]));
+    const plates = new Map(vehicles.map((v) => [v.id, vehicleLabel(v)]));
     const driverNames = new Map(drivers.map((d) => [d.id, d.name]));
     const unitNames = new Map(units.map((u) => [u.id, u.name]));
     const memberNames = new Map(members.map((m) => [m.id, m.user.name]));
@@ -490,7 +491,7 @@ export class DeliveryProposalStore {
         id: trip.id,
         position: trip.position,
         vehicleId: trip.vehicleId,
-        vehiclePlate: trip.vehicle.plate,
+        vehiclePlate: vehicleLabel(trip.vehicle),
         driverId: trip.driverId,
         driverName: trip.driver?.name ?? null,
         date: isoDate(trip.serviceDate),

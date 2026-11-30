@@ -1,3 +1,4 @@
+import type { UsageUnit } from '@repo/shared';
 import type { StoredVehicleDocuments } from '../vehicle-documents';
 
 export interface VehicleAxleConfiguration {
@@ -12,7 +13,11 @@ export interface Vehicle {
   id: string;
   organizationId: string;
   clientId: string | null;
-  plate: string;
+  plate: string | null;
+  internalCode: string | null;
+  usageUnit: UsageUnit;
+  capacityKg: number | null;
+  capacityM3: number | null;
   name: string | null;
   codigoRunt: string | null;
   vehicleTypeId: string | null;

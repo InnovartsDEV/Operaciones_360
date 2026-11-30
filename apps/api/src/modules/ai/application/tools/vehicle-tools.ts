@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { normalizePlate, WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import type { AiTool, AiToolCollection } from '../../domain/models/chat.types';
@@ -137,7 +138,7 @@ export class VehicleTools implements AiToolCollection {
           args.id
             ? v.id === args.id
             : args.placa
-              ? normalizePlate(v.plate) === normalizePlate(args.placa)
+              ? normalizePlate(vehicleLabel(v)) === normalizePlate(args.placa)
               : false,
         );
         if (!vehicle) return null;

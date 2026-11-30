@@ -15,7 +15,7 @@ export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepos
     organizationId: string,
     dto: CreateVehicleAssignment,
   ): Promise<VehicleAssignment> {
-    return this.prisma.vehicleAssigned.create({
+    return this.prisma.vehicleAssignment.create({
       data: {
         organizationId,
         driverId: dto.driverId,
@@ -25,14 +25,14 @@ export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepos
   }
 
   findAll(organizationId: string): Promise<VehicleAssignment[]> {
-    return this.prisma.vehicleAssigned.findMany({
+    return this.prisma.vehicleAssignment.findMany({
       where: { organizationId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
     });
   }
 
   findById(id: string): Promise<VehicleAssignment | null> {
-    return this.prisma.vehicleAssigned.findUnique({
+    return this.prisma.vehicleAssignment.findUnique({
       where: { id, deletedAt: null },
     });
   }
@@ -41,7 +41,7 @@ export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepos
     driverId: string,
     vehicleId: string,
   ): Promise<VehicleAssignment | null> {
-    return this.prisma.vehicleAssigned.findFirst({
+    return this.prisma.vehicleAssignment.findFirst({
       where: { driverId, vehicleId, deletedAt: null },
     });
   }
@@ -50,13 +50,13 @@ export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepos
     organizationId: string,
     vehicleId: string,
   ): Promise<VehicleAssignment[]> {
-    return this.prisma.vehicleAssigned.findMany({
+    return this.prisma.vehicleAssignment.findMany({
       where: { organizationId, vehicleId, isActive: true, deletedAt: null },
     });
   }
 
   update(id: string, dto: UpdateVehicleAssignment): Promise<VehicleAssignment> {
-    return this.prisma.vehicleAssigned.update({
+    return this.prisma.vehicleAssignment.update({
       where: { id },
       data: {
         driverId: dto.driverId,
@@ -66,14 +66,14 @@ export class PrismaVehicleAssignmentRepository implements VehicleAssignmentRepos
   }
 
   setActive(id: string, isActive: boolean): Promise<VehicleAssignment> {
-    return this.prisma.vehicleAssigned.update({
+    return this.prisma.vehicleAssignment.update({
       where: { id },
       data: { isActive },
     });
   }
 
   remove(id: string): Promise<VehicleAssignment> {
-    return this.prisma.vehicleAssigned.update({
+    return this.prisma.vehicleAssignment.update({
       where: { id },
       data: { deletedAt: new Date() },
     });

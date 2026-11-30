@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { newUuid } from "@/lib/uuid";
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -151,7 +152,7 @@ export function VehicleScheduleRow({
                     <Select value={row.vehicleId || undefined} onValueChange={handleVehicleChange} disabled={!row.pickupDate}>
                         <SelectTrigger id={`${prefix}-vehicle`} className="w-full">
                             <SelectValue placeholder={row.pickupDate ? 'Selecciona un vehículo' : 'Elige primero la fecha'}>
-                                {vehicles.find((vehicle) => vehicle.id === row.vehicleId)?.plate}
+                                {(() => { const found = vehicles.find((vehicle) => vehicle.id === row.vehicleId); return found ? vehicleLabel(found) : null; })()}
                             </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
@@ -162,7 +163,7 @@ export function VehicleScheduleRow({
                                     <SelectItem key={vehicle.id} value={vehicle.id}>
                                         <span className="flex w-full items-center justify-between gap-3">
                                             <span className="truncate">
-                                                {vehicle.plate}
+                                                {vehicleLabel(vehicle)}
                                                 {vehicle.name ? ` — ${vehicle.name}` : ''}
                                             </span>
                                             {summary && hint && (

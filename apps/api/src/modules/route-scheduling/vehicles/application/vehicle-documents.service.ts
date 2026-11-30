@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { unlink } from 'fs/promises';
 import {
   BadRequestException,
@@ -73,7 +74,7 @@ export class VehicleDocumentsService {
   toDriverVehicle(vehicle: Vehicle, now: Date = new Date()): DriverVehicle {
     return {
       id: vehicle.id,
-      plate: vehicle.plate,
+      plate: vehicleLabel(vehicle),
       name: vehicle.name,
       documents: this.toViews(vehicle, now),
     };

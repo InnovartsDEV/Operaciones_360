@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import {
@@ -110,7 +111,7 @@ export class DeliveryWindowExpiryScheduler {
           type: EXPIRED_NOTIFICATION_TYPE,
           title: EXPIRED_NOTIFICATION_TITLE,
           body: deliveryWindowExpiredNotice(
-            window.vehicle.plate,
+            vehicleLabel(window.vehicle),
             shortfallKg,
             request.folio,
           ),

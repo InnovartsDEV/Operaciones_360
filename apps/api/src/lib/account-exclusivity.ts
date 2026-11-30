@@ -12,7 +12,7 @@ export async function isExclusiveAccount(
         where: { userId, organizationId: { not: organizationId } },
       }),
       prisma.clientPortalAccount.count({ where: { userId } }),
-      prisma.drivers.count({
+      prisma.driver.count({
         where: {
           userId,
           deletedAt: null,

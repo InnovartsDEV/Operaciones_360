@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@repo/shared';
 import {
   BadRequestException,
   ConflictException,
@@ -104,22 +105,27 @@ export class ClientDeliveriesService {
     vehicleId: string,
     driverId: string | null,
   ) {
-    const vehicle = await this.prisma.vehicle.findFirst({
+    const found = await this.prisma.vehicle.findFirst({
       where: {
         id: vehicleId,
         organizationId,
         clientId,
         deletedAt: null,
       },
-      select: { id: true, plate: true, isActive: true },
+      select: { id: true, plate: true, internalCode: true, isActive: true },
     });
-    if (!vehicle || !vehicle.isActive) {
+    if (!found || !found.isActive) {
       throw new BadRequestException(
         'El vehículo no pertenece a la flota activa del cliente.',
       );
     }
+    const vehicle = {
+      id: found.id,
+      plate: vehicleLabel(found),
+      isActive: found.isActive,
+    };
     if (!driverId) return { vehicle, driver: null };
-    const driver = await this.prisma.drivers.findFirst({
+    const driver = await this.prisma.driver.findFirst({
       where: { id: driverId, organizationId, clientId, deletedAt: null },
       select: { id: true, name: true, isActive: true },
     });
@@ -240,7 +246,7 @@ export class ClientDeliveriesService {
     if (!row) return null;
     const vehicle = await this.prisma.vehicle.findUnique({
       where: { id: row.vehicleId },
-      select: { plate: true },
+      select: { plate: true, internalCode: true },
     });
     return {
       id: row.id,
@@ -248,7 +254,7 @@ export class ClientDeliveriesService {
       changeable:
         !LOCKED_STATUSES.includes(row.status) && row.status !== 'CANCELADO',
       vehicleId: row.vehicleId,
-      vehiclePlate: vehicle?.plate ?? null,
+      vehiclePlate: vehicle ? vehicleLabel(vehicle) : null,
       driverId: row.driverId,
       driverName: row.driverName,
       serviceDate: row.serviceDate.toISOString().slice(0, 10),
