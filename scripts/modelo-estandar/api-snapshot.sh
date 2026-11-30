@@ -31,15 +31,15 @@ WRT=$(tbl orders waste_requests)
 WR=$(q "select id from $WRT where status = 'PROGRAMADA' and deleted_at is null order by folio limit 1")
 WR_EXEC=$(q "select id from $WRT where status in ('EN_EJECUCION','CERRADA') and deleted_at is null order by folio limit 1")
 TRIP=$(q "select id from disposal_trips order by ticket_number limit 1")
-SVC=$(q "select id from scheduled_services where status = 'EJECUTADO' order by service_number limit 1")
+SVC=$(q "select id from $(tbl trip_stops scheduled_services) where status = 'EJECUTADO' order by service_number limit 1")
 ROUTE=$(q "select id from $(tbl route_templates fixed_routes) limit 1")
 CLIENT=$(q "select c.id from clients c join $WRT w on w.client_id = c.id where w.deleted_at is null and c.deleted_at is null order by c.code limit 1")
 VEH=$(q "select id from vehicles where client_id is null and deleted_at is null order by plate limit 1")
-WEEK=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from scheduled_services")
+WEEK=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from $(tbl trip_stops scheduled_services)")
 # Casos creados por scripts/modelo-estandar/casos (día fijo en que se crearon, no "hoy").
 VEH_CASOS=$(q "select id from vehicles where plate = 'PRB101' and deleted_at is null")
 ROUTE_CASOS=$(q "select id from $(tbl route_templates fixed_routes) where name = 'Ruta prueba estándar'")
-CASOS_DAY=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from scheduled_services where label like '%(prueba estándar)'")
+CASOS_DAY=$(q "select to_char(min(service_date), 'YYYY-MM-DD') from $(tbl trip_stops scheduled_services) where label like '%(prueba estándar)'")
 VEH_CLIENT=$(q "select id from vehicles where client_id is not null and deleted_at is null order by plate limit 1")
 DRV=$(q "select id from drivers where client_id is null and deleted_at is null order by number_document limit 1")
 CARRIER=$(q "select id from $(tbl carriers transportation_companies) where deleted_at is null order by number_document limit 1")
@@ -172,9 +172,14 @@ while read -r id; do
   [ -n "$id" ] && ENDPOINTS+=("route-schedule/services/$id/detail" "weighing/services/$id/weighing-info")
 done < <(ids "select id from $SVT order by id")
 while read -r id; do [ -n "$id" ] && ENDPOINTS+=("weighing/trips/$id/evidence"); done < <(ids "select id from $DTT order by id")
+if [ "$(tbl stop_evidences x)" = "stop_evidences" ]; then
+  PHOTOS_SQL="select distinct e.trip_id || ' ' || r.trip_stop_id || ' ' || ph.id from stop_evidences ph join trip_stop_results r on r.id = ph.trip_stop_result_id join disposal_trip_entries e on e.scheduled_service_id = r.trip_stop_id order by 1"
+else
+  PHOTOS_SQL="select distinct e.trip_id || ' ' || r.scheduled_service_id || ' ' || ph.id from scheduled_service_result_photos ph join scheduled_service_results r on r.id = ph.scheduled_service_result_id join disposal_trip_entries e on e.scheduled_service_id = r.scheduled_service_id order by 1"
+fi
 while read -r t s p; do
   [ -n "$t" ] && ENDPOINTS+=("weighing/trips/$t/evidence/$s/photos/$p")
-done < <(ids "select distinct e.trip_id || ' ' || r.scheduled_service_id || ' ' || ph.id from scheduled_service_result_photos ph join scheduled_service_results r on r.id = ph.scheduled_service_result_id join disposal_trip_entries e on e.scheduled_service_id = r.scheduled_service_id order by 1" 2>/dev/null | tr '|' ' ')
+done < <(ids "$PHOTOS_SQL" 2>/dev/null | tr '|' ' ')
 while read -r id; do [ -n "$id" ] && ENDPOINTS+=("delivery-proposals/$id"); done < <(ids "select id from $PRT order by id")
 
 for ep in "${ENDPOINTS[@]}"; do

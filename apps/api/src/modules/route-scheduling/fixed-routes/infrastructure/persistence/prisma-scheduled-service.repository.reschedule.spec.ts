@@ -86,13 +86,13 @@ function makeDb() {
       );
       return row ? [{ service_date: row.serviceDate, status: row.status }] : [];
     }),
-    scheduledServiceResult: {
+    tripStopResult: {
       count: jest.fn(
         ({ where }: { where: { scheduledServiceId: string } }) =>
           state.results.filter((id) => id === where.scheduledServiceId).length,
       ),
     },
-    scheduledService: {
+    tripStop: {
       findFirst: jest.fn(
         ({
           where,
@@ -444,12 +444,12 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
 
     expect(db.state.calls.slice(0, 2)).toEqual(['stop-lock', 'lock']);
     expect(db.client.$queryRaw).toHaveBeenCalledTimes(1);
-    expect(db.client.scheduledService.findFirst).toHaveBeenCalledTimes(1);
+    expect(db.client.tripStop.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a stale origin date without touching exclusions', async () => {
     const { db, serviceId } = await materializedMonday();
-    db.client.scheduledService.findFirst.mockClear();
+    db.client.tripStop.findFirst.mockClear();
     db.state.calls.length = 0;
 
     await expect(
@@ -457,8 +457,8 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
     ).rejects.toBeInstanceOf(ScheduledServiceStaleError);
 
     expect(db.state.calls).toEqual(['stop-lock', 'lock']);
-    expect(db.client.scheduledService.findFirst).not.toHaveBeenCalled();
-    expect(db.client.scheduledService.updateMany).not.toHaveBeenCalled();
+    expect(db.client.tripStop.findFirst).not.toHaveBeenCalled();
+    expect(db.client.tripStop.updateMany).not.toHaveBeenCalled();
     expect(db.servicesOn()[0]).toMatchObject({ date: MONDAY });
     expect(db.exclusionsOn()).toEqual([]);
   });
@@ -473,7 +473,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
     );
 
     expect(db.state.calls).toEqual(['stop-lock', 'lock']);
-    expect(db.client.scheduledService.updateMany).not.toHaveBeenCalled();
+    expect(db.client.tripStop.updateMany).not.toHaveBeenCalled();
     expect(db.servicesOn()[0]).toMatchObject({ date: MONDAY });
     expect(db.exclusionsOn()).toEqual([]);
   });
@@ -483,7 +483,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
 
     await db.move(serviceId, TUESDAY);
 
-    const [call] = db.client.scheduledService.updateMany.mock.calls;
+    const [call] = db.client.tripStop.updateMany.mock.calls;
     expect(call[0].where.serviceDate).toEqual(day(MONDAY));
   });
 
@@ -613,7 +613,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
   it('maps a concurrent unique violation to a reschedule conflict and rolls back', async () => {
     const { db, serviceId } = await materializedMonday();
     db.seedService(THURSDAY, 'other');
-    db.client.scheduledService.findFirst.mockReturnValueOnce(null);
+    db.client.tripStop.findFirst.mockReturnValueOnce(null);
 
     await expect(db.move(serviceId, THURSDAY)).rejects.toBeInstanceOf(
       FixedRouteRescheduleConflictError,
@@ -644,7 +644,7 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
     await db.materialize(MONDAY);
 
     expect(db.state.calls).toEqual(['stop-lock']);
-    expect(db.client.scheduledService.create).not.toHaveBeenCalled();
+    expect(db.client.tripStop.create).not.toHaveBeenCalled();
     expect(db.servicesOn()).toEqual([]);
   });
 
@@ -711,13 +711,13 @@ describe('PrismaScheduledServiceRepository fixed route reschedule', () => {
     const { db, serviceId, serviceNumber } = await materializedMonday();
     await db.move(serviceId, TUESDAY);
     db.state.weekdays.push('Mar');
-    db.client.scheduledService.create.mockClear();
-    db.client.scheduledService.updateMany.mockClear();
+    db.client.tripStop.create.mockClear();
+    db.client.tripStop.updateMany.mockClear();
 
     await db.materialize(TUESDAY);
 
-    expect(db.client.scheduledService.create).not.toHaveBeenCalled();
-    expect(db.client.scheduledService.updateMany).not.toHaveBeenCalled();
+    expect(db.client.tripStop.create).not.toHaveBeenCalled();
+    expect(db.client.tripStop.updateMany).not.toHaveBeenCalled();
     expect(db.servicesOn()).toEqual([
       { id: serviceId, date: TUESDAY, serviceNumber },
     ]);

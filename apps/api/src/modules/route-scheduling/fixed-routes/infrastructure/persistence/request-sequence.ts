@@ -5,7 +5,7 @@ export async function nextRequestSequence(
   externalRequestId: string | null | undefined,
 ): Promise<number | null> {
   if (!externalRequestId) return null;
-  const { _max } = await tx.scheduledService.aggregate({
+  const { _max } = await tx.tripStop.aggregate({
     where: { externalRequestId },
     _max: { requestSequence: true },
   });

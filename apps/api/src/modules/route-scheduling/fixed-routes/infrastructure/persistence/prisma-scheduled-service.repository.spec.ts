@@ -8,7 +8,7 @@ function containing<T extends object>(value: T): T {
 const COMPLETED = ['PENDIENTE_INGRESO', 'EJECUTADO'];
 
 function makePrisma(lockedCount = 0) {
-  const scheduledService = {
+  const tripStop = {
     count: jest.fn().mockResolvedValue(lockedCount),
     deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     findMany: jest.fn().mockResolvedValue([]),
@@ -23,7 +23,7 @@ function makePrisma(lockedCount = 0) {
     create: jest.fn(),
     aggregate: jest.fn().mockResolvedValue({ _max: { requestSequence: null } }),
   };
-  const scheduledServiceCrewMember = {
+  const tripCrewMember = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     createMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
@@ -32,8 +32,8 @@ function makePrisma(lockedCount = 0) {
     createMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
   const tx = {
-    scheduledService,
-    scheduledServiceCrewMember,
+    tripStop,
+    tripCrewMember,
     scheduledServiceWasteType,
   };
   const prisma = {
@@ -44,7 +44,7 @@ function makePrisma(lockedCount = 0) {
     prisma as never,
     { next: jest.fn().mockResolvedValue('SRV-1') } as never,
   );
-  return { repository, scheduledService, scheduledServiceCrewMember };
+  return { repository, tripStop, tripCrewMember };
 }
 
 const adHocInput = {
@@ -67,35 +67,35 @@ const adHocInput = {
 describe('PrismaScheduledServiceRepository', () => {
   describe('deleteByExternalRequestId', () => {
     it('deletes the services of the request when none was collected', async () => {
-      const { repository, scheduledService } = makePrisma(0);
+      const { repository, tripStop } = makePrisma(0);
 
       await repository.deleteByExternalRequestId('wr-1');
 
-      expect(scheduledService.count).toHaveBeenCalledWith({
+      expect(tripStop.count).toHaveBeenCalledWith({
         where: { externalRequestId: 'wr-1', status: { in: COMPLETED } },
       });
-      expect(scheduledService.deleteMany).toHaveBeenCalledWith({
+      expect(tripStop.deleteMany).toHaveBeenCalledWith({
         where: { externalRequestId: 'wr-1' },
       });
     });
 
     it('throws ScheduledServiceLockedError when a service was already collected', async () => {
-      const { repository, scheduledService } = makePrisma(1);
+      const { repository, tripStop } = makePrisma(1);
 
       await expect(
         repository.deleteByExternalRequestId('wr-1'),
       ).rejects.toBeInstanceOf(ScheduledServiceLockedError);
-      expect(scheduledService.deleteMany).not.toHaveBeenCalled();
+      expect(tripStop.deleteMany).not.toHaveBeenCalled();
     });
   });
 
   describe('createAdHoc', () => {
     it('creates a new service with the next request sequence even when the request already has services', async () => {
-      const { repository, scheduledService } = makePrisma();
-      scheduledService.aggregate.mockResolvedValue({
+      const { repository, tripStop } = makePrisma();
+      tripStop.aggregate.mockResolvedValue({
         _max: { requestSequence: 2 },
       });
-      scheduledService.create.mockResolvedValue({
+      tripStop.create.mockResolvedValue({
         id: 'ss-3',
         result: null,
         crew: [],
@@ -104,13 +104,13 @@ describe('PrismaScheduledServiceRepository', () => {
 
       await repository.createAdHoc(adHocInput);
 
-      expect(scheduledService.findUnique).not.toHaveBeenCalled();
-      expect(scheduledService.updateMany).not.toHaveBeenCalled();
-      expect(scheduledService.aggregate).toHaveBeenCalledWith({
+      expect(tripStop.findUnique).not.toHaveBeenCalled();
+      expect(tripStop.updateMany).not.toHaveBeenCalled();
+      expect(tripStop.aggregate).toHaveBeenCalledWith({
         where: { externalRequestId: 'wr-1' },
         _max: { requestSequence: true },
       });
-      expect(scheduledService.create).toHaveBeenCalledWith(
+      expect(tripStop.create).toHaveBeenCalledWith(
         containing({
           data: containing({
             externalRequestId: 'wr-1',
@@ -123,8 +123,8 @@ describe('PrismaScheduledServiceRepository', () => {
     });
 
     it('starts the request sequence at 1', async () => {
-      const { repository, scheduledService } = makePrisma();
-      scheduledService.create.mockResolvedValue({
+      const { repository, tripStop } = makePrisma();
+      tripStop.create.mockResolvedValue({
         id: 'ss-1',
         result: null,
         crew: [],
@@ -133,7 +133,7 @@ describe('PrismaScheduledServiceRepository', () => {
 
       await repository.createAdHoc(adHocInput);
 
-      expect(scheduledService.create).toHaveBeenCalledWith(
+      expect(tripStop.create).toHaveBeenCalledWith(
         containing({ data: containing({ requestSequence: 1 }) }),
       );
     });
@@ -143,12 +143,12 @@ describe('PrismaScheduledServiceRepository', () => {
     const assignment = { vehicleId: 'v-2', driverId: 'd-2', driverName: 'Ana' };
 
     it('updates only the given service with the new vehicle and driver', async () => {
-      const { repository, scheduledService } = makePrisma();
-      scheduledService.updateMany.mockResolvedValueOnce({ count: 1 });
+      const { repository, tripStop } = makePrisma();
+      tripStop.updateMany.mockResolvedValueOnce({ count: 1 });
 
       await repository.reassignService('org-1', 's-1', assignment);
 
-      expect(scheduledService.updateMany).toHaveBeenCalledWith({
+      expect(tripStop.updateMany).toHaveBeenCalledWith({
         where: {
           id: 's-1',
           organizationId: 'org-1',
@@ -159,12 +159,12 @@ describe('PrismaScheduledServiceRepository', () => {
     });
 
     it('returns null when the service was already collected or cancelled', async () => {
-      const { repository, scheduledService } = makePrisma();
+      const { repository, tripStop } = makePrisma();
 
       await expect(
         repository.reassignService('org-1', 's-1', assignment),
       ).resolves.toBeNull();
-      expect(scheduledService.findUniqueOrThrow).not.toHaveBeenCalled();
+      expect(tripStop.findUniqueOrThrow).not.toHaveBeenCalled();
     });
   });
 });

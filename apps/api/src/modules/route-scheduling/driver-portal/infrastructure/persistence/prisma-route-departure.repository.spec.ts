@@ -31,7 +31,7 @@ function build() {
         Promise.resolve({ id: 'dep-1', createdAt: new Date(), ...data }),
       ),
     },
-    scheduledService: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    tripStop: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
   };
   const prisma = {
     $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
@@ -59,7 +59,7 @@ describe('PrismaRouteDepartureRepository.startRoute', () => {
     expect(tx.routeDeparture.create).toHaveBeenCalledWith({
       data: expectedData,
     });
-    expect(tx.scheduledService.updateMany).toHaveBeenCalledWith({
+    expect(tx.tripStop.updateMany).toHaveBeenCalledWith({
       where: {
         id: { in: ['s-1', 's-2'] },
         organizationId: 'org-1',
@@ -81,7 +81,7 @@ describe('PrismaRouteDepartureRepository.startRoute', () => {
   it('skips the service update when there is nothing to confirm', async () => {
     const { repository, tx } = build();
     await repository.startRoute({ ...input, serviceIdsToConfirm: [] });
-    expect(tx.scheduledService.updateMany).not.toHaveBeenCalled();
+    expect(tx.tripStop.updateMany).not.toHaveBeenCalled();
   });
 
   it('maps the unique constraint violation to RouteDepartureAlreadyExistsError', async () => {
@@ -92,12 +92,12 @@ describe('PrismaRouteDepartureRepository.startRoute', () => {
     await expect(repository.startRoute(input)).rejects.toBeInstanceOf(
       RouteDepartureAlreadyExistsError,
     );
-    expect(tx.scheduledService.updateMany).not.toHaveBeenCalled();
+    expect(tx.tripStop.updateMany).not.toHaveBeenCalled();
   });
 
   it('rethrows other errors', async () => {
     const { repository, tx } = build();
-    tx.scheduledService.updateMany.mockRejectedValueOnce(new Error('db down'));
+    tx.tripStop.updateMany.mockRejectedValueOnce(new Error('db down'));
     await expect(repository.startRoute(input)).rejects.toThrow('db down');
   });
 });

@@ -117,7 +117,7 @@ export class PrismaRouteDepartureRepository implements RouteDepartureRepositoryP
           });
         }
         if (input.serviceIdsToConfirm.length > 0) {
-          await tx.scheduledService.updateMany({
+          await tx.tripStop.updateMany({
             where: {
               id: { in: input.serviceIdsToConfirm },
               organizationId: input.organizationId,

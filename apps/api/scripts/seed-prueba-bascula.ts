@@ -56,7 +56,7 @@ async function cleanPreviousRuns(organizationId: string) {
       entries: { none: {} },
     },
   });
-  const services = await prisma.scheduledService.updateMany({
+  const services = await prisma.tripStop.updateMany({
     where: {
       organizationId,
       status: { notIn: ['EJECUTADO', 'CANCELADO'] },
@@ -338,7 +338,7 @@ async function main() {
     });
 
     const now = new Date();
-    const service = await prisma.scheduledService.create({
+    const service = await prisma.tripStop.create({
       data: {
         organizationId,
         sourceType: 'AD_HOC',
@@ -362,7 +362,7 @@ async function main() {
         },
       },
     });
-    const result = await prisma.scheduledServiceResult.create({
+    const result = await prisma.tripStopResult.create({
       data: {
         organizationId,
         scheduledServiceId: service.id,

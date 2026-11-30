@@ -34,13 +34,13 @@ function makeTx(existing: DischargeRow[], counterStart = 0) {
   };
   const tx = {
     member: { findUnique: jest.fn().mockResolvedValue({ id: 'm-1' }) },
-    scheduledServiceResult: {
+    tripStopResult: {
       upsert: jest.fn().mockResolvedValue(result),
       findUniqueOrThrow: jest.fn(() =>
         Promise.resolve({ ...result, discharges: rows, photos: photoRows }),
       ),
     },
-    scheduledServiceResultPhoto: {
+    stopEvidence: {
       deleteMany: jest.fn(() => {
         photoRows = [];
         return Promise.resolve({ count: 0 });
@@ -145,8 +145,8 @@ describe('upsertResultInTx', () => {
   it('keeps existing photos when none are provided', async () => {
     const tx = makeTx([]);
     await upsertResultInTx(tx as never, { ...baseInput, discharges: [] });
-    expect(tx.scheduledServiceResultPhoto.deleteMany).not.toHaveBeenCalled();
-    expect(tx.scheduledServiceResultPhoto.createMany).not.toHaveBeenCalled();
+    expect(tx.stopEvidence.deleteMany).not.toHaveBeenCalled();
+    expect(tx.stopEvidence.createMany).not.toHaveBeenCalled();
   });
 
   it('keeps the driver measurement unit when a staff save omits it', async () => {

@@ -14,7 +14,7 @@ function makeAdapter(externalRequestId: string | null) {
     );
   const syncAfterServiceChange = jest.fn().mockResolvedValue(undefined);
   const adapter = new WasteRequestScheduleSyncAdapter(
-    { scheduledService: { findMany } } as never,
+    { tripStop: { findMany } } as never,
     { get: () => ({ syncAfterServiceChange }) } as never,
   );
   return { adapter, syncAfterServiceChange };

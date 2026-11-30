@@ -191,7 +191,7 @@ function countPendingServices(
   vehicleId: string,
   serviceDate: Date,
 ): Promise<number> {
-  return tx.scheduledService.count({
+  return tx.tripStop.count({
     where: {
       organizationId,
       vehicleId,
@@ -488,7 +488,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   }
 
   async findVehiclesAwaitingTrip(): Promise<AwaitingTripVehicle[]> {
-    const groups = await this.prisma.scheduledService.groupBy({
+    const groups = await this.prisma.tripStop.groupBy({
       by: ['organizationId', 'vehicleId', 'serviceDate'],
       where: { status: 'PENDIENTE_INGRESO' },
     });
@@ -749,7 +749,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           throw new DisposalTripConflictError(TRIP_ALREADY_ENTERED_MESSAGE);
         }
 
-        const services = await tx.scheduledService.updateMany({
+        const services = await tx.tripStop.updateMany({
           where: {
             id: { in: input.serviceIds },
             organizationId: input.organizationId,

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
-  ScheduledServiceResult as PrismaScheduledServiceResult,
+  TripStopResult as PrismaScheduledServiceResult,
   ScheduledServiceDischarge as PrismaScheduledServiceDischarge,
-  ScheduledServiceResultPhoto as PrismaScheduledServiceResultPhoto,
+  StopEvidence as PrismaScheduledServiceResultPhoto,
 } from '@prisma/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { nextSequence } from '../../../../../common/sequence/next-sequence';
@@ -21,7 +21,7 @@ type PrismaResultWithDischarges = PrismaScheduledServiceResult & {
 const RESULT_INCLUDE = {
   discharges: true,
   photos: { orderBy: { position: 'asc' } },
-} satisfies Prisma.ScheduledServiceResultInclude;
+} satisfies Prisma.TripStopResultInclude;
 
 function toResult(row: PrismaResultWithDischarges): ScheduledServiceResult {
   return {
@@ -67,7 +67,7 @@ export async function upsertResultInTx(
       : { manifestNumber: input.manifestNumber }),
   };
 
-  const result = await tx.scheduledServiceResult.upsert({
+  const result = await tx.tripStopResult.upsert({
     where: { scheduledServiceId: input.scheduledServiceId },
     create: {
       organizationId: input.organizationId,
@@ -136,11 +136,11 @@ export async function upsertResultInTx(
   }
 
   if (input.photos !== undefined) {
-    await tx.scheduledServiceResultPhoto.deleteMany({
+    await tx.stopEvidence.deleteMany({
       where: { scheduledServiceResultId: result.id },
     });
     if (input.photos.length > 0) {
-      await tx.scheduledServiceResultPhoto.createMany({
+      await tx.stopEvidence.createMany({
         data: input.photos.map((photo, position) => ({
           scheduledServiceResultId: result.id,
           storagePath: photo.storagePath,
@@ -151,7 +151,7 @@ export async function upsertResultInTx(
     }
   }
 
-  const withRelations = await tx.scheduledServiceResult.findUniqueOrThrow({
+  const withRelations = await tx.tripStopResult.findUniqueOrThrow({
     where: { id: result.id },
     include: RESULT_INCLUDE,
   });
@@ -165,7 +165,7 @@ export class PrismaScheduledServiceResultRepository implements ScheduledServiceR
   async findByScheduledServiceId(
     scheduledServiceId: string,
   ): Promise<ScheduledServiceResult | null> {
-    const row = await this.prisma.scheduledServiceResult.findUnique({
+    const row = await this.prisma.tripStopResult.findUnique({
       where: { scheduledServiceId },
       include: RESULT_INCLUDE,
     });

@@ -7,7 +7,7 @@ export async function loadWasteRequestServices(
 ): Promise<Map<string, WasteRequestService[]>> {
   const byRequest = new Map<string, WasteRequestService[]>();
   if (requestIds.length === 0) return byRequest;
-  const rows = await client.scheduledService.findMany({
+  const rows = await client.tripStop.findMany({
     where: { externalRequestId: { in: [...new Set(requestIds)] } },
     orderBy: [{ requestSequence: 'asc' }, { createdAt: 'asc' }],
     select: {

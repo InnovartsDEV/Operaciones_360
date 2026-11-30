@@ -65,7 +65,7 @@ export class WasteRequestProgressService {
     ticketNumber: number | null;
   }): Promise<void> {
     if (input.serviceIds.length === 0) return;
-    const services = await this.prisma.scheduledService.findMany({
+    const services = await this.prisma.tripStop.findMany({
       where: { id: { in: input.serviceIds }, externalRequestId: { not: null } },
       select: { externalRequestId: true },
     });
@@ -338,13 +338,13 @@ export class WasteRequestProgressService {
             },
           },
         }),
-        this.prisma.scheduledService.count({
+        this.prisma.tripStop.count({
           where: {
             externalRequestId: wasteRequestId,
             status: { not: 'CANCELADO' },
           },
         }),
-        this.prisma.scheduledService.count({
+        this.prisma.tripStop.count({
           where: {
             externalRequestId: wasteRequestId,
             status: { not: 'CANCELADO' },

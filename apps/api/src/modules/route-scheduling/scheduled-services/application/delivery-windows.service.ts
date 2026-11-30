@@ -547,7 +547,7 @@ export class DeliveryWindowsService {
   }
 
   async countEntries(windowId: string): Promise<number> {
-    return this.prisma.scheduledService.count({
+    return this.prisma.tripStop.count({
       where: { deliveryWindowId: windowId, status: { not: 'CANCELADO' } },
     });
   }
@@ -564,7 +564,7 @@ export class DeliveryWindowsService {
       try {
         const serviceId = await this.prisma.$transaction(async (tx) => {
           await this.lockVehicles(tx, [window.vehicleId]);
-          const pending = await tx.scheduledService.count({
+          const pending = await tx.tripStop.count({
             where: {
               organizationId: window.organizationId,
               vehicleId: window.vehicleId,
@@ -583,7 +583,7 @@ export class DeliveryWindowsService {
             tx,
             window.externalRequestId,
           );
-          const service = await tx.scheduledService.create({
+          const service = await tx.tripStop.create({
             data: {
               organizationId: window.organizationId,
               sourceType: 'AD_HOC',

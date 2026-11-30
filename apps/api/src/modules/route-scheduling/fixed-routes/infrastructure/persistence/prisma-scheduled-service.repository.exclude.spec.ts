@@ -13,7 +13,7 @@ const input = {
 };
 
 function makePrisma() {
-  const scheduledService = {
+  const tripStop = {
     findUnique: jest.fn().mockResolvedValue(null),
     deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
@@ -23,7 +23,7 @@ function makePrisma() {
     update: jest.fn().mockResolvedValue({ id: 'converted' }),
   };
   const $executeRaw = jest.fn().mockResolvedValue(0);
-  const tx = { $executeRaw, scheduledService, routeException };
+  const tx = { $executeRaw, tripStop, routeException };
   const prisma = {
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
@@ -31,13 +31,12 @@ function makePrisma() {
     prisma as never,
     {} as never,
   );
-  return { repository, scheduledService, routeException, $executeRaw };
+  return { repository, tripStop, routeException, $executeRaw };
 }
 
 describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
   it('takes the stop lock before reading the service or the exclusion', async () => {
-    const { repository, scheduledService, routeException, $executeRaw } =
-      makePrisma();
+    const { repository, tripStop, routeException, $executeRaw } = makePrisma();
 
     await repository.excludeStopOnDate(input);
 
@@ -47,7 +46,7 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
       'fixed-route-stop:stop-1',
     );
     expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      scheduledService.findUnique.mock.invocationCallOrder[0],
+      tripStop.findUnique.mock.invocationCallOrder[0],
     );
     expect($executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
       routeException.findUnique.mock.invocationCallOrder[0],
@@ -55,8 +54,8 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
   });
 
   it('creates the exclusion and deletes the service', async () => {
-    const { repository, scheduledService, routeException } = makePrisma();
-    scheduledService.findUnique.mockResolvedValue({
+    const { repository, tripStop, routeException } = makePrisma();
+    tripStop.findUnique.mockResolvedValue({
       id: 'ss-1',
       status: 'PROGRAMADO',
       result: null,
@@ -73,15 +72,15 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
         reason: 'Cliente cerrado',
       },
     });
-    expect(scheduledService.deleteMany).toHaveBeenCalledWith({
+    expect(tripStop.deleteMany).toHaveBeenCalledWith({
       where: { fixedRouteStopId: 'stop-1', serviceDate: DATE },
     });
   });
 
   it('deletes a moved service on a manually excluded day and returns the existing exclusion', async () => {
-    const { repository, scheduledService, routeException } = makePrisma();
+    const { repository, tripStop, routeException } = makePrisma();
     const existing = { id: 'manual-1', reason: 'Cliente cerrado' };
-    scheduledService.findUnique.mockResolvedValue({
+    tripStop.findUnique.mockResolvedValue({
       id: 'ss-1',
       status: 'PROGRAMADO',
       result: null,
@@ -92,14 +91,14 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
 
     expect(result).toBe(existing);
     expect(routeException.create).not.toHaveBeenCalled();
-    expect(scheduledService.deleteMany).toHaveBeenCalledWith({
+    expect(tripStop.deleteMany).toHaveBeenCalledWith({
       where: { fixedRouteStopId: 'stop-1', serviceDate: DATE },
     });
   });
 
   it('turns an automatic exclusion into a manual one with the given reason', async () => {
-    const { repository, scheduledService, routeException } = makePrisma();
-    scheduledService.findUnique.mockResolvedValue({
+    const { repository, tripStop, routeException } = makePrisma();
+    tripStop.findUnique.mockResolvedValue({
       id: 'ss-b',
       status: 'PROGRAMADO',
       result: null,
@@ -117,23 +116,23 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
       where: { id: 'auto-1' },
       data: { rescheduledServiceId: null, reason: 'Cliente cerrado' },
     });
-    expect(scheduledService.deleteMany).toHaveBeenCalled();
+    expect(tripStop.deleteMany).toHaveBeenCalled();
   });
 
   it('rejects an already excluded day without a service', async () => {
-    const { repository, scheduledService, routeException } = makePrisma();
+    const { repository, tripStop, routeException } = makePrisma();
     routeException.findUnique.mockResolvedValue({ id: 'manual-1' });
 
     await expect(repository.excludeStopOnDate(input)).rejects.toBeInstanceOf(
       RouteStopAlreadyExcludedError,
     );
     expect(routeException.create).not.toHaveBeenCalled();
-    expect(scheduledService.deleteMany).not.toHaveBeenCalled();
+    expect(tripStop.deleteMany).not.toHaveBeenCalled();
   });
 
   it('rejects a service with a recorded result and changes nothing', async () => {
-    const { repository, scheduledService, routeException } = makePrisma();
-    scheduledService.findUnique.mockResolvedValue({
+    const { repository, tripStop, routeException } = makePrisma();
+    tripStop.findUnique.mockResolvedValue({
       id: 'ss-1',
       status: 'PROGRAMADO',
       result: { id: 'result-1' },
@@ -143,14 +142,14 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
       ScheduledServiceHasCollectionError,
     );
     expect(routeException.create).not.toHaveBeenCalled();
-    expect(scheduledService.deleteMany).not.toHaveBeenCalled();
+    expect(tripStop.deleteMany).not.toHaveBeenCalled();
   });
 
   it.each(['PENDIENTE_INGRESO', 'EJECUTADO'])(
     'rejects a service in %s status and changes nothing',
     async (status) => {
-      const { repository, scheduledService, routeException } = makePrisma();
-      scheduledService.findUnique.mockResolvedValue({
+      const { repository, tripStop, routeException } = makePrisma();
+      tripStop.findUnique.mockResolvedValue({
         id: 'ss-1',
         status,
         result: null,
@@ -160,7 +159,7 @@ describe('PrismaScheduledServiceRepository.excludeStopOnDate', () => {
         ScheduledServiceHasCollectionError,
       );
       expect(routeException.create).not.toHaveBeenCalled();
-      expect(scheduledService.deleteMany).not.toHaveBeenCalled();
+      expect(tripStop.deleteMany).not.toHaveBeenCalled();
     },
   );
 

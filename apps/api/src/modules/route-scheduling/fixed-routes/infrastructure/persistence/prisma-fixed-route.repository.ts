@@ -391,7 +391,7 @@ export class PrismaFixedRouteRepository implements FixedRouteRepositoryPort {
         });
 
         if (!existing) continue;
-        const pending = await tx.scheduledService.findMany({
+        const pending = await tx.tripStop.findMany({
           where: {
             fixedRouteStopId: stopId,
             serviceDate: { gte: today },

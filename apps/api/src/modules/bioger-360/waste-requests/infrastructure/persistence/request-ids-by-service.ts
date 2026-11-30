@@ -9,7 +9,7 @@ export async function requestIdsByService(
 ): Promise<Map<string, string>> {
   const result = new Map<string, string>();
   if (serviceIds.length === 0) return result;
-  const rows = await client.scheduledService.findMany({
+  const rows = await client.tripStop.findMany({
     where: {
       id: { in: [...new Set(serviceIds)] },
       externalRequestId: { not: null },

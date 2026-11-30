@@ -7,7 +7,8 @@ import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 const ORG_SLUG = process.env.SEED_ORG_SLUG ?? 'bioger';
 const CLIENT_CODE = 'DEMO-MANUAL';
 const DEMO_DOMAIN = 'example.com';
-const COMERCIAL_EMAIL = process.env.DEMO_COMERCIAL_EMAIL ?? `laura.gomez@${DEMO_DOMAIN}`;
+const COMERCIAL_EMAIL =
+  process.env.DEMO_COMERCIAL_EMAIL ?? `laura.gomez@${DEMO_DOMAIN}`;
 const VEHICLE_PLATE = 'BGR360';
 const DRIVER_EMAIL = `carlos.rojas@${DEMO_DOMAIN}`;
 
@@ -17,8 +18,17 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 async function cleanPrevious(organizationId: string) {
   const now = new Date();
   await prisma.client.updateMany({
-    where: { organizationId, OR: [{ document: '901555777-3' }, { email: `compras@${DEMO_DOMAIN}` }], deletedAt: { not: null } },
-    data: { document: `DEMO-X${Date.now().toString(36)}`, email: null, billingEmail: null, documentNumber: null },
+    where: {
+      organizationId,
+      OR: [{ document: '901555777-3' }, { email: `compras@${DEMO_DOMAIN}` }],
+      deletedAt: { not: null },
+    },
+    data: {
+      document: `DEMO-X${Date.now().toString(36)}`,
+      email: null,
+      billingEmail: null,
+      documentNumber: null,
+    },
   });
   const clients = await prisma.client.findMany({
     where: { organizationId, code: CLIENT_CODE, deletedAt: null },
@@ -36,31 +46,74 @@ async function cleanPrevious(organizationId: string) {
   });
   const vehicleIds = vehicles.map((v) => v.id);
   await prisma.disposalTrip.deleteMany({
-    where: { organizationId, vehicleId: { in: vehicleIds }, status: 'PENDIENTE_INGRESO', entries: { none: {} } },
+    where: {
+      organizationId,
+      vehicleId: { in: vehicleIds },
+      status: 'PENDIENTE_INGRESO',
+      entries: { none: {} },
+    },
   });
-  await prisma.scheduledService.updateMany({
+  await prisma.tripStop.updateMany({
     where: {
       organizationId,
       status: { notIn: ['EJECUTADO', 'CANCELADO'] },
-      OR: [{ vehicleId: { in: vehicleIds } }, { externalRequestId: { in: requestIds } }],
+      OR: [
+        { vehicleId: { in: vehicleIds } },
+        { externalRequestId: { in: requestIds } },
+      ],
     },
     data: { status: 'CANCELADO' },
   });
-  await prisma.vehicleAssignment.deleteMany({ where: { organizationId, vehicleId: { in: vehicleIds } } });
-  await prisma.order.updateMany({ where: { id: { in: requestIds } }, data: { deletedAt: now } });
-  await prisma.vehicle.updateMany({ where: { id: { in: vehicleIds } }, data: { isActive: false, deletedAt: now, plate: `${VEHICLE_PLATE}-X${Date.now().toString(36)}` } });
+  await prisma.vehicleAssignment.deleteMany({
+    where: { organizationId, vehicleId: { in: vehicleIds } },
+  });
+  await prisma.order.updateMany({
+    where: { id: { in: requestIds } },
+    data: { deletedAt: now },
+  });
+  await prisma.vehicle.updateMany({
+    where: { id: { in: vehicleIds } },
+    data: {
+      isActive: false,
+      deletedAt: now,
+      plate: `${VEHICLE_PLATE}-X${Date.now().toString(36)}`,
+    },
+  });
   await prisma.driver.updateMany({
     where: { organizationId, email: DRIVER_EMAIL, deletedAt: null },
-    data: { isActive: false, deletedAt: now, numberDocument: `X${Date.now().toString(36)}`, userId: null },
+    data: {
+      isActive: false,
+      deletedAt: now,
+      numberDocument: `X${Date.now().toString(36)}`,
+      userId: null,
+    },
   });
-  await prisma.clienteTarifaResiduo.deleteMany({ where: { clientId: { in: clientIds } } });
-  await prisma.clienteTarifaVehiculo.deleteMany({ where: { clientId: { in: clientIds } } });
-  await prisma.clientPortalAccount.deleteMany({ where: { clientId: { in: clientIds } } });
+  await prisma.clienteTarifaResiduo.deleteMany({
+    where: { clientId: { in: clientIds } },
+  });
+  await prisma.clienteTarifaVehiculo.deleteMany({
+    where: { clientId: { in: clientIds } },
+  });
+  await prisma.clientPortalAccount.deleteMany({
+    where: { clientId: { in: clientIds } },
+  });
   await prisma.client.updateMany({
     where: { id: { in: clientIds } },
-    data: { isActive: false, deletedAt: now, code: `DEMO-X${Date.now().toString(36)}`, document: `DEMO-X${Date.now().toString(36)}`, email: null, billingEmail: null, documentNumber: null },
+    data: {
+      isActive: false,
+      deletedAt: now,
+      code: `DEMO-X${Date.now().toString(36)}`,
+      document: `DEMO-X${Date.now().toString(36)}`,
+      email: null,
+      billingEmail: null,
+      documentNumber: null,
+    },
   });
-  return { clients: clientIds.length, requests: requestIds.length, vehicles: vehicleIds.length };
+  return {
+    clients: clientIds.length,
+    requests: requestIds.length,
+    vehicles: vehicleIds.length,
+  };
 }
 
 async function findCatalog(organizationId: string) {
@@ -80,7 +133,10 @@ async function findCatalog(organizationId: string) {
       tratamiento: { organizationId, active: true, deletedAt: null },
       wasteType: { organizationId, active: true, deletedAt: null },
     },
-    include: { wasteType: { include: { wasteProfile: true } }, tratamiento: true },
+    include: {
+      wasteType: { include: { wasteProfile: true } },
+      tratamiento: true,
+    },
   });
   const existingDemo = await prisma.tarifaResiduo.findFirst({
     where: { organizationId, name: { startsWith: 'Tarifa demo' } },
@@ -90,21 +146,42 @@ async function findCatalog(organizationId: string) {
     select: { wasteTypeId: true, tratamientoId: true, name: true },
   });
   const isFree = (l: { wasteTypeId: string; tratamientoId: string }) =>
-    !taken.some((t) => t.wasteTypeId === l.wasteTypeId && t.tratamientoId === l.tratamientoId);
+    !taken.some(
+      (t) =>
+        t.wasteTypeId === l.wasteTypeId && t.tratamientoId === l.tratamientoId,
+    );
   const reuse = existingDemo
-    ? links.find((l) => l.wasteTypeId === existingDemo.wasteTypeId && l.tratamientoId === existingDemo.tratamientoId)
+    ? links.find(
+        (l) =>
+          l.wasteTypeId === existingDemo.wasteTypeId &&
+          l.tratamientoId === existingDemo.tratamientoId,
+      )
     : undefined;
   const clean = reuse
     ? [reuse]
-    : links.filter((l) => isFree(l) && !/prueba|qa|test/i.test(`${l.wasteType.name} ${l.tratamiento.name}`));
+    : links.filter(
+        (l) =>
+          isFree(l) &&
+          !/prueba|qa|test/i.test(`${l.wasteType.name} ${l.tratamiento.name}`),
+      );
   let pick =
-    clean.find((l) => !l.wasteType.wasteProfile?.hazardous && /aceite|papel|cart|pl[aá]stic|lodo|org[aá]nic/i.test(l.wasteType.name)) ??
+    clean.find(
+      (l) =>
+        !l.wasteType.wasteProfile?.hazardous &&
+        /aceite|papel|cart|pl[aá]stic|lodo|org[aá]nic/i.test(l.wasteType.name),
+    ) ??
     clean.find((l) => !l.wasteType.wasteProfile?.hazardous) ??
     clean[0];
   if (!pick) {
-    const treatment = links.find((l) => l.tratamiento.active && !/prueba|qa|test/i.test(l.tratamiento.name))?.tratamiento;
+    const treatment = links.find(
+      (l) =>
+        l.tratamiento.active && !/prueba|qa|test/i.test(l.tratamiento.name),
+    )?.tratamiento;
     const disposalSiteId = links.find((l) => l.disposalSiteId)?.disposalSiteId;
-    if (!treatment || !disposalSiteId) throw new Error('No hay tratamiento ni celda para crear el catálogo demo.');
+    if (!treatment || !disposalSiteId)
+      throw new Error(
+        'No hay tratamiento ni celda para crear el catálogo demo.',
+      );
     const candidates = await prisma.itemType.findMany({
       where: {
         organizationId,
@@ -112,31 +189,67 @@ async function findCatalog(organizationId: string) {
         deletedAt: null,
         NOT: { wasteProfile: { is: { hazardous: true } } },
         name: { not: { contains: 'PRUEBA' } },
-        OR: [{ name: { contains: 'PLASTIC', mode: 'insensitive' } }, { name: { contains: 'CARTON', mode: 'insensitive' } }, { name: { contains: 'PAPEL', mode: 'insensitive' } }],
+        OR: [
+          { name: { contains: 'PLASTIC', mode: 'insensitive' } },
+          { name: { contains: 'CARTON', mode: 'insensitive' } },
+          { name: { contains: 'PAPEL', mode: 'insensitive' } },
+        ],
       },
       take: 20,
     });
-    const wasteType = candidates.find((w) => !/qa|test/i.test(w.name) && isFree({ wasteTypeId: w.id, tratamientoId: treatment.id }));
-    if (!wasteType) throw new Error('No hay residuo no peligroso disponible para la demo.');
+    const wasteType = candidates.find(
+      (w) =>
+        !/qa|test/i.test(w.name) &&
+        isFree({ wasteTypeId: w.id, tratamientoId: treatment.id }),
+    );
+    if (!wasteType)
+      throw new Error('No hay residuo no peligroso disponible para la demo.');
     const link = await prisma.wasteTreatmentRule.upsert({
-      where: { tratamientoId_wasteTypeId: { tratamientoId: treatment.id, wasteTypeId: wasteType.id } },
-      create: { tratamientoId: treatment.id, wasteTypeId: wasteType.id, disposalSiteId },
+      where: {
+        tratamientoId_wasteTypeId: {
+          tratamientoId: treatment.id,
+          wasteTypeId: wasteType.id,
+        },
+      },
+      create: {
+        tratamientoId: treatment.id,
+        wasteTypeId: wasteType.id,
+        disposalSiteId,
+      },
       update: { disposalSiteId },
-      include: { wasteType: { include: { wasteProfile: true } }, tratamiento: true },
+      include: {
+        wasteType: { include: { wasteProfile: true } },
+        tratamiento: true,
+      },
     });
     pick = link;
   }
-  if (!pick?.disposalSiteId) throw new Error('No hay residuo con tratamiento y celda configurados.');
+  if (!pick?.disposalSiteId)
+    throw new Error('No hay residuo con tratamiento y celda configurados.');
   const axle = await prisma.configuracionEjes.findFirst({
-    where: { organizationId, active: true, deletedAt: null, pesoMaximoKg: { gte: 8000 } },
+    where: {
+      organizationId,
+      active: true,
+      deletedAt: null,
+      pesoMaximoKg: { gte: 8000 },
+    },
     orderBy: { pesoMaximoKg: 'asc' },
   });
-  if (!axle) throw new Error('No hay configuración de ejes activa con peso máximo.');
-  return { kg, wasteType: pick.wasteType, treatment: pick.tratamiento, disposalSiteId: pick.disposalSiteId, axle };
+  if (!axle)
+    throw new Error('No hay configuración de ejes activa con peso máximo.');
+  return {
+    kg,
+    wasteType: pick.wasteType,
+    treatment: pick.tratamiento,
+    disposalSiteId: pick.disposalSiteId,
+    axle,
+  };
 }
 
 async function main() {
-  const org = await prisma.organization.findUnique({ where: { slug: ORG_SLUG } });
+  const org = await prisma.organization.findUnique({
+    where: { slug: ORG_SLUG },
+  });
   if (!org) throw new Error(`No existe la organización ${ORG_SLUG}.`);
   const organizationId = org.id;
   const cleaned = await cleanPrevious(organizationId);
@@ -162,10 +275,18 @@ async function main() {
     deletedAt: null,
   };
   const prevResiduo = await prisma.tarifaResiduo.findFirst({
-    where: { organizationId, wasteTypeId: catalog.wasteType.id, tratamientoId: catalog.treatment.id, measurementUnitId: catalog.kg.id },
+    where: {
+      organizationId,
+      wasteTypeId: catalog.wasteType.id,
+      tratamientoId: catalog.treatment.id,
+      measurementUnitId: catalog.kg.id,
+    },
   });
   const tarifaResiduo = prevResiduo
-    ? await prisma.tarifaResiduo.update({ where: { id: prevResiduo.id }, data: residuoData })
+    ? await prisma.tarifaResiduo.update({
+        where: { id: prevResiduo.id },
+        data: residuoData,
+      })
     : await prisma.tarifaResiduo.create({ data: residuoData });
   const vehiculoData = {
     organizationId,
@@ -181,7 +302,10 @@ async function main() {
     where: { organizationId, vehicleTypeId: catalog.axle.vehicleTypeId },
   });
   const tarifaVehiculo = prevVehiculo
-    ? await prisma.tarifaVehiculo.update({ where: { id: prevVehiculo.id }, data: vehiculoData })
+    ? await prisma.tarifaVehiculo.update({
+        where: { id: prevVehiculo.id },
+        data: vehiculoData,
+      })
     : await prisma.tarifaVehiculo.create({ data: vehiculoData });
 
   const client = await prisma.client.create({
@@ -210,12 +334,19 @@ async function main() {
       legalRepresentativeDocumentPlace: 'Cali',
       idAssignedMember: comercial?.id ?? null,
       wasteProfile: {
-        create: { validationType: 0, environmentalAuthorityNum: 'CVC-2026-0451' },
+        create: {
+          validationType: 0,
+          environmentalAuthorityNum: 'CVC-2026-0451',
+        },
       },
     },
   });
-  await prisma.clienteTarifaResiduo.create({ data: { clientId: client.id, tarifaResiduoId: tarifaResiduo.id } });
-  await prisma.clienteTarifaVehiculo.create({ data: { clientId: client.id, tarifaVehiculoId: tarifaVehiculo.id } });
+  await prisma.clienteTarifaResiduo.create({
+    data: { clientId: client.id, tarifaResiduoId: tarifaResiduo.id },
+  });
+  await prisma.clienteTarifaVehiculo.create({
+    data: { clientId: client.id, tarifaVehiculoId: tarifaVehiculo.id },
+  });
 
   const vehicle = await prisma.vehicle.create({
     data: {
@@ -241,7 +372,14 @@ async function main() {
       isActive: true,
     },
   });
-  await prisma.vehicleAssignment.create({ data: { organizationId, driverId: driver.id, vehicleId: vehicle.id, isActive: true } });
+  await prisma.vehicleAssignment.create({
+    data: {
+      organizationId,
+      driverId: driver.id,
+      vehicleId: vehicle.id,
+      isActive: true,
+    },
+  });
 
   console.log(
     JSON.stringify({

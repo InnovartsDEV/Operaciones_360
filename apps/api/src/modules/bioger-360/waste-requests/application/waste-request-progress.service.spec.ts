@@ -79,7 +79,7 @@ function makeService(options: {
         })),
       ),
     },
-    scheduledService: {
+    tripStop: {
       count: jest
         .fn()
         .mockResolvedValueOnce(options.active ?? 2)

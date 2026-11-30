@@ -4,14 +4,14 @@ import { PrismaScheduledServiceRepository } from './prisma-scheduled-service.rep
 const ORG = 'org-1';
 
 function makeRepository() {
-  const scheduledService = { findMany: jest.fn().mockResolvedValue([]) };
+  const tripStop = { findMany: jest.fn().mockResolvedValue([]) };
   const queryRaw = jest.fn();
-  const prisma = { scheduledService, $queryRaw: queryRaw };
+  const prisma = { tripStop, $queryRaw: queryRaw };
   const repository = new PrismaScheduledServiceRepository(
     prisma as never,
     {} as never,
   );
-  return { repository, scheduledService, queryRaw };
+  return { repository, tripStop, queryRaw };
 }
 
 function sqlOf(call: unknown[]): Prisma.Sql {
@@ -36,7 +36,7 @@ describe('PrismaScheduledServiceRepository.findPage', () => {
 
     const listSql = sqlOf(queryRaw.mock.calls[0] as unknown[]);
     expect(listSql.sql).toContain(
-      'LEFT JOIN vehicles v ON v.id::text = ss.vehicle_id',
+      'LEFT JOIN vehicles v ON v.id = ss.vehicle_id',
     );
     expect(listSql.sql).toContain('LEFT JOIN drivers d ON d.id = ss.driver_id');
     expect(listSql.sql).toContain(
@@ -122,11 +122,11 @@ describe('PrismaScheduledServiceRepository.findPage', () => {
   });
 
   it('loads the rows of the page and keeps the ranked order and total', async () => {
-    const { repository, scheduledService, queryRaw } = makeRepository();
+    const { repository, tripStop, queryRaw } = makeRepository();
     queryRaw
       .mockResolvedValueOnce([{ id: 'b' }, { id: 'a' }])
       .mockResolvedValueOnce([{ total: BigInt(42) }]);
-    scheduledService.findMany.mockResolvedValue([
+    tripStop.findMany.mockResolvedValue([
       { id: 'a', result: null, crew: [], wasteTypes: [] },
       { id: 'b', result: null, crew: [], wasteTypes: [] },
     ]);
@@ -154,7 +154,7 @@ describe('PrismaScheduledServiceRepository.findPage', () => {
   });
 
   it('does not load rows when the page is empty', async () => {
-    const { repository, scheduledService, queryRaw } = makeRepository();
+    const { repository, tripStop, queryRaw } = makeRepository();
     queryRaw
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ total: BigInt(0) }]);
@@ -164,7 +164,7 @@ describe('PrismaScheduledServiceRepository.findPage', () => {
       total: 0,
       previousVehicleId: null,
     });
-    expect(scheduledService.findMany).not.toHaveBeenCalled();
+    expect(tripStop.findMany).not.toHaveBeenCalled();
   });
 });
 

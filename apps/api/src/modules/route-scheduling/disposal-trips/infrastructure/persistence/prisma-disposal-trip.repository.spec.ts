@@ -60,7 +60,7 @@ function makePrisma() {
     groupBy: jest.fn().mockResolvedValue([]),
     findUniqueOrThrow: jest.fn().mockResolvedValue(tripRow()),
   };
-  const scheduledService = {
+  const tripStop = {
     count: jest.fn().mockResolvedValue(1),
     updateMany: jest.fn().mockResolvedValue({ count: 2 }),
     findMany: jest.fn().mockResolvedValue([]),
@@ -85,7 +85,7 @@ function makePrisma() {
   const tx = {
     vehicle,
     disposalTrip,
-    scheduledService,
+    tripStop,
     disposalTripEntry,
     sequenceCounter: disposalTripTicketCounter,
   };
@@ -101,7 +101,7 @@ function makePrisma() {
   return {
     repository,
     disposalTrip,
-    scheduledService,
+    tripStop,
     disposalTripEntry,
     disposalTripTicketCounter,
     vehicle,
@@ -354,8 +354,8 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('findVehiclesAwaitingTrip', () => {
     it('returns the vehicles with pending services and no open trip', async () => {
-      const { repository, scheduledService, disposalTrip } = makePrisma();
-      scheduledService.groupBy.mockResolvedValue([
+      const { repository, tripStop, disposalTrip } = makePrisma();
+      tripStop.groupBy.mockResolvedValue([
         { organizationId: 'org-1', vehicleId: 'veh-1', serviceDate: TODAY },
         { organizationId: 'org-1', vehicleId: 'veh-2', serviceDate: TODAY },
       ]);
@@ -455,9 +455,9 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('returns null when the vehicle has neither an open trip nor pending services', async () => {
-      const { repository, disposalTrip, scheduledService } = makePrisma();
+      const { repository, disposalTrip, tripStop } = makePrisma();
       disposalTrip.findFirst.mockResolvedValue(null);
-      scheduledService.count.mockResolvedValue(0);
+      tripStop.count.mockResolvedValue(0);
 
       await expect(repository.takeOpenTrip(takeInput)).resolves.toBeNull();
       expect(disposalTrip.create).not.toHaveBeenCalled();
@@ -507,7 +507,7 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('moves the trip to EN_PLANTA, the services to EJECUTADO and stores the entries', async () => {
-      const { repository, disposalTrip, scheduledService, disposalTripEntry } =
+      const { repository, disposalTrip, tripStop, disposalTripEntry } =
         makePrisma();
 
       await repository.registerEntry(entryInput);
@@ -529,7 +529,7 @@ describe('PrismaDisposalTripRepository', () => {
         disposalTrip.updateMany.mock.calls as unknown[][]
       )[0][0] as { data: object };
       expect(update.data).not.toHaveProperty('disposalSiteId');
-      expect(scheduledService.updateMany).toHaveBeenCalledWith({
+      expect(tripStop.updateMany).toHaveBeenCalledWith({
         where: {
           id: { in: ['ss-1', 'ss-2'] },
           organizationId: 'org-1',
@@ -587,18 +587,18 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('throws a conflict when another operator already moved the trip', async () => {
-      const { repository, disposalTrip, scheduledService } = makePrisma();
+      const { repository, disposalTrip, tripStop } = makePrisma();
       disposalTrip.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
         DisposalTripConflictError,
       );
-      expect(scheduledService.updateMany).not.toHaveBeenCalled();
+      expect(tripStop.updateMany).not.toHaveBeenCalled();
     });
 
     it('throws a conflict when a service is no longer pending', async () => {
-      const { repository, scheduledService, disposalTripEntry } = makePrisma();
-      scheduledService.updateMany.mockResolvedValue({ count: 1 });
+      const { repository, tripStop, disposalTripEntry } = makePrisma();
+      tripStop.updateMany.mockResolvedValue({ count: 1 });
 
       await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
         DisposalTripConflictError,

@@ -11,3 +11,7 @@ s/\(from\|join\) waste_request_delivery_proposals\b/\1 schedule_proposals/g
 s/where replaces_fixed_route_id is not null/where replaces_route_template_id is not null/
 s/where replaces_delivery_window_id is not null/where replaces_receiving_window_id is not null/
 s/where created_fixed_route_id is not null/where created_route_template_id is not null/
+s/\(from\|join\) scheduled_service_result_photos\b/\1 stop_evidences/g
+s/\(from\|join\) scheduled_services\b/\1 trip_stops/g
+s/where delivery_window_id is not null/where receiving_window_id is not null/
+s/where replaces_scheduled_service_id is not null/where replaces_trip_stop_id is not null/

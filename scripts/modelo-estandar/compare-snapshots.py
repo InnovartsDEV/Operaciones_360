@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import sys
@@ -27,7 +28,32 @@ def uuids(files):
     return found
 
 
+allowed_added = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else set()
 before, after = load(sys.argv[1]), load(sys.argv[2])
+
+
+def drop_added(old, new):
+    if isinstance(old, dict) and isinstance(new, dict):
+        return {k: drop_added(old.get(k), v) for k, v in new.items() if k in old or k not in allowed_added}
+    if isinstance(old, list) and isinstance(new, list):
+        return [drop_added(old[i] if i < len(old) else None, v) for i, v in enumerate(new)]
+    return new
+
+
+added_seen = 0
+if allowed_added:
+    for name in list(after):
+        if name.endswith(".json") and name in before:
+            try:
+                old_json, new_json = json.loads(before[name]), json.loads(after[name])
+            except ValueError:
+                continue
+            trimmed = drop_added(old_json, new_json)
+            if trimmed != new_json:
+                added_seen += 1
+                after[name] = json.dumps(trimmed, indent=1, sort_keys=True) + "\n"
+                before[name] = json.dumps(old_json, indent=1, sort_keys=True) + "\n"
+    print(f"campos nuevos aceptados ({','.join(sorted(allowed_added))}) en {added_seen} archivos")
 only_before = sorted(uuids(before) - uuids(after))
 only_after = sorted(uuids(after) - uuids(before))
 print(f"ids solo en el antes: {len(only_before)}, solo en el despues: {len(only_after)}")

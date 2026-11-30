@@ -217,7 +217,7 @@ export class ClientDeliveriesService {
     clientId: string,
     serviceId: string,
   ): Promise<ClientDeliveryServiceSnapshot | null> {
-    const row = await this.prisma.scheduledService.findFirst({
+    const row = await this.prisma.tripStop.findFirst({
       where: {
         id: serviceId,
         organizationId,
@@ -275,7 +275,7 @@ export class ClientDeliveriesService {
   async rescheduleService(
     input: ClientDeliveryInput & { serviceId: string },
   ): Promise<ClientDeliveryScheduled> {
-    const current = await this.prisma.scheduledService.findFirst({
+    const current = await this.prisma.tripStop.findFirst({
       where: {
         id: input.serviceId,
         organizationId: input.organizationId,
@@ -317,7 +317,7 @@ export class ClientDeliveriesService {
         ),
       );
     }
-    const row = await this.prisma.scheduledService.update({
+    const row = await this.prisma.tripStop.update({
       where: { id: current.id },
       data: {
         vehicleId: vehicle.id,
@@ -375,7 +375,7 @@ export class ClientDeliveriesService {
       tx,
       link.externalRequestId,
     );
-    return tx.scheduledService.create({
+    return tx.tripStop.create({
       data: {
         organizationId: input.organizationId,
         sourceType: 'AD_HOC',

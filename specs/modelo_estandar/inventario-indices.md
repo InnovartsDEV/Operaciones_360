@@ -80,7 +80,9 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 
 **D4 · H10.** ✅ CHECK `order_documents_parent_check` (pedido o borrador, exactamente uno), sobre `order_documents`. Los índices de las tablas de pedidos solo cambian de nombre con su tabla. G7 queda en 33 filas.
 
-**D5.1.** Solo nombres: `delivery_proposals_pending_{request,route,service,window}_key` pasan a `schedule_proposals_pending_{order,route,service,window}_key` (la condición de `_order_key` y `_window_key` usa `replaces_receiving_window_id`), y los CHECK `client_delivery_windows_{dates,times}_check` pasan a `receiving_windows_{dates,times}_check`. G7 sigue en 33 filas (`out/indices-d5.txt`).
+**D5.1.** Solo nombres: `delivery_proposals_pending_{request,route,service,window}_key` pasan a `schedule_proposals_pending_{order,route,service,window}_key` (la condición de `_order_key` y `_window_key` usa `replaces_receiving_window_id`), y los CHECK `client_delivery_windows_{dates,times}_check` pasan a `receiving_windows_{dates,times}_check`. G7 sigue en 33 filas.
+
+**D5.2.** ✅ Nuevos: índice único parcial `trips_single_day_key` (`vehicle_id`, `start_date`) donde `end_date IS NULL` (un viaje de un día por vehículo y fecha; lo usa el `ON CONFLICT` del trigger que asigna viajes), CHECK `trips_dates_check` (`end_date` no antes de `start_date`) y CHECK `trip_stops_trip_check` (toda parada tiene viaje; es CHECK y no `NOT NULL` para que Prisma deje crear paradas sin `tripId`, que pone el trigger). `schedule_proposals_pending_service_key` pasa a `schedule_proposals_pending_stop_key` sobre `replaces_trip_stop_id`. G7 queda en 36 filas (`out/indices-d5.txt`).
 
 ## 5. Hallazgos
 

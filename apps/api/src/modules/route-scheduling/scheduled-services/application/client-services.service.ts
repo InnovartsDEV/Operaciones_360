@@ -122,7 +122,7 @@ export class ClientServicesService {
   ): Promise<ClientServiceSummary[]> {
     if (accounts.length === 0) return [];
     const done = tab === 'realizados';
-    const rows = await this.prisma.scheduledService.findMany({
+    const rows = await this.prisma.tripStop.findMany({
       where: {
         OR: accounts.map((account) => ({
           organizationId: account.organizationId,
@@ -187,7 +187,7 @@ export class ClientServicesService {
     if (accounts.length === 0) {
       throw new NotFoundException('Servicio no encontrado.');
     }
-    const row = await this.prisma.scheduledService.findFirst({
+    const row = await this.prisma.tripStop.findFirst({
       where: {
         id: serviceId,
         status: { not: 'CANCELADO' },

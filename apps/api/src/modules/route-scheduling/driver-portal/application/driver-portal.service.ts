@@ -1301,7 +1301,7 @@ export class DriverPortalService {
   ): Promise<void> {
     if (!this.collectionNotification || !this.collectionEvidence) return;
     try {
-      const claimed = await this.prisma.scheduledService.updateMany({
+      const claimed = await this.prisma.tripStop.updateMany({
         where: {
           id: serviceId,
           organizationId,

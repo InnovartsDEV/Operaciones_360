@@ -206,7 +206,7 @@ async function overdueRequestIds(
   const { today, minutes } = bogotaPickupCutoff(now);
   const todayDate = new Date(`${today}T00:00:00Z`);
   const currentTime = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-  const rows = await client.scheduledService.findMany({
+  const rows = await client.tripStop.findMany({
     where: {
       organizationId,
       externalRequestId: { not: null },

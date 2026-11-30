@@ -57,7 +57,7 @@ async function archivePreviousRun(organizationId: string) {
       entries: { none: {} },
     },
   });
-  await prisma.scheduledService.updateMany({
+  await prisma.tripStop.updateMany({
     where: {
       organizationId,
       status: { notIn: ['EJECUTADO', 'CANCELADO'] },
@@ -530,7 +530,7 @@ async function main() {
     discharges: Discharge[];
     manifestNumber?: string | null;
   }) {
-    const service = await prisma.scheduledService.create({
+    const service = await prisma.tripStop.create({
       data: {
         organizationId,
         sourceType: input.sourceType ?? 'AD_HOC',
@@ -561,7 +561,7 @@ async function main() {
         },
       },
     });
-    const result = await prisma.scheduledServiceResult.create({
+    const result = await prisma.tripStopResult.create({
       data: {
         organizationId,
         scheduledServiceId: service.id,
@@ -725,7 +725,7 @@ async function main() {
     quantity: number;
     unitId: string;
   }) {
-    return prisma.scheduledService.create({
+    return prisma.tripStop.create({
       data: {
         organizationId,
         sourceType: 'AD_HOC',

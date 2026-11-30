@@ -177,7 +177,7 @@ export class ClientRecurringDeliveriesService {
           where: { id: route.id },
           data: { isActive: false },
         }),
-        this.prisma.scheduledService.deleteMany({ where: futureOpen }),
+        this.prisma.tripStop.deleteMany({ where: futureOpen }),
       ]);
     } else {
       const yesterday = new Date(today);
@@ -187,7 +187,7 @@ export class ClientRecurringDeliveriesService {
           where: { id: route.id },
           data: { endDate: finished ? route.endDate : yesterday },
         }),
-        this.prisma.scheduledService.updateMany({
+        this.prisma.tripStop.updateMany({
           where: futureOpen,
           data: { status: 'CANCELADO' },
         }),
@@ -262,7 +262,7 @@ export class ClientRecurringDeliveriesService {
           endDate: route.endDate && route.endDate < end ? route.endDate : end,
         },
       }),
-      this.prisma.scheduledService.updateMany({
+      this.prisma.tripStop.updateMany({
         where: {
           organizationId,
           fixedRouteId: route.id,
