@@ -48,7 +48,7 @@ async function cleanPreviousRuns(organizationId: string) {
   });
   const requestIds = requests.map((request) => request.id);
 
-  const trips = await prisma.disposalTrip.deleteMany({
+  const trips = await prisma.weighing.deleteMany({
     where: {
       organizationId,
       vehicleId: { in: vehicleIds },
@@ -383,7 +383,7 @@ async function main() {
         measurementUnitId: catalog.kg.id,
       },
     });
-    await prisma.disposalTrip.create({
+    await prisma.weighing.create({
       data: {
         organizationId,
         vehicleId: vehicle.id,

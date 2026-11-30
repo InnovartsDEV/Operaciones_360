@@ -45,7 +45,7 @@ async function cleanPrevious(organizationId: string) {
     select: { id: true },
   });
   const vehicleIds = vehicles.map((v) => v.id);
-  await prisma.disposalTrip.deleteMany({
+  await prisma.weighing.deleteMany({
     where: {
       organizationId,
       vehicleId: { in: vehicleIds },

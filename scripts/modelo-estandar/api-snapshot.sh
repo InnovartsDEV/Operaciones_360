@@ -30,7 +30,7 @@ done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -
 WRT=$(tbl orders waste_requests)
 WR=$(q "select id from $WRT where status = 'PROGRAMADA' and deleted_at is null order by folio limit 1")
 WR_EXEC=$(q "select id from $WRT where status in ('EN_EJECUCION','CERRADA') and deleted_at is null order by folio limit 1")
-TRIP=$(q "select id from disposal_trips order by ticket_number limit 1")
+TRIP=$(q "select id from $(tbl weighings disposal_trips) order by ticket_number limit 1")
 SVC=$(q "select id from $(tbl trip_stops scheduled_services) where status = 'EJECUTADO' order by service_number limit 1")
 ROUTE=$(q "select id from $(tbl route_templates fixed_routes) limit 1")
 CLIENT=$(q "select c.id from clients c join $WRT w on w.client_id = c.id where w.deleted_at is null and c.deleted_at is null order by c.code limit 1")
@@ -114,7 +114,7 @@ done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -
 while read -r d; do
   [ -n "$d" ] && ENDPOINTS+=("weighing/trips?date=$d")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
-  "select distinct to_char(service_date, 'YYYY-MM-DD') from disposal_trips order by 1")
+  "select distinct to_char(service_date, 'YYYY-MM-DD') from $(tbl weighings disposal_trips) order by 1")
 
 # Solicitudes y propuestas sintéticas (casos/04-sinteticos.sql).
 while read -r id; do
@@ -130,7 +130,7 @@ done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -
 while read -r t; do
   [ -n "$t" ] && ENDPOINTS+=("weighing/trips/$t/detail")
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
-  "select id from disposal_trips order by ticket_number")
+  "select id from $(tbl weighings disposal_trips) order by ticket_number")
 
 # D4: cada solicitud viva con sus documentos, filtros de la lista y configuración.
 ENDPOINTS+=(
@@ -150,6 +150,7 @@ SVT=$(tbl trip_stops scheduled_services)
 RTT=$(tbl route_templates fixed_routes)
 PRT=$(tbl schedule_proposals waste_request_delivery_proposals)
 DTT=$(tbl weighings disposal_trips)
+ENTRY_WEIGHING=$([ "$DTT" = weighings ] && echo weighing_id || echo trip_id)
 
 # D5: planeación y ejecución. Cada ruta, cada servicio, cada semana con servicios, cada tiquete y sus fotos.
 ENDPOINTS+=(
@@ -173,7 +174,7 @@ while read -r id; do
 done < <(ids "select id from $SVT order by id")
 while read -r id; do [ -n "$id" ] && ENDPOINTS+=("weighing/trips/$id/evidence"); done < <(ids "select id from $DTT order by id")
 if [ "$(tbl stop_evidences x)" = "stop_evidences" ]; then
-  PHOTOS_SQL="select distinct e.trip_id || ' ' || r.trip_stop_id || ' ' || ph.id from stop_evidences ph join trip_stop_results r on r.id = ph.trip_stop_result_id join disposal_trip_entries e on e.scheduled_service_id = r.trip_stop_id order by 1"
+  PHOTOS_SQL="select distinct e.$ENTRY_WEIGHING || ' ' || r.trip_stop_id || ' ' || ph.id from stop_evidences ph join trip_stop_results r on r.id = ph.trip_stop_result_id join disposal_trip_entries e on e.scheduled_service_id = r.trip_stop_id order by 1"
 else
   PHOTOS_SQL="select distinct e.trip_id || ' ' || r.scheduled_service_id || ' ' || ph.id from scheduled_service_result_photos ph join scheduled_service_results r on r.id = ph.scheduled_service_result_id join disposal_trip_entries e on e.scheduled_service_id = r.scheduled_service_id order by 1"
 fi
@@ -212,7 +213,7 @@ while read -r id; do
 done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
   "select id from $WRT where client_id = '$PORTAL_CLIENT' and deleted_at is null order by folio")
 while read -r id; do [ -n "$id" ] && PORTAL+=("client-portal/services/$id"); done < <(ids "select id from $SVT where client_id = '$PORTAL_CLIENT' order by id")
-while read -r id; do [ -n "$id" ] && PORTAL+=("client-portal/weighings/$id"); done < <(ids "select distinct trip_id from disposal_trip_entries where client_id = '$PORTAL_CLIENT' order by 1" 2>/dev/null)
+while read -r id; do [ -n "$id" ] && PORTAL+=("client-portal/weighings/$id"); done < <(ids "select distinct $ENTRY_WEIGHING from disposal_trip_entries where client_id = '$PORTAL_CLIENT' order by 1" 2>/dev/null)
 for ep in "${PORTAL[@]}"; do
   name="portal_$(echo "$ep" | sed -E 's#[/?=&]#_#g')"
   code=$(curl -s -b "$PJAR" -o "$OUT/$name.json" -w '%{http_code}' "$API/$ep")

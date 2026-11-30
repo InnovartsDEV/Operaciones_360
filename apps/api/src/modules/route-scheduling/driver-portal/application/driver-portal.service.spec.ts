@@ -289,7 +289,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
         .mockResolvedValue({ id: 'v-1', plate: 'ABC123', name: 'Camión 1' }),
     },
     disposalTripEntry: { findFirst: jest.fn().mockResolvedValue(null) },
-    disposalTrip: { findFirst: jest.fn().mockResolvedValue(null) },
+    weighing: { findFirst: jest.fn().mockResolvedValue(null) },
     location: { findMany: jest.fn().mockResolvedValue([]) },
     order: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -1134,7 +1134,7 @@ describe('DriverPortalService.getDisposal', () => {
       { routes: [makeRoute({ disposalSiteId: SITE.id })] },
     );
     prisma.location.findMany.mockResolvedValue([SITE]);
-    prisma.disposalTrip.findFirst.mockResolvedValueOnce({
+    prisma.weighing.findFirst.mockResolvedValueOnce({
       id: 'trip-1',
       tripNumber: 1,
       status: 'PENDIENTE_INGRESO',
@@ -1162,7 +1162,7 @@ describe('DriverPortalService.getDisposal', () => {
       },
       pendingServiceCount: 2,
     });
-    expect(prisma.disposalTrip.findFirst).toHaveBeenCalledWith(
+    expect(prisma.weighing.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           organizationId: ORG,
@@ -1179,7 +1179,7 @@ describe('DriverPortalService.getDisposal', () => {
       makeService({ status: 'EJECUTADO', completedAt: new Date() }),
     ]);
     prisma.location.findMany.mockResolvedValue([SITE]);
-    prisma.disposalTrip.findFirst.mockResolvedValueOnce({
+    prisma.weighing.findFirst.mockResolvedValueOnce({
       id: 'trip-1',
       tripNumber: 1,
       status: 'EN_PLANTA',
@@ -1197,7 +1197,7 @@ describe('DriverPortalService.getDisposal', () => {
       trip: { status: 'EN_PLANTA', entryAt: entryAt.toISOString() },
       pendingServiceCount: 0,
     });
-    expect(prisma.disposalTrip.findFirst).toHaveBeenCalledWith(
+    expect(prisma.weighing.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           entries: { some: { scheduledServiceId: { in: ['s-1'] } } },

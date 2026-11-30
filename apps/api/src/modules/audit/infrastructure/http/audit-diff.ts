@@ -68,3 +68,25 @@ export function diffEntities(
 
   return changes;
 }
+
+const PROFILE_KEYS_TO_SKIP = new Set([
+  'id',
+  'clientId',
+  'itemTypeId',
+  'orderId',
+  'createdAt',
+  'updatedAt',
+]);
+
+export function flattenWasteProfile(
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  const { wasteProfile, ...rest } = row;
+  if (!isPlainRecord(wasteProfile)) return rest;
+  const extra = Object.fromEntries(
+    Object.entries(wasteProfile).filter(
+      ([key]) => !PROFILE_KEYS_TO_SKIP.has(key) && !(key in rest),
+    ),
+  );
+  return { ...rest, ...extra };
+}

@@ -1,5 +1,10 @@
 import { Prisma } from '@prisma/client';
-import { diffEntities, normalize, redact } from './audit-diff';
+import {
+  diffEntities,
+  flattenWasteProfile,
+  normalize,
+  redact,
+} from './audit-diff';
 
 describe('audit diff', () => {
   it('reports only the fields that actually changed', () => {
@@ -62,5 +67,33 @@ describe('audit diff', () => {
     );
     expect(normalize(new Prisma.Decimal('12.5'))).toBe(12.5);
     expect(normalize(undefined)).toBeNull();
+  });
+
+  it('adds the waste profile fields to the row so their changes are audited', () => {
+    const row = {
+      id: 'o1',
+      folio: 'PAB-1',
+      createdAt: 'x',
+      wasteProfile: {
+        orderId: 'o1',
+        contractType: 'PUBLIC',
+        isPublicUtility: true,
+        createdAt: 'y',
+      },
+    };
+
+    expect(flattenWasteProfile(row)).toEqual({
+      id: 'o1',
+      folio: 'PAB-1',
+      createdAt: 'x',
+      contractType: 'PUBLIC',
+      isPublicUtility: true,
+    });
+  });
+
+  it('drops a missing waste profile', () => {
+    expect(flattenWasteProfile({ id: 'c1', wasteProfile: null })).toEqual({
+      id: 'c1',
+    });
   });
 });

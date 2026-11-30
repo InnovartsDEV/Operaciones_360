@@ -107,7 +107,7 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 | `route_exclusions` | `route_exceptions` | Núcleo | Renombrar | |
 | — | `trips` | Núcleo | Nueva | Jornada de un vehículo en una fecha. Una por vehículo + fecha que hoy aparece en servicios, báscula o salidas |
 | `scheduled_services` | `trip_stops` | Núcleo | Renombrar + columnas | Paradas `PICKUP` o `DELIVERY`, **con el mismo id** (enlaces del portal, fotos) |
-| `disposal_trips` | `trip_stops` (`UNLOAD`) + `weighings` | Núcleo | Juntar | `weighings.id` = `disposal_trips.id`, para que los QR de tiquetes viejos sigan abriendo |
+| `disposal_trips` | `weighings` | Núcleo | Renombrar | Mismos ids (los QR de tiquetes viejos siguen abriendo), colgados del viaje. **Cambio del 2026-11-30 (decisión del dueño):** no se crean paradas `UNLOAD` desde la báscula, ver `plan.md` D5.3 |
 | `scheduled_service_waste_types`, `scheduled_service_discharges`, `disposal_trip_entries` | `trip_stop_lines` | Núcleo | Juntar | Una línea por parada + ítem. Id = el de `disposal_trip_entries` si existe; si no, el de `scheduled_service_waste_types` |
 | — | `trip_stop_line_wastes` | Residuos | Nueva (1:1) | Generador, tratamiento, celda y manifiesto |
 | `scheduled_service_results` | `trip_stop_results` | Núcleo | Renombrar | Se conserva como tabla: es renombrar, no juntar |

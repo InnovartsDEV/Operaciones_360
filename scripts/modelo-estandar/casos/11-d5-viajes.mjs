@@ -68,6 +68,8 @@ if (a.ok && b.ok) {
   const [[tripA2]] = sql(`select trip_id from trip_stops where id = '${a.data.id}'`);
   check('Mover un servicio de día lo pasa al viaje de ese día', movedA.ok && tripA2 !== tripA && tripsOf(secondDay)[0] === tripA2, `${movedA.status} ${movedA.ok ? '' : JSON.stringify(movedA.body).slice(0, 200)}`);
   check('El viaje de origen sigue porque le queda una parada', tripsOf(firstDay).length === 1, String(tripsOf(firstDay).length));
+  const [[dateFrom = '']] = sql(`select coalesce(metadata->'changes'->'serviceDate'->>'from', '') from audit_logs where entity_type = 'ScheduledService' and entity_id = '${a.data.id}' and action like '%updated' order by created_at desc limit 1`);
+  check('La auditoría registra el cambio de día del servicio', dateFrom.startsWith(firstDay), dateFrom || 'sin cambios registrados');
 
   const movedB = await call(bioger, 'PATCH', `scheduled-services/${b.data.id}`, { serviceDate: secondDay });
   const [[tripB2]] = sql(`select trip_id from trip_stops where id = '${b.data.id}'`);

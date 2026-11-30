@@ -283,7 +283,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 |---|---|---|
 | D5.1 | Renombres puros: F5.1, F5.8, F5.9 (10 tablas) | ✅ 2026-11-30 |
 | D5.2 | `trips` + `scheduled_services` → `trip_stops` (F5.2, F5.3) y lo que cuelga de ellas: resultados, fotos, tripulación (F5.6, F5.7 en parte) | ✅ 2026-11-30 |
-| D5.3 | `disposal_trips` → `trip_stops` (`UNLOAD`) + `weighings` (F5.4) | Pendiente |
+| D5.3 | `disposal_trips` → `weighings` colgados del viaje (F5.4, cambiado por decisión del dueño, ver abajo) | ✅ 2026-11-30 |
 | D5.4 | Líneas: `trip_stop_lines` + `trip_stop_line_wastes` (F5.5) | Pendiente |
 | D5.5 | Salidas a `vehicle_departures`, direcciones de recolección a `locations`, `trip_positions` vacía | Pendiente |
 
@@ -305,6 +305,21 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Código | Solo nombres del cliente de Prisma y el SQL directo de la lista y del resumen semanal de servicios (que además ahora ordena por fecha y vehículo: antes el orden dependía de cómo Postgres agrupaba) |
 
 **Cierre de D5.2 (2026-11-30), sobre la base recién restaurada con las 144 migraciones:** `migrate diff` vacío. 84 suites y 1037 pruebas en verde (cambiaron claves y variables de mocks y el SQL esperado en 9 pruebas de repositorios y adaptadores); las de dominio no se tocaron. API: 507 de 507 rutas con el mismo estado. Contenido igual salvo dos diferencias aprobadas: los servicios devuelven además `kind` y `tripId` en las 11 respuestas que entregan la fila completa (campos agregados, nada cambia ni desaparece; igual que `isOwnFleet` en D3), y el resumen semanal sale ordenado (mismo contenido). Datos de control: 137 filas iguales. G7 de 33 a 36: `trip_stops_trip_check`, `trips_dates_check` y `trips_single_day_key`. `casos/11-d5-viajes.mjs`: 22 de 22 (crea, mueve, cancela servicios y revisa viaje creado, reutilizado y borrado; tres creaciones simultáneas quedan en un solo viaje); casos 05 a 10 en verde.
+
+**D5.3 (2026-11-30): pesajes colgados del viaje.**
+
+**Decisión del dueño (2026-11-30):** los viajes de báscula **no** se vuelven paradas `UNLOAD` dentro de `trip_stops`. Meterlos ahí obligaba a filtrar las 80 consultas de servicios (16 archivos) y a mezclar dos máquinas de estados distintas (`ScheduledServiceStatus` y `DisposalTripStatus`); si se escapaba un filtro, aparecían pesajes en la agenda o en los portales. Se eligió colgar el pesaje del viaje: el viaje sabe qué se recogió (paradas) y qué se pesó (pesajes). La parada de descargue se agrega cuando un flujo la use (por ejemplo Gan Dynamic, donde cargar y descargar serán paradas creadas desde sus pedidos). `TripStopKind.UNLOAD` queda reservado.
+
+| Qué | Detalle |
+|---|---|
+| `disposal_trips` → `weighings` | Modelo `Weighing`, mismos ids (los QR de tiquetes viejos siguen abriendo). Nueva `trip_id` con llave a `trips` y CHECK `weighings_trip_check`. `disposal_trips_open_vehicle_key` → `weighings_open_vehicle_key`. Instantes en `timestamptz` |
+| `disposal_trip_entries.trip_id` → `weighing_id` | Para no confundirse con `trips`. En Prisma el campo sigue siendo `tripId`, así que la API no cambia. La tabla pasa en D5.4 |
+| Triggers | `weighings_assign_trip` pone cada pesaje en el viaje de su vehículo y día (lo crea como `CLIENT_ARRIVAL` si el vehículo es de un cliente). Las funciones comunes `trips_find_or_create`, `trips_covers` y `trips_release` las usan paradas y pesajes: un viaje se borra solo cuando no le quedan ni paradas ni pesajes |
+| Código | Solo nombres del cliente de Prisma (`weighing`) |
+
+**Hallazgo H14, corregido en D5.3: la auditoría perdía el "antes" de los cambios.** `AuditInterceptor` busca el modelo de Prisma por el nombre que se audita (`@Audited('ScheduledService')` → `prisma.scheduledService`). Con los renombres de D2 a D5 esos modelos dejaron de existir con ese nombre y la auditoría guardaba solo el cuerpo de la petición en vez de qué cambió, sin dar error. Afectaba a `DisposalSite`, `Treatment`, `TransportationCompany`, `DriverCrewMember`, `WasteRequest` (+ documento, borrador y avisos), `FixedRoute`, `RouteExclusion` y `ScheduledService`; y ya venían rotos de antes `WasteType`, `AxleConfiguration` y `DeliveryProposal`. Se agregaron a `MODEL_BY_ENTITY_TYPE` (el nombre que queda en el registro no cambia). Además, en clientes, tipos de residuo y pedidos, los campos que pasaron a sus perfiles de residuos (D2 y D4) ya no se comparaban: ahora el "antes" incluye el perfil (`flattenWasteProfile`, con prueba). `casos/09` y `casos/11` lo comprueban.
+
+**Cierre de D5.3 (2026-11-30), sobre la base recién restaurada con las 145 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde (2 nuevas de la auditoría; cambiaron mocks en 2 pruebas de repositorio y portal del conductor); las de dominio no se tocaron. API: 507 de 507 rutas con el mismo estado y el mismo contenido que en D5.2 (solo las dos diferencias aprobadas allí). Datos de control: 137 filas iguales. G7 de 36 a 37: `weighings_trip_check`. `casos/12-d5-pesajes.mjs`: 12 de 12 (pesajes en su viaje, tiquete viejo abre por su id, llegada de cliente en viaje `CLIENT_ARRIVAL`, viaje compartido con paradas y borrado solo cuando queda vacío); casos 05 a 11 en verde (09 con 19 y 11 con 23, por las comprobaciones de auditoría).
 
 **Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 

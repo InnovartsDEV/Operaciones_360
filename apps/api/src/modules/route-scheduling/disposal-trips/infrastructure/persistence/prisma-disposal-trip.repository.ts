@@ -1,7 +1,7 @@
 import { vehicleLabel } from '@repo/shared';
 import { Injectable } from '@nestjs/common';
 import type {
-  DisposalTrip as PrismaDisposalTrip,
+  Weighing as PrismaDisposalTrip,
   DisposalTripEntry as PrismaDisposalTripEntry,
   Prisma,
 } from '@prisma/client';
@@ -140,7 +140,7 @@ async function allocateTripNetWeightInTx(
   tx: Prisma.TransactionClient,
   tripId: string,
 ): Promise<void> {
-  const trip = await tx.disposalTrip.findUniqueOrThrow({
+  const trip = await tx.weighing.findUniqueOrThrow({
     where: { id: tripId },
     select: {
       netWeight: true,
@@ -177,7 +177,7 @@ async function nextTripNumber(
   vehicleId: string,
   serviceDate: Date,
 ): Promise<number> {
-  const last = await tx.disposalTrip.findFirst({
+  const last = await tx.weighing.findFirst({
     where: { organizationId, vehicleId, serviceDate },
     orderBy: { tripNumber: 'desc' },
     select: { tripNumber: true },
@@ -210,7 +210,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     id: string,
   ): Promise<DisposalTrip | null> {
     if (!isUuid(id)) return null;
-    const row = await this.prisma.disposalTrip.findFirst({
+    const row = await this.prisma.weighing.findFirst({
       where: { id, organizationId },
       include: ENTRIES_INCLUDE,
     });
@@ -222,7 +222,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     scheduledServiceId: string,
   ): Promise<DisposalTrip | null> {
     if (!isUuid(scheduledServiceId)) return null;
-    const row = await this.prisma.disposalTrip.findFirst({
+    const row = await this.prisma.weighing.findFirst({
       where: {
         organizationId,
         status: 'FINALIZADO',
@@ -239,7 +239,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     scheduledServiceId: string,
   ): Promise<DisposalTrip | null> {
     if (!isUuid(scheduledServiceId)) return null;
-    const row = await this.prisma.disposalTrip.findFirst({
+    const row = await this.prisma.weighing.findFirst({
       where: {
         organizationId,
         status: { in: ['EN_PLANTA', 'FINALIZADO'] },
@@ -253,7 +253,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
 
   async findMany(filter: DisposalTripListFilter): Promise<DisposalTrip[]> {
     const plate = filter.plate ? normalizePlate(filter.plate) : '';
-    const rows = await this.prisma.disposalTrip.findMany({
+    const rows = await this.prisma.weighing.findMany({
       where: {
         organizationId: filter.organizationId,
         ...(filter.status ? { status: filter.status } : {}),
@@ -282,7 +282,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     from: Date,
     to: Date,
   ): Promise<DisposalTrip[]> {
-    const rows = await this.prisma.disposalTrip.findMany({
+    const rows = await this.prisma.weighing.findMany({
       where: {
         organizationId,
         status: 'FINALIZADO',
@@ -416,7 +416,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     organizationId: string,
     vehicleId: string,
   ): Promise<DisposalTrip | null> {
-    const row = await this.prisma.disposalTrip.findFirst({
+    const row = await this.prisma.weighing.findFirst({
       where: { organizationId, vehicleId, status: { in: OPEN_STATUSES } },
       orderBy: [{ serviceDate: 'desc' }, { createdAt: 'desc' }],
       include: ENTRIES_INCLUDE,
@@ -428,7 +428,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     organizationId: string,
     vehicleId: string,
   ): Promise<DisposalTrip | null> {
-    const row = await this.prisma.disposalTrip.findFirst({
+    const row = await this.prisma.weighing.findFirst({
       where: { organizationId, vehicleId, status: 'FINALIZADO' },
       orderBy: [
         { serviceDate: 'desc' },
@@ -445,7 +445,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     vehicleId: string,
     take: number,
   ): Promise<DisposalTrip[]> {
-    const rows = await this.prisma.disposalTrip.findMany({
+    const rows = await this.prisma.weighing.findMany({
       where: { organizationId, vehicleId, status: 'FINALIZADO' },
       orderBy: [{ serviceDate: 'desc' }, { createdAt: 'desc' }],
       take,
@@ -493,7 +493,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       where: { status: 'PENDIENTE_INGRESO' },
     });
     if (groups.length === 0) return [];
-    const open = await this.prisma.disposalTrip.findMany({
+    const open = await this.prisma.weighing.findMany({
       where: {
         status: { in: OPEN_STATUSES },
         vehicleId: { in: groups.map((group) => group.vehicleId) },
@@ -519,7 +519,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       return await this.takeOpenTripInTransaction(input);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
-      const row = await this.prisma.disposalTrip.findFirst({
+      const row = await this.prisma.weighing.findFirst({
         where: {
           organizationId: input.organizationId,
           vehicleId: input.vehicleId,
@@ -535,7 +535,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     input: TakeOpenTripInput,
   ): Promise<DisposalTrip | null> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const open = await tx.disposalTrip.findFirst({
+      const open = await tx.weighing.findFirst({
         where: {
           organizationId: input.organizationId,
           vehicleId: input.vehicleId,
@@ -553,7 +553,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
             open.status === 'PENDIENTE_INGRESO' &&
             open.driverId !== input.driverId
           ) {
-            return tx.disposalTrip.update({
+            return tx.weighing.update({
               where: { id: open.id },
               data: { driverId: input.driverId },
               include: ENTRIES_INCLUDE,
@@ -568,7 +568,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           input.serviceDate,
         );
         if (pending === 0) return open;
-        return tx.disposalTrip.update({
+        return tx.weighing.update({
           where: { id: open.id },
           data: {
             serviceDate: input.serviceDate,
@@ -593,7 +593,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       );
       if (pending === 0) return null;
 
-      return tx.disposalTrip.create({
+      return tx.weighing.create({
         data: {
           organizationId: input.organizationId,
           vehicleId: input.vehicleId,
@@ -725,7 +725,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
   async registerEntry(input: RegisterTripEntryInput): Promise<DisposalTrip> {
     try {
       const row = await this.prisma.$transaction(async (tx) => {
-        const trip = await tx.disposalTrip.updateMany({
+        const trip = await tx.weighing.updateMany({
           where: {
             id: input.tripId,
             organizationId: input.organizationId,
@@ -781,7 +781,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           })),
         });
 
-        return tx.disposalTrip.findUniqueOrThrow({
+        return tx.weighing.findUniqueOrThrow({
           where: { id: input.tripId },
           include: ENTRIES_INCLUDE,
         });
@@ -797,7 +797,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
 
   async registerExit(input: RegisterTripExitInput): Promise<DisposalTrip> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const trip = await tx.disposalTrip.updateMany({
+      const trip = await tx.weighing.updateMany({
         where: {
           id: input.tripId,
           organizationId: input.organizationId,
@@ -825,7 +825,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         data: { tareWeight: input.weight },
       });
       await allocateTripNetWeightInTx(tx, input.tripId);
-      return tx.disposalTrip.findUniqueOrThrow({
+      return tx.weighing.findUniqueOrThrow({
         where: { id: input.tripId },
         include: ENTRIES_INCLUDE,
       });
@@ -837,7 +837,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     input: ConfirmTripUnloadInput,
   ): Promise<DisposalTrip | null> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.disposalTrip.updateMany({
+      const updated = await tx.weighing.updateMany({
         where: {
           id: input.tripId,
           organizationId: input.organizationId,
@@ -858,7 +858,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       });
       if (updated.count === 0) return null;
       if (input.finalize) await allocateTripNetWeightInTx(tx, input.tripId);
-      return tx.disposalTrip.findUniqueOrThrow({
+      return tx.weighing.findUniqueOrThrow({
         where: { id: input.tripId },
         include: ENTRIES_INCLUDE,
       });
@@ -870,7 +870,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     input: AdjustTripAllocationInput,
   ): Promise<DisposalTrip> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const touched = await tx.disposalTrip.updateMany({
+      const touched = await tx.weighing.updateMany({
         where: {
           id: input.tripId,
           organizationId: input.organizationId,
@@ -895,7 +895,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           throw new DisposalTripConflictError(TRIP_CHANGED_MESSAGE);
         }
       }
-      return tx.disposalTrip.findUniqueOrThrow({
+      return tx.weighing.findUniqueOrThrow({
         where: { id: input.tripId },
         include: ENTRIES_INCLUDE,
       });
@@ -908,7 +908,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
     tripId: string,
   ): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
-      const trip = await tx.disposalTrip.findFirst({
+      const trip = await tx.weighing.findFirst({
         where: { id: tripId, organizationId },
         select: { ticketNumber: true },
       });
@@ -917,7 +917,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
       }
       if (trip.ticketNumber !== null) return trip.ticketNumber;
       const ticketNumber = await nextTicketNumber(tx, organizationId);
-      const updated = await tx.disposalTrip.updateMany({
+      const updated = await tx.weighing.updateMany({
         where: { id: tripId, organizationId, ticketNumber: null },
         data: { ticketNumber },
       });

@@ -16,7 +16,13 @@ import {
   type AuditLogPort,
 } from '../../domain/ports/audit-log.port';
 import { AUDITED_ENTITY_TYPE, AUDITED_MODEL } from './audited.decorator';
-import { diffEntities, isPlainRecord, normalize, redact } from './audit-diff';
+import {
+  diffEntities,
+  flattenWasteProfile,
+  isPlainRecord,
+  normalize,
+  redact,
+} from './audit-diff';
 
 interface AuditableRequest {
   method: string;
@@ -37,14 +43,32 @@ const SNAPSHOT_METHODS = new Set(['PATCH', 'PUT', 'DELETE']);
 
 const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
   Role: 'organizationRole',
-  Treatment: 'tratamiento',
+  Treatment: 'wasteTreatment',
+  WasteType: 'itemType',
+  DisposalSite: 'location',
+  AxleConfiguration: 'configuracionEjes',
+  TransportationCompany: 'carrier',
+  DriverCrewMember: 'crewMember',
+  WasteRequest: 'order',
+  WasteRequestDocument: 'orderDocument',
+  WasteRequestDraft: 'orderDraft',
+  WasteRequestNotificationSettings: 'orderNotificationSettings',
+  FixedRoute: 'routeTemplate',
+  RouteExclusion: 'routeException',
+  ScheduledService: 'tripStop',
+  DeliveryProposal: 'scheduleProposal',
   UserSession: null,
   OrganizationSupportAccess: null,
   SiesaSync: null,
 };
 
+const MODELS_WITH_WASTE_PROFILE = new Set(['client', 'itemType', 'order']);
+
 type PrismaDelegate = {
-  findUnique?: (args: { where: { id: string } }) => Promise<unknown>;
+  findUnique?: (args: {
+    where: { id: string };
+    include?: Record<string, boolean>;
+  }) => Promise<unknown>;
 };
 
 @Injectable()
@@ -132,8 +156,13 @@ export class AuditInterceptor implements NestInterceptor {
     if (typeof delegate?.findUnique !== 'function') return null;
 
     try {
-      const row = await delegate.findUnique({ where: { id } });
-      return isPlainRecord(row) ? row : null;
+      const withProfile = MODELS_WITH_WASTE_PROFILE.has(model);
+      const row = await delegate.findUnique({
+        where: { id },
+        ...(withProfile ? { include: { wasteProfile: true } } : {}),
+      });
+      if (!isPlainRecord(row)) return null;
+      return withProfile ? flattenWasteProfile(row) : row;
     } catch (error) {
       this.logger.warn(`Audit snapshot failed for model "${model}"`, error);
       return null;

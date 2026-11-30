@@ -50,7 +50,7 @@ async function archivePreviousRun(organizationId: string) {
     select: { id: true },
   });
   const now = new Date();
-  await prisma.disposalTrip.deleteMany({
+  await prisma.weighing.deleteMany({
     where: {
       vehicleId: { in: vehicleIds },
       status: 'PENDIENTE_INGRESO',
@@ -704,7 +704,7 @@ async function main() {
     [v3, d3],
     [v4, d4],
   ] as const) {
-    await prisma.disposalTrip.create({
+    await prisma.weighing.create({
       data: {
         organizationId,
         vehicleId: vehicle.id,

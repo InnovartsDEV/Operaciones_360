@@ -92,6 +92,8 @@ if (created.ok) {
   const edited = await call(bioger, 'PATCH', `waste-requests/${order.id}`, { ...body, clientId: undefined, isPublicUtility: false, nuapCode: null, contractType: 'PRIVATE' });
   const [[pu2, nuap2, ct2]] = sql(`select is_public_utility, coalesce(nuap_code, '-'), contract_type from order_wastes where order_id = '${order.id}'`);
   check('Editar la solicitud actualiza order_wastes', edited.ok && pu2 === 'f' && nuap2 === '-' && ct2 === 'PRIVATE', `${edited.status} ${pu2} ${nuap2} ${ct2} ${edited.ok ? '' : JSON.stringify(edited.body).slice(0, 200)}`);
+  const [[contractFrom = '', contractTo = '']] = sql(`select coalesce(metadata->'changes'->'contractType'->>'from', ''), coalesce(metadata->'changes'->'contractType'->>'to', '') from audit_logs where entity_type = 'WasteRequest' and entity_id = '${order.id}' and action like '%updated' order by created_at desc limit 1`);
+  check('La auditoría registra el cambio de un dato de residuos (de PUBLIC a PRIVATE)', contractFrom === 'PUBLIC' && contractTo === 'PRIVATE', `${contractFrom} → ${contractTo}`);
   const [[lines2, profiles2]] = sql(`select count(*), count(w.order_line_id) from order_lines l left join order_line_wastes w on w.order_line_id = l.id where l.order_id = '${order.id}'`);
   check('Las líneas reescritas conservan su perfil', lines2 === String(body.items.length) && profiles2 === lines2, `${lines2} ${profiles2}`);
 

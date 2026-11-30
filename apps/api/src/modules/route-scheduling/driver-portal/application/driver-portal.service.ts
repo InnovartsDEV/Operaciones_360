@@ -867,7 +867,7 @@ export class DriverPortalService {
       const vehicleId = latestCompleted(pending).vehicleId;
       const [vehicle, trip, sites] = await Promise.all([
         this.findDisposalVehicle(organizationId, vehicleId),
-        this.prisma.disposalTrip.findFirst({
+        this.prisma.weighing.findFirst({
           where: { organizationId, vehicleId, status: 'PENDIENTE_INGRESO' },
           orderBy: { createdAt: 'desc' },
           select: DISPOSAL_TRIP_SELECT,
@@ -888,7 +888,7 @@ export class DriverPortalService {
       .filter((s) => s.status === 'EJECUTADO')
       .map((s) => s.id);
     if (executedIds.length === 0) return NO_DISPOSAL;
-    const trip = await this.prisma.disposalTrip.findFirst({
+    const trip = await this.prisma.weighing.findFirst({
       where: {
         organizationId,
         status: { in: ['EN_PLANTA', 'FINALIZADO'] },

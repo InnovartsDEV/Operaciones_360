@@ -43,7 +43,7 @@ function tripRow(overrides: Record<string, unknown> = {}) {
 }
 
 function makePrisma() {
-  const disposalTrip = {
+  const weighing = {
     findFirst: jest.fn(),
     findMany: jest.fn().mockResolvedValue([]),
     create: jest
@@ -84,7 +84,7 @@ function makePrisma() {
   const scale = { findFirst: jest.fn().mockResolvedValue(null) };
   const tx = {
     vehicle,
-    disposalTrip,
+    weighing,
     tripStop,
     disposalTripEntry,
     sequenceCounter: disposalTripTicketCounter,
@@ -100,7 +100,7 @@ function makePrisma() {
   const repository = new PrismaDisposalTripRepository(prisma as never);
   return {
     repository,
-    disposalTrip,
+    weighing,
     tripStop,
     disposalTripEntry,
     disposalTripTicketCounter,
@@ -173,7 +173,7 @@ describe('PrismaDisposalTripRepository', () => {
     const EXITED_TO = new Date('2026-09-29T05:00:00.000Z');
 
     it('also matches the trips finalized within the exit range', async () => {
-      const { repository, disposalTrip } = makePrisma();
+      const { repository, weighing } = makePrisma();
 
       await repository.findMany({
         organizationId: 'org-1',
@@ -183,7 +183,7 @@ describe('PrismaDisposalTripRepository', () => {
         exitedTo: EXITED_TO,
       });
 
-      expect(disposalTrip.findMany).toHaveBeenCalledWith(
+      expect(weighing.findMany).toHaveBeenCalledWith(
         containing({
           where: containing({
             OR: [
@@ -200,7 +200,7 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('does not add the exit branch without a range', async () => {
-      const { repository, disposalTrip } = makePrisma();
+      const { repository, weighing } = makePrisma();
 
       await repository.findMany({
         organizationId: 'org-1',
@@ -208,7 +208,7 @@ describe('PrismaDisposalTripRepository', () => {
         includeOpen: false,
       });
 
-      expect(disposalTrip.findMany).toHaveBeenCalledWith(
+      expect(weighing.findMany).toHaveBeenCalledWith(
         containing({
           where: containing({ OR: [{ serviceDate: YESTERDAY }] }),
         }),
@@ -216,7 +216,7 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('keeps restricting by the requested status', async () => {
-      const { repository, disposalTrip } = makePrisma();
+      const { repository, weighing } = makePrisma();
 
       await repository.findMany({
         organizationId: 'org-1',
@@ -227,7 +227,7 @@ describe('PrismaDisposalTripRepository', () => {
         status: 'FINALIZADO',
       });
 
-      expect(disposalTrip.findMany).toHaveBeenCalledWith(
+      expect(weighing.findMany).toHaveBeenCalledWith(
         containing({ where: containing({ status: 'FINALIZADO' }) }),
       );
     });
@@ -354,12 +354,12 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('findVehiclesAwaitingTrip', () => {
     it('returns the vehicles with pending services and no open trip', async () => {
-      const { repository, tripStop, disposalTrip } = makePrisma();
+      const { repository, tripStop, weighing } = makePrisma();
       tripStop.groupBy.mockResolvedValue([
         { organizationId: 'org-1', vehicleId: 'veh-1', serviceDate: TODAY },
         { organizationId: 'org-1', vehicleId: 'veh-2', serviceDate: TODAY },
       ]);
-      disposalTrip.findMany.mockResolvedValue([
+      weighing.findMany.mockResolvedValue([
         { organizationId: 'org-1', vehicleId: 'veh-1' },
       ]);
 
@@ -371,12 +371,12 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('takeOpenTrip', () => {
     it('creates the first trip of the day when there are pending services', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst.mockResolvedValue(null);
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst.mockResolvedValue(null);
 
       const trip = await repository.takeOpenTrip(takeInput);
 
-      expect(disposalTrip.create).toHaveBeenCalledWith(
+      expect(weighing.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: containing({
             vehicleId: 'veh-1',
@@ -390,14 +390,14 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('numbers a new trip after a finished one of the same day', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ tripNumber: 1 });
 
       const trip = await repository.takeOpenTrip(takeInput);
 
-      expect(disposalTrip.findFirst).toHaveBeenNthCalledWith(
+      expect(weighing.findFirst).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({
           where: {
@@ -411,25 +411,25 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('reuses the open trip of the vehicle', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst.mockResolvedValue(
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst.mockResolvedValue(
         tripRow({ status: 'EN_PLANTA', entryWeight: null }),
       );
 
       const trip = await repository.takeOpenTrip(takeInput);
 
       expect(trip?.status).toBe('EN_PLANTA');
-      expect(disposalTrip.create).not.toHaveBeenCalled();
-      expect(disposalTrip.update).not.toHaveBeenCalled();
+      expect(weighing.create).not.toHaveBeenCalled();
+      expect(weighing.update).not.toHaveBeenCalled();
     });
 
     it('refreshes the driver of a pending trip when the pending services change', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst.mockResolvedValue(tripRow({ driverId: 'drv-9' }));
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst.mockResolvedValue(tripRow({ driverId: 'drv-9' }));
 
       await repository.takeOpenTrip(takeInput);
 
-      expect(disposalTrip.update).toHaveBeenCalledWith(
+      expect(weighing.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'trip-1' },
           data: { driverId: 'drv-1' },
@@ -438,14 +438,14 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('moves a stale placeholder trip to today when today has pending services', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst
         .mockResolvedValueOnce(tripRow({ serviceDate: YESTERDAY }))
         .mockResolvedValueOnce(null);
 
       const trip = await repository.takeOpenTrip(takeInput);
 
-      expect(disposalTrip.update).toHaveBeenCalledWith(
+      expect(weighing.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'trip-1' },
           data: containing({ serviceDate: TODAY, tripNumber: 1 }),
@@ -455,21 +455,21 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('returns null when the vehicle has neither an open trip nor pending services', async () => {
-      const { repository, disposalTrip, tripStop } = makePrisma();
-      disposalTrip.findFirst.mockResolvedValue(null);
+      const { repository, weighing, tripStop } = makePrisma();
+      weighing.findFirst.mockResolvedValue(null);
       tripStop.count.mockResolvedValue(0);
 
       await expect(repository.takeOpenTrip(takeInput)).resolves.toBeNull();
-      expect(disposalTrip.create).not.toHaveBeenCalled();
+      expect(weighing.create).not.toHaveBeenCalled();
     });
 
     it('returns the trip created by a concurrent lookup on a unique violation', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(tripRow({ id: 'trip-concurrent' }));
-      disposalTrip.create.mockRejectedValue({ code: 'P2002' });
+      weighing.create.mockRejectedValue({ code: 'P2002' });
 
       const trip = await repository.takeOpenTrip(takeInput);
 
@@ -479,8 +479,7 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('registerEntry', () => {
     it('assigns the next ticket number of the organization', async () => {
-      const { repository, disposalTrip, disposalTripTicketCounter } =
-        makePrisma();
+      const { repository, weighing, disposalTripTicketCounter } = makePrisma();
 
       await repository.registerEntry(entryInput);
 
@@ -501,18 +500,18 @@ describe('PrismaDisposalTripRepository', () => {
           update: { lastValue: { increment: 1 } },
         }),
       );
-      expect(disposalTrip.updateMany).toHaveBeenCalledWith(
+      expect(weighing.updateMany).toHaveBeenCalledWith(
         containing({ data: containing({ ticketNumber: 7 }) }),
       );
     });
 
     it('moves the trip to EN_PLANTA, the services to EJECUTADO and stores the entries', async () => {
-      const { repository, disposalTrip, tripStop, disposalTripEntry } =
+      const { repository, weighing, tripStop, disposalTripEntry } =
         makePrisma();
 
       await repository.registerEntry(entryInput);
 
-      expect(disposalTrip.updateMany).toHaveBeenCalledWith({
+      expect(weighing.updateMany).toHaveBeenCalledWith({
         where: {
           id: 'trip-1',
           organizationId: 'org-1',
@@ -525,9 +524,9 @@ describe('PrismaDisposalTripRepository', () => {
           entryByMemberId: 'member-1',
         }),
       });
-      const update = (
-        disposalTrip.updateMany.mock.calls as unknown[][]
-      )[0][0] as { data: object };
+      const update = (weighing.updateMany.mock.calls as unknown[][])[0][0] as {
+        data: object;
+      };
       expect(update.data).not.toHaveProperty('disposalSiteId');
       expect(tripStop.updateMany).toHaveBeenCalledWith({
         where: {
@@ -555,8 +554,8 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('maps the disposal site of each stored entry onto the domain trip', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findUniqueOrThrow.mockResolvedValue(
+      const { repository, weighing } = makePrisma();
+      weighing.findUniqueOrThrow.mockResolvedValue(
         tripRow({
           status: 'EN_PLANTA',
           entries: [
@@ -587,8 +586,8 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('throws a conflict when another operator already moved the trip', async () => {
-      const { repository, disposalTrip, tripStop } = makePrisma();
-      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+      const { repository, weighing, tripStop } = makePrisma();
+      weighing.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
         DisposalTripConflictError,
@@ -618,8 +617,8 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('registerExit', () => {
     it('only finishes trips that are in the plant', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+      const { repository, weighing } = makePrisma();
+      weighing.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
         repository.registerExit({
@@ -635,7 +634,7 @@ describe('PrismaDisposalTripRepository', () => {
           observations: null,
         }),
       ).rejects.toBeInstanceOf(DisposalTripConflictError);
-      expect(disposalTrip.updateMany).toHaveBeenCalledWith(
+      expect(weighing.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
             id: 'trip-1',
@@ -652,8 +651,8 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('splits the net weight between the entries proportionally to the declared kg', async () => {
-      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
-      disposalTrip.findUniqueOrThrow
+      const { repository, weighing, disposalTripEntry } = makePrisma();
+      weighing.findUniqueOrThrow
         .mockResolvedValueOnce({
           netWeight: 4500,
           entries: [
@@ -687,8 +686,8 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('skips the split for trips registered without declared kg', async () => {
-      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
-      disposalTrip.findUniqueOrThrow
+      const { repository, weighing, disposalTripEntry } = makePrisma();
+      weighing.findUniqueOrThrow
         .mockResolvedValueOnce({
           netWeight: 4500,
           entries: [{ id: 'e-a', declaredKg: null }],
@@ -725,8 +724,8 @@ describe('PrismaDisposalTripRepository', () => {
     };
 
     it('splits the net weight when the unload finalizes a tare trip', async () => {
-      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
-      disposalTrip.findUniqueOrThrow
+      const { repository, weighing, disposalTripEntry } = makePrisma();
+      weighing.findUniqueOrThrow
         .mockResolvedValueOnce({
           netWeight: 6000,
           entries: [{ id: 'e-a', declaredKg: 5000 }],
@@ -750,8 +749,8 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('returns null when the unload was already confirmed', async () => {
-      const { repository, disposalTrip, disposalTripEntry } = makePrisma();
-      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+      const { repository, weighing, disposalTripEntry } = makePrisma();
+      weighing.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
         repository.confirmUnload({ ...unloadInput, finalize: true }),
@@ -762,9 +761,8 @@ describe('PrismaDisposalTripRepository', () => {
 
   describe('ensureTicketNumber', () => {
     it('keeps the number a trip already has', async () => {
-      const { repository, disposalTrip, disposalTripTicketCounter } =
-        makePrisma();
-      disposalTrip.findFirst.mockResolvedValue({ ticketNumber: 3 });
+      const { repository, weighing, disposalTripTicketCounter } = makePrisma();
+      weighing.findFirst.mockResolvedValue({ ticketNumber: 3 });
 
       await expect(
         repository.ensureTicketNumber('org-1', 'trip-1'),
@@ -773,23 +771,22 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('assigns the next number to a trip that has none', async () => {
-      const { repository, disposalTrip, disposalTripTicketCounter } =
-        makePrisma();
-      disposalTrip.findFirst.mockResolvedValue({ ticketNumber: null });
+      const { repository, weighing, disposalTripTicketCounter } = makePrisma();
+      weighing.findFirst.mockResolvedValue({ ticketNumber: null });
 
       await expect(
         repository.ensureTicketNumber('org-1', 'trip-1'),
       ).resolves.toBe(7);
       expect(disposalTripTicketCounter.upsert).toHaveBeenCalled();
-      expect(disposalTrip.updateMany).toHaveBeenCalledWith({
+      expect(weighing.updateMany).toHaveBeenCalledWith({
         where: { id: 'trip-1', organizationId: 'org-1', ticketNumber: null },
         data: { ticketNumber: 7 },
       });
     });
 
     it('rejects a trip from another organization', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst.mockResolvedValue(null);
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst.mockResolvedValue(null);
 
       await expect(
         repository.ensureTicketNumber('org-1', 'trip-x'),
@@ -797,9 +794,9 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('fails when another request assigned the number first', async () => {
-      const { repository, disposalTrip } = makePrisma();
-      disposalTrip.findFirst.mockResolvedValue({ ticketNumber: null });
-      disposalTrip.updateMany.mockResolvedValue({ count: 0 });
+      const { repository, weighing } = makePrisma();
+      weighing.findFirst.mockResolvedValue({ ticketNumber: null });
+      weighing.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
         repository.ensureTicketNumber('org-1', 'trip-1'),
