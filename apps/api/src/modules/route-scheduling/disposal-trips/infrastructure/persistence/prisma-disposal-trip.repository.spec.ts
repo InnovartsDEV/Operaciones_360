@@ -66,7 +66,7 @@ function makePrisma() {
     findMany: jest.fn().mockResolvedValue([]),
     groupBy: jest.fn().mockResolvedValue([]),
   };
-  const disposalTripEntry = {
+  const weighingEntry = {
     createMany: jest.fn().mockResolvedValue({ count: 1 }),
     update: jest.fn().mockResolvedValue({}),
   };
@@ -86,7 +86,7 @@ function makePrisma() {
     vehicle,
     weighing,
     tripStop,
-    disposalTripEntry,
+    weighingEntry,
     sequenceCounter: disposalTripTicketCounter,
   };
   const prisma = {
@@ -102,7 +102,7 @@ function makePrisma() {
     repository,
     weighing,
     tripStop,
-    disposalTripEntry,
+    weighingEntry,
     disposalTripTicketCounter,
     vehicle,
     parameter,
@@ -506,7 +506,7 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('moves the trip to EN_PLANTA, the services to EJECUTADO and stores the entries', async () => {
-      const { repository, weighing, tripStop, disposalTripEntry } =
+      const { repository, weighing, tripStop, weighingEntry } =
         makePrisma();
 
       await repository.registerEntry(entryInput);
@@ -536,16 +536,16 @@ describe('PrismaDisposalTripRepository', () => {
         },
         data: { status: 'EJECUTADO' },
       });
-      expect(disposalTripEntry.createMany).toHaveBeenCalled();
+      expect(weighingEntry.createMany).toHaveBeenCalled();
     });
 
     it('persists the disposal site of each entry', async () => {
-      const { repository, disposalTripEntry } = makePrisma();
+      const { repository, weighingEntry } = makePrisma();
 
       await repository.registerEntry(entryInput);
 
       const data = (
-        disposalTripEntry.createMany.mock.calls as unknown[][]
+        weighingEntry.createMany.mock.calls as unknown[][]
       )[0][0] as { data: { disposalSiteId: string }[] };
       expect(data.data.map((row) => row.disposalSiteId)).toEqual([
         'site-1',
@@ -596,18 +596,18 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('throws a conflict when a service is no longer pending', async () => {
-      const { repository, tripStop, disposalTripEntry } = makePrisma();
+      const { repository, tripStop, weighingEntry } = makePrisma();
       tripStop.updateMany.mockResolvedValue({ count: 1 });
 
       await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
         DisposalTripConflictError,
       );
-      expect(disposalTripEntry.createMany).not.toHaveBeenCalled();
+      expect(weighingEntry.createMany).not.toHaveBeenCalled();
     });
 
     it('translates a duplicated entry into a conflict', async () => {
-      const { repository, disposalTripEntry } = makePrisma();
-      disposalTripEntry.createMany.mockRejectedValue({ code: 'P2002' });
+      const { repository, weighingEntry } = makePrisma();
+      weighingEntry.createMany.mockRejectedValue({ code: 'P2002' });
 
       await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
         DisposalTripConflictError,
@@ -651,7 +651,7 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('splits the net weight between the entries proportionally to the declared kg', async () => {
-      const { repository, weighing, disposalTripEntry } = makePrisma();
+      const { repository, weighing, weighingEntry } = makePrisma();
       weighing.findUniqueOrThrow
         .mockResolvedValueOnce({
           netWeight: 4500,
@@ -675,18 +675,18 @@ describe('PrismaDisposalTripRepository', () => {
         observations: null,
       });
 
-      expect(disposalTripEntry.update).toHaveBeenCalledWith({
+      expect(weighingEntry.update).toHaveBeenCalledWith({
         where: { id: 'e-a' },
         data: { allocatedNetWeight: 1800 },
       });
-      expect(disposalTripEntry.update).toHaveBeenCalledWith({
+      expect(weighingEntry.update).toHaveBeenCalledWith({
         where: { id: 'e-b' },
         data: { allocatedNetWeight: 2700 },
       });
     });
 
     it('skips the split for trips registered without declared kg', async () => {
-      const { repository, weighing, disposalTripEntry } = makePrisma();
+      const { repository, weighing, weighingEntry } = makePrisma();
       weighing.findUniqueOrThrow
         .mockResolvedValueOnce({
           netWeight: 4500,
@@ -707,7 +707,7 @@ describe('PrismaDisposalTripRepository', () => {
         observations: null,
       });
 
-      expect(disposalTripEntry.update).not.toHaveBeenCalled();
+      expect(weighingEntry.update).not.toHaveBeenCalled();
     });
   });
 
@@ -724,7 +724,7 @@ describe('PrismaDisposalTripRepository', () => {
     };
 
     it('splits the net weight when the unload finalizes a tare trip', async () => {
-      const { repository, weighing, disposalTripEntry } = makePrisma();
+      const { repository, weighing, weighingEntry } = makePrisma();
       weighing.findUniqueOrThrow
         .mockResolvedValueOnce({
           netWeight: 6000,
@@ -734,28 +734,28 @@ describe('PrismaDisposalTripRepository', () => {
 
       await repository.confirmUnload({ ...unloadInput, finalize: true });
 
-      expect(disposalTripEntry.update).toHaveBeenCalledWith({
+      expect(weighingEntry.update).toHaveBeenCalledWith({
         where: { id: 'e-a' },
         data: { allocatedNetWeight: 6000 },
       });
     });
 
     it('does not split while the trip still waits for the exit weighing', async () => {
-      const { repository, disposalTripEntry } = makePrisma();
+      const { repository, weighingEntry } = makePrisma();
 
       await repository.confirmUnload({ ...unloadInput, finalize: false });
 
-      expect(disposalTripEntry.update).not.toHaveBeenCalled();
+      expect(weighingEntry.update).not.toHaveBeenCalled();
     });
 
     it('returns null when the unload was already confirmed', async () => {
-      const { repository, weighing, disposalTripEntry } = makePrisma();
+      const { repository, weighing, weighingEntry } = makePrisma();
       weighing.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
         repository.confirmUnload({ ...unloadInput, finalize: true }),
       ).resolves.toBeNull();
-      expect(disposalTripEntry.update).not.toHaveBeenCalled();
+      expect(weighingEntry.update).not.toHaveBeenCalled();
     });
   });
 

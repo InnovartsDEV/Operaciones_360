@@ -836,7 +836,7 @@ export class DriverPortalService {
 
   private async scaleEntryAt(service: ScheduledService): Promise<Date | null> {
     if (service.status !== 'EJECUTADO') return null;
-    const entry = await this.prisma.disposalTripEntry.findFirst({
+    const entry = await this.prisma.weighingEntry.findFirst({
       where: {
         organizationId: service.organizationId,
         scheduledServiceId: service.id,

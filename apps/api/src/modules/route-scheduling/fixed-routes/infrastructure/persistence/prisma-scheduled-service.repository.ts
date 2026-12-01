@@ -722,7 +722,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
 
   async cancelRequestService(id: string): Promise<ScheduledService> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const entries = await tx.disposalTripEntry.count({
+      const entries = await tx.weighingEntry.count({
         where: { scheduledServiceId: id },
       });
       if (entries > 0) throw new ScheduledServiceLockedError();
@@ -962,7 +962,7 @@ export class PrismaScheduledServiceRepository implements ScheduledServiceReposit
   }
 
   async hasDisposalTripEntry(id: string): Promise<boolean> {
-    const count = await this.prisma.disposalTripEntry.count({
+    const count = await this.prisma.weighingEntry.count({
       where: { scheduledServiceId: id },
     });
     return count > 0;

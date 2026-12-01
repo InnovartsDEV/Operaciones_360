@@ -65,7 +65,7 @@ function makeService(options: {
         },
       ]),
     },
-    disposalTripEntry: {
+    weighingEntry: {
       findMany: jest.fn().mockResolvedValue(
         (options.entries ?? []).map((entry, index) => ({
           wasteTypeId: RESPEL,

@@ -2,7 +2,7 @@ import { vehicleLabel } from '@repo/shared';
 import { Injectable } from '@nestjs/common';
 import type {
   Weighing as PrismaDisposalTrip,
-  DisposalTripEntry as PrismaDisposalTripEntry,
+  WeighingEntry as PrismaDisposalTripEntry,
   Prisma,
 } from '@prisma/client';
 import {
@@ -157,7 +157,7 @@ async function allocateTripNetWeightInTx(
     })),
   );
   for (const [entryId, allocatedNetWeight] of allocation) {
-    await tx.disposalTripEntry.update({
+    await tx.weighingEntry.update({
       where: { id: entryId },
       data: { allocatedNetWeight },
     });
@@ -761,7 +761,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           throw new DisposalTripConflictError(TRIP_SERVICES_CHANGED_MESSAGE);
         }
 
-        await tx.disposalTripEntry.createMany({
+        await tx.weighingEntry.createMany({
           data: input.entries.map((entry) => ({
             organizationId: input.organizationId,
             tripId: input.tripId,
@@ -883,7 +883,7 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         throw new DisposalTripConflictError(TRIP_CHANGED_MESSAGE);
       }
       for (const entry of input.entries) {
-        const updated = await tx.disposalTripEntry.updateMany({
+        const updated = await tx.weighingEntry.updateMany({
           where: {
             id: entry.entryId,
             tripId: input.tripId,

@@ -220,7 +220,7 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
       this.prisma.stopCollection.count({
         where: { wasteTypeId: id },
       }),
-      this.prisma.disposalTripEntry.count({ where: { wasteTypeId: id } }),
+      this.prisma.weighingEntry.count({ where: { wasteTypeId: id } }),
     ]);
     return counts.reduce((total, count) => total + count, 0);
   }

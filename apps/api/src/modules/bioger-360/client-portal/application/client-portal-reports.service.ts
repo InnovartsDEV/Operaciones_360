@@ -66,7 +66,7 @@ export class ClientPortalReportsService {
   ): Promise<ClientWeighingReport> {
     const client = await this.requireClient(userId, organizationId);
     const [entries, tariffs, generatorLinks] = await Promise.all([
-      this.prisma.disposalTripEntry.findMany({
+      this.prisma.weighingEntry.findMany({
         where: {
           organizationId,
           clientId: client.id,

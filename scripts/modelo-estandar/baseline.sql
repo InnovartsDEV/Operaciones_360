@@ -40,7 +40,7 @@ select 'status.delivery_proposals', status::text || ':' || kind::text, count(*) 
 select 'status.delivery_windows', status::text, count(*) from client_delivery_windows group by status order by 2;
 
 -- 3. Kg netos repartidos por cliente y mes
-select 'kg.net_by_client_month', coalesce(e.client_id, 'sin_cliente') || ':' || to_char(t.service_date, 'YYYY-MM'),
+select 'kg.net_by_client_month', coalesce(e.client_id::text, 'sin_cliente') || ':' || to_char(t.service_date, 'YYYY-MM'),
        round(sum(e.allocated_net_weight), 2)
 from disposal_trip_entries e join disposal_trips t on t.id = e.trip_id
 group by 2 order by 2;

@@ -205,7 +205,7 @@ model Organization {
   scheduledServiceDischargeCounters ScheduledServiceDischargeCounter[]
   disposalTrips                     Weighing[]
   disposalTripTicketCounters        DisposalTripTicketCounter[]
-  disposalTripEntries               DisposalTripEntry[]
+  disposalTripEntries               WeighingEntry[]
   generadors                        Party[]
   drivers                           Driver[]
   driverCrewMembers                 CrewMember[]
@@ -488,7 +488,7 @@ model ItemType {
   fixedRouteStopWasteTypes   RouteTemplateStopLine[]
   scheduledServiceWasteTypes TripStopLine[]
   scheduledServiceDischarges StopCollection[]
-  disposalTripEntries        DisposalTripEntry[]
+  disposalTripEntries        WeighingEntry[]
   tarifasResiduo             TarifaResiduo[]
   deliveryProposalTripWastes ScheduleProposalItemLine[]
   deliveryWindowWastes       ReceivingWindowLine[]
@@ -597,7 +597,7 @@ model Location {
   treatmentWasteTypes WasteTreatmentRule[]
   wasteRequests       OrderLineWaste[]
   fixedRoutes         RouteTemplate[]
-  disposalTripEntries DisposalTripEntry[]
+  disposalTripEntries WeighingEntry[]
 
   timeWindows LocationTimeWindow[]
   scales      Scale[]
@@ -713,6 +713,7 @@ model Client {
   organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   routeTemplateStops RouteTemplateStop[] @relation("RouteTemplateStopClient")
   tripStops          TripStop[]          @relation("TripStopClient")
+  weighingEntries    WeighingEntry[]     @relation("WeighingEntryClient")
 
   @@unique([organizationId, document])
   @@unique([organizationId, documentNumber], where: { deletedAt: null })
@@ -2009,7 +2010,7 @@ model TripStop {
   result                TripStopResult?
   crew                  TripCrewMember[]
   wasteTypes            TripStopLine[]
-  disposalTripEntries   DisposalTripEntry[]
+  disposalTripEntries   WeighingEntry[]
   rescheduledExclusions RouteException[]
   proposalTrip          ScheduleProposalItem? @relation("ProposalTripService")
   replacingProposals    ScheduleProposal[]    @relation("ProposalReplacesService")
@@ -2063,6 +2064,7 @@ model TripStopLine {
   measurementUnitId  String?          @map("measurement_unit_id") @db.Uuid
   measurementUnit    Parameter?       @relation("TripStopLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
   collections        StopCollection[]
+  weighingEntries    WeighingEntry[]
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -2219,7 +2221,7 @@ model Weighing {
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  entries DisposalTripEntry[]
+  entries WeighingEntry[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -2244,19 +2246,22 @@ model DisposalTripTicketCounter {
   @@map("disposal_trip_ticket_counters")
 }
 
-model DisposalTripEntry {
+model WeighingEntry {
   id                 String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId     String            @map("organization_id") @db.Uuid
   tripId             String            @map("weighing_id") @db.Uuid
   trip               Weighing          @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  scheduledServiceId String            @map("scheduled_service_id") @db.Uuid
+  scheduledServiceId String            @map("trip_stop_id") @db.Uuid
   scheduledService   TripStop          @relation(fields: [scheduledServiceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  clientId           String?           @map("client_id")
+  clientId           String?           @map("client_id") @db.Uuid
+  client             Client?           @relation("WeighingEntryClient", fields: [clientId], references: [id], onDelete: Restrict)
+  tripStopLineId     String?           @map("trip_stop_line_id") @db.Uuid
+  tripStopLine       TripStopLine?     @relation(fields: [tripStopLineId], references: [id], onDelete: SetNull)
   generatorId        String?           @map("generator_id") @db.Uuid
   generator          Party?            @relation(fields: [generatorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   generatorName      String            @map("generator_name")
   generatorDocument  String?           @map("generator_document")
-  wasteTypeId        String            @map("waste_type_id") @db.Uuid
+  wasteTypeId        String            @map("item_type_id") @db.Uuid
   wasteType          ItemType          @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   originId           String?           @map("origin_id")
   originAddress      String?           @map("origin_address")
@@ -2267,7 +2272,7 @@ model DisposalTripEntry {
   declaredKg         Decimal?          @map("declared_kg") @db.Decimal(12, 2)
   declaredKgSource   DeclaredKgSource? @map("declared_kg_source")
   allocatedNetWeight Decimal?          @map("allocated_net_weight") @db.Decimal(12, 2)
-  createdAt          DateTime          @default(now()) @map("created_at")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -2275,7 +2280,9 @@ model DisposalTripEntry {
   @@index([tripId])
   @@index([organizationId])
   @@index([disposalSiteId])
-  @@map("disposal_trip_entries")
+  @@index([clientId])
+  @@index([tripStopLineId])
+  @@map("weighing_entries")
 }
 
 /// Papel de una parte relacionada con un cliente (modelo estándar, núcleo).
@@ -2301,7 +2308,7 @@ model Party {
 
   clientes          ClientParty[]
   wasteRequests     OrderWasteGenerator[]
-  disposalTripEntry DisposalTripEntry[]
+  disposalTripEntry WeighingEntry[]
   ownedVehicles     Vehicle[]             @relation("VehicleOwner")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)

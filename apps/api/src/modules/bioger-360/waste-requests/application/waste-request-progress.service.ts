@@ -318,7 +318,7 @@ export class WasteRequestProgressService {
             wasteType: { select: { name: true } },
           },
         }),
-        this.prisma.disposalTripEntry.findMany({
+        this.prisma.weighingEntry.findMany({
           where: {
             organizationId,
             allocatedNetWeight: { not: null },

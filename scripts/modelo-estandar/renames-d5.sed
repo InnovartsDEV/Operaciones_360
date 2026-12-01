@@ -19,3 +19,4 @@ s/\(from\|join\) disposal_trips\b/\1 weighings/g
 s/on t\.id = e\.trip_id/on t.id = e.weighing_id/
 s/\(from\|join\) scheduled_service_waste_types\b/\1 trip_stop_lines/g
 s/\(from\|join\) scheduled_service_discharges\b/\1 stop_collections/g
+s/\(from\|join\) disposal_trip_entries\b/\1 weighing_entries/g

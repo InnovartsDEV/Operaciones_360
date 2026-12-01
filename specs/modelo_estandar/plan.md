@@ -327,7 +327,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 |---|---|---|---|
 | D5.4a | `scheduled_service_waste_types` → `trip_stop_lines` (lo programado, una fila por parada + ítem, mismos ids) | Solo nombres | ✅ 2026-11-30 |
 | D5.4b | `scheduled_service_discharges` (lo recolectado) → `stop_collections`, amarrado a su línea con `trip_stop_line_id`, llenado por la base. Lo no programado queda sin línea (decisión del dueño) | Solo nombres | ✅ 2026-11-30 |
-| D5.4c | `disposal_trip_entries` (lo pesado) se amarra a su línea igual | Solo nombres | Pendiente |
+| D5.4c | `disposal_trip_entries` (lo pesado) → `weighing_entries`, amarrado a su línea igual que lo recolectado | Solo nombres | ✅ 2026-12-01 |
 | D5.4d | Generador, tratamiento, celda, manifiesto y origen salen de las entradas de báscula a `trip_stop_line_wastes` | Báscula, reportes del portal, avance de solicitudes | Pendiente; puede ir con D6 |
 
 **D5.4a (2026-11-30):** `scheduled_service_waste_types` → `trip_stop_lines` (modelo `TripStopLine`), mismos ids. `scheduled_service_id` → `trip_stop_id`, `waste_type_id` → `item_type_id`, `measurement_unit_id` de texto a `uuid` con llave a `parameters` (H9; los 8 valores eran válidos). `created_at` en `timestamptz`. Código: solo nombres del cliente de Prisma (4 archivos y 1 prueba de repositorio).
@@ -347,6 +347,18 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Código | Solo nombres del cliente de Prisma (5 archivos, 1 prueba de repositorio y 2 scripts de semilla) |
 
 **Cierre de D5.4b, sobre la base recién restaurada con las 147 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 507 de 507 rutas, mismo contenido que en D5.4a (solo las diferencias aprobadas en D5.2). Datos de control: 137 filas iguales. G7 sigue en 37. `casos/14-d5-recolectado.mjs`: 12 de 12 (registra lo recogido con un residuo programado y otro no, edita los residuos del servicio dos veces, corrige lo recogido y comprueba que la base corrige un amarre puesto a mano); casos 05 a 13 en verde.
+
+**D5.4c (2026-12-01): lo pesado amarrado a la línea.** Mismo criterio que D5.4b (amarre opcional, decisión del dueño): la báscula puede pesar algo recogido sin programar, y eso queda sin línea hasta D5.4d/D6. En el dump las 21 entradas tienen línea.
+
+| Qué | Detalle |
+|---|---|
+| `disposal_trip_entries` → `weighing_entries` | Modelo `WeighingEntry`, mismos ids. `scheduled_service_id` → `trip_stop_id`, `waste_type_id` → `item_type_id`; la regla de una entrada por parada e ítem pasa a `weighing_entries_trip_stop_id_item_type_id_key`. `client_id` de texto a `uuid` con llave a `clients` (H9; los 21 valores eran válidos). `created_at` en `timestamptz` |
+| Sin cambio | `treatment_id` y `origin_id` siguen como texto: son datos de residuos y salen a `trip_stop_line_wastes` en D5.4d, junto con generador, celda y manifiesto |
+| `trip_stop_line_id` (nueva, opcional) | Llave a `trip_stop_lines` con `ON DELETE SET NULL`. La API no la muestra |
+| Triggers | `weighing_entries_link_line` decide la línea al guardar una entrada. `trip_stop_lines_link_collections` (de D5.4b) ahora amarra también las entradas de báscula al crear o cambiar una línea |
+| Código | Solo nombres del cliente de Prisma (`weighingEntry`; 10 archivos, 3 de ellos pruebas). La foto de datos convierte `client_id` a texto para que sirva antes y después |
+
+**Cierre de D5.4c, sobre la base recién restaurada con las 148 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 484 respuestas (507 rutas) con 0 diferencias contra una foto sacada el mismo día con el código de D5.4b, y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 sigue en 37. `casos/15-d5-pesado.mjs`: 11 de 11 (borra y vuelve a crear una línea, cambia el ítem de una entrada, pone un amarre equivocado a mano y comprueba que lo recolectado de la misma parada también sigue a la línea nueva); casos 05 a 14 en verde.
 
 **Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 

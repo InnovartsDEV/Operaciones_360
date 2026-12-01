@@ -82,7 +82,7 @@ export class CollectionEvidenceService {
       .filter((service) => service.result && !service.result.manifestNumber)
       .map((service) => service.id);
     if (ids.length === 0) return new Map();
-    const entries = await this.prisma.disposalTripEntry.findMany({
+    const entries = await this.prisma.weighingEntry.findMany({
       where: {
         organizationId,
         scheduledServiceId: { in: ids },
@@ -204,7 +204,7 @@ export class CollectionEvidenceService {
             [] as { id: string; disposalSiteId: string | null }[],
           ),
       withResult.length > 0
-        ? this.prisma.disposalTripEntry.findMany({
+        ? this.prisma.weighingEntry.findMany({
             where: {
               organizationId,
               scheduledServiceId: {

@@ -288,7 +288,7 @@ function build(initial: ScheduledService[], options: BuildOptions = {}) {
         .fn()
         .mockResolvedValue({ id: 'v-1', plate: 'ABC123', name: 'Camión 1' }),
     },
-    disposalTripEntry: { findFirst: jest.fn().mockResolvedValue(null) },
+    weighingEntry: { findFirst: jest.fn().mockResolvedValue(null) },
     weighing: { findFirst: jest.fn().mockResolvedValue(null) },
     location: { findMany: jest.fn().mockResolvedValue([]) },
     order: { findMany: jest.fn().mockResolvedValue([]) },
@@ -856,13 +856,13 @@ describe('DriverPortalService stages', () => {
       const { service, prisma } = build([
         makeService({ status: 'EJECUTADO', completedAt: new Date() }),
       ]);
-      prisma.disposalTripEntry.findFirst.mockResolvedValueOnce({
+      prisma.weighingEntry.findFirst.mockResolvedValueOnce({
         trip: { entryAt },
       });
 
       const detail = await service.getServiceDetail('u', 's-1');
 
-      expect(prisma.disposalTripEntry.findFirst).toHaveBeenCalledWith({
+      expect(prisma.weighingEntry.findFirst).toHaveBeenCalledWith({
         where: { organizationId: ORG, scheduledServiceId: 's-1' },
         select: { trip: { select: { entryAt: true } } },
       });
@@ -877,7 +877,7 @@ describe('DriverPortalService stages', () => {
       const detail = await service.getServiceDetail('u', 's-1');
 
       expect(detail.entryAt).toBeNull();
-      expect(prisma.disposalTripEntry.findFirst).not.toHaveBeenCalled();
+      expect(prisma.weighingEntry.findFirst).not.toHaveBeenCalled();
     });
   });
 
