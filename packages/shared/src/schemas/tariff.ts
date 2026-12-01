@@ -15,9 +15,6 @@ export const createTariffSchema = z.object({
 });
 export type CreateTariff = z.infer<typeof createTariffSchema>;
 
-export const updateTariffSchema = createTariffSchema.partial();
-export type UpdateTariff = z.infer<typeof updateTariffSchema>;
-
 export const setTariffStatusSchema = z.object({ status: tariffStatusSchema });
 export type SetTariffStatus = z.infer<typeof setTariffStatusSchema>;
 

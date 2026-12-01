@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createDisposalSiteSchema = z.object({
     code: z.string().min(1),
@@ -12,7 +13,7 @@ export const createDisposalSiteSchema = z.object({
 });
 export type CreateDisposalSite = z.infer<typeof createDisposalSiteSchema>;
 
-export const updateDisposalSiteSchema = createDisposalSiteSchema.partial();
+export const updateDisposalSiteSchema = patchSchemaOf(createDisposalSiteSchema);
 export type UpdateDisposalSite = z.infer<typeof updateDisposalSiteSchema>;
 
 export const setDisposalSiteActiveSchema = z.object({ active: z.boolean() });

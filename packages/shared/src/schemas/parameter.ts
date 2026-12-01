@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createParameterSchema = z.object({
     parameterTypeId: z.string().min(1),
@@ -10,7 +11,7 @@ export const createParameterSchema = z.object({
 });
 export type CreateParameter = z.infer<typeof createParameterSchema>;
 
-export const updateParameterSchema = createParameterSchema.partial();
+export const updateParameterSchema = patchSchemaOf(createParameterSchema);
 export type UpdateParameter = z.infer<typeof updateParameterSchema>;
 
 export const setParameterActiveSchema = z.object({ active: z.boolean() });

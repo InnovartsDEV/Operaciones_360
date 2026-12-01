@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PARAMETER_LIST_MAX_LIMIT, PARAMETER_LIST_MAX_PAGE_SIZE } from './parameter';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createWasteTypeSchema = z.object({
     code: z.string().trim().min(1),
@@ -14,7 +15,7 @@ export const createWasteTypeSchema = z.object({
 });
 export type CreateWasteType = z.infer<typeof createWasteTypeSchema>;
 
-export const updateWasteTypeSchema = createWasteTypeSchema.partial();
+export const updateWasteTypeSchema = patchSchemaOf(createWasteTypeSchema);
 export type UpdateWasteType = z.infer<typeof updateWasteTypeSchema>;
 
 export const setWasteTypeActiveSchema = z.object({ active: z.boolean() });

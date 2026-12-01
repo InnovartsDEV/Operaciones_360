@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { attributeValueTypeSchema, selectOptionSchema } from './common';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createParameterTypeAttributeSchema = z.object({
     name: z.string().min(1),
@@ -19,5 +20,5 @@ export const createParameterTypeSchema = z.object({
 });
 export type CreateParameterType = z.infer<typeof createParameterTypeSchema>;
 
-export const updateParameterTypeSchema = createParameterTypeSchema.partial();
+export const updateParameterTypeSchema = patchSchemaOf(createParameterTypeSchema);
 export type UpdateParameterType = z.infer<typeof updateParameterTypeSchema>;

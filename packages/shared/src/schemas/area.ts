@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 
 export const createAreaSchema = z.object({
@@ -10,7 +11,7 @@ export const createAreaSchema = z.object({
 });
 export type CreateArea = z.infer<typeof createAreaSchema>;
 
-export const updateAreaSchema = createAreaSchema.partial();
+export const updateAreaSchema = patchSchemaOf(createAreaSchema);
 export type UpdateArea = z.infer<typeof updateAreaSchema>;
 
 export const setAreaActiveSchema = z.object({ active: z.boolean() });

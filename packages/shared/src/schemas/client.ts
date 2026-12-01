@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createClientSchema = z.object({
     code: z.string().min(1),
@@ -35,7 +36,7 @@ export const createClientSchema = z.object({
 });
 export type CreateClient = z.infer<typeof createClientSchema>;
 
-export const updateClientSchema = createClientSchema.partial();
+export const updateClientSchema = patchSchemaOf(createClientSchema);
 export type UpdateClient = z.infer<typeof updateClientSchema>;
 
 export const setClientActiveSchema = z.object({ isActive: z.boolean() });

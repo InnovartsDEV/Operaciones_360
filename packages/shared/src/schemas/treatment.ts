@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createTreatmentSchema = z.object({
     code: z.string().min(1).max(64),
@@ -8,7 +9,7 @@ export const createTreatmentSchema = z.object({
 });
 export type CreateTreatment = z.infer<typeof createTreatmentSchema>;
 
-export const updateTreatmentSchema = createTreatmentSchema.partial();
+export const updateTreatmentSchema = patchSchemaOf(createTreatmentSchema);
 export type UpdateTreatment = z.infer<typeof updateTreatmentSchema>;
 
 export const setTreatmentActiveSchema = z.object({ active: z.boolean() });

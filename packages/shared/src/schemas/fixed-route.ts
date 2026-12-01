@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { crewMemberSchema } from './crew-member';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const WEEKDAY_CODES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
 export type WeekdayCode = (typeof WEEKDAY_CODES)[number];
@@ -52,7 +53,7 @@ const fixedRouteFieldsSchema = z.object({
 export const createFixedRouteSchema = fixedRouteFieldsSchema.superRefine(assertValidRange);
 export type CreateFixedRoute = z.infer<typeof createFixedRouteSchema>;
 
-export const updateFixedRouteSchema = fixedRouteFieldsSchema.partial().superRefine(assertValidRange);
+export const updateFixedRouteSchema = patchSchemaOf(fixedRouteFieldsSchema).superRefine(assertValidRange);
 export type UpdateFixedRoute = z.infer<typeof updateFixedRouteSchema>;
 
 export const setFixedRouteActiveSchema = z.object({ isActive: z.boolean() });

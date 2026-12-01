@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 export const createScaleSchema = z.object({
     code: z.string().min(1),
@@ -8,7 +9,7 @@ export const createScaleSchema = z.object({
 });
 export type CreateScale = z.infer<typeof createScaleSchema>;
 
-export const updateScaleSchema = createScaleSchema.partial();
+export const updateScaleSchema = patchSchemaOf(createScaleSchema);
 export type UpdateScale = z.infer<typeof updateScaleSchema>;
 
 export const setScaleActiveSchema = z.object({ active: z.boolean() });
