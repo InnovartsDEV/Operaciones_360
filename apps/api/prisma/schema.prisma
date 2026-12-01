@@ -183,8 +183,8 @@ model Organization {
   clientPortalAccounts              ClientPortalAccount[]
   clientPortalNotifications         ClientPortalNotification[]
   folioCounters                     FolioCounter[]
-  clienteTarifaGeneracions          ClienteTarifaGeneracion[]
-  clienteTarifaVersions             ClienteTarifaVersion[]
+  clientTariffGenerations           ClientTariffGeneration[]
+  clientTariffVersions              ClientTariffVersion[]
   tratamientos                      WasteTreatment[]
   vehicles                          Vehicle[]
   vehicleTechnicalSheets            VehicleTechnicalSheet[]
@@ -707,8 +707,8 @@ model Client {
   tariffs              ClientTariff[]
   emailLogs            EmailLog[]
   deliveryProposals    ScheduleProposal[]
-  tarifaGeneraciones   ClienteTarifaGeneracion[]
-  tarifaVersiones      ClienteTarifaVersion[]
+  tariffGenerations    ClientTariffGeneration[]
+  tariffVersions       ClientTariffVersion[]
   generadores          ClientParty[]
 
   organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -995,7 +995,7 @@ model Order {
   items             OrderLine[]
   deliveryProposals ScheduleProposal[]
   generadores       OrderWasteGenerator[]
-  tarifaGeneracion  ClienteTarifaGeneracion?
+  tariffGeneration  ClientTariffGeneration?
   statusChanges     OrderStatusChange[]
 
   organization              Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -1275,9 +1275,9 @@ model OrderDocument {
 
   uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)
 
-  tarifaGeneracionesCotizacion      ClienteTarifaGeneracion[] @relation("ClienteTarifaGeneracionCotizacion")
-  tarifaGeneracionesContrato        ClienteTarifaGeneracion[] @relation("ClienteTarifaGeneracionContrato")
-  tarifaGeneracionesContratoFirmado ClienteTarifaGeneracion[] @relation("ClienteTarifaGeneracionContratoFirmado")
+  quoteTariffGenerations          ClientTariffGeneration[] @relation("ClientTariffGenerationQuote")
+  contractTariffGenerations       ClientTariffGeneration[] @relation("ClientTariffGenerationContract")
+  signedContractTariffGenerations ClientTariffGeneration[] @relation("ClientTariffGenerationSignedContract")
 
   @@index([wasteRequestId])
   @@index([draftId])
@@ -1361,88 +1361,77 @@ enum TariffStatus {
   VENCIDA
 }
 
-enum ClienteTarifaGeneracionStatus {
+enum ClientTariffGenerationStatus {
   GENERADA
   PENDIENTE_REVISION
 }
 
-enum ClienteTarifaTipo {
-  RESIDUO
-  VEHICULO
-}
+model ClientTariffGeneration {
+  id                       String                       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId           String                       @map("organization_id") @db.Uuid
+  organization             Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  clientId                 String                       @map("client_id") @db.Uuid
+  client                   Client                       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  orderId                  String                       @unique @map("order_id") @db.Uuid
+  order                    Order                        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  folio                    String
+  quoteDocumentId          String?                      @map("quote_document_id") @db.Uuid
+  quoteDocument            OrderDocument?               @relation("ClientTariffGenerationQuote", fields: [quoteDocumentId], references: [id], onDelete: SetNull)
+  contractDocumentId       String?                      @map("contract_document_id") @db.Uuid
+  contractDocument         OrderDocument?               @relation("ClientTariffGenerationContract", fields: [contractDocumentId], references: [id], onDelete: SetNull)
+  signedContractDocumentId String?                      @map("signed_contract_document_id") @db.Uuid
+  signedContractDocument   OrderDocument?               @relation("ClientTariffGenerationSignedContract", fields: [signedContractDocumentId], references: [id], onDelete: SetNull)
+  contractStartDate        DateTime?                    @map("contract_start_date") @db.Date
+  contractEndDate          DateTime?                    @map("contract_end_date") @db.Date
+  status                   ClientTariffGenerationStatus
+  pendingItems             Json                         @default("[]") @map("pending_items")
+  source                   String
+  actorUserId              String?                      @map("actor_user_id")
+  createdAt                DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-model ClienteTarifaGeneracion {
-  id                        String                        @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId            String                        @map("organization_id") @db.Uuid
-  clientId                  String                        @map("client_id") @db.Uuid
-  client                    Client                        @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  wasteRequestId            String                        @unique @map("waste_request_id") @db.Uuid
-  wasteRequest              Order                         @relation(fields: [wasteRequestId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  folio                     String
-  cotizacionDocumentId      String?                       @map("cotizacion_document_id") @db.Uuid
-  cotizacionDocument        OrderDocument?                @relation("ClienteTarifaGeneracionCotizacion", fields: [cotizacionDocumentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  contratoDocumentId        String?                       @map("contrato_document_id") @db.Uuid
-  contratoDocument          OrderDocument?                @relation("ClienteTarifaGeneracionContrato", fields: [contratoDocumentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  contratoFirmadoDocumentId String?                       @map("contrato_firmado_document_id") @db.Uuid
-  contratoFirmadoDocument   OrderDocument?                @relation("ClienteTarifaGeneracionContratoFirmado", fields: [contratoFirmadoDocumentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  contractStartDate         DateTime?                     @map("contract_start_date") @db.Date
-  contractEndDate           DateTime?                     @map("contract_end_date") @db.Date
-  status                    ClienteTarifaGeneracionStatus
-  pendientes                Json                          @default("[]")
-  source                    String
-  actorUserId               String?                       @map("actor_user_id")
-  createdAt                 DateTime                      @default(now()) @map("created_at")
+  versions ClientTariffVersion[]
 
-  versiones ClienteTarifaVersion[]
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@index([organizationId])
-  @@index([clientId])
   @@index([organizationId, status])
-  @@map("cliente_tarifa_generacion")
+  @@index([clientId])
+  @@map("client_tariff_generations")
 }
 
-model ClienteTarifaVersion {
-  id                      String                  @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  generacionId            String                  @map("generacion_id") @db.Uuid
-  generacion              ClienteTarifaGeneracion @relation(fields: [generacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  organizationId          String                  @map("organization_id") @db.Uuid
-  clientId                String                  @map("client_id") @db.Uuid
-  client                  Client                  @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  tipo                    ClienteTarifaTipo
-  tarifaResiduoId         String?                 @map("tarifa_residuo_id") @db.Uuid
-  tarifaResiduo           Tariff?                 @relation("ClienteTarifaVersionResiduo", fields: [tarifaResiduoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  tarifaVehiculoId        String?                 @map("tarifa_vehiculo_id") @db.Uuid
-  tarifaVehiculo          Tariff?                 @relation("ClienteTarifaVersionVehiculo", fields: [tarifaVehiculoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  clienteTarifaResiduoId  String?                 @map("cliente_tarifa_residuo_id") @db.Uuid
-  clienteTarifaResiduo    ClientTariff?           @relation("ClienteTarifaVersionClienteResiduo", fields: [clienteTarifaResiduoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  clienteTarifaVehiculoId String?                 @map("cliente_tarifa_vehiculo_id") @db.Uuid
-  clienteTarifaVehiculo   ClientTariff?           @relation("ClienteTarifaVersionClienteVehiculo", fields: [clienteTarifaVehiculoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  wasteTypeId             String?                 @map("waste_type_id") @db.Uuid
-  tratamientoId           String?                 @map("tratamiento_id") @db.Uuid
-  measurementUnitId       String?                 @map("measurement_unit_id") @db.Uuid
-  vehicleTypeId           String?                 @map("vehicle_type_id") @db.Uuid
-  valorLista              Decimal?                @map("valor_lista") @db.Decimal(14, 2)
-  valorNegociado          Decimal?                @map("valor_negociado") @db.Decimal(14, 2)
-  valorAcordado           Decimal                 @map("valor_acordado") @db.Decimal(14, 2)
-  validFrom               DateTime                @map("valid_from") @db.Date
-  validUntil              DateTime?               @map("valid_until") @db.Date
-  supersededAt            DateTime?               @map("superseded_at")
-  supersededById          String?                 @map("superseded_by_id") @db.Uuid
-  supersededBy            ClienteTarifaVersion?   @relation("ClienteTarifaVersionReemplazo", fields: [supersededById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  createdAt               DateTime                @default(now()) @map("created_at")
+/// Historial de tarifas acordadas con cada cliente (nucleo). Cada version congela la tarifa, sus datos y los valores
+/// del momento; el tratamiento solo aplica a tarifas de residuos.
+model ClientTariffVersion {
+  id                String                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  generationId      String                 @map("generation_id") @db.Uuid
+  generation        ClientTariffGeneration @relation(fields: [generationId], references: [id], onDelete: Restrict)
+  organizationId    String                 @map("organization_id") @db.Uuid
+  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  clientId          String                 @map("client_id") @db.Uuid
+  client            Client                 @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  tariffId          String                 @map("tariff_id") @db.Uuid
+  tariff            Tariff                 @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  clientTariffId    String?                @map("client_tariff_id") @db.Uuid
+  clientTariff      ClientTariff?          @relation(fields: [clientTariffId], references: [id], onDelete: SetNull)
+  itemTypeId        String?                @map("item_type_id") @db.Uuid
+  treatmentId       String?                @map("treatment_id") @db.Uuid
+  measurementUnitId String?                @map("measurement_unit_id") @db.Uuid
+  vehicleTypeId     String?                @map("vehicle_type_id") @db.Uuid
+  listValue         Decimal?               @map("list_value") @db.Decimal(14, 2)
+  negotiatedValue   Decimal?               @map("negotiated_value") @db.Decimal(14, 2)
+  agreedValue       Decimal                @map("agreed_value") @db.Decimal(14, 2)
+  validFrom         DateTime               @map("valid_from") @db.Date
+  validUntil        DateTime?              @map("valid_until") @db.Date
+  supersededAt      DateTime?              @map("superseded_at") @db.Timestamptz(3)
+  supersededById    String?                @map("superseded_by_id") @db.Uuid
+  supersededBy      ClientTariffVersion?   @relation("ClientTariffVersionSupersededBy", fields: [supersededById], references: [id], onDelete: SetNull)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  reemplaza ClienteTarifaVersion[] @relation("ClienteTarifaVersionReemplazo")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  supersedes ClientTariffVersion[] @relation("ClientTariffVersionSupersededBy")
 
   @@index([organizationId])
-  @@index([generacionId])
-  @@index([clientId, tipo, tarifaResiduoId])
-  @@index([clientId, tipo, tarifaVehiculoId])
+  @@index([generationId])
+  @@index([clientId, tariffId])
+  @@index([clientTariffId])
   @@index([supersededById])
-  @@map("cliente_tarifa_version")
+  @@map("client_tariff_versions")
 }
 
 /**
@@ -2638,12 +2627,11 @@ model Tariff {
   updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   wasteDimension  TariffWasteDimension?
-  orderLines      OrderLine[]            @relation("OrderLineTariff")
-  transportOrders Order[]                @relation("OrderTransportTariff")
-  wasteVersions   ClienteTarifaVersion[] @relation("ClienteTarifaVersionResiduo")
-  vehicleVersions ClienteTarifaVersion[] @relation("ClienteTarifaVersionVehiculo")
+  orderLines      OrderLine[]           @relation("OrderLineTariff")
+  transportOrders Order[]               @relation("OrderTransportTariff")
+  clientVersions  ClientTariffVersion[]
   clientTariffs   ClientTariff[]
-  organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@unique([organizationId, basis, name], where: raw("(deleted_at IS NULL)"), map: "tariffs_org_basis_name_key")
   @@unique([organizationId, vehicleTypeId], where: raw("((deleted_at IS NULL) AND (basis = 'VEHICLE_TYPE'::\"TariffBasis\"))"), map: "tariffs_org_vehicle_type_key")
@@ -2669,8 +2657,7 @@ model ClientTariff {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  wasteVersions   ClienteTarifaVersion[] @relation("ClienteTarifaVersionClienteResiduo")
-  vehicleVersions ClienteTarifaVersion[] @relation("ClienteTarifaVersionClienteVehiculo")
+  versions ClientTariffVersion[]
 
   @@unique([clientId, tariffId])
   @@index([organizationId])

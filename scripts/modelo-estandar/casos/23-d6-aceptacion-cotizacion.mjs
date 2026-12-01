@@ -6,7 +6,7 @@
 // restaurada).
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { login, call, sql, ROOT, ORG, ADMIN } from './lib.mjs';
+import { login, call, sql, ROOT, ORG, ADMIN, CLIENTE_TARIFA_GENERACION, CLIENTE_TARIFA_VERSION } from './lib.mjs';
 
 const label = process.argv[2] ?? 'actual';
 const results = [];
@@ -43,19 +43,26 @@ check('La tarifa de residuo negociada queda en client_tariffs', wasteValue === n
 const [vehicleRowId, vehicleValue, vehicleFrom, vehicleUntil] = assignment(vehicleTariffId);
 check('La tarifa de vehículo negociada queda en client_tariffs', vehicleValue === negotiatedVehicle && vehicleUntil === 'sin', `${vehicleValue} desde ${vehicleFrom}`);
 
-const [[generationStatus, pendientes, source] = []] = sql(`select status, pendientes::text, source from cliente_tarifa_generacion where waste_request_id = '${orderId}'`);
+const [[generationStatus, pendientes, source] = []] = sql(`select status, pendientes::text, source from ${CLIENTE_TARIFA_GENERACION} x where waste_request_id = '${orderId}'`);
 check('Se registra la generación de tarifas del cliente', !!generationStatus, `${generationStatus} ${pendientes}`);
 
 const versions = sql(`select v.tipo, coalesce(v.valor_lista::text, '-'), coalesce(v.valor_negociado::text, '-'), v.valor_acordado,
     (v.cliente_tarifa_residuo_id is not distinct from ${wasteRowId ? `'${wasteRowId}'::uuid` : 'null'})::text,
     (v.cliente_tarifa_vehiculo_id is not distinct from ${vehicleRowId ? `'${vehicleRowId}'::uuid` : 'null'})::text
-  from cliente_tarifa_version v join cliente_tarifa_generacion g on g.id = v.generacion_id
+  from ${CLIENTE_TARIFA_VERSION} v join ${CLIENTE_TARIFA_GENERACION} g on g.id = v.generacion_id
   where g.waste_request_id = '${orderId}' order by v.tipo`);
 const linked = versions.every(([tipo, , , , waste, vehicle]) => (tipo === 'RESIDUO' ? waste === 'true' : vehicle === 'true'));
 check('Cada versión del historial apunta a la asignación del cliente', versions.length === 2 && linked, versions.map((v) => `${v[0]} ${v[3]} ${v[4]}/${v[5]}`).join(', '));
 
 const [[audits]] = sql(`select count(*) from audit_logs where action = 'clientTariff.negotiatedFromQuote' and entity_id in ('${lineTariffId}', '${vehicleTariffId}') and created_at > now() - interval '5 minutes'`);
 check('La auditoría registra las dos tarifas negociadas', audits === '2', audits);
+
+const [[open, closedBadly]] = sql(`select
+    (select count(*) from ${CLIENTE_TARIFA_VERSION} v where v.client_id = '${clientId}' and v.superseded_at is null
+      and coalesce(v.tarifa_residuo_id, v.tarifa_vehiculo_id) in ('${lineTariffId}', '${vehicleTariffId}')),
+    (select count(*) from ${CLIENTE_TARIFA_VERSION} old join ${CLIENTE_TARIFA_VERSION} new on new.id = old.superseded_by_id
+      where old.client_id = '${clientId}' and old.valid_until <> new.valid_from - 1)`);
+check('Cada tarifa del cliente queda con una sola versión vigente y las anteriores cerradas el día antes', open === '2' && closedBadly === '0', `${open} vigentes, ${closedBadly} mal cerradas`);
 
 const detail = await call(portal, 'GET', `client-portal/waste-requests/${orderId}`);
 const tariffs = await call(portal, 'GET', `client-portal/organizations/${ORG}/catalogs`);

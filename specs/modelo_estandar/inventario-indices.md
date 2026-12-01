@@ -101,6 +101,8 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 **D6.3a.** El único nuevo, `client_tariffs_client_id_tariff_id_key`, es completo (no parcial), así que G7 sigue en 37 filas (`out/indices-d63a.txt` igual a `out/indices-d6.txt`). La regla "cliente y tarifa de la misma empresa" es el trigger `client_tariffs_assert_org`.
 **D6.3b.** Se borran con sus tablas `cliente_tarifa_residuo_client_id_tarifa_residuo_id_key` y `cliente_tarifa_vehiculo_client_id_tarifa_vehiculo_id_key` (completos, no estaban en G7); su regla sigue en `client_tariffs_client_id_tariff_id_key`. Nuevo trigger `client_tariffs_assert_basis` en el historial. G7 sigue en 37 filas (`out/indices-d63b.txt`).
 
+**D6.4.** Se borra con su tabla el CHECK `cliente_tarifa_version_tarifa_check`: con una sola columna `tariff_id` obligatoria ya no hace falta. Nuevo trigger `client_tariff_versions_assert_assignment`. G7 queda en 36 filas (`out/indices-d64.txt`, la nueva referencia).
+
 ## 5. Hallazgos
 
 **H10 · CHECK perdido en documentos de solicitud.** La migración `20260806120000_cu01_waste_request_fixes` creó `waste_request_documents_parent_check` (exactamente un padre: solicitud o borrador). La migración `20260922190243_convert_ids_to_uuidv7_and_restrict_cascades` borró y volvió a crear las columnas `waste_request_id` y `draft_id`, y con ellas se fue el CHECK, sin aviso. Hoy los 169 documentos lo cumplen, así que no hay datos dañados. Se vuelve a crear en D4 sobre `order_documents`; no se arregla antes, para no cambiar la base fuera de un dominio.

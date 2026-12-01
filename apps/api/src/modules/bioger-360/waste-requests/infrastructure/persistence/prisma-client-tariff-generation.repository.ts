@@ -15,8 +15,12 @@ import type {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type GenerationRow = Prisma.ClienteTarifaGeneracionGetPayload<object>;
-type VersionRow = Prisma.ClienteTarifaVersionGetPayload<object>;
+const versionInclude = { tariff: { select: { basis: true } } } as const;
+
+type GenerationRow = Prisma.ClientTariffGenerationGetPayload<object>;
+type VersionRow = Prisma.ClientTariffVersionGetPayload<{
+  include: typeof versionInclude;
+}>;
 
 function decimalOrNull(value: Prisma.Decimal | null): number | null {
   return value === null ? null : value.toNumber();
@@ -27,15 +31,15 @@ function toGeneration(row: GenerationRow): ClientTariffGeneration {
     id: row.id,
     organizationId: row.organizationId,
     clientId: row.clientId,
-    wasteRequestId: row.wasteRequestId,
+    wasteRequestId: row.orderId,
     folio: row.folio,
-    cotizacionDocumentId: row.cotizacionDocumentId,
-    contratoDocumentId: row.contratoDocumentId,
-    contratoFirmadoDocumentId: row.contratoFirmadoDocumentId,
+    cotizacionDocumentId: row.quoteDocumentId,
+    contratoDocumentId: row.contractDocumentId,
+    contratoFirmadoDocumentId: row.signedContractDocumentId,
     contractStartDate: row.contractStartDate,
     contractEndDate: row.contractEndDate,
     status: row.status,
-    pendientes: row.pendientes as TariffGenerationPending[],
+    pendientes: row.pendingItems as TariffGenerationPending[],
     source: row.source as ClientTariffGeneration['source'],
     actorUserId: row.actorUserId,
     createdAt: row.createdAt,
@@ -43,29 +47,41 @@ function toGeneration(row: GenerationRow): ClientTariffGeneration {
 }
 
 function toVersion(row: VersionRow): ClientTariffVersion {
+  const waste = row.tariff.basis === 'ITEM_UNIT';
   return {
     id: row.id,
-    generacionId: row.generacionId,
+    generacionId: row.generationId,
     organizationId: row.organizationId,
     clientId: row.clientId,
-    tipo: row.tipo,
-    tarifaResiduoId: row.tarifaResiduoId,
-    tarifaVehiculoId: row.tarifaVehiculoId,
-    clienteTarifaResiduoId: row.clienteTarifaResiduoId,
-    clienteTarifaVehiculoId: row.clienteTarifaVehiculoId,
-    wasteTypeId: row.wasteTypeId,
-    tratamientoId: row.tratamientoId,
+    tipo: waste ? 'RESIDUO' : 'VEHICULO',
+    tarifaResiduoId: waste ? row.tariffId : null,
+    tarifaVehiculoId: waste ? null : row.tariffId,
+    clienteTarifaResiduoId: waste ? row.clientTariffId : null,
+    clienteTarifaVehiculoId: waste ? null : row.clientTariffId,
+    wasteTypeId: row.itemTypeId,
+    tratamientoId: row.treatmentId,
     measurementUnitId: row.measurementUnitId,
     vehicleTypeId: row.vehicleTypeId,
-    valorLista: decimalOrNull(row.valorLista),
-    valorNegociado: decimalOrNull(row.valorNegociado),
-    valorAcordado: row.valorAcordado.toNumber(),
+    valorLista: decimalOrNull(row.listValue),
+    valorNegociado: decimalOrNull(row.negotiatedValue),
+    valorAcordado: row.agreedValue.toNumber(),
     validFrom: row.validFrom,
     validUntil: row.validUntil,
     supersededAt: row.supersededAt,
     supersededById: row.supersededById,
     createdAt: row.createdAt,
   };
+}
+
+function versionTariffId(version: ClientTariffVersionToCreate): string {
+  const tariffId =
+    version.tipo === 'RESIDUO'
+      ? version.tarifaResiduoId
+      : version.tarifaVehiculoId;
+  if (!tariffId) {
+    throw new Error(`Versión de tarifa ${version.tipo} sin tarifa.`);
+  }
+  return tariffId;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -84,14 +100,16 @@ export class PrismaClientTariffGenerationRepository implements ClientTariffGener
   async findByWasteRequest(
     wasteRequestId: string,
   ): Promise<SavedClientTariffGeneration | null> {
-    const row = await this.prisma.clienteTarifaGeneracion.findUnique({
-      where: { wasteRequestId },
-      include: { versiones: { orderBy: { createdAt: 'asc' } } },
+    const row = await this.prisma.clientTariffGeneration.findUnique({
+      where: { orderId: wasteRequestId },
+      include: {
+        versions: { include: versionInclude, orderBy: { createdAt: 'asc' } },
+      },
     });
     if (!row) return null;
     return {
       generation: toGeneration(row),
-      versions: row.versiones.map(toVersion),
+      versions: row.versions.map(toVersion),
       created: false,
     };
   }
@@ -104,10 +122,21 @@ export class PrismaClientTariffGenerationRepository implements ClientTariffGener
     if (existing) return existing;
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const header = await tx.clienteTarifaGeneracion.create({
+        const header = await tx.clientTariffGeneration.create({
           data: {
-            ...generation,
-            pendientes: generation.pendientes as Prisma.InputJsonValue,
+            organizationId: generation.organizationId,
+            clientId: generation.clientId,
+            orderId: generation.wasteRequestId,
+            folio: generation.folio,
+            quoteDocumentId: generation.cotizacionDocumentId,
+            contractDocumentId: generation.contratoDocumentId,
+            signedContractDocumentId: generation.contratoFirmadoDocumentId,
+            contractStartDate: generation.contractStartDate,
+            contractEndDate: generation.contractEndDate,
+            status: generation.status,
+            pendingItems: generation.pendientes as Prisma.InputJsonValue,
+            source: generation.source,
+            actorUserId: generation.actorUserId,
           },
         });
         const saved: VersionRow[] = [];
@@ -134,24 +163,34 @@ export class PrismaClientTariffGenerationRepository implements ClientTariffGener
     version: ClientTariffVersionToCreate,
     now: Date,
   ): Promise<VersionRow> {
-    const inserted = await tx.clienteTarifaVersion.create({
+    const tariffId = versionTariffId(version);
+    const inserted = await tx.clientTariffVersion.create({
       data: {
-        ...version,
-        generacionId: header.id,
+        generationId: header.id,
         organizationId: header.organizationId,
         clientId: header.clientId,
+        tariffId,
+        clientTariffId:
+          version.tipo === 'RESIDUO'
+            ? version.clienteTarifaResiduoId
+            : version.clienteTarifaVehiculoId,
+        itemTypeId: version.wasteTypeId,
+        treatmentId: version.tratamientoId,
+        measurementUnitId: version.measurementUnitId,
+        vehicleTypeId: version.vehicleTypeId,
+        listValue: version.valorLista,
+        negotiatedValue: version.valorNegociado,
+        agreedValue: version.valorAcordado,
+        validFrom: version.validFrom,
+        validUntil: version.validUntil,
       },
+      include: versionInclude,
     });
-    const sameTariff =
-      version.tipo === 'RESIDUO'
-        ? { tarifaResiduoId: version.tarifaResiduoId }
-        : { tarifaVehiculoId: version.tarifaVehiculoId };
-    await tx.clienteTarifaVersion.updateMany({
+    await tx.clientTariffVersion.updateMany({
       where: {
         id: { not: inserted.id },
         clientId: header.clientId,
-        tipo: version.tipo,
-        ...sameTariff,
+        tariffId,
         supersededAt: null,
         OR: [{ validUntil: null }, { validUntil: { gte: version.validFrom } }],
       },

@@ -118,3 +118,20 @@ export function day(n = 0) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+// Igual para el historial desde D6.4: cliente_tarifa_generacion y cliente_tarifa_version, o su equivalente desde
+// client_tariff_generations y client_tariff_versions con las columnas de antes.
+const hasOldHistory = sql(`select (to_regclass('cliente_tarifa_version') is not null)::text`)[0][0] === 'true';
+export const CLIENTE_TARIFA_GENERACION = hasOldHistory
+  ? 'cliente_tarifa_generacion'
+  : `(select g.*, g.order_id as waste_request_id, g.pending_items as pendientes from client_tariff_generations g)`;
+export const CLIENTE_TARIFA_VERSION = hasOldHistory
+  ? 'cliente_tarifa_version'
+  : `(select v.*, v.generation_id as generacion_id,
+        (case t.basis when 'ITEM_UNIT' then 'RESIDUO' else 'VEHICULO' end) as tipo,
+        (case when t.basis = 'ITEM_UNIT' then v.tariff_id end) as tarifa_residuo_id,
+        (case when t.basis = 'VEHICLE_TYPE' then v.tariff_id end) as tarifa_vehiculo_id,
+        (case when t.basis = 'ITEM_UNIT' then v.client_tariff_id end) as cliente_tarifa_residuo_id,
+        (case when t.basis = 'VEHICLE_TYPE' then v.client_tariff_id end) as cliente_tarifa_vehiculo_id,
+        v.list_value as valor_lista, v.negotiated_value as valor_negociado, v.agreed_value as valor_acordado
+      from client_tariff_versions v join tariffs t on t.id = v.tariff_id)`;
