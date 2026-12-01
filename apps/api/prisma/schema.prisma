@@ -215,6 +215,7 @@ model Organization {
   trips                             Trip[]
   tripPositions                     TripPosition[]
   tariffs                           Tariff[]
+  clientTariffs                     ClientTariff[]
 
   @@map("organization")
 }
@@ -705,6 +706,7 @@ model Client {
   wasteRequestDrafts   OrderDraft[]
   tarifasResiduo       ClienteTarifaResiduo[]
   tarifasVehiculo      ClienteTarifaVehiculo[]
+  tariffs              ClientTariff[]
   emailLogs            EmailLog[]
   deliveryProposals    ScheduleProposal[]
   tarifaGeneraciones   ClienteTarifaGeneracion[]
@@ -2682,6 +2684,7 @@ model Tariff {
   clientVehicleTariffs ClienteTarifaVehiculo[] @relation("ClienteTarifaVehiculoTariff")
   wasteVersions        ClienteTarifaVersion[]  @relation("ClienteTarifaVersionResiduo")
   vehicleVersions      ClienteTarifaVersion[]  @relation("ClienteTarifaVersionVehiculo")
+  clientTariffs        ClientTariff[]
   organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@unique([organizationId, basis, name], where: raw("(deleted_at IS NULL)"), map: "tariffs_org_basis_name_key")
@@ -2691,6 +2694,27 @@ model Tariff {
   @@index([measurementUnitId])
   @@index([vehicleTypeId])
   @@map("tariffs")
+}
+
+/// Tarifas asignadas a un cliente (nucleo): residuo o vehiculo segun la basis de la tarifa, con valor negociado y vigencia.
+model ClientTariff {
+  id              String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId  String       @map("organization_id") @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  clientId        String       @map("client_id") @db.Uuid
+  client          Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  tariffId        String       @map("tariff_id") @db.Uuid
+  tariff          Tariff       @relation(fields: [tariffId], references: [id], onDelete: Restrict)
+  negotiatedValue Decimal?     @map("negotiated_value") @db.Decimal(14, 2)
+  validFrom       DateTime?    @map("valid_from") @db.Date
+  validUntil      DateTime?    @map("valid_until") @db.Date
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([clientId, tariffId])
+  @@index([organizationId])
+  @@index([tariffId])
+  @@map("client_tariffs")
 }
 
 /// Datos de residuos de una tarifa (extension de residuos, 1:1 con Tariff): el tratamiento.

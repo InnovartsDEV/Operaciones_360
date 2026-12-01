@@ -444,7 +444,8 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | D6.1 | Limpieza: borrar `tariffs` y `client_tariffs` (diseño viejo, vacías), `tarifa_migracion_pendiente` (vacía) y `order_lines.tariff_id` (vacía) | 1 línea y 6 archivos vacíos | ✅ 2026-12-01 |
 | D6.2a | Tabla única `tariffs` (+ `tariff_waste_dimensions`) con las 43 tarifas, mismos ids, mantenida por la base | Ninguno | ✅ 2026-12-01 |
 | D6.2b | Tarifas, cotización, cálculo de viajes, portal e IA usan la tabla única; los pedidos apuntan a ella; se borran `tarifa_residuo` y `tarifa_vehiculo` | 7 archivos + 1 ayuda compartida + 3 semillas | ✅ 2026-12-01 |
-| D6.3a / D6.3b | Igual para las tarifas de cliente (`client_tariffs`) | ~6 archivos | Pendiente |
+| D6.3a | Tabla única `client_tariffs` con las 9 asignaciones, mismos ids, mantenida por la base | Ninguno | ✅ 2026-12-01 |
+| D6.3b | El código usa `client_tariffs`; el historial apunta a ella; se borran `cliente_tarifa_residuo` y `cliente_tarifa_vehiculo` | ~9 archivos | Pendiente |
 | D6.4 | `cliente_tarifa_version` → `client_tariff_versions`, `cliente_tarifa_generacion` → `client_tariff_generations`, en inglés y apuntando a las tablas únicas | ~3 archivos | Pendiente |
 
 **D6.1 (2026-12-01).** La migración comprueba que las tres tablas y `order_lines.tariff_id` estén vacías y las borra. Código: se quitó el conteo de `tariffs` en las referencias de un tipo de residuo y 6 archivos vacíos (`export {};`) de las tarifas genéricas viejas que nadie importaba. **Diferencia aprobada por el dueño:** las líneas de las solicitudes ya no traen `tariffId` (27 respuestas, internas y del portal); siempre era `null`, apuntaba a la tabla borrada y nadie lo lee.
@@ -480,6 +481,17 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 **`casos/21-d6-flujo-comercial.mjs` (huella del flujo comercial).** Registra en `out/caso21-<etiqueta>.json` lo que responde la API: listas de tarifas, tarifas elegibles por residuo y por vehículo (22 pares y 21 tipos, con y sin cada cliente), tarifas asignadas a cada cliente, viajes y valor al crear una solicitud con residuos y transporte, la vista previa de cotización (pasa todas las validaciones de tarifas y se detiene en el motor de plantillas, 503) y los catálogos por cliente. Se sacó con el código de D6.2a (`antes`) y con el de D6.2b (`despues`): **185 de 185 respuestas iguales**. Lo que no se pudo probar de punta a punta es la aceptación de una cotización desde el portal: llegar a `COTIZADA` exige el motor de plantillas, que no corre aquí; queda cubierta por las pruebas de `client-tariff-generation`.
 
 **Cierre de D6.2b, sobre la base recién restaurada con las 155 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy sin `tariffId` (diferencia aprobada en D6.1); mismos estados que no son 200; en el registro de la API solo los errores esperados del correo y del motor de plantillas. Datos de control: 137 filas iguales. G7 de 41 a 37: se fueron los 4 índices únicos de `tarifa_residuo` y `tarifa_vehiculo`; sus reglas siguen en `tariffs_org_basis_name_key`, `tariffs_org_vehicle_type_key` y el trigger `tariffs_assert_unique_item_unit`. `casos/20`: 13 de 13 (agrega duplicado rechazado y tipo de tarifa equivocado rechazado en líneas y transporte); `casos/21`: 9 de 9 y huella idéntica; casos 05 a 19 en verde.
+**D6.3a (2026-12-01): tarifas de cliente en una sola tabla.**
+
+| Qué | Detalle |
+|---|---|
+| `client_tariffs` (nueva, núcleo) | Modelo `ClientTariff`. Empresa, cliente, tarifa (llave a `tariffs`), valor negociado y vigencia (desde/hasta), instantes en `timestamptz`. Si es de residuo o de vehículo lo dice la `basis` de la tarifa |
+| Reglas | `client_tariffs_client_id_tariff_id_key`: un cliente no repite la misma tarifa (como cada tabla vieja). `client_tariffs_assert_org`: el cliente y la tarifa tienen que ser de la empresa de la fila |
+| Datos | 9 asignaciones con los mismos ids: 7 de residuo y 2 de vehículo, todas de la misma empresa que su cliente y su tarifa |
+| Triggers | `cliente_tarifa_residuo_sync_client_tariffs` y `cliente_tarifa_vehiculo_sync_client_tariffs` copian cada alta, cambio o borrado de las tablas viejas. Se borran en D6.3b |
+| Código | Ninguno (solo el modelo nuevo en el schema) |
+
+**Cierre de D6.3a, sobre la base recién restaurada con las 156 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy sin `tariffId`; mismos estados que no son 200; en el registro solo los errores esperados del correo y del motor de plantillas. Datos de control: 137 filas iguales. G7 sigue en 37 (el único nuevo es completo, no parcial). `casos/22-d6-tarifas-cliente.mjs`: 11 de 11 (todo igual campo por campo; por la API se asigna, se reasigna con otro valor y se quita una tarifa de residuo, y se asigna y quita una de vehículo, y la tabla única las sigue; se rechazan una empresa distinta y una asignación repetida). `casos/21`: huella idéntica a la de D6.2b (185 de 185). Casos 05 a 20 en verde.
 
 ## 6. Cada dominio se cierra así
 
