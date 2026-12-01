@@ -67,8 +67,14 @@ function makePrisma() {
     groupBy: jest.fn().mockResolvedValue([]),
   };
   const weighingEntry = {
-    createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    createManyAndReturn: jest.fn().mockResolvedValue([
+      { id: 'e-1', scheduledServiceId: 'ss-1', wasteTypeId: 'wt-1' },
+      { id: 'e-2', scheduledServiceId: 'ss-2', wasteTypeId: 'wt-2' },
+    ]),
     update: jest.fn().mockResolvedValue({}),
+  };
+  const weighingEntryWaste = {
+    createMany: jest.fn().mockResolvedValue({ count: 2 }),
   };
   // Consecutivo de tiquetes: tabla genérica sequence_counters (scope WEIGHING_TICKET).
   const disposalTripTicketCounter = {
@@ -87,6 +93,7 @@ function makePrisma() {
     weighing,
     tripStop,
     weighingEntry,
+    weighingEntryWaste,
     sequenceCounter: disposalTripTicketCounter,
   };
   const prisma = {
@@ -103,6 +110,7 @@ function makePrisma() {
     weighing,
     tripStop,
     weighingEntry,
+    weighingEntryWaste,
     disposalTripTicketCounter,
     vehicle,
     parameter,
@@ -506,8 +514,7 @@ describe('PrismaDisposalTripRepository', () => {
     });
 
     it('moves the trip to EN_PLANTA, the services to EJECUTADO and stores the entries', async () => {
-      const { repository, weighing, tripStop, weighingEntry } =
-        makePrisma();
+      const { repository, weighing, tripStop, weighingEntry } = makePrisma();
 
       await repository.registerEntry(entryInput);
 
@@ -536,20 +543,26 @@ describe('PrismaDisposalTripRepository', () => {
         },
         data: { status: 'EJECUTADO' },
       });
-      expect(weighingEntry.createMany).toHaveBeenCalled();
+      expect(weighingEntry.createManyAndReturn).toHaveBeenCalled();
     });
 
     it('persists the disposal site of each entry', async () => {
-      const { repository, weighingEntry } = makePrisma();
+      const { repository, weighingEntryWaste } = makePrisma();
 
       await repository.registerEntry(entryInput);
 
       const data = (
-        weighingEntry.createMany.mock.calls as unknown[][]
-      )[0][0] as { data: { disposalSiteId: string }[] };
+        weighingEntryWaste.createMany.mock.calls as unknown[][]
+      )[0][0] as {
+        data: { weighingEntryId: string; disposalSiteId: string }[];
+      };
       expect(data.data.map((row) => row.disposalSiteId)).toEqual([
         'site-1',
         'site-2',
+      ]);
+      expect(data.data.map((row) => row.weighingEntryId)).toEqual([
+        'e-1',
+        'e-2',
       ]);
     });
 
@@ -565,14 +578,17 @@ describe('PrismaDisposalTripRepository', () => {
               tripId: 'trip-1',
               scheduledServiceId: 'ss-1',
               clientId: null,
-              generatorName: 'Generador',
-              generatorDocument: null,
               wasteTypeId: 'wt-1',
-              originId: 'origin-1',
               originAddress: null,
-              treatmentId: 'treat-1',
-              disposalSiteId: 'site-1',
-              manifestNumber: null,
+              wasteProfile: {
+                generatorId: null,
+                generatorName: 'Generador',
+                generatorDocument: null,
+                originId: 'origin-1',
+                treatmentId: 'treat-1',
+                disposalSiteId: 'site-1',
+                manifestNumber: null,
+              },
               createdAt: TODAY,
             },
           ],
@@ -602,12 +618,12 @@ describe('PrismaDisposalTripRepository', () => {
       await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
         DisposalTripConflictError,
       );
-      expect(weighingEntry.createMany).not.toHaveBeenCalled();
+      expect(weighingEntry.createManyAndReturn).not.toHaveBeenCalled();
     });
 
     it('translates a duplicated entry into a conflict', async () => {
       const { repository, weighingEntry } = makePrisma();
-      weighingEntry.createMany.mockRejectedValue({ code: 'P2002' });
+      weighingEntry.createManyAndReturn.mockRejectedValue({ code: 'P2002' });
 
       await expect(repository.registerEntry(entryInput)).rejects.toBeInstanceOf(
         DisposalTripConflictError,

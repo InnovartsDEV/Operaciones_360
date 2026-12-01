@@ -86,14 +86,17 @@ export class CollectionEvidenceService {
       where: {
         organizationId,
         scheduledServiceId: { in: ids },
-        manifestNumber: { not: null },
+        wasteProfile: { manifestNumber: { not: null } },
       },
       orderBy: { createdAt: 'asc' },
-      select: { scheduledServiceId: true, manifestNumber: true },
+      select: {
+        scheduledServiceId: true,
+        wasteProfile: { select: { manifestNumber: true } },
+      },
     });
     const byService = new Map<string, string[]>();
     for (const entry of entries) {
-      const manifest = entry.manifestNumber?.trim();
+      const manifest = entry.wasteProfile?.manifestNumber?.trim();
       if (!manifest) continue;
       const list = byService.get(entry.scheduledServiceId) ?? [];
       if (!list.includes(manifest)) list.push(manifest);
@@ -204,20 +207,28 @@ export class CollectionEvidenceService {
             [] as { id: string; disposalSiteId: string | null }[],
           ),
       withResult.length > 0
-        ? this.prisma.weighingEntry.findMany({
-            where: {
-              organizationId,
-              scheduledServiceId: {
-                in: withResult.map((service) => service.id),
+        ? this.prisma.weighingEntry
+            .findMany({
+              where: {
+                organizationId,
+                scheduledServiceId: {
+                  in: withResult.map((service) => service.id),
+                },
+                wasteProfile: { disposalSiteId: { not: null } },
               },
-              disposalSiteId: { not: null },
-            },
-            select: {
-              scheduledServiceId: true,
-              wasteTypeId: true,
-              disposalSiteId: true,
-            },
-          })
+              select: {
+                scheduledServiceId: true,
+                wasteTypeId: true,
+                wasteProfile: { select: { disposalSiteId: true } },
+              },
+            })
+            .then((rows) =>
+              rows.map((row) => ({
+                scheduledServiceId: row.scheduledServiceId,
+                wasteTypeId: row.wasteTypeId,
+                disposalSiteId: row.wasteProfile?.disposalSiteId ?? null,
+              })),
+            )
         : Promise.resolve(
             [] as {
               scheduledServiceId: string;

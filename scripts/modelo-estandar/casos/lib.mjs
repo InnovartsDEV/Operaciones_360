@@ -34,8 +34,19 @@ export async function login(email, password, organizationId) {
   return session;
 }
 
+// Node reutiliza la conexión; si el servidor la cerró por inactividad (p. ej. tras varias consultas a la
+// base), la primera llamada falla con ECONNRESET sin llegar a la API. Se reintenta una sola vez.
+async function fetchOnce(url, init) {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error?.cause?.code !== 'ECONNRESET') throw error;
+    return fetch(url, init);
+  }
+}
+
 export async function call(session, method, path, body) {
-  const res = await fetch(`${API}/${path}`, {
+  const res = await fetchOnce(`${API}/${path}`, {
     method,
     headers: {
       'content-type': 'application/json',

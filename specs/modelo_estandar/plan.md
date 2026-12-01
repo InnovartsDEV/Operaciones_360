@@ -329,7 +329,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | D5.4b | `scheduled_service_discharges` (lo recolectado) → `stop_collections`, amarrado a su línea con `trip_stop_line_id`, llenado por la base. Lo no programado queda sin línea (decisión del dueño) | Solo nombres | ✅ 2026-11-30 |
 | D5.4c | `disposal_trip_entries` (lo pesado) → `weighing_entries`, amarrado a su línea igual que lo recolectado | Solo nombres | ✅ 2026-12-01 |
 | D5.4d-1 | Generador, tratamiento, celda, manifiesto y tipo de origen se copian a `weighing_entry_wastes` (1:1 con la entrada de báscula, no con la línea: decisión del dueño), mantenida por la base | Ninguno | ✅ 2026-12-01 |
-| D5.4d-2 | El código usa `weighing_entry_wastes` y se borran las columnas viejas de `weighing_entries` | Báscula, reportes del portal, avance de solicitudes (~7 archivos) | Pendiente |
+| D5.4d-2 | El código usa `weighing_entry_wastes` y se borran las columnas viejas de `weighing_entries` | Báscula, reportes del portal, portal del conductor, evidencias de recolección (4 archivos + 1 ayuda compartida) | ✅ 2026-12-01 |
 
 **D5.4a (2026-11-30):** `scheduled_service_waste_types` → `trip_stop_lines` (modelo `TripStopLine`), mismos ids. `scheduled_service_id` → `trip_stop_id`, `waste_type_id` → `item_type_id`, `measurement_unit_id` de texto a `uuid` con llave a `parameters` (H9; los 8 valores eran válidos). `created_at` en `timestamptz`. Código: solo nombres del cliente de Prisma (4 archivos y 1 prueba de repositorio).
 
@@ -408,6 +408,20 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Código | Ninguno (solo la relación nueva en el schema) |
 
 **Cierre de D5.4d-1, sobre la base recién restaurada con las 151 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 sigue en 39. `casos/18-d5-pesado-residuos.mjs`: 7 de 7 (cada entrada con sus datos de residuos iguales, también lo creado por los casos anteriores; la copia sigue cambios de manifiesto y tratamiento; tratamiento o tipo de origen inexistentes se rechazan); casos 05 a 17 en verde.
+
+**D5.4d-2 (2026-12-01): el código usa la tabla nueva.**
+
+| Qué | Detalle |
+|---|---|
+| Migración | Comprueba que `weighing_entry_wastes` tenga todo igual a las columnas viejas, quita la copia automática de D5.4d-1 y borra de `weighing_entries` generador (id, nombre, documento), tipo de origen, tratamiento, celda y manifiesto |
+| `lib/weighing-entry-waste.ts` (nuevo) | `WITH_ENTRY_WASTE` (lo que se pide de la tabla nueva) y `withEntryWaste` (lo aplana con los mismos nombres de siempre), igual que las ayudas de perfiles de D2 y D4 |
+| Báscula (`prisma-disposal-trip.repository.ts`) | Al registrar la entrada crea las entradas (`createManyAndReturn`) y luego sus datos de residuos, en la misma transacción. Las lecturas piden la tabla nueva y la aplanan, así que la entidad de dominio no cambia |
+| Reportes del portal del cliente, portal del conductor y evidencias de recolección | Piden generador, tratamiento, celda o manifiesto en la tabla nueva y los aplanan. El portal del conductor tenía un `select` suelto que el compilador no revisaba; se encontró buscando a mano |
+| Sin cambio | Avance de solicitudes, programación y tipos de residuo solo usan columnas del núcleo (kilos, servicio, ítem) |
+| Pruebas | Cambiaron los simulacros de la base en la prueba del repositorio de báscula (5 pruebas); las de dominio no se tocaron |
+| Casos | `casos/lib.mjs` reintenta una vez una llamada si la conexión llega cerrada (`ECONNRESET`): el caso 08 fallaba siempre en el mismo punto porque Node reutilizaba una conexión que la API ya había cerrado por inactividad, sin llegar a la API |
+
+**Cierre de D5.4d-2, sobre la base recién restaurada con las 152 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy y los mismos estados que no son 200. Datos de control: 137 filas iguales (incluye kilos por cliente y mes). G7 sigue en 39. `casos/18-d5-pesado-residuos.mjs` rehecho: 6 de 6 (las columnas viejas ya no están; cada entrada tiene sus datos de residuos; **la báscula registra una entrada por la API** y sus datos quedan en la tabla nueva; el detalle del pesaje los devuelve igual; tratamiento inexistente se rechaza). Casos 05 a 17 en verde. Con esto D5.4 queda terminada.
 
 **Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 

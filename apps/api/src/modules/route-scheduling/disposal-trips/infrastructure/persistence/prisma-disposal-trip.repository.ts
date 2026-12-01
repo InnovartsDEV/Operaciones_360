@@ -40,6 +40,12 @@ import {
   WASTE_PROFILE_SELECT,
   wasteFlags,
 } from '../../../../../lib/item-type-waste-profile';
+import {
+  WITH_ENTRY_WASTE,
+  entryWasteCreate,
+  withEntryWaste,
+  type EntryWasteFields,
+} from '../../../../../lib/weighing-entry-waste';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,7 +53,10 @@ const UUID_PATTERN =
 const OPEN_STATUSES: DisposalTripStatus[] = [...DISPOSAL_TRIP_OPEN_STATUSES];
 
 const ENTRIES_INCLUDE = {
-  entries: { orderBy: { createdAt: 'asc' as const } },
+  entries: {
+    orderBy: { createdAt: 'asc' as const },
+    include: WITH_ENTRY_WASTE,
+  },
 };
 
 export const TRIP_ALREADY_ENTERED_MESSAGE =
@@ -60,7 +69,9 @@ export const TRIP_CHANGED_MESSAGE =
   'El viaje cambió mientras lo editabas. Recarga e intenta de nuevo.';
 
 type PrismaTripWithEntries = PrismaDisposalTrip & {
-  entries: PrismaDisposalTripEntry[];
+  entries: (PrismaDisposalTripEntry & {
+    wasteProfile: EntryWasteFields | null;
+  })[];
 };
 
 function isUniqueViolation(error: unknown): boolean {
@@ -111,7 +122,7 @@ function toDisposalTrip(row: PrismaTripWithEntries): DisposalTrip {
     dateReviewNeeded: row.dateReviewNeeded,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    entries: row.entries.map((entry) => ({
+    entries: row.entries.map(withEntryWaste).map((entry) => ({
       id: entry.id,
       organizationId: entry.organizationId,
       tripId: entry.tripId,
@@ -294,7 +305,10 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
         { tripNumber: 'asc' },
       ],
       include: {
-        entries: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+        entries: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          include: WITH_ENTRY_WASTE,
+        },
       },
     });
     return rows.map(toDisposalTrip);
@@ -761,24 +775,40 @@ export class PrismaDisposalTripRepository implements DisposalTripRepositoryPort 
           throw new DisposalTripConflictError(TRIP_SERVICES_CHANGED_MESSAGE);
         }
 
-        await tx.weighingEntry.createMany({
+        const created = await tx.weighingEntry.createManyAndReturn({
           data: input.entries.map((entry) => ({
             organizationId: input.organizationId,
             tripId: input.tripId,
             scheduledServiceId: entry.scheduledServiceId,
             clientId: entry.clientId,
-            generatorId: entry.generatorId,
-            generatorName: entry.generatorName,
-            generatorDocument: entry.generatorDocument,
             wasteTypeId: entry.wasteTypeId,
-            originId: entry.originId,
             originAddress: entry.originAddress,
-            treatmentId: entry.treatmentId,
-            disposalSiteId: entry.disposalSiteId,
-            manifestNumber: entry.manifestNumber,
             declaredKg: entry.declaredKg,
             declaredKgSource: entry.declaredKgSource,
           })),
+          select: { id: true, scheduledServiceId: true, wasteTypeId: true },
+        });
+        const entryIds = new Map(
+          created.map((row) => [
+            `${row.scheduledServiceId}|${row.wasteTypeId}`,
+            row.id,
+          ]),
+        );
+        await tx.weighingEntryWaste.createMany({
+          data: input.entries.map((entry) =>
+            entryWasteCreate(
+              entryIds.get(`${entry.scheduledServiceId}|${entry.wasteTypeId}`)!,
+              {
+                generatorId: entry.generatorId,
+                generatorName: entry.generatorName,
+                generatorDocument: entry.generatorDocument,
+                originId: entry.originId,
+                treatmentId: entry.treatmentId,
+                disposalSiteId: entry.disposalSiteId,
+                manifestNumber: entry.manifestNumber,
+              },
+            ),
+          ),
         });
 
         return tx.weighing.findUniqueOrThrow({

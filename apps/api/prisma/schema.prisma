@@ -601,7 +601,6 @@ model Location {
   treatmentWasteTypes WasteTreatmentRule[]
   wasteRequests       OrderLineWaste[]
   fixedRoutes         RouteTemplate[]
-  disposalTripEntries WeighingEntry[]
 
   orderPickups       Order[]             @relation("OrderPickupLocation")
   routeTemplateStops RouteTemplateStop[] @relation("RouteTemplateStopLocation")
@@ -2278,18 +2277,9 @@ model WeighingEntry {
   client             Client?           @relation("WeighingEntryClient", fields: [clientId], references: [id], onDelete: Restrict)
   tripStopLineId     String?           @map("trip_stop_line_id") @db.Uuid
   tripStopLine       TripStopLine?     @relation(fields: [tripStopLineId], references: [id], onDelete: SetNull)
-  generatorId        String?           @map("generator_id") @db.Uuid
-  generator          Party?            @relation(fields: [generatorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  generatorName      String            @map("generator_name")
-  generatorDocument  String?           @map("generator_document")
   wasteTypeId        String            @map("item_type_id") @db.Uuid
   wasteType          ItemType          @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  originId           String?           @map("origin_id")
   originAddress      String?           @map("origin_address")
-  treatmentId        String            @map("treatment_id")
-  disposalSiteId     String?           @map("disposal_site_id") @db.Uuid
-  disposalSite       Location?         @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  manifestNumber     String?           @map("manifest_number")
   declaredKg         Decimal?          @map("declared_kg") @db.Decimal(12, 2)
   declaredKgSource   DeclaredKgSource? @map("declared_kg_source")
   allocatedNetWeight Decimal?          @map("allocated_net_weight") @db.Decimal(12, 2)
@@ -2301,7 +2291,6 @@ model WeighingEntry {
   @@unique([scheduledServiceId, wasteTypeId])
   @@index([tripId])
   @@index([organizationId])
-  @@index([disposalSiteId])
   @@index([clientId])
   @@index([tripStopLineId])
   @@map("weighing_entries")
@@ -2328,10 +2317,9 @@ model Party {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  clientes          ClientParty[]
-  wasteRequests     OrderWasteGenerator[]
-  disposalTripEntry WeighingEntry[]
-  ownedVehicles     Vehicle[]             @relation("VehicleOwner")
+  clientes      ClientParty[]
+  wasteRequests OrderWasteGenerator[]
+  ownedVehicles Vehicle[]             @relation("VehicleOwner")
 
   organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   weighingEntryWastes WeighingEntryWaste[]

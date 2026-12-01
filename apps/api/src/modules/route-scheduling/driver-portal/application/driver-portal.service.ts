@@ -151,8 +151,30 @@ const DISPOSAL_TRIP_SELECT = {
   unloadedAt: true,
   netWeightMethod: true,
   vehicleId: true,
-  entries: { select: { disposalSiteId: true, wasteTypeId: true } },
+  entries: {
+    select: {
+      wasteTypeId: true,
+      wasteProfile: { select: { disposalSiteId: true } },
+    },
+  },
 } as const;
+
+type DisposalTripQueryRow = Omit<DisposalTripRow, 'entries'> & {
+  entries: {
+    wasteTypeId: string;
+    wasteProfile: { disposalSiteId: string | null } | null;
+  }[];
+};
+
+function flattenDisposalTripRow(row: DisposalTripQueryRow): DisposalTripRow {
+  return {
+    ...row,
+    entries: row.entries.map((entry) => ({
+      disposalSiteId: entry.wasteProfile?.disposalSiteId ?? null,
+      wasteTypeId: entry.wasteTypeId,
+    })),
+  };
+}
 
 type DisposalTripRow = {
   id: string;
@@ -867,11 +889,13 @@ export class DriverPortalService {
       const vehicleId = latestCompleted(pending).vehicleId;
       const [vehicle, trip, sites] = await Promise.all([
         this.findDisposalVehicle(organizationId, vehicleId),
-        this.prisma.weighing.findFirst({
-          where: { organizationId, vehicleId, status: 'PENDIENTE_INGRESO' },
-          orderBy: { createdAt: 'desc' },
-          select: DISPOSAL_TRIP_SELECT,
-        }),
+        this.prisma.weighing
+          .findFirst({
+            where: { organizationId, vehicleId, status: 'PENDIENTE_INGRESO' },
+            orderBy: { createdAt: 'desc' },
+            select: DISPOSAL_TRIP_SELECT,
+          })
+          .then((row) => (row ? flattenDisposalTripRow(row) : null)),
         this.candidateDisposalSites(context, pending),
       ]);
       return {
@@ -888,15 +912,17 @@ export class DriverPortalService {
       .filter((s) => s.status === 'EJECUTADO')
       .map((s) => s.id);
     if (executedIds.length === 0) return NO_DISPOSAL;
-    const trip = await this.prisma.weighing.findFirst({
-      where: {
-        organizationId,
-        status: { in: ['EN_PLANTA', 'FINALIZADO'] },
-        entries: { some: { scheduledServiceId: { in: executedIds } } },
-      },
-      orderBy: [{ entryAt: 'desc' }, { createdAt: 'desc' }],
-      select: DISPOSAL_TRIP_SELECT,
-    });
+    const trip = await this.prisma.weighing
+      .findFirst({
+        where: {
+          organizationId,
+          status: { in: ['EN_PLANTA', 'FINALIZADO'] },
+          entries: { some: { scheduledServiceId: { in: executedIds } } },
+        },
+        orderBy: [{ entryAt: 'desc' }, { createdAt: 'desc' }],
+        select: DISPOSAL_TRIP_SELECT,
+      })
+      .then((row) => (row ? flattenDisposalTripRow(row) : null));
     if (!trip || trip.status === 'PENDIENTE_INGRESO') return NO_DISPOSAL;
     const tripSiteIds = distinct(
       trip.entries.flatMap((entry) =>

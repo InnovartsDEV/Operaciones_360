@@ -10,6 +10,10 @@ import {
   type DisposalTripStatus,
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  WITH_ENTRY_WASTE,
+  withEntryWaste,
+} from '../../../../lib/weighing-entry-waste';
 
 function toNumber(value: Prisma.Decimal | null | undefined): number | null {
   return value === null || value === undefined ? null : Number(value);
@@ -66,52 +70,52 @@ export class ClientPortalReportsService {
   ): Promise<ClientWeighingReport> {
     const client = await this.requireClient(userId, organizationId);
     const [entries, tariffs, generatorLinks] = await Promise.all([
-      this.prisma.weighingEntry.findMany({
-        where: {
-          organizationId,
-          clientId: client.id,
-          trip: {
-            serviceDate: {
-              gte: new Date(`${query.from}T00:00:00.000Z`),
-              lte: new Date(`${query.to}T00:00:00.000Z`),
+      this.prisma.weighingEntry
+        .findMany({
+          where: {
+            organizationId,
+            clientId: client.id,
+            trip: {
+              serviceDate: {
+                gte: new Date(`${query.from}T00:00:00.000Z`),
+                lte: new Date(`${query.to}T00:00:00.000Z`),
+              },
             },
           },
-        },
-        select: {
-          id: true,
-          generatorId: true,
-          generatorName: true,
-          wasteTypeId: true,
-          wasteType: { select: { name: true } },
-          treatmentId: true,
-          declaredKg: true,
-          allocatedNetWeight: true,
-          scheduledService: {
-            select: { sourceType: true, isClientDelivery: true },
-          },
-          trip: {
-            select: {
-              id: true,
-              ticketNumber: true,
-              serviceDate: true,
-              entryAt: true,
-              exitAt: true,
-              plate: true,
-              driver: { select: { name: true } },
-              status: true,
-              entryWeight: true,
-              exitWeight: true,
-              tareWeight: true,
-              netWeight: true,
-              netWeightMethod: true,
-              observations: true,
-              dateReviewNeeded: true,
-              _count: { select: { entries: true } },
+          select: {
+            id: true,
+            ...WITH_ENTRY_WASTE,
+            wasteTypeId: true,
+            wasteType: { select: { name: true } },
+            declaredKg: true,
+            allocatedNetWeight: true,
+            scheduledService: {
+              select: { sourceType: true, isClientDelivery: true },
+            },
+            trip: {
+              select: {
+                id: true,
+                ticketNumber: true,
+                serviceDate: true,
+                entryAt: true,
+                exitAt: true,
+                plate: true,
+                driver: { select: { name: true } },
+                status: true,
+                entryWeight: true,
+                exitWeight: true,
+                tareWeight: true,
+                netWeight: true,
+                netWeightMethod: true,
+                observations: true,
+                dateReviewNeeded: true,
+                _count: { select: { entries: true } },
+              },
             },
           },
-        },
-        orderBy: [{ trip: { serviceDate: 'desc' } }, { createdAt: 'desc' }],
-      }),
+          orderBy: [{ trip: { serviceDate: 'desc' } }, { createdAt: 'desc' }],
+        })
+        .then((rows) => rows.map(withEntryWaste)),
       this.prisma.clienteTarifaResiduo.findMany({
         where: { clientId: client.id, tarifaResiduo: { organizationId } },
         select: {

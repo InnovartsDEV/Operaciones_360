@@ -80,7 +80,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 14. D5.5a en commit `131b9de`. D5.5b terminada el 2026-12-01: direcciones de recolección de pedidos y paradas de ruta fija → sedes del cliente en `locations` (`CLIENT_SITE`, con `city` y `department`), creadas y amarradas por la base (`orders.pickup_location_id`, `route_template_stops.location_id`). El código sigue leyendo el texto; solo dos mapeos dejan fuera la llave nueva para que la API no cambie.
 15. D5.5b en commit `415664e`. P2 respondida (2026-12-01): la liquidación es por ahora un estudio; D6 no la espera y D5.4d se hace ya.
 16. D5.4d-1 terminada el 2026-12-01: datos de residuos de lo pesado copiados a `weighing_entry_wastes` (1:1 con la entrada de báscula, decisión del dueño), mantenida por la base; sin cambio de código.
-17. Siguiente: D5.4d-2, el código de báscula, reportes del portal y avance de solicitudes usa la tabla nueva y se borran las columnas viejas. Después, D6 de tarifas en fases. Esperar el visto bueno del dueño. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
+17. D5.4d-1 en commit `a94b861`. D5.4d-2 terminada el 2026-12-01: báscula, reportes del portal, portal del conductor y evidencias leen y escriben `weighing_entry_wastes` (ayuda `lib/weighing-entry-waste.ts`); columnas viejas borradas; API idéntica. D5 queda completa salvo el cambio de código a ubicaciones (con los flujos de Gan Dynamic).
+18. Siguiente: D6 de tarifas en fases (sin liquidación, que es un estudio). Explicar al dueño qué cambia antes de tocar nada y esperar su visto bueno. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
 
 ## Pendiente de responder por el dueño
 
