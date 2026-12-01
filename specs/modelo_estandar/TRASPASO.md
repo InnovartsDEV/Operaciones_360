@@ -81,7 +81,9 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 15. D5.5b en commit `415664e`. P2 respondida (2026-12-01): la liquidación es por ahora un estudio; D6 no la espera y D5.4d se hace ya.
 16. D5.4d-1 terminada el 2026-12-01: datos de residuos de lo pesado copiados a `weighing_entry_wastes` (1:1 con la entrada de báscula, decisión del dueño), mantenida por la base; sin cambio de código.
 17. D5.4d-1 en commit `a94b861`. D5.4d-2 terminada el 2026-12-01: báscula, reportes del portal, portal del conductor y evidencias leen y escriben `weighing_entry_wastes` (ayuda `lib/weighing-entry-waste.ts`); columnas viejas borradas; API idéntica. D5 queda completa salvo el cambio de código a ubicaciones (con los flujos de Gan Dynamic).
-18. Siguiente: D6 de tarifas en fases (sin liquidación, que es un estudio). Explicar al dueño qué cambia antes de tocar nada y esperar su visto bueno. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
+18. D5.4d-2 en commit `e322d65`. D6 en fases aprobadas por el dueño (ver `plan.md`): D6.1 limpieza, D6.2a/b tarifas, D6.3a/b tarifas de cliente, D6.4 historial. `basis` arranca con los dos usos de Bioger.
+19. D6.1 terminada el 2026-12-01: borradas `tariffs`, `client_tariffs`, `tarifa_migracion_pendiente` y `order_lines.tariff_id` (todas vacías). Diferencia aprobada: las líneas de solicitudes ya no traen `tariffId` (siempre `null`). G7 en 38.
+20. Siguiente: D6.2a (tabla única de tarifas mantenida por la base, sin código). Esperar el visto bueno del dueño. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
 
 ## Pendiente de responder por el dueño
 

@@ -125,12 +125,12 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 
 | Hoy | Queda | Capa | Cambio | Nota |
 |---|---|---|---|---|
-| `tariffs`, `tarifa_residuo`, `tarifa_vehiculo` | `tariffs` | Núcleo | Juntar | `basis` dice cómo se cobra (por ítem, por tipo de vehículo, por viaje…) |
+| `tarifa_residuo`, `tarifa_vehiculo` (la `tariffs` vieja y vacía se borró en D6.1) | `tariffs` | Núcleo | Juntar | `basis` dice cómo se cobra (por ítem, por tipo de vehículo, por viaje…) |
 | — | `tariff_waste_dimensions` | Residuos | Nueva (1:1) | El tratamiento de `tarifa_residuo` |
-| `client_tariffs`, `cliente_tarifa_residuo`, `cliente_tarifa_vehiculo` | `client_tariffs` | Núcleo | Juntar | |
+| `cliente_tarifa_residuo`, `cliente_tarifa_vehiculo` (la `client_tariffs` vieja y vacía se borró en D6.1) | `client_tariffs` | Núcleo | Juntar | |
 | `cliente_tarifa_version` | `client_tariff_versions` | Núcleo | Renombrar | |
 | `cliente_tarifa_generacion` | `client_tariff_generations` | Núcleo | Renombrar | Registro de cada cotización aceptada |
-| `tarifa_migracion_pendiente` | — | — | Borrar | Vacía. Se confirma que nadie la lee |
+| `tarifa_migracion_pendiente` | — | — | Borrar | ✅ Borrada en D6.1 (vacía, nadie la leía) |
 | `liquidations`, `liquidation_lines` (rama `feat/liquidacion-clientes`) | `settlements`, `charges` | Núcleo | Renombrar | Después de mezclar esa rama (F6.0) |
 | — | `costs` | Núcleo | Nueva, vacía | Costos del viaje, para liquidar transportadores |
 

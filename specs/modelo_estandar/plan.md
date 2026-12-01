@@ -437,6 +437,20 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 
 **Riesgo:** alto. Lo cubren las pruebas de `liquidation-calculation` y el cuadre de totales.
 
+**D6 por fases (decisión del dueño, 2026-12-01).** Sin liquidación: es un estudio (P2), así que F6.0 y F6.3 quedan para cuando se decida, montados sobre el modelo estándar. `basis` arranca solo con los dos usos de Bioger (por ítem y unidad, por tipo de vehículo); kilómetro, hora y viaje se agregan con los flujos de Gan Dynamic.
+
+| Fase | Qué | Código | Estado |
+|---|---|---|---|
+| D6.1 | Limpieza: borrar `tariffs` y `client_tariffs` (diseño viejo, vacías), `tarifa_migracion_pendiente` (vacía) y `order_lines.tariff_id` (vacía) | 1 línea y 6 archivos vacíos | ✅ 2026-12-01 |
+| D6.2a | Tabla única `tariffs` (+ `tariff_waste_dimensions`) con las 43 tarifas, mismos ids, mantenida por la base | Ninguno | Pendiente |
+| D6.2b | Tarifas, cotización, cálculo de viajes, portal e IA usan la tabla única; los pedidos apuntan a ella; se borran `tarifa_residuo` y `tarifa_vehiculo` | ~12 archivos | Pendiente |
+| D6.3a / D6.3b | Igual para las tarifas de cliente (`client_tariffs`) | ~6 archivos | Pendiente |
+| D6.4 | `cliente_tarifa_version` → `client_tariff_versions`, `cliente_tarifa_generacion` → `client_tariff_generations`, en inglés y apuntando a las tablas únicas | ~3 archivos | Pendiente |
+
+**D6.1 (2026-12-01).** La migración comprueba que las tres tablas y `order_lines.tariff_id` estén vacías y las borra. Código: se quitó el conteo de `tariffs` en las referencias de un tipo de residuo y 6 archivos vacíos (`export {};`) de las tarifas genéricas viejas que nadie importaba. **Diferencia aprobada por el dueño:** las líneas de las solicitudes ya no traen `tariffId` (27 respuestas, internas y del portal); siempre era `null`, apuntaba a la tabla borrada y nadie lo lee.
+
+**Cierre de D6.1, sobre la base recién restaurada con las 153 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas; quitando `tariffId` de la foto de antes, 0 diferencias; mismos estados que no son 200. Datos de control: 137 filas iguales. G7 de 39 a 38: se fue `tariffs_organization_id_name_key` con su tabla. `casos/19-d6-limpieza.mjs`: 5 de 5 (tablas y columna borradas, tarifas de residuo y de vehículo responden, un tipo de residuo con tarifa no se deja borrar); casos 05 a 18 en verde.
+
 ## 6. Cada dominio se cierra así
 
 1. Restaurar el dump de QA limpio.

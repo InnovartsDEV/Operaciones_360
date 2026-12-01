@@ -90,6 +90,10 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 
 **D5.5a.** ✅ Nuevos CHECK `vehicle_departures_trip_check` y `route_template_runs_trip_check` (toda salida e inicio de ruta tiene viaje). `route_departures_fixed_route_id_service_date_key` pasa a `route_template_runs_route_template_id_service_date_key`. G7 queda en 39 filas (`out/indices-d5.txt`).
 
+**D5.5b a D5.4d-2.** Sin cambios en G7 (39).
+
+**D6.1.** Se borra `tariffs_organization_id_name_key` junto con la tabla vieja `tariffs` (vacía). G7 queda en 38 filas (`out/indices-d6.txt`). La tabla única `tariffs` de D6.2 traerá sus propias reglas.
+
 ## 5. Hallazgos
 
 **H10 · CHECK perdido en documentos de solicitud.** La migración `20260806120000_cu01_waste_request_fixes` creó `waste_request_documents_parent_check` (exactamente un padre: solicitud o borrador). La migración `20260922190243_convert_ids_to_uuidv7_and_restrict_cascades` borró y volvió a crear las columnas `waste_request_id` y `draft_id`, y con ellas se fue el CHECK, sin aviso. Hoy los 169 documentos lo cumplen, así que no hay datos dañados. Se vuelve a crear en D4 sobre `order_documents`; no se arregla antes, para no cambiar la base fuera de un dominio.

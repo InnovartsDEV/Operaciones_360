@@ -208,7 +208,6 @@ export class PrismaWasteTypeRepository implements WasteTypeRepositoryPort {
   async countReferences(id: string): Promise<number> {
     const counts = await Promise.all([
       this.prisma.wasteTreatmentRule.count({ where: { wasteTypeId: id } }),
-      this.prisma.tariff.count({ where: { wasteTypeId: id } }),
       this.prisma.tarifaResiduo.count({ where: { wasteTypeId: id } }),
       this.prisma.orderLine.count({ where: { wasteTypeId: id } }),
       this.prisma.routeTemplateStopLine.count({
