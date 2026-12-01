@@ -430,9 +430,10 @@ model Parameter {
   receivingWindowLinesMeasurementUnit      ReceivingWindowLine[]      @relation("ReceivingWindowLineMeasurementUnit")
   scheduleProposalItemLinesMeasurementUnit ScheduleProposalItemLine[] @relation("ScheduleProposalItemLineMeasurementUnit")
 
-  organization                   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  tripStopLinesMeasurementUnit   TripStopLine[]   @relation("TripStopLineMeasurementUnit")
-  stopCollectionsMeasurementUnit StopCollection[] @relation("StopCollectionMeasurementUnit")
+  organization                   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tripStopLinesMeasurementUnit   TripStopLine[]       @relation("TripStopLineMeasurementUnit")
+  stopCollectionsMeasurementUnit StopCollection[]     @relation("StopCollectionMeasurementUnit")
+  weighingEntryWasteOrigins      WeighingEntryWaste[]
 
   @@index([parameterTypeId])
   @@index([organizationId])
@@ -609,7 +610,8 @@ model Location {
   scales      Scale[]
   client      Client?              @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  weighingEntryWastes WeighingEntryWaste[]
 
   @@index([organizationId, kind])
   @@index([clientId])
@@ -1638,7 +1640,8 @@ model WasteTreatment {
   tariffs        Tariff[]
   tarifasResiduo TarifaResiduo[]
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  weighingEntryWastes WeighingEntryWaste[]
 
   @@unique([organizationId, code], where: { deletedAt: null })
   @@index([organizationId])
@@ -2292,7 +2295,8 @@ model WeighingEntry {
   allocatedNetWeight Decimal?          @map("allocated_net_weight") @db.Decimal(12, 2)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  wasteProfile WeighingEntryWaste?
 
   @@unique([scheduledServiceId, wasteTypeId])
   @@index([tripId])
@@ -2329,7 +2333,8 @@ model Party {
   disposalTripEntry WeighingEntry[]
   ownedVehicles     Vehicle[]             @relation("VehicleOwner")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  weighingEntryWastes WeighingEntryWaste[]
 
   @@unique([organizationId, role, documentTypeId, documentNumber], map: "parties_organization_id_role_document_key")
   @@index([organizationId])
@@ -2762,4 +2767,29 @@ model TripPosition {
   @@index([organizationId])
   @@index([tripId, recordedAt])
   @@map("trip_positions")
+}
+
+/// Datos de residuos de una entrada de bascula (extension de residuos, 1:1 con WeighingEntry).
+model WeighingEntryWaste {
+  weighingEntryId   String         @id @map("weighing_entry_id") @db.Uuid
+  weighingEntry     WeighingEntry  @relation(fields: [weighingEntryId], references: [id], onDelete: Cascade)
+  generatorId       String?        @map("generator_id") @db.Uuid
+  generator         Party?         @relation(fields: [generatorId], references: [id], onDelete: Restrict)
+  generatorName     String         @map("generator_name")
+  generatorDocument String?        @map("generator_document")
+  originId          String?        @map("origin_id") @db.Uuid
+  origin            Parameter?     @relation(fields: [originId], references: [id], onDelete: Restrict)
+  treatmentId       String         @map("treatment_id") @db.Uuid
+  treatment         WasteTreatment @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
+  disposalSiteId    String?        @map("disposal_site_id") @db.Uuid
+  disposalSite      Location?      @relation(fields: [disposalSiteId], references: [id], onDelete: Restrict)
+  manifestNumber    String?        @map("manifest_number")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([generatorId])
+  @@index([originId])
+  @@index([treatmentId])
+  @@index([disposalSiteId])
+  @@map("weighing_entry_wastes")
 }

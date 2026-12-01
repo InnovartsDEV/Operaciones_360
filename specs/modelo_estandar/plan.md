@@ -328,7 +328,8 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | D5.4a | `scheduled_service_waste_types` → `trip_stop_lines` (lo programado, una fila por parada + ítem, mismos ids) | Solo nombres | ✅ 2026-11-30 |
 | D5.4b | `scheduled_service_discharges` (lo recolectado) → `stop_collections`, amarrado a su línea con `trip_stop_line_id`, llenado por la base. Lo no programado queda sin línea (decisión del dueño) | Solo nombres | ✅ 2026-11-30 |
 | D5.4c | `disposal_trip_entries` (lo pesado) → `weighing_entries`, amarrado a su línea igual que lo recolectado | Solo nombres | ✅ 2026-12-01 |
-| D5.4d | Generador, tratamiento, celda, manifiesto y origen salen de las entradas de báscula a `trip_stop_line_wastes` | Báscula, reportes del portal, avance de solicitudes | Pendiente; puede ir con D6 |
+| D5.4d-1 | Generador, tratamiento, celda, manifiesto y tipo de origen se copian a `weighing_entry_wastes` (1:1 con la entrada de báscula, no con la línea: decisión del dueño), mantenida por la base | Ninguno | ✅ 2026-12-01 |
+| D5.4d-2 | El código usa `weighing_entry_wastes` y se borran las columnas viejas de `weighing_entries` | Báscula, reportes del portal, avance de solicitudes (~7 archivos) | Pendiente |
 
 **D5.4a (2026-11-30):** `scheduled_service_waste_types` → `trip_stop_lines` (modelo `TripStopLine`), mismos ids. `scheduled_service_id` → `trip_stop_id`, `waste_type_id` → `item_type_id`, `measurement_unit_id` de texto a `uuid` con llave a `parameters` (H9; los 8 valores eran válidos). `created_at` en `timestamptz`. Código: solo nombres del cliente de Prisma (4 archivos y 1 prueba de repositorio).
 
@@ -360,7 +361,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 
 **Cierre de D5.4c, sobre la base recién restaurada con las 148 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 484 respuestas (507 rutas) con 0 diferencias contra una foto sacada el mismo día con el código de D5.4b, y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 sigue en 37. `casos/15-d5-pesado.mjs`: 11 de 11 (borra y vuelve a crear una línea, cambia el ítem de una entrada, pone un amarre equivocado a mano y comprueba que lo recolectado de la misma parada también sigue a la línea nueva); casos 05 a 14 en verde.
 
-**Orden acordado con el dueño (2026-12-01):** D5.4d se hace después de traer la liquidación a esta rama (F6.0), justo antes de D6: la liquidación lee lo pesado y moverlo antes obligaría a reescribirla. Mientras tanto sigue D5.5.
+**Orden acordado con el dueño (2026-12-01):** D5.4d se hace después de traer la liquidación a esta rama (F6.0), justo antes de D6: la liquidación lee lo pesado y moverlo antes obligaría a reescribirla. Mientras tanto sigue D5.5. **Cambiado el mismo día:** la liquidación es por ahora un estudio (P2), así que D5.4d se hace después de D5.5 y antes de D6.
 
 **D5.5 por fases (decisión del dueño, 2026-12-01).** El plan decía juntar `vehicle_departures` y `route_departures`, pero no se puede sin perder datos: un vehículo tiene una salida por día y puede iniciar varias rutas fijas el mismo día. Y las direcciones de recolección las leen o escriben unos 18 archivos, así que pasarlas a `locations` ya no es solo nombres.
 
@@ -396,6 +397,17 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Foto de datos | `renames-d5.sed` cuenta las celdas con `kind = 'FACILITY'` (antes contaba todas las ubicaciones) |
 
 **Cierre de D5.5b, sobre la base recién restaurada con las 150 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 484 respuestas con 0 diferencias contra la foto de hoy y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 sigue en 39. `casos/17-d5-sedes.mjs`: 11 de 11 (amarre de pedidos y paradas, sin sedes repetidas, las celdas no muestran sedes, el pedido responde igual, cambio de dirección crea sede nueva, misma dirección con otras mayúsculas reutiliza la sede, otro pedido del cliente comparte la sede, la base corrige una sede puesta a mano, sin dirección no hay sede, la parada de ruta fija sigue su dirección); casos 05 a 16 en verde.
+
+**D5.4d-1 (2026-12-01): datos de residuos de lo pesado en su propia tabla.** Decisión del dueño: el plan decía `trip_stop_line_wastes` (colgada de la línea), pero lo pesado sin programar no tiene línea (D5.4c), así que los datos de residuos cuelgan de la entrada de báscula, igual que los perfiles de D2 y D4. Se hace en dos fases.
+
+| Qué | Detalle |
+|---|---|
+| `weighing_entry_wastes` (nueva) | Llave primaria = `weighing_entry_id` (se borra con la entrada). Generador (`generator_id` con llave a `parties`, nombre y documento), `origin_id` (llave a `parameters`), `treatment_id` (llave a `waste_treatments`), `disposal_site_id` (llave a `locations`), `manifest_number`. H9: tratamiento y tipo de origen pasan de texto a `uuid` (los 21 valores eran válidos) |
+| Trigger `weighing_entries_sync_wastes` | Mientras el código escriba en `weighing_entries`, la base copia esos datos a la tabla nueva al crear o cambiar una entrada. Se borra en D5.4d-2 |
+| Lo que se queda en `weighing_entries` (núcleo) | Cliente, ítem, línea, kilos declarados y su origen, peso neto repartido y dirección de origen |
+| Código | Ninguno (solo la relación nueva en el schema) |
+
+**Cierre de D5.4d-1, sobre la base recién restaurada con las 151 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 sigue en 39. `casos/18-d5-pesado-residuos.mjs`: 7 de 7 (cada entrada con sus datos de residuos iguales, también lo creado por los casos anteriores; la copia sigue cambios de manifiesto y tratamiento; tratamiento o tipo de origen inexistentes se rechazan); casos 05 a 17 en verde.
 
 **Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 
@@ -473,7 +485,7 @@ Los 10 flujos: solicitud, avance, programación, ventanas, propuestas, conductor
 | # | Pregunta | Por qué importa |
 |---|---|---|
 | P1 | ¿La copia de QA tiene datos sensibles que haya que enmascarar? | Define si F0.2 necesita un paso de anonimizado |
-| P2 | ¿Cuándo se mezcla `feat/liquidacion-clientes` en `main`? | Bloquea el inicio de D6 |
+| P2 | ✅ Respondida el 2026-12-01: la liquidación (`feat/liquidacion-clientes`) es por ahora un módulo de estudio y no se mezcla pronto. D6 no la espera; cuando se decida, se monta sobre el modelo estándar | Bloqueaba el inicio de D6 |
 | P3 | ¿Los estados de `WasteRequest` pasan ya a los estados genéricos de `Order`, o en una etapa posterior? | Cambiarlos ahora toca el portal y la API (rompe G2) |
 | P4 | ✅ Respondida el 2026-11-29 (M4 de `mapa-tablas.md`): las columnas pasan a inglés y snake_case en el mismo paso, dentro de cada dominio | Cambiar columnas multiplica el tamaño de las migraciones de renombre |
 | P5 | Las credenciales de Siesa siguen en variables de entorno, compartidas: si dos organizaciones activan Siesa, ambas leen la **misma** compañía de Siesa. ¿Hace falta que cada organización tenga sus propias credenciales (guardadas cifradas)? | Solo importa si otra empresa usa Siesa con otra compañía |

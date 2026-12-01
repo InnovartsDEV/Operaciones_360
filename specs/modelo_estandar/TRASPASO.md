@@ -78,7 +78,9 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 12. D5.4c en commit `ce77187`. **Orden acordado con el dueño (2026-12-01):** D5.4d va después de traer la liquidación (F6.0), justo antes de D6. Mientras tanto, D5.5 en fases.
 13. D5.5a terminada el 2026-12-01: salidas (`vehicle_departures`) e inicios de ruta fija (`route_departures` → `route_template_runs`) colgados del viaje, **sin juntarlos** (decisión del dueño: un vehículo puede iniciar varias rutas el mismo día); `trip_positions` vacía.
 14. D5.5a en commit `131b9de`. D5.5b terminada el 2026-12-01: direcciones de recolección de pedidos y paradas de ruta fija → sedes del cliente en `locations` (`CLIENT_SITE`, con `city` y `department`), creadas y amarradas por la base (`orders.pickup_location_id`, `route_template_stops.location_id`). El código sigue leyendo el texto; solo dos mapeos dejan fuera la llave nueva para que la API no cambie.
-15. Con esto D5 queda cerrada salvo D5.4d (va tras F6.0) y el cambio de código a ubicaciones (con los flujos de Gan Dynamic). Siguiente según el plan: decidir P2 (cuándo se mezcla la liquidación) para poder empezar F6.0 y D6. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
+15. D5.5b en commit `415664e`. P2 respondida (2026-12-01): la liquidación es por ahora un estudio; D6 no la espera y D5.4d se hace ya.
+16. D5.4d-1 terminada el 2026-12-01: datos de residuos de lo pesado copiados a `weighing_entry_wastes` (1:1 con la entrada de báscula, decisión del dueño), mantenida por la base; sin cambio de código.
+17. Siguiente: D5.4d-2, el código de báscula, reportes del portal y avance de solicitudes usa la tabla nueva y se borran las columnas viejas. Después, D6 de tarifas en fases. Esperar el visto bueno del dueño. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
 
 ## Pendiente de responder por el dueño
 
