@@ -1,10 +1,10 @@
-import { createReadStream } from 'fs';
-import { Controller, Get, Param, Res, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Param, Res } from '@nestjs/common';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { SkipApiResponse } from '../../../../common/decorators/skip-api-response.decorator';
 import { contentDisposition } from '../../../../common/http/content-disposition';
 import { PublicParameterFilesService } from '../../application/public-parameter-files.service';
+import { streamFile } from '../../../../common/http/stream-file';
 
 @AllowAnonymous()
 @Controller('public/form-templates')
@@ -25,6 +25,6 @@ export class PublicParameterFilesController {
       'Content-Type': mimeType,
       'Content-Disposition': contentDisposition('inline', filename),
     });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 }

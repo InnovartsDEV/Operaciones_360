@@ -1,4 +1,3 @@
-import { createReadStream } from 'fs';
 import {
   Controller,
   Get,
@@ -6,13 +5,13 @@ import {
   ParseUUIDPipe,
   Query,
   Res,
-  StreamableFile,
 } from '@nestjs/common';
 import { Roles, Session } from '@thallesp/nestjs-better-auth';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { SkipApiResponse } from '../../../../../common/decorators/skip-api-response.decorator';
 import { ClientPortalServicesService } from '../../application/client-portal-services.service';
+import { streamFile } from '../../../../../common/http/stream-file';
 
 @Roles(['client'])
 @Controller('client-portal/services')
@@ -49,6 +48,6 @@ export class ClientPortalServicesController {
       photoId,
     );
     res.set({ 'Content-Type': mimeType, 'Cache-Control': 'private' });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 }

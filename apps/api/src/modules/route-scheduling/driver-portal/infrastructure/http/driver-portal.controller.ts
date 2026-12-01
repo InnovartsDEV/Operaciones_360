@@ -1,4 +1,3 @@
-import { createReadStream } from 'fs';
 import {
   Body,
   Controller,
@@ -7,7 +6,6 @@ import {
   Post,
   Query,
   Res,
-  StreamableFile,
   UploadedFile,
   UploadedFiles,
   UseInterceptors,
@@ -25,6 +23,7 @@ import { DriverConfirmUnloadDto } from './dto/driver-confirm-unload.dto';
 import { VehicleDepartureDto } from './dto/vehicle-departure.dto';
 import { DriverHistoryQueryDto } from './dto/driver-history-query.dto';
 import { StartRouteDto } from './dto/start-route.dto';
+import { streamFile } from '../../../../../common/http/stream-file';
 
 @Roles(['driver'])
 @Controller('driver-portal')
@@ -131,7 +130,7 @@ export class DriverPortalController {
       'Content-Type': mimeType,
       'Content-Disposition': contentDisposition('inline', fileName),
     });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 
   @Get('services/:id')
@@ -194,7 +193,7 @@ export class DriverPortalController {
       photoId,
     );
     res.set({ 'Content-Type': mimeType });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 
   @Get('waste-types')

@@ -1,4 +1,3 @@
-import { createReadStream } from 'fs';
 import {
   Controller,
   Get,
@@ -14,6 +13,7 @@ import { SkipApiResponse } from '../../../../../common/decorators/skip-api-respo
 import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { DisposalTripTicketQueryDto } from '../../../../route-scheduling/disposal-trips/infrastructure/http/dto/disposal-trip-ticket-query.dto';
 import { ClientPortalWeighingsService } from '../../application/client-portal-weighings.service';
+import { streamFile } from '../../../../../common/http/stream-file';
 
 @Roles(['client'])
 @Controller('client-portal/weighings')
@@ -65,6 +65,6 @@ export class ClientPortalWeighingsController {
       photoId,
     );
     res.set({ 'Content-Type': mimeType, 'Cache-Control': 'private' });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 }

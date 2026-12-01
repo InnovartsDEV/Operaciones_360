@@ -1,4 +1,3 @@
-import { createReadStream } from 'fs';
 import {
   Body,
   Controller,
@@ -36,6 +35,7 @@ import { CreateWeighingGeneratorDto } from './dto/create-weighing-generator.dto'
 import { AdjustAllocationDto } from './dto/adjust-allocation.dto';
 import { ClientWasteTypesQueryDto } from '../../../scheduled-services/infrastructure/http/dto/client-waste-types-query.dto';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
+import { streamFile } from '../../../../../common/http/stream-file';
 
 @RequireActiveOrg()
 @RequiresModule('WEIGHING')
@@ -181,7 +181,7 @@ export class WeighingController {
       'Content-Type': mimeType,
       'Cache-Control': 'private',
     });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 
   @MemberHasPermission({

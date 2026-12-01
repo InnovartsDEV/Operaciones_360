@@ -1,4 +1,3 @@
-import { createReadStream } from 'fs';
 import {
   Body,
   Controller,
@@ -7,7 +6,6 @@ import {
   Param,
   Post,
   Res,
-  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -24,6 +22,7 @@ import { SkipApiResponse } from '../../../../../common/decorators/skip-api-respo
 import { contentDisposition } from '../../../../../common/http/content-disposition';
 import { WasteRequestDocumentsService } from '../../application/waste-request-documents.service';
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
+import { streamFile } from '../../../../../common/http/stream-file';
 
 @RequireActiveOrg()
 @RequiresModule('WASTE')
@@ -102,6 +101,6 @@ export class WasteRequestDocumentsController {
         document.originalName,
       ),
     });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 }

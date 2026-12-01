@@ -1,4 +1,3 @@
-import { createReadStream } from 'fs';
 import {
   Body,
   Controller,
@@ -6,7 +5,6 @@ import {
   Param,
   Post,
   Res,
-  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -23,6 +21,7 @@ import {
   ProposeRequestDeliveryDto,
   RequestDeliveryWindowChangeDto,
 } from '../../../delivery-proposals/infrastructure/http/dto/delivery-proposal.dto';
+import { streamFile } from '../../../../../common/http/stream-file';
 
 @Roles(['client'])
 @Controller('client-portal')
@@ -58,7 +57,7 @@ export class ClientPortalController {
       photoId,
     );
     res.set({ 'Content-Type': mimeType, 'Cache-Control': 'private' });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 
   @Get('waste-requests/:id/catalogs')
@@ -114,7 +113,7 @@ export class ClientPortalController {
         document.originalName,
       ),
     });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 
   @Audited('DeliveryProposal')

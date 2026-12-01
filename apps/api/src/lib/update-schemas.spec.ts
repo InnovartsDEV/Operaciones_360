@@ -4,7 +4,7 @@ type Parser = {
   safeParse: (value: unknown) => { success: boolean; data?: unknown };
 };
 
-const updateSchemas = Object.entries(shared).filter(
+const updateSchemas = Object.entries(shared as Record<string, unknown>).filter(
   (entry): entry is [string, Parser] =>
     /^update.*Schema$/.test(entry[0]) &&
     typeof (entry[1] as Partial<Parser> | null)?.safeParse === 'function',

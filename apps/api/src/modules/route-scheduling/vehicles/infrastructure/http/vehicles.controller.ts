@@ -1,4 +1,3 @@
-import { createReadStream } from 'fs';
 import {
   Body,
   Controller,
@@ -11,7 +10,6 @@ import {
   Put,
   Query,
   Res,
-  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -38,6 +36,7 @@ import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { SetVehicleActiveDto } from './dto/set-vehicle-active.dto';
 import { VehicleCatalogsService } from '../../application/vehicle-catalogs.service';
+import { streamFile } from '../../../../../common/http/stream-file';
 
 @RequireActiveOrg()
 @Controller('vehicles')
@@ -185,7 +184,7 @@ export class VehiclesController {
       'Content-Type': mimeType,
       'Content-Disposition': contentDisposition('inline', fileName),
     });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 
   @Audited('Vehicle')
@@ -244,7 +243,7 @@ export class VehiclesController {
       'Content-Type': mimeType,
       'Content-Disposition': contentDisposition('inline', fileName),
     });
-    return new StreamableFile(createReadStream(absolutePath));
+    return streamFile(absolutePath);
   }
 
   @Audited('VehicleTechnicalSheet', { model: null })
