@@ -94,6 +94,8 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 
 **D6.1.** Se borra `tariffs_organization_id_name_key` junto con la tabla vieja `tariffs` (vacía). G7 queda en 38 filas (`out/indices-d6.txt`). La tabla única `tariffs` de D6.2 traerá sus propias reglas.
 
+**D6.2a.** ✅ Nuevos: CHECK `tariffs_basis_check` (cada `basis` exige sus columnas), índices únicos parciales `tariffs_org_basis_name_key` (nombre único por empresa y `basis`, sin borradas) y `tariffs_org_vehicle_type_key` (una tarifa por tipo de vehículo, sin borradas). G7 queda en 41 filas (`out/indices-d6.txt`).
+
 ## 5. Hallazgos
 
 **H10 · CHECK perdido en documentos de solicitud.** La migración `20260806120000_cu01_waste_request_fixes` creó `waste_request_documents_parent_check` (exactamente un padre: solicitud o borrador). La migración `20260922190243_convert_ids_to_uuidv7_and_restrict_cascades` borró y volvió a crear las columnas `waste_request_id` y `draft_id`, y con ellas se fue el CHECK, sin aviso. Hoy los 169 documentos lo cumplen, así que no hay datos dañados. Se vuelve a crear en D4 sobre `order_documents`; no se arregla antes, para no cambiar la base fuera de un dominio.

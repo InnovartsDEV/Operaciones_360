@@ -10,8 +10,12 @@ const check = (name, ok, detail = '') => {
 
 const bioger = await login(ADMIN.email, ADMIN.password, ORG);
 
-const [[gone]] = sql(`select count(*) from unnest(array['tariffs', 'client_tariffs', 'tarifa_migracion_pendiente']) t where to_regclass(t) is not null`);
-check('tariffs, client_tariffs y tarifa_migracion_pendiente ya no existen', gone === '0', gone);
+// Desde D6.2a existe la tabla única tariffs (con basis) y desde D6.3 la nueva client_tariffs (con
+// organization_id): lo que no debe quedar son las versiones viejas.
+const [[gone]] = sql(`select (to_regclass('tarifa_migracion_pendiente') is null
+    and (to_regclass('tariffs') is null or exists (select 1 from information_schema.columns where table_name = 'tariffs' and column_name = 'basis'))
+    and (to_regclass('client_tariffs') is null or exists (select 1 from information_schema.columns where table_name = 'client_tariffs' and column_name = 'organization_id')))::text`);
+check('Las tablas viejas tariffs, client_tariffs y tarifa_migracion_pendiente ya no existen', gone === 'true', gone);
 
 const [[column]] = sql(`select count(*) from information_schema.columns where table_name = 'order_lines' and column_name = 'tariff_id'`);
 check('order_lines ya no tiene tariff_id', column === '0', column);

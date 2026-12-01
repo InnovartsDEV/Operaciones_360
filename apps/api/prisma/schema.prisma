@@ -216,6 +216,7 @@ model Organization {
   formSubmissions                   FormSubmission[]
   trips                             Trip[]
   tripPositions                     TripPosition[]
+  tariffs                           Tariff[]
 
   @@map("organization")
 }
@@ -431,6 +432,8 @@ model Parameter {
   tripStopLinesMeasurementUnit   TripStopLine[]       @relation("TripStopLineMeasurementUnit")
   stopCollectionsMeasurementUnit StopCollection[]     @relation("StopCollectionMeasurementUnit")
   weighingEntryWasteOrigins      WeighingEntryWaste[]
+  tariffsMeasurementUnit         Tariff[]             @relation("TariffMeasurementUnit")
+  tariffsVehicleType             Tariff[]             @relation("TariffVehicleType")
 
   @@index([parameterTypeId])
   @@index([organizationId])
@@ -492,6 +495,7 @@ model ItemType {
   deliveryWindowWastes       ReceivingWindowLine[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tariffs      Tariff[]
 
   @@unique([organizationId, code], where: { deletedAt: null })
   @@index([organizationId])
@@ -1567,8 +1571,9 @@ model WasteTreatment {
   wasteRequests  OrderLineWaste[]
   tarifasResiduo TarifaResiduo[]
 
-  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  weighingEntryWastes WeighingEntryWaste[]
+  organization          Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  weighingEntryWastes   WeighingEntryWaste[]
+  tariffWasteDimensions TariffWasteDimension[]
 
   @@unique([organizationId, code], where: { deletedAt: null })
   @@index([organizationId])
@@ -2708,4 +2713,57 @@ model WeighingEntryWaste {
   @@index([treatmentId])
   @@index([disposalSiteId])
   @@map("weighing_entry_wastes")
+}
+
+/// Como se cobra una tarifa (modelo estandar, nucleo). Arranca con los dos usos de Bioger.
+enum TariffBasis {
+  ITEM_UNIT
+  VEHICLE_TYPE
+}
+
+/// Tarifa del nucleo: por item y unidad, o por tipo de vehiculo (CHECK tariffs_basis_check).
+/// D6.2a: la base la copia desde tarifa_residuo y tarifa_vehiculo; el codigo la usa desde D6.2b.
+model Tariff {
+  id                    String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId        String       @map("organization_id") @db.Uuid
+  basis                 TariffBasis
+  name                  String
+  itemTypeId            String?      @map("item_type_id") @db.Uuid
+  itemType              ItemType?    @relation(fields: [itemTypeId], references: [id], onDelete: Restrict)
+  measurementUnitId     String?      @map("measurement_unit_id") @db.Uuid
+  measurementUnit       Parameter?   @relation("TariffMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
+  vehicleTypeId         String?      @map("vehicle_type_id") @db.Uuid
+  vehicleType           Parameter?   @relation("TariffVehicleType", fields: [vehicleTypeId], references: [id], onDelete: Restrict)
+  value                 Decimal      @db.Decimal(14, 2)
+  annualIncreasePercent Decimal      @default(0) @map("annual_increase_percent") @db.Decimal(5, 2)
+  status                TariffStatus @default(ACTIVA)
+  expiresAt             DateTime?    @map("expires_at") @db.Date
+  valueUpdatedAt        DateTime?    @map("value_updated_at") @db.Timestamptz(3)
+  deletedAt             DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  wasteDimension TariffWasteDimension?
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, basis, name], where: raw("(deleted_at IS NULL)"), map: "tariffs_org_basis_name_key")
+  @@unique([organizationId, vehicleTypeId], where: raw("((deleted_at IS NULL) AND (basis = 'VEHICLE_TYPE'::\"TariffBasis\"))"), map: "tariffs_org_vehicle_type_key")
+  @@index([organizationId, basis])
+  @@index([itemTypeId])
+  @@index([measurementUnitId])
+  @@index([vehicleTypeId])
+  @@map("tariffs")
+}
+
+/// Datos de residuos de una tarifa (extension de residuos, 1:1 con Tariff): el tratamiento.
+model TariffWasteDimension {
+  tariffId    String         @id @map("tariff_id") @db.Uuid
+  tariff      Tariff         @relation(fields: [tariffId], references: [id], onDelete: Cascade)
+  treatmentId String         @map("treatment_id") @db.Uuid
+  treatment   WasteTreatment @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([treatmentId])
+  @@map("tariff_waste_dimensions")
 }

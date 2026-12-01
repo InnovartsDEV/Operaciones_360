@@ -83,7 +83,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 17. D5.4d-1 en commit `a94b861`. D5.4d-2 terminada el 2026-12-01: báscula, reportes del portal, portal del conductor y evidencias leen y escriben `weighing_entry_wastes` (ayuda `lib/weighing-entry-waste.ts`); columnas viejas borradas; API idéntica. D5 queda completa salvo el cambio de código a ubicaciones (con los flujos de Gan Dynamic).
 18. D5.4d-2 en commit `e322d65`. D6 en fases aprobadas por el dueño (ver `plan.md`): D6.1 limpieza, D6.2a/b tarifas, D6.3a/b tarifas de cliente, D6.4 historial. `basis` arranca con los dos usos de Bioger.
 19. D6.1 terminada el 2026-12-01: borradas `tariffs`, `client_tariffs`, `tarifa_migracion_pendiente` y `order_lines.tariff_id` (todas vacías). Diferencia aprobada: las líneas de solicitudes ya no traen `tariffId` (siempre `null`). G7 en 38.
-20. Siguiente: D6.2a (tabla única de tarifas mantenida por la base, sin código). Esperar el visto bueno del dueño. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
+20. D6.1 en commit `587f5bc`. D6.2a terminada el 2026-12-01: tabla única `tariffs` (`basis` `ITEM_UNIT` / `VEHICLE_TYPE`, CHECK) + `tariff_waste_dimensions` (tratamiento), 43 tarifas con los mismos ids, mantenidas por triggers desde `tarifa_residuo` y `tarifa_vehiculo`; sin código. G7 en 41.
+21. Siguiente: D6.2b, el código de tarifas, cotización, cálculo de viajes, portal e IA usa la tabla única; los pedidos, las tarifas de cliente y el historial apuntan a ella; se borran las tablas viejas. Antes, explicar al dueño qué archivos y flujos toca y esperar su visto bueno. Desde D6.1 la foto "antes" se compara sin `tariffId` (diferencia aprobada); la del 2026-12-01 es `out/snapshots/antes-d54c-sin-tariff`. Otro día hay que sacarla de nuevo con el código del último commit.
 
 ## Pendiente de responder por el dueño
 

@@ -442,7 +442,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Fase | Qué | Código | Estado |
 |---|---|---|---|
 | D6.1 | Limpieza: borrar `tariffs` y `client_tariffs` (diseño viejo, vacías), `tarifa_migracion_pendiente` (vacía) y `order_lines.tariff_id` (vacía) | 1 línea y 6 archivos vacíos | ✅ 2026-12-01 |
-| D6.2a | Tabla única `tariffs` (+ `tariff_waste_dimensions`) con las 43 tarifas, mismos ids, mantenida por la base | Ninguno | Pendiente |
+| D6.2a | Tabla única `tariffs` (+ `tariff_waste_dimensions`) con las 43 tarifas, mismos ids, mantenida por la base | Ninguno | ✅ 2026-12-01 |
 | D6.2b | Tarifas, cotización, cálculo de viajes, portal e IA usan la tabla única; los pedidos apuntan a ella; se borran `tarifa_residuo` y `tarifa_vehiculo` | ~12 archivos | Pendiente |
 | D6.3a / D6.3b | Igual para las tarifas de cliente (`client_tariffs`) | ~6 archivos | Pendiente |
 | D6.4 | `cliente_tarifa_version` → `client_tariff_versions`, `cliente_tarifa_generacion` → `client_tariff_generations`, en inglés y apuntando a las tablas únicas | ~3 archivos | Pendiente |
@@ -450,6 +450,19 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 **D6.1 (2026-12-01).** La migración comprueba que las tres tablas y `order_lines.tariff_id` estén vacías y las borra. Código: se quitó el conteo de `tariffs` en las referencias de un tipo de residuo y 6 archivos vacíos (`export {};`) de las tarifas genéricas viejas que nadie importaba. **Diferencia aprobada por el dueño:** las líneas de las solicitudes ya no traen `tariffId` (27 respuestas, internas y del portal); siempre era `null`, apuntaba a la tabla borrada y nadie lo lee.
 
 **Cierre de D6.1, sobre la base recién restaurada con las 153 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas; quitando `tariffId` de la foto de antes, 0 diferencias; mismos estados que no son 200. Datos de control: 137 filas iguales. G7 de 39 a 38: se fue `tariffs_organization_id_name_key` con su tabla. `casos/19-d6-limpieza.mjs`: 5 de 5 (tablas y columna borradas, tarifas de residuo y de vehículo responden, un tipo de residuo con tarifa no se deja borrar); casos 05 a 18 en verde.
+
+**D6.2a (2026-12-01): tabla única de tarifas.**
+
+| Qué | Detalle |
+|---|---|
+| `tariffs` (nueva, núcleo) | Modelo `Tariff`. `basis` (`TariffBasis`: `ITEM_UNIT`, `VEHICLE_TYPE`), nombre, `item_type_id` + `measurement_unit_id` o `vehicle_type_id` (CHECK `tariffs_basis_check`: cada `basis` exige sus columnas y deja vacías las otras), valor, incremento anual, estado, vencimiento, instantes en `timestamptz` |
+| Reglas | `tariffs_org_basis_name_key`: nombre único por empresa y `basis` (las tablas viejas lo exigían cada una por separado; no había nombres repetidos entre ellas). `tariffs_org_vehicle_type_key`: una tarifa por tipo de vehículo. "Una tarifa por ítem + tratamiento + unidad" sigue en `tarifa_residuo` y pasa a `tariffs` en D6.2b, porque el tratamiento está en otra tabla |
+| `tariff_waste_dimensions` (nueva, residuos) | 1:1 con la tarifa (`tariff_id` es la llave), con `treatment_id` (llave a `waste_treatments`) |
+| Datos | 43 tarifas con los mismos ids: 22 `ITEM_UNIT` (18 borradas) y 21 `VEHICLE_TYPE` (17 borradas), con 22 tratamientos |
+| Triggers | `tarifa_residuo_sync_tariffs` y `tarifa_vehiculo_sync_tariffs` copian cada alta, cambio o borrado de las tablas viejas. Se borran en D6.2b |
+| Código | Ninguno (solo los modelos nuevos en el schema) |
+
+**Cierre de D6.2a, sobre la base recién restaurada con las 154 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy sin `tariffId` (diferencia aprobada en D6.1); mismos estados que no son 200. Datos de control: 137 filas iguales. G7 de 38 a 41: `tariffs_basis_check`, `tariffs_org_basis_name_key` y `tariffs_org_vehicle_type_key`. `casos/20-d6-tarifas-unicas.mjs`: 10 de 10 (todo igual campo por campo; por la API se crea, edita, inactiva y borra una tarifa de residuo y se edita una de vehículo, y la tabla única las sigue; el CHECK rechaza una tarifa por ítem sin unidad). `casos/19` ajustado: ahora revisa que no queden las versiones viejas. Casos 05 a 19 en verde.
 
 ## 6. Cada dominio se cierra así
 
