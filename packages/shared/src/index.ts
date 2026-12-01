@@ -51,6 +51,7 @@ export * from './lib/document-number';
 export * from './lib/safe-text';
 export * from './lib/organization-modules';
 export * from './lib/vehicle-label';
+export * from './lib/patch-schema';
 export * from './lib/weighing';
 export * from './lib/measurement-units';
 export * from './lib/schedule-services';

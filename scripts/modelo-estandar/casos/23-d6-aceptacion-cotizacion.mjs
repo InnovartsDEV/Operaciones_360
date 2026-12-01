@@ -85,7 +85,7 @@ if (process.argv[3] !== 'sin-auditoria') {
   const admin = await login(ADMIN.email, ADMIN.password, ORG);
   const lastAudit = (action, id) => sql(`select coalesce((select metadata::text from audit_logs where action = '${action}' and entity_id = '${id}'
     order by created_at desc limit 1), '{}')`)[0][0];
-  const saved = sql(`select id, value, annual_increase_percent, coalesce(value_updated_at::text, 'null'), updated_at from tariffs where id in ('${lineTariffId}', '${vehicleTariffId}')`);
+  const saved = sql(`select id, value, annual_increase_percent, coalesce(value_updated_at::text, 'null'), updated_at, status from tariffs where id in ('${lineTariffId}', '${vehicleTariffId}')`);
   const [[wasteValue]] = sql(`select value from tariffs where id = '${lineTariffId}'`);
   const edited = await call(admin, 'PATCH', `tarifas-residuo/${lineTariffId}`, { value: Number(wasteValue) + 1 });
   const wasteAudit = JSON.parse(lastAudit('tarifaresiduo.updated', lineTariffId));
@@ -94,9 +94,19 @@ if (process.argv[3] !== 'sin-auditoria') {
   const vehicleEdited = await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}`, { value: Number(vehicleValue) + 1 });
   const vehicleAudit = JSON.parse(lastAudit('tarifavehiculo.updated', vehicleTariffId));
   check('La auditoría guarda de cuánto a cuánto cambió una tarifa de vehículo', vehicleEdited.ok && vehicleAudit.changes?.value?.to === Number(vehicleValue) + 1, JSON.stringify(vehicleAudit).slice(0, 160));
-  // Se deja cada tarifa como estaba: editar solo el valor también pone en 0 el incremento anual (hallazgo H15).
-  for (const [id, value, increase, valueUpdatedAt, updatedAt] of saved) {
-    sql(`update tariffs set value = ${value}, annual_increase_percent = ${increase},
+
+  if (process.argv[4] !== 'sin-h15') {
+    const kept = sql(`select t.id, t.annual_increase_percent, s.annual_increase_percent from tariffs t
+      join (values ${saved.map(([id, , increase]) => `('${id}'::uuid, ${increase})`).join(', ')}) s(id, annual_increase_percent) on s.id = t.id`);
+    check('Editar solo el valor no cambia el incremento anual (H15)', kept.length === 2 && kept.every(([, now, before]) => now === before), kept.map(([, now, before]) => `${before} → ${now}`).join(', '));
+    const inactive = await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}/status`, { status: 'INACTIVA' });
+    const editedInactive = await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}`, { value: Number(vehicleValue) + 2 });
+    const [[statusAfter]] = sql(`select status from tariffs where id = '${vehicleTariffId}'`);
+    check('Editar una tarifa inactiva no la reactiva (H15)', inactive.ok && editedInactive.ok && statusAfter === 'INACTIVA', `${editedInactive.status} ${statusAfter}`);
+    await call(admin, 'PATCH', `tarifas-vehiculo/${vehicleTariffId}/status`, { status: 'ACTIVA' });
+  }
+  for (const [id, value, increase, valueUpdatedAt, updatedAt, status] of saved) {
+    sql(`update tariffs set value = ${value}, annual_increase_percent = ${increase}, status = '${status}',
       value_updated_at = ${valueUpdatedAt === 'null' ? 'null' : `'${valueUpdatedAt}'`}, updated_at = '${updatedAt}' where id = '${id}'`);
   }
 }

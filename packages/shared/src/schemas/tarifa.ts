@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { tariffStatusSchema } from './tariff';
+import { patchSchemaOf } from '../lib/patch-schema';
 
 const tarifaBaseSchema = z.object({
     name: z.string().trim().min(1),
@@ -16,7 +17,7 @@ export const createTarifaResiduoSchema = tarifaBaseSchema.extend({
 });
 export type CreateTarifaResiduo = z.infer<typeof createTarifaResiduoSchema>;
 
-export const updateTarifaResiduoSchema = createTarifaResiduoSchema.partial();
+export const updateTarifaResiduoSchema = patchSchemaOf(createTarifaResiduoSchema);
 export type UpdateTarifaResiduo = z.infer<typeof updateTarifaResiduoSchema>;
 
 export const createTarifaVehiculoSchema = tarifaBaseSchema.extend({
@@ -24,7 +25,7 @@ export const createTarifaVehiculoSchema = tarifaBaseSchema.extend({
 });
 export type CreateTarifaVehiculo = z.infer<typeof createTarifaVehiculoSchema>;
 
-export const updateTarifaVehiculoSchema = createTarifaVehiculoSchema.partial();
+export const updateTarifaVehiculoSchema = patchSchemaOf(createTarifaVehiculoSchema);
 export type UpdateTarifaVehiculo = z.infer<typeof updateTarifaVehiculoSchema>;
 
 export const setTarifaStatusSchema = z.object({ status: tariffStatusSchema });
