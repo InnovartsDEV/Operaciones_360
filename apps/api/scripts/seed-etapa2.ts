@@ -1,6 +1,7 @@
 import { vehicleLabel } from '@repo/shared';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
+import { itemUnitWhere } from '../src/lib/tariff-rows';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
@@ -247,23 +248,25 @@ async function main() {
   }
   const tariffs = new Map<string, string>();
   for (const wasteType of [respel, ordinary]) {
-    const existing = await prisma.tarifaResiduo.findFirst({
+    const existing = await prisma.tariff.findFirst({
       where: {
         organizationId,
         name: `${TAG} ${wasteType.code}`,
         deletedAt: null,
+        ...itemUnitWhere(),
       },
     });
     const tariff =
       existing ??
-      (await prisma.tarifaResiduo.create({
+      (await prisma.tariff.create({
         data: {
           organizationId,
+          basis: 'ITEM_UNIT',
           name: `${TAG} ${wasteType.code}`,
-          wasteTypeId: wasteType.id,
-          tratamientoId: treatment.id,
+          itemTypeId: wasteType.id,
           measurementUnitId: kg.id,
           value: 1000,
+          wasteDimension: { create: { treatmentId: treatment.id } },
         },
       }));
     tariffs.set(wasteType.id, tariff.id);

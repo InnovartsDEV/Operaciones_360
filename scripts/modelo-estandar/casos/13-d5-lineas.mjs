@@ -1,6 +1,6 @@
 // Comprobación de D5.4a · líneas de la parada, contra la API real (puerto 3001).
 // Programa, edita y cancela un servicio por la API y revisa sus líneas en trip_stop_lines.
-import { login, call, sql, ORG, ADMIN, day } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, day , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -30,7 +30,7 @@ check('Cada línea pertenece a una parada y no se repite el ítem en la parada',
 const [[vehicleId]] = sql(`select id from vehicles where plate = 'PRB101' and deleted_at is null`);
 const [[clientId, wastes]] = sql(`select c.id, string_agg(distinct tr.waste_type_id::text, ',') from clients c
   join cliente_tarifa_residuo ctr on ctr.client_id = c.id
-  join tarifa_residuo tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
+  join ${TARIFA_RESIDUO} tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
   where c.deleted_at is null and c.is_active group by c.id having count(distinct tr.waste_type_id) >= 2 order by count(*) desc limit 1`);
 const [first, second] = wastes.split(',');
 const linesOf = (id) => sql(`select item_type_id from trip_stop_lines where trip_stop_id = '${id}' order by item_type_id`).map(([w]) => w);

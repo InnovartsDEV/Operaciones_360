@@ -2,7 +2,7 @@
 // D5.4d-1 creó la tabla; en D5.4d-2 el código ya la lee y escribe y las columnas viejas se borraron.
 // Registra por la API real (puerto 3001) la entrada en báscula de un viaje pendiente y revisa que sus
 // datos de residuos queden en la tabla nueva y que la API los devuelva igual que antes.
-import { login, call, sql, ORG, ADMIN } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -32,7 +32,7 @@ const [[weighingId, stopId, clientId]] = sql(`select w.id, s.id, s.client_id fro
   where w.status = 'PENDIENTE_INGRESO' and w.organization_id = '${ORG}' order by w.created_at limit 1`);
 const [[itemId]] = sql(`select c.item_type_id from stop_collections c join trip_stop_results r on r.id = c.trip_stop_result_id
   where r.trip_stop_id = '${stopId}' order by c.consecutive limit 1`);
-const [[treatmentId]] = sql(`select t.tratamiento_id from cliente_tarifa_residuo ctr join tarifa_residuo t on t.id = ctr.tarifa_residuo_id
+const [[treatmentId]] = sql(`select t.tratamiento_id from cliente_tarifa_residuo ctr join ${TARIFA_RESIDUO} t on t.id = ctr.tarifa_residuo_id
   where ctr.client_id = '${clientId}' and t.waste_type_id = '${itemId}' and t.status = 'ACTIVA' limit 1`);
 const [[generatorId]] = sql(`select cp.party_id from client_parties cp join parties p on p.id = cp.party_id
   where cp.client_id = '${clientId}' and p.role = 'GENERATOR' order by cp.created_at limit 1`);

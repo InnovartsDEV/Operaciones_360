@@ -1,6 +1,6 @@
 // Grupo 1: flota y rutas. Transportadora, zona, tripulante, hoja de vida,
 // ruta fija con 2 paradas y varios residuos, y una exclusión de ruta.
-import { login, step, save, state, sql, ORG, ADMIN, day } from './lib.mjs';
+import { login, step, save, state, sql, ORG, ADMIN, day , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
 
 const admin = await login(ADMIN.email, ADMIN.password, ORG);
 
@@ -11,7 +11,7 @@ const [[siteId]] = sql(`select id from disposal_sites where deleted_at is null a
 // Clientes con tarifas de residuo activas (son los que pueden recibir servicios).
 const clients = sql(`select c.id, string_agg(distinct tr.waste_type_id::text, ',') from clients c
   join cliente_tarifa_residuo ctr on ctr.client_id = c.id
-  join tarifa_residuo tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
+  join ${TARIFA_RESIDUO} tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
   where c.deleted_at is null and c.is_active group by c.id order by count(*) desc limit 2`)
   .map(([id, wastes]) => ({ id, wasteTypeIds: wastes.split(',') }));
 save('clients', clients);

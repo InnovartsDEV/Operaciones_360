@@ -120,7 +120,7 @@ export class ClientPortalReportsService {
         where: { clientId: client.id, tarifaResiduo: { organizationId } },
         select: {
           tarifaResiduo: {
-            select: { wasteType: { select: { id: true, name: true } } },
+            select: { itemType: { select: { id: true, name: true } } },
           },
         },
       }),
@@ -235,10 +235,9 @@ export class ClientPortalReportsService {
       rows,
       wasteTypes: toOptions(
         new Map(
-          tariffs.map(({ tarifaResiduo }) => [
-            tarifaResiduo.wasteType.id,
-            tarifaResiduo.wasteType.name,
-          ]),
+          tariffs.flatMap(({ tarifaResiduo: { itemType } }) =>
+            itemType ? [[itemType.id, itemType.name] as const] : [],
+          ),
         ),
       ),
       generators: toOptions(

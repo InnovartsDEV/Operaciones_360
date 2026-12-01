@@ -89,6 +89,15 @@ export function sql(query) {
   return out.trim().split('\n').filter(Boolean).map((l) => l.split('|'));
 }
 
+// Desde D6.2b tarifa_residuo y tarifa_vehiculo no existen: estas expresiones devuelven la tabla vieja si
+// está, o la arman desde tariffs con las mismas columnas, para que los casos sirvan antes y después.
+const hasOldTariffs = sql(`select (to_regclass('tarifa_residuo') is not null)::text`)[0][0] === 'true';
+export const TARIFA_RESIDUO = hasOldTariffs
+  ? 'tarifa_residuo'
+  : `(select t.*, t.item_type_id as waste_type_id, d.treatment_id as tratamiento_id from tariffs t
+      join tariff_waste_dimensions d on d.tariff_id = t.id where t.basis = 'ITEM_UNIT')`;
+export const TARIFA_VEHICULO = hasOldTariffs ? 'tarifa_vehiculo' : `(select * from tariffs where basis = 'VEHICLE_TYPE')`;
+
 export const ORG = '01a17f12-f80d-7a94-9db6-7aa0f21f1ce5';
 export const ADMIN = { email: 'qa.estandar@local.test', password: 'Estandar#2026x' };
 

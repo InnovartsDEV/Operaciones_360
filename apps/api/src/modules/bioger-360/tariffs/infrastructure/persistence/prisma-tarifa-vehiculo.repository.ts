@@ -23,12 +23,13 @@ import type {
   TarifaVehiculoRepositoryPort,
   TarifaVehiculoSelectableFilter,
 } from '../../domain/ports/tarifa-vehiculo.repository.port';
+import { VEHICLE_TYPE } from '../../../../../lib/tariff-rows';
 
 const tarifaInclude = {
   vehicleType: { select: { id: true, code: true, name: true } },
 } as const;
 
-type TarifaRow = Prisma.TarifaVehiculoGetPayload<{
+type TarifaRow = Prisma.TariffGetPayload<{
   include: typeof tarifaInclude;
 }>;
 
@@ -37,7 +38,7 @@ function toTarifa(row: TarifaRow): TarifaVehiculo {
     id: row.id,
     organizationId: row.organizationId,
     name: row.name,
-    vehicleTypeId: row.vehicleTypeId,
+    vehicleTypeId: row.vehicleTypeId ?? '',
     value: row.value.toNumber(),
     annualIncreasePercent: row.annualIncreasePercent.toNumber(),
     status: resolveTarifaStatus(row.status, row.expiresAt, bogotaTodayDate()),
@@ -82,9 +83,10 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
     organizationId: string,
     dto: CreateTarifaVehiculo,
   ): Promise<TarifaVehiculo> {
-    const row = await this.prisma.tarifaVehiculo.create({
+    const row = await this.prisma.tariff.create({
       data: {
         organizationId,
+        basis: VEHICLE_TYPE,
         name: dto.name,
         vehicleTypeId: dto.vehicleTypeId,
         value: dto.value,
@@ -102,29 +104,30 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
     organizationId: string,
     query: TarifaListQuery,
   ): Promise<TarifaVehiculoPage> {
-    const where: Prisma.TarifaVehiculoWhereInput = {
+    const where: Prisma.TariffWhereInput = {
       organizationId,
       deletedAt: null,
+      basis: VEHICLE_TYPE,
       ...(query.search
         ? { name: { contains: query.search, mode: 'insensitive' } }
         : {}),
     };
     const [rows, total] = await Promise.all([
-      this.prisma.tarifaVehiculo.findMany({
+      this.prisma.tariff.findMany({
         where,
         include: tarifaInclude,
         orderBy: { createdAt: 'asc' },
         take: query.limit,
         skip: query.offset ?? 0,
       }),
-      this.prisma.tarifaVehiculo.count({ where }),
+      this.prisma.tariff.count({ where }),
     ]);
     return { items: rows.map(toTarifa), total };
   }
 
   async findById(id: string): Promise<TarifaVehiculo | null> {
-    const row = await this.prisma.tarifaVehiculo.findUnique({
-      where: { id, deletedAt: null },
+    const row = await this.prisma.tariff.findFirst({
+      where: { id, deletedAt: null, basis: VEHICLE_TYPE },
       include: tarifaInclude,
     });
     return row ? toTarifa(row) : null;
@@ -134,8 +137,8 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
     organizationId: string,
     name: string,
   ): Promise<TarifaVehiculo | null> {
-    const row = await this.prisma.tarifaVehiculo.findFirst({
-      where: { organizationId, name, deletedAt: null },
+    const row = await this.prisma.tariff.findFirst({
+      where: { organizationId, name, deletedAt: null, basis: VEHICLE_TYPE },
       include: tarifaInclude,
     });
     return row ? toTarifa(row) : null;
@@ -145,8 +148,13 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
     organizationId: string,
     vehicleTypeId: string,
   ): Promise<TarifaVehiculo | null> {
-    const row = await this.prisma.tarifaVehiculo.findFirst({
-      where: { organizationId, vehicleTypeId, deletedAt: null },
+    const row = await this.prisma.tariff.findFirst({
+      where: {
+        organizationId,
+        vehicleTypeId,
+        deletedAt: null,
+        basis: VEHICLE_TYPE,
+      },
       include: tarifaInclude,
     });
     return row ? toTarifa(row) : null;
@@ -156,10 +164,10 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
     const valueChanged =
       dto.value !== undefined &&
       (
-        await this.prisma.tarifaVehiculo.findUnique({ where: { id } })
+        await this.prisma.tariff.findUnique({ where: { id } })
       )?.value.toNumber() !== dto.value;
 
-    const row = await this.prisma.tarifaVehiculo.update({
+    const row = await this.prisma.tariff.update({
       where: { id },
       data: {
         name: dto.name,
@@ -178,7 +186,7 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
   }
 
   async setStatus(id: string, status: TariffStatus): Promise<TarifaVehiculo> {
-    const row = await this.prisma.tarifaVehiculo.update({
+    const row = await this.prisma.tariff.update({
       where: { id },
       data: { status },
       include: tarifaInclude,
@@ -187,7 +195,7 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
   }
 
   async remove(id: string): Promise<TarifaVehiculo> {
-    const row = await this.prisma.tarifaVehiculo.update({
+    const row = await this.prisma.tariff.update({
       where: { id },
       data: { deletedAt: new Date() },
       include: tarifaInclude,
@@ -201,9 +209,10 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
     filter: TarifaVehiculoSelectableFilter,
   ): Promise<SelectableTarifaVehiculo[]> {
     const today = bogotaTodayDate();
-    const tarifaWhere: Prisma.TarifaVehiculoWhereInput = {
+    const tarifaWhere: Prisma.TariffWhereInput = {
       organizationId,
       deletedAt: null,
+      basis: VEHICLE_TYPE,
       status: 'ACTIVA',
       ...(filter.vehicleTypeId ? { vehicleTypeId: filter.vehicleTypeId } : {}),
     };
@@ -228,13 +237,13 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
               ? row.negotiatedValue.toNumber()
               : row.tarifaVehiculo.value.toNumber(),
           listValue: row.tarifaVehiculo.value.toNumber(),
-          vehicleTypeId: row.tarifaVehiculo.vehicleTypeId,
+          vehicleTypeId: row.tarifaVehiculo.vehicleTypeId ?? '',
           isNegotiated: row.negotiatedValue !== null,
         }));
       if (result.length > 0) return result;
     }
 
-    const rows = await this.prisma.tarifaVehiculo.findMany({
+    const rows = await this.prisma.tariff.findMany({
       where: tarifaWhere,
       orderBy: { name: 'asc' },
     });
@@ -245,7 +254,7 @@ export class PrismaTarifaVehiculoRepository implements TarifaVehiculoRepositoryP
         name: row.name,
         value: row.value.toNumber(),
         listValue: row.value.toNumber(),
-        vehicleTypeId: row.vehicleTypeId,
+        vehicleTypeId: row.vehicleTypeId ?? '',
         isNegotiated: false,
       }));
   }

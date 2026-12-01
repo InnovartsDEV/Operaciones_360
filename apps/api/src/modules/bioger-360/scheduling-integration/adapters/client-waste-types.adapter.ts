@@ -7,6 +7,7 @@ import {
   WASTE_PROFILE_SELECT,
   wasteFlags,
 } from '../../../../lib/item-type-waste-profile';
+import { asItemUnit } from '../../../../lib/tariff-rows';
 import type {
   ClientWasteType,
   ClientWasteTypeOptionsPage,
@@ -51,12 +52,14 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         },
       },
       select: {
-        tarifaResiduo: { select: { wasteTypeId: true } },
+        tarifaResiduo: { select: { itemTypeId: true } },
       },
     });
     const wasteTypeIds = [
       ...new Set(
-        assignments.map((assignment) => assignment.tarifaResiduo.wasteTypeId),
+        assignments.map(
+          (assignment) => assignment.tarifaResiduo.itemTypeId ?? '',
+        ),
       ),
     ];
     if (wasteTypeIds.length === 0) return [];
@@ -87,24 +90,34 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     if (!client) return empty;
 
     const date = new Date(`${serviceDate}T00:00:00.000Z`);
-    const assignments = await this.prisma.clienteTarifaResiduo.findMany({
-      where: {
-        clientId,
-        AND: [
-          { OR: [{ validFrom: null }, { validFrom: { lte: date } }] },
-          { OR: [{ validUntil: null }, { validUntil: { gte: date } }] },
-        ],
-        tarifaResiduo: {
-          organizationId,
-          status: 'ACTIVA',
-          deletedAt: null,
-          OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
+    const assignments = await this.prisma.clienteTarifaResiduo
+      .findMany({
+        where: {
+          clientId,
+          AND: [
+            { OR: [{ validFrom: null }, { validFrom: { lte: date } }] },
+            { OR: [{ validUntil: null }, { validUntil: { gte: date } }] },
+          ],
+          tarifaResiduo: {
+            organizationId,
+            status: 'ACTIVA',
+            deletedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
+          },
         },
-      },
-      select: {
-        tarifaResiduo: { select: { wasteTypeId: true, tratamientoId: true } },
-      },
-    });
+        select: {
+          tarifaResiduo: {
+            select: {
+              itemTypeId: true,
+              measurementUnitId: true,
+              wasteDimension: { select: { treatmentId: true } },
+            },
+          },
+        },
+      })
+      .then((rows) =>
+        rows.map((row) => ({ tarifaResiduo: asItemUnit(row.tarifaResiduo) })),
+      );
     const tariffIds = [
       ...new Set(
         assignments.map((assignment) => assignment.tarifaResiduo.wasteTypeId),

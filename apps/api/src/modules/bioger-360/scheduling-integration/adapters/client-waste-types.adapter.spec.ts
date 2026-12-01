@@ -8,7 +8,7 @@ const DATE = '2026-08-27';
 function build(
   options: {
     client?: { id: string } | null;
-    assignments?: { tarifaResiduo: { wasteTypeId: string } }[];
+    assignments?: { tarifaResiduo: { itemTypeId: string } }[];
     parameters?: {
       id: string;
       code?: string;
@@ -120,9 +120,9 @@ describe('ClientWasteTypesAdapter', () => {
   it('returns the distinct waste types sorted by name from the organization catalog', async () => {
     const { adapter, prisma } = build({
       assignments: [
-        { tarifaResiduo: { wasteTypeId: 'wt-2' } },
-        { tarifaResiduo: { wasteTypeId: 'wt-1' } },
-        { tarifaResiduo: { wasteTypeId: 'wt-2' } },
+        { tarifaResiduo: { itemTypeId: 'wt-2' } },
+        { tarifaResiduo: { itemTypeId: 'wt-1' } },
+        { tarifaResiduo: { itemTypeId: 'wt-2' } },
       ],
       parameters: [
         { id: 'wt-1', code: 'ACE', name: 'Aceites' },
@@ -166,7 +166,7 @@ describe('ClientWasteTypesAdapter', () => {
 
   it('drops waste types missing from the organization catalog', async () => {
     const { adapter } = build({
-      assignments: [{ tarifaResiduo: { wasteTypeId: 'wt-foreign' } }],
+      assignments: [{ tarifaResiduo: { itemTypeId: 'wt-foreign' } }],
       parameters: [],
     });
 

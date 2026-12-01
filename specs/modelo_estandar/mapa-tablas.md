@@ -125,7 +125,7 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 
 | Hoy | Queda | Capa | Cambio | Nota |
 |---|---|---|---|---|
-| `tarifa_residuo`, `tarifa_vehiculo` (la `tariffs` vieja y vacía se borró en D6.1) | `tariffs` | Núcleo | Juntar | `basis` dice cómo se cobra (por ítem, por tipo de vehículo, por viaje…) |
+| `tarifa_residuo`, `tarifa_vehiculo` (la `tariffs` vieja y vacía se borró en D6.1) | `tariffs` | Núcleo | Juntar (✅ D6.2a y D6.2b: tabla única con `basis`, mismos ids) | `basis` dice cómo se cobra (por ítem, por tipo de vehículo, por viaje…) |
 | — | `tariff_waste_dimensions` | Residuos | Nueva (1:1) | El tratamiento de `tarifa_residuo` |
 | `cliente_tarifa_residuo`, `cliente_tarifa_vehiculo` (la `client_tariffs` vieja y vacía se borró en D6.1) | `client_tariffs` | Núcleo | Juntar | |
 | `cliente_tarifa_version` | `client_tariff_versions` | Núcleo | Renombrar | |

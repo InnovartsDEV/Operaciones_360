@@ -443,7 +443,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 |---|---|---|---|
 | D6.1 | Limpieza: borrar `tariffs` y `client_tariffs` (diseño viejo, vacías), `tarifa_migracion_pendiente` (vacía) y `order_lines.tariff_id` (vacía) | 1 línea y 6 archivos vacíos | ✅ 2026-12-01 |
 | D6.2a | Tabla única `tariffs` (+ `tariff_waste_dimensions`) con las 43 tarifas, mismos ids, mantenida por la base | Ninguno | ✅ 2026-12-01 |
-| D6.2b | Tarifas, cotización, cálculo de viajes, portal e IA usan la tabla única; los pedidos apuntan a ella; se borran `tarifa_residuo` y `tarifa_vehiculo` | ~12 archivos | Pendiente |
+| D6.2b | Tarifas, cotización, cálculo de viajes, portal e IA usan la tabla única; los pedidos apuntan a ella; se borran `tarifa_residuo` y `tarifa_vehiculo` | 7 archivos + 1 ayuda compartida + 3 semillas | ✅ 2026-12-01 |
 | D6.3a / D6.3b | Igual para las tarifas de cliente (`client_tariffs`) | ~6 archivos | Pendiente |
 | D6.4 | `cliente_tarifa_version` → `client_tariff_versions`, `cliente_tarifa_generacion` → `client_tariff_generations`, en inglés y apuntando a las tablas únicas | ~3 archivos | Pendiente |
 
@@ -463,6 +463,23 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Código | Ninguno (solo los modelos nuevos en el schema) |
 
 **Cierre de D6.2a, sobre la base recién restaurada con las 154 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy sin `tariffId` (diferencia aprobada en D6.1); mismos estados que no son 200. Datos de control: 137 filas iguales. G7 de 38 a 41: `tariffs_basis_check`, `tariffs_org_basis_name_key` y `tariffs_org_vehicle_type_key`. `casos/20-d6-tarifas-unicas.mjs`: 10 de 10 (todo igual campo por campo; por la API se crea, edita, inactiva y borra una tarifa de residuo y se edita una de vehículo, y la tabla única las sigue; el CHECK rechaza una tarifa por ítem sin unidad). `casos/19` ajustado: ahora revisa que no queden las versiones viejas. Casos 05 a 19 en verde.
+
+**D6.2b (2026-12-01): el código usa la tabla única de tarifas.**
+
+| Qué | Detalle |
+|---|---|
+| Llaves | `order_lines.tarifa_residuo_id` → `tariff_id` y `orders.tarifa_vehiculo_id` → `transport_tariff_id`, con llave a `tariffs`. `cliente_tarifa_residuo`, `cliente_tarifa_vehiculo` y `cliente_tarifa_version` solo mueven su llave a `tariffs` (se renombran en D6.3 y D6.4). En Prisma los campos conservan su nombre (`tarifaResiduoId`, `tarifaVehiculoId`), así que la API no cambia |
+| `tariffs_assert_basis` | Antes, tener dos tablas garantizaba el tipo de tarifa. Ahora un trigger lo exige: línea de pedido, tarifa de residuo de cliente y versión de residuo → `ITEM_UNIT`; transporte del pedido, tarifa de vehículo de cliente y versión de vehículo → `VEHICLE_TYPE` |
+| `tariffs_assert_unique_item_unit` | Una sola tarifa vigente por empresa + ítem + tratamiento + unidad (antes era un índice de `tarifa_residuo`). Es un trigger diferido porque Prisma crea la tarifa y su tratamiento en pasos separados de la misma transacción. El servicio sigue validándolo antes y responde con su mensaje de conflicto |
+| Borrado | Antes de borrar `tarifa_residuo` y `tarifa_vehiculo`, la migración comprueba que todo esté igual en `tariffs`. Se quitan las copias de D6.2a |
+| `lib/tariff-rows.ts` (nuevo) | `itemUnitWhere` (filtro por ítem, unidad y tratamiento) y `asItemUnit` (aplana la tarifa única a `wasteTypeId` / `tratamientoId` / `measurementUnitId` de siempre) |
+| Código | Los repositorios de tarifas de residuo y de vehículo, reescritos sobre `tariffs` (entregan el mismo objeto de dominio); las 4 consultas de tarifas de `waste-requests.service.ts` y las 2 de `client-tariff-generation.service.ts` (cada búsqueda por id filtra también por `basis`, como antes lo hacía tener dos tablas); `client-waste-types.adapter.ts`; `client-portal-reports.service.ts`; el conteo de referencias de tipos de residuo; 3 scripts de semilla. La IA, la web, las entidades de dominio y las rutas de la API no cambian |
+| Pruebas | Cambiaron los simulacros de la base en la prueba del adaptador de residuos por cliente (1 prueba); las de dominio no se tocaron |
+| Casos | `casos/lib.mjs` exporta `TARIFA_RESIDUO` y `TARIFA_VEHICULO`: la tabla vieja si existe, o su equivalente armado desde `tariffs`. Así los casos 01 a 03, 10, 11, 13, 14, 18 y 19 sirven antes y después. `casos/19` y `casos/20` ajustados. `renames-d6.sed` traduce los conteos de tarifas de la foto de datos |
+
+**`casos/21-d6-flujo-comercial.mjs` (huella del flujo comercial).** Registra en `out/caso21-<etiqueta>.json` lo que responde la API: listas de tarifas, tarifas elegibles por residuo y por vehículo (22 pares y 21 tipos, con y sin cada cliente), tarifas asignadas a cada cliente, viajes y valor al crear una solicitud con residuos y transporte, la vista previa de cotización (pasa todas las validaciones de tarifas y se detiene en el motor de plantillas, 503) y los catálogos por cliente. Se sacó con el código de D6.2a (`antes`) y con el de D6.2b (`despues`): **185 de 185 respuestas iguales**. Lo que no se pudo probar de punta a punta es la aceptación de una cotización desde el portal: llegar a `COTIZADA` exige el motor de plantillas, que no corre aquí; queda cubierta por las pruebas de `client-tariff-generation`.
+
+**Cierre de D6.2b, sobre la base recién restaurada con las 155 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde. API: 484 respuestas con 0 diferencias contra la foto de hoy sin `tariffId` (diferencia aprobada en D6.1); mismos estados que no son 200; en el registro de la API solo los errores esperados del correo y del motor de plantillas. Datos de control: 137 filas iguales. G7 de 41 a 37: se fueron los 4 índices únicos de `tarifa_residuo` y `tarifa_vehiculo`; sus reglas siguen en `tariffs_org_basis_name_key`, `tariffs_org_vehicle_type_key` y el trigger `tariffs_assert_unique_item_unit`. `casos/20`: 13 de 13 (agrega duplicado rechazado y tipo de tarifa equivocado rechazado en líneas y transporte); `casos/21`: 9 de 9 y huella idéntica; casos 05 a 19 en verde.
 
 ## 6. Cada dominio se cierra así
 

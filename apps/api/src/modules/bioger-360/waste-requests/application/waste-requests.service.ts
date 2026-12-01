@@ -3057,8 +3057,8 @@ export class WasteRequestsService {
     const [residuos, vehiculos] = await Promise.all([
       residuoIds.length === 0
         ? []
-        : this.prisma.tarifaResiduo.findMany({
-            where: { id: { in: residuoIds } },
+        : this.prisma.tariff.findMany({
+            where: { id: { in: residuoIds }, basis: 'ITEM_UNIT' },
             select: {
               id: true,
               status: true,
@@ -3067,8 +3067,8 @@ export class WasteRequestsService {
             },
           }),
       wasteRequest.tarifaVehiculoId
-        ? this.prisma.tarifaVehiculo.findMany({
-            where: { id: wasteRequest.tarifaVehiculoId },
+        ? this.prisma.tariff.findMany({
+            where: { id: wasteRequest.tarifaVehiculoId, basis: 'VEHICLE_TYPE' },
             select: {
               id: true,
               status: true,
@@ -3156,8 +3156,8 @@ export class WasteRequestsService {
     const tariffs =
       tariffIds.length === 0
         ? []
-        : await this.prisma.tarifaResiduo.findMany({
-            where: { id: { in: tariffIds } },
+        : await this.prisma.tariff.findMany({
+            where: { id: { in: tariffIds }, basis: 'ITEM_UNIT' },
             select: { id: true, measurementUnitId: true },
           });
     return wasteRequest.items.map((item) => {
@@ -3264,8 +3264,8 @@ export class WasteRequestsService {
       }
       let lineValue = item.lineValue;
       if (edits.has(item.id) && value !== null && item.tarifaResiduoId) {
-        const tariff = await this.prisma.tarifaResiduo.findUnique({
-          where: { id: item.tarifaResiduoId },
+        const tariff = await this.prisma.tariff.findUnique({
+          where: { id: item.tarifaResiduoId, basis: 'ITEM_UNIT' },
           select: { measurementUnitId: true, name: true },
         });
         const converted = await this.convertToTariffUnit(

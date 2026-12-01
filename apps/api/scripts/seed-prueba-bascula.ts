@@ -1,5 +1,6 @@
 import { vehicleLabel } from '@repo/shared';
 import 'dotenv/config';
+import { asItemUnit, itemUnitWhere } from '../src/lib/tariff-rows';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
@@ -130,16 +131,19 @@ async function findCatalog(organizationId: string) {
   });
   if (!documentType) throw new Error('No hay tipos de documento configurados.');
 
-  const tariffs = await prisma.tarifaResiduo.findMany({
-    where: {
-      organizationId,
-      measurementUnitId: kg.id,
-      status: 'ACTIVA',
-      deletedAt: null,
-      OR: [{ expiresAt: null }, { expiresAt: { gte: bogotaToday() } }],
-    },
-    orderBy: { createdAt: 'asc' },
-  });
+  const tariffs = await prisma.tariff
+    .findMany({
+      where: {
+        organizationId,
+        ...itemUnitWhere({ measurementUnitId: kg.id }),
+        status: 'ACTIVA',
+        deletedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gte: bogotaToday() } }],
+      },
+      include: { wasteDimension: true },
+      orderBy: { createdAt: 'asc' },
+    })
+    .then((rows) => rows.map(asItemUnit));
   for (const hazardous of [false, true])
     for (const tariff of tariffs) {
       const wasteType = await prisma.itemType.findFirst({

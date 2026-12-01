@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
+import { asItemUnit, itemUnitWhere } from '../src/lib/tariff-rows';
 
 const ORG_SLUG = process.env.SEED_ORG_SLUG ?? 'bioger';
 const CLIENT_CODE = 'DEMO-MANUAL';
@@ -138,13 +139,27 @@ async function findCatalog(organizationId: string) {
       tratamiento: true,
     },
   });
-  const existingDemo = await prisma.tarifaResiduo.findFirst({
-    where: { organizationId, name: { startsWith: 'Tarifa demo' } },
-  });
-  const taken = await prisma.tarifaResiduo.findMany({
-    where: { organizationId, measurementUnitId: kg.id },
-    select: { wasteTypeId: true, tratamientoId: true, name: true },
-  });
+  const existingDemo = await prisma.tariff
+    .findFirst({
+      where: {
+        organizationId,
+        name: { startsWith: 'Tarifa demo' },
+        ...itemUnitWhere(),
+      },
+      include: { wasteDimension: true },
+    })
+    .then((row) => (row ? asItemUnit(row) : null));
+  const taken = await prisma.tariff
+    .findMany({
+      where: { organizationId, ...itemUnitWhere({ measurementUnitId: kg.id }) },
+      select: {
+        itemTypeId: true,
+        measurementUnitId: true,
+        name: true,
+        wasteDimension: { select: { treatmentId: true } },
+      },
+    })
+    .then((rows) => rows.map(asItemUnit));
   const isFree = (l: { wasteTypeId: string; tratamientoId: string }) =>
     !taken.some(
       (t) =>
@@ -264,9 +279,9 @@ async function main() {
 
   const residuoData = {
     organizationId,
+    basis: 'ITEM_UNIT' as const,
     name: `Tarifa demo ${catalog.wasteType.name}`.slice(0, 120),
-    wasteTypeId: catalog.wasteType.id,
-    tratamientoId: catalog.treatment.id,
+    itemTypeId: catalog.wasteType.id,
     measurementUnitId: catalog.kg.id,
     value: 850,
     annualIncreasePercent: 5,
@@ -274,22 +289,33 @@ async function main() {
     expiresAt: null,
     deletedAt: null,
   };
-  const prevResiduo = await prisma.tarifaResiduo.findFirst({
+  const prevResiduo = await prisma.tariff.findFirst({
     where: {
       organizationId,
-      wasteTypeId: catalog.wasteType.id,
-      tratamientoId: catalog.treatment.id,
-      measurementUnitId: catalog.kg.id,
+      ...itemUnitWhere({
+        wasteTypeId: catalog.wasteType.id,
+        tratamientoId: catalog.treatment.id,
+        measurementUnitId: catalog.kg.id,
+      }),
     },
   });
   const tarifaResiduo = prevResiduo
-    ? await prisma.tarifaResiduo.update({
+    ? await prisma.tariff.update({
         where: { id: prevResiduo.id },
-        data: residuoData,
+        data: {
+          ...residuoData,
+          wasteDimension: { update: { treatmentId: catalog.treatment.id } },
+        },
       })
-    : await prisma.tarifaResiduo.create({ data: residuoData });
+    : await prisma.tariff.create({
+        data: {
+          ...residuoData,
+          wasteDimension: { create: { treatmentId: catalog.treatment.id } },
+        },
+      });
   const vehiculoData = {
     organizationId,
+    basis: 'VEHICLE_TYPE' as const,
     name: 'Tarifa demo transporte',
     vehicleTypeId: catalog.axle.vehicleTypeId,
     value: 450000,
@@ -298,15 +324,19 @@ async function main() {
     expiresAt: null,
     deletedAt: null,
   };
-  const prevVehiculo = await prisma.tarifaVehiculo.findFirst({
-    where: { organizationId, vehicleTypeId: catalog.axle.vehicleTypeId },
+  const prevVehiculo = await prisma.tariff.findFirst({
+    where: {
+      organizationId,
+      basis: 'VEHICLE_TYPE',
+      vehicleTypeId: catalog.axle.vehicleTypeId,
+    },
   });
   const tarifaVehiculo = prevVehiculo
-    ? await prisma.tarifaVehiculo.update({
+    ? await prisma.tariff.update({
         where: { id: prevVehiculo.id },
         data: vehiculoData,
       })
-    : await prisma.tarifaVehiculo.create({ data: vehiculoData });
+    : await prisma.tariff.create({ data: vehiculoData });
 
   const client = await prisma.client.create({
     data: {

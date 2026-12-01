@@ -8,6 +8,7 @@ import {
 } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
+import { asItemUnit } from '../../../../lib/tariff-rows';
 import type { WasteRequest } from '../domain/entities/waste-request.entity';
 import type { WasteRequestDocument } from '../domain/entities/waste-request-document.entity';
 import {
@@ -136,15 +137,17 @@ export class ClientTariffGenerationService {
     if (residuos.length === 0) return [];
     const ids = residuos.map((r) => r.tarifaResiduoId);
     const [tariffs, assignments] = await Promise.all([
-      this.prisma.tarifaResiduo.findMany({
-        where: { id: { in: ids } },
-        select: {
-          id: true,
-          wasteTypeId: true,
-          tratamientoId: true,
-          measurementUnitId: true,
-        },
-      }),
+      this.prisma.tariff
+        .findMany({
+          where: { id: { in: ids }, basis: 'ITEM_UNIT' },
+          select: {
+            id: true,
+            itemTypeId: true,
+            measurementUnitId: true,
+            wasteDimension: { select: { treatmentId: true } },
+          },
+        })
+        .then((rows) => rows.map(asItemUnit)),
       this.prisma.clienteTarifaResiduo.findMany({
         where: { clientId, tarifaResiduoId: { in: ids } },
         select: { id: true, tarifaResiduoId: true },
@@ -193,8 +196,8 @@ export class ClientTariffGenerationService {
   ): Promise<ClientTariffVersionToCreate[]> {
     if (!vehiculo) return [];
     const [tariff, assignment] = await Promise.all([
-      this.prisma.tarifaVehiculo.findUnique({
-        where: { id: vehiculo.tarifaVehiculoId },
+      this.prisma.tariff.findUnique({
+        where: { id: vehiculo.tarifaVehiculoId, basis: 'VEHICLE_TYPE' },
         select: { id: true, vehicleTypeId: true },
       }),
       this.prisma.clienteTarifaVehiculo.findUnique({

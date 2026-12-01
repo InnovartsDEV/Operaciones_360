@@ -1,7 +1,7 @@
 // Grupo 2: conductor y báscula, por los flujos reales.
 // Deja: salida de vehículo, salida de ruta fija, servicios en CONFIRMADO / EN_RUTA / PENDIENTE_INGRESO,
 // un viaje de báscula PENDIENTE_INGRESO, otro EN_PLANTA con descarga confirmada por el conductor.
-import { login, step, call, save, state, sql, ORG, ADMIN, day, API } from './lib.mjs';
+import { login, step, call, save, state, sql, ORG, ADMIN, day, API , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
 
 const admin = await login(ADMIN.email, ADMIN.password, ORG);
 const PW = 'Conductor#2026x';
@@ -28,7 +28,7 @@ await step('asignar PRB101 a conductor A', admin, 'POST', 'vehicle-assignments',
 // --- Residuos y tratamientos según las tarifas activas de cada cliente ---
 const [garcia, cardenas] = state.clients;
 const tariffs = (clientId) => sql(`select t.waste_type_id, t.tratamiento_id from cliente_tarifa_residuo ctr
-  join tarifa_residuo t on t.id = ctr.tarifa_residuo_id
+  join ${TARIFA_RESIDUO} t on t.id = ctr.tarifa_residuo_id
   join tipo_residuo r on r.id = t.waste_type_id and r.active and r.deleted_at is null
   where t.status = 'ACTIVA' and ctr.client_id = '${clientId}'`)
   .map(([wasteTypeId, treatmentId]) => ({ wasteTypeId, treatmentId }));
