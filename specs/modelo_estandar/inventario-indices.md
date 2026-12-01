@@ -99,6 +99,7 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 **D6.2b.** Se borran con sus tablas `tarifa_residuo_organization_id_name_key`, `tarifa_residuo_organization_id_waste_type_id_tratamiento_id_key`, `tarifa_vehiculo_organization_id_name_key` y `tarifa_vehiculo_organization_id_vehicle_type_id_key`. Sus reglas siguen en `tariffs_org_basis_name_key`, `tariffs_org_vehicle_type_key` y, para ítem + tratamiento + unidad, en el trigger diferido `tariffs_assert_unique_item_unit` (G7 no lista triggers). G7 queda en 37 filas (`out/indices-d6.txt`).
 
 **D6.3a.** El único nuevo, `client_tariffs_client_id_tariff_id_key`, es completo (no parcial), así que G7 sigue en 37 filas (`out/indices-d63a.txt` igual a `out/indices-d6.txt`). La regla "cliente y tarifa de la misma empresa" es el trigger `client_tariffs_assert_org`.
+**D6.3b.** Se borran con sus tablas `cliente_tarifa_residuo_client_id_tarifa_residuo_id_key` y `cliente_tarifa_vehiculo_client_id_tarifa_vehiculo_id_key` (completos, no estaban en G7); su regla sigue en `client_tariffs_client_id_tariff_id_key`. Nuevo trigger `client_tariffs_assert_basis` en el historial. G7 sigue en 37 filas (`out/indices-d63b.txt`).
 
 ## 5. Hallazgos
 

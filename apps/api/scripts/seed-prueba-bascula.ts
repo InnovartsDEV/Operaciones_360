@@ -244,8 +244,12 @@ async function main() {
       address: 'Dirección de prueba báscula',
     },
   });
-  await prisma.clienteTarifaResiduo.create({
-    data: { clientId: client.id, tarifaResiduoId: catalog.tariff.id },
+  await prisma.clientTariff.create({
+    data: {
+      organizationId: client.organizationId,
+      clientId: client.id,
+      tariffId: catalog.tariff.id,
+    },
   });
 
   const generator = await prisma.party.create({

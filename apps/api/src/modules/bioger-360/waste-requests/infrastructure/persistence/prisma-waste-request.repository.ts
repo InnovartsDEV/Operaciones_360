@@ -47,6 +47,7 @@ import {
   WasteRequestToCreate,
   WasteRequestToUpdate,
 } from '../../domain/ports/waste-request.repository.port';
+import { clientTariffKeys } from '../../../../../lib/client-tariff-rows';
 
 const FOLIO_CREATE_RETRIES = 3;
 
@@ -681,61 +682,47 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   ): Promise<WasteRequest> {
     const today = bogotaTodayDate();
     return this.prisma.$transaction(async (tx) => {
-      for (const residuo of tariffs.residuos) {
-        const existing = await tx.clienteTarifaResiduo.findUnique({
+      const negotiated = [
+        ...tariffs.residuos.map((residuo) => ({
+          tariffId: residuo.tarifaResiduoId,
+          negotiatedValue: residuo.negotiatedValue,
+        })),
+        ...(tariffs.vehiculo
+          ? [
+              {
+                tariffId: tariffs.vehiculo.tarifaVehiculoId,
+                negotiatedValue: tariffs.vehiculo.negotiatedValue,
+              },
+            ]
+          : []),
+      ];
+      for (const tariff of negotiated) {
+        const existing = await tx.clientTariff.findUnique({
           where: {
-            clientId_tarifaResiduoId: {
+            clientId_tariffId: {
               clientId: tariffs.clientId,
-              tarifaResiduoId: residuo.tarifaResiduoId,
+              tariffId: tariff.tariffId,
             },
           },
         });
         if (existing) {
-          await tx.clienteTarifaResiduo.update({
+          await tx.clientTariff.update({
             where: { id: existing.id },
             data: {
-              negotiatedValue: residuo.negotiatedValue,
+              negotiatedValue: tariff.negotiatedValue,
               validFrom: keepEarlierValidFrom(existing.validFrom, today),
               validUntil: null,
             },
           });
         } else {
-          await tx.clienteTarifaResiduo.create({
+          await tx.clientTariff.create({
             data: {
-              clientId: tariffs.clientId,
-              tarifaResiduoId: residuo.tarifaResiduoId,
-              negotiatedValue: residuo.negotiatedValue,
-              validFrom: today,
-              validUntil: null,
-            },
-          });
-        }
-      }
-      const vehiculo = tariffs.vehiculo;
-      if (vehiculo) {
-        const existing = await tx.clienteTarifaVehiculo.findUnique({
-          where: {
-            clientId_tarifaVehiculoId: {
-              clientId: tariffs.clientId,
-              tarifaVehiculoId: vehiculo.tarifaVehiculoId,
-            },
-          },
-        });
-        if (existing) {
-          await tx.clienteTarifaVehiculo.update({
-            where: { id: existing.id },
-            data: {
-              negotiatedValue: vehiculo.negotiatedValue,
-              validFrom: keepEarlierValidFrom(existing.validFrom, today),
-              validUntil: null,
-            },
-          });
-        } else {
-          await tx.clienteTarifaVehiculo.create({
-            data: {
-              clientId: tariffs.clientId,
-              tarifaVehiculoId: vehiculo.tarifaVehiculoId,
-              negotiatedValue: vehiculo.negotiatedValue,
+              ...(await clientTariffKeys(
+                tx,
+                tariffs.clientId,
+                tariff.tariffId,
+              )),
+              negotiatedValue: tariff.negotiatedValue,
               validFrom: today,
               validUntil: null,
             },

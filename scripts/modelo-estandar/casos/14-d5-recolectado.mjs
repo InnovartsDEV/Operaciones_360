@@ -1,7 +1,7 @@
 // Comprobación de D5.4b · lo recolectado amarrado a la línea, contra la API real (puerto 3001).
 // Programa un servicio, registra lo recogido (un residuo programado y uno no programado), edita los
 // residuos del servicio y revisa que la base mantenga el amarre de cada recolección con su línea.
-import { login, call, sql, ORG, ADMIN, day , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, day, TARIFA_RESIDUO, TARIFA_VEHICULO, CLIENTE_TARIFA_RESIDUO } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -36,7 +36,7 @@ check('Cada recolección apunta a la línea de su parada e ítem, o a ninguna si
 const KG = sql(`select p.id from parameters p where p.code = 'KG' limit 1`)[0][0];
 const [[vehicleId]] = sql(`select id from vehicles where plate = 'PRB101' and deleted_at is null`);
 const [[clientId, wastes]] = sql(`select c.id, string_agg(distinct tr.waste_type_id::text, ',') from clients c
-  join cliente_tarifa_residuo ctr on ctr.client_id = c.id
+  join ${CLIENTE_TARIFA_RESIDUO} ctr on ctr.client_id = c.id
   join ${TARIFA_RESIDUO} tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
   where c.deleted_at is null and c.is_active group by c.id having count(distinct tr.waste_type_id) >= 2 order by count(*) desc limit 1`);
 const [a, c] = wastes.split(',');

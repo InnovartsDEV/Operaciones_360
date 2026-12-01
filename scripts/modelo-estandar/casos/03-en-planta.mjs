@@ -1,6 +1,6 @@
 // Grupo 3: viaje de báscula que queda EN_PLANTA (vehículo que exige pesaje de salida),
 // con descarga confirmada por el conductor y sin pesaje de salida todavía.
-import { login, step, call, save, state, sql, ORG, ADMIN, day, API , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
+import { login, step, call, save, state, sql, ORG, ADMIN, day, API, TARIFA_RESIDUO, TARIFA_VEHICULO, CLIENTE_TARIFA_RESIDUO } from './lib.mjs';
 
 const admin = await login(ADMIN.email, ADMIN.password, ORG);
 const PW = 'Conductor#2026x';
@@ -17,7 +17,7 @@ await step('clave portal Carlos', admin, 'POST', `drivers/${driverId}/portal-acc
 const driver = await login(email, PW);
 
 const cardenas = state.clients[1];
-const [[wasteTypeId, treatmentId]] = sql(`select t.waste_type_id, t.tratamiento_id from cliente_tarifa_residuo ctr
+const [[wasteTypeId, treatmentId]] = sql(`select t.waste_type_id, t.tratamiento_id from ${CLIENTE_TARIFA_RESIDUO} ctr
   join ${TARIFA_RESIDUO} t on t.id = ctr.tarifa_residuo_id
   join tipo_residuo r on r.id = t.waste_type_id and r.active and r.deleted_at is null
   where t.status = 'ACTIVA' and ctr.client_id = '${cardenas.id}' limit 1`);

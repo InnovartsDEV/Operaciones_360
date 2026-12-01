@@ -98,6 +98,17 @@ export const TARIFA_RESIDUO = hasOldTariffs
       join tariff_waste_dimensions d on d.tariff_id = t.id where t.basis = 'ITEM_UNIT')`;
 export const TARIFA_VEHICULO = hasOldTariffs ? 'tarifa_vehiculo' : `(select * from tariffs where basis = 'VEHICLE_TYPE')`;
 
+// Igual para las tarifas de cliente desde D6.3b: la tabla vieja si está, o su equivalente desde client_tariffs.
+const hasOldClientTariffs = sql(`select (to_regclass('cliente_tarifa_residuo') is not null)::text`)[0][0] === 'true';
+export const CLIENTE_TARIFA_RESIDUO = hasOldClientTariffs
+  ? 'cliente_tarifa_residuo'
+  : `(select ct.*, ct.tariff_id as tarifa_residuo_id from client_tariffs ct
+      join tariffs t on t.id = ct.tariff_id where t.basis = 'ITEM_UNIT')`;
+export const CLIENTE_TARIFA_VEHICULO = hasOldClientTariffs
+  ? 'cliente_tarifa_vehiculo'
+  : `(select ct.*, ct.tariff_id as tarifa_vehiculo_id from client_tariffs ct
+      join tariffs t on t.id = ct.tariff_id where t.basis = 'VEHICLE_TYPE')`;
+
 export const ORG = '01a17f12-f80d-7a94-9db6-7aa0f21f1ce5';
 export const ADMIN = { email: 'qa.estandar@local.test', password: 'Estandar#2026x' };
 

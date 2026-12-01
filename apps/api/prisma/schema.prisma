@@ -704,8 +704,6 @@ model Client {
   wasteRequests        Order[]
   clientPortalAccounts ClientPortalAccount[]
   wasteRequestDrafts   OrderDraft[]
-  tarifasResiduo       ClienteTarifaResiduo[]
-  tarifasVehiculo      ClienteTarifaVehiculo[]
   tariffs              ClientTariff[]
   emailLogs            EmailLog[]
   deliveryProposals    ScheduleProposal[]
@@ -1363,44 +1361,6 @@ enum TariffStatus {
   VENCIDA
 }
 
-model ClienteTarifaResiduo {
-  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  clientId        String    @map("client_id") @db.Uuid
-  client          Client    @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  tarifaResiduoId String    @map("tarifa_residuo_id") @db.Uuid
-  tarifaResiduo   Tariff    @relation("ClienteTarifaResiduoTariff", fields: [tarifaResiduoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  negotiatedValue Decimal?  @map("negotiated_value") @db.Decimal(14, 2)
-  validFrom       DateTime? @map("valid_from") @db.Date
-  validUntil      DateTime? @map("valid_until") @db.Date
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
-
-  versiones ClienteTarifaVersion[]
-
-  @@unique([clientId, tarifaResiduoId])
-  @@index([tarifaResiduoId])
-  @@map("cliente_tarifa_residuo")
-}
-
-model ClienteTarifaVehiculo {
-  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  clientId         String    @map("client_id") @db.Uuid
-  client           Client    @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  tarifaVehiculoId String    @map("tarifa_vehiculo_id") @db.Uuid
-  tarifaVehiculo   Tariff    @relation("ClienteTarifaVehiculoTariff", fields: [tarifaVehiculoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  negotiatedValue  Decimal?  @map("negotiated_value") @db.Decimal(14, 2)
-  validFrom        DateTime? @map("valid_from") @db.Date
-  validUntil       DateTime? @map("valid_until") @db.Date
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-
-  versiones ClienteTarifaVersion[]
-
-  @@unique([clientId, tarifaVehiculoId])
-  @@index([tarifaVehiculoId])
-  @@map("cliente_tarifa_vehiculo")
-}
-
 enum ClienteTarifaGeneracionStatus {
   GENERADA
   PENDIENTE_REVISION
@@ -1456,9 +1416,9 @@ model ClienteTarifaVersion {
   tarifaVehiculoId        String?                 @map("tarifa_vehiculo_id") @db.Uuid
   tarifaVehiculo          Tariff?                 @relation("ClienteTarifaVersionVehiculo", fields: [tarifaVehiculoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   clienteTarifaResiduoId  String?                 @map("cliente_tarifa_residuo_id") @db.Uuid
-  clienteTarifaResiduo    ClienteTarifaResiduo?   @relation(fields: [clienteTarifaResiduoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  clienteTarifaResiduo    ClientTariff?           @relation("ClienteTarifaVersionClienteResiduo", fields: [clienteTarifaResiduoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   clienteTarifaVehiculoId String?                 @map("cliente_tarifa_vehiculo_id") @db.Uuid
-  clienteTarifaVehiculo   ClienteTarifaVehiculo?  @relation(fields: [clienteTarifaVehiculoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  clienteTarifaVehiculo   ClientTariff?           @relation("ClienteTarifaVersionClienteVehiculo", fields: [clienteTarifaVehiculoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   wasteTypeId             String?                 @map("waste_type_id") @db.Uuid
   tratamientoId           String?                 @map("tratamiento_id") @db.Uuid
   measurementUnitId       String?                 @map("measurement_unit_id") @db.Uuid
@@ -2677,15 +2637,13 @@ model Tariff {
   createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  wasteDimension       TariffWasteDimension?
-  orderLines           OrderLine[]             @relation("OrderLineTariff")
-  transportOrders      Order[]                 @relation("OrderTransportTariff")
-  clientWasteTariffs   ClienteTarifaResiduo[]  @relation("ClienteTarifaResiduoTariff")
-  clientVehicleTariffs ClienteTarifaVehiculo[] @relation("ClienteTarifaVehiculoTariff")
-  wasteVersions        ClienteTarifaVersion[]  @relation("ClienteTarifaVersionResiduo")
-  vehicleVersions      ClienteTarifaVersion[]  @relation("ClienteTarifaVersionVehiculo")
-  clientTariffs        ClientTariff[]
-  organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  wasteDimension  TariffWasteDimension?
+  orderLines      OrderLine[]            @relation("OrderLineTariff")
+  transportOrders Order[]                @relation("OrderTransportTariff")
+  wasteVersions   ClienteTarifaVersion[] @relation("ClienteTarifaVersionResiduo")
+  vehicleVersions ClienteTarifaVersion[] @relation("ClienteTarifaVersionVehiculo")
+  clientTariffs   ClientTariff[]
+  organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@unique([organizationId, basis, name], where: raw("(deleted_at IS NULL)"), map: "tariffs_org_basis_name_key")
   @@unique([organizationId, vehicleTypeId], where: raw("((deleted_at IS NULL) AND (basis = 'VEHICLE_TYPE'::\"TariffBasis\"))"), map: "tariffs_org_vehicle_type_key")
@@ -2710,6 +2668,9 @@ model ClientTariff {
   validUntil      DateTime?    @map("valid_until") @db.Date
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  wasteVersions   ClienteTarifaVersion[] @relation("ClienteTarifaVersionClienteResiduo")
+  vehicleVersions ClienteTarifaVersion[] @relation("ClienteTarifaVersionClienteVehiculo")
 
   @@unique([clientId, tariffId])
   @@index([organizationId])

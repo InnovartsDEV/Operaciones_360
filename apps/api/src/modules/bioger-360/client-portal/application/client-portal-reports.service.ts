@@ -116,10 +116,13 @@ export class ClientPortalReportsService {
           orderBy: [{ trip: { serviceDate: 'desc' } }, { createdAt: 'desc' }],
         })
         .then((rows) => rows.map(withEntryWaste)),
-      this.prisma.clienteTarifaResiduo.findMany({
-        where: { clientId: client.id, tarifaResiduo: { organizationId } },
+      this.prisma.clientTariff.findMany({
+        where: {
+          clientId: client.id,
+          tariff: { organizationId, basis: 'ITEM_UNIT' },
+        },
         select: {
-          tarifaResiduo: {
+          tariff: {
             select: { itemType: { select: { id: true, name: true } } },
           },
         },
@@ -235,7 +238,7 @@ export class ClientPortalReportsService {
       rows,
       wasteTypes: toOptions(
         new Map(
-          tariffs.flatMap(({ tarifaResiduo: { itemType } }) =>
+          tariffs.flatMap(({ tariff: { itemType } }) =>
             itemType ? [[itemType.id, itemType.name] as const] : [],
           ),
         ),

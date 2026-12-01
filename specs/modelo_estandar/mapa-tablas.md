@@ -127,7 +127,7 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 |---|---|---|---|---|
 | `tarifa_residuo`, `tarifa_vehiculo` (la `tariffs` vieja y vacía se borró en D6.1) | `tariffs` | Núcleo | Juntar (✅ D6.2a y D6.2b: tabla única con `basis`, mismos ids) | `basis` dice cómo se cobra (por ítem, por tipo de vehículo, por viaje…) |
 | — | `tariff_waste_dimensions` | Residuos | Nueva (1:1) | El tratamiento de `tarifa_residuo` |
-| `cliente_tarifa_residuo`, `cliente_tarifa_vehiculo` (la `client_tariffs` vieja y vacía se borró en D6.1) | `client_tariffs` | Núcleo | Juntar (✅ D6.3a: tabla única mantenida por la base, mismos ids; el código pasa en D6.3b) | Residuo o vehículo lo dice la `basis` de la tarifa |
+| `cliente_tarifa_residuo`, `cliente_tarifa_vehiculo` (la `client_tariffs` vieja y vacía se borró en D6.1) | `client_tariffs` | Núcleo | Juntar (✅ D6.3a y D6.3b: tabla única, mismos ids; el historial apunta a ella) | Residuo o vehículo lo dice la `basis` de la tarifa |
 | `cliente_tarifa_version` | `client_tariff_versions` | Núcleo | Renombrar | |
 | `cliente_tarifa_generacion` | `client_tariff_generations` | Núcleo | Renombrar | Registro de cada cotización aceptada |
 | `tarifa_migracion_pendiente` | — | — | Borrar | ✅ Borrada en D6.1 (vacía, nadie la leía) |

@@ -1,7 +1,7 @@
 // Comprobación de D5.2 · viajes y paradas, contra la API real (puerto 3001).
 // Crea y mueve servicios por la API y revisa que cada parada quede en su viaje (vehículo + día),
 // que el viaje se reutilice, y que se borre solo cuando se queda sin paradas.
-import { login, call, sql, ORG, ADMIN, day , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, day, TARIFA_RESIDUO, TARIFA_VEHICULO, CLIENTE_TARIFA_RESIDUO } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -39,7 +39,7 @@ check('Las entregas de cliente son paradas DELIVERY en viajes CLIENT_ARRIVAL', b
 
 const [[vehicleId]] = sql(`select id from vehicles where plate = 'PRB101' and deleted_at is null`);
 const [[clientId, wastes]] = sql(`select c.id, string_agg(distinct tr.waste_type_id::text, ',') from clients c
-  join cliente_tarifa_residuo ctr on ctr.client_id = c.id
+  join ${CLIENTE_TARIFA_RESIDUO} ctr on ctr.client_id = c.id
   join ${TARIFA_RESIDUO} tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
   where c.deleted_at is null and c.is_active group by c.id order by count(*) desc limit 1`);
 const firstDay = day(150);

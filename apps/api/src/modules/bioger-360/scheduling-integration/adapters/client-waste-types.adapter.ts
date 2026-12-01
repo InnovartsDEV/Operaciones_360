@@ -37,29 +37,28 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     });
     if (!client) return [];
 
-    const assignments = await this.prisma.clienteTarifaResiduo.findMany({
+    const assignments = await this.prisma.clientTariff.findMany({
       where: {
         clientId,
         AND: [
           { OR: [{ validFrom: null }, { validFrom: { lte: date } }] },
           { OR: [{ validUntil: null }, { validUntil: { gte: date } }] },
         ],
-        tarifaResiduo: {
+        tariff: {
           organizationId,
+          basis: 'ITEM_UNIT',
           status: 'ACTIVA',
           deletedAt: null,
           OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
         },
       },
       select: {
-        tarifaResiduo: { select: { itemTypeId: true } },
+        tariff: { select: { itemTypeId: true } },
       },
     });
     const wasteTypeIds = [
       ...new Set(
-        assignments.map(
-          (assignment) => assignment.tarifaResiduo.itemTypeId ?? '',
-        ),
+        assignments.map((assignment) => assignment.tariff.itemTypeId ?? ''),
       ),
     ];
     if (wasteTypeIds.length === 0) return [];
@@ -90,7 +89,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
     if (!client) return empty;
 
     const date = new Date(`${serviceDate}T00:00:00.000Z`);
-    const assignments = await this.prisma.clienteTarifaResiduo
+    const assignments = await this.prisma.clientTariff
       .findMany({
         where: {
           clientId,
@@ -98,15 +97,16 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
             { OR: [{ validFrom: null }, { validFrom: { lte: date } }] },
             { OR: [{ validUntil: null }, { validUntil: { gte: date } }] },
           ],
-          tarifaResiduo: {
+          tariff: {
             organizationId,
+            basis: 'ITEM_UNIT',
             status: 'ACTIVA',
             deletedAt: null,
             OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
           },
         },
         select: {
-          tarifaResiduo: {
+          tariff: {
             select: {
               itemTypeId: true,
               measurementUnitId: true,
@@ -116,7 +116,7 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
         },
       })
       .then((rows) =>
-        rows.map((row) => ({ tarifaResiduo: asItemUnit(row.tarifaResiduo) })),
+        rows.map((row) => ({ tarifaResiduo: asItemUnit(row.tariff) })),
       );
     const tariffIds = [
       ...new Set(

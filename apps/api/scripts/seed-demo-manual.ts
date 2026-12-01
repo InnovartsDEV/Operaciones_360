@@ -89,10 +89,7 @@ async function cleanPrevious(organizationId: string) {
       userId: null,
     },
   });
-  await prisma.clienteTarifaResiduo.deleteMany({
-    where: { clientId: { in: clientIds } },
-  });
-  await prisma.clienteTarifaVehiculo.deleteMany({
+  await prisma.clientTariff.deleteMany({
     where: { clientId: { in: clientIds } },
   });
   await prisma.clientPortalAccount.deleteMany({
@@ -371,11 +368,12 @@ async function main() {
       },
     },
   });
-  await prisma.clienteTarifaResiduo.create({
-    data: { clientId: client.id, tarifaResiduoId: tarifaResiduo.id },
-  });
-  await prisma.clienteTarifaVehiculo.create({
-    data: { clientId: client.id, tarifaVehiculoId: tarifaVehiculo.id },
+  await prisma.clientTariff.createMany({
+    data: [tarifaResiduo.id, tarifaVehiculo.id].map((tariffId) => ({
+      organizationId: client.organizationId,
+      clientId: client.id,
+      tariffId,
+    })),
   });
 
   const vehicle = await prisma.vehicle.create({

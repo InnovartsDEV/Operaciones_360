@@ -309,8 +309,12 @@ async function main() {
       },
     });
     for (const tariffId of tariffs.values()) {
-      await prisma.clienteTarifaResiduo.create({
-        data: { clientId: client.id, tarifaResiduoId: tariffId },
+      await prisma.clientTariff.create({
+        data: {
+          organizationId: client.organizationId,
+          clientId: client.id,
+          tariffId,
+        },
       });
     }
     return client;

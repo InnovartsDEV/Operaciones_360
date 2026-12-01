@@ -85,5 +85,18 @@ const duplicateError = sqlError(`insert into client_tariffs (organization_id, cl
   select organization_id, client_id, tariff_id, now() from client_tariffs where id = '${anyRow}'`);
 check('El mismo cliente no puede tener dos veces la misma tarifa', duplicateError.includes('client_tariffs_client_id_tariff_id_key'), duplicateError.trim().split('\n')[0]);
 
+if (!OLD) {
+  const [[tables]] = sql(`select (to_regclass('cliente_tarifa_residuo') is null and to_regclass('cliente_tarifa_vehiculo') is null)::text`);
+  check('Las tablas viejas de tarifas de cliente ya no existen', tables === 'true', tables);
+  const [[links, broken]] = sql(`select count(*), count(*) filter (where ct.id is null) from cliente_tarifa_version v
+    left join client_tariffs ct on ct.id = coalesce(v.cliente_tarifa_residuo_id, v.cliente_tarifa_vehiculo_id)
+    where coalesce(v.cliente_tarifa_residuo_id, v.cliente_tarifa_vehiculo_id) is not null`);
+  check('El historial apunta a client_tariffs', Number(links) > 0 && broken === '0', `${links} versiones enlazadas, ${broken} sin asignación`);
+  const [[vehicleAssignment]] = sql(`select ct.id from client_tariffs ct join tariffs t on t.id = ct.tariff_id where t.basis = 'VEHICLE_TYPE' limit 1`);
+  const basisError = sqlError(`update cliente_tarifa_version set cliente_tarifa_residuo_id = '${vehicleAssignment}'
+    where id = (select id from cliente_tarifa_version where tipo = 'RESIDUO' limit 1)`);
+  check('Una versión de residuo no puede apuntar a una asignación de vehículo', basisError.includes('no es ITEM_UNIT'), basisError.trim().split('\n')[0]);
+}
+
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);
 process.exit(results.every(Boolean) ? 0 : 1);

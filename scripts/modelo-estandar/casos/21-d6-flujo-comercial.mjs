@@ -6,7 +6,7 @@
 // Uso: node 21-d6-flujo-comercial.mjs <etiqueta>
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { login, call, sql, ORG, ADMIN, ROOT, day } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, ROOT, day, CLIENTE_TARIFA_RESIDUO, CLIENTE_TARIFA_VEHICULO } from './lib.mjs';
 
 const label = process.argv[2] ?? 'actual';
 const results = [];
@@ -37,7 +37,7 @@ check('Lista de tarifas de residuo', record('tarifas-residuo', await call(bioger
 check('Lista de tarifas de vehículo', record('tarifas-vehiculo', await call(bioger, 'GET', 'tarifas-vehiculo?limit=200')).ok);
 
 const wastePairs = sql(WASTE_PAIRS);
-const clients = sql(`select x.client_id from (select client_id from cliente_tarifa_residuo union select client_id from cliente_tarifa_vehiculo) x join clients c on c.id = x.client_id where c.organization_id = '${ORG}' and c.deleted_at is null order by 1`).map(([id]) => id);
+const clients = sql(`select x.client_id from (select client_id from ${CLIENTE_TARIFA_RESIDUO} union select client_id from ${CLIENTE_TARIFA_VEHICULO}) x join clients c on c.id = x.client_id where c.organization_id = '${ORG}' and c.deleted_at is null order by 1`).map(([id]) => id);
 let selectableOk = true;
 for (const [wasteTypeId, tratamientoId] of wastePairs) {
   for (const clientId of ['', ...clients]) {

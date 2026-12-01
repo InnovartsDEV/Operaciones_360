@@ -18,6 +18,7 @@ import {
 import { AUDITED_ENTITY_TYPE, AUDITED_MODEL } from './audited.decorator';
 import {
   diffEntities,
+  flattenTariff,
   flattenWasteProfile,
   isPlainRecord,
   normalize,
@@ -57,6 +58,8 @@ const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
   RouteExclusion: 'routeException',
   ScheduledService: 'tripStop',
   DeliveryProposal: 'scheduleProposal',
+  TarifaResiduo: 'tariff',
+  TarifaVehiculo: 'tariff',
   UserSession: null,
   OrganizationSupportAccess: null,
   SiesaSync: null,
@@ -157,11 +160,14 @@ export class AuditInterceptor implements NestInterceptor {
 
     try {
       const withProfile = MODELS_WITH_WASTE_PROFILE.has(model);
+      const isTariff = model === 'tariff';
       const row = await delegate.findUnique({
         where: { id },
         ...(withProfile ? { include: { wasteProfile: true } } : {}),
+        ...(isTariff ? { include: { wasteDimension: true } } : {}),
       });
       if (!isPlainRecord(row)) return null;
+      if (isTariff) return flattenTariff(row);
       return withProfile ? flattenWasteProfile(row) : row;
     } catch (error) {
       this.logger.warn(`Audit snapshot failed for model "${model}"`, error);

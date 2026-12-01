@@ -8,7 +8,7 @@ const DATE = '2026-08-27';
 function build(
   options: {
     client?: { id: string } | null;
-    assignments?: { tarifaResiduo: { itemTypeId: string } }[];
+    assignments?: { tariff: { itemTypeId: string } }[];
     parameters?: {
       id: string;
       code?: string;
@@ -27,7 +27,7 @@ function build(
           options.client === undefined ? { id: CLIENT } : options.client,
         ),
     },
-    clienteTarifaResiduo: {
+    clientTariff: {
       findMany: jest.fn().mockResolvedValue(options.assignments ?? []),
     },
     itemType: {
@@ -51,7 +51,7 @@ describe('ClientWasteTypesAdapter', () => {
       adapter.findAllowedWasteTypes(ORG, 'client-1', DATE),
     ).resolves.toEqual([]);
     expect(prisma.client.findFirst).not.toHaveBeenCalled();
-    expect(prisma.clienteTarifaResiduo.findMany).not.toHaveBeenCalled();
+    expect(prisma.clientTariff.findMany).not.toHaveBeenCalled();
   });
 
   it('returns an empty list when the client belongs to another organization', async () => {
@@ -64,7 +64,7 @@ describe('ClientWasteTypesAdapter', () => {
       where: { id: CLIENT, organizationId: ORG },
       select: { id: true, wasteProfile: { select: { domiciliary: true } } },
     });
-    expect(prisma.clienteTarifaResiduo.findMany).not.toHaveBeenCalled();
+    expect(prisma.clientTariff.findMany).not.toHaveBeenCalled();
   });
 
   it('returns an empty list when no tariff yields a waste type', async () => {
@@ -83,17 +83,18 @@ describe('ClientWasteTypesAdapter', () => {
     await adapter.findAllowedWasteTypes(ORG, CLIENT, DATE);
 
     const args = (
-      prisma.clienteTarifaResiduo.findMany.mock.calls as unknown[][]
+      prisma.clientTariff.findMany.mock.calls as unknown[][]
     )[0][0] as {
       where: {
         clientId: string;
         AND: unknown[];
-        tarifaResiduo: Record<string, unknown>;
+        tariff: Record<string, unknown>;
       };
     };
     expect(args.where.clientId).toBe(CLIENT);
-    expect(args.where.tarifaResiduo).toEqual({
+    expect(args.where.tariff).toEqual({
       organizationId: ORG,
+      basis: 'ITEM_UNIT',
       status: 'ACTIVA',
       deletedAt: null,
       OR: [{ expiresAt: null }, { expiresAt: { gte: date } }],
@@ -107,7 +108,7 @@ describe('ClientWasteTypesAdapter', () => {
     await adapter.findAllowedWasteTypes(ORG, CLIENT, DATE);
 
     const args = (
-      prisma.clienteTarifaResiduo.findMany.mock.calls as unknown[][]
+      prisma.clientTariff.findMany.mock.calls as unknown[][]
     )[0][0] as {
       where: { AND: unknown[] };
     };
@@ -120,9 +121,9 @@ describe('ClientWasteTypesAdapter', () => {
   it('returns the distinct waste types sorted by name from the organization catalog', async () => {
     const { adapter, prisma } = build({
       assignments: [
-        { tarifaResiduo: { itemTypeId: 'wt-2' } },
-        { tarifaResiduo: { itemTypeId: 'wt-1' } },
-        { tarifaResiduo: { itemTypeId: 'wt-2' } },
+        { tariff: { itemTypeId: 'wt-2' } },
+        { tariff: { itemTypeId: 'wt-1' } },
+        { tariff: { itemTypeId: 'wt-2' } },
       ],
       parameters: [
         { id: 'wt-1', code: 'ACE', name: 'Aceites' },
@@ -166,7 +167,7 @@ describe('ClientWasteTypesAdapter', () => {
 
   it('drops waste types missing from the organization catalog', async () => {
     const { adapter } = build({
-      assignments: [{ tarifaResiduo: { itemTypeId: 'wt-foreign' } }],
+      assignments: [{ tariff: { itemTypeId: 'wt-foreign' } }],
       parameters: [],
     });
 

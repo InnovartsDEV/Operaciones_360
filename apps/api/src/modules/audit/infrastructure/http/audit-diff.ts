@@ -90,3 +90,26 @@ export function flattenWasteProfile(
   );
   return { ...rest, ...extra };
 }
+
+export function flattenTariff(
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  const {
+    basis,
+    itemTypeId,
+    measurementUnitId,
+    vehicleTypeId,
+    wasteDimension,
+    ...rest
+  } = row;
+  if (basis === 'VEHICLE_TYPE') return { ...rest, vehicleTypeId };
+  const treatment = isPlainRecord(wasteDimension)
+    ? wasteDimension.treatmentId
+    : null;
+  return {
+    ...rest,
+    wasteTypeId: itemTypeId,
+    tratamientoId: treatment ?? null,
+    measurementUnitId,
+  };
+}

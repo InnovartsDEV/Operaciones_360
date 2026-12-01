@@ -1,7 +1,7 @@
 // Comprobación de D5.1 · planeación, contra la API real (puerto 3001).
 // Crea, edita, excluye y borra una ruta fija por la API y revisa que cada dato quede en las tablas nuevas:
 // route_templates, route_template_stops, route_template_stop_lines, route_template_crew_members y route_exceptions.
-import { login, call, sql, ORG, ADMIN, day , TARIFA_RESIDUO, TARIFA_VEHICULO } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, day, TARIFA_RESIDUO, TARIFA_VEHICULO, CLIENTE_TARIFA_RESIDUO } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -26,7 +26,7 @@ const [[vehicleId]] = sql(`select id from vehicles where plate = 'PRB101' and de
 const [[driverId]] = sql(`select id from drivers where name = 'Conductor Prueba A' and deleted_at is null`);
 const [[siteId]] = sql(`select id from locations where deleted_at is null and active and kind = 'FACILITY' order by code limit 1`);
 const [[clientId, wastes]] = sql(`select c.id, string_agg(distinct tr.waste_type_id::text, ',') from clients c
-  join cliente_tarifa_residuo ctr on ctr.client_id = c.id
+  join ${CLIENTE_TARIFA_RESIDUO} ctr on ctr.client_id = c.id
   join ${TARIFA_RESIDUO} tr on tr.id = ctr.tarifa_residuo_id and tr.status = 'ACTIVA' and tr.deleted_at is null
   where c.deleted_at is null and c.is_active group by c.id order by count(*) desc limit 1`);
 const wasteTypeIds = wastes.split(',');

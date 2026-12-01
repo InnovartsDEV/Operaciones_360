@@ -148,9 +148,13 @@ export class ClientTariffGenerationService {
           },
         })
         .then((rows) => rows.map(asItemUnit)),
-      this.prisma.clienteTarifaResiduo.findMany({
-        where: { clientId, tarifaResiduoId: { in: ids } },
-        select: { id: true, tarifaResiduoId: true },
+      this.prisma.clientTariff.findMany({
+        where: {
+          clientId,
+          tariffId: { in: ids },
+          tariff: { basis: 'ITEM_UNIT' },
+        },
+        select: { id: true, tariffId: true },
       }),
     ]);
     const versions: ClientTariffVersionToCreate[] = [];
@@ -171,7 +175,7 @@ export class ClientTariffGenerationService {
         tarifaResiduoId: tariff.id,
         tarifaVehiculoId: null,
         clienteTarifaResiduoId:
-          assignments.find((a) => a.tarifaResiduoId === tariff.id)?.id ?? null,
+          assignments.find((a) => a.tariffId === tariff.id)?.id ?? null,
         clienteTarifaVehiculoId: null,
         wasteTypeId: tariff.wasteTypeId,
         tratamientoId: tariff.tratamientoId,
@@ -200,12 +204,11 @@ export class ClientTariffGenerationService {
         where: { id: vehiculo.tarifaVehiculoId, basis: 'VEHICLE_TYPE' },
         select: { id: true, vehicleTypeId: true },
       }),
-      this.prisma.clienteTarifaVehiculo.findUnique({
+      this.prisma.clientTariff.findFirst({
         where: {
-          clientId_tarifaVehiculoId: {
-            clientId,
-            tarifaVehiculoId: vehiculo.tarifaVehiculoId,
-          },
+          clientId,
+          tariffId: vehiculo.tarifaVehiculoId,
+          tariff: { basis: 'VEHICLE_TYPE' },
         },
         select: { id: true },
       }),
