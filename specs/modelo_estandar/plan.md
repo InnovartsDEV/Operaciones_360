@@ -367,7 +367,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Fase | Qué | Código | Estado |
 |---|---|---|---|
 | D5.5a | Salidas e inicios de ruta colgados del viaje (sin juntarlos); `trip_positions` vacía | Solo nombres | ✅ 2026-12-01 |
-| D5.5b | Direcciones de recolección de pedidos y paradas de ruta fija a `locations` (`CLIENT_SITE`), mantenidas por la base; el texto sigue siendo lo que lee la app | Ninguno | Pendiente |
+| D5.5b | Direcciones de recolección de pedidos y paradas de ruta fija a `locations` (`CLIENT_SITE`), mantenidas por la base; el texto sigue siendo lo que lee la app | Dos mapeos dejan fuera la llave nueva | ✅ 2026-12-01 |
 | Después | El código lee y escribe la ubicación, cada parada con la suya; se borra el texto | Sí, con los flujos de Gan Dynamic | Pendiente |
 
 **D5.5a (2026-12-01):**
@@ -381,6 +381,21 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Código | Solo nombres del cliente de Prisma (`routeTemplateRun`; 1 archivo y su prueba) |
 
 **Cierre de D5.5a, sobre la base recién restaurada con las 149 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 484 respuestas con 0 diferencias contra la foto de hoy y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 de 37 a 39: `vehicle_departures_trip_check` y `route_template_runs_trip_check`. `casos/16-d5-salidas.mjs`: 10 de 10 (el conductor marca la salida por la API y queda en el viaje de hoy; una salida en un día sin viaje lo crea; moverla de día; una posición mantiene vivo el viaje; borrar la única salida borra el viaje; un inicio de ruta va al mismo viaje). Casos 11 y 12 ajustados: un viaje puede tener solo la salida del vehículo. Casos 05 a 15 en verde.
+
+**D5.5b (2026-12-01): direcciones de recolección como sedes del cliente.**
+
+| Qué | Detalle |
+|---|---|
+| `locations` | Nuevas `city` y `department` (opcionales). Las sedes son `kind = CLIENT_SITE` con `client_id`; código `SEDE-` + 10 caracteres sacados de cliente y dirección; nombre = la dirección |
+| `orders.pickup_location_id` | Llave opcional a `locations` (`ON DELETE SET NULL`) |
+| `route_template_stops.location_id` | Igual, para las paradas de ruta fija |
+| Función `locations_client_site` | Busca la sede del cliente con la misma dirección, ciudad y departamento (sin mayúsculas ni espacios de más) o la crea. Completa latitud y longitud si la sede no las tenía. Usa un bloqueo por cliente para que dos pedidos simultáneos no creen sedes repetidas |
+| Triggers | `orders_pickup_location` y `route_template_stops_location` amarran la sede al crear o cambiar la dirección; lo que mande el código en la llave no cuenta. Si una dirección cambia, la sede vieja se queda como historia del cliente |
+| Datos | 36 sedes en el dump: 33 de pedidos y 3 de paradas de ruta fija. Los 109 pedidos con dirección (incluidos los borrados) y las 3 paradas quedaron amarrados |
+| Código | Las respuestas de solicitudes y de rutas fijas copian la fila completa; sin cambio la llave nueva salía en la API (27 respuestas). Dos mapeos (`prisma-waste-request.repository.ts`, `prisma-fixed-route.repository.ts`) la dejan fuera, así la API no cambia. Las pantallas de celdas ya filtran `kind = FACILITY` |
+| Foto de datos | `renames-d5.sed` cuenta las celdas con `kind = 'FACILITY'` (antes contaba todas las ubicaciones) |
+
+**Cierre de D5.5b, sobre la base recién restaurada con las 150 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 484 respuestas con 0 diferencias contra la foto de hoy y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 sigue en 39. `casos/17-d5-sedes.mjs`: 11 de 11 (amarre de pedidos y paradas, sin sedes repetidas, las celdas no muestran sedes, el pedido responde igual, cambio de dirección crea sede nueva, misma dirección con otras mayúsculas reutiliza la sede, otro pedido del cliente comparte la sede, la base corrige una sede puesta a mano, sin dirección no hay sede, la parada de ruta fija sigue su dirección); casos 05 a 16 en verde.
 
 **Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 

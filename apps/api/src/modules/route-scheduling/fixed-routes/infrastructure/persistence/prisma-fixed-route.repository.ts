@@ -45,11 +45,20 @@ function toDate(value: string | null | undefined): Date | null | undefined {
   return value === null ? null : new Date(`${value}T00:00:00.000Z`);
 }
 
+function withoutLocation<T extends { locationId: string | null }>(
+  fields: T,
+): Omit<T, 'locationId'> {
+  const copy: Partial<T> = { ...fields };
+  delete copy.locationId;
+  return copy as Omit<T, 'locationId'>;
+}
+
 function toStop(
   row: PrismaStopRow,
   names: Map<string, string>,
 ): FixedRouteStop {
-  const { wasteTypes, ...stop } = row;
+  const { wasteTypes, ...fields } = row;
+  const stop = withoutLocation(fields);
   return {
     ...stop,
     wasteTypes: wasteTypes.flatMap((item) => {

@@ -60,7 +60,7 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 | — | `client_waste_profiles` | Residuos | Nueva (1:1) | Sale de `clients` |
 | `tipo_residuo` | `item_types` | Núcleo | Renombrar + partir | Lo que se mueve: un residuo, un producto, un pallet |
 | — | `item_type_waste_profiles` | Residuos | Nueva (1:1) | `codigo_respel`, `peligroso`, `ordinario` salen de `tipo_residuo` |
-| `disposal_sites` | `locations` | Núcleo | Renombrar | `kind = FACILITY`. Las sedes del cliente y las direcciones de recolección se agregan como `CLIENT_SITE` |
+| `disposal_sites` | `locations` | Núcleo | Renombrar | `kind = FACILITY`. Las sedes del cliente y las direcciones de recolección se agregan como `CLIENT_SITE` (D5.5b: 36 sedes, con `city` y `department`, amarradas a pedidos y paradas de ruta fija por la base) |
 | — | `location_time_windows` | Núcleo | Nueva | Sale de `disposal_sites.schedule` (texto) |
 | `generadores` | `parties` | Núcleo | Renombrar | `role = GENERATOR`. Sirve también para remitente, destinatario y contacto |
 | `cliente_generador` | `client_parties` | Núcleo | Renombrar | Hoy un generador puede ser de varios clientes (15 filas), así que va en tabla intermedia y no como `parties.client_id` |

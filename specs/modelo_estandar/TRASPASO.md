@@ -77,7 +77,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 11. D5.4b en commit `6fc8b70`. D5.4c terminada el 2026-12-01: lo pesado (`disposal_trip_entries`) → `weighing_entries`, mismos ids, amarrado por la base a su línea igual que lo recolectado; `client_id` con llave a `clients`.
 12. D5.4c en commit `ce77187`. **Orden acordado con el dueño (2026-12-01):** D5.4d va después de traer la liquidación (F6.0), justo antes de D6. Mientras tanto, D5.5 en fases.
 13. D5.5a terminada el 2026-12-01: salidas (`vehicle_departures`) e inicios de ruta fija (`route_departures` → `route_template_runs`) colgados del viaje, **sin juntarlos** (decisión del dueño: un vehículo puede iniciar varias rutas el mismo día); `trip_positions` vacía.
-14. Siguiente: D5.5b, direcciones de recolección a `locations` mantenidas por la base, sin cambiar código. Esperar el visto bueno del dueño. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
+14. D5.5a en commit `131b9de`. D5.5b terminada el 2026-12-01: direcciones de recolección de pedidos y paradas de ruta fija → sedes del cliente en `locations` (`CLIENT_SITE`, con `city` y `department`), creadas y amarradas por la base (`orders.pickup_location_id`, `route_template_stops.location_id`). El código sigue leyendo el texto; solo dos mapeos dejan fuera la llave nueva para que la API no cambie.
+15. Con esto D5 queda cerrada salvo D5.4d (va tras F6.0) y el cambio de código a ubicaciones (con los flujos de Gan Dynamic). Siguiente según el plan: decidir P2 (cuándo se mezcla la liquidación) para poder empezar F6.0 y D6. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
 
 ## Pendiente de responder por el dueño
 

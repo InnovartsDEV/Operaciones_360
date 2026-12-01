@@ -104,6 +104,14 @@ type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   } | null;
 };
 
+function withoutPickupLocation<T extends { pickupLocationId: string | null }>(
+  fields: T,
+): Omit<T, 'pickupLocationId'> {
+  const copy: Partial<T> = { ...fields };
+  delete copy.pickupLocationId;
+  return copy as Omit<T, 'pickupLocationId'>;
+}
+
 function toItem({
   wasteProfile,
   ...item
@@ -155,7 +163,8 @@ function toWasteRequest(
         ? Math.round(row.tripsCount * ratesSum * 100) / 100
         : null;
   }
-  const { client, generadores, wasteProfile, ...rest } = row;
+  const { client, generadores, wasteProfile, ...fields } = row;
+  const rest = withoutPickupLocation(fields);
   return {
     ...rest,
     ...orderWasteFields(wasteProfile),

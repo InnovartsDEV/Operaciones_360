@@ -586,6 +586,8 @@ model Location {
   code           String
   name           String
   address        String?
+  city           String?
+  department     String?
   schedule       String?
   capacity       Int?
   lat            Float?       @map("lat")
@@ -599,6 +601,9 @@ model Location {
   wasteRequests       OrderLineWaste[]
   fixedRoutes         RouteTemplate[]
   disposalTripEntries WeighingEntry[]
+
+  orderPickups       Order[]             @relation("OrderPickupLocation")
+  routeTemplateStops RouteTemplateStop[] @relation("RouteTemplateStopLocation")
 
   timeWindows LocationTimeWindow[]
   scales      Scale[]
@@ -934,6 +939,8 @@ model Order {
   pickupCity             String?         @map("pickup_city")
   pickupLat              Float?          @map("pickup_lat")
   pickupLng              Float?          @map("pickup_lng")
+  pickupLocationId       String?         @map("pickup_location_id") @db.Uuid
+  pickupLocation         Location?       @relation("OrderPickupLocation", fields: [pickupLocationId], references: [id], onDelete: SetNull)
   pickupFrequencyId      String?         @map("pickup_frequency_id") @db.Uuid
   pickupFrequency        Parameter?      @relation("OrderPickupFrequency", fields: [pickupFrequencyId], references: [id], onDelete: Restrict)
   pickupStartDate        DateTime?       @map("pickup_start_date") @db.Date
@@ -1010,6 +1017,7 @@ model Order {
   @@index([organizationId, deletedAt, submittedAt])
   @@index([requesterDocumentTypeId])
   @@index([pickupFrequencyId])
+  @@index([pickupLocationId])
   @@map("orders")
 }
 
@@ -1878,6 +1886,8 @@ model RouteTemplateStop {
   address      String?       @map("address")
   lat          Float?        @map("lat")
   lng          Float?        @map("lng")
+  locationId   String?       @map("location_id") @db.Uuid
+  location     Location?     @relation("RouteTemplateStopLocation", fields: [locationId], references: [id], onDelete: SetNull)
   order        Int           @default(0) @map("position")
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -1887,6 +1897,7 @@ model RouteTemplateStop {
 
   @@unique([fixedRouteId, clientId])
   @@index([clientId])
+  @@index([locationId])
   @@map("route_template_stops")
 }
 
