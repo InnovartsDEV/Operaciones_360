@@ -285,7 +285,7 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | D5.2 | `trips` + `scheduled_services` → `trip_stops` (F5.2, F5.3) y lo que cuelga de ellas: resultados, fotos, tripulación (F5.6, F5.7 en parte) | ✅ 2026-11-30 |
 | D5.3 | `disposal_trips` → `weighings` colgados del viaje (F5.4, cambiado por decisión del dueño, ver abajo) | ✅ 2026-11-30 |
 | D5.4 | Líneas: `trip_stop_lines` + `trip_stop_line_wastes` (F5.5), **en 4 fases por decisión del dueño** (ver abajo) | En curso |
-| D5.5 | Salidas a `vehicle_departures`, direcciones de recolección a `locations`, `trip_positions` vacía | Pendiente |
+| D5.5 | Salidas colgadas del viaje, `trip_positions` vacía, direcciones de recolección a `locations`, **en fases por decisión del dueño** (ver abajo) | En curso |
 
 **Viajes de varios días y remolques (Gan Dynamic, sin confirmar):** `trips` no lleva un único (vehículo, fecha); tiene fecha de inicio y de fin opcional, de modo que un viaje de varios días no obliga a partirlo. El remolque queda para un paso posterior como recurso adicional del viaje, sin cambiar lo que ya existe.
 
@@ -359,6 +359,28 @@ Usuarios creados **solo en la base de pruebas**: `qa.estandar@local.test` (admin
 | Código | Solo nombres del cliente de Prisma (`weighingEntry`; 10 archivos, 3 de ellos pruebas). La foto de datos convierte `client_id` a texto para que sirva antes y después |
 
 **Cierre de D5.4c, sobre la base recién restaurada con las 148 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 484 respuestas (507 rutas) con 0 diferencias contra una foto sacada el mismo día con el código de D5.4b, y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 sigue en 37. `casos/15-d5-pesado.mjs`: 11 de 11 (borra y vuelve a crear una línea, cambia el ítem de una entrada, pone un amarre equivocado a mano y comprueba que lo recolectado de la misma parada también sigue a la línea nueva); casos 05 a 14 en verde.
+
+**Orden acordado con el dueño (2026-12-01):** D5.4d se hace después de traer la liquidación a esta rama (F6.0), justo antes de D6: la liquidación lee lo pesado y moverlo antes obligaría a reescribirla. Mientras tanto sigue D5.5.
+
+**D5.5 por fases (decisión del dueño, 2026-12-01).** El plan decía juntar `vehicle_departures` y `route_departures`, pero no se puede sin perder datos: un vehículo tiene una salida por día y puede iniciar varias rutas fijas el mismo día. Y las direcciones de recolección las leen o escriben unos 18 archivos, así que pasarlas a `locations` ya no es solo nombres.
+
+| Fase | Qué | Código | Estado |
+|---|---|---|---|
+| D5.5a | Salidas e inicios de ruta colgados del viaje (sin juntarlos); `trip_positions` vacía | Solo nombres | ✅ 2026-12-01 |
+| D5.5b | Direcciones de recolección de pedidos y paradas de ruta fija a `locations` (`CLIENT_SITE`), mantenidas por la base; el texto sigue siendo lo que lee la app | Ninguno | Pendiente |
+| Después | El código lee y escribe la ubicación, cada parada con la suya; se borra el texto | Sí, con los flujos de Gan Dynamic | Pendiente |
+
+**D5.5a (2026-12-01):**
+
+| Qué | Detalle |
+|---|---|
+| `vehicle_departures` | Mismo nombre. Nueva `trip_id` con llave a `trips` y CHECK `vehicle_departures_trip_check`. Instantes en `timestamptz` |
+| `route_departures` → `route_template_runs` | Modelo `RouteTemplateRun` (inicio de una ruta fija en una fecha), mismos ids. `fixed_route_id` → `route_template_id`. Nueva `trip_id` con CHECK `route_template_runs_trip_check`. La tripulación sigue en el JSON `crew` |
+| `trip_positions` (nueva, vacía) | Viaje, hora, latitud, longitud, precisión, velocidad, rumbo y origen (`TripPositionSource`: `DEVICE`, `DRIVER_APP`, `MANUAL`) |
+| Triggers | `departures_assign_trip` pone salidas e inicios de ruta en el viaje de su vehículo y día (lo crea si no existe). `trips_release` ahora borra un viaje solo si no le quedan paradas, pesajes, salidas, inicios de ruta ni posiciones. Al migrar se crearon 2 viajes: salidas de días en que el vehículo no tenía servicios |
+| Código | Solo nombres del cliente de Prisma (`routeTemplateRun`; 1 archivo y su prueba) |
+
+**Cierre de D5.5a, sobre la base recién restaurada con las 149 migraciones:** `migrate diff` vacío. 84 suites y 1039 pruebas en verde; las de dominio no se tocaron. API: 484 respuestas con 0 diferencias contra la foto de hoy y los mismos estados que no son 200. Datos de control: 137 filas iguales. G7 de 37 a 39: `vehicle_departures_trip_check` y `route_template_runs_trip_check`. `casos/16-d5-salidas.mjs`: 10 de 10 (el conductor marca la salida por la API y queda en el viaje de hoy; una salida en un día sin viaje lo crea; moverla de día; una posición mantiene vivo el viaje; borrar la única salida borra el viaje; un inicio de ruta va al mismo viaje). Casos 11 y 12 ajustados: un viaje puede tener solo la salida del vehículo. Casos 05 a 15 en verde.
 
 **Hallazgo H13 (de antes, no se corrige aquí):** cuando falta el archivo de una foto, `GET weighing/trips/:id/evidence/:serviceId/photos/:photoId` responde 400 con el mensaje `ENOENT` y la ruta completa del servidor. Debería responder 404 sin la ruta.
 

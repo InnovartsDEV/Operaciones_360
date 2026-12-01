@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   Prisma,
-  RouteDeparture as PrismaRouteDeparture,
+  RouteTemplateRun as PrismaRouteDeparture,
 } from '@prisma/client';
 import { DEPARTURE_CHECKLIST_KEYS } from '@repo/shared';
 import { PrismaService } from '../../../../prisma/prisma.service';
@@ -75,7 +75,7 @@ export class PrismaRouteDepartureRepository implements RouteDepartureRepositoryP
     serviceDate: Date,
   ): Promise<RouteDeparture[]> {
     if (fixedRouteIds.length === 0) return [];
-    const rows = await this.prisma.routeDeparture.findMany({
+    const rows = await this.prisma.routeTemplateRun.findMany({
       where: { fixedRouteId: { in: fixedRouteIds }, serviceDate },
     });
     return rows.map(toRouteDeparture);
@@ -84,7 +84,7 @@ export class PrismaRouteDepartureRepository implements RouteDepartureRepositoryP
   async startRoute(input: StartRouteDepartureInput): Promise<RouteDeparture> {
     try {
       const row = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.routeDeparture.create({
+        const created = await tx.routeTemplateRun.create({
           data: {
             organizationId: input.organizationId,
             fixedRouteId: input.fixedRouteId,

@@ -25,11 +25,11 @@ check('Las 4 tablas viejas ya no existen', oldGone === '0', oldGone);
 const [[noTrip, wrongTrip, emptyTrips]] = sql(`select
   (select count(*) from trip_stops where trip_id is null),
   (select count(*) from trip_stops s join trips t on t.id = s.trip_id where t.vehicle_id <> s.vehicle_id or s.service_date not between t.start_date and coalesce(t.end_date, t.start_date)),
-  (select count(*) from trips t where not exists (select 1 from trip_stops s where s.trip_id = t.id))`);
+  (select count(*) from trips t where not exists (select 1 from trip_stops s where s.trip_id = t.id) and not exists (select 1 from weighings w where w.trip_id = t.id) and not exists (select 1 from vehicle_departures d where d.trip_id = t.id) and not exists (select 1 from route_template_runs r where r.trip_id = t.id) and not exists (select 1 from trip_positions p where p.trip_id = t.id))`);
 check('Cada parada está en el viaje de su vehículo y su día', noTrip === '0' && wrongTrip === '0', `${noTrip} sin viaje, ${wrongTrip} en otro viaje`);
-check('No hay viajes sin paradas', emptyTrips === '0', emptyTrips);
+check('No hay viajes vacíos (sin paradas, pesajes, salidas, inicios de ruta ni posiciones)', emptyTrips === '0', emptyTrips);
 
-const [[trips, pairs]] = sql(`select (select count(*) from trips), (select count(distinct (vehicle_id, service_date)) from trip_stops)`);
+const [[trips, pairs]] = sql(`select (select count(*) from trips), (select count(*) from (select vehicle_id, service_date from trip_stops union select vehicle_id, service_date from weighings union select vehicle_id, service_date from vehicle_departures union select vehicle_id, service_date from route_template_runs) x)`);
 check('Hay un viaje por vehículo y día', trips === pairs, `${trips} viajes, ${pairs} vehículo-día`);
 
 const [[badKind, badSource]] = sql(`select

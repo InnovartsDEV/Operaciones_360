@@ -194,7 +194,7 @@ model Organization {
   vehicleTechnicalSheets            VehicleTechnicalSheet[]
   fixedRoutes                       RouteTemplate[]
   vehicleDepartures                 VehicleDeparture[]
-  routeDepartures                   RouteDeparture[]
+  routeDepartures                   RouteTemplateRun[]
   fixedRouteStopWasteTypes          RouteTemplateStopLine[]
   routeExclusions                   RouteException[]
   scheduledServiceCounters          ScheduledServiceCounter[]
@@ -217,6 +217,7 @@ model Organization {
   forms                             Form[]
   formSubmissions                   FormSubmission[]
   trips                             Trip[]
+  tripPositions                     TripPosition[]
 
   @@map("organization")
 }
@@ -1686,7 +1687,7 @@ model Vehicle {
 
   fixedRoutes           RouteTemplate[]
   vehicleAssigneds      VehicleAssignment[]
-  routeDepartures       RouteDeparture[]
+  routeDepartures       RouteTemplateRun[]
   vehicleDepartures     VehicleDeparture[]
   disposalTrips         Weighing[]
   deliveryProposalTrips ScheduleProposalItem[]
@@ -1776,7 +1777,7 @@ model RouteTemplate {
 
   stops      RouteTemplateStop[]
   crew       RouteTemplateCrewMember[]
-  departures RouteDeparture[]
+  departures RouteTemplateRun[]
 
   replacingProposals ScheduleProposal[] @relation("ProposalReplacesRoute")
   createdByProposal  ScheduleProposal?  @relation("ProposalCreatedRoute")
@@ -1821,45 +1822,51 @@ model VehicleDeparture {
   vehicle        Vehicle                @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   driverId       String                 @map("driver_id") @db.Uuid
   driver         Driver                 @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  tripId         String?                @map("trip_id") @db.Uuid
+  trip           Trip?                  @relation(fields: [tripId], references: [id], onDelete: Restrict)
   serviceDate    DateTime               @map("service_date") @db.Date
-  departedAt     DateTime               @map("departed_at")
+  departedAt     DateTime               @map("departed_at") @db.Timestamptz(3)
   lat            Float?                 @map("lat")
   lng            Float?                 @map("lng")
   checklist      Json                   @map("checklist")
   source         VehicleDepartureSource @map("source")
-  createdAt      DateTime               @default(now()) @map("created_at")
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@unique([vehicleId, serviceDate])
   @@index([organizationId])
   @@index([driverId])
+  @@index([tripId])
   @@map("vehicle_departures")
 }
 
-model RouteDeparture {
+model RouteTemplateRun {
   id             String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String        @map("organization_id") @db.Uuid
-  fixedRouteId   String        @map("fixed_route_id") @db.Uuid
+  fixedRouteId   String        @map("route_template_id") @db.Uuid
   fixedRoute     RouteTemplate @relation(fields: [fixedRouteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   vehicleId      String        @map("vehicle_id") @db.Uuid
   vehicle        Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   driverId       String        @map("driver_id") @db.Uuid
   driver         Driver        @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  tripId         String?       @map("trip_id") @db.Uuid
+  trip           Trip?         @relation(fields: [tripId], references: [id], onDelete: Restrict)
   serviceDate    DateTime      @map("service_date") @db.Date
-  departedAt     DateTime      @map("departed_at")
+  departedAt     DateTime      @map("departed_at") @db.Timestamptz(3)
   lat            Float?        @map("lat")
   lng            Float?        @map("lng")
   crew           Json          @map("crew")
   checklist      Json          @map("checklist")
-  createdAt      DateTime      @default(now()) @map("created_at")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@unique([fixedRouteId, serviceDate])
   @@index([organizationId])
   @@index([driverId])
-  @@map("route_departures")
+  @@index([tripId])
+  @@map("route_template_runs")
 }
 
 model RouteTemplateStop {
@@ -2367,7 +2374,7 @@ model Driver {
   crewMembers           CrewMember[]
   fixedRoutes           RouteTemplate[]
   scheduledServices     TripStop[]
-  routeDepartures       RouteDeparture[]
+  routeDepartures       RouteTemplateRun[]
   vehicleDepartures     VehicleDeparture[]
   disposalTrips         Weighing[]             @relation("DisposalTripDriver")
   unloadedTrips         Weighing[]             @relation("DisposalTripUnloadDriver")
@@ -2703,8 +2710,11 @@ model Trip {
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  stops     TripStop[]
-  weighings Weighing[]
+  stops      TripStop[]
+  weighings  Weighing[]
+  departures VehicleDeparture[]
+  routeRuns  RouteTemplateRun[]
+  positions  TripPosition[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -2712,4 +2722,33 @@ model Trip {
   @@index([organizationId, startDate])
   @@index([vehicleId])
   @@map("trips")
+}
+
+/// Origen de una posicion del viaje (modelo estandar, nucleo).
+enum TripPositionSource {
+  DEVICE
+  DRIVER_APP
+  MANUAL
+}
+
+/// Posiciones del viaje (GPS o app del conductor). Vacia hasta que exista una fuente.
+model TripPosition {
+  id             String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  tripId         String             @map("trip_id") @db.Uuid
+  trip           Trip               @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  recordedAt     DateTime           @map("recorded_at") @db.Timestamptz(3)
+  lat            Float
+  lng            Float
+  accuracyM      Float?             @map("accuracy_m")
+  speedKmh       Float?             @map("speed_kmh")
+  heading        Float?
+  source         TripPositionSource
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([tripId, recordedAt])
+  @@map("trip_positions")
 }

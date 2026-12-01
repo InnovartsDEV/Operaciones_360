@@ -113,8 +113,8 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 | `scheduled_service_results` | `trip_stop_results` | Núcleo | Renombrar | Se conserva como tabla: es renombrar, no juntar |
 | `scheduled_service_result_photos` | `stop_evidences` | Núcleo | Renombrar | Fotos; queda espacio para firma y documentos |
 | `scheduled_service_crew_members` | `trip_crew_members` | Núcleo | Renombrar | |
-| `vehicle_departures`, `route_departures` | `vehicle_departures` | Núcleo | Juntar | 13 + 1 filas |
-| — | `trip_positions` | Núcleo | Nueva, vacía | Para GPS cuando exista |
+| `vehicle_departures`, `route_departures` | `vehicle_departures` + `route_template_runs` | Núcleo | Colgar del viaje (sin juntar) | 13 + 1 filas. D5.5a: no se juntan (un vehículo puede iniciar varias rutas fijas el mismo día, decisión del dueño); las dos llevan `trip_id` |
+| — | `trip_positions` | Núcleo | Nueva, vacía | Creada en D5.5a. Para GPS o la app del conductor cuando exista |
 | `client_delivery_windows` | `receiving_windows` | Núcleo | Renombrar | |
 | `client_delivery_window_wastes` | `receiving_window_lines` | Núcleo | Renombrar | |
 | `waste_request_delivery_proposals` | `schedule_proposals` | Núcleo | Renombrar | |

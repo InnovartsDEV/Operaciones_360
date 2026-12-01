@@ -26,7 +26,7 @@ const input = {
 
 function build() {
   const tx = {
-    routeDeparture: {
+    routeTemplateRun: {
       create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
         Promise.resolve({ id: 'dep-1', createdAt: new Date(), ...data }),
       ),
@@ -37,7 +37,7 @@ function build() {
     $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
       fn(tx),
     ),
-    routeDeparture: { findMany: jest.fn().mockResolvedValue([]) },
+    routeTemplateRun: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const repository = new PrismaRouteDepartureRepository(prisma as never);
   return { repository, prisma, tx };
@@ -56,7 +56,7 @@ describe('PrismaRouteDepartureRepository.startRoute', () => {
       crew: input.crew,
       checklist: input.checklist,
     });
-    expect(tx.routeDeparture.create).toHaveBeenCalledWith({
+    expect(tx.routeTemplateRun.create).toHaveBeenCalledWith({
       data: expectedData,
     });
     expect(tx.tripStop.updateMany).toHaveBeenCalledWith({
@@ -86,7 +86,7 @@ describe('PrismaRouteDepartureRepository.startRoute', () => {
 
   it('maps the unique constraint violation to RouteDepartureAlreadyExistsError', async () => {
     const { repository, tx } = build();
-    tx.routeDeparture.create.mockRejectedValueOnce(
+    tx.routeTemplateRun.create.mockRejectedValueOnce(
       Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
     );
     await expect(repository.startRoute(input)).rejects.toBeInstanceOf(
@@ -106,6 +106,6 @@ describe('PrismaRouteDepartureRepository.findForRoutesOnDate', () => {
   it('does not query without route ids', async () => {
     const { repository, prisma } = build();
     await expect(repository.findForRoutesOnDate([], DATE)).resolves.toEqual([]);
-    expect(prisma.routeDeparture.findMany).not.toHaveBeenCalled();
+    expect(prisma.routeTemplateRun.findMany).not.toHaveBeenCalled();
   });
 });

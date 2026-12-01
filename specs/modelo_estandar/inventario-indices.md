@@ -86,6 +86,10 @@ Dependen de `f_unaccent` y de las extensiones `pg_trgm` y `unaccent`. Si en alg�
 
 **D5.3.** ✅ Nuevo CHECK `weighings_trip_check` (todo pesaje tiene viaje; CHECK y no `NOT NULL` por la misma razón que en paradas). `disposal_trips_open_vehicle_key` pasa a `weighings_open_vehicle_key` (un solo pesaje abierto por vehículo). G7 queda en 37 filas (`out/indices-d5.txt`).
 
+**D5.4a a D5.4c.** Solo nombres de índices y llaves; G7 sigue en 37.
+
+**D5.5a.** ✅ Nuevos CHECK `vehicle_departures_trip_check` y `route_template_runs_trip_check` (toda salida e inicio de ruta tiene viaje). `route_departures_fixed_route_id_service_date_key` pasa a `route_template_runs_route_template_id_service_date_key`. G7 queda en 39 filas (`out/indices-d5.txt`).
+
 ## 5. Hallazgos
 
 **H10 · CHECK perdido en documentos de solicitud.** La migración `20260806120000_cu01_waste_request_fixes` creó `waste_request_documents_parent_check` (exactamente un padre: solicitud o borrador). La migración `20260922190243_convert_ids_to_uuidv7_and_restrict_cascades` borró y volvió a crear las columnas `waste_request_id` y `draft_id`, y con ellas se fue el CHECK, sin aviso. Hoy los 169 documentos lo cumplen, así que no hay datos dañados. Se vuelve a crear en D4 sobre `order_documents`; no se arregla antes, para no cambiar la base fuera de un dominio.

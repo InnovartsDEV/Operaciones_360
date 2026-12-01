@@ -28,8 +28,8 @@ const [[weighings, noTrip, wrongTrip]] = sql(`select
   (select count(*) from weighings w join trips t on t.id = w.trip_id where t.vehicle_id <> w.vehicle_id or w.service_date not between t.start_date and coalesce(t.end_date, t.start_date))`);
 check('Cada pesaje está en el viaje de su vehículo y su día', noTrip === '0' && wrongTrip === '0' && weighings !== '0', `${weighings} pesajes, ${noTrip} sin viaje, ${wrongTrip} en otro viaje`);
 
-const [[emptyTrips]] = sql(`select count(*) from trips t where not exists (select 1 from trip_stops s where s.trip_id = t.id) and not exists (select 1 from weighings w where w.trip_id = t.id)`);
-check('No hay viajes sin paradas ni pesajes', emptyTrips === '0', emptyTrips);
+const [[emptyTrips]] = sql(`select (select count(*) from trips t where not exists (select 1 from trip_stops s where s.trip_id = t.id) and not exists (select 1 from weighings w where w.trip_id = t.id) and not exists (select 1 from vehicle_departures d where d.trip_id = t.id) and not exists (select 1 from route_template_runs r where r.trip_id = t.id) and not exists (select 1 from trip_positions p where p.trip_id = t.id))`);
+check('No hay viajes vacíos (sin paradas, pesajes, salidas, inicios de ruta ni posiciones)', emptyTrips === '0', emptyTrips);
 
 const [[sharedTrips]] = sql(`select count(distinct w.trip_id) from weighings w join trip_stops s on s.trip_id = w.trip_id`);
 check('Los pesajes comparten viaje con las paradas de ese día', sharedTrips !== '0', `${sharedTrips} viajes con paradas y pesajes`);

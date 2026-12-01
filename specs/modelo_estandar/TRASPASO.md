@@ -75,7 +75,9 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 9. D5.4 va en 4 fases por decisión del dueño (ver `plan.md`); cada fase con su commit y revisión antes de seguir. D5.4a terminada el 2026-11-30: lo programado (`scheduled_service_waste_types`) → `trip_stop_lines`, mismos ids.
 10. D5.4a en commit `eed8518`. D5.4b terminada el 2026-11-30: lo recolectado (`scheduled_service_discharges`) → `stop_collections`, mismos ids, amarrado por la base a su línea con `trip_stop_line_id`. **Decisión del dueño: amarre opcional**, lo no programado queda sin línea hasta D5.4d/D6.
 11. D5.4b en commit `6fc8b70`. D5.4c terminada el 2026-12-01: lo pesado (`disposal_trip_entries`) → `weighing_entries`, mismos ids, amarrado por la base a su línea igual que lo recolectado; `client_id` con llave a `clients`.
-12. Siguiente: D5.4d, sacar generador, tratamiento, celda, manifiesto y origen de las entradas de báscula a `trip_stop_line_wastes` (cambia código de báscula, reportes del portal y avance de solicitudes; puede ir con D6). Esperar el visto bueno del dueño. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
+12. D5.4c en commit `ce77187`. **Orden acordado con el dueño (2026-12-01):** D5.4d va después de traer la liquidación (F6.0), justo antes de D6. Mientras tanto, D5.5 en fases.
+13. D5.5a terminada el 2026-12-01: salidas (`vehicle_departures`) e inicios de ruta fija (`route_departures` → `route_template_runs`) colgados del viaje, **sin juntarlos** (decisión del dueño: un vehículo puede iniciar varias rutas el mismo día); `trip_positions` vacía.
+14. Siguiente: D5.5b, direcciones de recolección a `locations` mantenidas por la base, sin cambiar código. Esperar el visto bueno del dueño. La foto "antes" de la API se saca el mismo día, con el código del último commit, antes de tocar nada.
 
 ## Pendiente de responder por el dueño
 
