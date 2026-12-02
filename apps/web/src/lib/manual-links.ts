@@ -28,6 +28,8 @@ const MANUAL_SECTIONS: ReadonlyArray<readonly [prefix: string, anchor: string]> 
     ['/parameters', 'r-config'],
     ['/users', 'r-plataforma'],
     ['/system-settings', 'r-plataforma'],
+    ['/companies', 'r-plataforma'],
+    ['/my-company', 'r-admin'],
     ['/portal', 'portal'],
     ['/conductor', 'conductor'],
 ];

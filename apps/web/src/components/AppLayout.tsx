@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { pageFade } from '../lib/motion';
 import { NAV_GROUPS, PINNED_NAV_LINKS, type NavLink } from '../lib/nav-links';
 import { usePermissions } from '../lib/permissions';
+import { isOrgAdmin as hasOrgAdminRole } from '../lib/roles';
 import { apiClient } from '../lib/api-client';
 import { STALE } from '../lib/query-config';
 import { deliveryProposalsPendingCountQueryKey } from '../lib/delivery-proposal-review';
@@ -65,8 +66,7 @@ export function AppLayout({
     });
     const pendingProposalsCount = canSeeProposals ? (pendingProposals?.count ?? 0) : 0;
 
-    const roles = (role ?? '').split(',').map((r) => r.trim());
-    const isOrgAdmin = isSuperAdmin || roles.includes('admin');
+    const isOrgAdmin = isSuperAdmin || hasOrgAdminRole(role);
 
     const canSeeLink = useCallback(
         (link: NavLink) => {
