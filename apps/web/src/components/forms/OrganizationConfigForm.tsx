@@ -86,7 +86,7 @@ export function OrganizationConfigForm({
             if (fleetChanged) await apiClient.patch<FleetSettings>(`${base}/fleet-settings`, fleet);
         },
         onSuccess: () => {
-            toast.success('Configuración de la empresa actualizada.');
+            toast.success('Configuración de la organización actualizada.');
             onDone();
         },
         onSettled: () =>
@@ -109,7 +109,7 @@ export function OrganizationConfigForm({
             <DialogHeader>
                 <DialogTitle>Configurar {organization.name}</DialogTitle>
                 <DialogDescription>
-                    Define qué módulos usa la empresa y qué datos exige al registrar un vehículo.
+                    Define qué módulos usa la organización y qué datos exige al registrar un vehículo.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-6">

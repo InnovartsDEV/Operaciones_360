@@ -16,7 +16,6 @@ import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as AuditLogRouteImport } from './routes/audit-log'
 import { Route as AxleConfigurationsRouteImport } from './routes/axle-configurations'
 import { Route as ClientsRouteImport } from './routes/clients'
-import { Route as CompaniesRouteImport } from './routes/companies'
 import { Route as ConductorRouteImport } from './routes/conductor'
 import { Route as DeliveryProposalsRouteImport } from './routes/delivery-proposals'
 import { Route as DisposalSitesRouteImport } from './routes/disposal-sites'
@@ -26,7 +25,6 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FormsRouteImport } from './routes/forms'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
-import { Route as MyCompanyRouteImport } from './routes/my-company'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
@@ -117,11 +115,6 @@ const ClientsRoute = ClientsRouteImport.update({
   path: '/clients',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CompaniesRoute = CompaniesRouteImport.update({
-  id: '/companies',
-  path: '/companies',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ConductorRoute = ConductorRouteImport.update({
   id: '/conductor',
   path: '/conductor',
@@ -165,11 +158,6 @@ const LoginRoute = LoginRouteImport.update({
 const MembersRoute = MembersRouteImport.update({
   id: '/members',
   path: '/members',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MyCompanyRoute = MyCompanyRouteImport.update({
-  id: '/my-company',
-  path: '/my-company',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -454,7 +442,6 @@ export interface FileRoutesByFullPath {
   '/audit-log': typeof AuditLogRoute
   '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
-  '/companies': typeof CompaniesRoute
   '/conductor': typeof ConductorRouteWithChildren
   '/delivery-proposals': typeof DeliveryProposalsRoute
   '/disposal-sites': typeof DisposalSitesRoute
@@ -464,7 +451,6 @@ export interface FileRoutesByFullPath {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
-  '/my-company': typeof MyCompanyRoute
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
@@ -528,7 +514,6 @@ export interface FileRoutesByTo {
   '/audit-log': typeof AuditLogRoute
   '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
-  '/companies': typeof CompaniesRoute
   '/delivery-proposals': typeof DeliveryProposalsRoute
   '/disposal-sites': typeof DisposalSitesRoute
   '/drivers': typeof DriversRoute
@@ -537,7 +522,6 @@ export interface FileRoutesByTo {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
-  '/my-company': typeof MyCompanyRoute
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
@@ -601,7 +585,6 @@ export interface FileRoutesById {
   '/audit-log': typeof AuditLogRoute
   '/axle-configurations': typeof AxleConfigurationsRoute
   '/clients': typeof ClientsRoute
-  '/companies': typeof CompaniesRoute
   '/conductor': typeof ConductorRouteWithChildren
   '/delivery-proposals': typeof DeliveryProposalsRoute
   '/disposal-sites': typeof DisposalSitesRoute
@@ -611,7 +594,6 @@ export interface FileRoutesById {
   '/forms': typeof FormsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
-  '/my-company': typeof MyCompanyRoute
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
   '/organizations': typeof OrganizationsRoute
@@ -677,7 +659,6 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/axle-configurations'
     | '/clients'
-    | '/companies'
     | '/conductor'
     | '/delivery-proposals'
     | '/disposal-sites'
@@ -687,7 +668,6 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
-    | '/my-company'
     | '/notifications'
     | '/offline'
     | '/organizations'
@@ -751,7 +731,6 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/axle-configurations'
     | '/clients'
-    | '/companies'
     | '/delivery-proposals'
     | '/disposal-sites'
     | '/drivers'
@@ -760,7 +739,6 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
-    | '/my-company'
     | '/notifications'
     | '/offline'
     | '/organizations'
@@ -823,7 +801,6 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/axle-configurations'
     | '/clients'
-    | '/companies'
     | '/conductor'
     | '/delivery-proposals'
     | '/disposal-sites'
@@ -833,7 +810,6 @@ export interface FileRouteTypes {
     | '/forms'
     | '/login'
     | '/members'
-    | '/my-company'
     | '/notifications'
     | '/offline'
     | '/organizations'
@@ -898,7 +874,6 @@ export interface RootRouteChildren {
   AuditLogRoute: typeof AuditLogRoute
   AxleConfigurationsRoute: typeof AxleConfigurationsRoute
   ClientsRoute: typeof ClientsRoute
-  CompaniesRoute: typeof CompaniesRoute
   ConductorRoute: typeof ConductorRouteWithChildren
   DeliveryProposalsRoute: typeof DeliveryProposalsRoute
   DisposalSitesRoute: typeof DisposalSitesRoute
@@ -908,7 +883,6 @@ export interface RootRouteChildren {
   FormsRoute: typeof FormsRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
-  MyCompanyRoute: typeof MyCompanyRoute
   NotificationsRoute: typeof NotificationsRoute
   OfflineRoute: typeof OfflineRoute
   OrganizationsRoute: typeof OrganizationsRoute
@@ -996,13 +970,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/companies': {
-      id: '/companies'
-      path: '/companies'
-      fullPath: '/companies'
-      preLoaderRoute: typeof CompaniesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/conductor': {
       id: '/conductor'
       path: '/conductor'
@@ -1064,13 +1031,6 @@ declare module '@tanstack/react-router' {
       path: '/members'
       fullPath: '/members'
       preLoaderRoute: typeof MembersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/my-company': {
-      id: '/my-company'
-      path: '/my-company'
-      fullPath: '/my-company'
-      preLoaderRoute: typeof MyCompanyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -1521,7 +1481,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuditLogRoute: AuditLogRoute,
   AxleConfigurationsRoute: AxleConfigurationsRoute,
   ClientsRoute: ClientsRoute,
-  CompaniesRoute: CompaniesRoute,
   ConductorRoute: ConductorRouteWithChildren,
   DeliveryProposalsRoute: DeliveryProposalsRoute,
   DisposalSitesRoute: DisposalSitesRoute,
@@ -1531,7 +1490,6 @@ const rootRouteChildren: RootRouteChildren = {
   FormsRoute: FormsRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
-  MyCompanyRoute: MyCompanyRoute,
   NotificationsRoute: NotificationsRoute,
   OfflineRoute: OfflineRoute,
   OrganizationsRoute: OrganizationsRoute,

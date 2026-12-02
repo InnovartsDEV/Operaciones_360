@@ -6,7 +6,6 @@ import {
   Map,
   Warehouse,
   Scale,
-  Building,
   Building2,
   Tag,
   Beaker,
@@ -142,12 +141,6 @@ export const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       {
-        to: "/my-company",
-        label: "Mi empresa",
-        icon: Building,
-        adminOnly: true,
-      },
-      {
         to: "/members",
         label: "Miembros",
         icon: UserCircle,
@@ -191,12 +184,6 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Server,
     defaultOpen: false,
     items: [
-      {
-        to: "/companies",
-        label: "Empresas",
-        icon: Building,
-        superadminOnly: true,
-      },
       { to: "/users", label: "Usuarios", icon: UserCog, superadminOnly: true },
       {
         to: "/system-settings",
