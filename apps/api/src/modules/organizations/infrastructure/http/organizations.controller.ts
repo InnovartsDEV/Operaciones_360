@@ -14,7 +14,7 @@ export class OrganizationsController {
     return this.organizationsService.findAll();
   }
 
-  @Audited('OrganizationSupportAccess')
+  @Audited('OrganizationSupportAccess', { organizationParam: 'id' })
   @Post(':id/access')
   grantAccess(@Session() session: UserSession, @Param('id') id: string) {
     return this.organizationsService.grantSupportAccess(id, session.user.id);

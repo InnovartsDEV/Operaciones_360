@@ -41,5 +41,19 @@ const after = await call(bioger, 'GET', `admin/organizations/${id}/modules`);
 check('Apagar Transporte responde 400', off.status === 400, `${off.status} ${JSON.stringify(off.body).slice(0, 200)}`);
 check('Los módulos quedan como estaban', JSON.stringify(after.data?.modules) === '["TMS_CORE","WEIGHING"]', JSON.stringify(after.data));
 
+const access = await call(bioger, 'POST', `admin/organizations/${id}/access`);
+await new Promise((resolve) => setTimeout(resolve, 500));
+const [[accessOrg = '', actor = ''] = []] = sql(`select a.organization_id, u.email from audit_logs a join users u on u.id::text = a.actor_user_id::text
+  where a.entity_type = 'OrganizationSupportAccess' order by a.created_at desc limit 1`);
+check('El acceso de soporte queda en la empresa visitada, con quién entró', access.ok && accessOrg === id && actor === ADMIN.email, `${access.status} ${accessOrg} ${actor}`);
+
+const SUPPORT_AUDIT = 'audit-logs?entityType=OrganizationSupportAccess&limit=100';
+const other = await call(bioger, 'GET', SUPPORT_AUDIT);
+check('El acceso no aparece en la auditoría de BIOGER', other.ok && !JSON.stringify(other.data).includes(id), String(other.status));
+await call(bioger, 'POST', 'auth/organization/set-active', { organizationId: id });
+const visited = await call(bioger, 'GET', SUPPORT_AUDIT);
+check('La empresa visitada lo ve en su auditoría', visited.ok && JSON.stringify(visited.data).includes(id), String(visited.status));
+await call(bioger, 'POST', 'auth/organization/set-active', { organizationId: ORG });
+
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);
 process.exit(results.every(Boolean) ? 0 : 1);
