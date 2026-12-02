@@ -14,7 +14,7 @@ export class AdminOrganizationModulesController {
     return this.service.find(id);
   }
 
-  @Audited('OrganizationModules')
+  @Audited('OrganizationModules', { organizationParam: 'id' })
   @Put()
   replace(@Param('id') id: string, @Body() dto: UpdateOrganizationModulesDto) {
     return this.service.replace(id, dto.modules);

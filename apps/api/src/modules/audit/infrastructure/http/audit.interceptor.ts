@@ -7,6 +7,7 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { DEFAULT_FLEET_SETTINGS, ORGANIZATION_MODULES } from '@repo/shared';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
 import { Observable, from, switchMap, tap } from 'rxjs';
 import { AuditContext } from '../../../../common/middleware/request-context.types';
@@ -15,7 +16,11 @@ import {
   AUDIT_LOG_PORT,
   type AuditLogPort,
 } from '../../domain/ports/audit-log.port';
-import { AUDITED_ENTITY_TYPE, AUDITED_MODEL } from './audited.decorator';
+import {
+  AUDITED_ENTITY_TYPE,
+  AUDITED_MODEL,
+  AUDITED_ORGANIZATION_PARAM,
+} from './audited.decorator';
 import {
   diffEntities,
   flattenTariff,
@@ -67,6 +72,29 @@ const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
 
 const MODELS_WITH_WASTE_PROFILE = new Set(['client', 'itemType', 'order']);
 
+const ORGANIZATION_SNAPSHOTS: Record<
+  string,
+  (
+    prisma: PrismaService,
+    organizationId: string,
+  ) => Promise<Record<string, unknown>>
+> = {
+  organizationFleetSettings: async (prisma, organizationId) =>
+    (await prisma.organizationFleetSettings.findUnique({
+      where: { organizationId },
+    })) ?? { ...DEFAULT_FLEET_SETTINGS },
+  organizationModules: async (prisma, organizationId) => {
+    const rows = await prisma.organizationModule.findMany({
+      where: { organizationId, enabled: true },
+      select: { module: true },
+    });
+    const enabled = new Set<string>(rows.map((row) => row.module));
+    return {
+      modules: ORGANIZATION_MODULES.filter((module) => enabled.has(module)),
+    };
+  },
+};
+
 type PrismaDelegate = {
   findUnique?: (args: {
     where: { id: string };
@@ -97,6 +125,7 @@ export class AuditInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<AuditableRequest>();
     const action = `${entityType.toLowerCase()}.${ACTION_BY_METHOD[request.method] ?? 'mutated'}`;
     const model = this.resolveModel(context, entityType);
+    const organizationId = this.resolveOrganizationId(context, request);
 
     return from(this.loadSnapshot(request, model)).pipe(
       switchMap((before) =>
@@ -110,8 +139,7 @@ export class AuditInterceptor implements NestInterceptor {
                 action,
                 entityType,
                 entityId,
-                organizationId:
-                  request.session?.session.activeOrganizationId ?? null,
+                organizationId,
                 actorUserId: request.session?.user.id ?? null,
                 requestId: request.auditContext?.requestId ?? null,
                 ipAddress: request.auditContext?.ip ?? null,
@@ -125,6 +153,18 @@ export class AuditInterceptor implements NestInterceptor {
         ),
       ),
     );
+  }
+
+  private resolveOrganizationId(
+    context: ExecutionContext,
+    request: AuditableRequest,
+  ): string | null {
+    const param = this.reflector.get<string | undefined>(
+      AUDITED_ORGANIZATION_PARAM,
+      context.getHandler(),
+    );
+    if (param) return request.params[param] ?? null;
+    return request.session?.session.activeOrganizationId ?? null;
   }
 
   private resolveModel(
@@ -152,6 +192,16 @@ export class AuditInterceptor implements NestInterceptor {
 
     const id = request.params?.id;
     if (!id) return null;
+
+    const organizationSnapshot = ORGANIZATION_SNAPSHOTS[model];
+    if (organizationSnapshot) {
+      try {
+        return await organizationSnapshot(this.prisma, id);
+      } catch (error) {
+        this.logger.warn(`Audit snapshot failed for model "${model}"`, error);
+        return null;
+      }
+    }
 
     const delegate = (this.prisma as unknown as Record<string, PrismaDelegate>)[
       model

@@ -14,7 +14,7 @@ export class AdminOrganizationFleetSettingsController {
     return this.service.find(id);
   }
 
-  @Audited('OrganizationFleetSettings')
+  @Audited('OrganizationFleetSettings', { organizationParam: 'id' })
   @Patch()
   update(@Param('id') id: string, @Body() dto: UpdateFleetSettingsDto) {
     return this.service.update(id, dto);
