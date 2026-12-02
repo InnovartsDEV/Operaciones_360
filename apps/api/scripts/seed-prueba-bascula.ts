@@ -206,7 +206,7 @@ async function main() {
 
   const today = bogotaToday();
   const catalog = await findCatalog(organizationId);
-  const axle = await prisma.configuracionEjes.findFirst({
+  const axle = await prisma.axleConfiguration.findFirst({
     where: {
       organizationId,
       active: true,

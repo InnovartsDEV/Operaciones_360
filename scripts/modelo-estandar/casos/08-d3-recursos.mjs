@@ -1,6 +1,6 @@
 // Comprobación de D3 · recursos, contra la API real (puerto 3001).
 // Escribe por la API y revisa en la base que cada dato quede en su tabla nueva.
-import { login, call, sql, ORG, ADMIN, API } from './lib.mjs';
+import { login, call, sql, ORG, ADMIN, API, CONFIGURACION_EJES } from './lib.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -64,7 +64,7 @@ if (carrier.ok) {
 }
 
 // --- F3.2 y F3.5 · vehículo con documentos en resource_documents ------------------
-const [[axleId]] = sql(`select id from configuracion_ejes where organization_id = '${ORG}' and deleted_at is null and active order by designacion limit 1`);
+const [[axleId]] = sql(`select id from ${CONFIGURACION_EJES} x where organization_id = '${ORG}' and deleted_at is null and active order by designacion limit 1`);
 const vehicle = await call(bioger, 'POST', 'vehicles', {
   plate,
   name: `Vehículo prueba D3 ${stamp}`,

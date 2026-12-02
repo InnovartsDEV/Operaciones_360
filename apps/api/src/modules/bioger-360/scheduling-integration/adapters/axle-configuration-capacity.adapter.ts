@@ -12,7 +12,7 @@ export class AxleConfigurationCapacityAdapter implements VehicleCapacityPort {
 
   async getMaxCapacity(vehicle: Vehicle): Promise<VehicleCapacity | null> {
     if (!vehicle.axleConfigurationId) return null;
-    const axle = await this.prisma.configuracionEjes.findFirst({
+    const axle = await this.prisma.axleConfiguration.findFirst({
       where: { id: vehicle.axleConfigurationId, deletedAt: null },
       select: { pesoMaximoKg: true },
     });

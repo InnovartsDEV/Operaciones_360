@@ -16,9 +16,9 @@ import {
 
 const INCLUDE = {
   vehicleType: { select: { id: true, code: true, name: true } },
-} satisfies Prisma.ConfiguracionEjesInclude;
+} satisfies Prisma.AxleConfigurationInclude;
 
-type AxleRow = Prisma.ConfiguracionEjesGetPayload<{
+type AxleRow = Prisma.AxleConfigurationGetPayload<{
   include: typeof INCLUDE;
 }>;
 
@@ -62,7 +62,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     dto: CreateAxleConfiguration,
   ): Promise<AxleConfiguration> {
     try {
-      const row = await this.prisma.configuracionEjes.create({
+      const row = await this.prisma.axleConfiguration.create({
         data: {
           organizationId,
           vehicleTypeId: dto.vehicleTypeId,
@@ -87,7 +87,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     if (filters.search) {
       return this.searchPage(organizationId, filters);
     }
-    const where: Prisma.ConfiguracionEjesWhereInput = {
+    const where: Prisma.AxleConfigurationWhereInput = {
       organizationId,
       deletedAt: null,
       ...(filters.vehicleTypeId
@@ -96,7 +96,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
       ...(filters.active === undefined ? {} : { active: filters.active }),
     };
     const [rows, total] = await Promise.all([
-      this.prisma.configuracionEjes.findMany({
+      this.prisma.axleConfiguration.findMany({
         where,
         include: INCLUDE,
         orderBy:
@@ -106,7 +106,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
         take: filters.limit,
         skip: filters.offset,
       }),
-      this.prisma.configuracionEjes.count({ where }),
+      this.prisma.axleConfiguration.count({ where }),
     ]);
     return { items: rows.map(toEntity), total };
   }
@@ -119,7 +119,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     const conditions = [
       Prisma.sql`c.organization_id = ${organizationId}::uuid`,
       Prisma.sql`c.deleted_at IS NULL`,
-      Prisma.sql`(f_unaccent(c.designacion) ILIKE f_unaccent(${pattern}) OR f_unaccent(p.name) ILIKE f_unaccent(${pattern}))`,
+      Prisma.sql`(f_unaccent(c.designation) ILIKE f_unaccent(${pattern}) OR f_unaccent(p.name) ILIKE f_unaccent(${pattern}))`,
     ];
     if (filters.vehicleTypeId) {
       conditions.push(
@@ -132,19 +132,19 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     const where = Prisma.join(conditions, ' AND ');
     const order =
       filters.sort === 'designacion'
-        ? Prisma.sql`f_unaccent(c.designacion) ASC, c.id ASC`
+        ? Prisma.sql`f_unaccent(c.designation) ASC, c.id ASC`
         : Prisma.sql`c.created_at ASC, c.id ASC`;
     const [rows, counts] = await Promise.all([
       this.prisma.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT c.id FROM configuracion_ejes c JOIN parameters p ON p.id = c.vehicle_type_id WHERE ${where} ORDER BY ${order} LIMIT ${filters.limit} OFFSET ${filters.offset}`,
+        Prisma.sql`SELECT c.id FROM axle_configurations c JOIN parameters p ON p.id = c.vehicle_type_id WHERE ${where} ORDER BY ${order} LIMIT ${filters.limit} OFFSET ${filters.offset}`,
       ),
       this.prisma.$queryRaw<{ total: bigint }[]>(
-        Prisma.sql`SELECT COUNT(*) AS total FROM configuracion_ejes c JOIN parameters p ON p.id = c.vehicle_type_id WHERE ${where}`,
+        Prisma.sql`SELECT COUNT(*) AS total FROM axle_configurations c JOIN parameters p ON p.id = c.vehicle_type_id WHERE ${where}`,
       ),
     ]);
     const ids = rows.map((row) => row.id);
     const found = ids.length
-      ? await this.prisma.configuracionEjes.findMany({
+      ? await this.prisma.axleConfiguration.findMany({
           where: { id: { in: ids } },
           include: INCLUDE,
         })
@@ -161,7 +161,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     organizationId: string,
     id: string,
   ): Promise<AxleConfiguration | null> {
-    const row = await this.prisma.configuracionEjes.findFirst({
+    const row = await this.prisma.axleConfiguration.findFirst({
       where: { id, organizationId, deletedAt: null },
       include: INCLUDE,
     });
@@ -172,7 +172,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     organizationId: string,
     ids: string[],
   ): Promise<AxleConfiguration[]> {
-    const rows = await this.prisma.configuracionEjes.findMany({
+    const rows = await this.prisma.axleConfiguration.findMany({
       where: { organizationId, id: { in: ids }, deletedAt: null },
       include: INCLUDE,
       orderBy: [{ designacion: 'asc' }, { id: 'asc' }],
@@ -184,7 +184,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     organizationId: string,
     vehicleTypeId?: string,
   ): Promise<AxleConfiguration[]> {
-    const rows = await this.prisma.configuracionEjes.findMany({
+    const rows = await this.prisma.axleConfiguration.findMany({
       where: {
         organizationId,
         active: true,
@@ -201,7 +201,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     vehicleTypeId: string,
     designacion: string,
   ): Promise<AxleConfiguration | null> {
-    const row = await this.prisma.configuracionEjes.findFirst({
+    const row = await this.prisma.axleConfiguration.findFirst({
       where: { vehicleTypeId, designacion, deletedAt: null },
       include: INCLUDE,
     });
@@ -213,7 +213,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
     dto: UpdateAxleConfiguration,
   ): Promise<AxleConfiguration> {
     try {
-      const row = await this.prisma.configuracionEjes.update({
+      const row = await this.prisma.axleConfiguration.update({
         where: { id },
         data: {
           vehicleTypeId: dto.vehicleTypeId,
@@ -232,7 +232,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
   }
 
   async setActive(id: string, active: boolean): Promise<AxleConfiguration> {
-    const row = await this.prisma.configuracionEjes.update({
+    const row = await this.prisma.axleConfiguration.update({
       where: { id },
       data: { active },
       include: INCLUDE,
@@ -241,7 +241,7 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
   }
 
   async remove(id: string): Promise<AxleConfiguration> {
-    const row = await this.prisma.configuracionEjes.update({
+    const row = await this.prisma.axleConfiguration.update({
       where: { id },
       data: { deletedAt: new Date() },
       include: INCLUDE,

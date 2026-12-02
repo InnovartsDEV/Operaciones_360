@@ -79,7 +79,7 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 | — | `resource_documents` | Núcleo | Nueva | Documentos de vehículo, conductor o transportadora, con un CHECK que exige exactamente un dueño |
 | `vehicle_technical_sheets` | igual | Núcleo | Igual | |
 | `vehicle_assigned` | `vehicle_assignments` | Núcleo | Renombrar | |
-| `configuracion_ejes` | `axle_configurations` | Núcleo | Renombrar | |
+| `configuracion_ejes` | `axle_configurations` | Núcleo | Renombrar | ✅ 2026-12-02: no se había hecho en D3 |
 | `scales` | `scales` | Núcleo | Igual + columna | Más `location_id` |
 
 ## 5. Demanda (D4)

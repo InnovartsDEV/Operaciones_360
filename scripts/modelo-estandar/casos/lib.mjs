@@ -135,3 +135,8 @@ export const CLIENTE_TARIFA_VERSION = hasOldHistory
         (case when t.basis = 'VEHICLE_TYPE' then v.client_tariff_id end) as cliente_tarifa_vehiculo_id,
         v.list_value as valor_lista, v.negotiated_value as valor_negociado, v.agreed_value as valor_acordado
       from client_tariff_versions v join tariffs t on t.id = v.tariff_id)`;
+
+const hasOldAxles = sql(`select (to_regclass('configuracion_ejes') is not null)::text`)[0][0] === 'true';
+export const CONFIGURACION_EJES = hasOldAxles
+  ? 'configuracion_ejes'
+  : `(select a.*, a.designation as designacion from axle_configurations a)`;

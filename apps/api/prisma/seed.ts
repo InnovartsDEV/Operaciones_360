@@ -580,7 +580,7 @@ async function main() {
       console.log(`Tipo de vehículo ya existe: ${item.code}, se omite`);
     }
     for (const axle of item.axleConfigurations) {
-      const existingAxle = await prisma.configuracionEjes.findFirst({
+      const existingAxle = await prisma.axleConfiguration.findFirst({
         where: {
           vehicleTypeId: vehicleType.id,
           designacion: axle.designacion,
@@ -589,7 +589,7 @@ async function main() {
         select: { id: true },
       });
       if (existingAxle) continue;
-      await prisma.configuracionEjes.create({
+      await prisma.axleConfiguration.create({
         data: {
           organizationId: seededOrg.id,
           vehicleTypeId: vehicleType.id,

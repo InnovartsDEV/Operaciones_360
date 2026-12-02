@@ -185,7 +185,7 @@ async function main() {
       deletedAt: null,
     },
   });
-  const axle = await prisma.configuracionEjes.findFirstOrThrow({
+  const axle = await prisma.axleConfiguration.findFirstOrThrow({
     where: {
       organizationId,
       active: true,

@@ -238,7 +238,7 @@ async function findCatalog(organizationId: string) {
   }
   if (!pick?.disposalSiteId)
     throw new Error('No hay residuo con tratamiento y celda configurados.');
-  const axle = await prisma.configuracionEjes.findFirst({
+  const axle = await prisma.axleConfiguration.findFirst({
     where: {
       organizationId,
       active: true,

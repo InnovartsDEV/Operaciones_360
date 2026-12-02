@@ -161,56 +161,56 @@ model Organization {
   integrations     OrganizationIntegration[]
   sequenceCounters SequenceCounter[]
 
-  parameterTypes                    ParameterType[]
-  parameters                        Parameter[]
-  configuracionEjes                 ConfiguracionEjes[]
-  itemTypes                         ItemType[]
-  areas                             Area[]
-  zones                             Zone[]
-  disposalSites                     Location[]
-  scales                            Scale[]
-  clients                           Client[]
-  auditLogs                         AuditLog[]
-  emailLogs                         EmailLog[]
-  organizationRoles                 OrganizationRole[]
-  rolePermissionOverrides           RolePermissionOverride[]
-  wasteRequests                     Order[]
-  clientDeliveryWindows             ReceivingWindow[]
-  wasteRequestDeliveryProposals     ScheduleProposal[]
-  wasteRequestDrafts                OrderDraft[]
-  wasteRequestNotificationSettings  OrderNotificationSettings[]
-  clientPortalAccounts              ClientPortalAccount[]
-  clientPortalNotifications         ClientPortalNotification[]
-  clientTariffGenerations           ClientTariffGeneration[]
-  clientTariffVersions              ClientTariffVersion[]
-  tratamientos                      WasteTreatment[]
-  vehicles                          Vehicle[]
-  vehicleTechnicalSheets            VehicleTechnicalSheet[]
-  fixedRoutes                       RouteTemplate[]
-  vehicleDepartures                 VehicleDeparture[]
-  routeDepartures                   RouteTemplateRun[]
-  fixedRouteStopWasteTypes          RouteTemplateStopLine[]
-  routeExclusions                   RouteException[]
-  scheduledServices                 TripStop[]
-  scheduledServiceWasteTypes        TripStopLine[]
-  scheduledServiceResults           TripStopResult[]
-  scheduledServiceDischarges        StopCollection[]
-  disposalTrips                     Weighing[]
-  disposalTripEntries               WeighingEntry[]
-  generadors                        Party[]
-  drivers                           Driver[]
-  driverCrewMembers                 CrewMember[]
-  resourceDocuments                 ResourceDocument[]
-  fleetSettings                     OrganizationFleetSettings?
-  orderStatusChanges                OrderStatusChange[]
-  transportationCompanies           Carrier[]
-  vehicleAssigneds                  VehicleAssignment[]
-  forms                             Form[]
-  formSubmissions                   FormSubmission[]
-  trips                             Trip[]
-  tripPositions                     TripPosition[]
-  tariffs                           Tariff[]
-  clientTariffs                     ClientTariff[]
+  parameterTypes                   ParameterType[]
+  parameters                       Parameter[]
+  axleConfigurations               AxleConfiguration[]
+  itemTypes                        ItemType[]
+  areas                            Area[]
+  zones                            Zone[]
+  disposalSites                    Location[]
+  scales                           Scale[]
+  clients                          Client[]
+  auditLogs                        AuditLog[]
+  emailLogs                        EmailLog[]
+  organizationRoles                OrganizationRole[]
+  rolePermissionOverrides          RolePermissionOverride[]
+  wasteRequests                    Order[]
+  clientDeliveryWindows            ReceivingWindow[]
+  wasteRequestDeliveryProposals    ScheduleProposal[]
+  wasteRequestDrafts               OrderDraft[]
+  wasteRequestNotificationSettings OrderNotificationSettings[]
+  clientPortalAccounts             ClientPortalAccount[]
+  clientPortalNotifications        ClientPortalNotification[]
+  clientTariffGenerations          ClientTariffGeneration[]
+  clientTariffVersions             ClientTariffVersion[]
+  tratamientos                     WasteTreatment[]
+  vehicles                         Vehicle[]
+  vehicleTechnicalSheets           VehicleTechnicalSheet[]
+  fixedRoutes                      RouteTemplate[]
+  vehicleDepartures                VehicleDeparture[]
+  routeDepartures                  RouteTemplateRun[]
+  fixedRouteStopWasteTypes         RouteTemplateStopLine[]
+  routeExclusions                  RouteException[]
+  scheduledServices                TripStop[]
+  scheduledServiceWasteTypes       TripStopLine[]
+  scheduledServiceResults          TripStopResult[]
+  scheduledServiceDischarges       StopCollection[]
+  disposalTrips                    Weighing[]
+  disposalTripEntries              WeighingEntry[]
+  generadors                       Party[]
+  drivers                          Driver[]
+  driverCrewMembers                CrewMember[]
+  resourceDocuments                ResourceDocument[]
+  fleetSettings                    OrganizationFleetSettings?
+  orderStatusChanges               OrderStatusChange[]
+  transportationCompanies          Carrier[]
+  vehicleAssigneds                 VehicleAssignment[]
+  forms                            Form[]
+  formSubmissions                  FormSubmission[]
+  trips                            Trip[]
+  tripPositions                    TripPosition[]
+  tariffs                          Tariff[]
+  clientTariffs                    ClientTariff[]
 
   @@map("organization")
 }
@@ -410,7 +410,7 @@ model Parameter {
   itemTypeDefaultUnits                     ItemType[]                 @relation("ItemTypeDefaultUnit")
   vehicles                                 Vehicle[]                  @relation("VehicleTypeVehicles")
   wasteRequestsVehicleType                 Order[]                    @relation("WasteRequestVehicleType")
-  axleConfigurations                       ConfiguracionEjes[]        @relation("ConfiguracionEjesTipo")
+  axleConfigurations                       AxleConfiguration[]        @relation("AxleConfigurationVehicleType")
   ordersRequesterDocType                   Order[]                    @relation("OrderRequesterDocumentType")
   ordersPickupFrequency                    Order[]                    @relation("OrderPickupFrequency")
   orderLinesMeasurementUnit                OrderLine[]                @relation("OrderLineMeasurementUnit")
@@ -431,20 +431,20 @@ model Parameter {
   @@map("parameters")
 }
 
-model ConfiguracionEjes {
+model AxleConfiguration {
   id                    String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   vehicleTypeId         String    @map("vehicle_type_id") @db.Uuid
-  vehicleType           Parameter @relation("ConfiguracionEjesTipo", fields: [vehicleTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vehicleType           Parameter @relation("AxleConfigurationVehicleType", fields: [vehicleTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   organizationId        String    @map("organization_id") @db.Uuid
-  designacion           String
-  numeroEjes            Int?      @map("numero_ejes")
-  pesoMaximoKg          Decimal?  @map("peso_maximo_kg") @db.Decimal(12, 2)
-  toleranciaPositivaPct Decimal?  @map("tolerancia_positiva_pct") @db.Decimal(5, 2)
+  designacion           String    @map("designation")
+  numeroEjes            Int?      @map("axle_count")
+  pesoMaximoKg          Decimal?  @map("max_weight_kg") @db.Decimal(12, 2)
+  toleranciaPositivaPct Decimal?  @map("positive_tolerance_pct") @db.Decimal(5, 2)
   active                Boolean   @default(true)
 
-  deletedAt DateTime? @map("deleted_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   vehicles      Vehicle[]
   wasteRequests Order[]
@@ -454,7 +454,7 @@ model ConfiguracionEjes {
   @@unique([vehicleTypeId, designacion], where: { deletedAt: null })
   @@index([vehicleTypeId])
   @@index([organizationId])
-  @@map("configuracion_ejes")
+  @@map("axle_configurations")
 }
 
 model ItemType {
@@ -909,7 +909,7 @@ model Order {
   vehicleTypeId       String?            @map("vehicle_type_id") @db.Uuid
   vehicleType         Parameter?         @relation("WasteRequestVehicleType", fields: [vehicleTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   axleConfigurationId String?            @map("axle_configuration_id") @db.Uuid
-  axleConfiguration   ConfiguracionEjes? @relation(fields: [axleConfigurationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  axleConfiguration   AxleConfiguration? @relation(fields: [axleConfigurationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   manualTrips         Int?               @map("manual_trips")
   tripsCount          Int?               @map("trips_count")
 
@@ -1471,7 +1471,7 @@ model Vehicle {
   vehicleType          Parameter?         @relation("VehicleTypeVehicles", fields: [vehicleTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   codigoRunt           String?            @map("codigo_runt")
   axleConfigurationId  String?            @map("axle_configuration_id") @db.Uuid
-  axleConfiguration    ConfiguracionEjes? @relation(fields: [axleConfigurationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  axleConfiguration    AxleConfiguration? @relation(fields: [axleConfigurationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   isActive             Boolean            @default(true) @map("is_active")
   requiresExitWeighing Boolean            @default(true) @map("requires_exit_weighing")
   tareWeight           Decimal?           @map("tare_weight") @db.Decimal(12, 2)

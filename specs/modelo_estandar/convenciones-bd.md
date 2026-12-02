@@ -23,7 +23,7 @@ Es la regla más importante: con varias empresas, ninguna fila puede quedar sin 
 
 | Elemento | Regla | Ejemplo | Hoy |
 |---|---|---|---|
-| Modelo de Prisma | Inglés, singular, PascalCase | `ItemType`, `Driver` | 15 en español (`TipoResiduo`, `TarifaResiduo`…), 2 en plural (`Drivers`, `ConfiguracionEjes`) |
+| Modelo de Prisma | Inglés, singular, PascalCase | `ItemType`, `Driver` | 15 en español (`TipoResiduo`, `TarifaResiduo`…), 2 en plural (`Drivers`, `ConfiguracionEjes`; ya son `Driver` y `AxleConfiguration`) |
 | Tabla | snake_case, **en plural** (E1), con `@@map` | `item_types` | 61 en plural y 16 en singular |
 | Columna | snake_case con `@map`; en el código, camelCase | `service_date` ↔ `serviceDate` | Bien: 874 de 878. Faltan 4 de `UserPreference` |
 | Llave foránea | `<entidad>_id` | `vehicle_id` | Bien |

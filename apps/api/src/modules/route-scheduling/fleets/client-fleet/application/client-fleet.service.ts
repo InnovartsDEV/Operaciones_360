@@ -204,7 +204,7 @@ export class ClientFleetService {
     axleConfigurationId: string | null;
   }> {
     if (axleConfigurationId) {
-      const axle = await this.prisma.configuracionEjes.findFirst({
+      const axle = await this.prisma.axleConfiguration.findFirst({
         where: { id: axleConfigurationId, organizationId, deletedAt: null },
         select: { id: true, vehicleTypeId: true },
       });

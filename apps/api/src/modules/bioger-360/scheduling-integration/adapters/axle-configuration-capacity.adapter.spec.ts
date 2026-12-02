@@ -30,7 +30,7 @@ function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
 
 function makeAdapter(findAxle: jest.Mock, findUnit: jest.Mock = jest.fn()) {
   const prisma = {
-    configuracionEjes: { findFirst: findAxle },
+    axleConfiguration: { findFirst: findAxle },
     parameter: { findFirst: findUnit },
   } as unknown as PrismaService;
   return new AxleConfigurationCapacityAdapter(prisma);

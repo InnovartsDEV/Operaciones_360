@@ -47,7 +47,7 @@ const MODEL_BY_ENTITY_TYPE: Record<string, string | null> = {
   Treatment: 'wasteTreatment',
   WasteType: 'itemType',
   DisposalSite: 'location',
-  AxleConfiguration: 'configuracionEjes',
+  AxleConfiguration: 'axleConfiguration',
   TransportationCompany: 'carrier',
   DriverCrewMember: 'crewMember',
   WasteRequest: 'order',

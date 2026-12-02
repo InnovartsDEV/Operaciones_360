@@ -136,7 +136,7 @@ export class PrismaVehicleRepository implements VehicleRepositoryPort {
     organizationId: string,
     axleConfigurationId: string,
   ): Promise<AxleConfigurationRef | null> {
-    return this.prisma.configuracionEjes.findFirst({
+    return this.prisma.axleConfiguration.findFirst({
       where: {
         id: axleConfigurationId,
         deletedAt: null,
