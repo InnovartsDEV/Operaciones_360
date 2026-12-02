@@ -47,6 +47,7 @@ ASSIGN=$(q "select id from $(tbl vehicle_assignments vehicle_assigned) where del
 CREW=$(q "select id from $(tbl crew_members driver_crew_members) order by document_number limit 1")
 
 ENDPOINTS=(
+  "admin/system-settings"
   "waste-requests"
   "waste-requests/$WR"
   "waste-requests/$WR_EXEC"

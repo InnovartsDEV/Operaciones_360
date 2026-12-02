@@ -40,7 +40,7 @@ Es la regla más importante: con varias empresas, ninguna fila puede quedar sin 
 
 - `id uuid` con valor por defecto `uuidv7()`: es ordenable por tiempo y no expone un consecutivo. Hoy lo usan 71 de 77.
 - Ninguna tabla usa como llave primaria un dato de negocio (placa, NIT, folio). Esos datos van como restricción única por empresa.
-- Los contadores viejos (`folio_counters` y demás) se reemplazan por `sequence_counter` y se borran en la contracción.
+- Los contadores viejos (`folio_counters` y demás) se reemplazaron por `sequence_counters` y se borraron el 2026-12-02 (contracción de D1).
 - **Los ids de filas existentes nunca cambian** al migrar (garantía G1: QR de tiquetes, enlaces del portal, fotos).
 
 ## 4. Columnas comunes

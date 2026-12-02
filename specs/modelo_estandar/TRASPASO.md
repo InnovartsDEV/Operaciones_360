@@ -1,6 +1,6 @@
 # Traspaso · estandarización del modelo de datos
 
-Punto de partida para seguir el trabajo en una sesión nueva. Actualizado: 2026-11-29.
+Punto de partida para seguir el trabajo en una sesión nueva. Actualizado: 2026-12-02.
 
 ## Qué es esto
 
@@ -61,7 +61,7 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 
 1. E1 a E4 aprobados el 2026-11-27 (`convenciones-bd.md` §10): tablas en plural, enums en inglés con traducción en la API, `timestamptz`, `organization_id` a UUID ya.
 2. D1 terminado el 2026-11-29 (F1.1 a F1.6 y D1.7, ver `plan.md`). Queda:
-   - Contracción de D1: borrar los 5 contadores viejos y las columnas `siesa_*` de `system_settings` cuando nada los lea.
+   - Contracción de D1: hecha el 2026-12-02 (ver item 29).
    - Pendiente menor de F1.5: pantalla para que el superadmin active o apague módulos (hoy solo por API, `PUT /api/admin/organizations/:id/modules`).
 3. D2 terminado el 2026-11-29 (F2.0 a F2.7, ver `plan.md`): `item_types`, `waste_treatments`, `parties`, `clients` + `client_waste_profiles`, `locations`. H8 corregido.
 4. D3 terminado el 2026-11-30 (F3.1 a F3.7 y H11, ver `plan.md`): `carriers` (+ `is_own_fleet`), `crew_members`, `vehicle_assignments`, `resource_documents` (el JSON `vehicles.documents` desaparece), equipos sin placa en `vehicles` (`internal_code`, `usage_unit`, capacidades, `owner_party_id`), `scales.location_id`. Catálogos de flota en `GET /api/vehicles/catalogs`. Placa, configuración de ejes y tara son exigencias por empresa (`organization_fleet_settings`): Bioger las tiene todas activas, una empresa nueva ninguna; el superadmin las cambia con `PATCH /api/admin/organizations/:id/fleet-settings`. Queda:
@@ -91,7 +91,8 @@ Nota de Windows: el hook de un plugin exige Git Bash, que no está instalado. Po
 25. D6.4 en commit `9db7317` (cierra D6). H15 corregido el 2026-12-01: editar una tarifa con solo algunos campos ya no pone el incremento en 0 ni reactiva una tarifa inactiva. Ayuda nueva `patchSchemaOf` en `@repo/shared`; prueba `tarifa-update.schema.spec.ts`; `casos/23` 12 de 12. API idéntica.
 26. H15 en commit `fa0b217`. Ediciones parciales corregidas el 2026-12-01 en los otros 10 esquemas de edición (incluye H12): ruta fija, tipo de parámetro, parámetro, cliente, tipo de residuo, área, zona, sitio de disposición, báscula y tratamiento usan `patchSchemaOf`; `updateTariffSchema` borrado. Prueba `src/lib/update-schemas.spec.ts` vigila todos los esquemas de edición; `casos/24` 6 de 6 (las 6 fallaban con el código viejo). API idéntica.
 27. Ediciones parciales en commit `7a32d05`. H13 corregido el 2026-12-01: las 11 rutas que entregan archivos usan `common/http/stream-file.ts`; un archivo que falta responde 404 `El archivo no está disponible.` sin la ruta del servidor (antes 400 con `ENOENT` y la ruta). Diferencia aprobada: las 8 fotos de pesaje sin archivo de la base de pruebas. `casos/25` 4 de 4.
-28. Siguiente: lo que decida el dueño entre pantallas de superadmin, contracción D1, paso del código a las sedes del cliente y preguntas de Gan Dynamic (liquidación y cobros son estudio, P2). Desde H13, la foto de la API se compara contra `out/snapshots/despues-h13` (o contra `antes-d54c-sin-tariff` aceptando las 8 fotos 400 → 404); otro día hay que sacarla de nuevo con el código del último commit (y las huellas de los casos 21 y 23 también).
+28. H13 en commit `a93da80`.
+29. Contracción de D1 hecha el 2026-12-02 (sin commit todavía): borradas las 5 tablas de contadores viejos y las 3 columnas `siesa_last_sync_*` de `system_settings`; la migración `20261202040000_estandar_d1_contraccion` se detiene si algún contador viejo va por delante de `sequence_counters`. Diferencia aprobada: esos 3 campos salen de `GET` y `PATCH /api/admin/system-settings`. `casos/26` 7 de 7; la foto de la API ahora incluye `admin/system-settings`. Foto de la API de referencia: `out/snapshots/despues-d1c` (otro día hay que sacarla de nuevo con el código del último commit, y las huellas de los casos 21 y 23 también). Pendiente encontrado el 2026-12-02: `configuracion_ejes` nunca se renombró a `axle_configurations`, como decía `mapa-tablas.md` para D3 (falta que el dueño lo apruebe). Siguiente: lo que decida el dueño entre ese renombre, pantallas de superadmin (módulos y configuración de flota), paso del código a las sedes del cliente y preguntas de Gan Dynamic (liquidación y cobros son estudio, P2).
 
 ## Pendiente de responder por el dueño
 

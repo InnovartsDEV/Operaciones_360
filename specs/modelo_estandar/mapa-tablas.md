@@ -36,7 +36,7 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 | `user_preferences` | igual | Igual | Faltan 4 columnas en snake_case |
 | `role_permission_overrides` | igual | Igual | |
 | `audit_logs`, `email_logs` | igual | Igual | |
-| `system_settings` | igual | Igual | Las columnas `siesa_*` se borran en la contracción de D1 |
+| `system_settings` | igual | Igual | ✅ Las columnas `siesa_last_sync_*` se borraron el 2026-12-02 (contracción de D1) |
 | `forms`, `form_versions`, `form_fields`, `form_submissions` | igual | Igual | |
 | `client_portal_accounts`, `client_portal_notifications` | igual | Igual | Módulo `CUSTOMER_PORTAL` |
 
@@ -47,7 +47,7 @@ Estado al 2026-11-27, medido sobre la base de pruebas.
 | `organization_module` | `organization_modules` | Plataforma | Renombrar | Creada en D1 en singular; E1 la pasa a plural |
 | `organization_integration` | `organization_integrations` | Plataforma | Renombrar | Igual |
 | `sequence_counter` | `sequence_counters` | Plataforma | Renombrar | Igual |
-| `folio_counters`, `scheduled_service_counters`, `disposal_trip_ticket_counters`, `delivery_proposal_counters`, `scheduled_service_discharge_counters` | — | — | Borrar | Ya los reemplaza `sequence_counters` (F1.3) |
+| `folio_counters`, `scheduled_service_counters`, `disposal_trip_ticket_counters`, `delivery_proposal_counters`, `scheduled_service_discharge_counters` | — | — | Borrar | ✅ Borradas el 2026-12-02 (contracción de D1); ya las reemplazaba `sequence_counters` (F1.3) |
 | `parameter_types`, `parameter_type_attributes`, `parameters` | igual | Núcleo | Igual | Catálogos que define cada empresa |
 | `areas` | igual | Núcleo | Igual | |
 | `zones` | igual | Núcleo | Igual | |

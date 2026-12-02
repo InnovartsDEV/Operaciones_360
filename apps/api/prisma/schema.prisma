@@ -177,12 +177,10 @@ model Organization {
   wasteRequests                     Order[]
   clientDeliveryWindows             ReceivingWindow[]
   wasteRequestDeliveryProposals     ScheduleProposal[]
-  deliveryProposalCounters          DeliveryProposalCounter[]
   wasteRequestDrafts                OrderDraft[]
   wasteRequestNotificationSettings  OrderNotificationSettings[]
   clientPortalAccounts              ClientPortalAccount[]
   clientPortalNotifications         ClientPortalNotification[]
-  folioCounters                     FolioCounter[]
   clientTariffGenerations           ClientTariffGeneration[]
   clientTariffVersions              ClientTariffVersion[]
   tratamientos                      WasteTreatment[]
@@ -193,14 +191,11 @@ model Organization {
   routeDepartures                   RouteTemplateRun[]
   fixedRouteStopWasteTypes          RouteTemplateStopLine[]
   routeExclusions                   RouteException[]
-  scheduledServiceCounters          ScheduledServiceCounter[]
   scheduledServices                 TripStop[]
   scheduledServiceWasteTypes        TripStopLine[]
   scheduledServiceResults           TripStopResult[]
   scheduledServiceDischarges        StopCollection[]
-  scheduledServiceDischargeCounters ScheduledServiceDischargeCounter[]
   disposalTrips                     Weighing[]
-  disposalTripTicketCounters        DisposalTripTicketCounter[]
   disposalTripEntries               WeighingEntry[]
   generadors                        Party[]
   drivers                           Driver[]
@@ -273,8 +268,6 @@ model OrganizationModule {
 }
 
 /// Consecutivos por organización (folios, números de servicio, tiquetes…).
-/// Reemplaza a FolioCounter, ScheduledServiceCounter, DisposalTripTicketCounter,
-/// DeliveryProposalCounter y ScheduledServiceDischargeCounter.
 enum SequenceScope {
   ORDER_FOLIO
   SERVICE_NUMBER
@@ -751,10 +744,6 @@ model SystemSettings {
   authGradientTo           String @default("#0e8c2a") @map("auth_gradient_to")
   particleColor            String @default("#055114") @map("particle_color")
 
-  siesaLastSyncSuccessAt DateTime? @map("siesa_last_sync_success_at")
-  siesaLastSyncErrorAt   DateTime? @map("siesa_last_sync_error_at")
-  siesaLastSyncError     String?   @map("siesa_last_sync_error") @db.Text
-
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -1170,16 +1159,6 @@ model ScheduleProposal {
   @@map("schedule_proposals")
 }
 
-model DeliveryProposalCounter {
-  organizationId String   @id @map("organization_id") @db.Uuid
-  lastNumber     Int      @default(0) @map("last_number")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@map("delivery_proposal_counters")
-}
-
 model ScheduleProposalItem {
   id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
   proposalId String           @map("proposal_id") @db.Uuid
@@ -1337,16 +1316,6 @@ model ClientPortalNotification {
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@map("client_portal_notifications")
-}
-
-model FolioCounter {
-  organizationId String   @id @map("organization_id") @db.Uuid
-  lastValue      Int      @default(0) @map("last_value")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@map("folio_counters")
 }
 
 /**
@@ -1782,16 +1751,6 @@ enum ScheduledServicePriority {
   URGENTE
 }
 
-model ScheduledServiceCounter {
-  organizationId String   @id @map("organization_id") @db.Uuid
-  lastValue      Int      @default(0) @map("last_value")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@map("scheduled_service_counters")
-}
-
 model TripStop {
   id             String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String                   @map("organization_id") @db.Uuid
@@ -1985,16 +1944,6 @@ model StopCollection {
   @@map("stop_collections")
 }
 
-model ScheduledServiceDischargeCounter {
-  organizationId String   @id @map("organization_id") @db.Uuid
-  lastNumber     Int      @default(0) @map("last_number")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@map("scheduled_service_discharge_counters")
-}
-
 enum DisposalTripStatus {
   PENDIENTE_INGRESO
   EN_PLANTA
@@ -2070,16 +2019,6 @@ model Weighing {
   @@index([driverId])
   @@index([tripId])
   @@map("weighings")
-}
-
-model DisposalTripTicketCounter {
-  organizationId String   @id @map("organization_id") @db.Uuid
-  lastNumber     Int      @default(0) @map("last_number")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-
-  @@map("disposal_trip_ticket_counters")
 }
 
 model WeighingEntry {
