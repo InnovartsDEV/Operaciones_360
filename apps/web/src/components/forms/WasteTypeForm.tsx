@@ -4,6 +4,7 @@ import type { CreateWasteType, WasteType } from '@repo/shared';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
+import { useBusinessTerms } from '../../lib/business-terms';
 import { wasteTypesQueryKey } from '../../lib/waste-types';
 import {
     useParametersForType,
@@ -33,6 +34,7 @@ const emptyForm: CreateWasteType = {
 
 export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; onDone: () => void }) {
     const isOnline = useOnlineStatus();
+    const terms = useBusinessTerms();
     const queryClient = useQueryClient();
     const { data: measurementUnits } = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const kgUnitId = measurementUnits?.find((unit) => unit.code === 'KG')?.id ?? null;
@@ -69,7 +71,7 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
             return apiClient.post<WasteType>('/api/waste-types', payload);
         },
         onSuccess: async () => {
-            toast.success(wasteType ? 'Residuo actualizado.' : 'Residuo creado.');
+            toast.success(`${terms.itemTitle} ${wasteType ? 'actualizado' : 'creado'}.`);
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: wasteTypesQueryKey }),
                 queryClient.invalidateQueries({ queryKey: wasteRequestCatalogsQueryKey }),
@@ -88,9 +90,9 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
     return (
         <>
             <DialogHeader>
-                <DialogTitle>{wasteType ? 'Editar residuo' : 'Crear residuo'}</DialogTitle>
+                <DialogTitle>{wasteType ? 'Editar' : 'Crear'} {terms.item}</DialogTitle>
                 <DialogDescription>
-                    {wasteType ? 'Modifica los datos del residuo.' : 'Completa los datos para crear un residuo.'}
+                    {wasteType ? 'Modifica los datos del' : 'Completa los datos para crear un'} {terms.item}.
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -99,7 +101,7 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
                         <Alert variant="destructive">
                             <AlertCircle />
                             <AlertDescription>
-                                {(save.error as ApiError).message ?? 'No se pudo guardar el residuo.'}
+                                {(save.error as ApiError).message ?? `No se pudo guardar el ${terms.item}.`}
                             </AlertDescription>
                         </Alert>
                     )}
@@ -130,6 +132,7 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
                                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                             />
                         </div>
+                        {terms.wasteEnabled && (
                         <div className="grid gap-2">
                             <Label htmlFor="waste-type-respel">Código RESPEL</Label>
                             <Input
@@ -138,7 +141,9 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
                                 onChange={(e) => setForm({ ...form, codigoRespel: e.target.value })}
                             />
                         </div>
+                        )}
                     </div>
+                    {terms.wasteEnabled && (
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                         <div className="flex items-center gap-2">
                             <Checkbox
@@ -161,6 +166,7 @@ export function WasteTypeForm({ wasteType, onDone }: { wasteType?: WasteType; on
                             </Label>
                         </div>
                     </div>
+                    )}
                     <div className="grid gap-3 border-t border-border pt-4 sm:max-w-xs">
                         <div className="grid gap-2">
                             <Label htmlFor="waste-type-default-unit">Unidad de medida por defecto</Label>

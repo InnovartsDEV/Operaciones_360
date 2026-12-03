@@ -64,7 +64,7 @@ export const OFFLINE_CAPABLE_ROUTES = [
     '/fixed-routes',
     '/conductor',
     '/portal',
-    '/waste-requests',
+    '/orders',
     '/clients',
     '/weighing',
     '/vehicles',
@@ -73,7 +73,7 @@ export const OFFLINE_CAPABLE_ROUTES = [
     '/disposal-sites',
     '/treatments',
     '/tariffs',
-    '/waste-types',
+    '/items',
     '/notifications',
 ] as const;
 

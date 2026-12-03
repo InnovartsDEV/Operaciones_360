@@ -555,7 +555,7 @@ function TariffsPage() {
     const returnToRequest = search.volverSolicitud
         ? () =>
               void navigate({
-                  to: '/waste-requests',
+                  to: '/orders',
                   search: { solicitud: search.volverSolicitud, cotizar: true },
               })
         : undefined;

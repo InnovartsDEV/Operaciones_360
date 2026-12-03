@@ -11,6 +11,8 @@ type LayoutSourceGroup = { label: string; items: { to: string }[] };
 
 const STORAGE_PREFIX = 'sidebar-layout:v2:';
 
+const RENAMED_KEYS: Record<string, string> = { '/waste-types': '/items', '/waste-requests': '/orders' };
+
 export function nodeId(node: SidebarNode): string {
     return node.kind === 'item' ? node.key : node.id;
 }
@@ -71,7 +73,8 @@ function filterVisible(nodes: SidebarNode[], visibleKeys: Set<string>): SidebarN
     const out: SidebarNode[] = [];
     for (const node of nodes) {
         if (node.kind === 'item') {
-            if (visibleKeys.has(node.key)) out.push(node);
+            const key = RENAMED_KEYS[node.key] ?? node.key;
+            if (visibleKeys.has(key)) out.push(key === node.key ? node : { ...node, key });
         } else {
             out.push({ ...node, children: filterVisible(node.children, visibleKeys) });
         }

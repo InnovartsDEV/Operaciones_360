@@ -25,9 +25,9 @@ import {
 import { OfflineOrSkeleton } from "../components/pwa/OfflineOrSkeleton";
 import { isBrowserOffline } from "../lib/offline";
 
-export const Route = createFileRoute("/waste-requests_/settings")({
+export const Route = createFileRoute("/orders_/settings")({
   beforeLoad: async ({ context }) => {
-    if (isBrowserOffline()) throw redirect({ to: "/waste-requests" });
+    if (isBrowserOffline()) throw redirect({ to: "/orders" });
     try {
       await requirePermission(
         context.queryClient,
@@ -62,7 +62,7 @@ function WasteRequestSettingsPage() {
     <AppLayout
       breadcrumbs={[
         { label: "Inicio", to: "/organizations" },
-        { label: "Solicitudes de recolección", to: "/waste-requests" },
+        { label: "Solicitudes de recolección", to: "/orders" },
         { label: "Configuración" },
       ]}
     >

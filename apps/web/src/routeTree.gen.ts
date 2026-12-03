@@ -23,10 +23,12 @@ import { Route as DriversRouteImport } from './routes/drivers'
 import { Route as FixedRoutesRouteImport } from './routes/fixed-routes'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as FormsRouteImport } from './routes/forms'
+import { Route as ItemsRouteImport } from './routes/items'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OfflineRouteImport } from './routes/offline'
+import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ParametersRouteImport } from './routes/parameters'
 import { Route as PortalRouteImport } from './routes/portal'
@@ -56,6 +58,8 @@ import { Route as ConductorPerfilRouteImport } from './routes/conductor/perfil'
 import { Route as ConductorSoporteRouteImport } from './routes/conductor/soporte'
 import { Route as ConductorVehiculoRouteImport } from './routes/conductor/vehiculo'
 import { Route as DisposalSitesNewRouteImport } from './routes/disposal-sites_.new'
+import { Route as OrdersNewRouteImport } from './routes/orders_.new'
+import { Route as OrdersSettingsRouteImport } from './routes/orders_.settings'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PortalIdRouteImport } from './routes/portal/$id'
 import { Route as PortalCertificadosRouteImport } from './routes/portal/certificados'
@@ -64,8 +68,7 @@ import { Route as PortalGeneradoresRouteImport } from './routes/portal/generador
 import { Route as PortalInformesRouteImport } from './routes/portal/informes'
 import { Route as PortalRegistroRouteImport } from './routes/portal_.registro'
 import { Route as SettingsSecurityRouteImport } from './routes/settings.security'
-import { Route as WasteRequestsNewRouteImport } from './routes/waste-requests_.new'
-import { Route as WasteRequestsSettingsRouteImport } from './routes/waste-requests_.settings'
+import { Route as WasteRequestsSplatRouteImport } from './routes/waste-requests_.$'
 import { Route as ConductorRutasIndexRouteImport } from './routes/conductor/rutas/index'
 import { Route as ConductorRutasIdRouteImport } from './routes/conductor/rutas/$id'
 import { Route as ConductorServiciosIdRouteImport } from './routes/conductor/servicios/$id'
@@ -74,11 +77,11 @@ import { Route as FixedRoutesFixedRouteIdEditRouteImport } from './routes/fixed-
 import { Route as FormsFormIdBuilderRouteImport } from './routes/forms_.$formId.builder'
 import { Route as FormsFormIdFillRouteImport } from './routes/forms_.$formId.fill'
 import { Route as FormsFormIdSubmissionsRouteImport } from './routes/forms_.$formId.submissions'
+import { Route as OrdersIdEditRouteImport } from './routes/orders_.$id.edit'
 import { Route as PortalPesajesTripIdRouteImport } from './routes/portal/pesajes.$tripId'
 import { Route as PortalServiciosIndexRouteImport } from './routes/portal/servicios.index'
 import { Route as PortalServiciosServiceIdRouteImport } from './routes/portal/servicios.$serviceId'
 import { Route as PortalSolicitudesNuevaRouteImport } from './routes/portal/solicitudes.nueva'
-import { Route as WasteRequestsIdEditRouteImport } from './routes/waste-requests_.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -150,6 +153,11 @@ const FormsRoute = FormsRouteImport.update({
   path: '/forms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ItemsRoute = ItemsRouteImport.update({
+  id: '/items',
+  path: '/items',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -168,6 +176,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
 const OfflineRoute = OfflineRouteImport.update({
   id: '/offline',
   path: '/offline',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersRoute = OrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganizationsRoute = OrganizationsRouteImport.update({
@@ -315,6 +328,16 @@ const DisposalSitesNewRoute = DisposalSitesNewRouteImport.update({
   path: '/disposal-sites/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrdersNewRoute = OrdersNewRouteImport.update({
+  id: '/orders_/new',
+  path: '/orders/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersSettingsRoute = OrdersSettingsRouteImport.update({
+  id: '/orders_/settings',
+  path: '/orders/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -355,14 +378,9 @@ const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   path: '/settings/security',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WasteRequestsNewRoute = WasteRequestsNewRouteImport.update({
-  id: '/waste-requests_/new',
-  path: '/waste-requests/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WasteRequestsSettingsRoute = WasteRequestsSettingsRouteImport.update({
-  id: '/waste-requests_/settings',
-  path: '/waste-requests/settings',
+const WasteRequestsSplatRoute = WasteRequestsSplatRouteImport.update({
+  id: '/waste-requests_/$',
+  path: '/waste-requests/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConductorRutasIndexRoute = ConductorRutasIndexRouteImport.update({
@@ -407,6 +425,11 @@ const FormsFormIdSubmissionsRoute = FormsFormIdSubmissionsRouteImport.update({
   path: '/forms/$formId/submissions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrdersIdEditRoute = OrdersIdEditRouteImport.update({
+  id: '/orders_/$id/edit',
+  path: '/orders/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalPesajesTripIdRoute = PortalPesajesTripIdRouteImport.update({
   id: '/pesajes/$tripId',
   path: '/pesajes/$tripId',
@@ -428,11 +451,6 @@ const PortalSolicitudesNuevaRoute = PortalSolicitudesNuevaRouteImport.update({
   path: '/solicitudes/nueva',
   getParentRoute: () => PortalRoute,
 } as any)
-const WasteRequestsIdEditRoute = WasteRequestsIdEditRouteImport.update({
-  id: '/waste-requests_/$id/edit',
-  path: '/waste-requests/$id/edit',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -449,10 +467,12 @@ export interface FileRoutesByFullPath {
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/forms': typeof FormsRoute
+  '/items': typeof ItemsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
+  '/orders': typeof OrdersRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRouteWithChildren
@@ -481,6 +501,8 @@ export interface FileRoutesByFullPath {
   '/conductor/soporte': typeof ConductorSoporteRoute
   '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
+  '/orders/new': typeof OrdersNewRoute
+  '/orders/settings': typeof OrdersSettingsRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/flota': typeof PortalFlotaRoute
@@ -488,8 +510,7 @@ export interface FileRoutesByFullPath {
   '/portal/informes': typeof PortalInformesRoute
   '/portal/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
-  '/waste-requests/new': typeof WasteRequestsNewRoute
-  '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/waste-requests/$': typeof WasteRequestsSplatRoute
   '/conductor/': typeof ConductorIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/conductor/rutas/$id': typeof ConductorRutasIdRoute
@@ -499,10 +520,10 @@ export interface FileRoutesByFullPath {
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
+  '/orders/$id/edit': typeof OrdersIdEditRoute
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
-  '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
   '/portal/servicios/': typeof PortalServiciosIndexRoute
 }
@@ -520,10 +541,12 @@ export interface FileRoutesByTo {
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/forms': typeof FormsRoute
+  '/items': typeof ItemsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
+  '/orders': typeof OrdersRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/register': typeof RegisterRoute
@@ -551,6 +574,8 @@ export interface FileRoutesByTo {
   '/conductor/soporte': typeof ConductorSoporteRoute
   '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/disposal-sites/new': typeof DisposalSitesNewRoute
+  '/orders/new': typeof OrdersNewRoute
+  '/orders/settings': typeof OrdersSettingsRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/flota': typeof PortalFlotaRoute
@@ -558,8 +583,7 @@ export interface FileRoutesByTo {
   '/portal/informes': typeof PortalInformesRoute
   '/portal/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
-  '/waste-requests/new': typeof WasteRequestsNewRoute
-  '/waste-requests/settings': typeof WasteRequestsSettingsRoute
+  '/waste-requests/$': typeof WasteRequestsSplatRoute
   '/conductor': typeof ConductorIndexRoute
   '/portal': typeof PortalIndexRoute
   '/conductor/rutas/$id': typeof ConductorRutasIdRoute
@@ -569,10 +593,10 @@ export interface FileRoutesByTo {
   '/forms/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms/$formId/fill': typeof FormsFormIdFillRoute
   '/forms/$formId/submissions': typeof FormsFormIdSubmissionsRoute
+  '/orders/$id/edit': typeof OrdersIdEditRoute
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
-  '/waste-requests/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas': typeof ConductorRutasIndexRoute
   '/portal/servicios': typeof PortalServiciosIndexRoute
 }
@@ -592,10 +616,12 @@ export interface FileRoutesById {
   '/fixed-routes': typeof FixedRoutesRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/forms': typeof FormsRoute
+  '/items': typeof ItemsRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
   '/notifications': typeof NotificationsRoute
   '/offline': typeof OfflineRoute
+  '/orders': typeof OrdersRoute
   '/organizations': typeof OrganizationsRoute
   '/parameters': typeof ParametersRoute
   '/portal': typeof PortalRouteWithChildren
@@ -624,6 +650,8 @@ export interface FileRoutesById {
   '/conductor/soporte': typeof ConductorSoporteRoute
   '/conductor/vehiculo': typeof ConductorVehiculoRoute
   '/disposal-sites_/new': typeof DisposalSitesNewRoute
+  '/orders_/new': typeof OrdersNewRoute
+  '/orders_/settings': typeof OrdersSettingsRoute
   '/portal/$id': typeof PortalIdRoute
   '/portal/certificados': typeof PortalCertificadosRoute
   '/portal/flota': typeof PortalFlotaRoute
@@ -631,8 +659,7 @@ export interface FileRoutesById {
   '/portal/informes': typeof PortalInformesRoute
   '/portal_/registro': typeof PortalRegistroRoute
   '/settings/security': typeof SettingsSecurityRoute
-  '/waste-requests_/new': typeof WasteRequestsNewRoute
-  '/waste-requests_/settings': typeof WasteRequestsSettingsRoute
+  '/waste-requests_/$': typeof WasteRequestsSplatRoute
   '/conductor/': typeof ConductorIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/conductor/rutas/$id': typeof ConductorRutasIdRoute
@@ -642,10 +669,10 @@ export interface FileRoutesById {
   '/forms_/$formId/builder': typeof FormsFormIdBuilderRoute
   '/forms_/$formId/fill': typeof FormsFormIdFillRoute
   '/forms_/$formId/submissions': typeof FormsFormIdSubmissionsRoute
+  '/orders_/$id/edit': typeof OrdersIdEditRoute
   '/portal/pesajes/$tripId': typeof PortalPesajesTripIdRoute
   '/portal/servicios/$serviceId': typeof PortalServiciosServiceIdRoute
   '/portal/solicitudes/nueva': typeof PortalSolicitudesNuevaRoute
-  '/waste-requests_/$id/edit': typeof WasteRequestsIdEditRoute
   '/conductor/rutas/': typeof ConductorRutasIndexRoute
   '/portal/servicios/': typeof PortalServiciosIndexRoute
 }
@@ -666,10 +693,12 @@ export interface FileRouteTypes {
     | '/fixed-routes'
     | '/forgot-password'
     | '/forms'
+    | '/items'
     | '/login'
     | '/members'
     | '/notifications'
     | '/offline'
+    | '/orders'
     | '/organizations'
     | '/parameters'
     | '/portal'
@@ -698,6 +727,8 @@ export interface FileRouteTypes {
     | '/conductor/soporte'
     | '/conductor/vehiculo'
     | '/disposal-sites/new'
+    | '/orders/new'
+    | '/orders/settings'
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/flota'
@@ -705,8 +736,7 @@ export interface FileRouteTypes {
     | '/portal/informes'
     | '/portal/registro'
     | '/settings/security'
-    | '/waste-requests/new'
-    | '/waste-requests/settings'
+    | '/waste-requests/$'
     | '/conductor/'
     | '/portal/'
     | '/conductor/rutas/$id'
@@ -716,10 +746,10 @@ export interface FileRouteTypes {
     | '/forms/$formId/builder'
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
+    | '/orders/$id/edit'
     | '/portal/pesajes/$tripId'
     | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
-    | '/waste-requests/$id/edit'
     | '/conductor/rutas/'
     | '/portal/servicios/'
   fileRoutesByTo: FileRoutesByTo
@@ -737,10 +767,12 @@ export interface FileRouteTypes {
     | '/fixed-routes'
     | '/forgot-password'
     | '/forms'
+    | '/items'
     | '/login'
     | '/members'
     | '/notifications'
     | '/offline'
+    | '/orders'
     | '/organizations'
     | '/parameters'
     | '/register'
@@ -768,6 +800,8 @@ export interface FileRouteTypes {
     | '/conductor/soporte'
     | '/conductor/vehiculo'
     | '/disposal-sites/new'
+    | '/orders/new'
+    | '/orders/settings'
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/flota'
@@ -775,8 +809,7 @@ export interface FileRouteTypes {
     | '/portal/informes'
     | '/portal/registro'
     | '/settings/security'
-    | '/waste-requests/new'
-    | '/waste-requests/settings'
+    | '/waste-requests/$'
     | '/conductor'
     | '/portal'
     | '/conductor/rutas/$id'
@@ -786,10 +819,10 @@ export interface FileRouteTypes {
     | '/forms/$formId/builder'
     | '/forms/$formId/fill'
     | '/forms/$formId/submissions'
+    | '/orders/$id/edit'
     | '/portal/pesajes/$tripId'
     | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
-    | '/waste-requests/$id/edit'
     | '/conductor/rutas'
     | '/portal/servicios'
   id:
@@ -808,10 +841,12 @@ export interface FileRouteTypes {
     | '/fixed-routes'
     | '/forgot-password'
     | '/forms'
+    | '/items'
     | '/login'
     | '/members'
     | '/notifications'
     | '/offline'
+    | '/orders'
     | '/organizations'
     | '/parameters'
     | '/portal'
@@ -840,6 +875,8 @@ export interface FileRouteTypes {
     | '/conductor/soporte'
     | '/conductor/vehiculo'
     | '/disposal-sites_/new'
+    | '/orders_/new'
+    | '/orders_/settings'
     | '/portal/$id'
     | '/portal/certificados'
     | '/portal/flota'
@@ -847,8 +884,7 @@ export interface FileRouteTypes {
     | '/portal/informes'
     | '/portal_/registro'
     | '/settings/security'
-    | '/waste-requests_/new'
-    | '/waste-requests_/settings'
+    | '/waste-requests_/$'
     | '/conductor/'
     | '/portal/'
     | '/conductor/rutas/$id'
@@ -858,10 +894,10 @@ export interface FileRouteTypes {
     | '/forms_/$formId/builder'
     | '/forms_/$formId/fill'
     | '/forms_/$formId/submissions'
+    | '/orders_/$id/edit'
     | '/portal/pesajes/$tripId'
     | '/portal/servicios/$serviceId'
     | '/portal/solicitudes/nueva'
-    | '/waste-requests_/$id/edit'
     | '/conductor/rutas/'
     | '/portal/servicios/'
   fileRoutesById: FileRoutesById
@@ -881,10 +917,12 @@ export interface RootRouteChildren {
   FixedRoutesRoute: typeof FixedRoutesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   FormsRoute: typeof FormsRoute
+  ItemsRoute: typeof ItemsRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
   NotificationsRoute: typeof NotificationsRoute
   OfflineRoute: typeof OfflineRoute
+  OrdersRoute: typeof OrdersRoute
   OrganizationsRoute: typeof OrganizationsRoute
   ParametersRoute: typeof ParametersRoute
   PortalRoute: typeof PortalRouteWithChildren
@@ -907,16 +945,17 @@ export interface RootRouteChildren {
   WeighingRoute: typeof WeighingRoute
   ZonesRoute: typeof ZonesRoute
   DisposalSitesNewRoute: typeof DisposalSitesNewRoute
+  OrdersNewRoute: typeof OrdersNewRoute
+  OrdersSettingsRoute: typeof OrdersSettingsRoute
   PortalRegistroRoute: typeof PortalRegistroRoute
   SettingsSecurityRoute: typeof SettingsSecurityRoute
-  WasteRequestsNewRoute: typeof WasteRequestsNewRoute
-  WasteRequestsSettingsRoute: typeof WasteRequestsSettingsRoute
+  WasteRequestsSplatRoute: typeof WasteRequestsSplatRoute
   DisposalSitesDisposalSiteIdEditRoute: typeof DisposalSitesDisposalSiteIdEditRoute
   FixedRoutesFixedRouteIdEditRoute: typeof FixedRoutesFixedRouteIdEditRoute
   FormsFormIdBuilderRoute: typeof FormsFormIdBuilderRoute
   FormsFormIdFillRoute: typeof FormsFormIdFillRoute
   FormsFormIdSubmissionsRoute: typeof FormsFormIdSubmissionsRoute
-  WasteRequestsIdEditRoute: typeof WasteRequestsIdEditRoute
+  OrdersIdEditRoute: typeof OrdersIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1019,6 +1058,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FormsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/items': {
+      id: '/items'
+      path: '/items'
+      fullPath: '/items'
+      preLoaderRoute: typeof ItemsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -1045,6 +1091,13 @@ declare module '@tanstack/react-router' {
       path: '/offline'
       fullPath: '/offline'
       preLoaderRoute: typeof OfflineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders': {
+      id: '/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof OrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organizations': {
@@ -1250,6 +1303,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DisposalSitesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orders_/new': {
+      id: '/orders_/new'
+      path: '/orders/new'
+      fullPath: '/orders/new'
+      preLoaderRoute: typeof OrdersNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders_/settings': {
+      id: '/orders_/settings'
+      path: '/orders/settings'
+      fullPath: '/orders/settings'
+      preLoaderRoute: typeof OrdersSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -1306,18 +1373,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsSecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/waste-requests_/new': {
-      id: '/waste-requests_/new'
-      path: '/waste-requests/new'
-      fullPath: '/waste-requests/new'
-      preLoaderRoute: typeof WasteRequestsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/waste-requests_/settings': {
-      id: '/waste-requests_/settings'
-      path: '/waste-requests/settings'
-      fullPath: '/waste-requests/settings'
-      preLoaderRoute: typeof WasteRequestsSettingsRouteImport
+    '/waste-requests_/$': {
+      id: '/waste-requests_/$'
+      path: '/waste-requests/$'
+      fullPath: '/waste-requests/$'
+      preLoaderRoute: typeof WasteRequestsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conductor/rutas/': {
@@ -1376,6 +1436,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FormsFormIdSubmissionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/orders_/$id/edit': {
+      id: '/orders_/$id/edit'
+      path: '/orders/$id/edit'
+      fullPath: '/orders/$id/edit'
+      preLoaderRoute: typeof OrdersIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/pesajes/$tripId': {
       id: '/portal/pesajes/$tripId'
       path: '/pesajes/$tripId'
@@ -1403,13 +1470,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/portal/solicitudes/nueva'
       preLoaderRoute: typeof PortalSolicitudesNuevaRouteImport
       parentRoute: typeof PortalRoute
-    }
-    '/waste-requests_/$id/edit': {
-      id: '/waste-requests_/$id/edit'
-      path: '/waste-requests/$id/edit'
-      fullPath: '/waste-requests/$id/edit'
-      preLoaderRoute: typeof WasteRequestsIdEditRouteImport
-      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -1488,10 +1548,12 @@ const rootRouteChildren: RootRouteChildren = {
   FixedRoutesRoute: FixedRoutesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   FormsRoute: FormsRoute,
+  ItemsRoute: ItemsRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
   NotificationsRoute: NotificationsRoute,
   OfflineRoute: OfflineRoute,
+  OrdersRoute: OrdersRoute,
   OrganizationsRoute: OrganizationsRoute,
   ParametersRoute: ParametersRoute,
   PortalRoute: PortalRouteWithChildren,
@@ -1514,16 +1576,17 @@ const rootRouteChildren: RootRouteChildren = {
   WeighingRoute: WeighingRoute,
   ZonesRoute: ZonesRoute,
   DisposalSitesNewRoute: DisposalSitesNewRoute,
+  OrdersNewRoute: OrdersNewRoute,
+  OrdersSettingsRoute: OrdersSettingsRoute,
   PortalRegistroRoute: PortalRegistroRoute,
   SettingsSecurityRoute: SettingsSecurityRoute,
-  WasteRequestsNewRoute: WasteRequestsNewRoute,
-  WasteRequestsSettingsRoute: WasteRequestsSettingsRoute,
+  WasteRequestsSplatRoute: WasteRequestsSplatRoute,
   DisposalSitesDisposalSiteIdEditRoute: DisposalSitesDisposalSiteIdEditRoute,
   FixedRoutesFixedRouteIdEditRoute: FixedRoutesFixedRouteIdEditRoute,
   FormsFormIdBuilderRoute: FormsFormIdBuilderRoute,
   FormsFormIdFillRoute: FormsFormIdFillRoute,
   FormsFormIdSubmissionsRoute: FormsFormIdSubmissionsRoute,
-  WasteRequestsIdEditRoute: WasteRequestsIdEditRoute,
+  OrdersIdEditRoute: OrdersIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

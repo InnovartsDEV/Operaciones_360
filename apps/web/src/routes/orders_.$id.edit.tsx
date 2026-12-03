@@ -10,9 +10,9 @@ import { WasteRequestEditForm } from '../components/forms/WasteRequestEditForm';
 import { Skeleton } from '../components/ui/skeleton';
 import { isBrowserOffline } from '../lib/offline';
 
-export const Route = createFileRoute('/waste-requests_/$id/edit')({
+export const Route = createFileRoute('/orders_/$id/edit')({
     beforeLoad: async ({ context }) => {
-        if (isBrowserOffline()) throw redirect({ to: '/waste-requests' });
+        if (isBrowserOffline()) throw redirect({ to: '/orders' });
         await requirePermission(context.queryClient, 'wasteRequest', 'update');
     },
     component: EditWasteRequestPage,
@@ -36,7 +36,7 @@ function EditWasteRequestPage() {
         <AppLayout
             breadcrumbs={[
                 { label: 'Inicio', to: '/organizations' },
-                { label: 'Solicitudes de recolección', to: '/waste-requests' },
+                { label: 'Solicitudes de recolección', to: '/orders' },
                 { label: 'Editar solicitud' },
             ]}
         >
@@ -71,7 +71,7 @@ function EditWasteRequestPage() {
                         <WasteRequestEditForm
                             wasteRequestId={id}
                             wasteRequest={wasteRequest}
-                            onDone={() => navigate({ to: '/waste-requests' })}
+                            onDone={() => navigate({ to: '/orders' })}
                         />
                     )}
                 </div>

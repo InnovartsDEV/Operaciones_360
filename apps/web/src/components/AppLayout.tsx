@@ -49,7 +49,7 @@ export function AppLayout({
     breadcrumbs: BreadcrumbSegment[];
 }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
-    const { canAny, isSuperAdmin, role } = usePermissions();
+    const { canAny, hasModule, isSuperAdmin, role } = usePermissions();
     const { data: session } = authClient.useSession();
     const { data: activeOrganization } = authClient.useActiveOrganization();
     useApplyBranding();
@@ -81,13 +81,16 @@ export function AppLayout({
         [canAny, isSuperAdmin, isOrgAdmin],
     );
 
+    const wasteEnabled = hasModule('WASTE');
     const visibleGroups = useMemo(
         () =>
             NAV_GROUPS.map((group) => ({
                 ...group,
-                items: group.items.filter(canSeeLink),
+                items: group.items
+                    .filter(canSeeLink)
+                    .map((link) => (wasteEnabled ? link : { ...link, ...link.withoutWaste })),
             })),
-        [canSeeLink],
+        [canSeeLink, wasteEnabled],
     );
 
     const pinnedLinks = useMemo(

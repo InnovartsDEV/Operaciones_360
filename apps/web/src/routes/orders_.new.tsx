@@ -6,10 +6,10 @@ import { WasteRequestForm } from '../components/forms/WasteRequestForm';
 import { prefetchWasteRequestCatalogs } from '../lib/waste-request-catalogs';
 import { isBrowserOffline } from '../lib/offline';
 
-export const Route = createFileRoute('/waste-requests_/new')({
+export const Route = createFileRoute('/orders_/new')({
     beforeLoad: async ({ context }) => {
 
-        if (isBrowserOffline()) throw redirect({ to: '/waste-requests' });
+        if (isBrowserOffline()) throw redirect({ to: '/orders' });
         await requirePermission(context.queryClient, 'wasteRequest', 'create');
     },
     loader: ({ context }) => prefetchWasteRequestCatalogs(context.queryClient),
@@ -23,7 +23,7 @@ function NewWasteRequestPage() {
         <AppLayout
             breadcrumbs={[
                 { label: 'Inicio', to: '/organizations' },
-                { label: 'Solicitudes de recolección', to: '/waste-requests' },
+                { label: 'Solicitudes de recolección', to: '/orders' },
                 { label: 'Nueva solicitud' },
             ]}
         >
@@ -42,7 +42,7 @@ function NewWasteRequestPage() {
                     <WasteRequestForm
                         chrome="standalone"
                         doneLabel="Volver al listado"
-                        onDone={() => navigate({ to: '/waste-requests' })}
+                        onDone={() => navigate({ to: '/orders' })}
                     />
                 </div>
             </div>

@@ -1,12 +1,7 @@
 import type { FleetOwnerFilter } from '@repo/shared';
+import { authClient } from '@/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
-const OWNER_LABEL: Record<FleetOwnerFilter, string> = {
-    bioger: 'Bioger',
-    clients: 'Clientes',
-    all: 'Todos',
-};
 
 export function FleetOwnerSelect({
     value,
@@ -15,6 +10,13 @@ export function FleetOwnerSelect({
     value: FleetOwnerFilter;
     onChange: (value: FleetOwnerFilter) => void;
 }) {
+    const { data: activeOrganization } = authClient.useActiveOrganization();
+    const labels: Record<FleetOwnerFilter, string> = {
+        bioger: activeOrganization?.name ?? 'Propios',
+        clients: 'Clientes',
+        all: 'Todos',
+    };
+
     return (
         <Select value={value} onValueChange={(next) => onChange(next as FleetOwnerFilter)}>
             <SelectTrigger className="w-full sm:w-52" aria-label="Propietario">
@@ -22,9 +24,9 @@ export function FleetOwnerSelect({
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
-                {(Object.keys(OWNER_LABEL) as FleetOwnerFilter[]).map((owner) => (
+                {(Object.keys(labels) as FleetOwnerFilter[]).map((owner) => (
                     <SelectItem key={owner} value={owner}>
-                        {OWNER_LABEL[owner]}
+                        {labels[owner]}
                     </SelectItem>
                 ))}
             </SelectContent>

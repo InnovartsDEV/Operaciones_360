@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { apiClient, ApiError } from '../lib/api-client';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { useBusinessTerms } from '../lib/business-terms';
 import { AppLayout } from '../components/AppLayout';
 import { disposalSitesQueryKey } from '../components/forms/DisposalSiteForm';
 import { DisposalSiteTreatmentsDialog } from '../components/forms/DisposalSiteTreatmentsDialog';
@@ -47,6 +48,7 @@ function DisposalSitesPage() {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const { can } = usePermissions();
+    const terms = useBusinessTerms();
     const isOnline = useOnlineStatus();
     const {
         data: sites,
@@ -80,21 +82,21 @@ function DisposalSitesPage() {
     const stats = useMemo(() => {
         if (!sites) return null;
         return [
-            { value: sites.length, label: 'Sitios totales' },
+            { value: sites.length, label: terms.wasteEnabled ? 'Sitios totales' : 'Lugares totales' },
             { value: sites.filter((s) => s.active).length, label: 'Activos' },
         ];
-    }, [sites]);
+    }, [sites, terms.wasteEnabled]);
 
     const remove = useMutation({
         mutationFn: (id: string) => apiClient.delete<DisposalSite>(`/api/disposal-sites/${id}`),
         onSuccess: async () => {
             setDeleteTarget(null);
-            toast.success('Sitio eliminado.');
+            toast.success(terms.wasteEnabled ? 'Sitio eliminado.' : 'Lugar eliminado.');
             await queryClient.invalidateQueries({ queryKey: disposalSitesQueryKey });
         },
         onError: (error) => {
             setDeleteTarget(null);
-            toast.error((error as ApiError).message ?? 'No se pudo eliminar el sitio.');
+            toast.error((error as ApiError).message ?? `No se pudo eliminar el ${terms.wasteEnabled ? 'sitio' : terms.site}.`);
         },
     });
 
@@ -126,13 +128,17 @@ function DisposalSitesPage() {
 
     const renderSiteActions = (site: DisposalSite) => (
         <RowActions
-            label="Acciones de la celda"
+            label={terms.siteActions}
             items={[
-                {
-                    label: 'Residuos y tratamientos',
-                    icon: Layers,
-                    onSelect: () => setTreatmentsTarget(site),
-                },
+                ...(terms.wasteEnabled
+                    ? [
+                          {
+                              label: 'Residuos y tratamientos',
+                              icon: Layers,
+                              onSelect: () => setTreatmentsTarget(site),
+                          },
+                      ]
+                    : []),
                 ...(can('disposalSite', 'update')
                     ? [
                           {
@@ -161,10 +167,10 @@ function DisposalSitesPage() {
     );
 
     return (
-        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: 'Celdas de disposición' }]}>
+        <AppLayout breadcrumbs={[{ label: 'Inicio', to: '/organizations' }, { label: terms.sitesTitle }]}>
             <Tabs value={view} onValueChange={(value) => setView(value as 'table' | 'cards')} className="contents">
                 <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h1 className="text-2xl font-semibold text-foreground">Celdas de disposición final</h1>
+                    <h1 className="text-2xl font-semibold text-foreground">{terms.sitesHeading}</h1>
                     <div className="flex flex-wrap items-center gap-2">
                         <TabsList variant="line" className="hidden md:inline-flex">
                             <TabsTrigger value="table">Tabla</TabsTrigger>
@@ -173,7 +179,7 @@ function DisposalSitesPage() {
                         {can('disposalSite', 'create') && (
                             <Button disabled={!isOnline} onClick={() => navigate({ to: '/disposal-sites/new' })}>
                                 <Plus />
-                                Crear sitio
+                                Crear {terms.wasteEnabled ? 'sitio' : terms.site}
                             </Button>
                         )}
                     </div>
@@ -192,7 +198,7 @@ function DisposalSitesPage() {
                 <Alert variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
-                        {(error as ApiError).message ?? 'No se pudieron cargar los sitios.'}
+                        {(error as ApiError).message ?? `No se pudieron cargar los ${terms.wasteEnabled ? 'sitios' : 'lugares'}.`}
                     </AlertDescription>
                 </Alert>
             )}
@@ -208,7 +214,7 @@ function DisposalSitesPage() {
             )}
 
             {!isPending && (!sites || sites.length === 0) && (
-                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay sitios.</p>
+                <p className="py-8 text-center text-sm text-muted-foreground">Todavía no hay {terms.wasteEnabled ? 'sitios' : 'lugares'}.</p>
             )}
 
             {!!sites?.length && (

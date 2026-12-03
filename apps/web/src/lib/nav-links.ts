@@ -29,6 +29,8 @@ import {
   Recycle,
   Container,
   Inbox,
+  MapPin,
+  Package,
   type LucideIcon,
 } from "lucide-react";
 
@@ -36,6 +38,7 @@ export type NavLink = {
   to: string;
   label: string;
   icon: LucideIcon;
+  withoutWaste?: { label: string; icon: LucideIcon };
   resource?: string | string[];
   superadminOnly?: boolean;
   adminOnly?: boolean;
@@ -64,7 +67,7 @@ export const NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       {
-        to: "/waste-requests",
+        to: "/orders",
         label: "Solicitudes",
         icon: ClipboardList,
         resource: "wasteRequest",
@@ -148,9 +151,10 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       { to: "/roles", label: "Roles", icon: ShieldCheck, resource: "ac" },
       {
-        to: "/waste-types",
+        to: "/items",
         label: "Residuos",
         icon: Recycle,
+        withoutWaste: { label: "Productos", icon: Package },
         resource: "wasteType",
       },
       {
@@ -202,6 +206,7 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/disposal-sites",
         label: "Celdas de disposición",
         icon: Warehouse,
+        withoutWaste: { label: "Lugares", icon: MapPin },
         resource: "disposalSite",
       },
       { to: "/areas", label: "Áreas", icon: LandPlot, resource: "area" },

@@ -5,6 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '../../lib/api-client';
 import { AddressLocationMap } from '../AddressLocationMap';
+import { useBusinessTerms } from '../../lib/business-terms';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -29,6 +30,7 @@ const emptyForm: CreateDisposalSite = {
 export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone: () => void }) {
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
+    const terms = useBusinessTerms();
     const [form, setForm] = useState<CreateDisposalSite>(
         site
             ? {
@@ -51,7 +53,7 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
             return apiClient.post<DisposalSite>('/api/disposal-sites', form);
         },
         onSuccess: async () => {
-            toast.success(site ? 'Sitio actualizado.' : 'Sitio creado.');
+            toast.success(`${terms.wasteEnabled ? 'Sitio' : 'Lugar'} ${site ? 'actualizado' : 'creado'}.`);
             await queryClient.invalidateQueries({ queryKey: disposalSitesQueryKey });
             onDone();
         },
@@ -69,7 +71,7 @@ export function DisposalSiteForm({ site, onDone }: { site?: DisposalSite; onDone
                     <Alert variant="destructive">
                         <AlertCircle />
                         <AlertDescription>
-                            {(save.error as ApiError).message ?? 'No se pudo guardar el sitio.'}
+                            {(save.error as ApiError).message ?? `No se pudo guardar el ${terms.wasteEnabled ? 'sitio' : terms.site}.`}
                         </AlertDescription>
                     </Alert>
                 )}

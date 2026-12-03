@@ -103,7 +103,7 @@ export class WasteRequestNotificationsService {
         shortfallKg: input.progress.shortfallKg,
         overageKg: input.progress.overageKg,
         tolerancePercent: input.progress.tolerancePercent,
-        requestUrl: `${webUrl}/waste-requests`,
+        requestUrl: `${webUrl}/orders`,
       },
       { organizationId },
     );
@@ -154,7 +154,7 @@ export class WasteRequestNotificationsService {
         requesterName: wasteRequest.requesterName,
         requesterDocumentNumber: wasteRequest.requesterDocumentNumber,
         organizationName: organization,
-        requestsUrl: `${webUrl}/waste-requests`,
+        requestsUrl: `${webUrl}/orders`,
       },
       { organizationId, clientId: wasteRequest.clientId },
     );
