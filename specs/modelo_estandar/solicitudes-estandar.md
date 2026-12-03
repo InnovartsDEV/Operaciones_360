@@ -1,6 +1,6 @@
 # Solicitudes estándar · diseño
 
-Estado: **aprobado** por el dueño el 2026-12-03. S1, S2 y S3 hechos; siguen S4 a S6.
+Estado: **aprobado** por el dueño el 2026-12-03. S1 a S4 hechos; siguen S5 y S6.
 
 Objetivo: que la solicitud sirva a cualquier empresa, ordenando **lo que ya existe**. Del modelo *Purchase Order Management* (POM) se toma solo la forma de separar los datos. No se agregan procesos nuevos.
 
@@ -102,7 +102,7 @@ Cada paso es una migración y un commit, con revisión antes del siguiente.
 | S1 ✅ | `order_stops` | 114 recogidas |
 | S2 ✅ | `order_transports` | Las que tengan algún dato de transporte |
 | S3 ✅ | `order_quotes`, `order_contracts`, `order_contract_vehicles` | 41 cotizaciones; contratos: los que tengan algún dato |
-| S4 | `order_credit_checks` | Las que tengan algún dato de cartera |
+| S4 ✅ | `order_credit_checks` | Las que tengan algún dato de cartera |
 | S5 | `order_client_deliveries` y sus vehículos | 5 |
 | S6 | Desatar de residuos (§5) y entrega (§4) | Sin mover datos |
 

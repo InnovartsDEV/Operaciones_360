@@ -16,6 +16,13 @@ import {
   type OrderPickupRow,
 } from '../../../../../lib/order-pickup';
 import {
+  createOrderCreditCheck,
+  ORDER_CREDIT_CHECK_SELECT,
+  orderCreditCheckFields,
+  writeOrderCreditCheck,
+  type OrderCreditCheckRow,
+} from '../../../../../lib/order-credit-check';
+import {
   contractVehiclesCreate,
   createOrderContract,
   hasNonEmptyValue,
@@ -87,6 +94,7 @@ const wasteRequestInclude = {
   transport: { select: ORDER_TRANSPORT_SELECT },
   quote: { select: ORDER_QUOTE_SELECT },
   contract: { select: ORDER_CONTRACT_SELECT },
+  creditCheck: { select: ORDER_CREDIT_CHECK_SELECT },
   items: {
     orderBy: { id: 'asc' },
     include: {
@@ -130,6 +138,7 @@ type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   transport?: OrderTransportRow | null;
   quote?: OrderQuoteRow | null;
   contract?: OrderContractRow | null;
+  creditCheck?: OrderCreditCheckRow | null;
   client?: { siesaVerified: boolean } | null;
   items?: PrismaWasteRequestItemWithTreatment[];
   generadores?: PrismaWasteRequestGenerator[];
@@ -169,12 +178,13 @@ function toWasteRequest(
   source: PrismaWasteRequestWithItems,
   services: WasteRequestService[],
 ): WasteRequest {
-  const { transport, quote, contract, ...order } = source;
+  const { transport, quote, contract, creditCheck, ...order } = source;
   const row = {
     ...order,
     ...orderTransportFields(transport),
     ...orderQuoteFields(quote),
     ...orderContractFields(contract),
+    ...orderCreditCheckFields(creditCheck),
   };
   const items = (row.items ?? []).map(toItem);
   const transportValue = decimalOrNull(row.transportValue);
@@ -343,11 +353,13 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               observations: data.observations,
               dataProcessingAccepted: data.dataProcessingAccepted,
               paymentTerms: data.paymentTerms,
-              creditStudyAuthorized: data.creditStudyAuthorized,
               clientId: data.clientId,
-              carteraHasOverdue: data.carteraHasOverdue,
-              carteraCheckFailed: data.carteraCheckFailed,
-              carteraCheckedAt: data.carteraCheckedAt,
+              creditCheck: createOrderCreditCheck({
+                carteraHasOverdue: data.carteraHasOverdue,
+                carteraCheckFailed: data.carteraCheckFailed,
+                carteraCheckedAt: data.carteraCheckedAt,
+                creditStudyAuthorized: data.creditStudyAuthorized,
+              }),
               assignedMemberId: data.assignedMemberId ?? null,
               deliveryVehicleIds: data.delivery?.vehicleIds ?? [],
               deliveryPrincipalVehicleId:
@@ -528,6 +540,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           data: legalRepresentative,
         });
       }
+      const creditCheck = await writeOrderCreditCheck(tx, id, {
+        creditStudyAuthorized: data.creditStudyAuthorized,
+      });
       await tx.orderLine.deleteMany({ where: { wasteRequestId: id } });
       await tx.orderWasteGenerator.deleteMany({
         where: { wasteRequestId: id },
@@ -575,7 +590,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           observations: data.observations,
           dataProcessingAccepted: data.dataProcessingAccepted,
           paymentTerms: data.paymentTerms,
-          creditStudyAuthorized: data.creditStudyAuthorized,
+          ...creditCheck,
           ...(data.delivery !== undefined
             ? {
                 deliveryVehicleIds: data.delivery?.vehicleIds ?? [],
@@ -798,6 +813,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       quoteRespondedAt: data.quoteRespondedAt,
     });
     const upsertQuote = hasNonEmptyValue(quoteChanges);
+    const creditCheck = await writeOrderCreditCheck(client, id, {
+      carteraHasOverdue: data.carteraHasOverdue,
+      carteraCheckFailed: data.carteraCheckFailed,
+      carteraCheckedAt: data.carteraCheckedAt,
+      carteraOverdueApproved: data.carteraOverdueApproved,
+    });
     if (hasQuoteChanges(quoteChanges) && !upsertQuote) {
       await client.orderQuote.updateMany({
         where: { orderId: id },
@@ -812,18 +833,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         statusReason: data.statusReason,
         statusChangedAt: data.statusChangedAt,
         statusChangedBy: data.statusChangedBy,
-        ...(data.carteraHasOverdue !== undefined
-          ? { carteraHasOverdue: data.carteraHasOverdue }
-          : {}),
-        ...(data.carteraCheckFailed !== undefined
-          ? { carteraCheckFailed: data.carteraCheckFailed }
-          : {}),
-        ...(data.carteraCheckedAt !== undefined
-          ? { carteraCheckedAt: data.carteraCheckedAt }
-          : {}),
-        ...(data.carteraOverdueApproved !== undefined
-          ? { carteraOverdueApproved: data.carteraOverdueApproved }
-          : {}),
+        ...creditCheck,
         ...(data.assignedMemberId !== undefined
           ? { assignedMemberId: data.assignedMemberId }
           : {}),
@@ -892,21 +902,17 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     data: WasteRequestCarteraUpdate,
   ): Promise<WasteRequest> {
-    const row = await this.prisma.order.update({
-      where: { id },
-      include: wasteRequestInclude,
-      data: {
-        updatedAt: data.updatedAt,
-        ...(data.carteraHasOverdue !== undefined
-          ? { carteraHasOverdue: data.carteraHasOverdue }
-          : {}),
-        ...(data.carteraCheckFailed !== undefined
-          ? { carteraCheckFailed: data.carteraCheckFailed }
-          : {}),
-        ...(data.carteraCheckedAt !== undefined
-          ? { carteraCheckedAt: data.carteraCheckedAt }
-          : {}),
-      },
+    const row = await this.prisma.$transaction(async (tx) => {
+      const creditCheck = await writeOrderCreditCheck(tx, id, {
+        carteraHasOverdue: data.carteraHasOverdue,
+        carteraCheckFailed: data.carteraCheckFailed,
+        carteraCheckedAt: data.carteraCheckedAt,
+      });
+      return tx.order.update({
+        where: { id },
+        include: wasteRequestInclude,
+        data: { updatedAt: data.updatedAt, ...creditCheck },
+      });
     });
     return hydrate(this.prisma, row);
   }

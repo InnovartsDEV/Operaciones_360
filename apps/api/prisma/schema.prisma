@@ -916,15 +916,11 @@ model Order {
   observations           String?                  @db.Text
   dataProcessingAccepted Boolean                  @default(false) @map("data_processing_accepted")
   paymentTerms           WasteRequestPaymentTerms @default(CONTADO) @map("payment_terms")
-  creditStudyAuthorized  Boolean                  @default(false) @map("credit_study_authorized")
 
   clientId String @map("client_id") @db.Uuid
   client   Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
 
-  carteraHasOverdue      Boolean?  @map("cartera_has_overdue")
-  carteraCheckFailed     Boolean?  @map("cartera_check_failed")
-  carteraCheckedAt       DateTime? @map("cartera_checked_at") @db.Timestamptz(3)
-  carteraOverdueApproved Boolean   @default(false) @map("cartera_overdue_approved")
+  creditCheck OrderCreditCheck?
 
   assignedMemberId String? @map("assigned_member_id") @db.Uuid
   assignedMember   Member? @relation(fields: [assignedMemberId], references: [id], onDelete: SetNull)
@@ -2487,6 +2483,20 @@ model OrderContractVehicle {
 
   @@unique([orderId, position])
   @@map("order_contract_vehicles")
+}
+
+model OrderCreditCheck {
+  orderId                String    @id @map("order_id") @db.Uuid
+  order                  Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  carteraHasOverdue      Boolean?  @map("has_overdue")
+  carteraCheckFailed     Boolean?  @map("check_failed")
+  carteraCheckedAt       DateTime? @map("checked_at") @db.Timestamptz(3)
+  carteraOverdueApproved Boolean   @default(false) @map("overdue_approved")
+  creditStudyAuthorized  Boolean   @default(false) @map("study_authorized")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("order_credit_checks")
 }
 
 model OrderWaste {
