@@ -49,12 +49,15 @@ describe('WasteRequestScheduleSyncAdapter', () => {
   });
 
   it('does nothing for services without a waste request', async () => {
-    const { adapter, syncAfterServiceChange } = makeAdapter('native:abc');
+    const { adapter, syncAfterServiceChange } = makeAdapter(null);
 
-    await adapter.onServiceCancelled({
+    await adapter.onServiceUpdated({
       serviceId: 'svc-1',
       organizationId: 'org-1',
-      externalRequestId: 'native:abc',
+      vehicleId: 'veh-2',
+      driverName: 'Ana',
+      serviceDate: new Date('2026-10-07T00:00:00.000Z'),
+      pickupTime: '09:30',
     });
 
     expect(syncAfterServiceChange).not.toHaveBeenCalled();

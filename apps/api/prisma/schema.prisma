@@ -998,6 +998,7 @@ model Order {
   referencingRouteTemplates RouteTemplate[]   @relation("RouteTemplateReferenceOrder")
   receivingWindows          ReceivingWindow[] @relation("ReceivingWindowOrder")
   referencingTripStops      TripStop[]        @relation("TripStopReferenceOrder")
+  tripStops                 TripStop[]        @relation("TripStopOrder")
 
   @@unique([organizationId, folio])
   @@index([organizationId])
@@ -1819,7 +1820,8 @@ model TripStop {
   notificationSentAt   DateTime? @map("notification_sent_at") @db.Timestamptz(3)
   collectionNotifiedAt DateTime? @map("collection_notified_at") @db.Timestamptz(3)
 
-  externalRequestId String? @map("external_request_id")
+  externalRequestId String? @map("order_id") @db.Uuid
+  order             Order?  @relation("TripStopOrder", fields: [externalRequestId], references: [id], onDelete: Restrict)
   requestSequence   Int?    @map("request_sequence")
 
   isClientDelivery        Boolean @default(false) @map("is_client_delivery")
@@ -1852,7 +1854,6 @@ model TripStop {
   @@unique([fixedRouteStopId, serviceDate])
   @@unique([externalRequestId, requestSequence])
   @@unique([organizationId, serviceNumber])
-  @@index([externalRequestId])
   @@index([organizationId])
   @@index([organizationId, serviceDate])
   @@index([serviceDate])

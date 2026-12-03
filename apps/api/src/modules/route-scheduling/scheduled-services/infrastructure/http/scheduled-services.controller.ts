@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   Body,
   Controller,
@@ -24,7 +23,6 @@ import { UpdateScheduledServiceDto } from './dto/update-scheduled-service.dto';
 import { UpdateScheduledServiceStatusDto } from './dto/update-scheduled-service-status.dto';
 import { UpdateScheduledServicePriorityDto } from './dto/update-scheduled-service-priority.dto';
 import { RecordScheduledServiceResultDto } from './dto/record-scheduled-service-result.dto';
-import { NATIVE_EXTERNAL_ID_PREFIX } from '../../../domain/external-request-id';
 
 @RequireActiveOrg()
 @Controller('scheduled-services')
@@ -56,7 +54,7 @@ export class ScheduledServicesController {
     const { service, notification } =
       await this.scheduledServicesService.scheduleAdHoc({
         organizationId: session.session.activeOrganizationId!,
-        externalRequestId: `${NATIVE_EXTERNAL_ID_PREFIX}${randomUUID()}`,
+        externalRequestId: null,
         vehicleId: dto.vehicleId,
         clientId: dto.clientId ?? null,
         serviceDate: dto.serviceDate,

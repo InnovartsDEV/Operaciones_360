@@ -76,7 +76,6 @@ import {
   CLIENT_FINAL_DESTINATION_PORT,
   type ClientFinalDestinationPort,
 } from '../../domain/ports/client-final-destination.port';
-import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
   CLIENT_WASTE_TYPES_PORT,
   type ClientWasteTypesPort,
@@ -1068,11 +1067,7 @@ export class DriverPortalService {
     routeDisposalSiteId: string | null,
   ): Promise<DriverDisposalSite[]> {
     let siteIds: string[] = [];
-    if (
-      externalRequestId &&
-      !isNativeExternalRequestId(externalRequestId) &&
-      this.finalDestination
-    ) {
+    if (externalRequestId && this.finalDestination) {
       const byRequest = await this.finalDestination.findRequestDisposalSiteIds(
         organizationId,
         [externalRequestId],
@@ -1713,10 +1708,7 @@ export class DriverPortalService {
         pickupTime: s.pickupTime,
         status: s.status,
         sourceType: s.sourceType,
-        origin:
-          s.externalRequestId && !isNativeExternalRequestId(s.externalRequestId)
-            ? ('WASTE_REQUEST' as const)
-            : s.sourceType,
+        origin: s.externalRequestId ? ('WASTE_REQUEST' as const) : s.sourceType,
         clientName: s.clientId ? (names[s.clientId] ?? null) : null,
         label: s.label,
         address: location?.address ?? null,

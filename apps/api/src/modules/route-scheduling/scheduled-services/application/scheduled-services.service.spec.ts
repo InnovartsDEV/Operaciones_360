@@ -41,7 +41,7 @@ const existingService = {
   label: 'Puntual',
   estimatedLoad: 10,
   serviceNumber: 'SVC-1',
-  externalRequestId: 'native:abc',
+  externalRequestId: null,
   crew: [],
   wasteTypes: [],
 };
@@ -1426,7 +1426,7 @@ describe('ScheduledServicesService', () => {
   describe('waste types', () => {
     const native = {
       ...baseInput,
-      externalRequestId: 'native:abc',
+      externalRequestId: null,
     };
     const allowed = [
       { id: 'wt-1', name: 'Aceites' },

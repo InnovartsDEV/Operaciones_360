@@ -85,7 +85,7 @@ export interface AdHocScheduledServiceToCreate {
   label: string | null;
   estimatedLoad: number;
   notificationEmail: string | null;
-  externalRequestId: string;
+  externalRequestId: string | null;
   priority: ScheduledServicePriority;
   crew: CrewMemberInput[];
   wasteTypeIds: string[];

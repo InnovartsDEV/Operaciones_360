@@ -88,7 +88,7 @@ function makeService(options: {
         .fn()
         .mockResolvedValue([
           { externalRequestId: REQUEST_ID },
-          { externalRequestId: 'native:otro' },
+          { externalRequestId: null },
         ]),
     },
     orderNotificationSettings: {

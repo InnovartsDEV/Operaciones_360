@@ -181,7 +181,7 @@ describe('ServiceAddressResolver', () => {
         sourceType: 'AD_HOC',
         fixedRouteId: null,
         fixedRouteStopId: null,
-        externalRequestId: 'native:abc',
+        externalRequestId: null,
       }),
     ]);
 

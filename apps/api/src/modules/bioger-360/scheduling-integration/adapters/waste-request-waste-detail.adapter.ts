@@ -14,7 +14,6 @@ export class WasteRequestWasteDetailAdapter implements ServiceWasteDetailPort {
     organizationId: string,
     externalRequestId: string,
   ): Promise<ScheduleExpectedWaste[]> {
-    if (!UUID_PATTERN.test(externalRequestId)) return [];
     const items = await this.prisma.orderLine.findMany({
       where: {
         wasteRequestId: externalRequestId,

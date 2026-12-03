@@ -1,8 +1,5 @@
 import type { Prisma } from '@prisma/client';
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export async function requestIdsByService(
   client: Prisma.TransactionClient,
   serviceIds: readonly string[],
@@ -17,9 +14,7 @@ export async function requestIdsByService(
     select: { id: true, externalRequestId: true },
   });
   for (const row of rows) {
-    if (row.externalRequestId && UUID_PATTERN.test(row.externalRequestId)) {
-      result.set(row.id, row.externalRequestId);
-    }
+    if (row.externalRequestId) result.set(row.id, row.externalRequestId);
   }
   return result;
 }

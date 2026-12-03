@@ -15,7 +15,6 @@ import {
   CLIENT_FINAL_DESTINATION_PORT,
   type ClientFinalDestinationPort,
 } from '../../domain/ports/client-final-destination.port';
-import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import type { ScheduledService } from '../../fixed-routes/domain/entities/scheduled-service.entity';
 import {
   SCHEDULED_SERVICE_REPOSITORY,
@@ -179,9 +178,7 @@ export class CollectionEvidenceService {
       ...new Set(
         withResult
           .map((service) => service.externalRequestId)
-          .filter(
-            (id): id is string => id !== null && !isNativeExternalRequestId(id),
-          ),
+          .filter((id): id is string => id !== null),
       ),
     ];
     const routeIds = [

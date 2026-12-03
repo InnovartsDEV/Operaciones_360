@@ -24,7 +24,6 @@ import {
   type RouteExclusionRepositoryPort,
 } from '../domain/ports/route-exclusion.repository.port';
 import { parseServiceDate } from '../domain/parse-service-date';
-import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
@@ -412,11 +411,7 @@ export class ScheduleServicesService {
     lng: number | null;
   }> {
     const externalId = service.externalRequestId;
-    if (
-      externalId &&
-      !isNativeExternalRequestId(externalId) &&
-      this.serviceLocation
-    ) {
+    if (externalId && this.serviceLocation) {
       const locations = await this.serviceLocation.findServiceLocations(
         organizationId,
         [externalId],
@@ -451,13 +446,7 @@ export class ScheduleServicesService {
     service: ScheduledService,
   ): Promise<ScheduleExpectedWaste[]> {
     const externalId = service.externalRequestId;
-    if (
-      !externalId ||
-      isNativeExternalRequestId(externalId) ||
-      !this.wasteDetail
-    ) {
-      return [];
-    }
+    if (!externalId || !this.wasteDetail) return [];
     return this.wasteDetail.findExpectedWaste(organizationId, externalId);
   }
 }

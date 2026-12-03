@@ -34,7 +34,6 @@ import {
   CLIENT_DIRECTORY_PORT,
   type ClientDirectoryPort,
 } from '../../domain/ports/client-directory.port';
-import { isNativeExternalRequestId } from '../../domain/external-request-id';
 
 const MAX_CLIENT_ESTIMATE_LOOKUPS = 25;
 
@@ -313,9 +312,7 @@ export class PlannedRouteService {
     const externalIds = distinct(
       services
         .map((s) => s.externalRequestId)
-        .filter(
-          (id): id is string => id !== null && !isNativeExternalRequestId(id),
-        ),
+        .filter((id): id is string => id !== null),
     );
     const locations = this.serviceLocation
       ? await this.serviceLocation.findServiceLocations(
@@ -332,11 +329,9 @@ export class PlannedRouteService {
         ? routesById.get(service.fixedRouteId)
         : undefined;
 
-      const location =
-        service.externalRequestId &&
-        !isNativeExternalRequestId(service.externalRequestId)
-          ? locations[service.externalRequestId]
-          : undefined;
+      const location = service.externalRequestId
+        ? locations[service.externalRequestId]
+        : undefined;
       const provisionalAddress = pickServiceAddress({
         requestAddress: location?.address,
         stopAddress: stop?.address,

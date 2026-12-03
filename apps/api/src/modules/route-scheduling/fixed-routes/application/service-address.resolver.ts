@@ -5,7 +5,6 @@ import {
   FIXED_ROUTE_REPOSITORY,
   type FixedRouteRepositoryPort,
 } from '../domain/ports/fixed-route.repository.port';
-import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
   SERVICE_LOCATION_PORT,
   type ExternalServiceLocation,
@@ -18,10 +17,7 @@ import {
 } from '../../domain/ports/recurring-demand.port';
 
 export function requestExternalId(service: ScheduledService): string | null {
-  const externalId = service.externalRequestId;
-  return externalId && !isNativeExternalRequestId(externalId)
-    ? externalId
-    : null;
+  return service.externalRequestId;
 }
 
 export function pickServiceAddress(sources: {

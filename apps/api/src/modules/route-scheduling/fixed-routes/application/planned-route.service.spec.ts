@@ -294,13 +294,13 @@ describe('PlannedRouteService', () => {
     ]);
   });
 
-  it('does not send native external ids to the location port', async () => {
+  it('does not query locations for ad hoc services without a request', async () => {
     const services = [
       makeService({
         id: 'ss-native',
         sourceType: 'AD_HOC',
         clientId: 'client-2',
-        externalRequestId: 'native:abc-123',
+        externalRequestId: null,
       }),
     ];
     const findServiceLocations = jest.fn().mockResolvedValue({});

@@ -18,9 +18,6 @@ import {
 import { WasteRequestNotificationsService } from './waste-request-notifications.service';
 import { DeliveryWindowsService } from '../../../route-scheduling/scheduled-services/application/delivery-windows.service';
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 type StoredProgressRequest = {
   id: string;
   organizationId: string;
@@ -73,7 +70,7 @@ export class WasteRequestProgressService {
       ...new Set(
         services
           .map((service) => service.externalRequestId)
-          .filter((id): id is string => !!id && UUID_PATTERN.test(id)),
+          .filter((id): id is string => id !== null),
       ),
     ];
     for (const requestId of requestIds) {

@@ -60,7 +60,6 @@ import {
   type ScheduledServiceRepositoryPort,
 } from '../../fixed-routes/domain/ports/scheduled-service.repository.port';
 import { bogotaTodayDate } from '../../../../common/date/bogota-date';
-import { isNativeExternalRequestId } from '../../domain/external-request-id';
 import {
   assertDriverFleetAllowed,
   assertVehicleFleetAllowed,
@@ -124,10 +123,7 @@ function timeConflictMessage(conflict: VehicleTimeConflict): string {
 function isRequestLinkedService(
   service: ScheduledService,
 ): service is ScheduledService & { externalRequestId: string } {
-  return (
-    !!service.externalRequestId &&
-    !isNativeExternalRequestId(service.externalRequestId)
-  );
+  return !!service.externalRequestId;
 }
 
 function formatServiceDay(date: Date): string {
@@ -137,7 +133,7 @@ function formatServiceDay(date: Date): string {
 
 export type ScheduleAdHocInput = {
   organizationId: string;
-  externalRequestId: string;
+  externalRequestId: string | null;
   vehicleId: string;
   clientId: string | null;
   serviceDate: string;
@@ -192,7 +188,7 @@ export class ScheduledServicesService {
       throw new BadRequestException(SCHEDULED_SERVICE_INVALID_VEHICLE_MESSAGE);
     }
 
-    if (isNativeExternalRequestId(input.externalRequestId)) {
+    if (input.externalRequestId === null) {
       await this.validateWasteTypes(
         input.organizationId,
         input.clientId,
@@ -296,9 +292,7 @@ export class ScheduledServicesService {
 
     const isFixedRoute = existing.sourceType === 'FIXED_ROUTE';
     const isRequestLinked =
-      existing.sourceType === 'AD_HOC' &&
-      !!existing.externalRequestId &&
-      !isNativeExternalRequestId(existing.externalRequestId);
+      existing.sourceType === 'AD_HOC' && isRequestLinkedService(existing);
     if (isFixedRoute && dto.clientId !== undefined) {
       throw new BadRequestException(
         SCHEDULED_SERVICE_FIXED_ROUTE_CLIENT_LOCKED_MESSAGE,

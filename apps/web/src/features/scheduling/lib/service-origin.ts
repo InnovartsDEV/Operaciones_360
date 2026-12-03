@@ -1,7 +1,5 @@
 import type { ScheduledService } from '@repo/shared';
 
-const NATIVE_EXTERNAL_ID_PREFIX = 'native:';
-
 const EDITABLE_STATUSES: ScheduledService['status'][] = ['PROGRAMADO', 'CONFIRMADO'];
 
 type OriginFields = Pick<ScheduledService, 'sourceType' | 'externalRequestId' | 'status'>;
@@ -11,11 +9,7 @@ export function isFixedRouteService(service: OriginFields) {
 }
 
 export function isRequestLinkedService(service: OriginFields) {
-    return (
-        service.sourceType === 'AD_HOC' &&
-        !!service.externalRequestId &&
-        !service.externalRequestId.startsWith(NATIVE_EXTERNAL_ID_PREFIX)
-    );
+    return service.sourceType === 'AD_HOC' && !!service.externalRequestId;
 }
 
 export function isServiceEditable(service: OriginFields) {

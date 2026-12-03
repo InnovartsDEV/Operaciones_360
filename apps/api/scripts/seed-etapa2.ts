@@ -725,7 +725,7 @@ async function main() {
   }
 
   async function clientDelivery(input: {
-    externalRequestId: string;
+    externalRequestId: string | null;
     requestSequence: number | null;
     referenceWasteRequestId: string | null;
     label: string;
@@ -770,7 +770,7 @@ async function main() {
     unitId: ton.id,
   });
   await clientDelivery({
-    externalRequestId: `native:${randomUUID()}`,
+    externalRequestId: null,
     requestSequence: null,
     referenceWasteRequestId: reqE.id,
     label: `Entrega adicional ${reqE.folio}`,

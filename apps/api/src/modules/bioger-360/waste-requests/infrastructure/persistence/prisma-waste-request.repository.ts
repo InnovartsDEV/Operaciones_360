@@ -205,9 +205,6 @@ const IN_PROGRESS_STATUSES: WasteRequestStatus[] = [
   'EN_EJECUCION',
 ];
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 async function overdueRequestIds(
   client: Prisma.TransactionClient,
   organizationId: string,
@@ -232,7 +229,7 @@ async function overdueRequestIds(
   });
   return rows
     .map((row) => row.externalRequestId)
-    .filter((id): id is string => !!id && UUID_PATTERN.test(id));
+    .filter((id): id is string => id !== null);
 }
 
 async function hydrateMany(
