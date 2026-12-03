@@ -1,4 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import {
+  ORDER_PICKUP_SELECT,
+  orderPickupFields,
+} from '../../../../lib/order-pickup';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type {
   ClientRecurringReference,
@@ -27,7 +31,7 @@ export class WasteRequestRecurringDemandAdapter implements RecurringDemandPort {
     const ids = [...new Set(clientIds)];
     if (ids.length === 0) return {};
 
-    const [clients, wasteRequests] = await Promise.all([
+    const [clients, orders] = await Promise.all([
       this.prisma.client.findMany({
         where: { id: { in: ids }, organizationId, deletedAt: null },
         select: { id: true, address: true },
@@ -38,16 +42,15 @@ export class WasteRequestRecurringDemandAdapter implements RecurringDemandPort {
         orderBy: [{ clientId: 'asc' }, { submittedAt: 'desc' }],
         select: {
           clientId: true,
-          pickupWeekdays: true,
-          pickupStartDate: true,
-          pickupFrequencyId: true,
-          pickupAddress: true,
-          pickupLat: true,
-          pickupLng: true,
+          stops: ORDER_PICKUP_SELECT,
         },
       }),
     ]);
 
+    const wasteRequests = orders.map(({ clientId, stops }) => ({
+      clientId,
+      ...orderPickupFields(stops),
+    }));
     const frequencyIds = [
       ...new Set(
         wasteRequests

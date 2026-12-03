@@ -26,9 +26,13 @@ describe('WasteRequestServiceLocationAdapter', () => {
     const findMany = jest.fn().mockResolvedValue([
       {
         id: 'wr-1',
-        pickupLat: 10.4,
-        pickupLng: -75.5,
-        pickupAddress: 'Cra 7 #1-2',
+        stops: [
+          {
+            lat: 10.4,
+            lng: -75.5,
+            address: 'Cra 7 #1-2',
+          },
+        ],
       },
     ]);
     const adapter = makeAdapter(findMany);
@@ -53,9 +57,13 @@ describe('WasteRequestServiceLocationAdapter', () => {
     const findMany = jest.fn().mockResolvedValue([
       {
         id: 'wr-1',
-        pickupLat: null,
-        pickupLng: null,
-        pickupAddress: 'Cra 7 #1-2',
+        stops: [
+          {
+            lat: null,
+            lng: null,
+            address: 'Cra 7 #1-2',
+          },
+        ],
       },
     ]);
     const adapter = makeAdapter(findMany);

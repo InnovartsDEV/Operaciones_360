@@ -283,10 +283,20 @@ async function main() {
       requesterPhone: '3000000000',
       clientId: client.id,
       requiresTransport: true,
-      axleConfigurationId: axle.id,
-      vehicleTypeId: axle.vehicleTypeId,
-      pickupAddress: 'Dirección de prueba báscula',
-      pickupStartDate: today,
+      transport: {
+        create: {
+          axleConfigurationId: axle.id,
+          vehicleTypeId: axle.vehicleTypeId,
+        },
+      },
+      stops: {
+        create: {
+          position: 1,
+          kind: 'PICKUP',
+          address: 'Dirección de prueba báscula',
+          startDate: today,
+        },
+      },
       dataProcessingAccepted: true,
       paymentTerms: 'CONTADO',
       pendienteDeProgramacion: false,

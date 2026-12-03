@@ -1,4 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import {
+  ORDER_PICKUP_SELECT,
+  orderPickupFields,
+} from '../../../../lib/order-pickup';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type {
   ExternalServiceLocation,
@@ -19,18 +23,17 @@ export class WasteRequestServiceLocationAdapter implements ServiceLocationPort {
       where: { organizationId, id: { in: externalIds }, deletedAt: null },
       select: {
         id: true,
-        pickupLat: true,
-        pickupLng: true,
-        pickupAddress: true,
+        stops: ORDER_PICKUP_SELECT,
       },
     });
 
     const result: Record<string, ExternalServiceLocation> = {};
     for (const wasteRequest of wasteRequests) {
+      const pickup = orderPickupFields(wasteRequest.stops);
       result[wasteRequest.id] = {
-        lat: wasteRequest.pickupLat,
-        lng: wasteRequest.pickupLng,
-        address: wasteRequest.pickupAddress,
+        lat: pickup.pickupLat,
+        lng: pickup.pickupLng,
+        address: pickup.pickupAddress,
       };
     }
 

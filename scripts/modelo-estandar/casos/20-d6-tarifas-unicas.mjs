@@ -107,7 +107,7 @@ if (!OLD) {
   const [[vehicleTariff]] = sql(`select id from tariffs where basis = 'VEHICLE_TYPE' limit 1`);
   check('Una línea de pedido no puede apuntar a una tarifa de vehículo', sqlFails(`update order_lines set tariff_id = '${vehicleTariff}' where id = (select id from order_lines where tariff_id is not null limit 1)`));
   const [[itemTariff]] = sql(`select id from tariffs where basis = 'ITEM_UNIT' limit 1`);
-  check('El transporte de un pedido no puede apuntar a una tarifa por ítem', sqlFails(`update orders set transport_tariff_id = '${itemTariff}' where id = (select id from orders where transport_tariff_id is not null limit 1)`));
+  check('El transporte de un pedido no puede apuntar a una tarifa por ítem', sqlFails(`update order_transports set transport_tariff_id = '${itemTariff}' where order_id = (select order_id from order_transports where transport_tariff_id is not null limit 1)`));
 }
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} comprobaciones correctas`);

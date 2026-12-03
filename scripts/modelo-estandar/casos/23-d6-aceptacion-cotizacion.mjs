@@ -16,18 +16,20 @@ const check = (name, ok, detail = '') => {
 };
 
 const PORTAL = { email: 'qa+portal-garcia@bioger.test', password: 'Estandar#2026x' };
-const [[orderId, clientId, lineTariffId, vehicleTariffId, listValue, listVehicle]] = sql(`select o.id, o.client_id, l.tariff_id, o.transport_tariff_id, l.list_tariff_value, o.list_vehicle_tariff_value
-  from orders o join order_lines l on l.order_id = o.id
+const [[orderId, clientId, lineTariffId, vehicleTariffId, listValue, listVehicle]] = sql(`select o.id, o.client_id, l.tariff_id, t.transport_tariff_id, l.list_tariff_value, t.list_vehicle_tariff_value
+  from orders o join order_lines l on l.order_id = o.id join order_transports t on t.order_id = o.id
   join client_portal_accounts a on a.client_id = o.client_id join users u on u.id = a.user_id
   where u.email = '${PORTAL.email}' and o.organization_id = '${ORG}' and o.deleted_at is null and o.status = 'PENDIENTE_COTIZACION'
-    and o.requires_transport and o.transport_tariff_id is not null and l.tariff_id is not null
+    and o.requires_transport and t.transport_tariff_id is not null and l.tariff_id is not null
     and (select count(*) from order_lines x where x.order_id = o.id) = 1
   order by o.folio limit 1`);
 const negotiated = (Number(listValue) + 25).toFixed(2);
 const negotiatedVehicle = (Number(listVehicle) + 1000).toFixed(2);
 sql(`update order_lines set tariff_value = ${negotiated} where order_id = '${orderId}'`);
-sql(`update orders set status = 'COTIZADA', quoted_value = ${negotiatedVehicle}, vehicle_tariff_value = ${negotiatedVehicle},
-  status_changed_at = now(), quote_responded_at = null where id = '${orderId}'`);
+sql(`update order_transports set vehicle_tariff_value = ${negotiatedVehicle} where order_id = '${orderId}'`);
+sql(`insert into order_quotes (order_id, value, updated_at) values ('${orderId}', ${negotiatedVehicle}, now())
+  on conflict (order_id) do update set value = excluded.value, responded_at = null, updated_at = now()`);
+sql(`update orders set status = 'COTIZADA', status_changed_at = now() where id = '${orderId}'`);
 
 const portal = await login(PORTAL.email, PORTAL.password);
 const accepted = await call(portal, 'POST', `client-portal/waste-requests/${orderId}/respond`, { decision: 'ACEPTADA_CLIENTE' });

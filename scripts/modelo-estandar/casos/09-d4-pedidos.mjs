@@ -89,9 +89,11 @@ if (created.ok) {
   const listed = (list.data?.items ?? list.data ?? []).some?.((r) => r.id === order.id);
   check('El filtro por tratamiento la encuentra', list.ok && listed, String(list.status));
 
-  const edited = await call(bioger, 'PATCH', `waste-requests/${order.id}`, { ...body, clientId: undefined, isPublicUtility: false, nuapCode: null, contractType: 'PRIVATE' });
+  const edited = await call(bioger, 'PATCH', `waste-requests/${order.id}`, { ...body, clientId: undefined, isPublicUtility: false, nuapCode: null, contractType: 'PRIVATE', pickupAddress: 'Calle editada 33 # 1-01', pickupWeekdays: ['Mar'], pickupLat: 10.4, pickupLng: null });
   const [[pu2, nuap2, ct2]] = sql(`select is_public_utility, coalesce(nuap_code, '-'), contract_type from order_wastes where order_id = '${order.id}'`);
   check('Editar la solicitud actualiza order_wastes', edited.ok && pu2 === 'f' && nuap2 === '-' && ct2 === 'PRIVATE', `${edited.status} ${pu2} ${nuap2} ${ct2} ${edited.ok ? '' : JSON.stringify(edited.body).slice(0, 200)}`);
+  const pickups = sql(`select address, array_to_string(weekdays, ','), lat is null and lng is null, location_id is not null from order_stops where order_id = '${order.id}'`);
+  check('Editar la recogida deja una sola parada con los datos nuevos', pickups.length === 1 && pickups[0].join('|') === 'Calle editada 33 # 1-01|Mar|t|t' && edited.data?.pickupAddress === 'Calle editada 33 # 1-01', JSON.stringify(pickups));
   const [[contractFrom = '', contractTo = '']] = sql(`select coalesce(metadata->'changes'->'contractType'->>'from', ''), coalesce(metadata->'changes'->'contractType'->>'to', '') from audit_logs where entity_type = 'WasteRequest' and entity_id = '${order.id}' and action like '%updated' order by created_at desc limit 1`);
   check('La auditoría registra el cambio de un dato de residuos (de PUBLIC a PRIVATE)', contractFrom === 'PUBLIC' && contractTo === 'PRIVATE', `${contractFrom} → ${contractTo}`);
   const [[lines2, profiles2]] = sql(`select count(*), count(w.order_line_id) from order_lines l left join order_line_wastes w on w.order_line_id = l.id where l.order_id = '${order.id}'`);

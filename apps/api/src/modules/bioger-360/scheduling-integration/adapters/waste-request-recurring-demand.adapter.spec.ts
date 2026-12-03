@@ -59,12 +59,16 @@ describe('WasteRequestRecurringDemandAdapter', () => {
       requests: [
         {
           clientId: 'client-1',
-          pickupWeekdays: ['Lun', 'Mié'],
-          pickupStartDate: new Date('2026-09-01T00:00:00.000Z'),
-          pickupFrequencyId: 'param-1',
-          pickupAddress: 'Cra 7 #1-2',
-          pickupLat: 4.6,
-          pickupLng: -74.1,
+          stops: [
+            {
+              weekdays: ['Lun', 'Mié'],
+              startDate: new Date('2026-09-01T00:00:00.000Z'),
+              frequencyId: 'param-1',
+              address: 'Cra 7 #1-2',
+              lat: 4.6,
+              lng: -74.1,
+            },
+          ],
         },
       ],
       parameters: [{ id: 'param-1', name: 'Semanal' }],
@@ -111,12 +115,16 @@ describe('WasteRequestRecurringDemandAdapter', () => {
       requests: [
         {
           clientId: 'client-1',
-          pickupWeekdays: [],
-          pickupStartDate: null,
-          pickupFrequencyId: null,
-          pickupAddress: null,
-          pickupLat: null,
-          pickupLng: null,
+          stops: [
+            {
+              weekdays: [],
+              startDate: null,
+              frequencyId: null,
+              address: null,
+              lat: null,
+              lng: null,
+            },
+          ],
         },
       ],
     });
@@ -142,12 +150,16 @@ describe('WasteRequestRecurringDemandAdapter', () => {
         requests: [
           {
             clientId: 'c2',
-            pickupWeekdays: ['Lun'],
-            pickupStartDate: null,
-            pickupFrequencyId: 'p1',
-            pickupAddress: 'R2',
-            pickupLat: null,
-            pickupLng: null,
+            stops: [
+              {
+                weekdays: ['Lun'],
+                startDate: null,
+                frequencyId: 'p1',
+                address: 'R2',
+                lat: null,
+                lng: null,
+              },
+            ],
           },
         ],
         parameters: [{ id: 'p1', name: 'Semanal' }],

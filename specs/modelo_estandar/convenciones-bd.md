@@ -85,7 +85,7 @@ Se permite **solo** para:
 Nunca para datos que se filtran, se suman o se relacionan. Hoy rompen esta regla:
 
 - `vehicles.documents` → tabla `resource_documents` (D3);
-- `waste_requests.contract_vehicles` → filas ligadas a vehículos (D4).
+- ✅ `waste_requests.contract_vehicles` → filas en `order_contract_vehicles` (2026-12-03). Quedan como texto, porque son copia de lo firmado y pueden no estar en la flota.
 
 Cumplen la regla, porque son fotos de datos que no cambian: `route_departures.crew` y los `checklist` de las salidas.
 

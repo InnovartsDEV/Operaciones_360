@@ -10,6 +10,33 @@ import {
   type OrderWasteFields,
 } from '../../../../../lib/order-waste-profile';
 import {
+  createOrderPickup,
+  ORDER_PICKUP_SELECT,
+  orderPickupFields,
+  type OrderPickupRow,
+} from '../../../../../lib/order-pickup';
+import {
+  contractVehiclesCreate,
+  createOrderContract,
+  hasNonEmptyValue,
+  hasQuoteChanges,
+  legalRepresentativeOf,
+  ORDER_CONTRACT_SELECT,
+  ORDER_QUOTE_SELECT,
+  orderContractFields,
+  orderQuoteFields,
+  quoteChangesOf,
+  type OrderContractRow,
+  type OrderQuoteRow,
+} from '../../../../../lib/order-commercial';
+import {
+  createOrderTransport,
+  ORDER_TRANSPORT_SELECT,
+  orderTransportFields,
+  upsertOrderTransport,
+  type OrderTransportRow,
+} from '../../../../../lib/order-transport';
+import {
   Prisma,
   type Order as PrismaWasteRequest,
   type OrderLine as PrismaWasteRequestItem,
@@ -20,7 +47,6 @@ import {
   isWasteRequestOverdue,
   nextWasteRequestService,
   normalizeDocumentNumber,
-  type ContractVehicle,
 } from '@repo/shared';
 import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
@@ -57,6 +83,10 @@ const wasteRequestInclude = {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
   wasteProfile: { select: ORDER_WASTE_SELECT },
+  stops: ORDER_PICKUP_SELECT,
+  transport: { select: ORDER_TRANSPORT_SELECT },
+  quote: { select: ORDER_QUOTE_SELECT },
+  contract: { select: ORDER_CONTRACT_SELECT },
   items: {
     orderBy: { id: 'asc' },
     include: {
@@ -96,6 +126,10 @@ type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
 
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   wasteProfile?: OrderWasteFields | null;
+  stops?: OrderPickupRow[];
+  transport?: OrderTransportRow | null;
+  quote?: OrderQuoteRow | null;
+  contract?: OrderContractRow | null;
   client?: { siesaVerified: boolean } | null;
   items?: PrismaWasteRequestItemWithTreatment[];
   generadores?: PrismaWasteRequestGenerator[];
@@ -104,14 +138,6 @@ type PrismaWasteRequestWithItems = PrismaWasteRequest & {
     user: { id: string; name: string; email: string | null };
   } | null;
 };
-
-function withoutPickupLocation<T extends { pickupLocationId: string | null }>(
-  fields: T,
-): Omit<T, 'pickupLocationId'> {
-  const copy: Partial<T> = { ...fields };
-  delete copy.pickupLocationId;
-  return copy as Omit<T, 'pickupLocationId'>;
-}
 
 function toItem({
   wasteProfile,
@@ -140,9 +166,16 @@ function decimalOrNull(value: { toNumber(): number } | null): number | null {
 }
 
 function toWasteRequest(
-  row: PrismaWasteRequestWithItems,
+  source: PrismaWasteRequestWithItems,
   services: WasteRequestService[],
 ): WasteRequest {
+  const { transport, quote, contract, ...order } = source;
+  const row = {
+    ...order,
+    ...orderTransportFields(transport),
+    ...orderQuoteFields(quote),
+    ...orderContractFields(contract),
+  };
   const items = (row.items ?? []).map(toItem);
   const transportValue = decimalOrNull(row.transportValue);
   const pricedItems = items.filter((item) => item.lineValue !== null);
@@ -164,11 +197,11 @@ function toWasteRequest(
         ? Math.round(row.tripsCount * ratesSum * 100) / 100
         : null;
   }
-  const { client, generadores, wasteProfile, ...fields } = row;
-  const rest = withoutPickupLocation(fields);
+  const { client, generadores, wasteProfile, stops, ...rest } = row;
   return {
     ...rest,
     ...orderWasteFields(wasteProfile),
+    ...orderPickupFields(stops),
     generators: (generadores ?? [])
       .map(({ generador }) => ({
         id: generador.id,
@@ -196,7 +229,6 @@ function toWasteRequest(
     quoteVatValue: decimalOrNull(row.quoteVatValue),
     requestedKg: decimalOrNull(row.requestedKg),
     deliveredKg: row.deliveredKg.toNumber(),
-    contractVehicles: row.contractVehicles as ContractVehicle[] | null,
   };
 }
 
@@ -292,10 +324,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               requesterName: data.requesterName,
               requesterEmail: data.requesterEmail,
               requesterPhone: data.requesterPhone,
-              legalRepresentative: data.legalRepresentative,
-              legalRepresentativeDocument: data.legalRepresentativeDocument,
-              legalRepresentativeDocumentPlace:
-                data.legalRepresentativeDocumentPlace,
+              contract: createOrderContract(data),
               wasteProfile: createOrderWaste(data),
               generadores: {
                 create: data.generatorIds.map((generadorId) => ({
@@ -303,25 +332,14 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                 })),
               },
               requiresTransport: data.requiresTransport,
-              vehicleTypeId: data.vehicleTypeId,
-              axleConfigurationId: data.axleConfigurationId,
-              manualTrips: data.manualTrips,
-              tripsCount: data.tripsCount,
               requestedKg: data.requestedKg,
-              tarifaVehiculoId: data.tarifaVehiculoId,
-              vehicleTariffValue: data.vehicleTariffValue,
-              listVehicleTariffValue: data.listVehicleTariffValue,
-              transportValue: data.transportValue,
-              pickupAddress: data.pickupAddress,
-              pickupDepartment: data.pickupDepartment,
-              pickupCity: data.pickupCity,
-              pickupLat: data.pickupLat,
-              pickupLng: data.pickupLng,
-              pickupFrequencyId: data.pickupFrequencyId,
-              pickupStartDate: data.pickupStartDate
-                ? parseDateOnly(data.pickupStartDate)
-                : null,
-              pickupWeekdays: data.pickupWeekdays,
+              transport: createOrderTransport(data),
+              stops: createOrderPickup({
+                ...data,
+                pickupStartDate: data.pickupStartDate
+                  ? parseDateOnly(data.pickupStartDate)
+                  : null,
+              }),
               observations: data.observations,
               dataProcessingAccepted: data.dataProcessingAccepted,
               paymentTerms: data.paymentTerms,
@@ -502,12 +520,23 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   }
 
   async update(id: string, data: WasteRequestToUpdate): Promise<WasteRequest> {
+    const legalRepresentative = legalRepresentativeOf(data);
     const row = await this.prisma.$transaction(async (tx) => {
+      if (!hasNonEmptyValue(legalRepresentative)) {
+        await tx.orderContract.updateMany({
+          where: { orderId: id },
+          data: legalRepresentative,
+        });
+      }
       await tx.orderLine.deleteMany({ where: { wasteRequestId: id } });
       await tx.orderWasteGenerator.deleteMany({
         where: { wasteRequestId: id },
       });
       await tx.orderWaste.deleteMany({ where: { orderId: id } });
+      await tx.orderTransport.deleteMany({ where: { orderId: id } });
+      await tx.orderStop.deleteMany({
+        where: { orderId: id, kind: 'PICKUP' },
+      });
       return tx.order.update({
         where: { id, deletedAt: null },
         include: wasteRequestInclude,
@@ -520,34 +549,29 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           requesterName: data.requesterName,
           requesterEmail: data.requesterEmail,
           requesterPhone: data.requesterPhone,
-          legalRepresentative: data.legalRepresentative,
-          legalRepresentativeDocument: data.legalRepresentativeDocument,
-          legalRepresentativeDocumentPlace:
-            data.legalRepresentativeDocumentPlace,
+          ...(hasNonEmptyValue(legalRepresentative)
+            ? {
+                contract: {
+                  upsert: {
+                    create: legalRepresentative,
+                    update: legalRepresentative,
+                  },
+                },
+              }
+            : {}),
           wasteProfile: createOrderWaste(data),
           generadores: {
             create: data.generatorIds.map((generadorId) => ({ generadorId })),
           },
           requiresTransport: data.requiresTransport,
-          vehicleTypeId: data.vehicleTypeId,
-          axleConfigurationId: data.axleConfigurationId,
-          manualTrips: data.manualTrips,
-          tripsCount: data.tripsCount,
           requestedKg: data.requestedKg,
-          tarifaVehiculoId: data.tarifaVehiculoId,
-          vehicleTariffValue: data.vehicleTariffValue,
-          listVehicleTariffValue: data.listVehicleTariffValue,
-          transportValue: data.transportValue,
-          pickupAddress: data.pickupAddress,
-          pickupDepartment: data.pickupDepartment,
-          pickupCity: data.pickupCity,
-          pickupLat: data.pickupLat,
-          pickupLng: data.pickupLng,
-          pickupFrequencyId: data.pickupFrequencyId,
-          pickupStartDate: data.pickupStartDate
-            ? parseDateOnly(data.pickupStartDate)
-            : null,
-          pickupWeekdays: data.pickupWeekdays,
+          transport: createOrderTransport(data),
+          stops: createOrderPickup({
+            ...data,
+            pickupStartDate: data.pickupStartDate
+              ? parseDateOnly(data.pickupStartDate)
+              : null,
+          }),
           observations: data.observations,
           dataProcessingAccepted: data.dataProcessingAccepted,
           paymentTerms: data.paymentTerms,
@@ -598,10 +622,25 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       await tx.order.update({
         where: { id },
         data: {
-          contractStartDate: parseDateOnly(contract.startDate),
-          contractEndDate: parseDateOnly(contract.endDate),
-          contractDurationMonths: contract.durationMonths,
-          contractVehicles: contract.vehicles ?? Prisma.DbNull,
+          contract: {
+            upsert: {
+              create: {
+                contractStartDate: parseDateOnly(contract.startDate),
+                contractEndDate: parseDateOnly(contract.endDate),
+                contractDurationMonths: contract.durationMonths,
+                vehicles: { create: contractVehiclesCreate(contract.vehicles) },
+              },
+              update: {
+                contractStartDate: parseDateOnly(contract.startDate),
+                contractEndDate: parseDateOnly(contract.endDate),
+                contractDurationMonths: contract.durationMonths,
+                vehicles: {
+                  deleteMany: {},
+                  create: contractVehiclesCreate(contract.vehicles),
+                },
+              },
+            },
+          },
         },
       });
       for (const item of pricing.items) {
@@ -614,8 +653,10 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         await tx.order.update({
           where: { id },
           data: {
-            vehicleTariffValue: pricing.vehicleTariffValue,
-            transportValue: pricing.transportValue ?? null,
+            transport: upsertOrderTransport({
+              vehicleTariffValue: pricing.vehicleTariffValue,
+              transportValue: pricing.transportValue ?? null,
+            }),
           },
         });
       }
@@ -626,7 +667,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   async setManualTrips(id: string, trips: number): Promise<void> {
     await this.prisma.order.update({
       where: { id },
-      data: { manualTrips: trips, tripsCount: trips },
+      data: {
+        transport: upsertOrderTransport({
+          manualTrips: trips,
+          tripsCount: trips,
+        }),
+      },
     });
   }
 
@@ -637,7 +683,9 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
   ): Promise<void> {
     await this.prisma.order.update({
       where: { id },
-      data: { axleConfigurationId, tripsCount },
+      data: {
+        transport: upsertOrderTransport({ axleConfigurationId, tripsCount }),
+      },
     });
   }
 
@@ -650,7 +698,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       if (transport) {
         await tx.order.update({
           where: { id },
-          data: transport,
+          data: { transport: upsertOrderTransport(transport) },
         });
       }
       for (const item of items) {
@@ -742,6 +790,20 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
     id: string,
     data: WasteRequestStatusUpdate,
   ): Promise<WasteRequest> {
+    const quoteChanges = quoteChangesOf({
+      quotedValue: data.quotedValue,
+      quoteVatRate: data.quoteVatRate,
+      quoteVatValue: data.quoteVatValue,
+      quoteObservations: data.quoteObservations,
+      quoteRespondedAt: data.quoteRespondedAt,
+    });
+    const upsertQuote = hasNonEmptyValue(quoteChanges);
+    if (hasQuoteChanges(quoteChanges) && !upsertQuote) {
+      await client.orderQuote.updateMany({
+        where: { orderId: id },
+        data: quoteChanges,
+      });
+    }
     const row = await client.order.update({
       where: { id },
       include: wasteRequestInclude,
@@ -768,20 +830,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
         ...(data.pendienteDeProgramacion !== undefined
           ? { pendienteDeProgramacion: data.pendienteDeProgramacion }
           : {}),
-        ...(data.quotedValue !== undefined
-          ? { quotedValue: data.quotedValue }
-          : {}),
-        ...(data.quoteVatRate !== undefined
-          ? { quoteVatRate: data.quoteVatRate }
-          : {}),
-        ...(data.quoteVatValue !== undefined
-          ? { quoteVatValue: data.quoteVatValue }
-          : {}),
-        ...(data.quoteObservations !== undefined
-          ? { quoteObservations: data.quoteObservations }
-          : {}),
-        ...(data.quoteRespondedAt !== undefined
-          ? { quoteRespondedAt: data.quoteRespondedAt }
+        ...(upsertQuote
+          ? {
+              quote: {
+                upsert: { create: quoteChanges, update: quoteChanges },
+              },
+            }
           : {}),
         ...(data.deliveryPrincipalVehicleId !== undefined
           ? { deliveryPrincipalVehicleId: data.deliveryPrincipalVehicleId }

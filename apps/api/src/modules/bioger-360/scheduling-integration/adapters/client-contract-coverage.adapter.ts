@@ -24,21 +24,28 @@ export class ClientContractCoverageAdapter implements ClientContractCoveragePort
         clientId: { in: ids },
         deletedAt: null,
         status: { in: [...CONTRACT_STATUSES] },
-        contractStartDate: { not: null },
-        contractEndDate: { not: null },
+        contract: {
+          is: {
+            contractStartDate: { not: null },
+            contractEndDate: { not: null },
+          },
+        },
       },
       select: {
         clientId: true,
-        contractStartDate: true,
-        contractEndDate: true,
+        contract: {
+          select: { contractStartDate: true, contractEndDate: true },
+        },
       },
     });
     for (const row of rows) {
-      if (!row.contractStartDate || !row.contractEndDate) continue;
+      const start = row.contract?.contractStartDate;
+      const end = row.contract?.contractEndDate;
+      if (!start || !end) continue;
       const list = windows.get(row.clientId) ?? [];
       list.push({
-        start: row.contractStartDate.toISOString().slice(0, 10),
-        end: row.contractEndDate.toISOString().slice(0, 10),
+        start: start.toISOString().slice(0, 10),
+        end: end.toISOString().slice(0, 10),
       });
       windows.set(row.clientId, list);
     }

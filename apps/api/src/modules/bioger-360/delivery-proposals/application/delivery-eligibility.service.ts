@@ -84,16 +84,19 @@ export class DeliveryEligibilityService {
       select: {
         id: true,
         folio: true,
-        contractStartDate: true,
-        contractEndDate: true,
+        contract: {
+          select: { contractStartDate: true, contractEndDate: true },
+        },
         items: { select: { wasteTypeId: true } },
       },
     });
-    if (!request || !request.contractStartDate || !request.contractEndDate) {
+    const start = request?.contract?.contractStartDate;
+    const end = request?.contract?.contractEndDate;
+    if (!request || !start || !end) {
       throw new ConflictException(CLIENT_DELIVERY_NO_CONTRACT_MESSAGE);
     }
-    const contractStartDate = isoDate(request.contractStartDate);
-    const contractEndDate = isoDate(request.contractEndDate);
+    const contractStartDate = isoDate(start);
+    const contractEndDate = isoDate(end);
     if (fromDate < contractStartDate || toDate > contractEndDate) {
       throw new ConflictException(CLIENT_DELIVERY_NO_CONTRACT_MESSAGE);
     }

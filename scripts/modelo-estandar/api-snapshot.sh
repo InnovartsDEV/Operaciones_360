@@ -13,7 +13,7 @@ JAR="${2:-scripts/modelo-estandar/out/cookies.txt}"
 API="${API_URL:-http://localhost:3001/api}"
 mkdir -p "$OUT"
 
-q() { docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc "$1" | head -1; }
+q() { docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc "$1" | head -1; }
 
 tbl() { [ "$(q "select to_regclass('$1') is not null")" = "t" ] && echo "$1" || echo "$2"; }
 
@@ -22,7 +22,7 @@ tbl() { [ "$(q "select to_regclass('$1') is not null")" = "t" ] && echo "$1" || 
 # a la vez y en orden, desde la semana del primer servicio hasta dos semanas después de hoy.
 while read -r d; do
   [ -n "$d" ] && curl -s -b "$JAR" "$API/route-schedule?date=$d" > /dev/null
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select to_char(d, 'YYYY-MM-DD') from generate_series(
      (select date_trunc('week', least(min(service_date), current_date)) from $(tbl trip_stops scheduled_services)),
      date_trunc('week', current_date) + interval '13 days', interval '1 day') d")
@@ -109,28 +109,28 @@ else
 fi
 while read -r id; do
   [ -n "$id" ] && ENDPOINTS+=("vehicles/$id")
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc "$VEH_DOCS_SQL")
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc "$VEH_DOCS_SQL")
 
 # Viajes de báscula: el listado filtra por un solo día (hoy por defecto), así que se pide cada fecha con viajes.
 while read -r d; do
   [ -n "$d" ] && ENDPOINTS+=("weighing/trips?date=$d")
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select distinct to_char(service_date, 'YYYY-MM-DD') from $(tbl weighings disposal_trips) order by 1")
 
 # Solicitudes y propuestas sintéticas (casos/04-sinteticos.sql).
 while read -r id; do
   [ -n "$id" ] && ENDPOINTS+=("waste-requests/$id")
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $WRT where folio like 'SIN-%' order by folio")
 while read -r id; do
   [ -n "$id" ] && ENDPOINTS+=("delivery-proposals/$id")
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $(tbl schedule_proposals waste_request_delivery_proposals) order by folio")
 
 # Detalle de cada viaje de báscula: es lo que más cambia con la migración (trip_stop, weighing, trip_stop_line).
 while read -r t; do
   [ -n "$t" ] && ENDPOINTS+=("weighing/trips/$t/detail")
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $(tbl weighings disposal_trips) order by ticket_number")
 
 # D4: cada solicitud viva con sus documentos, filtros de la lista y configuración.
@@ -143,10 +143,10 @@ ENDPOINTS+=(
 )
 while read -r id; do
   [ -n "$id" ] && ENDPOINTS+=("waste-requests/$id" "waste-requests/$id/documents")
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $WRT where deleted_at is null order by folio")
 
-ids() { docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc "$1"; }
+ids() { docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc "$1"; }
 SVT=$(tbl trip_stops scheduled_services)
 RTT=$(tbl route_templates fixed_routes)
 PRT=$(tbl schedule_proposals waste_request_delivery_proposals)
@@ -213,7 +213,7 @@ PORTAL=(
 )
 while read -r id; do
   [ -n "$id" ] && PORTAL+=("client-portal/waste-requests/$id" "client-portal/waste-requests/$id/documents" "client-portal/waste-requests/$id/quote-documents")
-done < <(docker compose exec -T postgres-estandar psql -U estandar -d estandar -tAc \
+done < <(docker compose exec -T postgres-estandar psql -U estandar -d "${CASOS_DB:-estandar}" -tAc \
   "select id from $WRT where client_id = '$PORTAL_CLIENT' and deleted_at is null order by folio")
 while read -r id; do [ -n "$id" ] && PORTAL+=("client-portal/services/$id"); done < <(ids "select id from $SVT where client_id = '$PORTAL_CLIENT' order by id")
 while read -r id; do [ -n "$id" ] && PORTAL+=("client-portal/weighings/$id"); done < <(ids "select distinct $ENTRY_WEIGHING from $ENT where client_id = '$PORTAL_CLIENT' order by 1" 2>/dev/null)

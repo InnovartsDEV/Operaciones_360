@@ -77,16 +77,21 @@ export class ClientPortalDeliveriesService {
         deletedAt: null,
         requiresTransport: false,
         status: { in: [...ELIGIBLE_STATUSES] },
-        contractStartDate: { not: null },
-        contractEndDate: { not: null, gte: today },
+        contract: {
+          is: {
+            contractStartDate: { not: null },
+            contractEndDate: { not: null, gte: today },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         folio: true,
         status: true,
-        contractStartDate: true,
-        contractEndDate: true,
+        contract: {
+          select: { contractStartDate: true, contractEndDate: true },
+        },
         items: {
           select: {
             wasteTypeId: true,
@@ -117,11 +122,11 @@ export class ClientPortalDeliveriesService {
         wasteRequestId: request.id,
         folio: request.folio,
         status: request.status,
-        contractStartDate: request.contractStartDate
-          ? isoDate(request.contractStartDate)
+        contractStartDate: request.contract?.contractStartDate
+          ? isoDate(request.contract.contractStartDate)
           : null,
-        contractEndDate: request.contractEndDate
-          ? isoDate(request.contractEndDate)
+        contractEndDate: request.contract?.contractEndDate
+          ? isoDate(request.contract.contractEndDate)
           : null,
         wastes: request.items.flatMap((item) => {
           if (seen.has(item.wasteTypeId)) return [];
@@ -322,13 +327,17 @@ export class ClientPortalDeliveriesService {
       if (isRequestDelivery) {
         const request = await this.prisma.order.findFirst({
           where: { id: wasteRequestId, organizationId, clientId },
-          select: { contractStartDate: true, contractEndDate: true },
+          select: {
+            contract: {
+              select: { contractStartDate: true, contractEndDate: true },
+            },
+          },
         });
-        const startIso = request?.contractStartDate
-          ? isoDate(request.contractStartDate)
+        const startIso = request?.contract?.contractStartDate
+          ? isoDate(request.contract.contractStartDate)
           : null;
-        const endIso = request?.contractEndDate
-          ? isoDate(request.contractEndDate)
+        const endIso = request?.contract?.contractEndDate
+          ? isoDate(request.contract.contractEndDate)
           : null;
         if ((startIso && date < startIso) || (endIso && date > endIso)) {
           throw new BadRequestException(

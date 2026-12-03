@@ -269,7 +269,9 @@ export class PrismaAxleConfigurationRepository implements AxleConfigurationRepos
       this.prisma.vehicle.count({
         where: { axleConfigurationId: id, deletedAt: null },
       }),
-      this.prisma.order.count({ where: { axleConfigurationId: id } }),
+      this.prisma.orderTransport.count({
+        where: { axleConfigurationId: id },
+      }),
     ]);
     return counts.reduce((total, count) => total + count, 0);
   }

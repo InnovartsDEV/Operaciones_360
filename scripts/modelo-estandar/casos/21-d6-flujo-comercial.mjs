@@ -31,7 +31,7 @@ const VEHICLE_TYPES = OLD
   ? `select distinct vehicle_type_id from tarifa_vehiculo where organization_id = '${ORG}' order by 1`
   : `select distinct vehicle_type_id from tariffs where organization_id = '${ORG}' and basis = 'VEHICLE_TYPE' order by 1`;
 const [[orderLineTariff]] = sql(`select column_name from information_schema.columns where table_name = 'order_lines' and column_name in ('tarifa_residuo_id', 'tariff_id')`);
-const [[orderTransportTariff]] = sql(`select column_name from information_schema.columns where table_name = 'orders' and column_name in ('tarifa_vehiculo_id', 'transport_tariff_id')`);
+const [[orderTransportTariff]] = sql(`select column_name from information_schema.columns where table_name = 'order_transports' and column_name = 'transport_tariff_id'`);
 
 check('Lista de tarifas de residuo', record('tarifas-residuo', await call(bioger, 'GET', 'tarifas-residuo?limit=200')).ok);
 check('Lista de tarifas de vehículo', record('tarifas-vehiculo', await call(bioger, 'GET', 'tarifas-vehiculo?limit=200')).ok);
@@ -69,7 +69,7 @@ check('Tarifas asignadas a cada cliente', clientOk, `${clients.length} clientes`
 const [[sourceId]] = sql(`
   select o.id from orders o join clients c on c.id = o.client_id
   where o.organization_id = '${ORG}' and o.deleted_at is null and o.requires_transport and c.siesa_verified
-    and o.${orderTransportTariff} is not null
+    and exists (select 1 from order_transports t where t.order_id = o.id and t.${orderTransportTariff} is not null)
     and exists (select 1 from order_lines l where l.order_id = o.id and l.${orderLineTariff} is not null)
   order by o.folio limit 1`);
 const source = (await call(bioger, 'GET', `waste-requests/${sourceId}`)).data;

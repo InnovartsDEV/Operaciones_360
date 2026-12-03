@@ -423,16 +423,34 @@ async function main() {
         requesterPhone: '3000000000',
         clientId: client.id,
         requiresTransport: options.requiresTransport,
-        axleConfigurationId: options.requiresTransport ? axle.id : null,
-        vehicleTypeId: options.requiresTransport ? axle.vehicleTypeId : null,
-        pickupAddress: 'Calle de pruebas 1',
-        pickupStartDate: today,
+        transport: options.requiresTransport
+          ? {
+              create: {
+                axleConfigurationId: axle.id,
+                vehicleTypeId: axle.vehicleTypeId,
+              },
+            }
+          : undefined,
+        stops: {
+          create: {
+            position: 1,
+            kind: 'PICKUP',
+            address: 'Calle de pruebas 1',
+            startDate: today,
+          },
+        },
         dataProcessingAccepted: true,
         paymentTerms: 'CONTADO',
         pendienteDeProgramacion: false,
         requestedKg,
-        contractStartDate: options.contract?.[0] ?? null,
-        contractEndDate: options.contract?.[1] ?? null,
+        contract: options.contract
+          ? {
+              create: {
+                contractStartDate: options.contract[0],
+                contractEndDate: options.contract[1],
+              },
+            }
+          : undefined,
         items: {
           create: items.map((item) => ({
             wasteTypeId: item.wasteTypeId,

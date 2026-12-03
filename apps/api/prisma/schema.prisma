@@ -409,10 +409,10 @@ model Parameter {
 
   itemTypeDefaultUnits                     ItemType[]                 @relation("ItemTypeDefaultUnit")
   vehicles                                 Vehicle[]                  @relation("VehicleTypeVehicles")
-  wasteRequestsVehicleType                 Order[]                    @relation("WasteRequestVehicleType")
+  orderTransportsVehicleType               OrderTransport[]           @relation("OrderTransportVehicleType")
   axleConfigurations                       AxleConfiguration[]        @relation("AxleConfigurationVehicleType")
   ordersRequesterDocType                   Order[]                    @relation("OrderRequesterDocumentType")
-  ordersPickupFrequency                    Order[]                    @relation("OrderPickupFrequency")
+  orderStopFrequencies                     OrderStop[]                @relation("OrderStopFrequency")
   orderLinesMeasurementUnit                OrderLine[]                @relation("OrderLineMeasurementUnit")
   routeTemplateStopLinesMeasurementUnit    RouteTemplateStopLine[]    @relation("RouteTemplateStopLineMeasurementUnit")
   receivingWindowLinesMeasurementUnit      ReceivingWindowLine[]      @relation("ReceivingWindowLineMeasurementUnit")
@@ -447,7 +447,7 @@ model AxleConfiguration {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   vehicles      Vehicle[]
-  wasteRequests Order[]
+  wasteRequests OrderTransport[]
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -592,7 +592,7 @@ model Location {
   wasteRequests       OrderLineWaste[]
   fixedRoutes         RouteTemplate[]
 
-  orderPickups       Order[]             @relation("OrderPickupLocation")
+  orderStops         OrderStop[]         @relation("OrderStopLocation")
   routeTemplateStops RouteTemplateStop[] @relation("RouteTemplateStopLocation")
 
   timeWindows LocationTimeWindow[]
@@ -898,43 +898,20 @@ model Order {
   channel        WasteRequestChannel
   status         WasteRequestStatus
 
-  requesterDocumentTypeId          String    @map("requester_document_type_id") @db.Uuid
-  requesterDocumentType            Parameter @relation("OrderRequesterDocumentType", fields: [requesterDocumentTypeId], references: [id], onDelete: Restrict)
-  requesterDocumentNumber          String    @map("requester_document_number")
-  requesterRut                     String?   @map("requester_rut") @db.VarChar(20)
-  requesterName                    String    @map("requester_name")
-  requesterEmail                   String    @map("requester_email")
-  requesterPhone                   String    @map("requester_phone")
-  legalRepresentative              String?   @map("legal_representative") @db.VarChar(150)
-  legalRepresentativeDocument      String?   @map("legal_representative_document") @db.VarChar(30)
-  legalRepresentativeDocumentPlace String?   @map("legal_representative_document_place") @db.VarChar(80)
+  requesterDocumentTypeId String    @map("requester_document_type_id") @db.Uuid
+  requesterDocumentType   Parameter @relation("OrderRequesterDocumentType", fields: [requesterDocumentTypeId], references: [id], onDelete: Restrict)
+  requesterDocumentNumber String    @map("requester_document_number")
+  requesterRut            String?   @map("requester_rut") @db.VarChar(20)
+  requesterName           String    @map("requester_name")
+  requesterEmail          String    @map("requester_email")
+  requesterPhone          String    @map("requester_phone")
 
   wasteProfile OrderWaste?
 
-  requiresTransport   Boolean            @default(false) @map("requires_transport")
-  vehicleTypeId       String?            @map("vehicle_type_id") @db.Uuid
-  vehicleType         Parameter?         @relation("WasteRequestVehicleType", fields: [vehicleTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  axleConfigurationId String?            @map("axle_configuration_id") @db.Uuid
-  axleConfiguration   AxleConfiguration? @relation(fields: [axleConfigurationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  manualTrips         Int?               @map("manual_trips")
-  tripsCount          Int?               @map("trips_count")
+  requiresTransport Boolean         @default(false) @map("requires_transport")
+  transport         OrderTransport?
 
-  tarifaVehiculoId       String?    @map("transport_tariff_id") @db.Uuid
-  tarifaVehiculo         Tariff?    @relation("OrderTransportTariff", fields: [tarifaVehiculoId], references: [id], onDelete: SetNull)
-  vehicleTariffValue     Decimal?   @map("vehicle_tariff_value") @db.Decimal(14, 2)
-  listVehicleTariffValue Decimal?   @map("list_vehicle_tariff_value") @db.Decimal(14, 2)
-  transportValue         Decimal?   @map("transport_value") @db.Decimal(14, 2)
-  pickupAddress          String?    @map("pickup_address")
-  pickupDepartment       String?    @map("pickup_department")
-  pickupCity             String?    @map("pickup_city")
-  pickupLat              Float?     @map("pickup_lat")
-  pickupLng              Float?     @map("pickup_lng")
-  pickupLocationId       String?    @map("pickup_location_id") @db.Uuid
-  pickupLocation         Location?  @relation("OrderPickupLocation", fields: [pickupLocationId], references: [id], onDelete: SetNull)
-  pickupFrequencyId      String?    @map("pickup_frequency_id") @db.Uuid
-  pickupFrequency        Parameter? @relation("OrderPickupFrequency", fields: [pickupFrequencyId], references: [id], onDelete: Restrict)
-  pickupStartDate        DateTime?  @map("pickup_start_date") @db.Date
-  pickupWeekdays         String[]   @default([]) @map("pickup_weekdays")
+  stops OrderStop[]
 
   observations           String?                  @db.Text
   dataProcessingAccepted Boolean                  @default(false) @map("data_processing_accepted")
@@ -961,17 +938,8 @@ model Order {
   overageNotifiedAt   DateTime? @map("overage_notified_at") @db.Timestamptz(3)
   shortfallNotifiedAt DateTime? @map("shortfall_notified_at") @db.Timestamptz(3)
 
-  quotedValue       Decimal? @map("quoted_value") @db.Decimal(14, 2)
-  quoteVatRate      Decimal? @map("quote_vat_rate") @db.Decimal(5, 2)
-  quoteVatValue     Decimal? @map("quote_vat_value") @db.Decimal(14, 2)
-  quoteObservations String?  @map("quote_observations") @db.Text
-
-  quoteRespondedAt DateTime? @map("quote_responded_at") @db.Timestamptz(3)
-
-  contractStartDate      DateTime? @map("contract_start_date") @db.Date
-  contractEndDate        DateTime? @map("contract_end_date") @db.Date
-  contractDurationMonths Int?      @map("contract_duration_months")
-  contractVehicles       Json?     @map("contract_vehicles")
+  quote    OrderQuote?
+  contract OrderContract?
 
   deliveryVehicleIds         String[]  @default([]) @map("delivery_vehicle_ids")
   deliveryPrincipalVehicleId String?   @map("delivery_principal_vehicle_id") @db.Uuid
@@ -1005,14 +973,9 @@ model Order {
   @@index([status])
   @@index([clientId])
   @@index([assignedMemberId])
-  @@index([axleConfigurationId])
   @@index([organizationId, deletedAt, submittedAt])
   @@index([requesterDocumentTypeId])
-  @@index([pickupFrequencyId])
-  @@index([pickupLocationId])
   @@index([deliveryPrincipalVehicleId])
-  @@index([tarifaVehiculoId])
-  @@index([vehicleTypeId])
   @@map("orders")
 }
 
@@ -2431,6 +2394,101 @@ enum UsageUnit {
   HOURS
 }
 
+model OrderStop {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId     String       @map("order_id") @db.Uuid
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  position    Int
+  kind        TripStopKind
+  locationId  String?      @map("location_id") @db.Uuid
+  location    Location?    @relation("OrderStopLocation", fields: [locationId], references: [id], onDelete: SetNull)
+  address     String?
+  department  String?
+  city        String?
+  lat         Float?
+  lng         Float?
+  startDate   DateTime?    @map("start_date") @db.Date
+  weekdays    String[]     @default([])
+  frequencyId String?      @map("frequency_id") @db.Uuid
+  frequency   Parameter?   @relation("OrderStopFrequency", fields: [frequencyId], references: [id], onDelete: Restrict)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([orderId, position])
+  @@index([locationId])
+  @@index([frequencyId])
+  @@map("order_stops")
+}
+
+model OrderTransport {
+  orderId                String             @id @map("order_id") @db.Uuid
+  order                  Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vehicleTypeId          String?            @map("vehicle_type_id") @db.Uuid
+  vehicleType            Parameter?         @relation("OrderTransportVehicleType", fields: [vehicleTypeId], references: [id], onDelete: Restrict)
+  axleConfigurationId    String?            @map("axle_configuration_id") @db.Uuid
+  axleConfiguration      AxleConfiguration? @relation(fields: [axleConfigurationId], references: [id], onDelete: Restrict)
+  manualTrips            Int?               @map("manual_trips")
+  tripsCount             Int?               @map("trips_count")
+  tarifaVehiculoId       String?            @map("transport_tariff_id") @db.Uuid
+  tarifaVehiculo         Tariff?            @relation("OrderTransportTariff", fields: [tarifaVehiculoId], references: [id], onDelete: SetNull)
+  vehicleTariffValue     Decimal?           @map("vehicle_tariff_value") @db.Decimal(14, 2)
+  listVehicleTariffValue Decimal?           @map("list_vehicle_tariff_value") @db.Decimal(14, 2)
+  transportValue         Decimal?           @map("transport_value") @db.Decimal(14, 2)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([vehicleTypeId])
+  @@index([axleConfigurationId])
+  @@index([tarifaVehiculoId])
+  @@map("order_transports")
+}
+
+model OrderQuote {
+  orderId           String    @id @map("order_id") @db.Uuid
+  order             Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  quotedValue       Decimal?  @map("value") @db.Decimal(14, 2)
+  quoteVatRate      Decimal?  @map("vat_rate") @db.Decimal(5, 2)
+  quoteVatValue     Decimal?  @map("vat_value") @db.Decimal(14, 2)
+  quoteObservations String?   @map("observations") @db.Text
+  quoteRespondedAt  DateTime? @map("responded_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("order_quotes")
+}
+
+model OrderContract {
+  orderId                          String                 @id @map("order_id") @db.Uuid
+  order                            Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  legalRepresentative              String?                @map("legal_representative") @db.VarChar(150)
+  legalRepresentativeDocument      String?                @map("legal_representative_document") @db.VarChar(30)
+  legalRepresentativeDocumentPlace String?                @map("legal_representative_document_place") @db.VarChar(80)
+  contractStartDate                DateTime?              @map("start_date") @db.Date
+  contractEndDate                  DateTime?              @map("end_date") @db.Date
+  contractDurationMonths           Int?                   @map("duration_months")
+  vehicles                         OrderContractVehicle[]
+  createdAt                        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("order_contracts")
+}
+
+model OrderContractVehicle {
+  id             String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId        String        @map("order_id") @db.Uuid
+  contract       OrderContract @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+  position       Int
+  plate          String        @db.VarChar(20)
+  vehicleType    String?       @map("vehicle_type") @db.VarChar(60)
+  driver         String        @db.VarChar(120)
+  driverDocument String?       @map("driver_document") @db.VarChar(30)
+  arl            String?       @db.VarChar(60)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([orderId, position])
+  @@map("order_contract_vehicles")
+}
+
 model OrderWaste {
   orderId         String   @id @map("order_id") @db.Uuid
   isPublicUtility Boolean  @default(false) @map("is_public_utility")
@@ -2605,7 +2663,7 @@ model Tariff {
 
   wasteDimension  TariffWasteDimension?
   orderLines      OrderLine[]           @relation("OrderLineTariff")
-  transportOrders Order[]               @relation("OrderTransportTariff")
+  transportOrders OrderTransport[]      @relation("OrderTransportTariff")
   clientVersions  ClientTariffVersion[]
   clientTariffs   ClientTariff[]
   organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
