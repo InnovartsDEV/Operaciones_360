@@ -103,6 +103,7 @@ import {
 } from '../domain/ports/waste-request-document.repository.port';
 import { toCsv } from '../../../../common/csv/to-csv';
 import { getEffectiveRoles } from '../../../../lib/role-permissions';
+import { writeOrderClientDelivery } from '../../../../lib/order-client-delivery';
 import {
   WasteRequestCatalogsService,
   type WasteRequestCatalogs,
@@ -803,11 +804,16 @@ export class WasteRequestsService {
     const earliest = active
       .map((window) => window.startDate)
       .sort((a, b) => a.getTime() - b.getTime())[0];
+    const clientDelivery = earliest
+      ? await writeOrderClientDelivery(this.prisma, wasteRequest.id, {
+          deliveryDate: earliest,
+        })
+      : {};
     await this.prisma.order.update({
       where: { id: wasteRequest.id },
       data: {
         pendienteDeProgramacion: false,
-        ...(earliest ? { deliveryDate: earliest } : {}),
+        ...clientDelivery,
       },
     });
   }

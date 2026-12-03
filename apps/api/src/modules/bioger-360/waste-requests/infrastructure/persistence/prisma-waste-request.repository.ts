@@ -23,6 +23,16 @@ import {
   type OrderCreditCheckRow,
 } from '../../../../../lib/order-credit-check';
 import {
+  createOrderClientDelivery,
+  ORDER_CLIENT_DELIVERY_SELECT,
+  ORDER_CLIENT_DELIVERY_VEHICLES_SELECT,
+  orderClientDeliveryFields,
+  writeOrderClientDelivery,
+  type OrderClientDeliveryInput,
+  type OrderClientDeliveryRow,
+  type OrderClientDeliveryVehicleRow,
+} from '../../../../../lib/order-client-delivery';
+import {
   contractVehiclesCreate,
   createOrderContract,
   hasNonEmptyValue,
@@ -54,6 +64,7 @@ import {
   isWasteRequestOverdue,
   nextWasteRequestService,
   normalizeDocumentNumber,
+  type WasteRequestDeliveryInput,
 } from '@repo/shared';
 import { parseDateOnly } from '../../../../../common/date/parse-date-only';
 import { bogotaTodayDate } from '../../../../../common/date/bogota-date';
@@ -95,6 +106,8 @@ const wasteRequestInclude = {
   quote: { select: ORDER_QUOTE_SELECT },
   contract: { select: ORDER_CONTRACT_SELECT },
   creditCheck: { select: ORDER_CREDIT_CHECK_SELECT },
+  clientDelivery: ORDER_CLIENT_DELIVERY_SELECT,
+  clientDeliveryVehicles: ORDER_CLIENT_DELIVERY_VEHICLES_SELECT,
   items: {
     orderBy: { id: 'asc' },
     include: {
@@ -139,6 +152,8 @@ type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   quote?: OrderQuoteRow | null;
   contract?: OrderContractRow | null;
   creditCheck?: OrderCreditCheckRow | null;
+  clientDelivery?: OrderClientDeliveryRow | null;
+  clientDeliveryVehicles?: OrderClientDeliveryVehicleRow[];
   client?: { siesaVerified: boolean } | null;
   items?: PrismaWasteRequestItemWithTreatment[];
   generadores?: PrismaWasteRequestGenerator[];
@@ -170,6 +185,19 @@ function keepEarlierValidFrom(existing: Date | null, today: Date): Date | null {
   return existing.getTime() <= today.getTime() ? existing : today;
 }
 
+function clientDeliveryInput(
+  delivery: WasteRequestDeliveryInput | null | undefined,
+): OrderClientDeliveryInput | null | undefined {
+  if (!delivery) return delivery;
+  return {
+    vehicleIds: delivery.vehicleIds,
+    principalVehicleId: delivery.principalVehicleId,
+    deliveryDate: delivery.estimatedDate
+      ? parseDateOnly(delivery.estimatedDate)
+      : null,
+  };
+}
+
 function decimalOrNull(value: { toNumber(): number } | null): number | null {
   return value === null ? null : value.toNumber();
 }
@@ -178,9 +206,18 @@ function toWasteRequest(
   source: PrismaWasteRequestWithItems,
   services: WasteRequestService[],
 ): WasteRequest {
-  const { transport, quote, contract, creditCheck, ...order } = source;
+  const {
+    transport,
+    quote,
+    contract,
+    creditCheck,
+    clientDelivery,
+    clientDeliveryVehicles,
+    ...order
+  } = source;
   const row = {
     ...order,
+    ...orderClientDeliveryFields(clientDelivery, clientDeliveryVehicles),
     ...orderTransportFields(transport),
     ...orderQuoteFields(quote),
     ...orderContractFields(contract),
@@ -361,12 +398,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
                 creditStudyAuthorized: data.creditStudyAuthorized,
               }),
               assignedMemberId: data.assignedMemberId ?? null,
-              deliveryVehicleIds: data.delivery?.vehicleIds ?? [],
-              deliveryPrincipalVehicleId:
-                data.delivery?.principalVehicleId ?? null,
-              deliveryDate: data.delivery?.estimatedDate
-                ? parseDateOnly(data.delivery.estimatedDate)
-                : null,
+              ...createOrderClientDelivery(clientDeliveryInput(data.delivery)),
               items: {
                 create: data.items.map((item) => ({
                   wasteTypeId: item.wasteTypeId,
@@ -543,6 +575,12 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       const creditCheck = await writeOrderCreditCheck(tx, id, {
         creditStudyAuthorized: data.creditStudyAuthorized,
       });
+      const clientDelivery =
+        data.delivery !== undefined
+          ? await writeOrderClientDelivery(tx, id, {
+              delivery: clientDeliveryInput(data.delivery),
+            })
+          : {};
       await tx.orderLine.deleteMany({ where: { wasteRequestId: id } });
       await tx.orderWasteGenerator.deleteMany({
         where: { wasteRequestId: id },
@@ -591,16 +629,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           dataProcessingAccepted: data.dataProcessingAccepted,
           paymentTerms: data.paymentTerms,
           ...creditCheck,
-          ...(data.delivery !== undefined
-            ? {
-                deliveryVehicleIds: data.delivery?.vehicleIds ?? [],
-                deliveryPrincipalVehicleId:
-                  data.delivery?.principalVehicleId ?? null,
-                deliveryDate: data.delivery?.estimatedDate
-                  ? parseDateOnly(data.delivery.estimatedDate)
-                  : null,
-              }
-            : {}),
+          ...clientDelivery,
           items: {
             create: data.items.map((item) => ({
               wasteTypeId: item.wasteTypeId,
@@ -819,6 +848,10 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       carteraCheckedAt: data.carteraCheckedAt,
       carteraOverdueApproved: data.carteraOverdueApproved,
     });
+    const clientDelivery = await writeOrderClientDelivery(client, id, {
+      principalVehicleId: data.deliveryPrincipalVehicleId,
+      deliveryDate: data.deliveryDate,
+    });
     if (hasQuoteChanges(quoteChanges) && !upsertQuote) {
       await client.orderQuote.updateMany({
         where: { orderId: id },
@@ -847,12 +880,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               },
             }
           : {}),
-        ...(data.deliveryPrincipalVehicleId !== undefined
-          ? { deliveryPrincipalVehicleId: data.deliveryPrincipalVehicleId }
-          : {}),
-        ...(data.deliveryDate !== undefined
-          ? { deliveryDate: data.deliveryDate }
-          : {}),
+        ...clientDelivery,
       },
     });
     if (

@@ -1,6 +1,6 @@
 # Solicitudes estándar · diseño
 
-Estado: **aprobado** por el dueño el 2026-12-03. S1 a S4 hechos; siguen S5 y S6.
+Estado: **aprobado** por el dueño el 2026-12-03. S1 a S5 hechos; sigue S6.
 
 Objetivo: que la solicitud sirva a cualquier empresa, ordenando **lo que ya existe**. Del modelo *Purchase Order Management* (POM) se toma solo la forma de separar los datos. No se agregan procesos nuevos.
 
@@ -70,7 +70,7 @@ El trigger `orders_pickup_location`, que enlaza la dirección con `locations`, p
 
 | Tabla | Reemplaza | Columnas |
 |---|---|---|
-| `order_client_delivery_vehicles` | `delivery_vehicle_ids` y `delivery_principal_vehicle_id` | `order_id`, `vehicle_id` (llave a `vehicles`), `position`, `is_principal` (máximo uno por solicitud) |
+| `order_client_delivery_vehicles` | `delivery_vehicle_ids` y `delivery_principal_vehicle_id` | `order_id`, `vehicle_id` (llave a `vehicles`), `position`, `is_principal` (máximo uno por solicitud). Un principal fuera de los elegidos queda sin posición |
 | `order_contract_vehicles` | JSON `contract_vehicles` | `id`, `order_id`, `position`, `plate`, `vehicle_type`, `driver`, `driver_document`, `arl` |
 
 Los vehículos del contrato quedan como texto: son copia de lo firmado y pueden no existir en la flota. Los ids de `delivery_vehicle_ids` existen todos en `vehicles` (0 huérfanos).
@@ -103,7 +103,7 @@ Cada paso es una migración y un commit, con revisión antes del siguiente.
 | S2 ✅ | `order_transports` | Las que tengan algún dato de transporte |
 | S3 ✅ | `order_quotes`, `order_contracts`, `order_contract_vehicles` | 41 cotizaciones; contratos: los que tengan algún dato |
 | S4 ✅ | `order_credit_checks` | Las que tengan algún dato de cartera |
-| S5 | `order_client_deliveries` y sus vehículos | 5 |
+| S5 ✅ | `order_client_deliveries` y sus vehículos | 5 |
 | S6 | Desatar de residuos (§5) y entrega (§4) | Sin mover datos |
 
 En S1 a S5:

@@ -19,7 +19,7 @@ const stamp = String(Date.now()).slice(-7);
 const nobody = '00000000-0000-7000-8000-000000000000';
 
 const [[keys]] = sql(`select count(*) from pg_constraint where conname in ('vehicles_client_id_fkey', 'drivers_client_id_fkey', 'route_templates_client_id_fkey',
-  'receiving_windows_client_id_fkey', 'client_portal_notifications_client_id_fkey', 'trip_stops_completed_by_driver_id_fkey', 'orders_delivery_principal_vehicle_id_fkey') and convalidated`);
+  'receiving_windows_client_id_fkey', 'client_portal_notifications_client_id_fkey', 'trip_stops_completed_by_driver_id_fkey', 'order_client_delivery_vehicles_vehicle_id_fkey') and convalidated`);
 check('Las 7 llaves nuevas existen y están validadas', keys === '7', keys);
 const [[bare]] = sql(`select count(*) from pg_constraint k where k.contype = 'f' and k.connamespace = 'public'::regnamespace
   and not exists (select 1 from pg_index i where i.indrelid = k.conrelid and i.indkey[0] = k.conkey[1])`);

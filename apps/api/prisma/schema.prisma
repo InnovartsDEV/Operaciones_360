@@ -937,10 +937,8 @@ model Order {
   quote    OrderQuote?
   contract OrderContract?
 
-  deliveryVehicleIds         String[]  @default([]) @map("delivery_vehicle_ids")
-  deliveryPrincipalVehicleId String?   @map("delivery_principal_vehicle_id") @db.Uuid
-  deliveryPrincipalVehicle   Vehicle?  @relation("OrderDeliveryPrincipalVehicle", fields: [deliveryPrincipalVehicleId], references: [id], onDelete: Restrict)
-  deliveryDate               DateTime? @map("delivery_date") @db.Date
+  clientDelivery         OrderClientDelivery?
+  clientDeliveryVehicles OrderClientDeliveryVehicle[]
 
   statusReason    String?   @map("status_reason") @db.Text
   statusChangedAt DateTime? @map("status_changed_at") @db.Timestamptz(3)
@@ -971,7 +969,6 @@ model Order {
   @@index([assignedMemberId])
   @@index([organizationId, deletedAt, submittedAt])
   @@index([requesterDocumentTypeId])
-  @@index([deliveryPrincipalVehicleId])
   @@map("orders")
 }
 
@@ -1475,10 +1472,10 @@ model Vehicle {
   deliveryWindows       ReceivingWindow[]
   technicalSheet        VehicleTechnicalSheet?
 
-  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  tripStops          TripStop[]   @relation("TripStopVehicle")
-  trips              Trip[]
-  principalForOrders Order[]      @relation("OrderDeliveryPrincipalVehicle")
+  organization         Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tripStops            TripStop[]                   @relation("TripStopVehicle")
+  trips                Trip[]
+  clientDeliveryOrders OrderClientDeliveryVehicle[]
 
   @@unique([organizationId, plate], where: { deletedAt: null }, map: "vehicles_organization_id_plate_key")
   @@unique([organizationId, internalCode], where: { deletedAt: null, internalCode: { not: null } }, map: "vehicles_organization_id_internal_code_key")
@@ -2497,6 +2494,33 @@ model OrderCreditCheck {
   updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("order_credit_checks")
+}
+
+model OrderClientDelivery {
+  orderId      String   @id @map("order_id") @db.Uuid
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  deliveryDate DateTime @map("delivery_date") @db.Date
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("order_client_deliveries")
+}
+
+model OrderClientDeliveryVehicle {
+  orderId     String   @map("order_id") @db.Uuid
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vehicleId   String   @map("vehicle_id") @db.Uuid
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  position    Int?
+  isPrincipal Boolean  @default(false) @map("is_principal")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([orderId, vehicleId])
+  @@unique([orderId, position])
+  @@unique([orderId], where: raw("is_principal"), map: "order_client_delivery_vehicles_principal_key")
+  @@index([vehicleId])
+  @@map("order_client_delivery_vehicles")
 }
 
 model OrderWaste {

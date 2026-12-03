@@ -71,7 +71,7 @@ Es la regla más importante: con varias empresas, ninguna fila puede quedar sin 
 | Hora del día (franja, hora de recogida) | Texto `HH:mm` con `CHECK` (cambia el 2026-12-03: Prisma entrega `time` como `Date` y obligaba a tocar unos 35 archivos) | ✅ 10 columnas con `CHECK` |
 | Instante (evento) | `timestamptz(3)` (E3) | ✅ Todas, también las de better-auth (2026-12-03). La base y las conexiones siguen en UTC; las pantallas muestran `America/Bogota` |
 | Días de la semana | Arreglo de un enum `Weekday` (`MON`…`SUN`) | Hoy `String[]` con "Lun", "Mar"…, en español y sin validar |
-| Lista de ids (`delivery_vehicle_ids`) | Tabla intermedia con llave foránea | Hoy `String[]` sin integridad |
+| Lista de ids (`delivery_vehicle_ids`) | Tabla intermedia con llave foránea | ✅ `order_client_delivery_vehicles` (S5, 2026-12-03) |
 | Correos de notificación | Tabla de contactos o `String[]` validado | Se decide en D2 |
 
 ## 6. JSON
