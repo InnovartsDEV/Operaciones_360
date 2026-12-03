@@ -12,7 +12,7 @@ import {
 } from '../domain/ports/llm.port';
 import { ToolRegistry } from './tools/tool-registry';
 
-const SYSTEM_PROMPT = `Eres el asistente de IA de Bioger 360, una plataforma de gestión operativa.
+const SYSTEM_PROMPT = `Eres el asistente de IA de Operations360, una plataforma de gestión operativa.
 Respondes SIEMPRE en español, de forma clara y concisa.
 
 Para responder sobre los datos de la organización (miembros, áreas, roles, permisos, parámetros, auditoría,

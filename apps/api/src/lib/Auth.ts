@@ -307,7 +307,7 @@ export function createAuth(
 
     plugins: [
       twoFactor({
-        issuer: 'bioger360',
+        issuer: 'Operations360',
       }),
       username(),
 

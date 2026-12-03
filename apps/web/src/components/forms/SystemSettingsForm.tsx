@@ -143,7 +143,7 @@ export function SystemSettingsForm({ settings }: { settings: SystemSettings }) {
                             className="rounded-full px-3 py-1 text-xs font-semibold text-white"
                             style={{ backgroundColor: form.particleColor || DEFAULT_PARTICLE_COLOR }}
                         >
-                            BIOGER 360
+                            Operations360
                         </span>
                     </div>
                 </div>

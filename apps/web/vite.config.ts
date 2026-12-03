@@ -38,9 +38,9 @@ export default defineConfig(() => ({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'Bioger 360',
-        short_name: 'Bioger360',
-        description: 'Gestión de solicitudes, recolección y disposición de residuos',
+        name: 'Operations360',
+        short_name: 'Operations360',
+        description: 'Gestión de solicitudes, transporte y programación',
         lang: 'es',
         start_url: '/',
         scope: '/',

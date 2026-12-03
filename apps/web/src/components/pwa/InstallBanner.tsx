@@ -19,7 +19,7 @@ export function InstallBanner() {
                 {canInstall ? <Download className="size-4" /> : <Share className="size-4" />}
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-medium text-foreground">Instala Bioger 360</span>
+                <span className="text-sm font-medium text-foreground">Instala Operations360</span>
                 <span className="text-xs text-muted-foreground">
                     {canInstall
                         ? 'Acceso directo y uso sin conexión.'

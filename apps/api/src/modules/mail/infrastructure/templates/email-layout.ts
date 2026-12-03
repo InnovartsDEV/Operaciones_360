@@ -56,7 +56,7 @@ export function renderEmailLayout(opts: {
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;">
           <tr>
             <td style="background:linear-gradient(135deg,${from} 0%,${to} 100%);border-radius:14px 14px 0 0;padding:28px 32px;text-align:center;">
-              <img src="${escapeHtml(opts.logoUrl)}" alt="BIOGER 360" width="160" style="display:inline-block;max-width:160px;height:auto;border:0;">
+              <img src="${escapeHtml(opts.logoUrl)}" alt="Operations360" width="160" style="display:inline-block;background-color:#ffffff;border-radius:12px;padding:12px 16px 0;max-width:160px;height:auto;border:0;">
             </td>
           </tr>
           <tr>
@@ -68,7 +68,7 @@ export function renderEmailLayout(opts: {
           </tr>
           <tr>
             <td style="background-color:#ffffff;border:1px solid #e4e4e7;border-top:1px solid #e4e4e7;border-radius:0 0 14px 14px;padding:20px 32px;text-align:center;">
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">© 2026 BIOGER 360 · Este es un correo automático, no respondas a esta dirección.</p>
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">© 2026 Operations360 · Este es un correo automático, no respondas a esta dirección.</p>
             </td>
           </tr>
         </table>
@@ -88,6 +88,6 @@ export function renderEmailText(opts: {
   if (opts.cta) {
     parts.push('', `${opts.cta.label}: ${opts.cta.url}`);
   }
-  parts.push('', '© 2026 BIOGER 360');
+  parts.push('', '© 2026 Operations360');
   return parts.join('\n');
 }

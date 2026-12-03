@@ -27,7 +27,7 @@ export function DriverSidebar() {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { data: profile } = useQuery(driverProfileQueryOptions());
 
-    const logoUrl = profile?.organization.logoUrl || '/Logo-bioger.webp';
+    const logoUrl = profile?.organization.logoUrl || '/logo-icon-128.webp';
     const inProfile =
         pathname.startsWith('/conductor/perfil') || PROFILE_SUBSECTIONS.some((section) => pathname.startsWith(section));
 
@@ -40,7 +40,7 @@ export function DriverSidebar() {
                     </div>
                     <div className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate text-sm font-semibold text-foreground">
-                            {profile?.organization.name || 'BIOGER 360'}
+                            {profile?.organization.name || 'Operations360'}
                         </span>
                         <span className="truncate text-xs text-muted-foreground">Portal de conductores</span>
                     </div>

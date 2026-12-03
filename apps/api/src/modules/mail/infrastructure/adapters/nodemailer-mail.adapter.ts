@@ -928,9 +928,9 @@ export class NodemailerMailAdapter implements MailPort, OnModuleInit {
       : 'Hola,';
     const summary = approved
       ? details.adjusted
-        ? 'Bioger aprobó tu solicitud de entrega con algunos cambios. Estos son los datos confirmados:'
-        : 'Bioger aprobó tu solicitud de entrega. Estos son los datos confirmados:'
-      : 'Bioger no aprobó tu solicitud de entrega.';
+        ? 'Aprobamos tu solicitud de entrega con algunos cambios. Estos son los datos confirmados:'
+        : 'Aprobamos tu solicitud de entrega. Estos son los datos confirmados:'
+      : 'No aprobamos tu solicitud de entrega.';
     const rows = [
       ['Programación', details.proposalFolio],
       ['Tipo', details.kindLabel],

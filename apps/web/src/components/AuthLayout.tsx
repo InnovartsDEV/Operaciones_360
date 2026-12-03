@@ -21,19 +21,19 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 <div className="flex h-full w-full flex-col items-center justify-between px-10">
                     <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center">
                         <motion.img
-                            src="/Logo-bioger.webp"
-                            alt="BIOGER"
-                            width={390}
-                            height={410}
+                            src="/Logo.webp"
+                            alt="Operations360"
+                            width={320}
+                            height={213}
                             fetchPriority="high"
-                            className="h-60 w-auto max-w-full object-contain"
+                            className="h-60 w-auto max-w-full rounded-2xl bg-white object-contain px-8 pt-6"
                             initial={{ opacity: 0, scale: 0.96 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ duration: 0.3, ease: 'easeOut' }}
                         />
                     </div>
                     <div className="mb-10 flex w-full justify-between border-t border-white/20 pt-8 text-sm text-white/80">
-                        <span>© 2026 BIOGER 360</span>
+                        <span>© 2026 Operations360</span>
                         <span>Versión 1.0.0</span>
                     </div>
                 </div>
@@ -48,10 +48,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                     animate="visible"
                 >
                     <img
-                        src="/Logo-bioger.webp"
-                        alt="BIOGER"
-                        width={390}
-                        height={410}
+                        src="/Logo.webp"
+                        alt="Operations360"
+                        width={320}
+                        height={213}
                         className="mx-auto h-14 w-auto max-w-full object-contain lg:hidden"
                     />
                     {children}
