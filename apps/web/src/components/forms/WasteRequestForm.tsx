@@ -12,6 +12,7 @@ import {
     type WasteTypeCatalog,
 } from '@repo/shared';
 import { apiClient } from '../../lib/api-client';
+import { useHasModule } from '../../lib/permissions';
 import { useWasteRequestCatalogs } from '../../lib/waste-request-catalogs';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { WasteRequestWizard } from '../waste-request-wizard/WasteRequestWizard';
@@ -133,9 +134,11 @@ function ClientWizard({
         }),
         [queryClient, client.id],
     );
+    const wasteEnabled = useHasModule('WASTE');
 
     return (
         <WasteRequestWizard
+            wasteEnabled={wasteEnabled}
             chrome={chrome}
             catalogs={catalogs}
             onDone={onDone}

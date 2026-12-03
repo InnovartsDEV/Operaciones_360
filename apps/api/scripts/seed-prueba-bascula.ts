@@ -157,7 +157,7 @@ async function findCatalog(organizationId: string) {
         },
         include: { wasteProfile: true },
       });
-      if (!wasteType) continue;
+      if (!wasteType || !tariff.tratamientoId) continue;
       const treatment = await prisma.wasteTreatment.findFirst({
         where: { id: tariff.tratamientoId, active: true, deletedAt: null },
       });

@@ -5,7 +5,7 @@ export const VEHICLE_TYPE = 'VEHICLE_TYPE' as const;
 
 export type ItemUnitFilter = {
   wasteTypeId?: string;
-  tratamientoId?: string;
+  tratamientoId?: string | null;
   measurementUnitId?: string;
 };
 
@@ -20,7 +20,9 @@ export function itemUnitWhere(
       : {}),
     ...(filter.tratamientoId
       ? { wasteDimension: { treatmentId: filter.tratamientoId } }
-      : {}),
+      : filter.tratamientoId === null
+        ? { wasteDimension: { is: null } }
+        : {}),
   };
 }
 
@@ -35,7 +37,7 @@ export type AsItemUnit<T extends ItemUnitColumns> = Omit<
   'itemTypeId' | 'measurementUnitId' | 'wasteDimension'
 > & {
   wasteTypeId: string;
-  tratamientoId: string;
+  tratamientoId: string | null;
   measurementUnitId: string;
 };
 
@@ -44,7 +46,7 @@ export function asItemUnit<T extends ItemUnitColumns>(row: T): AsItemUnit<T> {
   return {
     ...rest,
     wasteTypeId: itemTypeId ?? '',
-    tratamientoId: wasteDimension?.treatmentId ?? '',
+    tratamientoId: wasteDimension?.treatmentId ?? null,
     measurementUnitId: measurementUnitId ?? '',
   };
 }

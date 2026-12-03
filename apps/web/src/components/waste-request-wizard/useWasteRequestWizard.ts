@@ -61,6 +61,11 @@ export const emptyWasteRequestForm: CreateWasteRequest = {
     pickupFrequencyId: null,
     pickupStartDate: null,
     pickupWeekdays: [],
+    dropoffAddress: null,
+    dropoffDepartment: null,
+    dropoffCity: null,
+    dropoffLat: null,
+    dropoffLng: null,
     observations: null,
     dataProcessingAccepted: false,
     paymentTerms: 'CONTADO',
@@ -84,6 +89,7 @@ export function useWasteRequestWizard(
     precheck: WasteRequestPrecheckResult | null,
     isChecking: boolean,
     requireAxleConfiguration = true,
+    wasteEnabled = true,
 ) {
     const [stepIndex, setStepIndex] = useState(0);
 
@@ -117,8 +123,9 @@ export function useWasteRequestWizard(
                 precheck,
                 isChecking,
                 requireAxleConfiguration,
+                wasteEnabled,
             }),
-        [stepId, form, catalogs, precheck, isChecking, requireAxleConfiguration],
+        [stepId, form, catalogs, precheck, isChecking, requireAxleConfiguration, wasteEnabled],
     );
     const canAdvance = missingFields.length === 0;
 

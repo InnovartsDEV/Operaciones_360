@@ -234,6 +234,9 @@ export class WasteRequestsService {
     clientId: string,
     ids: readonly string[] | undefined,
   ): Promise<string[]> {
+    if (!(await isModuleEnabled(this.prisma, organizationId, 'WASTE'))) {
+      return [];
+    }
     const requested = [...new Set(ids ?? [])];
     if (!this.clientGenerators) return requested;
     if (requested.length === 0) {
@@ -252,6 +255,43 @@ export class WasteRequestsService {
       requested,
     );
     return requested;
+  }
+
+  private async scopeToModules<T extends CreateWasteRequest>(
+    organizationId: string,
+    dto: T,
+  ): Promise<T> {
+    const noDropoff = {
+      dropoffAddress: null,
+      dropoffDepartment: null,
+      dropoffCity: null,
+      dropoffLat: null,
+      dropoffLng: null,
+    };
+    if (await isModuleEnabled(this.prisma, organizationId, 'WASTE')) {
+      return { ...dto, ...noDropoff };
+    }
+    if (
+      dto.requiresTransport &&
+      (!dto.dropoffAddress || !dto.dropoffDepartment || !dto.dropoffCity)
+    ) {
+      throw new BadRequestException(
+        'Indica la dirección, el departamento y la ciudad de entrega.',
+      );
+    }
+    return {
+      ...dto,
+      ...(dto.requiresTransport ? {} : noDropoff),
+      isPublicUtility: false,
+      nuapCode: null,
+      contractType: null,
+      generatorIds: [],
+      items: dto.items.map((item) => ({
+        ...item,
+        treatmentId: null,
+        disposalSiteId: null,
+      })),
+    };
   }
 
   private todayIso(): string {
@@ -1067,10 +1107,16 @@ export class WasteRequestsService {
     clientId: string,
   ): Promise<WasteTypeCatalog> {
     const client = await this.requireClient(organizationId, clientId);
-    const treatments = await this.treatmentsService.findByWasteType(
+    const treatments = (await isModuleEnabled(
+      this.prisma,
       organizationId,
-      wasteTypeId,
-    );
+      'WASTE',
+    ))
+      ? await this.treatmentsService.findByWasteType(
+          organizationId,
+          wasteTypeId,
+        )
+      : [];
     const tariffs = await this.tarifasResiduoService.findSelectable(
       organizationId,
       client.id,
@@ -1100,7 +1146,10 @@ export class WasteRequestsService {
     actorUserId: string | null = null,
   ) {
     const client = await this.requireActiveClient(organizationId, clientId);
-    const dto = this.withClientRequester(input, client);
+    const dto = await this.scopeToModules(
+      organizationId,
+      this.withClientRequester(input, client),
+    );
     dto.generatorIds = await this.resolveGeneratorIds(
       organizationId,
       client.id,
@@ -1152,7 +1201,10 @@ export class WasteRequestsService {
       organizationId,
       draft.clientId,
     );
-    const dto = this.withClientRequester(input, client);
+    const dto = await this.scopeToModules(
+      organizationId,
+      this.withClientRequester(input, client),
+    );
     dto.generatorIds = await this.resolveGeneratorIds(
       organizationId,
       client.id,
@@ -1219,9 +1271,10 @@ export class WasteRequestsService {
   async update(
     organizationId: string,
     id: string,
-    dto: UpdateWasteRequest,
+    input: UpdateWasteRequest,
     actorUserId: string,
   ): Promise<WasteRequest> {
+    const dto = await this.scopeToModules(organizationId, input);
     const catalogs = await this.catalogsService.forOrganization(organizationId);
     this.assertRutRule(catalogs, dto);
     this.assertDocumentNumberRule(catalogs, dto);
@@ -1571,7 +1624,12 @@ export class WasteRequestsService {
     if (!tarifaResiduoId) {
       return { tariffValue: null, listTariffValue: null, lineValue: null };
     }
-    if (!treatmentId) {
+    const wasteEnabled = await isModuleEnabled(
+      this.prisma,
+      organizationId,
+      'WASTE',
+    );
+    if (wasteEnabled && !treatmentId) {
       throw new BadRequestException(
         'Seleccione un tratamiento para aplicar la tarifa de residuo.',
       );
@@ -1579,7 +1637,9 @@ export class WasteRequestsService {
     const selectable = await this.tarifasResiduoService.findSelectable(
       organizationId,
       clientId,
-      { wasteTypeId, tratamientoId: treatmentId },
+      wasteEnabled
+        ? { wasteTypeId, tratamientoId: treatmentId }
+        : { wasteTypeId },
     );
     const tariff = selectable.find((t) => t.id === tarifaResiduoId);
     if (!tariff) {

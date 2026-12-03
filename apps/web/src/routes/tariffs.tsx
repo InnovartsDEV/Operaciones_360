@@ -9,6 +9,7 @@ import { apiClient, ApiError } from '../lib/api-client';
 import { formatDateOnly } from '../lib/date-only';
 import { requirePermission } from '../lib/route-guards';
 import { usePermissions } from '../lib/permissions';
+import { useBusinessTerms } from '../lib/business-terms';
 import {
     TARIFF_STATUS_LABEL,
     TARIFF_STATUS_VARIANT,
@@ -233,6 +234,8 @@ function ResiduoTab({
     });
     const { remove, toggleStatus } = useTarifaMutations('residuo', () => setDeleteTarget(null));
     const { mutate: toggle, isPending: toggling } = toggleStatus;
+    const terms = useBusinessTerms();
+    const { wasteEnabled } = terms;
 
     const columns = useMemo<ColumnDef<TarifaResiduo>[]>(
         () => [
@@ -249,11 +252,13 @@ function ResiduoTab({
             {
                 id: 'wasteType',
                 accessorFn: (row) => row.wasteType?.name ?? '',
-                header: 'Residuo',
+                header: terms.itemTitle,
                 cell: ({ row }) => (
                     <span className="text-muted-foreground">{row.original.wasteType?.name ?? '—'}</span>
                 ),
             },
+            ...(wasteEnabled
+                ? ([
             {
                 id: 'tratamiento',
                 accessorFn: (row) => row.tratamiento?.name ?? '',
@@ -262,6 +267,8 @@ function ResiduoTab({
                     <span className="text-muted-foreground">{row.original.tratamiento?.name ?? '—'}</span>
                 ),
             },
+                  ] satisfies ColumnDef<TarifaResiduo>[])
+                : []),
             {
                 id: 'measurementUnit',
                 accessorFn: (row) => row.measurementUnit?.name ?? '',
@@ -270,14 +277,20 @@ function ResiduoTab({
                     <span className="text-muted-foreground">{row.original.measurementUnit?.name ?? '—'}</span>
                 ),
             },
-            {
-                id: 'disposalSite',
-                accessorFn: (row) => row.disposalSite?.name ?? '',
-                header: 'Celda',
-                cell: ({ row }) => (
-                    <span className="text-muted-foreground">{row.original.disposalSite?.name ?? 'Sin celda'}</span>
-                ),
-            },
+            ...(wasteEnabled
+                ? ([
+                      {
+                          id: 'disposalSite',
+                          accessorFn: (row) => row.disposalSite?.name ?? '',
+                          header: 'Celda',
+                          cell: ({ row }) => (
+                              <span className="text-muted-foreground">
+                                  {row.original.disposalSite?.name ?? 'Sin celda'}
+                              </span>
+                          ),
+                      },
+                  ] satisfies ColumnDef<TarifaResiduo>[])
+                : []),
             {
                 accessorKey: 'value',
                 header: 'Valor/unidad',
@@ -336,7 +349,7 @@ function ResiduoTab({
                 ),
             },
         ],
-        [can, toggle, toggling, setShowForm],
+        [can, toggle, toggling, setShowForm, terms.itemTitle, wasteEnabled],
     );
 
     return (
@@ -532,6 +545,7 @@ function VehiculoTab({
 
 function TariffsPage() {
     const { can } = usePermissions();
+    const terms = useBusinessTerms();
     const isOnline = useOnlineStatus();
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
@@ -570,7 +584,7 @@ function TariffsPage() {
                         onClick={() => (tab === 'residuo' ? setShowResiduoForm(true) : setShowVehiculoForm(true))}
                     >
                         <Plus />
-                        {tab === 'residuo' ? 'Crear tarifa de residuo' : 'Crear tarifa de vehículo'}
+                        {tab === 'residuo' ? `Crear tarifa de ${terms.item}` : 'Crear tarifa de vehículo'}
                     </Button>
                 )}
             </div>
@@ -580,7 +594,7 @@ function TariffsPage() {
                 onValueChange={(value) => setTab(value as TarifaKind)}
             >
                 <TabsList>
-                    <TabsTrigger value="residuo">Residuo</TabsTrigger>
+                    <TabsTrigger value="residuo">{terms.itemTitle}</TabsTrigger>
                     <TabsTrigger value="vehiculo">Vehículo</TabsTrigger>
                 </TabsList>
                 <TabsContent value="residuo" className="flex flex-col gap-4">

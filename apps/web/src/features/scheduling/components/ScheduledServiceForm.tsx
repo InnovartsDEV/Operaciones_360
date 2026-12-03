@@ -24,10 +24,10 @@ import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { CreateDriverButton } from './CreateDriverButton';
 import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 type ClientsResponse = { items: Client[]; total: number };
 
-const NO_WASTE_TYPES_MESSAGE = 'El cliente no tiene tarifas con tipo de residuo vigentes';
 
 const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: string }[] = [
     { value: 'BAJA', label: 'Baja' },
@@ -37,6 +37,7 @@ const PRIORITY_OPTIONS: { value: CreateScheduledService['priority']; label: stri
 ];
 
 export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
+    const terms = useBusinessTerms();
     const queryClient = useQueryClient();
     const [vehicleId, setVehicleId] = useState('');
     const [clientId, setClientId] = useState('');
@@ -217,7 +218,7 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                     </div>
                 </div>
                 <div className="grid gap-2">
-                    <Label htmlFor="ss-waste-types">Tipo de residuo</Label>
+                    <Label htmlFor="ss-waste-types">Tipo de {terms.item}</Label>
                     <WasteTypeMultiSelect
                         id="ss-waste-types"
                         options={wasteTypeOptions ?? []}
@@ -232,9 +233,9 @@ export function ScheduledServiceForm({ onDone }: { onDone: () => void }) {
                         className={noWasteTypesAvailable ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
                     >
                         {noWasteTypesAvailable
-                            ? NO_WASTE_TYPES_MESSAGE
+                            ? `El cliente no tiene tarifas con tipo de ${terms.item} vigentes`
                             : wasteTypesQuery.isError
-                              ? 'No se pudieron cargar los tipos de residuo del cliente.'
+                              ? `No se pudieron cargar los tipos de ${terms.item} del cliente.`
                               : wasteTypesReady
                                 ? 'Solo se listan los tipos de las tarifas vigentes del cliente.'
                                 : 'Elige primero el cliente y la fecha.'}

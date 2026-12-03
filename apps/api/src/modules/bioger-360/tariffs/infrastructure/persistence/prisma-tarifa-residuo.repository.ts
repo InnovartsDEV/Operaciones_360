@@ -70,8 +70,9 @@ function toTarifa(raw: TarifaRow, sites: DisposalSiteMap): TarifaResiduo {
     wasteType: row.itemType,
     tratamiento: raw.wasteDimension?.treatment ?? null,
     measurementUnit: row.measurementUnit,
-    disposalSite:
-      sites.get(pairKey(row.tratamientoId, row.wasteTypeId)) ?? null,
+    disposalSite: row.tratamientoId
+      ? (sites.get(pairKey(row.tratamientoId, row.wasteTypeId)) ?? null)
+      : null,
   };
 }
 
@@ -86,7 +87,13 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
 
   private async loadSites(rows: TarifaRow[]): Promise<DisposalSiteMap> {
     const map: DisposalSiteMap = new Map();
-    const pairs = rows.map(asItemUnit);
+    const pairs = rows
+      .map(asItemUnit)
+      .flatMap((row) =>
+        row.tratamientoId
+          ? [{ tratamientoId: row.tratamientoId, wasteTypeId: row.wasteTypeId }]
+          : [],
+      );
     if (pairs.length === 0) return map;
     const links = await this.prisma.wasteTreatmentRule.findMany({
       where: {
@@ -133,7 +140,9 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
         status: dto.status,
         expiresAt: toDate(dto.expiresAt) ?? null,
         valueUpdatedAt: new Date(),
-        wasteDimension: { create: { treatmentId: dto.tratamientoId } },
+        ...(dto.tratamientoId
+          ? { wasteDimension: { create: { treatmentId: dto.tratamientoId } } }
+          : {}),
       },
       include: tarifaInclude,
     });
@@ -187,7 +196,7 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
   async findByCombination(
     organizationId: string,
     wasteTypeId: string,
-    tratamientoId: string,
+    tratamientoId: string | null,
     measurementUnitId: string,
   ): Promise<TarifaResiduo | null> {
     const row = await this.prisma.tariff.findFirst({
@@ -220,7 +229,10 @@ export class PrismaTarifaResiduoRepository implements TarifaResiduoRepositoryPor
         ...(dto.tratamientoId
           ? {
               wasteDimension: {
-                update: { treatmentId: dto.tratamientoId },
+                upsert: {
+                  create: { treatmentId: dto.tratamientoId },
+                  update: { treatmentId: dto.tratamientoId },
+                },
               },
             }
           : {}),

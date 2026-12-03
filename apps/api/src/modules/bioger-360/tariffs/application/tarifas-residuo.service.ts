@@ -13,6 +13,7 @@ import type {
 } from '@repo/shared';
 import { WASTE_REQUEST_CATALOG_CODES } from '@repo/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { isModuleEnabled } from '../../../../lib/organization-modules';
 import { ClientsService } from '../../clients/application/clients.service';
 import {
   TARIFA_RESIDUO_REPOSITORY,
@@ -31,18 +32,19 @@ export class TarifasResiduoService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async create(organizationId: string, dto: CreateTarifaResiduo) {
+  async create(organizationId: string, input: CreateTarifaResiduo) {
+    const dto = await this.scopeTreatment(organizationId, input, true);
     await this.assertUniqueName(organizationId, dto.name);
     await this.assertValidReferences(
       organizationId,
       dto.wasteTypeId,
-      dto.tratamientoId,
+      dto.tratamientoId ?? null,
       dto.measurementUnitId,
     );
     await this.assertUniqueCombination(
       organizationId,
       dto.wasteTypeId,
-      dto.tratamientoId,
+      dto.tratamientoId ?? null,
       dto.measurementUnitId,
     );
     return this.repository.create(organizationId, dto);
@@ -73,13 +75,14 @@ export class TarifasResiduoService {
     return this.findOwned(id, organizationId);
   }
 
-  async update(id: string, organizationId: string, dto: UpdateTarifaResiduo) {
+  async update(id: string, organizationId: string, input: UpdateTarifaResiduo) {
+    const dto = await this.scopeTreatment(organizationId, input, false);
     const existing = await this.findOwned(id, organizationId);
     if (dto.name) {
       await this.assertUniqueName(organizationId, dto.name, id);
     }
     const wasteTypeId = dto.wasteTypeId ?? existing.wasteTypeId;
-    const tratamientoId = dto.tratamientoId ?? existing.tratamientoId;
+    const tratamientoId = dto.tratamientoId ?? existing.tratamientoId ?? null;
     const measurementUnitId =
       dto.measurementUnitId ?? existing.measurementUnitId;
     if (
@@ -169,10 +172,22 @@ export class TarifasResiduoService {
     }
   }
 
+  private async scopeTreatment<
+    T extends { tratamientoId?: string | null | undefined },
+  >(organizationId: string, dto: T, isNew: boolean): Promise<T> {
+    if (!(await isModuleEnabled(this.prisma, organizationId, 'WASTE'))) {
+      return { ...dto, tratamientoId: undefined };
+    }
+    if (isNew && !dto.tratamientoId) {
+      throw new BadRequestException('Seleccione un tratamiento.');
+    }
+    return dto;
+  }
+
   private async assertUniqueCombination(
     organizationId: string,
     wasteTypeId: string,
-    tratamientoId: string,
+    tratamientoId: string | null,
     measurementUnitId: string,
     excludeId?: string,
   ) {
@@ -184,7 +199,9 @@ export class TarifasResiduoService {
     );
     if (existing && existing.id !== excludeId) {
       throw new ConflictException(
-        `Ya existe la tarifa "${existing.name}" para el mismo residuo, tratamiento y unidad de medida.`,
+        tratamientoId
+          ? `Ya existe la tarifa "${existing.name}" para el mismo residuo, tratamiento y unidad de medida.`
+          : `Ya existe la tarifa "${existing.name}" para el mismo producto y unidad de medida.`,
       );
     }
   }
@@ -192,7 +209,7 @@ export class TarifasResiduoService {
   private async assertValidReferences(
     organizationId: string,
     wasteTypeId: string,
-    tratamientoId: string,
+    tratamientoId: string | null,
     measurementUnitId: string,
   ) {
     const [wasteType, tratamiento, unit] = await Promise.all([
@@ -200,10 +217,12 @@ export class TarifasResiduoService {
         where: { id: wasteTypeId, organizationId, deletedAt: null },
         select: { id: true },
       }),
-      this.prisma.wasteTreatment.findFirst({
-        where: { id: tratamientoId, organizationId, deletedAt: null },
-        select: { id: true },
-      }),
+      tratamientoId
+        ? this.prisma.wasteTreatment.findFirst({
+            where: { id: tratamientoId, organizationId, deletedAt: null },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
       this.prisma.parameter.findFirst({
         where: {
           id: measurementUnitId,
@@ -219,12 +238,13 @@ export class TarifasResiduoService {
     if (!wasteType) {
       throw new BadRequestException('Tipo de residuo no válido.');
     }
-    if (!tratamiento) {
+    if (tratamientoId && !tratamiento) {
       throw new BadRequestException('Tratamiento no válido.');
     }
     if (!unit) {
       throw new BadRequestException('Unidad de medida no válida.');
     }
+    if (!tratamientoId) return;
     const pair = await this.prisma.wasteTreatmentRule.findUnique({
       where: { tratamientoId_wasteTypeId: { tratamientoId, wasteTypeId } },
       select: { id: true },

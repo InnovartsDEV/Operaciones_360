@@ -182,14 +182,17 @@ export class ClientWasteTypesAdapter implements ClientWasteTypesPort {
       organizationId,
       source === 'TARIFA'
         ? {
-            OR: assignments
-              .filter(({ tarifaResiduo }) =>
-                pageIds.includes(tarifaResiduo.wasteTypeId),
-              )
-              .map(({ tarifaResiduo }) => ({
-                wasteTypeId: tarifaResiduo.wasteTypeId,
-                tratamientoId: tarifaResiduo.tratamientoId,
-              })),
+            OR: assignments.flatMap(({ tarifaResiduo }) =>
+              pageIds.includes(tarifaResiduo.wasteTypeId) &&
+              tarifaResiduo.tratamientoId
+                ? [
+                    {
+                      wasteTypeId: tarifaResiduo.wasteTypeId,
+                      tratamientoId: tarifaResiduo.tratamientoId,
+                    },
+                  ]
+                : [],
+            ),
           }
         : { wasteTypeId: { in: pageIds } },
     );

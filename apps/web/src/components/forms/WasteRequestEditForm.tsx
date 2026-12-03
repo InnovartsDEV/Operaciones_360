@@ -145,6 +145,11 @@ function mapWasteRequestToForm(wr: WasteRequest): WasteRequestWizardForm {
     pickupFrequencyId: wr.pickupFrequencyId,
     pickupStartDate: wr.pickupStartDate ? toISODate(wr.pickupStartDate) : null,
     pickupWeekdays: wr.pickupWeekdays,
+    dropoffAddress: wr.dropoffAddress,
+    dropoffDepartment: wr.dropoffDepartment,
+    dropoffCity: wr.dropoffCity,
+    dropoffLat: wr.dropoffLat,
+    dropoffLng: wr.dropoffLng,
     observations: wr.observations,
     dataProcessingAccepted: wr.dataProcessingAccepted,
     paymentTerms: wr.paymentTerms,
@@ -165,6 +170,7 @@ export function WasteRequestEditForm({
 }) {
   const isOnline = useOnlineStatus();
   const weighingEnabled = useHasModule("WEIGHING");
+  const wasteEnabled = useHasModule("WASTE");
   const queryClient = useQueryClient();
   const [stepIndex, setStepIndex] = useState(0);
   const [form, setForm] = useState<WasteRequestWizardForm>(() =>
@@ -283,7 +289,10 @@ export function WasteRequestEditForm({
   const missing =
     stepId === "documents"
       ? []
-      : getWasteRequestStepErrors(stepId, form, catalogs, { weighingEnabled });
+      : getWasteRequestStepErrors(stepId, form, catalogs, {
+          weighingEnabled,
+          wasteEnabled,
+        });
   const canAdvance = missing.length === 0;
   const isLastStep = stepIndex === stepIds.length - 1;
 
@@ -291,7 +300,10 @@ export function WasteRequestEditForm({
     .filter((id) => id !== "documents")
     .map((id) => ({
       id,
-      errors: getWasteRequestStepErrors(id, form, catalogs, { weighingEnabled }),
+      errors: getWasteRequestStepErrors(id, form, catalogs, {
+        weighingEnabled,
+        wasteEnabled,
+      }),
     }))
     .filter((entry) => entry.errors.length > 0);
 
@@ -378,6 +390,7 @@ export function WasteRequestEditForm({
             isChecking={false}
             precheckError={null}
             generatorsPath={`/api/clients/${wasteRequest.clientId}/generators`}
+            wasteEnabled={wasteEnabled}
           />
         )}
         {stepId === "documents" && (
@@ -393,6 +406,7 @@ export function WasteRequestEditForm({
             catalogs={catalogs}
             tariffs={[]}
             weighingEnabled={weighingEnabled}
+            wasteEnabled={wasteEnabled}
             vehicleTariffs={vehicleTariffsQuery.data ?? []}
             catalogsByWasteType={catalogsByWasteType}
             isCatalogLoading={catalogQueries.some((q) => q.isPending)}

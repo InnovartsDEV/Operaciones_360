@@ -176,7 +176,7 @@ if (org.ok) {
   const nc = await call(nueva, 'GET', 'vehicles/catalogs');
   const nw = await call(nueva, 'GET', 'waste-requests/catalogs');
   check('H11: una empresa sin WASTE obtiene los catálogos de flota', nc.ok && Array.isArray(nc.data?.vehicleType), String(nc.status));
-  check('Y sigue sin acceso a los catálogos de residuos', nw.status === 403, String(nw.status));
+  check('Y desde S6 también ve los catálogos de solicitudes', nw.status === 200, String(nw.status));
 
   // --- F3.7 · qué exige cada empresa al registrar un equipo ---------------------
   const machine = await call(nueva, 'POST', 'vehicles', {

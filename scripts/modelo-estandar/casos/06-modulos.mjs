@@ -9,8 +9,8 @@ const check = (name, ok, detail = '') => {
 };
 const stamp = Date.now().toString().slice(-6);
 
-const CORE = ['clients', 'vehicles', 'drivers', 'transportation-companies', 'fixed-routes', 'waste-types', 'disposal-sites', 'tarifas-residuo', 'tarifas-vehiculo', 'members'];
-const WASTE = ['waste-requests', 'treatments', 'delivery-proposals', 'waste-requests/notification-settings'];
+const CORE = ['clients', 'vehicles', 'drivers', 'transportation-companies', 'fixed-routes', 'waste-types', 'disposal-sites', 'tarifas-residuo', 'tarifas-vehiculo', 'members', 'waste-requests', 'waste-requests/notification-settings'];
+const WASTE = ['treatments', 'delivery-proposals'];
 const WEIGHING = ['axle-configurations', 'scales', 'weighing/trips', 'organization/weighing-settings'];
 
 async function expectStatus(session, label, paths, expected) {
@@ -72,12 +72,12 @@ if (client.ok) {
 // --- Superadmin activa y desactiva módulos -----------------------------------
 const on = await call(nueva, 'PUT', `admin/organizations/${newOrgId}/modules`, { modules: ['TMS_CORE', 'WASTE'] });
 check('Superadmin activa WASTE', on.ok && JSON.stringify(on.data?.modules) === '["TMS_CORE","WASTE"]', JSON.stringify(on.body).slice(0, 200));
-await expectStatus(nueva, 'Nueva con residuos', ['waste-requests', 'treatments'], 200);
+await expectStatus(nueva, 'Nueva con residuos', ['treatments'], 200);
 await expectStatus(nueva, 'Nueva con residuos, sin báscula', ['scales'], 403);
 
 const off = await call(nueva, 'PUT', `admin/organizations/${newOrgId}/modules`, { modules: ['TMS_CORE'] });
 check('Superadmin vuelve a dejar solo TMS_CORE', off.ok, JSON.stringify(off.body).slice(0, 200));
-await expectStatus(nueva, 'Nueva otra vez sin residuos', ['waste-requests'], 403);
+await expectStatus(nueva, 'Nueva otra vez sin residuos', ['treatments'], 403);
 
 const invalid = await call(nueva, 'PUT', `admin/organizations/${newOrgId}/modules`, { modules: ['NO_EXISTE'] });
 check('Rechaza un módulo que no existe', invalid.status === 400, String(invalid.status));

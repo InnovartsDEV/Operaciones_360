@@ -21,10 +21,10 @@ import { CreateDriverButton } from './CreateDriverButton';
 import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { WasteTypeMultiSelect } from './WasteTypeMultiSelect';
 import { WasteTypeChips } from './WasteTypeChips';
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 type ClientsResponse = { items: Client[]; total: number };
 
-const NO_WASTE_TYPES_MESSAGE = 'El cliente no tiene tarifas con tipo de residuo vigentes';
 
 function toCrewDrafts(service: ScheduleServiceRow): CrewMemberDraft[] {
     return service.crew.map((member) => ({
@@ -40,6 +40,7 @@ function sameCrew(a: CrewMemberDraft[], b: CrewMemberDraft[]) {
 }
 
 export function ScheduledServiceEditForm({ service, onDone }: { service: ScheduleServiceRow; onDone: () => void }) {
+    const terms = useBusinessTerms();
     const fixedRoute = isFixedRouteService(service);
     const requestLinked = isRequestLinkedService(service);
     const clientLocked = fixedRoute || requestLinked;
@@ -206,7 +207,7 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                             <p id="es-client-note" className="text-xs text-muted-foreground">
                                 {fixedRoute
                                     ? 'El cliente viene de la parada de la ruta fija.'
-                                    : 'El cliente viene de la solicitud de residuos.'}
+                                    : `El cliente viene de la solicitud de ${terms.items}.`}
                             </p>
                         </>
                     ) : clientId ? (
@@ -260,14 +261,14 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                 </div>
                 {fixedRoute && (
                     <div className="grid gap-2">
-                        <span className="text-sm font-medium leading-none">Tipo de residuo</span>
+                        <span className="text-sm font-medium leading-none">Tipo de {terms.item}</span>
                         <WasteTypeChips wasteTypes={storedWasteTypes} max={3} className="text-sm" />
                         <p className="text-xs text-muted-foreground">Se definen en la ruta fija.</p>
                     </div>
                 )}
                 {!fixedRoute && (
                     <div className="grid gap-2">
-                        <Label htmlFor="es-waste-types">Tipo de residuo</Label>
+                        <Label htmlFor="es-waste-types">Tipo de {terms.item}</Label>
                         <WasteTypeMultiSelect
                             id="es-waste-types"
                             options={requestLinked ? storedWasteTypes : wasteTypeSelectorOptions}
@@ -275,7 +276,7 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                             onChange={handleWasteTypesChange}
                             disabled={requestLinked || !wasteTypesReady || noWasteTypesAvailable}
                             loading={nativeAdHoc && wasteTypesReady && wasteTypesQuery.isPending && revalidateWasteTypes}
-                            placeholder={requestLinked ? 'Sin tipos de residuo' : 'Selecciona uno o varios tipos'}
+                            placeholder={requestLinked ? `Sin tipos de ${terms.item}` : 'Selecciona uno o varios tipos'}
                             describedBy="es-waste-types-note"
                         />
                         <p
@@ -287,13 +288,13 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                             }
                         >
                             {requestLinked
-                                ? 'Los tipos de residuo vienen de la solicitud de residuos.'
+                                ? `Los tipos de ${terms.item} vienen de la solicitud de ${terms.items}.`
                                 : noWasteTypesAvailable
-                                  ? NO_WASTE_TYPES_MESSAGE
+                                  ? `El cliente no tiene tarifas con tipo de ${terms.item} vigentes`
                                   : wasteTypesQuery.isError
-                                    ? 'No se pudieron cargar los tipos de residuo del cliente.'
+                                    ? `No se pudieron cargar los tipos de ${terms.item} del cliente.`
                                     : wasteTypesMissing
-                                      ? 'Selecciona al menos un tipo de residuo.'
+                                      ? `Selecciona al menos un tipo de ${terms.item}.`
                                       : !wasteTypesReady
                                         ? 'Elige primero el cliente y la fecha.'
                                         : 'Solo se listan los tipos de las tarifas vigentes del cliente.'}
@@ -395,7 +396,7 @@ export function ScheduledServiceEditForm({ service, onDone }: { service: Schedul
                 </div>
                 {detailLocked && (
                     <p className="-mt-2 text-xs text-muted-foreground">
-                        El detalle y la carga estimada vienen de la solicitud de residuos.
+                        El detalle y la carga estimada vienen de la solicitud de {terms.items}.
                     </p>
                 )}
                 {save.error && (

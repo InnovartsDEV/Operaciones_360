@@ -12,7 +12,7 @@ const tarifaBaseSchema = z.object({
 
 export const createTarifaResiduoSchema = tarifaBaseSchema.extend({
     wasteTypeId: z.string().min(1),
-    tratamientoId: z.string().min(1),
+    tratamientoId: z.string().min(1).nullish(),
     measurementUnitId: z.string().min(1),
 });
 export type CreateTarifaResiduo = z.infer<typeof createTarifaResiduoSchema>;
@@ -50,7 +50,7 @@ export type AssignClienteTarifaVehiculo = z.infer<typeof assignClienteTarifaVehi
 export const selectableTarifasResiduoQuerySchema = z.object({
     clientId: z.string().nullish(),
     wasteTypeId: z.string().min(1),
-    tratamientoId: z.string().min(1),
+    tratamientoId: z.string().min(1).nullish(),
 });
 export type SelectableTarifasResiduoQuery = z.infer<typeof selectableTarifasResiduoQuerySchema>;
 

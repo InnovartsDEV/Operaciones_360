@@ -1,4 +1,9 @@
-import { createOrderPickup, orderPickupFields } from './order-pickup';
+import {
+  createOrderPickup,
+  createOrderStops,
+  orderPickupFields,
+  orderStopsFields,
+} from './order-pickup';
 
 describe('order pickup', () => {
   it('creates no stop when the request has no pickup data', () => {
@@ -46,6 +51,85 @@ describe('order pickup', () => {
       pickupFrequencyId: null,
       pickupStartDate: null,
       pickupWeekdays: [],
+    });
+  });
+});
+
+describe('order stops', () => {
+  const pickup = {
+    pickupAddress: 'Calle 1',
+    pickupDepartment: 'Antioquia',
+    pickupCity: 'Medellín',
+  };
+  const dropoff = {
+    dropoffAddress: 'Carrera 2',
+    dropoffDepartment: 'Cundinamarca',
+    dropoffCity: 'Bogotá, D.C.',
+  };
+
+  it('adds the delivery as the second stop', () => {
+    expect(createOrderStops({ ...pickup, ...dropoff })).toEqual({
+      create: [
+        expect.objectContaining({ position: 1, kind: 'PICKUP' }),
+        {
+          position: 2,
+          kind: 'DELIVERY',
+          address: 'Carrera 2',
+          department: 'Cundinamarca',
+          city: 'Bogotá, D.C.',
+          lat: null,
+          lng: null,
+        },
+      ],
+    });
+  });
+
+  it('creates only the pickup when there is no delivery', () => {
+    expect(createOrderStops(pickup)).toEqual({
+      create: [expect.objectContaining({ position: 1, kind: 'PICKUP' })],
+    });
+  });
+
+  it('creates nothing without stops', () => {
+    expect(createOrderStops({})).toBeUndefined();
+  });
+
+  it('reads pickup and delivery apart', () => {
+    const base = {
+      lat: null,
+      lng: null,
+      frequencyId: null,
+      startDate: null,
+      weekdays: [],
+    };
+    const fields = orderStopsFields([
+      {
+        ...base,
+        kind: 'PICKUP',
+        address: 'Calle 1',
+        department: 'A',
+        city: 'B',
+      },
+      {
+        ...base,
+        kind: 'DELIVERY',
+        address: 'Carrera 2',
+        department: 'C',
+        city: 'D',
+      },
+    ]);
+    expect(fields.pickupAddress).toBe('Calle 1');
+    expect(fields.dropoffAddress).toBe('Carrera 2');
+    expect(fields.dropoffCity).toBe('D');
+  });
+
+  it('reads a request without delivery as empty', () => {
+    expect(orderStopsFields([])).toMatchObject({
+      dropoffAddress: null,
+      dropoffDepartment: null,
+      dropoffCity: null,
+      dropoffLat: null,
+      dropoffLng: null,
     });
   });
 });

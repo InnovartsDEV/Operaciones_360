@@ -18,6 +18,7 @@ type ValidationOptions = {
     documentsMissing?: string[];
     requireAxleConfiguration?: boolean;
     weighingEnabled?: boolean;
+    wasteEnabled?: boolean;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -56,10 +57,10 @@ export function getWasteRequestStepErrors(
             if (!form.legalRepresentativeDocumentPlace?.trim()) {
                 errors.push('Ingresa el lugar de expedición de la cédula.');
             }
-            if (form.isPublicUtility && !form.nuapCode?.trim()) {
+            if ((options.wasteEnabled ?? true) && form.isPublicUtility && !form.nuapCode?.trim()) {
                 errors.push('Ingresa el código NUAP para continuar.');
             }
-            if (!form.contractType) {
+            if ((options.wasteEnabled ?? true) && !form.contractType) {
                 errors.push('Selecciona el tipo de recurso (público, privado o ambos).');
             }
 
@@ -78,18 +79,21 @@ export function getWasteRequestStepErrors(
             );
         case 'wasteDetail': {
             const errors: string[] = [];
-            if (form.items.length === 0) errors.push('Agrega al menos un residuo.');
+            const wasteEnabled = options.wasteEnabled ?? true;
+            const label = wasteEnabled ? 'Residuo' : 'Producto';
+            const noun = wasteEnabled ? 'residuo' : 'producto';
+            if (form.items.length === 0) errors.push(`Agrega al menos un ${noun}.`);
 
             form.items.forEach((item, index) => {
                 const itemNumber = index + 1;
                 if (!item.wasteTypeId) {
-                    errors.push(`Residuo ${itemNumber}: selecciona el tipo de residuo.`);
+                    errors.push(`${label} ${itemNumber}: selecciona el tipo de ${noun}.`);
                 }
                 if (!Number.isFinite(item.approximateQuantity) || item.approximateQuantity <= 0) {
-                    errors.push(`Residuo ${itemNumber}: ingresa una cantidad mayor que cero.`);
+                    errors.push(`${label} ${itemNumber}: ingresa una cantidad mayor que cero.`);
                 }
                 if (!item.measurementUnitId) {
-                    errors.push(`Residuo ${itemNumber}: selecciona la unidad de medida.`);
+                    errors.push(`${label} ${itemNumber}: selecciona la unidad de medida.`);
                 }
             });
 
@@ -114,6 +118,11 @@ export function getWasteRequestStepErrors(
                 if (!form.pickupCity) errors.push('Selecciona la ciudad de recolección.');
                 if (!form.pickupAddress?.trim()) errors.push('Ingresa la dirección de recolección.');
                 if (!form.pickupStartDate) errors.push('Selecciona la fecha de inicio de recolección.');
+                if (!wasteEnabled) {
+                    if (!form.dropoffDepartment) errors.push('Selecciona el departamento de entrega.');
+                    if (!form.dropoffCity) errors.push('Selecciona la ciudad de entrega.');
+                    if (!form.dropoffAddress?.trim()) errors.push('Ingresa la dirección de entrega.');
+                }
             }
             return errors;
         }

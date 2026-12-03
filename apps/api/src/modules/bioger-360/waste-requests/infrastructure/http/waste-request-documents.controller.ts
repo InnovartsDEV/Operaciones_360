@@ -25,7 +25,7 @@ import { RequiresModule } from '../../../../../common/decorators/requires-module
 import { streamFile } from '../../../../../common/http/stream-file';
 
 @RequireActiveOrg()
-@RequiresModule('WASTE')
+@RequiresModule('TMS_CORE')
 @Controller('waste-requests/:wasteRequestId/documents')
 export class WasteRequestDocumentsController {
   constructor(

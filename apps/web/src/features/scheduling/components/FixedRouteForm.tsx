@@ -43,6 +43,7 @@ import { VehicleDocsBadge } from './VehicleDocsBadge';
 import { ClientCarteraNotice } from './ClientCarteraNotice';
 import { CreateDriverButton } from './CreateDriverButton';
 import { useOnlineStatus } from '../../../hooks/use-online-status';
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 type ClientsResponse = { items: Client[]; total: number };
 type StopDraft = {
@@ -66,6 +67,7 @@ function StopWasteTypesField({
     onChange: (wasteTypeIds: string[]) => void;
     onSync: (wasteTypeIds: string[]) => void;
 }) {
+    const terms = useBusinessTerms();
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebouncedValue(search.trim(), 300);
@@ -105,7 +107,7 @@ function StopWasteTypesField({
 
     return (
         <div className="grid gap-2 px-3 pb-3">
-            <Label htmlFor={fieldId}>Tipos de residuo</Label>
+            <Label htmlFor={fieldId}>Tipos de {terms.item}</Label>
             <WasteTypeMultiSelect
                 id={fieldId}
                 options={listed}
@@ -128,16 +130,16 @@ function StopWasteTypesField({
             />
             <div id={`${fieldId}-hint`} className="flex flex-col gap-0.5 text-xs text-muted-foreground">
                 {selection.isError || pages.isError ? (
-                    <p className="text-destructive">No se pudieron cargar los tipos de residuo del cliente.</p>
+                    <p className="text-destructive">No se pudieron cargar los tipos de {terms.item} del cliente.</p>
                 ) : source === 'CATALOGO' ? (
                     <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
                         <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                        El cliente no tiene tarifas con tipo de residuo vigentes. Elige del catálogo general.
+                        El cliente no tiene tarifas con tipo de {terms.item} vigentes. Elige del catálogo general.
                     </p>
                 ) : source === 'TARIFA' ? (
                     <p>Solo se listan los tipos de las tarifas vigentes del cliente.</p>
                 ) : null}
-                {missing && <p className="text-destructive">Selecciona al menos un tipo de residuo.</p>}
+                {missing && <p className="text-destructive">Selecciona al menos un tipo de {terms.item}.</p>}
             </div>
         </div>
     );
@@ -266,6 +268,7 @@ function StopLocationEditor({
 }
 
 export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute; onDone: () => void }) {
+    const terms = useBusinessTerms();
     const isOnline = useOnlineStatus();
     const queryClient = useQueryClient();
     const [form, setForm] = useState<{
@@ -629,14 +632,14 @@ export function FixedRouteForm({ fixedRoute, onDone }: { fixedRoute?: FixedRoute
                         </Select>
                         <div id="route-disposal-site-hint" className="flex flex-col gap-0.5 text-xs text-muted-foreground">
                             {destination.siteIds.length === 1 ? (
-                                <p>Tomado del sitio de disposición de los residuos de las paradas.</p>
+                                <p>Tomado del {terms.site} de los {terms.items} de las paradas.</p>
                             ) : destination.siteIds.length > 1 ? (
                                 <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
                                     <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                                    Los residuos van a {destination.siteIds.length} sitios distintos. Elige el destino.
+                                    Los {terms.items} van a {destination.siteIds.length} destinos distintos. Elige el destino.
                                 </p>
                             ) : (
-                                <p>Se llena al elegir residuos con sitio de disposición.</p>
+                                <p>Se llena al elegir {terms.items} con {terms.site}.</p>
                             )}
                             {destination.withoutSite.length > 0 && (
                                 <p>Sin sitio de disposición configurado: {destination.withoutSite.join(', ')}.</p>

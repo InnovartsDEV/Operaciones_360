@@ -151,6 +151,11 @@ export type WasteRequest = {
     pickupFrequencyId: string | null;
     pickupStartDate: string | null;
     pickupWeekdays: string[];
+    dropoffAddress: string | null;
+    dropoffDepartment: string | null;
+    dropoffCity: string | null;
+    dropoffLat: number | null;
+    dropoffLng: number | null;
     observations: string | null;
     dataProcessingAccepted: boolean;
     paymentTerms: WasteRequestPaymentTerms;

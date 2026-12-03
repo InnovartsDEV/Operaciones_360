@@ -77,6 +77,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../c
 import { DateRangePicker, formatDateRangeLabel, type DateRangeValue } from '../components/ui/date-range-picker';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/responsive-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { useBusinessTerms } from '../lib/business-terms';
 
 export const Route = createFileRoute('/route-schedule')({
     beforeLoad: async ({ context }) => {
@@ -96,6 +97,7 @@ function rowDayLabel(service: ScheduleServiceRow) {
 }
 
 function RouteSchedulePage() {
+    const terms = useBusinessTerms();
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
@@ -387,7 +389,7 @@ function RouteSchedulePage() {
             },
             {
                 id: 'wasteTypes',
-                header: 'Residuo',
+                header: terms.itemTitle,
                 enableSorting: false,
                 cell: ({ row }) => (
                     <WasteTypeChips wasteTypes={row.original.wasteTypes} max={1} singleLine className="max-w-44" />

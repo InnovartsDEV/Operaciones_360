@@ -35,7 +35,7 @@ export const RESOURCE_MODULE: Readonly<Record<string, OrganizationModuleCode>> =
     scale: 'WEIGHING',
     weighing: 'WEIGHING',
     treatment: 'WASTE',
-    wasteRequest: 'WASTE',
+    wasteRequest: 'TMS_CORE',
     deliveryProposal: 'WASTE',
     reports: 'WASTE',
 };

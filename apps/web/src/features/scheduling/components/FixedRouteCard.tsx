@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { WasteTypeChips } from './WasteTypeChips';
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 const dateFormatter = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
 
@@ -56,6 +57,7 @@ export function FixedRouteCard({
     canDelete: boolean;
     onDelete: () => void;
 }) {
+    const terms = useBusinessTerms();
     const validity = formatValidity(route.startDate, route.endDate);
     const routeWasteTypes = [
         ...new Map(
@@ -155,8 +157,8 @@ export function FixedRouteCard({
                         <span className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
                             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                             {stopsWithoutWasteTypes === 1
-                                ? '1 parada sin residuo'
-                                : `${stopsWithoutWasteTypes} paradas sin residuo`}
+                                ? `1 parada sin ${terms.item}`
+                                : `${stopsWithoutWasteTypes} paradas sin ${terms.item}`}
                         </span>
                     )}
                 </div>

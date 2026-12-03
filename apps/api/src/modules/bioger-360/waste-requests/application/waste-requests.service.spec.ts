@@ -44,7 +44,12 @@ function build() {
       );
     },
   );
-  const prisma = { wasteTreatmentRule: { findUnique } };
+  const prisma = {
+    wasteTreatmentRule: { findUnique },
+    organizationModule: {
+      findMany: jest.fn().mockResolvedValue([{ module: 'WASTE' }]),
+    },
+  };
   const treatments = [
     { id: 'T01', disposalSite: { id: 'celda-04' } },
     { id: 'T02', disposalSite: { id: 'celda-02' } },

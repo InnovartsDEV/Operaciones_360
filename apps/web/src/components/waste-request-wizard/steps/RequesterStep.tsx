@@ -24,7 +24,9 @@ export const RequesterStep = memo(function RequesterStep({
     precheckError,
     hideNotices = false,
     generatorsPath,
+    wasteEnabled = true,
 }: StepProps & {
+    wasteEnabled?: boolean;
     precheck: WasteRequestPrecheckResult | null;
     isChecking: boolean;
     precheckError: string | null;
@@ -223,6 +225,7 @@ export const RequesterStep = memo(function RequesterStep({
                 </div>
             </WizardSection>
 
+            {wasteEnabled && (
             <WizardSection title="Otros" hint="Marca si eres entidad prestadora de servicios públicos.">
                 <label
                     htmlFor="wrw-public-utility"
@@ -260,7 +263,9 @@ export const RequesterStep = memo(function RequesterStep({
                     </div>
                 )}
             </WizardSection>
+            )}
 
+            {wasteEnabled && (
             <WizardSection title="Tipo de recursos" hint="Seleccione el tipo de recursos que respaldan la contratación de la cual se derivan los residuos, según corresponda.">
                 <div className="flex flex-col gap-2">
                     <label
@@ -334,7 +339,9 @@ export const RequesterStep = memo(function RequesterStep({
                     </label>
                 </div>
             </WizardSection>
+            )}
 
+            {wasteEnabled && (
             <WizardSection title="Generador de residuos">
                 <div className="flex flex-col overflow-hidden rounded-lg border border-border">
                     <label
@@ -368,6 +375,7 @@ export const RequesterStep = memo(function RequesterStep({
                     )}
                 </div>
             </WizardSection>
+            )}
 
             {!hideNotices && precheck && !precheck.isNewClient && !precheck.hasOverdue && !precheck.carteraCheckFailed && (
                 <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">

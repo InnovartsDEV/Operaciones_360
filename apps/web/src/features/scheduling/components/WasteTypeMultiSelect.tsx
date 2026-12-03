@@ -7,6 +7,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { WasteClassificationBadges } from '@/components/waste-classification-badges';
 import { WasteTypeOverflowBadge } from './WasteTypeChips';
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 const PAGE_SIZE = 50;
 
@@ -57,6 +58,7 @@ export function WasteTypeMultiSelect({
     maxVisibleChips?: number;
     remote?: WasteTypeRemoteSource;
 }) {
+    const terms = useBusinessTerms();
     const [open, setOpen] = useState(false);
     const [localSearch, setLocalSearch] = useState('');
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -119,7 +121,7 @@ export function WasteTypeMultiSelect({
                     >
                         <span className={cn('truncate', selectedCount === 0 && 'text-muted-foreground')}>
                             {loading
-                                ? 'Cargando tipos de residuo…'
+                                ? `Cargando tipos de ${terms.item}…`
                                 : selectedCount > 0
                                   ? `${selectedCount} seleccionado${selectedCount === 1 ? '' : 's'}`
                                   : placeholder}
@@ -130,13 +132,13 @@ export function WasteTypeMultiSelect({
                 <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
                     <Command shouldFilter={false}>
                         <CommandInput
-                            placeholder="Buscar tipo de residuo…"
+                            placeholder={`Buscar tipo de ${terms.item}…`}
                             value={search}
                             onValueChange={changeSearch}
                         />
                         <CommandList>
                             <CommandEmpty>
-                                {remote?.fetching ? 'Cargando tipos de residuo…' : 'Sin resultados.'}
+                                {remote?.fetching ? `Cargando tipos de ${terms.item}…` : 'Sin resultados.'}
                             </CommandEmpty>
                             <CommandGroup>
                                 {visible.map((option) => (
@@ -187,7 +189,7 @@ export function WasteTypeMultiSelect({
                 </PopoverContent>
             </Popover>
             {selected.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5" aria-label="Tipos de residuo seleccionados">
+                <ul className="flex flex-wrap gap-1.5" aria-label={`Tipos de ${terms.item} seleccionados`}>
                     {(maxVisibleChips === undefined ? selected : selected.slice(0, maxVisibleChips)).map((option) => (
                         <li key={option.id} className="min-w-0 max-w-full">
                             <Badge variant="secondary" className="max-w-full">

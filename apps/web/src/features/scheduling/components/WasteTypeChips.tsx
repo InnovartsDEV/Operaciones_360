@@ -1,10 +1,12 @@
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 const OVERFLOW_TOOLTIP_LIMIT = 10;
 
 export function WasteTypeOverflowBadge({ hidden }: { hidden: { id: string; name: string }[] }) {
+    const terms = useBusinessTerms();
     if (hidden.length === 0) return null;
     const listed = hidden.slice(0, OVERFLOW_TOOLTIP_LIMIT);
     const remaining = hidden.length - listed.length;
@@ -16,7 +18,7 @@ export function WasteTypeOverflowBadge({ hidden }: { hidden: { id: string; name:
                     variant="outline"
                     tabIndex={0}
                     className="cursor-default font-normal"
-                    aria-label={`${hidden.length} tipos de residuo más: ${summary}`}
+                    aria-label={`${hidden.length} tipos de ${terms.item} más: ${summary}`}
                 >
                     +{hidden.length}
                 </Badge>

@@ -54,7 +54,7 @@ import { VehiclesAvailabilityQueryDto } from './dto/vehicles-availability-query.
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
-@RequiresModule('WASTE')
+@RequiresModule('TMS_CORE')
 @Controller('waste-requests')
 export class WasteRequestsController {
   constructor(

@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "../../ui/dialog";
 import { cn } from "../../../lib/utils";
+import { businessTerms } from "../../../lib/business-terms";
 import { formatAxleConfigurationLabel } from "../../../lib/axle-configurations";
 import type { StepProps, WasteRequestFormItem } from "../types";
 import type { PickupLocationGuess } from "../PickupLocationMap";
@@ -109,8 +110,10 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   wasteTypePortalOrgId,
   catalogSource,
   fleet,
+  wasteEnabled = true,
 }: StepProps & {
   fleet?: ClientFleetSource;
+  wasteEnabled?: boolean;
   tariffs: SelectableTarifaResiduo[];
   vehicleTariffs: SelectableTarifaVehiculo[];
   catalogsByWasteType: Record<string, WasteTypeCatalog>;
@@ -123,9 +126,14 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     load: (wasteTypeId: string) => Promise<WasteTypeCatalog>;
   };
 }) {
+  const terms = businessTerms(wasteEnabled);
   const pickupCities = useMemo(
     () => getCitiesByDepartment(form.pickupDepartment),
     [form.pickupDepartment],
+  );
+  const dropoffCities = useMemo(
+    () => getCitiesByDepartment(form.dropoffDepartment),
+    [form.dropoffDepartment],
   );
 
   const [pickedWasteTypes, setPickedWasteTypes] = useState<
@@ -172,7 +180,21 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     defaultedWasteTypeId !== editorWasteTypeId
   ) {
     setDefaultedWasteTypeId(editorWasteTypeId);
-    if (!editor.item.treatmentId && editorCatalog.treatments.length === 1) {
+    if (!wasteEnabled && !editor.item.tarifaResiduoId) {
+      const firstTariff = editorCatalog.tariffs.find(
+        (t) => t.wasteTypeId === editorWasteTypeId,
+      );
+      if (firstTariff) {
+        setEditor({
+          ...editor,
+          item: { ...editor.item, tarifaResiduoId: firstTariff.id },
+        });
+      }
+    } else if (
+      wasteEnabled &&
+      !editor.item.treatmentId &&
+      editorCatalog.treatments.length === 1
+    ) {
       const treatmentId = editorCatalog.treatments[0].id;
       const firstTariff = editorCatalog.tariffs.find(
         (t) =>
@@ -283,11 +305,12 @@ export const WasteDetailStep = memo(function WasteDetailStep({
     wasteTypeId: string,
     treatmentId: string | null | undefined,
   ) =>
-    !wasteTypeId || !treatmentId
+    !wasteTypeId || (wasteEnabled && !treatmentId)
       ? []
       : (catalog?.tariffs ?? tariffs).filter(
           (t) =>
-            t.wasteTypeId === wasteTypeId && t.tratamientoId === treatmentId,
+            t.wasteTypeId === wasteTypeId &&
+            (!wasteEnabled || t.tratamientoId === treatmentId),
         );
 
   const resolveItemTariff = (item: (typeof form.items)[number]) => {
@@ -368,7 +391,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <WizardSection
-        title="Residuos a recolectar"
+        title={wasteEnabled ? "Residuos a recolectar" : "Productos a transportar"}
         actions={
           <Button
             type="button"
@@ -377,7 +400,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             onClick={() => openEditor(null)}
           >
             <Plus className="size-4" />
-            Agregar residuo
+            Agregar {terms.item}
           </Button>
         }
       >
@@ -386,9 +409,11 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             <TableHeader>
               <TableRow>
                 <TableHead className="static w-12">Acciones</TableHead>
-                <TableHead className="static">Tipo de residuo</TableHead>
+                <TableHead className="static">Tipo de {terms.item}</TableHead>
                 <TableHead className="static">Cantidad</TableHead>
-                <TableHead className="static">Tratamiento</TableHead>
+                {wasteEnabled && (
+                  <TableHead className="static">Tratamiento</TableHead>
+                )}
                 {showPricing && (
                   <TableHead className="static">Tarifa</TableHead>
                 )}
@@ -398,10 +423,12 @@ export const WasteDetailStep = memo(function WasteDetailStep({
               {form.items.length === 0 && (
                 <TableRow>
                   <TableCell
-                    colSpan={showPricing ? 5 : 4}
+                    colSpan={(showPricing ? 5 : 4) - (wasteEnabled ? 0 : 1)}
                     className="py-8 text-center text-sm text-muted-foreground"
                   >
-                    Aún no has agregado residuos a recolectar.
+                    {wasteEnabled
+                      ? "Aún no has agregado residuos a recolectar."
+                      : "Aún no has agregado productos a transportar."}
                   </TableCell>
                 </TableRow>
               )}
@@ -436,7 +463,10 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 return (
                   <TableRow key={index}>
                     <TableCell className="align-top">
-                      <RowActions label="Acciones del residuo" items={actions} />
+                      <RowActions
+                        label={`Acciones del ${terms.item}`}
+                        items={actions}
+                      />
                     </TableCell>
                     <TableCell className="align-top">
                       <div className="flex flex-col">
@@ -467,6 +497,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                         )}
                       </div>
                     </TableCell>
+                    {wasteEnabled && (
                     <TableCell className="align-top">
                       <div className="flex flex-col">
                         <span className="text-sm text-foreground">
@@ -489,6 +520,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                         )}
                       </div>
                     </TableCell>
+                    )}
                     {showPricing && (
                       <TableCell className="align-top">
                         {itemTariff ? (
@@ -514,6 +546,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             </TableBody>
           </Table>
         </div>
+        {wasteEnabled && (
         <p className="flex justify-center items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
           <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
           <span>
@@ -522,6 +555,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             Su registro no implica aceptación inmediata.
           </span>
         </p>
+        )}
 
         {showPricing && (
           <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
@@ -534,14 +568,15 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             {form.items.map((item, index) => {
               const sub = itemSubtotals[index];
               if (!sub) return null;
-              const name = wasteTypeOf(item.wasteTypeId)?.name ?? "Residuo";
+              const name =
+                wasteTypeOf(item.wasteTypeId)?.name ?? terms.itemTitle;
               return (
                 <div
                   key={index}
                   className="flex flex-wrap items-center justify-between gap-2 text-sm"
                 >
                   <span className="text-muted-foreground">
-                    Disposición · {name}
+                    {wasteEnabled ? "Disposición" : "Valor"} · {name}
                   </span>
                   <span className="font-medium text-foreground">
                     {sub.amount == null
@@ -646,16 +681,24 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                   checked === true ? form.pickupFrequencyId : null,
                 pickupStartDate: checked === true ? form.pickupStartDate : null,
                 pickupWeekdays: checked === true ? form.pickupWeekdays : [],
+                dropoffAddress: checked === true ? form.dropoffAddress : null,
+                dropoffDepartment:
+                  checked === true ? form.dropoffDepartment : null,
+                dropoffCity: checked === true ? form.dropoffCity : null,
               })
             }
           />
           <div className="flex flex-col gap-0.5">
             <span className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Truck className="size-4 text-muted-foreground" />
-              Requiere que BIOGER transporte el residuo
+              {wasteEnabled
+                ? "Requiere que BIOGER transporte el residuo"
+                : "Requiere transporte"}
             </span>
             <span className="text-xs text-muted-foreground">
-              Marca si necesitas servicio de recolección a domicilio.
+              {wasteEnabled
+                ? "Marca si necesitas servicio de recolección a domicilio."
+                : "Marca si hay que recoger la carga y llevarla a su destino."}
             </span>
           </div>
         </label>
@@ -928,6 +971,72 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                 </SelectContent>
               </Select>
             </div>
+            {!wasteEnabled && (
+              <>
+                <h4 className="text-sm font-medium text-foreground sm:col-span-2">
+                  Lugar de entrega
+                </h4>
+                <div className="grid gap-2">
+                  <Label htmlFor="wrw-dropoff-department">Departamento</Label>
+                  <Select
+                    value={form.dropoffDepartment ?? undefined}
+                    onValueChange={(value) =>
+                      setForm({
+                        ...form,
+                        dropoffDepartment: value,
+                        dropoffCity: null,
+                      })
+                    }
+                  >
+                    <SelectTrigger id="wrw-dropoff-department" className="w-full">
+                      <SelectValue placeholder="Selecciona" />
+                    </SelectTrigger>
+                    <SelectContent position="popper" sideOffset={4}>
+                      {COLOMBIA_DEPARTMENTS.map((department) => (
+                        <SelectItem key={department} value={department}>
+                          {department}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="wrw-dropoff-city">Ciudad / Municipio</Label>
+                  <Select
+                    value={form.dropoffCity ?? undefined}
+                    onValueChange={(value) =>
+                      setForm({ ...form, dropoffCity: value })
+                    }
+                    disabled={!form.dropoffDepartment}
+                  >
+                    <SelectTrigger id="wrw-dropoff-city" className="w-full">
+                      <SelectValue placeholder="Selecciona un departamento primero" />
+                    </SelectTrigger>
+                    <SelectContent position="popper" sideOffset={4}>
+                      {dropoffCities.map((city) => (
+                        <SelectItem key={city} value={city}>
+                          {city}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2 sm:col-span-2">
+                  <Label htmlFor="wrw-dropoff-address">
+                    Dirección de entrega (calle, carrera, número)
+                  </Label>
+                  <Input
+                    id="wrw-dropoff-address"
+                    required
+                    placeholder="Ej. Carrera 45 #10-20"
+                    value={form.dropoffAddress ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, dropoffAddress: e.target.value || null })
+                    }
+                  />
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -961,25 +1070,29 @@ export const WasteDetailStep = memo(function WasteDetailStep({
             <>
               <DialogHeader>
                 <DialogTitle>
-                  {editor.index == null ? "Agregar residuo" : "Editar residuo"}
+                  {editor.index == null
+                    ? `Agregar ${terms.item}`
+                    : `Editar ${terms.item}`}
                 </DialogTitle>
                 <DialogDescription>
-                  Define el residuo, la cantidad y el tratamiento.
+                  {wasteEnabled
+                    ? "Define el residuo, la cantidad y el tratamiento."
+                    : "Define el producto y la cantidad."}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="grid gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="wrw-editor-waste-type">
-                    Tipo de residuo
+                    Tipo de {terms.item}
                   </Label>
                   <WasteTypeSelect
                     id="wrw-editor-waste-type"
                     portalOrganizationId={wasteTypePortalOrgId}
                     value={editor.item.wasteTypeId}
                     placeholder="Selecciona"
-                    searchPlaceholder="Buscar tipo de residuo…"
-                    aria-label="Tipo de residuo"
+                    searchPlaceholder={`Buscar tipo de ${terms.item}…`}
+                    aria-label={`Tipo de ${terms.item}`}
                     onChange={(value, picked) => {
                       if (value === editor.item.wasteTypeId) return;
                       if (picked) {
@@ -1044,6 +1157,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                   </div>
                 </div>
 
+                {wasteEnabled && (
                 <div className="grid gap-2">
                   <Label htmlFor="wrw-editor-treatment">Tratamiento</Label>
                   {isEditorCatalogLoading ? (
@@ -1121,15 +1235,16 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                     </div>
                   )}
                 </div>
+                )}
 
                 {showPricing && (
                   <div className="grid gap-2">
                     <Label htmlFor="wrw-editor-tariff">Tarifa</Label>
                     {!editor.item.wasteTypeId ? (
                       <p className="text-xs text-muted-foreground">
-                        Selecciona un residuo
+                        Selecciona un {terms.item}
                       </p>
-                    ) : !editor.item.treatmentId ? (
+                    ) : wasteEnabled && !editor.item.treatmentId ? (
                       <p className="text-xs text-muted-foreground">
                         Selecciona un tratamiento
                       </p>
@@ -1172,7 +1287,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
 
               {!editorComplete && (
                 <p className="text-xs text-muted-foreground">
-                  Completa el tipo de residuo, la cantidad y la unidad de medida
+                  Completa el tipo de {terms.item}, la cantidad y la unidad de medida
                   para guardar.
                 </p>
               )}
@@ -1190,7 +1305,7 @@ export const WasteDetailStep = memo(function WasteDetailStep({
                   onClick={saveEditor}
                   disabled={!editorComplete}
                 >
-                  {editor.index == null ? "Agregar residuo" : "Guardar cambios"}
+                  {editor.index == null ? `Agregar ${terms.item}` : "Guardar cambios"}
                 </Button>
               </DialogFooter>
             </>

@@ -19,6 +19,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { treatmentsQueryKey } from './TreatmentForm';
 import { useOnlineStatus } from '../../hooks/use-online-status';
+import { useBusinessTerms } from '../../lib/business-terms';
 
 const emptyForm: CreateTarifaResiduo = {
     name: '',
@@ -39,7 +40,7 @@ function toForm(tarifa: TarifaResiduo): CreateTarifaResiduo {
         status: tarifa.status === 'VENCIDA' ? 'ACTIVA' : tarifa.status,
         expiresAt: tarifa.expiresAt ? tarifa.expiresAt.slice(0, 10) : null,
         wasteTypeId: tarifa.wasteTypeId,
-        tratamientoId: tarifa.tratamientoId,
+        tratamientoId: tarifa.tratamientoId ?? '',
         measurementUnitId: tarifa.measurementUnitId,
     };
 }
@@ -61,10 +62,13 @@ export function TarifaResiduoForm({
         tarifa ? toForm(tarifa) : { ...emptyForm, ...defaults },
     );
 
+    const terms = useBusinessTerms();
+    const { wasteEnabled } = terms;
     const units = useParametersForType(WASTE_REQUEST_CATALOG_CODES.measurementUnit);
     const treatments = useQuery({
         queryKey: [...treatmentsQueryKey, 'list', { includeInactive: false, wasteTypeId: '' }],
         queryFn: () => apiClient.get<TreatmentWithWasteTypes[]>('/api/treatments'),
+        enabled: wasteEnabled,
     });
     const resolveDisposalSite = useTreatmentDisposalSiteResolver(treatments.data);
     const disposalSite = resolveDisposalSite(form.wasteTypeId, form.tratamientoId);
@@ -91,10 +95,11 @@ export function TarifaResiduoForm({
 
     const save = useMutation({
         mutationFn: async () => {
+            const body = wasteEnabled ? form : { ...form, tratamientoId: null };
             if (tarifa) {
-                return apiClient.patch<TarifaResiduo>(`/api/tarifas-residuo/${tarifa.id}`, form);
+                return apiClient.patch<TarifaResiduo>(`/api/tarifas-residuo/${tarifa.id}`, body);
             }
-            return apiClient.post<TarifaResiduo>('/api/tarifas-residuo', form);
+            return apiClient.post<TarifaResiduo>('/api/tarifas-residuo', body);
         },
         onSuccess: async () => {
             toast.success(tarifa ? 'Tarifa actualizada.' : 'Tarifa creada.');
@@ -116,17 +121,21 @@ export function TarifaResiduoForm({
         !!form.name.trim() &&
         form.value > 0 &&
         !!form.wasteTypeId &&
-        !!form.tratamientoId &&
+        (!wasteEnabled || !!form.tratamientoId) &&
         !!form.measurementUnitId;
 
     return (
         <>
             <DialogHeader>
-                <DialogTitle>{tarifa ? 'Editar tarifa de residuo' : 'Crear tarifa de residuo'}</DialogTitle>
+                <DialogTitle>
+                    {tarifa ? `Editar tarifa de ${terms.item}` : `Crear tarifa de ${terms.item}`}
+                </DialogTitle>
                 <DialogDescription>
                     {tarifa
                         ? 'Modifica los datos de la tarifa.'
-                        : 'Define el valor por unidad para un residuo y su tratamiento.'}
+                        : wasteEnabled
+                          ? 'Define el valor por unidad para un residuo y su tratamiento.'
+                          : 'Define el valor por unidad para un producto.'}
                 </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -151,15 +160,17 @@ export function TarifaResiduoForm({
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="grid gap-2 sm:col-span-2">
-                        <Label htmlFor="tarifa-residuo-waste-type">Tipo de residuo</Label>
+                        <Label htmlFor="tarifa-residuo-waste-type">Tipo de {terms.item}</Label>
                         <WasteTypeSelect
                             id="tarifa-residuo-waste-type"
                             value={form.wasteTypeId}
                             onChange={handleWasteTypeChange}
-                            placeholder="Selecciona un tipo de residuo"
-                            searchPlaceholder="Buscar tipo de residuo…"
+                            placeholder={`Selecciona un tipo de ${terms.item}`}
+                            searchPlaceholder={`Buscar tipo de ${terms.item}…`}
                         />
                     </div>
+                    {wasteEnabled && (
+                    <>
                     <div className="grid gap-2 sm:col-span-2">
                         <Label htmlFor="tarifa-residuo-treatment">Tratamiento</Label>
                         <Select
@@ -205,6 +216,8 @@ export function TarifaResiduoForm({
                             </span>
                         </div>
                     </div>
+                    </>
+                    )}
                     <div className="grid gap-2">
                         <Label htmlFor="tarifa-residuo-unit">Unidad de medida</Label>
                         <Select

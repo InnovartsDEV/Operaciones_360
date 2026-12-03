@@ -25,7 +25,7 @@ export type TarifaResiduoPage = {
 
 export type TarifaResiduoSelectableFilter = {
   wasteTypeId?: string;
-  tratamientoId?: string;
+  tratamientoId?: string | null;
 };
 
 export interface TarifaResiduoRepositoryPort {
@@ -45,7 +45,7 @@ export interface TarifaResiduoRepositoryPort {
   findByCombination(
     organizationId: string,
     wasteTypeId: string,
-    tratamientoId: string,
+    tratamientoId: string | null,
     measurementUnitId: string,
   ): Promise<TarifaResiduo | null>;
   update(id: string, dto: UpdateTarifaResiduo): Promise<TarifaResiduo>;

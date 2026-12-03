@@ -10,10 +10,10 @@ import {
   type OrderWasteFields,
 } from '../../../../../lib/order-waste-profile';
 import {
-  createOrderPickup,
-  ORDER_PICKUP_SELECT,
-  orderPickupFields,
-  type OrderPickupRow,
+  createOrderStops,
+  ORDER_STOPS_SELECT,
+  orderStopsFields,
+  type OrderStopRow,
 } from '../../../../../lib/order-pickup';
 import {
   createOrderCreditCheck,
@@ -101,7 +101,7 @@ const wasteRequestInclude = {
     include: { user: { select: { id: true, name: true, email: true } } },
   },
   wasteProfile: { select: ORDER_WASTE_SELECT },
-  stops: ORDER_PICKUP_SELECT,
+  stops: ORDER_STOPS_SELECT,
   transport: { select: ORDER_TRANSPORT_SELECT },
   quote: { select: ORDER_QUOTE_SELECT },
   contract: { select: ORDER_CONTRACT_SELECT },
@@ -147,7 +147,7 @@ type PrismaWasteRequestItemWithTreatment = PrismaWasteRequestItem & {
 
 type PrismaWasteRequestWithItems = PrismaWasteRequest & {
   wasteProfile?: OrderWasteFields | null;
-  stops?: OrderPickupRow[];
+  stops?: OrderStopRow[];
   transport?: OrderTransportRow | null;
   quote?: OrderQuoteRow | null;
   contract?: OrderContractRow | null;
@@ -248,7 +248,7 @@ function toWasteRequest(
   return {
     ...rest,
     ...orderWasteFields(wasteProfile),
-    ...orderPickupFields(stops),
+    ...orderStopsFields(stops),
     generators: (generadores ?? [])
       .map(({ generador }) => ({
         id: generador.id,
@@ -381,7 +381,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
               requiresTransport: data.requiresTransport,
               requestedKg: data.requestedKg,
               transport: createOrderTransport(data),
-              stops: createOrderPickup({
+              stops: createOrderStops({
                 ...data,
                 pickupStartDate: data.pickupStartDate
                   ? parseDateOnly(data.pickupStartDate)
@@ -588,7 +588,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
       await tx.orderWaste.deleteMany({ where: { orderId: id } });
       await tx.orderTransport.deleteMany({ where: { orderId: id } });
       await tx.orderStop.deleteMany({
-        where: { orderId: id, kind: 'PICKUP' },
+        where: { orderId: id, kind: { in: ['PICKUP', 'DELIVERY'] } },
       });
       return tx.order.update({
         where: { id, deletedAt: null },
@@ -619,7 +619,7 @@ export class PrismaWasteRequestRepository implements WasteRequestRepositoryPort 
           requiresTransport: data.requiresTransport,
           requestedKg: data.requestedKg,
           transport: createOrderTransport(data),
-          stops: createOrderPickup({
+          stops: createOrderStops({
             ...data,
             pickupStartDate: data.pickupStartDate
               ? parseDateOnly(data.pickupStartDate)

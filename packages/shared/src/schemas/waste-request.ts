@@ -386,6 +386,11 @@ const wasteRequestFieldsSchema = z.object({
     pickupFrequencyId: z.string().nullable().optional(),
     pickupStartDate: z.string().nullable().optional(),
     pickupWeekdays: z.array(z.string()).default([]),
+    dropoffAddress: z.string().min(1).nullable().optional(),
+    dropoffDepartment: z.string().min(1).nullable().optional(),
+    dropoffCity: z.string().min(1).nullable().optional(),
+    dropoffLat: z.number().nullable().optional(),
+    dropoffLng: z.number().nullable().optional(),
     observations: z.string().max(1000).nullable().optional(),
     dataProcessingAccepted: z
         .boolean()
@@ -453,6 +458,17 @@ function applyWasteRequestRules<T extends typeof wasteRequestFieldsSchema>(schem
                     message: 'La fecha de inicio de recolección es obligatoria cuando se requiere transporte.',
                 });
             }
+        }
+        if (
+            data.dropoffDepartment &&
+            data.dropoffCity &&
+            !getCitiesByDepartment(data.dropoffDepartment).includes(data.dropoffCity)
+        ) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['dropoffCity'],
+                message: 'La ciudad de entrega no pertenece al departamento seleccionado.',
+            });
         }
         if (!data.requiresTransport && !data.delivery) {
             ctx.addIssue({

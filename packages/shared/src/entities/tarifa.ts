@@ -7,7 +7,7 @@ export type TarifaResiduo = {
     organizationId: string;
     name: string;
     wasteTypeId: string;
-    tratamientoId: string;
+    tratamientoId: string | null;
     measurementUnitId: string;
     value: number;
     annualIncreasePercent: number;
@@ -71,7 +71,7 @@ export type SelectableTarifaResiduo = {
     value: number;
     listValue: number;
     wasteTypeId: string;
-    tratamientoId: string;
+    tratamientoId: string | null;
     measurementUnitId: string;
     measurementUnitName: string | null;
     isNegotiated: boolean;

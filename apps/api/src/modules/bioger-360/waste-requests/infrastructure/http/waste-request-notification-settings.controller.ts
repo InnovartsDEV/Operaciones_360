@@ -11,7 +11,7 @@ import { UpdateWasteRequestNotificationSettingsDto } from './dto/waste-request-n
 import { RequiresModule } from '../../../../../common/decorators/requires-module.decorator';
 
 @RequireActiveOrg()
-@RequiresModule('WASTE')
+@RequiresModule('TMS_CORE')
 @Controller('waste-requests/notification-settings')
 export class WasteRequestNotificationSettingsController {
   constructor(private readonly service: WasteRequestNotificationsService) {}

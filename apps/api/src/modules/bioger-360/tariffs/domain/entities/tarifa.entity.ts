@@ -7,7 +7,7 @@ export interface TarifaResiduo {
   organizationId: string;
   name: string;
   wasteTypeId: string;
-  tratamientoId: string;
+  tratamientoId: string | null;
   measurementUnitId: string;
   value: number;
   annualIncreasePercent: number;

@@ -22,7 +22,10 @@ const GENERIC_TERMS: typeof WASTE_TERMS = {
     siteActions: 'Acciones del lugar',
 };
 
-export function useBusinessTerms() {
-    const wasteEnabled = useHasModule('WASTE');
+export function businessTerms(wasteEnabled: boolean) {
     return { ...(wasteEnabled ? WASTE_TERMS : GENERIC_TERMS), wasteEnabled };
+}
+
+export function useBusinessTerms() {
+    return businessTerms(useHasModule('WASTE'));
 }

@@ -33,6 +33,7 @@ import { RescheduledBadge } from "./RescheduledBadge";
 import { ServiceTypeBadge } from "./ServiceTypeBadge";
 import { WasteTypeChips } from "./WasteTypeChips";
 import type { MapPoint } from "./ServiceLocationMap";
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 const ServiceLocationMap = lazy(() =>
   import("./ServiceLocationMap").then((module) => ({
@@ -107,6 +108,7 @@ export function ScheduleServiceDetailDialog({
   capacityUnit: string | null;
   vehicleTypeName: string | null;
 }) {
+  const terms = useBusinessTerms();
   const { data, isPending, error } = useServiceDetail(service.id, isOnline);
   const discharges = service.result?.discharges ?? [];
   const wasteTypes = useWasteTypesByIds(discharges.map((discharge) => discharge.wasteTypeId));
@@ -229,7 +231,7 @@ export function ScheduleServiceDetailDialog({
                   </span>
                 </Field>
               )}
-              <Field label="Tipo de residuo" className="col-span-2 sm:col-span-3">
+              <Field label={`Tipo de ${terms.item}`} className="col-span-2 sm:col-span-3">
                 <WasteTypeChips wasteTypes={service.wasteTypes} />
               </Field>
               <Field label="Tripulación" className="col-span-2 sm:col-span-3">
@@ -295,7 +297,7 @@ export function ScheduleServiceDetailDialog({
                       key: discharge.id,
                       name:
                         wasteTypes.nameOf(discharge.wasteTypeId) ??
-                        (wasteTypes.isPending ? "…" : "Residuo"),
+                        (wasteTypes.isPending ? "…" : terms.itemTitle),
                       amount: `${numberFormatter.format(discharge.quantity)}${
                         discharge.measurementUnitId
                           ? ` ${parameters.nameOf(discharge.measurementUnitId) ?? ""}`
@@ -305,7 +307,7 @@ export function ScheduleServiceDetailDialog({
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    No se registraron residuos descargados.
+                    No se registraron {terms.items} descargados.
                   </p>
                 )}
               </Block>
@@ -315,13 +317,13 @@ export function ScheduleServiceDetailDialog({
           {!service.result && data && data.expectedWaste.length > 0 && (
             <>
               <Separator />
-              <Block title="Residuos esperados">
+              <Block title={`${terms.itemsTitle} esperados`}>
                 <QuantityList
                   items={data.expectedWaste.map((item, index) => ({
                     key: String(index),
                     name: item.treatmentName
-                      ? `${item.wasteTypeName ?? "Residuo"} · ${item.treatmentName}`
-                      : (item.wasteTypeName ?? "Residuo sin nombre"),
+                      ? `${item.wasteTypeName ?? terms.itemTitle} · ${item.treatmentName}`
+                      : (item.wasteTypeName ?? `${terms.itemTitle} sin nombre`),
                     amount: `${numberFormatter.format(item.quantity)}${item.unitName ? ` ${item.unitName}` : ""}`,
                   }))}
                 />

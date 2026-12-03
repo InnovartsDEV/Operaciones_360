@@ -54,8 +54,10 @@ export function WasteRequestWizard({
     wasteTypePortalOrgId,
     subjectKey,
     fleet,
+    wasteEnabled = true,
 }: {
     fleet?: ClientFleetSource;
+    wasteEnabled?: boolean;
     catalogs: Catalogs;
     onDone: () => void;
     chrome: 'dialog' | 'standalone';
@@ -94,6 +96,7 @@ export function WasteRequestWizard({
         precheck.result,
         precheck.isChecking,
         showPricing,
+        wasteEnabled,
     );
 
     const queryClient = useQueryClient();
@@ -344,6 +347,7 @@ export function WasteRequestWizard({
                         precheckError={precheck.error}
                         hideNotices={hidePrecheckNotices}
                         generatorsPath={transport.generatorsPath}
+                        wasteEnabled={wasteEnabled}
                     />
                 )}
                 {stepId === 'documents' && (
@@ -367,6 +371,7 @@ export function WasteRequestWizard({
                         showPricing={showPricing}
                         wasteTypePortalOrgId={wasteTypePortalOrgId}
                         fleet={fleet}
+                        wasteEnabled={wasteEnabled}
                         catalogSource={{
                             subjectKey,
                             load: transport.onCatalogByWasteType,

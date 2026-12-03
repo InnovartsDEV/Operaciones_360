@@ -28,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { schedulingKeys } from '../api/query-keys';
 import { useClientWasteTypes, useServiceWeighingInfo } from '../api/hooks';
 import { usePermissions } from '@/lib/permissions';
+import { useBusinessTerms } from '../../../lib/business-terms';
 
 type DischargeRow = { wasteTypeId: string; quantity: string };
 
@@ -134,6 +135,7 @@ function ResultFormBody({
     weighing: ScheduledServiceWeighingInfo | null;
     onDone: () => void;
 }) {
+    const terms = useBusinessTerms();
     const queryClient = useQueryClient();
     const existing = service.result;
     const [executionResult, setExecutionResult] = useState<ScheduledServiceResult['executionResult']>(
@@ -286,9 +288,9 @@ function ResultFormBody({
                                             className="flex-1"
                                             value={row.wasteTypeId}
                                             onChange={(value) => updateDischargeRow(index, { wasteTypeId: value })}
-                                            placeholder="Tipo de residuo"
-                                            searchPlaceholder="Buscar tipo de residuo…"
-                                            aria-label="Tipo de residuo"
+                                            placeholder={`Tipo de ${terms.item}`}
+                                            searchPlaceholder={`Buscar tipo de ${terms.item}…`}
+                                            aria-label={`Tipo de ${terms.item}`}
                                         />
                                     )}
                                     <Input
