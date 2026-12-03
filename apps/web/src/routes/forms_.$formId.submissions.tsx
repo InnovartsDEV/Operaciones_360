@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/date-time';
 import { useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -43,7 +44,7 @@ export const Route = createFileRoute('/forms_/$formId/submissions')({
 });
 
 function formatDate(value: string) {
-    return new Date(value).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+    return formatDateTime(value, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function formatAnswer(value: unknown) {

@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/date-time';
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -77,7 +78,7 @@ function UsersPage() {
             </Badge>
             {user.banned && user.banExpires && (
                 <span className="ml-2 text-xs text-muted-foreground">
-                    hasta {new Date(user.banExpires).toLocaleString()}
+                    hasta {formatDateTime(user.banExpires)}
                 </span>
             )}
         </>

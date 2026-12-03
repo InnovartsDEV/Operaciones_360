@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/date-time';
 import { useState } from 'react';
 import type { AuditLog } from '@repo/shared';
 import { ArrowRight } from 'lucide-react';
@@ -117,7 +118,7 @@ export function AuditLogDetailDialog({ entry }: { entry: AuditLog }) {
                     {entityLabel(entry.entityType)}
                 </DialogTitle>
                 <DialogDescription>
-                    {new Date(entry.createdAt).toLocaleString('es-CO')}
+                    {formatDateTime(entry.createdAt)}
                     {entry.actorName ? ` · ${entry.actorName}` : ''}
                 </DialogDescription>
             </DialogHeader>

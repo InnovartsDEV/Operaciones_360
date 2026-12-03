@@ -1,3 +1,4 @@
+import { formatTime } from '@/lib/date-time';
 import type { DriverDailyKpis } from '@repo/shared';
 import { cn } from '../../lib/utils';
 import { formatServiceDate } from '../../lib/driver-portal';
@@ -13,7 +14,7 @@ export function DriverKpiPanel({ kpis, updatedAt }: { kpis: DriverDailyKpis; upd
                 </h2>
                 <span className="text-xs text-muted-foreground tabular-nums">
                     Actualizado{' '}
-                    {new Date(updatedAt).toLocaleTimeString('es-CO', {
+                    {formatTime(updatedAt, {
                         hour: 'numeric',
                         minute: '2-digit',
                     })}

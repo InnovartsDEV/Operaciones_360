@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/date-time';
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -280,7 +281,7 @@ function MembersPage() {
                                 title={invitation.email}
                                 badge={<Badge variant="secondary">{invitation.role}</Badge>}
                                 fields={[
-                                    { label: 'Enviada', value: new Date(invitation.createdAt).toLocaleDateString() },
+                                    { label: 'Enviada', value: formatDate(invitation.createdAt) },
                                 ]}
                                 actions={renderInvitationActions(invitation.id)}
                             />
@@ -305,7 +306,7 @@ function MembersPage() {
                                             <Badge variant="secondary">{invitation.role}</Badge>
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
-                                            {new Date(invitation.createdAt).toLocaleDateString()}
+                                            {formatDate(invitation.createdAt)}
                                         </TableCell>
                                     </MotionTableRow>
                                 ))}
@@ -349,7 +350,7 @@ function MembersPage() {
                                 subtitle={member.user.email}
                                 fields={[
                                     { label: 'Rol', value: renderMemberRole(member, isSelf) },
-                                    { label: 'Desde', value: new Date(member.createdAt).toLocaleDateString() },
+                                    { label: 'Desde', value: formatDate(member.createdAt) },
                                 ]}
                                 actions={renderMemberActions(member, isSelf)}
                             />
@@ -380,7 +381,7 @@ function MembersPage() {
                                     <TableCell className="text-muted-foreground">{member.user.email}</TableCell>
                                     <TableCell>{renderMemberRole(member, isSelf)}</TableCell>
                                     <TableCell className="text-muted-foreground">
-                                        {new Date(member.createdAt).toLocaleDateString()}
+                                        {formatDate(member.createdAt)}
                                     </TableCell>
                                 </MotionTableRow>
                                 );

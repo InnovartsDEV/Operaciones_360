@@ -1,3 +1,4 @@
+import { bogotaNow, fromBogotaInput } from '@/lib/date-time';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -54,7 +55,7 @@ export function WeighingExitForm({
     const [weightInput, setWeightInput] = useState('');
     const [observations, setObservations] = useState(trip.observations ?? '');
     const [submitted, setSubmitted] = useState(false);
-    const [exitAtInput, setExitAtInput] = useState(() => toLocalInput(new Date()));
+    const [exitAtInput, setExitAtInput] = useState(() => toLocalInput(bogotaNow()));
     const [exitAtEdited, setExitAtEdited] = useState(false);
     const [overCapacity, setOverCapacity] = useState<{ message: string; weightInput: string } | null>(null);
     const { data: drivers } = useDrivers();
@@ -67,7 +68,7 @@ export function WeighingExitForm({
         exitWeight === null
             ? 'Ingresa el peso vacío registrado por la báscula'
             : exitWeightError(entryWeight, exitWeight, selectedScale?.maxCapacity ?? null);
-    const exitAtDate = exitAtInput ? new Date(exitAtInput) : null;
+    const exitAtDate = exitAtInput ? fromBogotaInput(exitAtInput) : null;
     const exitAtIso = exitAtDate && !Number.isNaN(exitAtDate.getTime()) ? exitAtDate.toISOString() : null;
     const exitBeforeEntry = isExitBeforeEntry(trip.entryAt, exitAtIso);
     const driverName = trip.driverId ? (drivers?.find((driver) => driver.id === trip.driverId)?.name ?? null) : null;

@@ -31,16 +31,16 @@ model User {
   role       String?
   banned     Boolean?  @default(false)
   banReason  String?
-  banExpires DateTime?
+  banExpires DateTime? @db.Timestamptz(3)
 
   twoFactorEnabled Boolean @default(false)
   status           Boolean @default(true)
 
   failedLoginCount Int       @default(0)
-  lockedUntil      DateTime?
+  lockedUntil      DateTime? @db.Timestamptz(3)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   sessions                  Session[]
   uploadedResourceDocuments ResourceDocument[]
@@ -66,18 +66,18 @@ model UserPreference {
 
   sidebarLayout Json?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@map("user_preferences")
 }
 
 model Session {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  expiresAt DateTime
+  expiresAt DateTime @db.Timestamptz(3)
   token     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
   ipAddress String?
   userAgent String?
 
@@ -98,12 +98,12 @@ model Account {
   accessToken           String?   @db.Text
   refreshToken          String?   @db.Text
   idToken               String?   @db.Text
-  accessTokenExpiresAt  DateTime?
-  refreshTokenExpiresAt DateTime?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
   scope                 String?
   password              String?   @db.Text
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
   userId                String    @db.Uuid
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -118,7 +118,7 @@ model TwoFactor {
   verified    Boolean @default(false)
 
   failedVerificationCount Int?      @default(0)
-  lockedUntil             DateTime?
+  lockedUntil             DateTime? @db.Timestamptz(3)
 
   userId String @db.Uuid
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -131,9 +131,9 @@ model Verification {
   id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   identifier String
   value      String   @db.Text
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([identifier])
   @@map("verification")
@@ -152,8 +152,8 @@ model Organization {
   nit       String?  @unique
   logo      String?
   metadata  String?  @db.Text
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   members     Member[]
   invitations Invitation[]
@@ -300,7 +300,7 @@ model Member {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   role      String   @default("member")
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   areaId String? @map("area_id") @db.Uuid
   area   Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
@@ -324,8 +324,8 @@ model Invitation {
   role   String
   status String @default("pending")
 
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   inviterId String @db.Uuid
   inviter   User   @relation(fields: [inviterId], references: [id], onDelete: Cascade)
@@ -357,10 +357,10 @@ model ParameterType {
   description    String?
   organizationId String?   @map("organization_id") @db.Uuid
   isSystem       Boolean   @default(false) @map("is_system")
-  deletedAt      DateTime? @map("deleted_at")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   attributeDefinitions ParameterTypeAttribute[]
   parameters           Parameter[]
@@ -398,14 +398,14 @@ model Parameter {
   name           String
   description    String?
   active         Boolean
-  deletedAt      DateTime? @map("deleted_at")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   attributes Json @default("{}")
 
   generadores Party[] @relation("GeneradorDocumentType")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   itemTypeDefaultUnits                     ItemType[]                 @relation("ItemTypeDefaultUnit")
   vehicles                                 Vehicle[]                  @relation("VehicleTypeVehicles")
@@ -513,9 +513,9 @@ model Area {
   name           String
   description    String?
   active         Boolean   @default(true)
-  deletedAt      DateTime? @map("deleted_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   parentId String? @map("parent_id") @db.Uuid
   parent   Area?   @relation("AreaHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
@@ -544,9 +544,9 @@ model Zone {
   description    String?
   boundary       String?
   active         Boolean   @default(true)
-  deletedAt      DateTime? @map("deleted_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   parentId String? @map("parent_id") @db.Uuid
   parent   Zone?   @relation("ZoneHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
@@ -670,13 +670,13 @@ model Client {
   deparment                        String   @default("") @map("department")
   country                          String   @default("")
   isCheckEnabled                   Boolean? @default(true) @map("is_check_enabled")
-  tolerance                        Decimal? @default(0) @map("tolerance_pct") @db.Decimal
+  tolerance                        Decimal? @default(0) @map("tolerance_pct") @db.Decimal(5, 2)
   requiresExitWeighing             Boolean  @default(true) @map("requires_exit_weighing")
   creditStatus                     String   @default("AL_DIA") @map("credit_status")
   siesaVerified                    Boolean  @default(false) @map("siesa_verified")
 
   creditStudyStatus ClientCreditStudyStatus? @map("credit_study_status")
-  creditLimit       Decimal?                 @map("credit_limit") @db.Decimal
+  creditLimit       Decimal?                 @map("credit_limit") @db.Decimal(14, 2)
   creditStudyReason String?                  @map("credit_study_reason")
   creditStudyAt     DateTime?                @map("credit_study_at") @db.Timestamptz(3)
   creditStudyBy     String?                  @map("credit_study_by")
@@ -750,8 +750,8 @@ model SystemSettings {
   authGradientTo           String @default("#0e8c2a") @map("auth_gradient_to")
   particleColor            String @default("#055114") @map("particle_color")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("system_settings")
 }
@@ -774,7 +774,7 @@ model AuditLog {
   userAgent      String? @map("user_agent")
   metadata       Json?
 
-  createdAt DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -811,8 +811,8 @@ model EmailLog {
   rejected       String[]
   error          String?
   attempts       Int            @default(0)
-  queuedAt       DateTime       @default(now()) @map("queued_at")
-  sentAt         DateTime?      @map("sent_at")
+  queuedAt       DateTime       @default(now()) @map("queued_at") @db.Timestamptz(3)
+  sentAt         DateTime?      @map("sent_at") @db.Timestamptz(3)
   metadata       Json?
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -834,8 +834,8 @@ model OrganizationRole {
   role           String
   permission     String    @db.Text
   active         Boolean   @default(true)
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime? @updatedAt @map("updated_at")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime? @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -848,8 +848,8 @@ model RolePermissionOverride {
   organizationId String   @map("organization_id") @db.Uuid
   role           String
   permission     String   @db.Text
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -1022,7 +1022,7 @@ model OrderLine {
 
   wasteTypeId         String    @map("item_type_id") @db.Uuid
   wasteType           ItemType  @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  approximateQuantity Decimal   @map("approximate_quantity") @db.Decimal(10, 2)
+  approximateQuantity Decimal   @map("approximate_quantity") @db.Decimal(14, 4)
   measurementUnitId   String    @map("measurement_unit_id") @db.Uuid
   measurementUnit     Parameter @relation("OrderLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
   requestedKg         Decimal?  @map("requested_kg") @db.Decimal(12, 2)
@@ -1106,7 +1106,7 @@ model ReceivingWindowLine {
   window            ReceivingWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
   wasteTypeId       String          @map("item_type_id") @db.Uuid
   wasteType         ItemType        @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict)
-  declaredQuantity  Decimal?        @map("declared_quantity") @db.Decimal(10, 2)
+  declaredQuantity  Decimal?        @map("declared_quantity") @db.Decimal(14, 4)
   measurementUnitId String?         @map("measurement_unit_id") @db.Uuid
   measurementUnit   Parameter?      @relation("ReceivingWindowLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
 
@@ -1220,7 +1220,7 @@ model ScheduleProposalItemLine {
   trip              ScheduleProposalItem @relation(fields: [tripId], references: [id], onDelete: Cascade)
   wasteTypeId       String               @map("item_type_id") @db.Uuid
   wasteType         ItemType             @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict)
-  declaredQuantity  Decimal?             @map("declared_quantity") @db.Decimal(10, 2)
+  declaredQuantity  Decimal?             @map("declared_quantity") @db.Decimal(14, 4)
   measurementUnitId String?              @map("measurement_unit_id") @db.Uuid
   measurementUnit   Parameter?           @relation("ScheduleProposalItemLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
 
@@ -1304,8 +1304,8 @@ model ClientPortalAccount {
   client         Client    @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   userId         String    @map("user_id") @db.Uuid
   user           User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  invitedAt      DateTime  @default(now()) @map("invited_at")
-  activatedAt    DateTime? @map("activated_at")
+  invitedAt      DateTime  @default(now()) @map("invited_at") @db.Timestamptz(3)
+  activatedAt    DateTime? @map("activated_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -1326,8 +1326,8 @@ model ClientPortalNotification {
   body               String
   scheduledServiceId String?   @map("scheduled_service_id") @db.Uuid
   wasteRequestId     String?   @map("waste_request_id") @db.Uuid
-  readAt             DateTime? @map("read_at")
-  createdAt          DateTime  @default(now()) @map("created_at")
+  readAt             DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -1726,7 +1726,7 @@ model RouteTemplateStopLine {
   fixedRouteStop    RouteTemplateStop @relation(fields: [fixedRouteStopId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   wasteTypeId       String            @map("item_type_id") @db.Uuid
   wasteType         ItemType          @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  declaredQuantity  Decimal?          @map("declared_quantity") @db.Decimal(10, 2)
+  declaredQuantity  Decimal?          @map("declared_quantity") @db.Decimal(14, 4)
   measurementUnitId String?           @map("measurement_unit_id") @db.Uuid
   measurementUnit   Parameter?        @relation("RouteTemplateStopLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
 
@@ -1810,7 +1810,7 @@ model TripStop {
   durationMinutes Int?     @map("duration_minutes")
   driverName      String?  @map("driver_name")
   label           String?  @map("label")
-  estimatedLoad   Float?   @map("estimated_load")
+  estimatedLoad   Decimal? @map("estimated_load") @db.Decimal(12, 2)
 
   /// Consecutivo por organización (sequence_counters SERVICE_NUMBER): único dentro de cada organización.
   serviceNumber String? @map("service_number")
@@ -1889,7 +1889,7 @@ model TripStopLine {
   scheduledService   TripStop         @relation(fields: [scheduledServiceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   wasteTypeId        String           @map("item_type_id") @db.Uuid
   wasteType          ItemType         @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  declaredQuantity   Decimal?         @map("declared_quantity") @db.Decimal(10, 2)
+  declaredQuantity   Decimal?         @map("declared_quantity") @db.Decimal(14, 4)
   measurementUnitId  String?          @map("measurement_unit_id") @db.Uuid
   measurementUnit    Parameter?       @relation("TripStopLineMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
   collections        StopCollection[]
@@ -1962,7 +1962,7 @@ model StopCollection {
   consecutive       Int
   wasteTypeId       String        @map("item_type_id") @db.Uuid
   wasteType         ItemType      @relation(fields: [wasteTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  quantity          Decimal       @db.Decimal(10, 2)
+  quantity          Decimal       @db.Decimal(14, 4)
   measurementUnitId String?       @map("measurement_unit_id") @db.Uuid
   measurementUnit   Parameter?    @relation("StopCollectionMeasurementUnit", fields: [measurementUnitId], references: [id], onDelete: Restrict)
   tripStopLineId    String?       @map("trip_stop_line_id") @db.Uuid
@@ -2318,9 +2318,9 @@ model Form {
   name           String
   description    String?
   active         Boolean   @default(true)
-  deletedAt      DateTime? @map("deleted_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   versions FormVersion[]
 
@@ -2336,8 +2336,8 @@ model FormVersion {
   formId      String    @map("form_id") @db.Uuid
   form        Form      @relation(fields: [formId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   version     Int
-  publishedAt DateTime? @map("published_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   fields      FormField[]
   submissions FormSubmission[]
@@ -2375,7 +2375,7 @@ model FormSubmission {
   organizationId String      @map("organization_id") @db.Uuid
   submittedById  String?     @map("submitted_by_id")
   data           Json
-  createdAt      DateTime    @default(now()) @map("created_at")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 

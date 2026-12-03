@@ -1,3 +1,4 @@
+import { bogotaNow, toBogotaWallClock } from '@/lib/date-time';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { DriverNotification } from '@repo/shared';
@@ -47,7 +48,7 @@ function dayKey(date: Date) {
 }
 
 function dayLabel(date: Date) {
-    const today = new Date();
+    const today = bogotaNow();
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
     if (dayKey(date) === dayKey(today)) return 'Hoy';
@@ -58,7 +59,7 @@ function dayLabel(date: Date) {
 function groupByDay(notifications: DriverNotification[]) {
     const groups: { key: string; label: string; items: DriverNotification[] }[] = [];
     for (const notification of notifications) {
-        const date = new Date(notification.date);
+        const date = toBogotaWallClock(new Date(notification.date));
         const key = dayKey(date);
         const last = groups[groups.length - 1];
         if (last && last.key === key) last.items.push(notification);

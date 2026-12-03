@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/date-time';
 import { useState, type FormEvent } from 'react';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -299,7 +300,7 @@ function SessionsCard() {
                                     }
                                     fields={[
                                         { label: 'IP', value: <span className="font-mono text-xs">{item.ipAddress ?? '—'}</span> },
-                                        { label: 'Última actividad', value: new Date(item.updatedAt).toLocaleString('es-CO') },
+                                        { label: 'Última actividad', value: formatDateTime(item.updatedAt) },
                                     ]}
                                     actions={
                                         !isCurrent ? (
@@ -381,7 +382,7 @@ function SessionsCard() {
                                                 {item.ipAddress ?? '—'}
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
-                                                {new Date(item.updatedAt).toLocaleString('es-CO')}
+                                                {formatDateTime(item.updatedAt)}
                                             </TableCell>
                                         </TableRow>
                                     );

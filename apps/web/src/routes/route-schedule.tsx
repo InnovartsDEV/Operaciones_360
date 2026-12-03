@@ -1,3 +1,4 @@
+import { bogotaNow } from '@/lib/date-time';
 import { vehicleCapacityKg } from '@repo/shared';
 import { vehicleLabel } from '@repo/shared';
 import { useEffect, useMemo, useState } from 'react';
@@ -98,10 +99,10 @@ function RouteSchedulePage() {
     const queryClient = useQueryClient();
     const { can } = usePermissions();
     const isOnline = useOnlineStatus();
-    const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+    const [weekStart, setWeekStart] = useState(() => startOfWeek(bogotaNow(), { weekStartsOn: 1 }));
     const [searchInput, setSearchInput] = useState('');
     const [dateRange, setDateRange] = useState<DateRangeValue>(() => {
-        const today = isoDate(new Date());
+        const today = isoDate(bogotaNow());
         return { from: today, to: today };
     });
     const [vehicleFilter, setVehicleFilter] = useState<string | null>(null);
@@ -133,7 +134,7 @@ function RouteSchedulePage() {
         resetPage();
     };
     const applyDateRange = (range: DateRangeValue) => {
-        const from = range.from ?? isoDate(new Date());
+        const from = range.from ?? isoDate(bogotaNow());
         const to = range.to ?? from;
         setDateRange({ from, to });
         setWeekStart(startOfWeek(parse(from, 'yyyy-MM-dd', new Date()), { weekStartsOn: 1 }));
@@ -145,7 +146,7 @@ function RouteSchedulePage() {
     const { data: routes } = useFixedRoutes();
     const { data: week, error: weekError, refetch: refetchWeek } = useRouteScheduleWeek(weekStartIso);
 
-    const rangeFrom = dateRange.from ?? isoDate(new Date());
+    const rangeFrom = dateRange.from ?? isoDate(bogotaNow());
     const rangeTo = dateRange.to ?? rangeFrom;
 
     const scheduleFilters = useMemo(
@@ -449,7 +450,7 @@ function RouteSchedulePage() {
                         <ChevronLeft />
                         <span className="sr-only">Semana anterior</span>
                     </Button>
-                    <Button variant="outline" onClick={() => goToWeek(startOfWeek(new Date(), { weekStartsOn: 1 }))}>
+                    <Button variant="outline" onClick={() => goToWeek(startOfWeek(bogotaNow(), { weekStartsOn: 1 }))}>
                         Esta semana
                     </Button>
                     <Button

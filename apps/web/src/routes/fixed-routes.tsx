@@ -1,3 +1,4 @@
+import { bogotaNow } from '@/lib/date-time';
 import { vehicleLabel } from '@repo/shared';
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -82,7 +83,7 @@ function FixedRoutesPage() {
     const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
     const [showClientDestinations, setShowClientDestinations] = useState(false);
     const [showPlannedRoute, setShowPlannedRoute] = useState(false);
-    const [plannedDate, setPlannedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+    const [plannedDate, setPlannedDate] = useState(() => format(bogotaNow(), 'yyyy-MM-dd'));
     const [deleteTarget, setDeleteTarget] = useState<FixedRoute | null>(null);
     const [showForm, setShowForm] = useState(false);
     const search = useDebouncedValue(searchInput, 300);

@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/date-time';
 import type { AuditLog } from '@repo/shared';
 
 export type AuditBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline';
@@ -216,7 +217,7 @@ function formatPrimitive(value: string | number | boolean): string {
             if (!Number.isNaN(local.getTime())) return local.toLocaleDateString('es-CO');
         }
         const parsed = new Date(value);
-        if (!Number.isNaN(parsed.getTime())) return parsed.toLocaleString('es-CO');
+        if (!Number.isNaN(parsed.getTime())) return formatDateTime(parsed);
     }
     return value;
 }

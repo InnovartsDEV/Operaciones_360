@@ -78,10 +78,12 @@ const documentDate = new Intl.DateTimeFormat('es-CO', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
+    timeZone: 'America/Bogota',
 });
 const documentTime = new Intl.DateTimeFormat('es-CO', {
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'America/Bogota',
 });
 
 function DocumentGroup({

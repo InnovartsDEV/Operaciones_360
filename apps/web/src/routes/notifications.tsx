@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from '@/lib/date-time';
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -56,7 +57,7 @@ function statusInfo(status: EmailLogStatus) {
 
 function formatDateTime(value: Date | string) {
     const date = new Date(value);
-    return `${date.toLocaleDateString('es-CO')} ${date.toLocaleTimeString('es-CO')}`;
+    return `${formatDate(date)} ${formatTime(date)}`;
 }
 
 function NotificationsPage() {

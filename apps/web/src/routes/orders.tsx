@@ -1,3 +1,4 @@
+import { formatDate, formatDateTime } from '@/lib/date-time';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatGeneratorList } from '@/components/generators/generators-api';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -189,6 +190,7 @@ const FILTER_ALL = '__ALL__';
 const CARTERA_FROZEN_STATUSES: WasteRequest['status'][] = ['CERRADA', 'RECHAZADA'];
 
 const carteraDateTimeFormatter = new Intl.DateTimeFormat('es-CO', {
+    timeZone: 'America/Bogota',
     dateStyle: 'medium',
     timeStyle: 'short',
 });
@@ -693,7 +695,7 @@ function WasteRequestsPage() {
                                                             </p>
                                                         )}
                                                         <p className="text-xs text-muted-foreground">
-                                                            {new Date(wr.submittedAt).toLocaleDateString('es-CO')}
+                                                            {formatDate(wr.submittedAt)}
                                                         </p>
                                                         <p className="text-xs text-muted-foreground">
                                                             {wr.assignedMember
@@ -1266,7 +1268,7 @@ function WasteRequestsTable({
             {
                 accessorKey: 'submittedAt',
                 header: 'Fecha de solicitud',
-                cell: ({ row }) => new Date(row.original.submittedAt).toLocaleDateString('es-CO'),
+                cell: ({ row }) => formatDate(row.original.submittedAt),
             },
             
         ];
@@ -2301,10 +2303,10 @@ function WasteRequestDetail({
                                                           label="Fecha"
                                                           value={
                                                               wasteRequest.statusChangedAt
-                                                                  ? new Intl.DateTimeFormat('es-CO', {
-                                                                          dateStyle: 'medium',
-                                                                          timeStyle: 'short',
-                                                                      }).format(new Date(wasteRequest.statusChangedAt))
+                                                                  ? formatDateTime(wasteRequest.statusChangedAt, {
+                                                                        dateStyle: 'medium',
+                                                                        timeStyle: 'short',
+                                                                    })
                                                                   : '—'
                                                           }
                                                       />

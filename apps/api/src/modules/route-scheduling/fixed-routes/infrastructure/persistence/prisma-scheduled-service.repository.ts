@@ -111,9 +111,12 @@ function toScheduledService(
           },
         ];
   });
-  if (!row.result) return { ...row, wasteTypes, result: null };
+  const estimatedLoad =
+    row.estimatedLoad === null ? null : Number(row.estimatedLoad);
+  if (!row.result) return { ...row, estimatedLoad, wasteTypes, result: null };
   return {
     ...row,
+    estimatedLoad,
     wasteTypes,
     result: {
       ...row.result,

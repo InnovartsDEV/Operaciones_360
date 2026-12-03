@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '../ui/alert';
 const dateFormatter = new Intl.DateTimeFormat('es-CO', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'America/Bogota',
 });
 
 export function Confirmation({ wasteRequest }: { wasteRequest: WasteRequest }) {

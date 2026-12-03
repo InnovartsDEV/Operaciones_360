@@ -1,3 +1,4 @@
+import { bogotaNow } from '@/lib/date-time';
 import { useHasModule } from '../../lib/permissions';
 import { vehicleCapacityKg } from '@repo/shared';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -57,7 +58,7 @@ const SUCCESS_MESSAGES: Record<WasteRequestScheduleMode['kind'], string> = {
 };
 
 function todayISODate(): string {
-    const now = new Date();
+    const now = bogotaNow();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 

@@ -6,9 +6,9 @@ export const portalCurrency = new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 0,
 });
 
-export const portalDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' });
+export const portalDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
 
-export const portalShortDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' });
+export const portalShortDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' });
 
 export const portalDateTime = new Intl.DateTimeFormat('es-CO', {
     dateStyle: 'medium',

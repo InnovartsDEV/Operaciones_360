@@ -1,3 +1,4 @@
+import { bogotaNow } from '@/lib/date-time';
 import { useMemo, useState, type ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/portal/informes')({
 const ALL = '__all__';
 
 function defaultRange(): { from: string; to: string } {
-    const today = new Date();
+    const today = bogotaNow();
     return { from: format(addDays(today, -29), 'yyyy-MM-dd'), to: format(today, 'yyyy-MM-dd') };
 }
 

@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/date-time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from '@repo/shared';
 import { AlertCircle, Trash2 } from 'lucide-react';
@@ -93,7 +94,7 @@ export function UserSessionsDialog({ user }: { user: User }) {
                             title={<span className="text-xs break-all">{session.userAgent ?? '—'}</span>}
                             fields={[
                                 { label: 'IP', value: session.ipAddress ?? '—' },
-                                { label: 'Última actividad', value: new Date(session.updatedAt).toLocaleString() },
+                                { label: 'Última actividad', value: formatDateTime(session.updatedAt) },
                             ]}
                             actions={
                                 <Button
@@ -147,7 +148,7 @@ export function UserSessionsDialog({ user }: { user: User }) {
                                         {session.ipAddress ?? '—'}
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
-                                        {new Date(session.updatedAt).toLocaleString()}
+                                        {formatDateTime(session.updatedAt)}
                                     </TableCell>
                                 </TableRow>
                             ))}

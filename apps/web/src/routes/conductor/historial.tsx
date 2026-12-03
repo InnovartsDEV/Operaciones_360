@@ -1,3 +1,4 @@
+import { bogotaNow } from '@/lib/date-time';
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -94,7 +95,7 @@ function localDateKey(date: Date) {
 }
 
 function dayLabel(isoDate: string) {
-    const today = new Date();
+    const today = bogotaNow();
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
     if (isoDate === localDateKey(today)) return 'Hoy';

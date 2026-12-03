@@ -63,13 +63,13 @@ Es la regla más importante: con varias empresas, ninguna fila puede quedar sin 
 |---|---|---|
 | Dinero | `numeric(14,2)` | Usado 17 veces. Hay 12 en `(12,2)`, que se unifican al migrar |
 | Peso (kg) | `numeric(12,2)` | Bien |
-| Cantidad con unidad variable (litros, galones, unidades) | `numeric(14,4)` | Hoy en `(12,2)`: pierde precisión al convertir unidades |
+| Cantidad con unidad variable (litros, galones, unidades) | `numeric(14,4)` | ✅ Las 6 columnas (2026-12-03) |
 | Porcentaje (IVA, tolerancia, incremento) | `numeric(5,2)` | Bien (6) |
-| Cantidades y pesos **nunca** en `Float` | — | `estimated_load` es `Float`: se pasa a `numeric` |
+| Cantidades y pesos **nunca** en `Float` | — | ✅ `estimated_load` es `numeric(12,2)` (2026-12-03) |
 | Coordenadas | `double precision` (`Float`), siempre en par `lat` / `lng` | Bien |
 | Fecha de negocio (día del servicio, vigencias) | `date` (`@db.Date`) | Bien (34) |
-| Hora del día (franja, hora de recogida) | `time` (`@db.Time`) | ❌ 8 columnas guardan "HH:mm" como texto |
-| Instante (evento) | `timestamptz(3)` (E3) | Hoy `timestamp(3)` sin zona horaria, en UTC (138 columnas) |
+| Hora del día (franja, hora de recogida) | Texto `HH:mm` con `CHECK` (cambia el 2026-12-03: Prisma entrega `time` como `Date` y obligaba a tocar unos 35 archivos) | ✅ 10 columnas con `CHECK` |
+| Instante (evento) | `timestamptz(3)` (E3) | ✅ Todas, también las de better-auth (2026-12-03). La base y las conexiones siguen en UTC; las pantallas muestran `America/Bogota` |
 | Días de la semana | Arreglo de un enum `Weekday` (`MON`…`SUN`) | Hoy `String[]` con "Lun", "Mar"…, en español y sin validar |
 | Lista de ids (`delivery_vehicle_ids`) | Tabla intermedia con llave foránea | Hoy `String[]` sin integridad |
 | Correos de notificación | Tabla de contactos o `String[]` validado | Se decide en D2 |

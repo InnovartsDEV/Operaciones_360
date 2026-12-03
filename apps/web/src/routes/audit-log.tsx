@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from '@/lib/date-time';
 import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -148,7 +149,7 @@ function AuditLogPage() {
                                     fields={[
                                         {
                                             label: 'Fecha',
-                                            value: `${new Date(entry.createdAt).toLocaleDateString('es-CO')} ${new Date(entry.createdAt).toLocaleTimeString('es-CO')}`,
+                                            value: `${formatDate(entry.createdAt)} ${formatTime(entry.createdAt)}`,
                                         },
                                         { label: 'Actor', value: entry.actorName ?? '—' },
                                         { label: 'Resumen', value: summary || undefined },
@@ -206,8 +207,8 @@ function AuditLogPage() {
                                                 />
                                             </TableCell>
                                             <TableCell className="whitespace-nowrap text-muted-foreground">
-                                                {new Date(entry.createdAt).toLocaleDateString('es-CO')}
-                                                <span className="ml-1">{new Date(entry.createdAt).toLocaleTimeString('es-CO')}</span>
+                                                {formatDate(entry.createdAt)}
+                                                <span className="ml-1">{formatTime(entry.createdAt)}</span>
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={info.variant}>{info.label}</Badge>

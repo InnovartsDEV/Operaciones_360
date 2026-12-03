@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from '@/lib/date-time';
 import type { DeliveryProposal } from '@repo/shared';
 import { formatDateOnly } from './date-only';
 
@@ -29,10 +30,9 @@ export function formatProposalPeriod(proposal: DeliveryProposal): string {
 }
 
 export function formatProposedDate(value: string): string {
-    return new Date(value).toLocaleDateString('es-CO');
+    return formatDate(value);
 }
 
 export function formatProposedAt(value: string): string {
-    const date = new Date(value);
-    return `${date.toLocaleDateString('es-CO')} ${date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`;
+    return `${formatDate(value)} ${formatTime(value, { hour: '2-digit', minute: '2-digit' })}`;
 }

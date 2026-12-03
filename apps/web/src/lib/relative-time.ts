@@ -1,6 +1,8 @@
+import { formatDate, toBogotaWallClock } from '@/lib/date-time';
 const DAY_MS = 86_400_000;
 
-function startOfDay(date: Date) {
+function startOfDay(instant: Date) {
+    const date = toBogotaWallClock(instant);
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
@@ -15,7 +17,7 @@ export function formatRelativeTime(value: string): string {
     const days = Math.floor(hours / 24);
     if (days === 1) return 'ayer';
     if (days < 7) return `hace ${days} d`;
-    return date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+    return formatDate(date, { day: 'numeric', month: 'short' });
 }
 
 export function dateGroupLabel(value: string): string {
@@ -25,7 +27,7 @@ export function dateGroupLabel(value: string): string {
     if (diffDays === 1) return 'Ayer';
     if (diffDays < 7) return 'Esta semana';
     if (diffDays < 30) return 'Este mes';
-    return date.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+    return formatDate(date, { month: 'long', year: 'numeric' });
 }
 
 export function groupByDate<T>(items: T[], getValue: (item: T) => string): { label: string; items: T[] }[] {
